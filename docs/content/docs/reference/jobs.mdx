@@ -53,7 +53,7 @@ To release several jobs at once, select them in the Jobs list and choose **"Rele
 
 Pause a job to put it on hold, for example while a defect is investigated. Select **"Pause"** in the job's header. You need edit permission on jobs, and only a **Ready** or **In Progress** job can be paused. **"Resume"** returns it to **Ready**.
 
-If operators have timers running on the job, Pause shows them first: each timer's operation, work center, type, operator and start time. **"Pause Job"** stops the timers and pauses the job. The time logged so far is saved. **"Don't Pause"** changes nothing. A batch's timer keeps running, because a batch covers other jobs too.
+If operators have timers running on the job, Pause shows them first: each timer's operation, work center, type, operator and start time. A machine sensor's timer shows **"Sensor"** in place of the operator, with a note that the machine's run time will go to unattributed time while the job is paused. **"Pause Job"** stops the timers and pauses the job. The time logged so far is saved. **"Don't Pause"** changes nothing. A batch's timer keeps running, because a batch covers other jobs too.
 
 While the job is paused:
 
@@ -153,6 +153,9 @@ The job is Draft, Planned, already Paused, or locked.
 
 ### "Pausing this job will stop its running timers: …"
 The pause came from the API or MCP (`production_pauseJob`) while operators had timers running on the job's operations. The refusal is a `conflict` and names each timer. Nothing changed. Send the pause again with `stopRunningTimers: true` to stop the timers and pause the job. Batch timers are not counted and keep running.
+
+### "This time entry changed while it was saved. Try again."
+An office edit of a time entry (`updateProductionEvent`) waited for the job, and meanwhile the entry was moved to another operation, or its timer was stopped or started, for example by **"Finish"** on the MES. Nothing was written. Reload the entry and edit it again.
 
 ### "The job is paused, but its running timers were not stopped."
 The job is paused, but stopping its timers failed. Stop them from the MES, or set their end time on the job's **"Production Events"** page.

@@ -29,6 +29,7 @@ import { unreachable } from "@tests/helpers/test-context";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
+import * as service from "~/modules/production/production.service";
 
 const JOBS = { "production.jobs": "all" } as const;
 const PRIORITIES = { "production.priorities": ["view", "update"] } as const;
@@ -225,8 +226,9 @@ describe("pausing and reopening a job", () => {
   });
 
   // A Start that waited on the job's row lock behind the pause can begin
-  // after the pause's stamp: its timer stops, but never before it started.
-  test("a timer that started after the pause began ends at its own start", async ({
+  // after the pause's stamp: its timer stops, but never before it started,
+  // and having no time it has no cost to post.
+  test("a timer that started after the pause began ends at its own start, with nothing to post", async ({
     as,
     company
   }) => {
@@ -251,11 +253,12 @@ describe("pausing and reopening a job", () => {
         .execute()
     );
 
-    await production.pauseJob(as.employee(JOBS), {
+    const result = await production.pauseJob(as.employee(JOBS), {
       jobId,
       stopRunningTimers: true
     });
 
+    expect(result.data).toMatchObject({ stoppedTimers: 1, warning: null });
     const ended = await company.db
       .selectFrom("productionEvent")
       .select("id")
@@ -404,7 +407,7 @@ describe("pausing and reopening a job", () => {
 
   // A paused job is on hold in the office too: the pause saved the time logged
   // so far, and no time is added or changed until the job is resumed.
-  test("on a paused job, a time entry can be neither added nor changed", async ({
+  test("on a paused job, a time entry can be neither added, changed nor deleted", async ({
     as,
     company
   }) => {
@@ -531,8 +534,8 @@ describe("pausing and reopening a job", () => {
     expect(stored).toEqual([{ id: open.id, notes: null }]);
   });
 
-  // The close reads nothing before it writes: the UPDATE matches only an
-  // event still open, so a timer that ends meanwhile keeps its own end.
+  // A timer that ends while the close waits keeps its own end: the close sees
+  // the event changed under its lock, and writes nothing.
   test("on a paused job, closing a timer that ends at the same moment keeps the timer's own end", async ({
     as,
     company,
@@ -582,7 +585,7 @@ describe("pausing and reopening a job", () => {
       );
     });
 
-    expect((await closing)?.error?.category).toBe("rule");
+    expect((await closing)?.error?.category).toBe("conflict");
     const stored = await company.db
       .selectFrom("productionEvent")
       .select("id")
@@ -648,6 +651,231 @@ describe("pausing and reopening a job", () => {
       expect(entries).toEqual([]);
     });
   }
+
+  // An edit names the entry it changes: without one it is refused, never
+  // taken for a new entry.
+  test("an edit with an empty id is refused and adds no time entry", async ({
+    as,
+    company
+  }) => {
+    const { operationId } = await job(company, { status: "In Progress" });
+    const workCenterId = await createWorkCenter(company);
+
+    const result = await production.updateProductionEvent(as.employee(JOBS), {
+      id: "",
+      jobOperationId: operationId,
+      type: "Labor",
+      workCenterId,
+      employeeId: USER,
+      startTime: "2026-12-08T08:00:00.000Z",
+      endTime: "2026-12-08T09:00:00.000Z"
+    });
+
+    expect(result.error?.category).toBe("validation");
+    const entries = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("jobOperationId", "=", operationId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    expect(entries).toEqual([]);
+  });
+
+  // MES Finish locks the job, then its Done closes the operation's running
+  // timers. An office edit takes the job before the timer too, so the two
+  // wait for each other in turn instead of deadlocking, and the edit made of
+  // the running entry never reopens the time Finish closed.
+  for (const type of ["Labor", "Machine"] as const) {
+    test(`an office edit of a running ${type} entry waits for a Finish that holds its job, and leaves the time it closed`, async ({
+      as,
+      company,
+      connect
+    }) => {
+      const { jobId, operationId } = await job(company, {
+        status: "In Progress"
+      });
+      const workCenterId = await createWorkCenter(company);
+      const running = {
+        jobOperationId: operationId,
+        type,
+        workCenterId,
+        employeeId: USER,
+        startTime: "2026-12-08T08:00:00.000Z"
+      };
+      const [open] = await seed(company, (trx) =>
+        trx
+          .insertInto("productionEvent")
+          .values({ ...running, companyId: company.companyId, createdBy: USER })
+          .returning("id")
+          .execute()
+      );
+      const [holder, monitor] = await Promise.all([connect(), connect()]);
+      let editing:
+        | ReturnType<typeof production.updateProductionEvent>
+        | undefined;
+
+      await holder.transaction().execute(async (trx) => {
+        // Finish's job lock, not yet committed.
+        await trx
+          .selectFrom("job")
+          .select("id")
+          .where("id", "=", jobId)
+          .where("companyId", "=", company.companyId)
+          .forUpdate()
+          .execute();
+        let settled = false;
+        editing = production
+          .updateProductionEvent(as.employee(JOBS), {
+            ...running,
+            id: open.id,
+            notes: "Checked"
+          })
+          .finally(() => {
+            settled = true;
+          });
+        await waitUntilAnyBlockedBy(
+          monitor,
+          await backendPid(trx),
+          () => settled
+        );
+        // Its Done closing the timer.
+        await trx
+          .updateTable("productionEvent")
+          .set({ endTime: "2026-12-08T09:00:00.000Z" })
+          .where("id", "=", open.id)
+          .where("companyId", "=", company.companyId)
+          .execute();
+      });
+
+      expect((await editing)?.error?.category).toBe("conflict");
+      const closed = await company.db
+        .selectFrom("productionEvent")
+        .select("id")
+        .where("id", "=", open.id)
+        .where("endTime", "=", "2026-12-08T09:00:00.000Z")
+        .where("notes", "is", null)
+        .execute();
+      expect(closed).toEqual([{ id: open.id }]);
+    });
+  }
+
+  // An edit checks the pause of the job its entry was on when it read it: an
+  // entry moved to another operation while the edit waited is not written.
+  test("an office edit of an entry moved to another operation while it waited is refused", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const other = await job(company, { status: "In Progress" }, "2");
+    const workCenterId = await createWorkCenter(company);
+    const entry = {
+      jobOperationId: operationId,
+      type: "Labor" as const,
+      workCenterId,
+      employeeId: USER,
+      startTime: "2026-12-08T08:00:00.000Z",
+      endTime: "2026-12-08T09:00:00.000Z"
+    };
+    const [stored] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({ ...entry, companyId: company.companyId, createdBy: USER })
+        .returning("id")
+        .execute()
+    );
+    const [holder, monitor] = await Promise.all([connect(), connect()]);
+    let editing:
+      | ReturnType<typeof production.updateProductionEvent>
+      | undefined;
+
+    await holder.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("job")
+        .select("id")
+        .where("id", "=", jobId)
+        .where("companyId", "=", company.companyId)
+        .forUpdate()
+        .execute();
+      let settled = false;
+      editing = production
+        .updateProductionEvent(as.employee(JOBS), {
+          ...entry,
+          id: stored.id,
+          notes: "Checked"
+        })
+        .finally(() => {
+          settled = true;
+        });
+      await waitUntilAnyBlockedBy(
+        monitor,
+        await backendPid(trx),
+        () => settled
+      );
+      await trx
+        .updateTable("productionEvent")
+        .set({ jobOperationId: other.operationId })
+        .where("id", "=", stored.id)
+        .where("companyId", "=", company.companyId)
+        .execute();
+    });
+
+    expect((await editing)?.error?.category).toBe("conflict");
+    const moved = await company.db
+      .selectFrom("productionEvent")
+      .select("jobOperationId")
+      .where("id", "=", stored.id)
+      .executeTakeFirstOrThrow();
+    expect(moved).toEqual({ jobOperationId: other.operationId });
+  });
+
+  // Posting refuses an event whose whole seconds round to none: a timer the
+  // sweep stops a moment after it started has no cost to post.
+  test("a timer stopped under half a second after it started has no time to post", async ({
+    company
+  }) => {
+    const { jobId, operationId } = await job(company, { status: "Paused" });
+    const workCenterId = await createWorkCenter(company);
+    await seed(company, async (trx) => {
+      await trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      // The pause began 0.2 s after the timer did.
+      await trx
+        .insertInto("jobPause")
+        .values({
+          companyId: company.companyId,
+          jobId,
+          pausedAt: "2026-12-08T08:00:00.200Z"
+        })
+        .onConflict((conflict) =>
+          conflict
+            .columns(["jobId", "companyId"])
+            .where("resumedAt", "is", null)
+            .doUpdateSet({ pausedAt: "2026-12-08T08:00:00.200Z" })
+        )
+        .execute();
+    });
+
+    const ended = await service.endOpenProductionEventsForJob(company.db, {
+      jobId,
+      companyId: company.companyId,
+      userId: USER
+    });
+
+    expect(ended.map((stopped) => stopped.hasTime)).toEqual([false]);
+  });
 
   for (const [operation, status] of [
     ["pauseJob", "Draft"],

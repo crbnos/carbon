@@ -1,5 +1,6 @@
--- A job moving into Paused opens a jobPause row; any move out of Paused (a
--- resume, a cancel, a completion) closes it (sync_job_pause_history). The OEE
+-- A job moving into Paused, or inserted Paused, opens a jobPause row; any
+-- move out of Paused (a resume, a cancel, a completion) closes it
+-- (sync_job_pause_history). The OEE
 -- sync reads these periods, since it runs after the machine time it records.
 -- A pause is stamped with the wall clock when the status changes, not the
 -- transaction's start: a pause can wait behind a Start's job-row lock.
@@ -35,7 +36,7 @@ $fn$;
 DO $cases$
 DECLARE
   v_group_id text; v_company_id text; v_location_id text; v_item text;
-  v_job text; v_cancelled text; v_completed text;
+  v_job text; v_cancelled text; v_completed text; v_inserted text; v_restored text;
   v_before timestamptz; v_paused_at timestamptz; v_resumed_at timestamptz;
   v_state text;
 BEGIN
@@ -52,6 +53,23 @@ BEGIN
   v_job := pg_temp.make_job(v_company_id, v_location_id, v_item, 'J-PAUSE');
   v_state := pg_temp.pauses(v_job);
   ASSERT v_state = 'none', format('FAIL 1: a job never paused has pauses: %s', v_state);
+
+  -- 0. A job inserted Paused (a dataset's) opens its pause too.
+  INSERT INTO job ("jobId", "itemId", quantity, "locationId", "companyId", "createdBy", "unitOfMeasureCode", status)
+    VALUES ('J-PAUSE-I', v_item, 1, v_location_id, v_company_id, 'system', 'EA', 'Paused')
+    RETURNING id INTO v_inserted;
+  v_state := pg_temp.pauses(v_inserted);
+  ASSERT v_state = 'open', format('FAIL 0: a job inserted Paused has pauses: %s', v_state);
+
+  -- 0b. A restore or import brings its own pause history: a job it inserts
+  -- Paused opens none.
+  PERFORM set_config('app.backup_load', 'on', true);
+  INSERT INTO job ("jobId", "itemId", quantity, "locationId", "companyId", "createdBy", "unitOfMeasureCode", status)
+    VALUES ('J-PAUSE-R', v_item, 1, v_location_id, v_company_id, 'system', 'EA', 'Paused')
+    RETURNING id INTO v_restored;
+  PERFORM set_config('app.backup_load', 'off', true);
+  v_state := pg_temp.pauses(v_restored);
+  ASSERT v_state = 'none', format('FAIL 0b: a job a restore inserted Paused has pauses: %s', v_state);
 
   -- 1. A pause opens one row, stamped when the status changed: after this
   -- transaction began, so not NOW().

@@ -132,20 +132,25 @@ export async function lockOperationJobs(
     .execute();
 }
 
-/** A Start on an unbatched operation of a Paused job. */
+/** A Start on a Paused job, other than the batch timer of its operation. */
 class JobPaused extends Error {}
 
 /**
  * Locks the operation's job (`lockOperationJobs`) and throws `JobPaused` when
- * the operation is unbatched and its job is Paused, as `StartGates.jobPaused`
- * decides. A batched operation follows its batch.
+ * its job is Paused, as `StartGates.jobPaused` decides. A batched operation
+ * follows its batch: only the timer of the batch it is in now may start. A
+ * Start that read the operation before a batch took it in, or after it left
+ * one, carries another batch and is refused.
  */
 async function refuseOnPausedJob(trx: KyselyTx, data: StartData) {
   const [job] = await lockOperationJobs(trx, {
     companyId: data.companyId,
     jobOperationIds: [data.jobOperationId]
   });
-  if (job && !job.jobOperationBatchId && job.jobStatus === "Paused") {
+  const batchTimer =
+    !!job?.jobOperationBatchId &&
+    data.jobOperationBatchId === job.jobOperationBatchId;
+  if (job && job.jobStatus === "Paused" && !batchTimer) {
     throw new JobPaused();
   }
 }
@@ -474,9 +479,9 @@ async function afterStart(
  * Starts a Setup, Labor or Machine event with no press. The event, and on a
  * unit its tracked activity and the activity's output, commit in one
  * transaction over `deps.db`, which skips RLS: the caller checks that the user
- * may create production events first. Refused (`refusedAsPaused`) on an
- * unbatched operation of a Paused job, read under the job's row lock
- * (`lockOperationJobs`).
+ * may create production events first. Refused (`refusedAsPaused`) on a
+ * Paused job, read under the job's row lock (`lockOperationJobs`), unless it
+ * is the timer of the batch its operation is in now.
  */
 export async function startProductionEvent(
   deps: EventWriteDeps,
@@ -627,10 +632,10 @@ export async function readMachineOccupancy(
  * transaction, at the press time read under the press locks. If any of it
  * fails, nothing was ended. On a work center set to one job at a time, open
  * machine time of another occupant refuses the Start (`busy`) before the
- * press ends anything. An unbatched operation of a Paused job, read under the
- * job's row lock (`lockOperationJobs`), refuses it too (`refusedAsPaused`).
- * Skips RLS: the caller checks that the user may create production events
- * first.
+ * press ends anything. A Paused job, read under the job's row lock
+ * (`lockOperationJobs`), refuses it too (`refusedAsPaused`), unless it is the
+ * timer of the batch its operation is in now. Skips RLS: the caller checks
+ * that the user may create production events first.
  */
 export async function startMachineProductionEvent(
   deps: EventWriteDeps,

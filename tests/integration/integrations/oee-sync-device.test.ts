@@ -718,6 +718,51 @@ describe("syncOeeDevice against a migrated database", () => {
     ]);
   });
 
+  // A job restored from a backup older than the pause history, or loaded with
+  // triggers off, can be Paused with no pause recorded: its status decides.
+  test("queues the time of a Paused job whose pause was never recorded", async ({
+    connect
+  }) => {
+    const {
+      id,
+      operationId,
+      insert,
+      seed,
+      fakeProvider,
+      sync,
+      machineEvents,
+      unattributedTime
+    } = await deviceIn(connect);
+    await seed({
+      workCenter: {
+        loadedJobOperationId: operationId,
+        loadedAt: "2026-10-13T09:00:00.000Z"
+      },
+      device: {
+        currentState: "Running",
+        currentStateAt: "2026-10-13T10:00:00.000Z",
+        appliedThrough: "2026-10-13T10:00:00.000Z",
+        lastEventAt: "2026-10-13T10:00:00.000Z",
+        lastSyncedAt: "2026-10-13T11:58:00.000Z"
+      }
+    });
+    await insert("job", {
+      id: id("job"),
+      jobId: id("J"),
+      itemId: id("item"),
+      locationId: id("location"),
+      unitOfMeasureCode: "EA",
+      status: "Paused"
+    });
+
+    await sync(fakeProvider([]).provider);
+
+    expect(await machineEvents()).toEqual([]);
+    expect(await unattributedTime()).toEqual([
+      { startTime: "2026-10-13T10:00:00.000Z", endTime: null }
+    ]);
+  });
+
   describe("a job paused and resumed before the sync", () => {
     // The pause at 10:30 ended the sensor's event; the job resumed at 11:00
     // and is Ready again when the sync runs at 12:00.

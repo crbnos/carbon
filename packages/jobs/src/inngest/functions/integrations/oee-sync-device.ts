@@ -386,15 +386,19 @@ export async function syncOeeDevice({
           row.operationStatus === null
             ? null
             : machineTimeRefusal(row.operationStatus, row.jobStatus);
+        const paused = pausesOf.get(row.jobOperationId) ?? [];
+        // `paused` decides a pause, not the job's status now. A Paused job
+        // with no open pause (restored from a backup older than the pause
+        // history, or loaded with triggers off) falls back to its status.
+        const pauseRecorded =
+          refusal === "Paused" && paused.some((pause) => pause.to === null);
         return {
           jobOperationId: row.jobOperationId,
           from: toInstant(row.loadedAt),
           to: toInstant(row.unloadedAt),
-          // `paused` decides a pause, not the job's status now.
           assignable:
-            row.operationStatus !== null &&
-            (refusal === null || refusal === "Paused"),
-          paused: pausesOf.get(row.jobOperationId) ?? []
+            row.operationStatus !== null && (refusal === null || pauseRecorded),
+          paused
         };
       }),
       blocks: blockRows.map((row) => ({

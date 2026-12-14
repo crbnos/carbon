@@ -20,6 +20,7 @@ import {
   USER
 } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
+import { createActiveBatch } from "@tests/helpers/operation-batch";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -182,6 +183,45 @@ test("a Machine start of a paused job's operation is refused and ends no other m
   expect(await s.openMachineEvents()).toEqual([
     { id: held.data?.id, jobOperationId: s.second }
   ]);
+});
+
+// A Start that read its operation before a batch took it in carries no batch:
+// on a paused job only the batch's own timer runs on.
+test("a Start without the batch its operation is now in is refused on a paused job", async ({
+  company,
+  client
+}) => {
+  const { first, workCenterId } = await createActiveBatch(company);
+  await seed(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ status: "Paused" })
+      .where("id", "=", first.jobId)
+      .execute()
+  );
+
+  const refused = await startMachineProductionEvent(
+    { client, serviceRole: client, db: () => company.db },
+    {
+      jobOperationId: first.operationId,
+      type: "Machine",
+      workCenterId,
+      startTime: datetime.timestamp(),
+      employeeId: USER,
+      companyId: company.companyId,
+      createdBy: USER
+    },
+    undefined
+  );
+
+  expect(refused.error).toMatchObject({ code: JOB_PAUSED_CODE });
+  const timers = await company.db
+    .selectFrom("productionEvent")
+    .select("id")
+    .where("jobOperationId", "=", first.operationId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(timers).toEqual([]);
 });
 
 test("two Machine starts at the same moment on a one-job work center: exactly one starts", async ({

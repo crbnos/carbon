@@ -736,9 +736,10 @@ export const cancelJob = defineServiceFn({
         ctx.asSystem.pg,
         { jobId, companyId, userId }
       );
-      // Batch timers are not ended here, so every ended event posts.
+      // Batch timers are not ended here, so every ended event with time
+      // posts; one stopped within half a second of its start has none.
       const unposted: string[] = [];
-      for (const event of ended) {
+      for (const event of ended.filter((stopped) => stopped.hasTime)) {
         const reason = await service.postEndedEvent(ctx, event.id);
         if (reason) unposted.push(reason);
       }
@@ -874,9 +875,10 @@ export const pauseJob = defineServiceFn({
         { jobId, companyId, userId }
       );
       stoppedTimers = ended.length;
-      // Batch timers are not ended here, so every ended event posts.
+      // Batch timers are not ended here, so every ended event with time
+      // posts; one stopped within half a second of its start has none.
       const unposted: string[] = [];
-      for (const event of ended) {
+      for (const event of ended.filter((stopped) => stopped.hasTime)) {
         const reason = await service.postEndedEvent(ctx, event.id);
         if (reason) unposted.push(reason);
       }
@@ -1753,6 +1755,7 @@ export const createProductionEvent = defineServiceFn({
       return ctx.error("internal", "Failed to insert production event", error);
     }
     if ("paused" in written) return ctx.error("rule", JOB_PAUSED_REFUSAL);
+    if ("busy" in written) return ctx.error("conflict", written.busy);
     if ("notFound" in written) return ctx.error("notFound", written.notFound);
 
     const postingError = event.endTime
@@ -1782,7 +1785,9 @@ export const createProductionEvent = defineServiceFn({
  * @mcp
  */
 export const updateProductionEvent = defineServiceFn({
-  input: productionEventValidator.safeExtend({ id: z.string() }),
+  input: productionEventValidator.safeExtend({
+    id: z.string().min(1, { message: "Production event ID is required" })
+  }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
@@ -1817,6 +1822,7 @@ export const updateProductionEvent = defineServiceFn({
       return ctx.error("internal", "Failed to update production event", error);
     }
     if ("paused" in written) return ctx.error("rule", JOB_PAUSED_REFUSAL);
+    if ("busy" in written) return ctx.error("conflict", written.busy);
     if ("notFound" in written) return ctx.error("notFound", written.notFound);
 
     const postingError = event.endTime
@@ -1838,7 +1844,8 @@ const TIMER_NEEDS_SIGN_IN =
  * time against the signed-in caller. An API key is refused: it must be the
  * caller's own sign-in (the MCP connector or a session). Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
- * floor, an unbatched operation of a Paused job, a work center that does not run the operation's process, a work
+ * floor, an operation of a Paused job (its running batch's timer still
+ * starts), a work center that does not run the operation's process, a work
  * center blocked for maintenance, a missing required ability, a unit the
  * operation cannot run, and a Machine start on a work center set to one job
  * at a time while another job's machine time runs there. Refused when the
