@@ -21,7 +21,6 @@ import {
   Button,
   Checkbox,
   cn,
-  RichText,
   HStack,
   IconButton,
   ImageZoomViewer,
@@ -92,6 +91,7 @@ import {
   photoSequenceFiles,
   usePhotoCountLabel
 } from "./PhotoSequence";
+import { WorkInstruction } from "./WorkInstruction";
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -470,7 +470,7 @@ export function StepMedia({
         </div>
       )}
       {showDescription && (
-        <RichText
+        <WorkInstruction
           className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
           content={description as JSONContent}
         />
@@ -939,7 +939,7 @@ function RecordBody({
         )}
         <VStack spacing={4}>
           {hasStepDescription(attribute.description) && (
-            <RichText
+            <WorkInstruction
               className="flex flex-col gap-2"
               content={attribute.description as JSONContent}
             />

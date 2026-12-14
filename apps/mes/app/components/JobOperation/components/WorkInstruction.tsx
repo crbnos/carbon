@@ -16,7 +16,14 @@ import {
 import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import {
+  createContext,
+  type PointerEvent,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState
+} from "react";
 import {
   LuGitBranchPlus,
   LuPackageSearch,
@@ -44,26 +51,46 @@ type PartActionsProps = {
   disabled?: boolean;
 };
 
-type WorkInstructionProps = PartActionsProps & {
-  content: JSONContent | null | undefined;
-  className?: string;
-};
+const PartMentionsContext = createContext<PartActionsProps | null>(null);
 
 /**
- * A work instruction, read-only. Its part mentions are links: hovering one
- * shows the part's picture, and clicking it offers what the operator can do
- * with the part on this job (issue it, scrap it, ask for more).
+ * Makes the part mentions of every work instruction inside clickable, with
+ * these materials and actions. Outside one they show as plain chips.
+ */
+export function PartMentions({
+  children,
+  ...actions
+}: PartActionsProps & { children: ReactNode }) {
+  return (
+    <PartMentionsContext.Provider value={actions}>
+      {children}
+    </PartMentionsContext.Provider>
+  );
+}
+
+/**
+ * A work instruction or step description, read-only. Inside `PartMentions`
+ * its part mentions are links: hovering one shows the part's picture, and
+ * clicking it offers what the operator can do with the part on this job
+ * (issue it, scrap it, ask for more).
  */
 export function WorkInstruction({
   content,
-  className,
-  ...actions
-}: WorkInstructionProps) {
+  className
+}: {
+  content: JSONContent | null | undefined;
+  className?: string;
+}) {
+  const actions = useContext(PartMentionsContext);
   return (
     <RichText
       className={className}
       content={content}
-      renderMention={(mention) => <PartMention {...mention} {...actions} />}
+      renderMention={
+        actions
+          ? (mention) => <PartMention {...mention} {...actions} />
+          : undefined
+      }
     />
   );
 }

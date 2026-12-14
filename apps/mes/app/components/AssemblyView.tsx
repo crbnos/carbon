@@ -121,7 +121,10 @@ import { SerialSelectorModal } from "#/components/JobOperation/components/Serial
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { RecordModal } from "#/components/JobOperation/components/Step";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
-import { WorkInstruction } from "#/components/JobOperation/components/WorkInstruction";
+import {
+  PartMentions,
+  WorkInstruction
+} from "#/components/JobOperation/components/WorkInstruction";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MesAppBar } from "#/components/MesAppBar";
@@ -2633,9 +2636,7 @@ export function AssemblyView({
                       {step.name ?? `Step ${currentStep + 1}`}
                     </p>
                     {stepHasDescription ? (
-                      <WorkInstruction
-                        className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
-                        content={stepDescription}
+                      <PartMentions
                         operationId={operationId}
                         materials={allMaterials as JobMaterial[]}
                         onIssue={(material) => {
@@ -2647,7 +2648,12 @@ export function AssemblyView({
                         }
                         onRequest={requestMaterial}
                         disabled={abilityBlocked || issueDialogBlocked}
-                      />
+                      >
+                        <WorkInstruction
+                          className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                          content={stepDescription}
+                        />
+                      </PartMentions>
                     ) : null}
                   </>
                 ) : (
