@@ -1051,10 +1051,30 @@ test("mail the server refuses ends the send queue and says it on the invoice", a
   await posted(company);
   await queueSend(company);
   smtp.refusal = "550 mailbox unavailable";
-  await email(companies);
+  await email(companies, jobClient(), company, company.db, {
+    queuedAt: "2026-12-10T08:00:00Z"
+  });
   expect(await invoiceOf(company)).toMatchObject({
     sendError: expect.stringContaining("550 mailbox unavailable"),
     sendQueuedAt: null
+  });
+});
+
+test("an automatic send's failure leaves a person's queued Send alone", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await queueSend(company);
+  await change(company, "contact", `${company.prefix}-contact`, {
+    email: null
+  });
+
+  await email(companies);
+
+  expect(await invoiceOf(company)).toMatchObject({
+    sendError: null,
+    sendQueuedAt: expect.anything()
   });
 });
 

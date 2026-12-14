@@ -4,11 +4,14 @@
 -- sendVia is how the invoice was last sent (Post's Send Via, Send, or its
 -- source's automation): "Sent via Stripe" reads it, and Send retries a failed
 -- Stripe send through Stripe.
+-- automateOn is the day the daily run posts (and sends) a draft a person made
+-- ahead of its due date: a rental invoice drafted early waits for it.
 SET lock_timeout = '5s';
 
 ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendQueuedAt" TIMESTAMPTZ;
 ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "sendVia" TEXT
   CHECK ("sendVia" IN ('Email', 'Stripe'));
+ALTER TABLE "salesInvoice" ADD COLUMN IF NOT EXISTS "automateOn" DATE;
 
 RESET lock_timeout;
 
@@ -29,9 +32,11 @@ BEGIN
 END $$;
 
 -- Forked from 20261202123103_invoice-overdue-on-the-company-day.sql, the newest
--- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt"
--- and "sendVia", and "needsReview" also counts a send nothing finished within
--- 15 minutes (SALES_INVOICE_SEND_TIMEOUT_MINUTES in invoicing.utils.ts).
+-- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt",
+-- "sendVia", "automateOn" and "agreementInvoiceAutomation" (the Invoicing a
+-- scheduled invoice's rental agreement has now: it reads Scheduled only while
+-- that still posts), and "needsReview" also counts a send nothing finished
+-- within 15 minutes (SALES_INVOICE_SEND_TIMEOUT_MINUTES in invoicing.utils.ts).
 -- CREATE OR REPLACE, not DROP: columns added at the end keep the row type that
 -- searchSalesInvoices (20261102105641_deep-list-search.sql) returns.
 CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
@@ -128,6 +133,19 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   , ic."name" AS "invoiceCustomerName"
   , si."sendQueuedAt"
   , si."sendVia"
+  , si."automateOn"
+  -- The Invoicing a scheduled invoice's rental agreement has now: it reads
+  -- Scheduled only while that still posts. Picked as findInvoicesToAutomate picks it.
+  , CASE WHEN si."automateOn" IS NOT NULL THEN (
+      SELECT COALESCE(ra."invoiceAutomation", cs."invoiceAutomation")
+      FROM "salesInvoiceLine" l
+      JOIN "rentalAgreement" ra ON ra."id" = l."rentalAgreementId"
+        AND ra."companyId" = l."companyId"
+      JOIN "companySettings" cs ON cs."id" = ra."companyId"
+      WHERE l."invoiceId" = si."id" AND l."companyId" = si."companyId"
+      ORDER BY l."rentalAgreementId"
+      LIMIT 1
+    ) END AS "agreementInvoiceAutomation"
   FROM "salesInvoice" si
   LEFT JOIN (
     SELECT
@@ -206,3 +224,52 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   CROSS JOIN LATERAL (
     SELECT amounts.total_document - COALESCE(s.amount_document, 0) AS amount_document
   ) remaining;
+
+-- A rental agreement can carry one edit of how the invoices it drafts print.
+-- documentEdit has no foreign key, so this CHECK names every document type.
+SET lock_timeout = '5s';
+
+ALTER TABLE "documentEdit" DROP CONSTRAINT IF EXISTS "documentEdit_documentType_check";
+ALTER TABLE "documentEdit" ADD CONSTRAINT "documentEdit_documentType_check" CHECK ("documentType" IN (
+  'purchaseOrder', 'purchaseReturnOrder', 'purchasingRfq', 'quote',
+  'salesOrder', 'salesReturnOrder', 'salesInvoice', 'packingSlip',
+  'stockTransfer', 'jobTraveler', 'issue', 'productionRecord',
+  'rentalAgreementInvoice'
+));
+
+-- The edit goes with its agreement. Its own trigger name keeps
+-- "delete_document_edit" to one trigger per printed record's table.
+DROP TRIGGER IF EXISTS "delete_rental_agreement_invoice_document_edit" ON "rentalAgreement";
+CREATE TRIGGER "delete_rental_agreement_invoice_document_edit" AFTER DELETE ON "rentalAgreement"
+  FOR EACH ROW EXECUTE FUNCTION public.delete_document_edit('rentalAgreementInvoice');
+
+RESET lock_timeout;
+
+-- An agreement's invoice wording for a line is written for that line's unit, so
+-- changing a Draft line's unit drops the line's row in the same write: the new
+-- unit never prints the old one's wording. Nothing may write documentEdit
+-- through the API, so the function runs as its owner.
+SET lock_timeout = '5s';
+
+CREATE OR REPLACE FUNCTION public.drop_rental_line_invoice_wording() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  UPDATE "documentEdit"
+  SET "settings" = "settings" #- ARRAY['valueEdits', 'rows', 'line:' || NEW."id"],
+      "updatedBy" = NEW."updatedBy",
+      "updatedAt" = NOW()
+  WHERE "companyId" = NEW."companyId"
+    AND "documentType" = 'rentalAgreementInvoice'
+    AND "documentId" = NEW."rentalAgreementId"
+    AND "settings" -> 'valueEdits' -> 'rows' ? ('line:' || NEW."id");
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS "drop_rental_line_invoice_wording" ON "rentalAgreementLine";
+CREATE TRIGGER "drop_rental_line_invoice_wording"
+  AFTER UPDATE OF "fixedAssetId" ON "rentalAgreementLine"
+  FOR EACH ROW WHEN (OLD."fixedAssetId" IS DISTINCT FROM NEW."fixedAssetId")
+  EXECUTE FUNCTION public.drop_rental_line_invoice_wording();
+
+RESET lock_timeout;

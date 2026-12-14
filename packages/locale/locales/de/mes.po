@@ -430,7 +430,7 @@ msgid "Add stock to a bin"
 msgstr "Bestand zu einem Lagerplatz hinzufügen"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Fügen Sie den vorhandenen Bestand einem Lagerplatz hinzu und stellen Sie ihn von dort bereit. Ist keiner vorhanden, fragen Sie beim Einkauf an."
 
 msgid "Add to bin"
 msgstr "Zu Lagerplatz hinzufügen"
@@ -498,7 +498,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "Eine andere App verwendet die Kamera. Schließen Sie sie und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Eine andere Änderung wurde gleichzeitig gespeichert. Versuchen Sie es erneut."
 
 msgid "another job"
 msgstr "ein anderer Fertigungsauftrag"
@@ -850,10 +850,10 @@ msgid "Click or drop to replace"
 msgstr "Klicken oder ablegen, um zu ersetzen"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "Klicken für Materialentnahme, Ausschuss oder Anforderung"
 
 msgid "Click to request"
-msgstr ""
+msgstr "Klicken zum Anfordern"
 
 msgid "Clock In"
 msgstr "Einstempeln"
@@ -1422,7 +1422,7 @@ msgid "Failed to save the hours"
 msgstr "Fehler beim Speichern der Stunden"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Senden an den Einkauf fehlgeschlagen"
 
 msgid "Failed to submit the week"
 msgstr "Fehler beim Einreichen der Woche"
@@ -1729,7 +1729,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie ihn zuerst."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Er wird noch von einem anderen Datensatz verwendet. Entfernen Sie ihn zuerst."
 
 msgid "Italic"
 msgstr "Kursiv"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "Einkauf"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Der Einkauf wurde für dieses Teil angefragt."
 
 msgid "Quality"
 msgstr "Qualität"
@@ -3108,7 +3108,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Ersatz angefordert: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Anfordern"
 
 msgid "Request cancelled"
 msgstr "Anforderung storniert"
@@ -3123,7 +3123,7 @@ msgid "Request material"
 msgstr "Material anfordern"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Beschaffung anfordern"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Einen 6-stelligen Code aus einer Authentifizierungs-App bei der Anmeldung erforderlich."
@@ -3473,7 +3473,7 @@ msgid "Send to Carbon"
 msgstr "An Carbon senden"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "An den Einkauf gesendet"
 
 msgid "Separate lots"
 msgstr "Separate Chargen"
@@ -3894,7 +3894,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "Die abgeschlossene Menge für diesen Arbeitsgang ist geringer als die erforderliche Menge von {targetQuantity}."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "Die Datenbank ist im Moment nicht verfügbar. Versuchen Sie es gleich noch einmal."
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Das Datum liegt vor dem Eingabefenster. Der Grund wird mit dem Eintrag gespeichert."
@@ -4480,7 +4480,7 @@ msgid "Your profile could not be loaded."
 msgstr "Ihr Profil konnte nicht geladen werden."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an."
 
 msgid "Your session was locked after inactivity."
 msgstr "Ihre Sitzung wurde nach Inaktivität gesperrt."

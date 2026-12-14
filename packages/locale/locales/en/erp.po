@@ -5811,6 +5811,9 @@ msgstr "Auto-suggest purchases from demand and reorder points"
 msgid "Automate"
 msgstr "Automate"
 
+msgid "Automate on"
+msgstr "Automate on"
+
 msgid "Automate quality flags and notifications"
 msgstr "Automate quality flags and notifications"
 
@@ -17157,6 +17160,12 @@ msgstr "It permanently deletes this purchase order and all of its lines, whateve
 msgid "It shows with no hours until you add some."
 msgstr "It shows with no hours until you add some."
 
+msgid "It stays a draft for you to post: {holdReason}"
+msgstr "It stays a draft for you to post: {holdReason}"
+
+msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
+msgstr "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
+
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "It was removed after this page loaded. Reload the page and try again."
 
@@ -24456,6 +24465,9 @@ msgstr "Posted <0/> by <1/>"
 msgid "Posted At"
 msgstr "Posted At"
 
+msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+
 msgid "Posted by"
 msgstr "Posted by"
 
@@ -24491,6 +24503,9 @@ msgstr "Posting date changed"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "Posting refunds the advances held for this document."
+
+msgid "Posts {automateOn}"
+msgstr "Posts {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."

@@ -100,16 +100,18 @@ export type InvoiceToAutomate = {
  * not finished with: the company's Draft (or Pending — a claim left by a
  * crashed post, reported as held) invoices created by the job (`system`),
  * with no hold, from a recurring source whose effective mode is not Draft
- * Only. `createdBy` alone does not keep a person's draft out (an API or MCP
- * caller is `system` too): such a draft carries a hold, as the rental early
- * invoice does. Read from the database rather than from the drafting step's result,
+ * Only. A person's early rental invoice joins them on its `automateOn` day,
+ * and never before it, whoever drafted it: an API or
+ * MCP caller is `system` too. Read from the database rather than from the drafting step's result,
  * so drafts from an earlier attempt — a retried step drafts nothing new, a
  * failed one returns nothing — are still automated. A posted or held invoice
  * leaves the set, so each is automated once.
  */
 export async function findInvoicesToAutomate(
   db: Kysely<KyselyDatabase>,
-  companyId: string
+  companyId: string,
+  /** The company's today: an early invoice is automated from its `automateOn`. */
+  today: string
 ): Promise<InvoiceToAutomate[]> {
   const invoices = await db
     .selectFrom("salesInvoice as si")
@@ -135,13 +137,21 @@ export async function findInvoicesToAutomate(
         .as("rentalAgreementId")
     ])
     .where("si.companyId", "=", companyId)
-    .where("si.createdBy", "=", "system")
     .where("si.status", "in", ["Draft", "Pending"])
     .where("si.automationHoldReason", "is", null)
-    // The retry / catch-up window only. An older draft was left for review
-    // (Draft Only or Manual at the time, or a person's choice) and is not posted just
-    // because the source's mode has changed since.
-    .where("si.createdAt", ">=", sql<string>`now() - interval '3 days'`)
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("si.automateOn", "is", null),
+          eb("si.createdBy", "=", "system"),
+          // The retry / catch-up window only. An older draft was left for
+          // review (Draft Only or Manual at the time, or a person's choice)
+          // and is not posted just because the source's mode has changed since.
+          eb("si.createdAt", ">=", sql<string>`now() - interval '3 days'`)
+        ]),
+        eb("si.automateOn", "<=", today)
+      ])
+    )
     .orderBy("si.id")
     .execute();
 

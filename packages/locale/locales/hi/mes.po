@@ -430,7 +430,7 @@ msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "जो स्टॉक आपके पास है उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। कोई स्टॉक न हो तो उसके लिए क्रय विभाग से अनुरोध करें।"
 
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
@@ -498,7 +498,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "उसी समय एक और बदलाव सहेजा गया। कृपया फिर से प्रयास करें।"
 
 msgid "another job"
 msgstr "कोई दूसरा जॉब"
@@ -850,10 +850,10 @@ msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "निर्गम, स्क्रैप या अनुरोध के लिए क्लिक करें"
 
 msgid "Click to request"
-msgstr ""
+msgstr "अनुरोध के लिए क्लिक करें"
 
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
@@ -1422,7 +1422,7 @@ msgid "Failed to save the hours"
 msgstr "घंटे सहेजने में विफल रहा"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "क्रय विभाग को भेजने में विफल"
 
 msgid "Failed to submit the week"
 msgstr "सप्ताह सबमिट करने में विफल रहा"
@@ -1729,7 +1729,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "यह अभी भी एक «{table}» रिकॉर्ड द्वारा उपयोग किया जा रहा है; पहले वह निकालें।"
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "यह अभी किसी दूसरे रिकॉर्ड में उपयोग हो रहा है; पहले उसे हटाएँ।"
 
 msgid "Italic"
 msgstr "इटैलिक"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "क्रय"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "इस पार्ट के लिए क्रय विभाग से अनुरोध किया गया है।"
 
 msgid "Quality"
 msgstr "गुणवत्ता"
@@ -3108,7 +3108,7 @@ msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "अनुरोध"
 
 msgid "Request cancelled"
 msgstr "अनुरोध रद्द किया गया"
@@ -3123,7 +3123,7 @@ msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "क्रय का अनुरोध करें"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय प्रमाणकर्ता ऐप्लिकेशन से 6-अंकीय कोड की आवश्यकता है।"
@@ -3473,7 +3473,7 @@ msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "क्रय विभाग को भेजा गया"
 
 msgid "Separate lots"
 msgstr "अलग-अलग लॉट"
@@ -3894,7 +3894,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "इस ऑपरेशन के लिए पूर्ण मात्रा आवश्यक मात्रा {targetQuantity} से कम है।"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "डेटाबेस अभी उपलब्ध नहीं है। थोड़ी देर बाद फिर से प्रयास करें।"
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "तारीख प्रविष्टि विंडो से पहले है। कारण प्रविष्टि के साथ रखा जाता है।"
@@ -4480,7 +4480,7 @@ msgid "Your profile could not be loaded."
 msgstr "आपकी प्रोफाइल को लोड नहीं किया जा सका।"
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।"
 
 msgid "Your session was locked after inactivity."
 msgstr "आपका सत्र निष्क्रियता के बाद लॉक किया गया था।"

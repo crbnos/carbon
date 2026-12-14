@@ -6329,7 +6329,10 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  *
  * @remarks
  * One Draft invoice for the next N periods of each unit and the unbilled
- * charges dated today or earlier. Never posted or sent on its own. A fixed
+ * charges dated today or earlier. Under an Invoicing mode that posts, the
+ * daily run posts and sends it on its first period's due date (`automateOn`),
+ * unless its lines need review as the run's own would; a person may post it
+ * sooner. Under Draft Only or Manual it stays a draft. A fixed
  * term takes at most the periods left; an open-ended agreement at most 12.
  * A unit treated as a sale is left out: its periods bill on their due dates.
  * N = 0 bills the due charges alone, and only when no period is left.

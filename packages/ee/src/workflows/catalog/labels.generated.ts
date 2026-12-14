@@ -486,6 +486,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "entity.receipt.tags": msg`Tags`,
   "entity.salesInvoice": msg`Sales invoice`,
   "entity.salesInvoice.assignee": msg`Assignee`,
+  "entity.salesInvoice.automateOn": msg`Automate on`,
   "entity.salesInvoice.automationHoldReason": msg`Automation hold reason`,
   "entity.salesInvoice.createdAt": msg`Created at`,
   "entity.salesInvoice.createdBy": msg`Created by`,

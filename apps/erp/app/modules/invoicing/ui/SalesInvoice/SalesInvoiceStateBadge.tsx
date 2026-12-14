@@ -26,14 +26,17 @@ export default function SalesInvoiceStateBadge({
   // Named as the header named them, so the translations carry over.
   const sentTo = invoice.sentTo ?? "";
   const sentDate = invoice.sentAt ? formatDate(invoice.sentAt) : null;
+  const automateOn = invoice.automateOn ? formatDate(invoice.automateOn) : "";
   const tooltip =
     state === "Needs Review"
       ? invoice.automationHoldReason
-      : state === "Emailed" && sentDate
-        ? t`To ${sentTo} on ${sentDate}`
-        : state === "Sent via Stripe" && sentDate
-          ? t`On ${sentDate}`
-          : null;
+      : state === "Scheduled"
+        ? t`Posted automatically on ${automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner.`
+        : state === "Emailed" && sentDate
+          ? t`To ${sentTo} on ${sentDate}`
+          : state === "Sent via Stripe" && sentDate
+            ? t`On ${sentDate}`
+            : null;
   switch (state) {
     case "Draft":
       return (
@@ -51,6 +54,12 @@ export default function SalesInvoiceStateBadge({
       return (
         <Status color="orange" tooltip={tooltip}>
           <Trans>Needs Review</Trans>
+        </Status>
+      );
+    case "Scheduled":
+      return (
+        <Status color="blue" tooltip={tooltip}>
+          <Trans>Posts {automateOn}</Trans>
         </Status>
       );
     case "Posted":

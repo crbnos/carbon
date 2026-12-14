@@ -272,7 +272,7 @@ msgstr "Eşleşen satırların tümü seçildi (yaklaşık #)"
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {# satın alma siparişi onaylandı.} other {# satın alma siparişi onaylandı.}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -284,7 +284,7 @@ msgstr "{0, plural, one {# görevlendirme kopyalandı} other {# görevlendirme k
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {# satın alma siparişi onaylanamadı:} other {# satın alma siparişi onaylanamadı:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -320,7 +320,7 @@ msgstr "{0, plural, one {Bu yolu kaldırmak # bağlantının da kesilmesine nede
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {Onaylayamayacağınız veya artık onay gerektirmeyen # satın alma siparişi atlandı.} other {Onaylayamayacağınız veya artık onay gerektirmeyen # satın alma siparişi atlandı.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1007,7 +1007,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {Eşleşen # satır seçildi} other {Eşleşen # satırın tümü seçildi}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {# satın alma siparişini onayla} other {# satın alma siparişini onayla}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {# partiyi çöz} other {# partileri çöz}}"
@@ -4519,7 +4519,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Yıllık. Şirketin marjinal borçlanma oranından başlar"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Aynı anda başka bir değişiklik kaydedildi. Lütfen tekrar deneyin."
 
 msgid "Another company in the group has transactions"
 msgstr "Gruptaki başka bir şirketin işlemleri var"
@@ -4786,7 +4786,7 @@ msgid "Approve all"
 msgstr "Tümünü onayla"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "Tümünü onayla ({count})"
 
 msgid "Approve and delete"
 msgstr "Onayla ve sil"
@@ -4795,10 +4795,10 @@ msgid "Approve and Delete"
 msgstr "Onayla ve Sil"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "Eşleşen tüm satın alma siparişlerini onayla"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "Satın Alma Siparişlerini Onayla"
 
 msgid "Approve Request"
 msgstr "İsteği Onayla"
@@ -5810,6 +5810,9 @@ msgstr "Talep ve yeniden sipariş noktalarından otomatik satın alma önerileri
 
 msgid "Automate"
 msgstr "Otomatikleştir"
+
+msgid "Automate on"
+msgstr "Otomatikleştirme tarihi"
 
 msgid "Automate quality flags and notifications"
 msgstr "Kalite bayraklarını ve bildirimleri otomatikleştir"
@@ -12248,7 +12251,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "Her operasyonun kullanılmayan malzemesi operasyon tamamlandıktan hemen sonra geri döner."
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "Onaylayabileceğiniz her sipariş serbest bırakılır ve PDF'i kaydedilir. Kalanlar atlanır. Tedarikçilere e-posta gönderilmez."
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Her ödeme, döneminin ilk gününde vadesi gelir."
@@ -17143,7 +17146,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Yine de bir «{table}» kaydı tarafından kullanılıyor; önce bunu kaldırın."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Hâlâ başka bir kayıt tarafından kullanılıyor; önce onu kaldırın."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Tedarikçiye ait muhasebe tarafına hiçbir zaman dokunmaz. Önce siparişin sevkiyatlarını ve avanslarını hükümsüz kılın ve satırlarını alış faturalarından kaldırın. Bunu yapana kadar reddedilir."
@@ -17156,6 +17159,12 @@ msgstr "Durumu ya da onay durumu ne olursa olsun bu satın alma siparişini ve t
 
 msgid "It shows with no hours until you add some."
 msgstr "Saat ekleyene kadar hiçbir saat göstermez."
+
+msgid "It stays a draft for you to post: {holdReason}"
+msgstr "Muhasebeleştirmeniz için taslak olarak kalır: {holdReason}"
+
+msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
+msgstr "{date} tarihine kadar düzenleyebileceğiniz taslak olarak kalır. Ardından sözleşmenin Faturalama ayarına göre muhasebeleştirilir ve gönderilir."
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Bu sayfa yüklendikten sonra kaldırıldı. Sayfayı yeniden yükleyin ve tekrar deneyin."
@@ -21442,7 +21451,7 @@ msgid "No projects yet"
 msgstr "Henüz proje yok"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "Hiçbir satın alma siparişi onaylanmadı: hiçbiri onayınızı beklemiyor."
 
 msgid "No purchases in this period"
 msgstr "Bu dönemde satın alma yok"
@@ -24456,6 +24465,9 @@ msgstr "<0/> tarihinde <1/> tarafından muhasebeleştirildi"
 msgid "Posted At"
 msgstr "Gönderilen Tarih"
 
+msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "{automateOn} tarihinde otomatik olarak muhasebeleştirilir, ardından sözleşmenin Faturalama ayarına göre gönderilir. Daha erken göndermek için kendiniz muhasebeleştirin."
+
 msgid "Posted by"
 msgstr "Yayınlayan"
 
@@ -24491,6 +24503,9 @@ msgstr "Muhasebeleştirme tarihi değişti"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "Muhasebeleştirme, bu belge için tutulan avansları iade eder."
+
+msgid "Posts {automateOn}"
+msgstr "{automateOn} tarihinde muhasebeleştirilir"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Seçtiğiniz tarihte, tüm tutarların işareti ters çevrilmiş yeni bir kaydı muhasebeleştirir ve bu kaydı Ters kayıt yapıldı olarak işaretler. Tarih, bu kaydın muhasebeleştirme tarihinden önce olamaz ve kapalı bir dönemde yer alamaz."
@@ -32613,7 +32628,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Envanteri aşağısına düşmesini istemediğiniz kesikli eşik."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "Veritabanı şu anda kullanılamıyor. Lütfen birazdan tekrar deneyin."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "İş emri'nin miktar'ının ne zaman gerekli olduğu — gecikmenin ölçüldüğü ölçü, ve (Son tarih Türü ile) iş emirleri'nin kapasite talep ettiği sıra. Yerleştirilme ankörü değildir; son tarih'i olmayan bir iş emri yine de zamanlandırılır."
@@ -37853,7 +37868,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Gerekçeniz ve kararınız denetim günlüğünde saklanır."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Oturumunuz sona erdi. Lütfen yeniden giriş yapın."
 
 msgid "Your session was locked after inactivity."
 msgstr "Oturumunuz hareketsizlikten sonra kilitlendi."

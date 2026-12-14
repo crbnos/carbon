@@ -32232,6 +32232,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32411,6 +32414,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -32542,6 +32548,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
           },
           {
             $ref: "#/parameters/body.salesInvoice"
@@ -91033,6 +91042,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoices.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.automateOn"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.agreementInvoiceAutomation"
           },
           {
             $ref: "#/parameters/select"
@@ -161990,6 +162005,10 @@ export default {
         sendVia: {
           format: "text",
           type: "string"
+        },
+        automateOn: {
+          format: "date",
+          type: "string"
         }
       },
       type: "object"
@@ -189700,6 +189719,21 @@ export default {
         },
         sendVia: {
           format: "text",
+          type: "string"
+        },
+        automateOn: {
+          format: "date",
+          type: "string"
+        },
+        agreementInvoiceAutomation: {
+          enum: [
+            "Manual",
+            "Draft Only",
+            "Post",
+            "Post and Email",
+            "Post and Send via Stripe"
+          ],
+          format: 'public."invoiceAutomation"',
           type: "string"
         }
       },
@@ -224134,6 +224168,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesInvoice.automateOn": {
+      name: "automateOn",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customFieldTable": {
       name: "customFieldTable",
       description: "customFieldTable",
@@ -255019,6 +255059,18 @@ export default {
     },
     "rowFilter.salesInvoices.sendVia": {
       name: "sendVia",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.automateOn": {
+      name: "automateOn",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.agreementInvoiceAutomation": {
+      name: "agreementInvoiceAutomation",
       required: false,
       in: "query",
       type: "string"

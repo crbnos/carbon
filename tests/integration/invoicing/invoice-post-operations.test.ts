@@ -808,6 +808,8 @@ test("a send queued more than 15 minutes ago needs review, as its badge reads No
         "status",
         "postingDate",
         "automationHoldReason",
+        "automateOn",
+        "agreementInvoiceAutomation",
         "sentAt",
         "sentTo",
         "sendError",

@@ -294,3 +294,68 @@ test("deleting the agreement deletes its invoice edit", async ({ db }) => {
     .execute();
   expect(left).toEqual([]);
 });
+
+test("changing a line's unit drops that line's wording, and keeps the other lines'", async ({
+  db
+}) => {
+  const f = await createRental(db, { units: 2 });
+  const [lineA, lineB] = f.lineIds;
+  await f.db
+    .insertInto("documentEdit")
+    .values({
+      companyId: f.companyId,
+      documentType: "rentalAgreementInvoice",
+      documentId: f.agreementId,
+      settings: {
+        valueEdits: {
+          rows: {
+            [`line:${lineA}`]: { "line.description": WORDING },
+            [`line:${lineB}`]: { "line.description": "Weekly rental" }
+          }
+        }
+      },
+      createdBy: "system"
+    })
+    .execute();
+  const unit = await f.db
+    .selectFrom("fixedAsset")
+    .select(["fixedAssetClassId", "locationId", "itemId"])
+    .where("id", "=", f.fixedAssetIds[0]!)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  const swapped = `${f.fixedAssetIds[0]}-swapped`;
+  await seed(f, (trx) =>
+    trx
+      .insertInto("fixedAsset")
+      .values({
+        ...unit,
+        id: swapped,
+        fixedAssetId: `${f.fixedAssetReadableIds[0]}-S`,
+        name: "Scissor lift swapped",
+        status: "Active",
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute()
+  );
+
+  await f.db
+    .updateTable("rentalAgreementLine")
+    .set({ fixedAssetId: swapped })
+    .where("id", "=", lineA!)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  const edit = await f.db
+    .selectFrom("documentEdit")
+    .select("settings")
+    .where("companyId", "=", f.companyId)
+    .where("documentType", "=", "rentalAgreementInvoice")
+    .where("documentId", "=", f.agreementId)
+    .executeTakeFirstOrThrow();
+  expect(edit.settings).toEqual({
+    valueEdits: {
+      rows: { [`line:${lineB}`]: { "line.description": "Weekly rental" } }
+    }
+  });
+});

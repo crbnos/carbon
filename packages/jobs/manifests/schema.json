@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261214093143",
+  "schemaVersion": "20261214083414",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-11T21:17:24.632Z",
+  "exportedAt": "2026-12-14T08:42:28.841Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -8308,7 +8308,8 @@
         "sendError",
         "customerContractId",
         "sendQueuedAt",
-        "sendVia"
+        "sendVia",
+        "automateOn"
       ]
     },
     {

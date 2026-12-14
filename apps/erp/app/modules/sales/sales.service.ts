@@ -180,9 +180,9 @@ import {
 import {
   effectiveInvoiceAutomation,
   type InvoiceAutomation,
+  invoiceAutomationPosts,
   type PlannedInvoice,
   planAgreementRentalInvoices,
-  RENTAL_HOLD_EARLY_INVOICE,
   type RentalInvoiceLineValues,
   rentalInvoiceTotals,
   rentLineDescription
@@ -17392,6 +17392,7 @@ function pendingRentalPeriods(
       "p.rateUnitApplied",
       "p.isAdjustment",
       "p.voidedSalesInvoiceId",
+      "p.dueOn",
       "l.lessorClassification",
       "fa.name as assetName",
       "fa.serialNumber"
@@ -17935,6 +17936,12 @@ export type EarlyRentalInvoicePreview = {
   /** The due early-return credits, net (a positive amount), drafted on their
    *  own credit memo; 0 when none is due. */
   earlyReturnCredit: number;
+  /** The day the daily run posts it, per the agreement's mode: the first
+   *  period's due date. Null when a person posts it (`holdReason`, or a mode
+   *  that never posts). */
+  automateOn: string | null;
+  /** Why it waits for a person, as the daily run would hold these lines. */
+  holdReason: string | null;
 };
 
 type EarlyRentalInvoiceArgs = {
@@ -18058,17 +18065,40 @@ async function planEarlyRentalInvoice(
     );
   }
 
-  // One combined invoice; the caller holds it. The adjustments never go on
-  // it (`planAgreementRentalInvoices`).
+  const companySettings = await trx
+    .selectFrom("companySettings")
+    .select("invoiceAutomation")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  const mode = effectiveInvoiceAutomation(
+    agreement.invoiceAutomation,
+    companySettings?.invoiceAutomation ?? "Draft Only"
+  );
+  // One combined invoice, held when the daily run would hold any invoice it
+  // drafts from these lines. The adjustments never go on it
+  // (`planAgreementRentalInvoices`).
   const { planned, agreementTaxPercent } = await planRentalRows(trx, {
     companyId,
     agreement,
-    mode: "Draft Only",
+    mode,
     asOf: today,
     periods: [...next.periods, ...adjustments],
     charges
   });
-  const lines = planned[0]?.lines ?? [];
+  const lines = planned.flatMap((invoice) => invoice.lines);
+  const holdReason =
+    planned.find((invoice) => invoice.holdReason)?.holdReason ?? null;
+  const firstDueOn = next.periods.reduce<string | null>(
+    (first, period) =>
+      first === null || period.dueOn < first ? period.dueOn : first,
+    null
+  );
+  const automateOn =
+    invoiceAutomationPosts(mode) && !holdReason
+      ? firstDueOn && firstDueOn > today
+        ? firstDueOn
+        : today
+      : null;
   if (lines.length === 0 && adjustments.length === 0) {
     throw new RentalEarlyInvoiceRefusal(
       "Nothing is left to invoice on this agreement"
@@ -18083,7 +18113,9 @@ async function planEarlyRentalInvoice(
     earlyReturnCredit: round(
       -adjustments.reduce((sum, row) => sum + Number(row.amount), 0),
       decimals
-    )
+    ),
+    automateOn,
+    holdReason
   };
   return {
     agreement,
@@ -18156,8 +18188,9 @@ export async function previewEarlyRentalInvoice(
   });
 }
 
-/** Drafts the early invoice, held so the daily automation never posts it,
- *  whatever the mode or who drafted it. With an early-return credit due it
+/** Drafts the early invoice. Under a mode that posts, the daily run posts
+ *  (and sends) it on its first period's due date unless its lines would be
+ *  held; a person may post it sooner. With an early-return credit due it
  *  also drafts the credit memo, and refuses, writing nothing, unless
  *  `canDraftCreditMemo`. */
 export async function draftEarlyRentalInvoice(
@@ -18203,7 +18236,8 @@ export async function draftEarlyRentalInvoice(
             generation,
             agreement,
             lines,
-            RENTAL_HOLD_EARLY_INVOICE
+            preview.holdReason,
+            preview.automateOn
           )
         : null;
     const creditMemoId =
@@ -18342,7 +18376,9 @@ async function insertRentalInvoice(
   args: RentalInvoiceGenerationArgs,
   agreement: RentalAgreementRecord,
   lines: LineValues[],
-  holdReason: string | null
+  holdReason: string | null,
+  /** A person's early invoice: the day the daily run posts it. */
+  automateOn: string | null = null
 ): Promise<string> {
   const { companyId, asOf, userId } = args;
 
@@ -18381,6 +18417,7 @@ async function insertRentalInvoice(
       totalAmount,
       opportunityId: opportunity.id,
       automationHoldReason: holdReason,
+      automateOn,
       companyId,
       createdBy: userId
     })

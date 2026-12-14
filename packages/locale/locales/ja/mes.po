@@ -430,7 +430,7 @@ msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "手持ちの在庫をビンに追加し、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
 
 msgid "Add to bin"
 msgstr "ビンに追加"
@@ -498,7 +498,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "同時に別の変更が保存されました。もう一度お試しください。"
 
 msgid "another job"
 msgstr "別の製造指図"
@@ -850,10 +850,10 @@ msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "クリックして出庫、スクラップ、または依頼"
 
 msgid "Click to request"
-msgstr ""
+msgstr "クリックして依頼"
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -1422,7 +1422,7 @@ msgid "Failed to save the hours"
 msgstr "時間の保存に失敗しました"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "購買への送信に失敗しました"
 
 msgid "Failed to submit the week"
 msgstr "週の提出に失敗しました"
@@ -1729,7 +1729,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "まだ「{table}」レコードで使用されています。最初にそれを除去してください。"
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "別のレコードでまだ使用されています。先に削除してください。"
 
 msgid "Italic"
 msgstr "斜体"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "購買"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "この部品について購買に依頼済みです。"
 
 msgid "Quality"
 msgstr "品質"
@@ -3108,7 +3108,7 @@ msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "依頼"
 
 msgid "Request cancelled"
 msgstr "依頼がキャンセルされました"
@@ -3123,7 +3123,7 @@ msgid "Request material"
 msgstr "資材を依頼"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "購買を依頼"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリからの6桁コードが必要です。"
@@ -3473,7 +3473,7 @@ msgid "Send to Carbon"
 msgstr "Carbonに送信"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "購買に送信しました"
 
 msgid "Separate lots"
 msgstr "個別のロット"
@@ -3894,7 +3894,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "この工程の完了数量が必要数量 {targetQuantity} を下回っています。"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "現在データベースを利用できません。しばらくしてから再度お試しください。"
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日付がエントリー期間前です。理由はエントリーと共に保持されます。"
@@ -4480,7 +4480,7 @@ msgid "Your profile could not be loaded."
 msgstr "プロフィールを読み込めませんでした。"
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "セッションが終了しました。再度サインインしてください。"
 
 msgid "Your session was locked after inactivity."
 msgstr "非アクティビティ後、セッションはロック中になりました。"

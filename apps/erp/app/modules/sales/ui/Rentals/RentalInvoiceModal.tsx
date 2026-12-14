@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
+import { formatDate } from "@carbon/utils/date";
 import { parseDate } from "@internationalized/date";
 import { Plural, SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -109,9 +110,10 @@ function RentalInvoiceBody({
           <Trans>Invoice {readableId}</Trans>
         </ModalTitle>
         <ModalDescription>
-          <Trans>
-            The invoice stays a draft. Nothing is posted or emailed.
-          </Trans>
+          <EarlyInvoiceOutcome
+            automateOn={invoice?.automateOn ?? null}
+            holdReason={invoice?.holdReason ?? null}
+          />
         </ModalDescription>
       </ModalHeader>
       <ModalBody>
@@ -207,6 +209,32 @@ function RentalInvoiceBody({
         </Submit>
       </ModalFooter>
     </ValidatedForm>
+  );
+}
+
+/** What happens to the draft: the daily run posts it on its first period's
+ *  due date, or a person posts it (held, or a mode that never posts). */
+function EarlyInvoiceOutcome({
+  automateOn,
+  holdReason
+}: {
+  automateOn: string | null;
+  holdReason: string | null;
+}) {
+  if (automateOn) {
+    const date = formatDate(automateOn);
+    return (
+      <Trans>
+        It stays a draft you can edit until {date}. Then it is posted and sent
+        as the agreement's Invoicing says.
+      </Trans>
+    );
+  }
+  if (holdReason) {
+    return <Trans>It stays a draft for you to post: {holdReason}</Trans>;
+  }
+  return (
+    <Trans>The invoice stays a draft. Nothing is posted or emailed.</Trans>
   );
 }
 

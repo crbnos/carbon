@@ -582,6 +582,8 @@ describe("salesInvoiceState", () => {
     status: "Submitted",
     postingDate: "2026-12-01",
     automationHoldReason: null,
+    automateOn: null,
+    agreementInvoiceAutomation: null,
     sentAt: null,
     sentTo: null,
     sendError: null,
@@ -618,6 +620,40 @@ describe("salesInvoiceState", () => {
       )
     ).toEqual({ state: "Needs Review", sendState: null, canSend: false });
   });
+
+  it("a Draft the daily run posts on a day is Scheduled; a hold wins over it", () => {
+    const early = {
+      status: "Draft",
+      postingDate: null,
+      automateOn: "2027-01-25",
+      agreementInvoiceAutomation: "Post and Email" as const
+    };
+    expect(decide(invoice(early))).toEqual({
+      state: "Scheduled",
+      sendState: null,
+      canSend: false
+    });
+    expect(
+      salesInvoiceState(invoice({ ...early, automationHoldReason: "Charges" }))
+    ).toBe("Needs Review");
+  });
+
+  // The daily run reads the agreement's Invoicing when it runs, so the badge does too.
+  it.each(["Draft Only", "Manual"] as const)(
+    "a Draft scheduled while its agreement posted is a plain Draft once the agreement's Invoicing is %s",
+    (mode) => {
+      expect(
+        salesInvoiceState(
+          invoice({
+            status: "Draft",
+            postingDate: null,
+            automateOn: "2027-01-25",
+            agreementInvoiceAutomation: mode
+          })
+        )
+      ).toBe("Draft");
+    }
+  );
 
   it("a post left Pending is Pending, not Draft, and cannot be sent", () => {
     expect(decide(invoice({ status: "Pending", postingDate: null }))).toEqual({

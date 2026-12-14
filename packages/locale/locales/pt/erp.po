@@ -272,7 +272,7 @@ msgstr "{0, plural, one {Todas as linhas correspondentes selecionadas (cerca de 
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {# pedido de compra aprovado.} other {# pedidos de compra aprovados.}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -284,7 +284,7 @@ msgstr "{0, plural, one {# alocação copiada} other {# alocações copiadas}}"
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {Não foi possível aprovar # pedido de compra:} other {Não foi possível aprovar # pedidos de compra:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -320,7 +320,7 @@ msgstr "{0, plural, one {Remover este caminho também desconectará # conexão.}
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {# ignorado: você não pode aprová-lo ou ele não precisa mais de aprovação.} other {# ignorados: você não pode aprová-los ou eles não precisam mais de aprovação.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1007,7 +1007,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {# linha correspondente selecionada} other {Todas as # linhas correspondentes selecionadas}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {Aprovar # pedido de compra} other {Aprovar # pedidos de compra}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {Dissolver # lote de produção} other {Dissolver # lotes de produção}}"
@@ -4519,7 +4519,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Anual. Começa a partir da taxa de empréstimo incremental da empresa."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Outra alteração foi salva ao mesmo tempo. Tente novamente."
 
 msgid "Another company in the group has transactions"
 msgstr "Outra empresa do grupo tem transações"
@@ -4786,7 +4786,7 @@ msgid "Approve all"
 msgstr "Aprovar tudo"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "Aprovar todos ({count})"
 
 msgid "Approve and delete"
 msgstr "Aprovar e excluir"
@@ -4795,10 +4795,10 @@ msgid "Approve and Delete"
 msgstr "Aprovar e Excluir"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "Aprovar todos os pedidos de compra correspondentes"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "Aprovar pedidos de compra"
 
 msgid "Approve Request"
 msgstr "Aprovar Solicitação"
@@ -5810,6 +5810,9 @@ msgstr "Sugerir automaticamente compras de demanda e pontos de ressuprimento"
 
 msgid "Automate"
 msgstr "Automatizar"
+
+msgid "Automate on"
+msgstr "Automatizar em"
 
 msgid "Automate quality flags and notifications"
 msgstr "Automatizar sinalizadores de qualidade e notificações"
@@ -12248,7 +12251,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "O material não utilizado de cada operação retorna assim que a operação é concluída."
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "Cada pedido que você pode aprovar é liberado e o seu PDF é armazenado. Os demais são ignorados. Os fornecedores não recebem e-mail."
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Cada pagamento vence no primeiro dia do seu período."
@@ -17143,7 +17146,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Ainda é usado por um registro «{table}»; remova esse primeiro."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Ainda está sendo usado por outro registro; remova-o primeiro."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nunca mexe no lado do fornecedor nos livros contábeis. Anule primeiro as remessas e os adiantamentos do pedido e remova suas linhas das faturas de compra. A operação é recusada até que você faça isso."
@@ -17156,6 +17159,12 @@ msgstr "Exclui permanentemente este pedido de compra e todas as suas linhas, ind
 
 msgid "It shows with no hours until you add some."
 msgstr "Aparece sem horas até você adicionar algumas."
+
+msgid "It stays a draft for you to post: {holdReason}"
+msgstr "Continua como rascunho para você contabilizar: {holdReason}"
+
+msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
+msgstr "Continua como rascunho que você pode editar até {date}. Depois, será contabilizado e enviado conforme indicado no Faturamento do contrato."
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Ele foi removido depois que esta página foi carregada. Recarregue a página e tente novamente."
@@ -21442,7 +21451,7 @@ msgid "No projects yet"
 msgstr "Nenhum projeto ainda"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "Nenhum pedido de compra foi aprovado: nenhum deles está aguardando a sua aprovação."
 
 msgid "No purchases in this period"
 msgstr "Nenhuma compra neste período"
@@ -24456,6 +24465,9 @@ msgstr "Contabilizado <0/> por <1/>"
 msgid "Posted At"
 msgstr "Postado em"
 
+msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Contabilizado automaticamente em {automateOn}, depois enviado conforme indicado no Faturamento do contrato. Contabilize-o você mesmo para enviá-lo antes."
+
 msgid "Posted by"
 msgstr "Postado por"
 
@@ -24491,6 +24503,9 @@ msgstr "Data de contabilização alterada"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "A contabilização reembolsa os adiantamentos mantidos para este documento."
+
+msgid "Posts {automateOn}"
+msgstr "Contabiliza em {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Contabiliza um novo lançamento com todos os valores invertidos, na data escolhida, e marca este lançamento como Estornado. A data não pode ser anterior à data de contabilização deste lançamento nem estar em um período Fechado."
@@ -32613,7 +32628,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "O limite tracejado abaixo do qual você não deseja que o inventário caia."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "O banco de dados não está disponível no momento. Tente novamente em instantes."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "A data em que a quantidade de uma ordem de produção é necessária — a medida contra a qual a latência é medida e (com Tipo de Prazo) a ordem em que as ordens de produção reivindicam capacidade. Não é uma âncora de colocação; uma ordem de produção sem data de vencimento ainda é programada."
@@ -37852,7 +37867,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Seu motivo e a decisão são mantidos no log de auditoria."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Sua sessão foi encerrada. Entre novamente."
 
 msgid "Your session was locked after inactivity."
 msgstr "A sua sessão foi bloqueada após inatividade."

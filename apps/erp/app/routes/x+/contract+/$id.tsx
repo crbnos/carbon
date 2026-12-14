@@ -287,7 +287,8 @@ export async function loader({
   }
   const invoiceLinks: ContractInvoiceLinks = {};
   for (const invoice of salesInvoices.data ?? []) {
-    invoiceLinks[invoice.id] = invoice;
+    // Only a rental agreement's early invoice is scheduled to post.
+    invoiceLinks[invoice.id] = { ...invoice, agreementInvoiceAutomation: null };
   }
   const creditMemoLinks: ContractCreditMemoLinks = {};
   for (const memo of memos.data ?? []) {

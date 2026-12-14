@@ -8,13 +8,14 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
-import { RENTAL_HOLD_EARLY_INVOICE } from "@carbon/utils/rental-invoice-plan";
+import { RENTAL_HOLD_CHARGES } from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { seed } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
+import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
 import * as sales from "~/modules/sales/sales.server";
 import {
   createRentalInvoices,
@@ -381,41 +382,130 @@ test("a fixed term refuses more periods than it has left", async ({ db }) => {
 
 // Drafted as "system" (as an MCP or API caller is): who drafted it must not
 // decide whether the daily automation posts and emails it.
-test("the daily automation leaves an early invoice drafted by the system for a person, and still takes its own draft", async ({
+/** What an early invoice was drafted with: its hold and the day it is posted. */
+async function automation(f: RentalFixture, invoiceId: string | null) {
+  return f.db
+    .selectFrom("salesInvoice")
+    .select([
+      "status",
+      "automationHoldReason",
+      sql<string | null>`"automateOn"::text`.as("automateOn")
+    ])
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", invoiceId!)
+    .executeTakeFirstOrThrow();
+}
+
+// The customer gets an invoice raised ahead on its due date, as any other.
+test("an early invoice under a mode that posts is automated on its first period's due date, never before", async ({
   db
 }) => {
   const f = await createRental(db, { invoiceAutomation: "Post and Email" });
-  const drafted = await earlyInvoice(f, 1);
-  const invoice = await f.db
-    .selectFrom("salesInvoice")
-    .select(["status", "automationHoldReason", "createdBy", "dateIssued"])
-    .where("companyId", "=", f.companyId)
-    .where("id", "=", drafted.invoiceId)
-    .executeTakeFirstOrThrow();
-  expect({ ...invoice, dateIssued: String(invoice.dateIssued) }).toEqual({
+  // October was due on 2026-10-01: invoiced on 2026-10-05, it is due now.
+  const october = await earlyInvoice(f, 1);
+  const november = await earlyInvoice(f, 1);
+  expect(await automation(f, october.invoiceId)).toEqual({
     status: "Draft",
-    automationHoldReason: RENTAL_HOLD_EARLY_INVOICE,
-    createdBy: "system",
-    dateIssued: "2026-10-05"
+    automationHoldReason: null,
+    automateOn: "2026-10-05"
   });
-  expect(await findInvoicesToAutomate(f.db, f.companyId)).toEqual([]);
+  expect(await automation(f, november.invoiceId)).toEqual({
+    status: "Draft",
+    automationHoldReason: null,
+    automateOn: "2026-11-01"
+  });
 
-  // November is due on 2026-11-01: the daily run's draft is automated.
-  const daily = await invokePosting(
-    f.ctx,
-    "create-rental-invoices",
-    { asOf: "2026-11-05" },
-    createRentalInvoices
+  const automated = (today: string) =>
+    findInvoicesToAutomate(f.db, f.companyId, today).then((invoices) =>
+      invoices.map((invoice) => invoice.invoiceId).sort()
+    );
+  expect(await automated("2026-10-31")).toEqual([october.invoiceId]);
+  expect(await automated("2026-11-01")).toEqual(
+    [october.invoiceId!, november.invoiceId!].sort()
   );
-  expect(daily.error).toBeNull();
-  expect(daily.data!.invoices).toHaveLength(1);
-  expect(await findInvoicesToAutomate(f.db, f.companyId)).toEqual([
-    {
-      invoiceId: daily.data!.invoices[0]!.invoiceId,
-      sourceId: f.agreementId,
-      mode: "Post and Email"
-    }
-  ]);
+});
+
+// The invoice reads Scheduled only while the daily run would still post it.
+test("an early invoice reads Scheduled while its agreement posts, and Draft once its Invoicing is Draft Only", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Post and Email" });
+  const { invoiceId } = await earlyInvoice(f, 1);
+  const state = async () =>
+    salesInvoiceState(
+      await f.db
+        .selectFrom("salesInvoices")
+        .select([
+          "status",
+          "postingDate",
+          "automationHoldReason",
+          sql<string | null>`"automateOn"::text`.as("automateOn"),
+          "agreementInvoiceAutomation",
+          "sentAt",
+          "sentTo",
+          "sendError",
+          sql<string | null>`"sendQueuedAt"::text`.as("sendQueuedAt"),
+          "sendVia"
+        ])
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", invoiceId!)
+        .executeTakeFirstOrThrow()
+    );
+  expect(await state()).toBe("Scheduled");
+
+  await f.db
+    .updateTable("rentalAgreement")
+    .set({ invoiceAutomation: "Draft Only" })
+    .where("id", "=", f.agreementId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  expect(await state()).toBe("Draft");
+  expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
+    []
+  );
+});
+
+test("an early invoice under Draft Only stays a draft the daily automation never takes", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Draft Only" });
+  const drafted = await earlyInvoice(f, 1);
+  expect(await automation(f, drafted.invoiceId)).toEqual({
+    status: "Draft",
+    automationHoldReason: null,
+    automateOn: null
+  });
+  expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
+    []
+  );
+});
+
+test("an early invoice with a charge billed separately is held, as the daily run holds that charge", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Post and Email" });
+  await f.db
+    .insertInto("rentalAgreementCharge")
+    .values({
+      rentalAgreementLineId: f.lineIds[0]!,
+      description: "Damage",
+      chargeDate: "2026-10-04",
+      amount: 80,
+      invoiceSeparately: true,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  const drafted = await earlyInvoice(f, 1);
+  expect(await automation(f, drafted.invoiceId)).toEqual({
+    status: "Draft",
+    automationHoldReason: RENTAL_HOLD_CHARGES,
+    automateOn: null
+  });
+  expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
+    []
+  );
 });
 
 test("deleting an early invoice returns its periods to Pending", async ({

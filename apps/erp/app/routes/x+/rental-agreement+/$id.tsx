@@ -175,7 +175,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const invoiceLinks: RentalInvoiceLinks = {};
   for (const line of invoiceLines?.data ?? []) {
     if (line.salesInvoice?.id) {
-      invoiceLinks[line.id] = line.salesInvoice;
+      invoiceLinks[line.id] = {
+        ...line.salesInvoice,
+        agreementInvoiceAutomation:
+          rentalAgreement.data.effectiveInvoiceAutomation
+      };
     }
   }
 

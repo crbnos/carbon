@@ -73797,6 +73797,7 @@ export type Database = {
       salesInvoice: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           companyId: string;
           createdAt: string;
@@ -73840,6 +73841,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId: string;
           createdAt?: string;
@@ -73882,6 +73884,7 @@ export type Database = {
         };
         Update: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId?: string;
           createdAt?: string;
@@ -108367,7 +108370,11 @@ export type Database = {
       };
       salesInvoices: {
         Row: {
+          agreementInvoiceAutomation:
+            | Database["public"]["Enums"]["invoiceAutomation"]
+            | null;
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -116697,7 +116704,11 @@ export type Database = {
       searchSalesInvoices: {
         Args: { company_id: string; terms: string[] };
         Returns: {
+          agreementInvoiceAutomation:
+            | Database["public"]["Enums"]["invoiceAutomation"]
+            | null;
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];

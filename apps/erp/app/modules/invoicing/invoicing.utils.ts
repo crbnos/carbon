@@ -10,6 +10,10 @@ import {
   equals
 } from "@carbon/database/precision";
 import { memoAmounts } from "@carbon/database/tax-components";
+import {
+  type InvoiceAutomation,
+  invoiceAutomationPosts
+} from "@carbon/utils/rental-invoice-plan";
 import { now, parseAbsolute, parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { flatChargeShare } from "../shared/shared.utils";
@@ -628,13 +632,19 @@ export function daysPastDue(asOfDate: string, dateDue: string | null) {
 
 /** The columns an invoice's state is read from: select them with this. */
 export const SALES_INVOICE_SEND_COLUMNS =
-  "status, postingDate, automationHoldReason, sentAt, sentTo, sendError, sendQueuedAt, sendVia" as const;
+  "status, postingDate, automationHoldReason, automateOn, sentAt, sentTo, sendError, sendQueuedAt, sendVia" as const;
 
 /** The columns that say whether an invoice went out. */
 export type SalesInvoiceSendFields = {
   status: string | null;
   postingDate: string | null;
   automationHoldReason: string | null;
+  /** The day the daily run posts and sends a draft made early. */
+  automateOn: string | null;
+  /** Its rental agreement's Invoicing now: the draft posts on `automateOn`
+   *  only while that posts. Not a `salesInvoice` column: the salesInvoices
+   *  view reads it, and a page that knows the agreement sets it. */
+  agreementInvoiceAutomation: InvoiceAutomation | null;
   sentAt: string | null;
   sentTo: string | null;
   sendError: string | null;
@@ -692,6 +702,7 @@ export type SalesInvoiceState =
   | "Draft"
   | "Pending"
   | "Needs Review"
+  | "Scheduled"
   | "Posted"
   | "Voided"
   | Exclude<SalesInvoiceSendState, "Unsent">;
@@ -706,8 +717,11 @@ export function salesInvoiceState(
   if (sendState === null) {
     // A post that crashed can leave its claim Pending until automation puts it back.
     if (invoice.status === "Pending") return "Pending";
-    return invoice.status === "Draft" && invoice.automationHoldReason
-      ? "Needs Review"
+    if (invoice.status !== "Draft") return "Draft";
+    if (invoice.automationHoldReason) return "Needs Review";
+    return invoice.automateOn &&
+      invoiceAutomationPosts(invoice.agreementInvoiceAutomation)
+      ? "Scheduled"
       : "Draft";
   }
   return sendState === "Unsent" ? "Posted" : sendState;

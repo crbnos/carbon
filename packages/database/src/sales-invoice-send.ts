@@ -140,22 +140,24 @@ export async function markSalesInvoiceSent(
 /**
  * Records a failed send of an unsent invoice, never with an empty reason, and
  * ends its queue. With `queuedAt`, only while that queue is still the
- * invoice's: a newer Send owns the invoice's state.
+ * invoice's; without it (an automatic send), only while no Send is queued: a
+ * person's Send owns the invoice's state until it ends.
  */
 export async function markSalesInvoiceSendFailed(
   client: Client,
   invoice: Invoice,
   args: { sendError: string; queuedAt?: string; sendVia?: SalesInvoiceSendVia }
 ): Promise<PostgrestError | null> {
-  let update = salesInvoiceRow(client, invoice)
+  const update = salesInvoiceRow(client, invoice)
     .update({
       sendError: args.sendError.trim() || SALES_INVOICE_SEND_FAILED,
       sendQueuedAt: null,
       ...(args.sendVia ? { sendVia: args.sendVia } : {})
     })
     .is("sentAt", null);
-  if (args.queuedAt) update = update.eq("sendQueuedAt", args.queuedAt);
-  const { error } = await update;
+  const { error } = await (args.queuedAt
+    ? update.eq("sendQueuedAt", args.queuedAt)
+    : update.is("sendQueuedAt", null));
   return error;
 }
 
