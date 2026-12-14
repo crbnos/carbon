@@ -29290,6 +29290,9 @@ msgstr "Invio della fattura"
 msgid "Sends this document for approval before it can go active."
 msgstr "Invia questo documento per l'approvazione prima che possa diventare attivo."
 
+msgid "Sensor"
+msgstr "Sensore"
+
 msgid "Sent"
 msgstr "Inviato"
 
@@ -37246,6 +37249,9 @@ msgstr "Quale evento di produzione avvia l'orologio della vita di magazzino — 
 
 msgid "Which operation was this?"
 msgstr "Di quale operazione si trattava?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Mentre l'ordine di produzione è in pausa, il tempo di lavorazione della macchina passerà a Tempo non attribuito."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Mentre questo dispatch è aperto, il centro di lavoro non è disponibile per la pianificazione (fino all'ora di fine pianificata, o fino al completamento del dispatch)."

@@ -29290,6 +29290,9 @@ msgstr "Sending invoice"
 msgid "Sends this document for approval before it can go active."
 msgstr "Sends this document for approval before it can go active."
 
+msgid "Sensor"
+msgstr "Sensor"
+
 msgid "Sent"
 msgstr "Sent"
 
@@ -37246,6 +37249,9 @@ msgstr "Which manufacturing event starts the shelf-life clock — for example, f
 
 msgid "Which operation was this?"
 msgstr "Which operation was this?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "While the job is paused, the machine's run time will go to Unattributed Time."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."

@@ -4814,28 +4814,77 @@ export async function returnPickedRemaindersForOperation(
  * Ends a cancelled or paused job's running timers, as End shift ends an
  * operator's: a cancelled job must not keep a machine busy, and a paused job
  * takes no new time. A batch timer is left running: it is shared with the
- * batch's other jobs. Returns the ended ids.
+ * batch's other jobs. A paused job's timers end where its pause began (its
+ * open `jobPause`), the instant the sensor sync stops charging it; a timer
+ * that started after that ends at its own start. Returns the ended ids.
  */
 export async function endOpenProductionEventsForJob(
   db: Kysely<KyselyDatabase>,
   args: { jobId: string; companyId: string; userId: string }
 ) {
-  const endTime = datetime.timestamp();
-  return db
-    .updateTable("productionEvent")
-    .set({ endTime, updatedBy: args.userId, updatedAt: endTime })
-    .where("companyId", "=", args.companyId)
-    .where("endTime", "is", null)
-    .where("jobOperationBatchId", "is", null)
-    .where("jobOperationId", "in", (eb) =>
-      eb
-        .selectFrom("jobOperation")
-        .select("id")
-        .where("jobId", "=", args.jobId)
-        .where("companyId", "=", args.companyId)
-    )
-    .returning("id")
-    .execute();
+  return withTransaction(db, async (trx) => {
+    const jobOperationIds = trx
+      .selectFrom("jobOperation")
+      .select("jobOperation.id")
+      .where("jobOperation.jobId", "=", args.jobId)
+      .where("jobOperation.companyId", "=", args.companyId);
+    // Every writer that ends machine time takes the press locks first, and
+    // a sensor sync holds them while it records: on each work center running
+    // the job's Machine time or with its operation loaded, so time a sync
+    // records there while the job pauses is seen and stopped here.
+    const workCenters = await trx
+      .selectFrom("productionEvent")
+      .select("workCenterId")
+      .where("companyId", "=", args.companyId)
+      .where("endTime", "is", null)
+      .where("jobOperationBatchId", "is", null)
+      .where("type", "=", "Machine")
+      .where("workCenterId", "is not", null)
+      .where("jobOperationId", "in", jobOperationIds)
+      .union(
+        trx
+          .selectFrom("workCenterLoad")
+          .select("workCenterId")
+          .where("companyId", "=", args.companyId)
+          .where("unloadedAt", "is", null)
+          .where("jobOperationId", "in", jobOperationIds)
+      )
+      .execute();
+    const workCenterIds = [
+      ...new Set(
+        workCenters
+          .map((row) => row.workCenterId)
+          .filter((id): id is string => id !== null)
+      )
+    ].toSorted();
+    // One at a time, in id order, so two sweeps cannot deadlock.
+    for (const workCenterId of workCenterIds) {
+      await lockMachinePress(trx, { workCenterId, companyId: args.companyId });
+    }
+
+    // Read in SQL: the pause's stamp keeps its microseconds, which a JS Date
+    // would drop, ending the timer just before the pause.
+    const pausedAt = trx
+      .selectFrom("jobPause")
+      .select("jobPause.pausedAt")
+      .where("jobPause.jobId", "=", args.jobId)
+      .where("jobPause.companyId", "=", args.companyId)
+      .where("jobPause.resumedAt", "is", null);
+    const updatedAt = datetime.timestamp();
+    return trx
+      .updateTable("productionEvent")
+      .set({
+        endTime: sql<string>`GREATEST(${sql.ref("startTime")}, COALESCE((${pausedAt}), ${updatedAt}::timestamptz))`,
+        updatedBy: args.userId,
+        updatedAt
+      })
+      .where("companyId", "=", args.companyId)
+      .where("endTime", "is", null)
+      .where("jobOperationBatchId", "is", null)
+      .where("jobOperationId", "in", jobOperationIds)
+      .returning("id")
+      .execute();
+  });
 }
 
 /**
@@ -16102,7 +16151,7 @@ export async function getJobRunningTimers(
   return client
     .from("productionEvent")
     .select(
-      "id, type, startTime, employeeId, jobOperationId, jobOperationBatchId, jobOperation!inner(description, jobId), workCenter(name)"
+      "id, type, startTime, employeeId, createdBy, jobOperationId, jobOperationBatchId, jobOperation!inner(description, jobId), workCenter(name)"
     )
     .eq("jobOperation.jobId", args.jobId)
     .eq("companyId", args.companyId)

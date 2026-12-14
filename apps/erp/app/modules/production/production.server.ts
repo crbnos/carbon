@@ -907,7 +907,8 @@ export const pauseJob = defineServiceFn({
  * @remarks
  * Each timer's operation, work center, type, operator and start time, oldest
  * first. A timer with a `jobOperationBatchId` is a batch's shared timer,
- * which a pause leaves running.
+ * which a pause leaves running. A timer `createdBy` "system" is a machine
+ * sensor's.
  */
 export const getJobRunningTimers = defineServiceFn({
   input: z.object({ jobId: z.string() }),

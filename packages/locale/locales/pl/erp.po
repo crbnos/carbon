@@ -29290,6 +29290,9 @@ msgstr "Wysyłanie faktury"
 msgid "Sends this document for approval before it can go active."
 msgstr "Wysyła ten dokument do zatwierdzenia, zanim będzie mógł zostać aktywny."
 
+msgid "Sensor"
+msgstr "Czujnik"
+
 msgid "Sent"
 msgstr "Wysłano"
 
@@ -37246,6 +37249,9 @@ msgstr "Które zdarzenie produkcyjne uruchamia zegar czasu przechowywania — na
 
 msgid "Which operation was this?"
 msgstr "Która to była operacja?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Gdy zlecenie produkcyjne jest wstrzymane, czas obróbki maszyny zostanie zaliczony do czasu nieprzypisanego."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Dopóki to zlecenie utrzymania ruchu jest otwarte, stanowisko robocze jest niedostępne dla harmonogramu (do zaplanowanego czasu zakończenia lub do czasu ukończenia zlecenia)."

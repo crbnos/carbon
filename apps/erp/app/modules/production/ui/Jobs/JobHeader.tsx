@@ -1443,6 +1443,7 @@ function JobPauseModal({
   const stopping = timers.filter((timer) => !timer.jobOperationBatchId);
   const batched = timers.filter((timer) => timer.jobOperationBatchId);
   const stoppingCount = stopping.length;
+  const sensorStopping = stopping.some(isSensorTimer);
 
   return (
     <Modal
@@ -1476,6 +1477,15 @@ function JobPauseModal({
                     Time logged so far will be saved. Operators won't be able to
                     log more time on this job until it's resumed.
                   </Trans>
+                  {sensorStopping && (
+                    <>
+                      {" "}
+                      <Trans>
+                        While the job is paused, the machine's run time will go
+                        to Unattributed Time.
+                      </Trans>
+                    </>
+                  )}
                 </AlertDescription>
               </Alert>
             )}
@@ -1550,10 +1560,21 @@ function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
         </span>
       </VStack>
       <div className="shrink-0">
-        <EmployeeAvatar employeeId={timer.employeeId} />
+        {isSensorTimer(timer) ? (
+          <span className="text-xs text-muted-foreground">
+            <Trans>Sensor</Trans>
+          </span>
+        ) : (
+          <EmployeeAvatar employeeId={timer.employeeId} />
+        )}
       </div>
     </HStack>
   );
+}
+
+/** A machine sensor's time: the OEE sync writes it as the system user. */
+function isSensorTimer(timer: RunningTimers[number]) {
+  return timer.createdBy === "system";
 }
 
 function JobExpediteModal({

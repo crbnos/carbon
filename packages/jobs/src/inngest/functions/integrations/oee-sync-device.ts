@@ -333,6 +333,46 @@ export async function syncOeeDevice({
         .execute()
     ]);
 
+    // When each loaded operation's job was paused. The sync runs after the
+    // time it records, so the job's status now cannot say whether it was
+    // paused then.
+    const loadedOperationIds = [
+      ...new Set(loadRows.map((row) => row.jobOperationId))
+    ];
+    const pauseRows =
+      loadedOperationIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("jobPause")
+            .innerJoin("jobOperation", (join) =>
+              join
+                .onRef("jobOperation.jobId", "=", "jobPause.jobId")
+                .onRef("jobOperation.companyId", "=", "jobPause.companyId")
+            )
+            .select([
+              "jobOperation.id as jobOperationId",
+              "jobPause.pausedAt",
+              "jobPause.resumedAt"
+            ])
+            .where("jobOperation.id", "in", loadedOperationIds)
+            .where("jobPause.companyId", "=", device.companyId)
+            .where((eb) =>
+              eb.or([
+                eb("jobPause.resumedAt", "is", null),
+                eb("jobPause.resumedAt", ">", windowFrom)
+              ])
+            )
+            .execute();
+    const pausesOf = new Map<string, { from: string; to: string | null }[]>();
+    for (const row of pauseRows) {
+      const pauses = pausesOf.get(row.jobOperationId) ?? [];
+      pauses.push({
+        from: toInstant(row.pausedAt),
+        to: toInstant(row.resumedAt)
+      });
+      pausesOf.set(row.jobOperationId, pauses);
+    }
+
     const plan = planMachineTime({
       now,
       minimumStateSeconds,
@@ -341,14 +381,22 @@ export async function syncOeeDevice({
       currentStateAt,
       lastManualChangeAt,
       firstUnplannedPressAt,
-      loads: loadRows.map((row) => ({
-        jobOperationId: row.jobOperationId,
-        from: toInstant(row.loadedAt),
-        to: toInstant(row.unloadedAt),
-        assignable:
-          row.operationStatus !== null &&
-          machineTimeRefusal(row.operationStatus, row.jobStatus) === null
-      })),
+      loads: loadRows.map((row) => {
+        const refusal =
+          row.operationStatus === null
+            ? null
+            : machineTimeRefusal(row.operationStatus, row.jobStatus);
+        return {
+          jobOperationId: row.jobOperationId,
+          from: toInstant(row.loadedAt),
+          to: toInstant(row.unloadedAt),
+          // `paused` decides a pause, not the job's status now.
+          assignable:
+            row.operationStatus !== null &&
+            (refusal === null || refusal === "Paused"),
+          paused: pausesOf.get(row.jobOperationId) ?? []
+        };
+      }),
       blocks: blockRows.map((row) => ({
         from: toInstant(row.blockedFrom),
         to: toInstant(row.blockedTo)

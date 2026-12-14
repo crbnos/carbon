@@ -6,6 +6,7 @@
 // the job and schedule board operations write, and refuse, read back from the
 // rows, and whether the scheduler is told.
 
+import { lockMachinePress } from "@carbon/database/machine-time";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
@@ -25,6 +26,7 @@ import {
 } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { unreachable } from "@tests/helpers/test-context";
+import { sql } from "kysely";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
 
@@ -180,6 +182,155 @@ describe("pausing and reopening a job", () => {
       .where("endTime", "=", "2026-12-08T09:00:00.000Z")
       .execute();
     expect(keptItsEnd).toEqual([{ id: ended.id }]);
+  });
+
+  // The pause's stored start is where the sensor sync stops charging the job,
+  // so the timers it stops end at that same instant.
+  test("pausing a job stops its timers where the pause began", async ({
+    as,
+    company
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    const [running] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .execute()
+    );
+
+    await production.pauseJob(as.employee(JOBS), {
+      jobId,
+      stopRunningTimers: true
+    });
+
+    const { rows } = await sql<{ endsAtPause: boolean }>`
+      SELECT pe."endTime" = jp."pausedAt" AS "endsAtPause"
+      FROM "productionEvent" pe, "jobPause" jp
+      WHERE pe."id" = ${running.id} AND jp."jobId" = ${jobId}
+        AND jp."resumedAt" IS NULL
+    `.execute(company.db);
+    expect(rows).toEqual([{ endsAtPause: true }]);
+  });
+
+  // A Start that waited on the job's row lock behind the pause can begin
+  // after the pause's stamp: its timer stops, but never before it started.
+  test("a timer that started after the pause began ends at its own start", async ({
+    as,
+    company
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    const later = "2099-01-01T08:00:00.000Z";
+    const [running] = await seed(company, (trx) =>
+      trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Labor",
+          workCenterId,
+          startTime: later,
+          employeeId: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .execute()
+    );
+
+    await production.pauseJob(as.employee(JOBS), {
+      jobId,
+      stopRunningTimers: true
+    });
+
+    const ended = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", running.id)
+      .where("endTime", "=", later)
+      .execute();
+    expect(ended).toEqual([{ id: running.id }]);
+  });
+
+  // A sensor sync holds the machine press lock while it records. The pause
+  // waits for it, so the time it recorded on the job is stopped too.
+  test("a pause waits for a sensor sync in flight and stops the time it recorded", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { jobId, operationId } = await job(company, {
+      status: "In Progress"
+    });
+    const workCenterId = await createWorkCenter(company);
+    await seed(company, (trx) =>
+      trx
+        .insertInto("workCenterLoad")
+        .values({
+          companyId: company.companyId,
+          workCenterId,
+          jobOperationId: operationId,
+          loadedAt: "2026-12-08T07:00:00.000Z"
+        })
+        .execute()
+    );
+    const [holder, monitor] = await Promise.all([connect(), connect()]);
+    let pausing: ReturnType<typeof production.pauseJob> | undefined;
+    let recorded = "";
+
+    await holder.transaction().execute(async (trx) => {
+      await lockMachinePress(trx, {
+        workCenterId,
+        companyId: company.companyId
+      });
+      let settled = false;
+      pausing = production
+        .pauseJob(as.employee(JOBS), { jobId, stopRunningTimers: true })
+        .finally(() => {
+          settled = true;
+        });
+      await waitUntilAnyBlockedBy(
+        monitor,
+        await backendPid(trx),
+        () => settled
+      );
+      // The sync's open sensor time, committed while the pause waits.
+      const event = await trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: operationId,
+          type: "Machine",
+          workCenterId,
+          startTime: "2026-12-08T08:00:00.000Z",
+          companyId: company.companyId,
+          createdBy: "system"
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      recorded = event.id;
+    });
+
+    expect((await pausing)?.data).toMatchObject({ stoppedTimers: 1 });
+    const stillRunning = await company.db
+      .selectFrom("productionEvent")
+      .select("id")
+      .where("id", "=", recorded)
+      .where("endTime", "is", null)
+      .execute();
+    expect(stillRunning).toEqual([]);
   });
 
   // Stopping someone's timer is confirmed first, from the API as on the screen.

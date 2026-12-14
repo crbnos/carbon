@@ -29290,6 +29290,9 @@ msgstr "請求書を送信中"
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"
 
+msgid "Sensor"
+msgstr "センサー"
+
 msgid "Sent"
 msgstr "送信済"
 
@@ -37246,6 +37249,9 @@ msgstr "どの製造イベントが保存期間時計を開始するか — た�
 
 msgid "Which operation was this?"
 msgstr "これはどの工程でしたか?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "製造指図が一時停止中は、機械の加工時間は未割り当て時間になります。"
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "このディスパッチがオープンの間、作業区はスケジュールに対して利用できません（計画終了時刻まで、またはディスパッチが完了するまで）。"

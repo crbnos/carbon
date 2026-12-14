@@ -29290,6 +29290,9 @@ msgstr "Rechnung wird versendet"
 msgid "Sends this document for approval before it can go active."
 msgstr "Sendet dieses Dokument zur Genehmigung, bevor es aktiv werden kann."
 
+msgid "Sensor"
+msgstr "Sensor"
+
 msgid "Sent"
 msgstr "Gesendet"
 
@@ -37246,6 +37249,9 @@ msgstr "Welches Fertigungsereignis die Lagerfrist-Uhr startet — z. B. Füllen,
 
 msgid "Which operation was this?"
 msgstr "Welcher Arbeitsgang war das?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Während der Fertigungsauftrag pausiert ist, wird die Bearbeitungszeit der Maschine als nicht zugeordnete Zeit erfasst."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Während dieser Instandhaltungsauftrag offen ist, ist der Arbeitsplatz für den Terminplan nicht verfügbar (bis zur geplanten Endzeit oder bis der Instandhaltungsauftrag fertiggestellt ist)."

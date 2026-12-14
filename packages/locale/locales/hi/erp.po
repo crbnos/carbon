@@ -29290,6 +29290,9 @@ msgstr "चालान भेज रहे हैं"
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
 
+msgid "Sensor"
+msgstr "सेंसर"
+
 msgid "Sent"
 msgstr "भेजा गया"
 
@@ -37246,6 +37249,9 @@ msgstr "कौन सी विनिर्माण घटना शेल्�
 
 msgid "Which operation was this?"
 msgstr "यह कौन-सा ऑपरेशन था?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "जब जॉब रुका हुआ है, तब मशीन का रन समय अनिर्दिष्ट समय में चला जाएगा।"
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "जबकि यह रखरखाव कार्य खुला है, वर्क सेंटर शेड्यूल के लिए अनुपलब्ध है (योजनाबद्ध समाप्ति समय तक, या जब तक रखरखाव कार्य पूर्ण नहीं हो जाता)।"

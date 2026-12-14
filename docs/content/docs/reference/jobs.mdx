@@ -59,7 +59,7 @@ While the job is paused:
 
 - Its operations stay on the MES schedule and still open, but no timer can start on them. See [when the job is paused](/docs/reference/mes#when-the-job-is-paused).
 - In the office, no time entry on the job can be added, changed or deleted. The one change allowed is to close a timer that still runs.
-- Machine time from a sensor goes to [unattributed time](/docs/integrations/oee#unattributed-time), not to the job's operations.
+- Machine time from a sensor goes to [unattributed time](/docs/integrations/oee#unattributed-time), not to the job's operations. Run time from before the pause and after the resume stays on the operations, however late Carbon syncs.
 
 ## Operations
 

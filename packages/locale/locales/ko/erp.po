@@ -29290,6 +29290,9 @@ msgstr "송장 전송 중"
 msgid "Sends this document for approval before it can go active."
 msgstr "이 문서를 활성화하기 전에 승인을 위해 전송합니다."
 
+msgid "Sensor"
+msgstr "센서"
+
 msgid "Sent"
 msgstr "전송됨"
 
@@ -37246,6 +37249,9 @@ msgstr "유효기간 계산이 시작되는 제조 이벤트 — 예를 들어 �
 
 msgid "Which operation was this?"
 msgstr "어떤 공정이었나요?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "작업 지시가 일시 중지된 동안 기계의 가공 시간은 미귀속 시간으로 기록됩니다."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "이 유지보수 지시가 열려 있는 동안 작업장은 일정에 사용할 수 없습니다(계획된 종료 시간까지 또는 지시가 완료될 때까지)."

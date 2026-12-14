@@ -29290,6 +29290,9 @@ msgstr "Отправка счета-фактуры"
 msgid "Sends this document for approval before it can go active."
 msgstr "Отправляет этот документ на утверждение перед тем, как он сможет стать активным."
 
+msgid "Sensor"
+msgstr "Датчик"
+
 msgid "Sent"
 msgstr "Отправлено"
 
@@ -37246,6 +37249,9 @@ msgstr "Какое производственное событие запуск�
 
 msgid "Which operation was this?"
 msgstr "Какая это была операция?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Пока производственный заказ приостановлен, время обработки станка будет записано в Неучтённое время."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Пока это отправление открыто, рабочий центр недоступен для расписания (до запланированного времени окончания или до завершения отправления)."

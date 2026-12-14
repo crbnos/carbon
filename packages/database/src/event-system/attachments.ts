@@ -180,7 +180,8 @@ export const attachments = {
     after: [
       "sync_insert_job_make_method",
       "sync_job_recompute_service_line",
-      "sync_advance_document_sequence"
+      "sync_advance_document_sequence",
+      "sync_job_pause_history"
     ],
     events: true,
     statement: ["broadcast_table_changes"]

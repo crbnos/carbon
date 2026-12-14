@@ -29290,6 +29290,9 @@ msgstr "Fatura gönderiliyor"
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."
 
+msgid "Sensor"
+msgstr "Sensör"
+
 msgid "Sent"
 msgstr "Gönderildi"
 
@@ -37246,6 +37249,9 @@ msgstr "Hangi üretim olayı raf ömrü saatini başlatır — örneğin, doldur
 
 msgid "Which operation was this?"
 msgstr "Bu hangi operasyondu?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "İş emri duraklatılmışken makinenin işleme süresi Atanmamış Süre'ye aktarılır."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Bu sevkiyat açık olsa da, iş merkezi plana kullanılamaz (planlanan bitiş saatine veya sevkiyat tamamlanana kadar)."

@@ -29290,6 +29290,9 @@ msgstr "正在发送发票"
 msgid "Sends this document for approval before it can go active."
 msgstr "在文件启用前发送进行审批。"
 
+msgid "Sensor"
+msgstr "传感器"
+
 msgid "Sent"
 msgstr "已发送"
 
@@ -37246,6 +37249,9 @@ msgstr "哪个制造事件启动保质期时钟 — 例如填充、密封或最�
 
 msgid "Which operation was this?"
 msgstr "这是哪个工序?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "工单暂停期间，机器的加工时间将计入未归属时间。"
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "当此派遣打开时，工作中心对计划不可用（直到计划结束时间或派遣完成）。"
