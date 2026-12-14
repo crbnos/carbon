@@ -360,6 +360,7 @@ import type { CategoryMarkups, QuoteLinePriceSource } from "./sales.utils";
 import {
   applyPriceRules,
   asConfiguration,
+  canDeleteRentalAgreement,
   type ContractInvoiceTotal,
   type CustomerPortalRefusal,
   configuredQuoteBasePrice,
@@ -373,6 +374,7 @@ import {
   draftInvoiceTotals,
   getDefaultRentalRates,
   getEffectiveDefaultMarkups,
+  holdsDeposit,
   nextDeliveryDateRecord,
   plannedContractInvoices,
   priceListOverrideScopes,
@@ -10279,23 +10281,60 @@ export async function saveRentalAgreementContacts(
   });
 }
 
-/** Only a Draft, or one cancelled before it was activated, can be deleted
- *  (`canDeleteRentalAgreement`). An activated one has billing periods and
- *  possibly invoices; it is cancelled or closed instead.
+/**
+ * Delete a Draft agreement, or one cancelled before it was activated, that
+ * holds no deposit; otherwise the refusal, and nothing is deleted.
+ *
+ * @remarks
+ * Run it in a transaction: the agreement row is locked first, so a deposit
+ * recorded at the same time (its foreign key locks the row too) either lands
+ * before the check and refuses the delete, or waits and then fails on the
+ * deleted agreement. Without the lock the delete would unlink it
+ * (`payment.rentalAgreementId` is ON DELETE SET NULL).
  */
 export async function deleteRentalAgreement(
-  client: SupabaseClient<Database>,
-  rentalAgreementId: string,
-  companyId: string
-) {
-  return client
-    .from("rentalAgreement")
-    .delete()
-    .eq("id", rentalAgreementId)
-    .eq("companyId", companyId)
-    .or("status.eq.Draft,and(status.eq.Cancelled,activatedAt.is.null)")
-    .select("id")
-    .single();
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  rentalAgreementId: string
+): Promise<{ category: "notFound" | "rule"; message: string } | null> {
+  const agreement = await db
+    .selectFrom("rentalAgreement")
+    .select(["status", "activatedAt"])
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!agreement) {
+    return { category: "notFound", message: "Rental agreement not found" };
+  }
+  if (!canDeleteRentalAgreement(agreement)) {
+    return {
+      category: "rule",
+      message:
+        "Only a Draft rental agreement, or one cancelled before it was activated, can be deleted"
+    };
+  }
+
+  const payments = await db
+    .selectFrom("payment")
+    .select("status")
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (holdsDeposit(payments)) {
+    return {
+      category: "rule",
+      message:
+        "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
+    };
+  }
+
+  await db
+    .deleteFrom("rentalAgreement")
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return null;
 }
 
 export async function getRentalAgreementLines(

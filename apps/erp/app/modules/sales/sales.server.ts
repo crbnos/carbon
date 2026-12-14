@@ -11626,38 +11626,15 @@ export const deleteRentalAgreement = defineServiceFn({
   permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
     const id = input.rentalAgreementId as string;
-    const agreement = await service.ownRentalAgreement(ctx, id);
-    if (agreement instanceof Error) return agreement;
-    if (!utils.canDeleteRentalAgreement(agreement)) {
-      return ctx.error(
-        "rule",
-        "Only a Draft rental agreement, or one cancelled before it was activated, can be deleted"
+    const settled = await ctx.transaction(async (tx) => {
+      const refusal = await service.deleteRentalAgreement(
+        tx.asSystem.pg,
+        ctx.company.id,
+        id
       );
-    }
-
-    const deposits = await service.getRentalAgreementDeposits(
-      ctx.asCaller.supabase,
-      id,
-      ctx.company.id
-    );
-    if (deposits.error) {
-      return ctx.error("internal", "Failed to load deposits", deposits.error);
-    }
-    if (utils.holdsDeposit(deposits.data)) {
-      return ctx.error(
-        "rule",
-        "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
-      );
-    }
-
-    return unwrap(
-      ctx,
-      await service.deleteRentalAgreement(
-        ctx.asCaller.supabase,
-        id,
-        ctx.company.id
-      )
-    );
+      return refusal ? tx.error(refusal.category, refusal.message) : { id };
+    });
+    return settled.data ?? settled.error;
   }
 });
 
