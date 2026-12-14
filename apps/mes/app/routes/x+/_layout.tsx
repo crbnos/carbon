@@ -337,6 +337,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     autoStartOperationTimer:
       consoleEnabled &&
       consoleMode &&
+      !!pinnedInUser &&
       companySettings.data?.autoStartOperationTimer === true,
     location: locationId,
     locationEmployeeIds,

@@ -81,6 +81,7 @@ export class Operation extends TestRecord<Made<typeof create>> {
   async start() {
     await this.openInMes();
     await this.ui.action("operation.start").tap({ waitForSubmission: true });
+    await this.ui.sees(/^(Setup|Labor|Machine) running/);
   }
 
   /** Issues `quantity` of a material to it, from wherever the MES takes it. */
