@@ -734,7 +734,7 @@ export const cancelJob = defineServiceFn({
     try {
       const ended = await service.endOpenProductionEventsForJob(
         ctx.asSystem.pg,
-        { jobId, companyId, userId }
+        { jobId, companyId, userId, atPause: false }
       );
       // Batch timers are not ended here, so every ended event with time
       // posts; one stopped within half a second of its start has none.
@@ -872,7 +872,7 @@ export const pauseJob = defineServiceFn({
     try {
       const ended = await service.endOpenProductionEventsForJob(
         ctx.asSystem.pg,
-        { jobId, companyId, userId }
+        { jobId, companyId, userId, atPause: true }
       );
       stoppedTimers = ended.length;
       // Batch timers are not ended here, so every ended event with time

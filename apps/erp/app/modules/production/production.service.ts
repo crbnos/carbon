@@ -4815,15 +4815,19 @@ export async function returnPickedRemaindersForOperation(
  * Ends a cancelled or paused job's running timers, as End shift ends an
  * operator's: a cancelled job must not keep a machine busy, and a paused job
  * takes no new time. A batch timer is left running: it is shared with the
- * batch's other jobs. A paused job's timers end where its pause began (its
- * open `jobPause`), the instant the sensor sync stops charging it; a timer
- * that started after that ends at its own start. Returns the ended ids, and
+ * batch's other jobs. At a pause (`atPause`) the timers end where the pause
+ * began (the open `jobPause`), the instant the sensor sync stops charging the
+ * job; a timer that started after that ends at its own start. A cancel ends
+ * them now and reads no pause history, so it works before that table's
+ * migration applies (deploys are not ordered). Returns the ended ids, and
  * whether each holds time to post (its `duration`, in whole seconds, is
  * above zero).
+ *
+ * @param atPause - The job was just paused: end at its recorded pause.
  */
 export async function endOpenProductionEventsForJob(
   db: Kysely<KyselyDatabase>,
-  args: { jobId: string; companyId: string; userId: string }
+  args: { jobId: string; companyId: string; userId: string; atPause: boolean }
 ) {
   return withTransaction(db, async (trx) => {
     const jobOperationIds = trx
@@ -4866,19 +4870,23 @@ export async function endOpenProductionEventsForJob(
     }
 
     // Read in SQL: the pause's stamp keeps its microseconds, which a JS Date
-    // would drop, ending the timer just before the pause.
-    const pausedAt = trx
+    // would drop, ending the timer just before the pause. Built here, run
+    // only at a pause.
+    const openPause = trx
       .selectFrom("jobPause")
       .select("jobPause.pausedAt")
       .where("jobPause.jobId", "=", args.jobId)
       .where("jobPause.companyId", "=", args.companyId)
       .where("jobPause.resumedAt", "is", null);
     const updatedAt = datetime.timestamp();
+    const endAt = args.atPause
+      ? sql`COALESCE((${openPause}), ${updatedAt}::timestamptz)`
+      : sql`${updatedAt}::timestamptz`;
     return (
       trx
         .updateTable("productionEvent")
         .set({
-          endTime: sql<string>`GREATEST(${sql.ref("startTime")}, COALESCE((${pausedAt}), ${updatedAt}::timestamptz))`,
+          endTime: sql<string>`GREATEST(${sql.ref("startTime")}, ${endAt})`,
           updatedBy: args.userId,
           updatedAt
         })

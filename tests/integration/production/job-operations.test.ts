@@ -871,7 +871,8 @@ describe("pausing and reopening a job", () => {
     const ended = await service.endOpenProductionEventsForJob(company.db, {
       jobId,
       companyId: company.companyId,
-      userId: USER
+      userId: USER,
+      atPause: true
     });
 
     expect(ended.map((stopped) => stopped.hasTime)).toEqual([false]);

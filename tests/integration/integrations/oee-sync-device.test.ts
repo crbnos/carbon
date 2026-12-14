@@ -841,6 +841,41 @@ describe("syncOeeDevice against a migrated database", () => {
       expect(await machineEvents()).toEqual(charged(operationId));
     });
 
+    // A resume can commit between the sync's read of the job and its read of
+    // the pauses: the job still reads Paused, but its pause is closed. The
+    // recorded pause decides.
+    test("follows a pause that closed after the job's status was read", async ({
+      connect
+    }) => {
+      const {
+        id,
+        operationId,
+        insert,
+        fakeProvider,
+        sync,
+        machineEvents,
+        unattributedTime
+      } = await pausedThenResumed(connect);
+      await insert("job", {
+        id: id("job"),
+        jobId: id("J"),
+        itemId: id("item"),
+        locationId: id("location"),
+        unitOfMeasureCode: "EA",
+        status: "Paused"
+      });
+
+      await sync(fakeProvider([]).provider);
+
+      expect(await unattributedTime()).toEqual([
+        {
+          startTime: "2026-10-13T10:30:00.000Z",
+          endTime: "2026-10-13T11:00:00.000Z"
+        }
+      ]);
+      expect(await machineEvents()).toEqual(charged(operationId));
+    });
+
     test("hands queued time back to the operation where its job resumed", async ({
       connect
     }) => {

@@ -387,11 +387,12 @@ export async function syncOeeDevice({
             ? null
             : machineTimeRefusal(row.operationStatus, row.jobStatus);
         const paused = pausesOf.get(row.jobOperationId) ?? [];
-        // `paused` decides a pause, not the job's status now. A Paused job
-        // with no open pause (restored from a backup older than the pause
-        // history, or loaded with triggers off) falls back to its status.
-        const pauseRecorded =
-          refusal === "Paused" && paused.some((pause) => pause.to === null);
+        // `paused` decides a pause, not the job's status now: a resume can
+        // commit between the two reads, leaving the status Paused and its
+        // pause closed. A Paused job with no pause in the window (restored
+        // from a backup older than the pause history, or loaded with
+        // triggers off) falls back to its status.
+        const pauseRecorded = refusal === "Paused" && paused.length > 0;
         return {
           jobOperationId: row.jobOperationId,
           from: toInstant(row.loadedAt),
