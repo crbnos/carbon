@@ -4,6 +4,7 @@
 
 import { accountProfileValidator } from "@carbon/account";
 import {
+  ConflictRefusal,
   ForbiddenRefusal,
   InternalFailure,
   isServiceError,
@@ -21,7 +22,11 @@ import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
 import { LEVELS, pageById } from "@carbon/database/access";
 import { Result } from "@carbon/database/postgrest";
-import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
+import {
+  CONSOLE_PIN_TAKEN,
+  isConsolePinTaken,
+  setEmployeePin
+} from "@carbon/ee/console.server";
 import {
   ACCESS_READER_GATE,
   SUBJECT_RULES,
@@ -55,6 +60,7 @@ import {
 } from "~/modules/shared/shared.service";
 import {
   bulkPermissionEditTypes,
+  consolePinValidator,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
@@ -937,15 +943,17 @@ export const updateGroup = defineServiceFn({
  * Add a console operator: a PIN-only person who pins in at MES consoles.
  *
  * @remarks
- * The operator gets the company's Console Operator employee type and a new
- * 4-digit PIN, stored only as a hash and returned once. The subscription's
- * seat count is updated. When the PIN cannot be set, the operator stays and
- * the error says to reset the PIN.
+ * The operator gets the company's Console Operator employee type and a 4-digit
+ * PIN: the one given, or a generated one. An easy PIN, or one another active
+ * person has, is refused. The PIN is stored only as a hash and returned once. The
+ * subscription's seat count is updated. When the PIN cannot be set, the
+ * operator stays and the error says to reset the PIN.
+ * @param pin - The PIN to give. Leave it out to generate one.
  */
 export const addConsoleOperator = defineServiceFn({
   input: createOperatorValidator,
   permission: { "users.operators": "Create" },
-  async run(ctx, { firstName, lastName, locationId }) {
+  async run(ctx, { firstName, lastName, locationId, pin: chosenPin }) {
     const companyId = ctx.company.id;
     const operatorType = await ctx.asSystem.supabase
       .from("employeeType")
@@ -958,6 +966,19 @@ export const addConsoleOperator = defineServiceFn({
         message: "Console Operator employee type not found. Run the migration.",
         cause: operatorType.error
       });
+    }
+
+    // Before the operator exists: a refused PIN must not leave one behind.
+    if (chosenPin !== undefined) {
+      const taken = await Result.tryPromise({
+        try: () =>
+          isConsolePinTaken(ctx.asSystem.pg, { companyId, pin: chosenPin }),
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to check the PIN", cause })
+      });
+      if (taken.isErr()) return taken.error;
+      if (taken.value)
+        return new ConflictRefusal({ message: CONSOLE_PIN_TAKEN });
     }
 
     const created = await service.createConsoleOperator(ctx.asCaller.supabase, {
@@ -975,28 +996,32 @@ export const addConsoleOperator = defineServiceFn({
       });
     }
 
-    const pin = generateConsolePin();
     const pinned = await Result.tryPromise({
       try: () =>
         setEmployeePin(ctx.asSystem.pg, {
           employeeId: created.userId,
           companyId,
-          pin,
+          pin: chosenPin,
           updatedBy: ctx.auditUserId
         }),
       catch: (error) => error
     });
-    if (pinned.isErr()) {
+    // Taken here only when another admin gave the PIN after the check above.
+    if (pinned.isErr() || !("pin" in pinned.value)) {
       await updateSubscriptionQuantityForCompany(companyId);
       return new InternalFailure({
         message:
           "Operator created, but the PIN could not be set. Use Reset PIN.",
-        cause: pinned.error
+        cause: pinned.isErr() ? pinned.error : CONSOLE_PIN_TAKEN
       });
     }
 
     await updateSubscriptionQuantityForCompany(companyId);
-    return { userId: created.userId, name: created.name, pin };
+    return {
+      userId: created.userId,
+      name: created.name,
+      pin: pinned.value.pin
+    };
   }
 });
 
@@ -1009,29 +1034,34 @@ export const addConsoleOperator = defineServiceFn({
  * console operator (the Console Operator type); anyone else also needs Edit on
  * Accounts and on Settings → People. Only an Admin resets an Admin's PIN, and
  * no one resets the PIN of someone with more access than they hold on any page
- * (`pinResetRefusal`). The PIN is stored only as a hash and returned once.
+ * (`pinResetRefusal`). The new PIN is the one given, or a generated one; an
+ * easy PIN, or one another active person has, is refused. It is stored only as
+ * a hash and returned once.
+ * @param pin - The PIN to give. Leave it out to generate one.
  */
 export const resetConsoleOperatorPin = defineServiceFn({
-  input: z.object({ operatorId: z.string().min(1) }),
+  input: consolePinValidator.extend({ operatorId: z.string().min(1) }),
   permission: { "users.operators": "Edit" },
-  async run(ctx, { operatorId }) {
+  async run(ctx, { operatorId, pin: chosenPin }) {
     const refused = await service.refusePinReset(ctx, operatorId);
     if (refused) return refused;
 
-    const pin = generateConsolePin();
     const pinned = await Result.tryPromise({
       try: () =>
         setEmployeePin(ctx.asSystem.pg, {
           employeeId: operatorId,
           companyId: ctx.company.id,
-          pin,
+          pin: chosenPin,
           updatedBy: ctx.auditUserId
         }),
       catch: (cause) =>
         new InternalFailure({ message: "Failed to reset PIN", cause })
     });
     if (pinned.isErr()) return pinned.error;
-    return { pin };
+    if (!("pin" in pinned.value)) {
+      return new ConflictRefusal({ message: CONSOLE_PIN_TAKEN });
+    }
+    return { pin: pinned.value.pin };
   }
 });
 
