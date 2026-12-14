@@ -35838,6 +35838,98 @@ export type Database = {
           }
         ];
       };
+      jobPause: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          id: string;
+          jobId: string;
+          pausedAt: string;
+          resumedAt: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          id?: string;
+          jobId: string;
+          pausedAt: string;
+          resumedAt?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          id?: string;
+          jobId?: string;
+          pausedAt?: string;
+          resumedAt?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "jobPause_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobPause_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobPause_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobPause_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobPause_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "job";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobPause_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "jobPause_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobPause_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "jobPause_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "openProductionOrders";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       journal: {
         Row: {
           accountingPeriodId: string | null;
@@ -117325,6 +117417,15 @@ export type Database = {
         Returns: undefined;
       };
       sync_job_complete_or_canceled: {
+        Args: {
+          p_new: Json;
+          p_old: Json;
+          p_operation: string;
+          p_table: string;
+        };
+        Returns: undefined;
+      };
+      sync_job_pause_history: {
         Args: {
           p_new: Json;
           p_old: Json;

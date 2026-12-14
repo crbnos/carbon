@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, one {# несоответствие всего} fe
 msgid "{stayOpen} will stay open"
 msgstr "Открытыми останутся: {stayOpen}"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# запущенный таймер остановится} few {# запущенных таймера остановятся} many {# запущенных таймеров остановятся} other {# запущенных таймеров остановятся}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# поставщик имеет налоговый процент без кода налога. Выберите его и нажмите Назначить код налога.} other {# поставщиков имеют налоговые проценты без кодов налога. Выберите их и нажмите Назначить код налога.}}"
 
@@ -6117,6 +6120,9 @@ msgstr "Количество по партиям"
 
 msgid "Batch Size"
 msgstr "Размер партии"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Таймеры серии продолжат работать: серия охватывает и другие производственные заказы."
 
 msgid "Batch tracking"
 msgstr "Отслеживание партии"
@@ -11901,6 +11907,9 @@ msgstr "Не отменять"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Не позволяйте им работать над этим процессом, пока у них нет навыка."
 
+msgid "Don't Pause"
+msgstr "Не приостанавливать"
+
 msgid "Don't see a serial number?"
 msgstr "Не видите серийный номер?"
 
@@ -17438,6 +17447,9 @@ msgstr "операции производственного заказа"
 
 msgid "Job Operations"
 msgstr "Операции заказа"
+
+msgid "Job paused"
+msgstr "Производственный заказ приостановлен"
 
 msgid "Job Priority"
 msgstr "Приоритет работы"
@@ -23693,6 +23705,9 @@ msgstr "Путь"
 msgid "Pause"
 msgstr "Приостановить"
 
+msgid "Pause Job"
+msgstr "Приостановить производственный заказ"
+
 msgid "Pause Reason"
 msgstr "Причина приостановки"
 
@@ -29412,6 +29427,9 @@ msgstr "Отправка счета-фактуры"
 msgid "Sends this document for approval before it can go active."
 msgstr "Отправляет этот документ на утверждение перед тем, как он сможет стать активным."
 
+msgid "Sensor"
+msgstr "Датчик"
+
 msgid "Sent"
 msgstr "Отправлено"
 
@@ -34671,6 +34689,9 @@ msgstr "Время и материалы"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Время, введенное после окна ввода, с указанной причиной"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Учтенное время будет сохранено. Операторы не смогут фиксировать время по этому производственному заказу, пока его не возобновят."
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Время переведено между номерами счета с причиной и утверждающим"
 
@@ -37383,6 +37404,9 @@ msgstr "Какое производственное событие запуск�
 
 msgid "Which operation was this?"
 msgstr "Какая это была операция?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Пока производственный заказ приостановлен, время обработки станка будет записано в Неучтённое время."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Пока это отправление открыто, рабочий центр недоступен для расписания (до запланированного времени окончания или до завершения отправления)."

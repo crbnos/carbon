@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, other {총 #건의 부적합}}"
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen}: 미결로 유지됩니다"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {실행 중인 타이머 #개가 중지됩니다} other {실행 중인 타이머 #개가 중지됩니다}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 개의 공급업체가 세금 백분율을 가지고 있지만 세금 코드가 없습니다. 선택하고 세금 코드 할당을 선택하세요.} other {# 개의 공급업체가 세금 백분율을 가지고 있지만 세금 코드가 없습니다. 선택하고 세금 코드 할당을 선택하세요.}}"
 
@@ -6117,6 +6120,9 @@ msgstr "배치 수량"
 
 msgid "Batch Size"
 msgstr "배치 크기"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "배치는 다른 작업 지시도 포함하므로 배치 타이머는 계속 실행됩니다."
 
 msgid "Batch tracking"
 msgstr "배치 추적"
@@ -11901,6 +11907,9 @@ msgstr "취소하지 않음"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "역량이 없을 때까지 이 공법에서 작업하지 마세요."
 
+msgid "Don't Pause"
+msgstr "일시 중지 안 함"
+
 msgid "Don't see a serial number?"
 msgstr "시리얼 번호가 보이지 않으세요?"
 
@@ -17438,6 +17447,9 @@ msgstr "작업 지시 공정"
 
 msgid "Job Operations"
 msgstr "작업 지시 공정"
+
+msgid "Job paused"
+msgstr "작업 지시 일시 중지됨"
 
 msgid "Job Priority"
 msgstr "작업 우선순위"
@@ -23693,6 +23705,9 @@ msgstr "경로"
 msgid "Pause"
 msgstr "일시 중지"
 
+msgid "Pause Job"
+msgstr "작업 지시 일시 중지"
+
 msgid "Pause Reason"
 msgstr "일시 중지 사유"
 
@@ -29412,6 +29427,9 @@ msgstr "송장 전송 중"
 msgid "Sends this document for approval before it can go active."
 msgstr "이 문서를 활성화하기 전에 승인을 위해 전송합니다."
 
+msgid "Sensor"
+msgstr "센서"
+
 msgid "Sent"
 msgstr "전송됨"
 
@@ -34671,6 +34689,9 @@ msgstr "시간과 자재"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "입력 기간 후 입력된 시간(사유 포함)"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "지금까지 기록된 시간은 저장됩니다. 작업이 재개되기 전까지 작업자는 이 작업 지시에 시간을 더 기록할 수 없습니다."
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "비용 번호 간 이동된 시간(사유 및 승인자 포함)"
 
@@ -37383,6 +37404,9 @@ msgstr "유효기간 계산이 시작되는 제조 이벤트 — 예를 들어 �
 
 msgid "Which operation was this?"
 msgstr "어떤 공정이었나요?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "작업 지시가 일시 중지된 동안 기계의 가공 시간은 미귀속 시간으로 기록됩니다."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "이 유지보수 지시가 열려 있는 동안 작업장은 일정에 사용할 수 없습니다(계획된 종료 시간까지 또는 지시가 완료될 때까지)."

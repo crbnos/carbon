@@ -177,6 +177,12 @@ The **"Step order"** setting (ERP **Settings → Production**, Shop Floor) decid
 
 A step that already has time on it can always be started again, so a paused step is never held up. The check covers the operation, guided assembly and inspection views and the kanban Start scan; under Warn a scan starts the timer and shows the warning, since there is nothing to confirm on.
 
+### When the job is paused
+
+A planner can pause a whole job in the ERP to put it on hold (see [pausing a job](/docs/reference/jobs#pausing-a-job)). Its operations stay on the schedule and still open, so operators can read the instructions. A red banner says **"This job is paused"** and **"No time can be logged on it until it's resumed."** Start is disabled, and the timer does not start by itself. A kanban Start scan is refused with the same message.
+
+Pausing the job stops the timers running on it, except a batch's, and the screen updates when the job is paused or resumed. Stopping a timer is never blocked. An operation run in a released batch follows the batch, not its job: the batch's timer still starts. The same applies in the guided assembly view and the inspection view.
+
 ### Pausing with a reason
 
 When **"Require a pause reason"** is on (ERP **Settings → Production**, Shop Floor), **"Pause"** opens a dialog that asks **"Why are you pausing?"**. Pick a **"Pause reason"**, add a **"Note"** if it helps, and confirm with **"Pause"**. On the operation screen, Space opens the same dialog. The reasons are the company's list under ERP **Production → Pause Reasons**, and the reason shows on the job's events in the ERP.
@@ -264,6 +270,9 @@ Both are company-setting gated. **"Console Mode"** only appears when `consoleEna
 
 ### "Finish "…" first"
 Step order is set to **Block** and an operation this one depends on is not done or canceled (`stepOrderShortfallFor`, `packages/lib/src/production/step-order.ts`, setting `companySettings.stepOrderPolicy`). Finish the earlier steps, or a planner cancels them. A step that already has time on it is never refused. Under **Warn** the same check asks for confirmation instead, and a kanban scan starts with the warning **"Started before … was finished"**.
+
+### "This job is paused" / Start is disabled on a paused job
+The operation's job is **Paused** in the ERP (`StartGates.jobPaused`, `loadStartGates` in `packages/lib/src/production/start-gates.ts`). Every Start path refuses it with "This job is paused. No time can be logged on it until it's resumed." (`startOperationTimer`, `packages/lib/src/production/timer.ts`). Someone with edit permission on jobs resumes the job in the ERP. The timer of an operation's released batch is not refused for its job's status; any other Start on a paused job is.
 
 ### "Choose why you are pausing"
 The company requires a pause reason (`companySettings.requirePauseReason`) and the pause was sent without one, for example through the API. Pause from the MES and pick a reason. The setting takes effect only once the company has at least one reason under **Production → Pause Reasons**; with none, a Pause needs no reason.

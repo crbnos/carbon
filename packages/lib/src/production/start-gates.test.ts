@@ -70,6 +70,7 @@ function input(overrides: Partial<StartGatesInput> = {}): StartGatesInput {
       workCenterId: PCB_LAB,
       jobOperationBatchId: null
     },
+    jobStatus: "Ready",
     hasTime: false,
     settings: OFF,
     workCenter: { isBlocked: false, blockingDispatchReadableId: null },
@@ -93,6 +94,7 @@ describe("loadStartGates", () => {
         stepOrder: null,
         nextJob: null,
         machineBusy: null,
+        jobPaused: false,
         requirePauseReason: false
       },
       oneJobAtATime: false

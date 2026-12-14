@@ -2366,6 +2366,9 @@ msgstr "Brak zapasu"
 msgid "No stock at this location"
 msgstr "Brak zapasu w tej lokalizacji"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Dopóki zlecenie nie zostanie wznowione, nie można na nim zarejestrować czasu."
+
 msgid "No time entries for this week"
 msgstr "Brak wpisów czasu pracy w tym tygodniu"
 
@@ -4024,6 +4027,9 @@ msgstr "To zlecenie produkcyjne nie ma stawki rozliczeniowej. Poproś biuro, aby
 
 msgid "This job has no operations"
 msgstr "To zlecenie produkcyjne nie ma operacji"
+
+msgid "This job is paused"
+msgstr "To zlecenie jest wstrzymane"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Ta etykieta nie należy do sztuki w tej firmie"

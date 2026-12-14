@@ -2366,6 +2366,9 @@ msgstr "Aucun stock"
 msgid "No stock at this location"
 msgstr "Aucun stock sur ce site"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Aucun temps ne peut être enregistré sur cet ordre de fabrication tant qu'il n'est pas repris."
+
 msgid "No time entries for this week"
 msgstr "Aucune saisie de temps pour cette semaine"
 
@@ -4024,6 +4027,9 @@ msgstr "Cet ordre de fabrication n'a pas de taux horaire. Demandez au bureau de 
 
 msgid "This job has no operations"
 msgstr "Cet ordre de fabrication n'a aucune opération"
+
+msgid "This job is paused"
+msgstr "Cet ordre de fabrication est suspendu"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Cette étiquette n'appartient à aucune unité de cette société"

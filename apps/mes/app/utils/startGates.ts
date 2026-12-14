@@ -11,6 +11,7 @@ export type WorkType = "Setup" | "Labor" | "Machine";
 /** The timer Start of this work type is refused, so the screen disables it. Pausing still works. */
 export function startBlocked(gates: StartGates, workType: WorkType): boolean {
   return (
+    gates.jobPaused ||
     gates.ability?.policy === "Block" ||
     !!gates.maintenance ||
     gates.stepOrder?.policy === "Block" ||
@@ -22,6 +23,7 @@ export function startBlocked(gates: StartGates, workType: WorkType): boolean {
 /** No gate stops an automatic Start; a step order Warn also stops it, since only a person can confirm. */
 export function autoStartAllowed(gates: StartGates): boolean {
   return (
+    !gates.jobPaused &&
     gates.ability?.policy !== "Block" &&
     !gates.maintenance &&
     !gates.stepOrder &&

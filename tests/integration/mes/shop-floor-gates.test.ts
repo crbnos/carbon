@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The shop-floor gates on a live database: step order on a timer Start and a
-// kanban Start scan, and the pause reason on a timer End. The operation has a
+// kanban Start scan, a paused job on a kanban Start scan, and the pause reason
+// on a timer End. The operation has a
 // "Prepare" step before it (`mesFloor`, `later`). `interceptErpPostings`
 // stands in for the ERP's posting endpoint (HTTP).
 
@@ -13,6 +14,10 @@ import { productionEventAction } from "@mes/services/production-event.server";
 import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { mesFloor } from "@tests/helpers/mes-floor";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
 
@@ -51,11 +56,13 @@ async function gates(
   {
     policy = "Off",
     requirePauseReason = false,
-    predecessorStatus
+    predecessorStatus,
+    jobStatus
   }: {
     policy?: "Off" | "Warn" | "Block";
     requirePauseReason?: boolean;
     predecessorStatus?: "Done" | "Canceled";
+    jobStatus?: "Paused";
   } = {}
 ) {
   const floor = await mesFloor(company, { later: true });
@@ -66,6 +73,14 @@ async function gates(
       .set({ stepOrderPolicy: policy, requirePauseReason })
       .where("id", "=", company.companyId)
       .execute();
+    if (jobStatus) {
+      await trx
+        .updateTable("job")
+        .set({ status: jobStatus })
+        .where("id", "=", floor.jobId)
+        .where("companyId", "=", company.companyId)
+        .execute();
+    }
     if (predecessorStatus) {
       await trx
         .updateTable("jobOperation")
@@ -93,6 +108,7 @@ async function gates(
     });
   return {
     op,
+    jobId: floor.jobId,
     deps,
     caller,
     start: (fields: Record<string, string> = {}) =>
@@ -198,6 +214,60 @@ test("a kanban Start scan refuses an operation out of step order under Block", a
     `/x/operation/${op}`
   );
   expect(await toast(thrown)).toBe('Finish "Prepare" first');
+  expect(await timers()).toEqual([]);
+});
+
+// A paused job is on hold: its operation still opens, but no new time starts.
+test("a kanban Start scan of a paused job opens its operation and writes no timer", async ({
+  client,
+  company
+}) => {
+  const { deps, caller, op, timers } = await gates(client, company, {
+    jobStatus: "Paused"
+  });
+  const thrown = await startOperationByScan(deps, {
+    ...caller,
+    request: new Request(`http://mes.test/x/start/${op}`),
+    operationId: op
+  }).catch((response: unknown) => response);
+  expect((thrown as Response).headers.get("Location")).toContain(
+    `/x/operation/${op}`
+  );
+  expect(await toast(thrown)).toBe(
+    "This job is paused. No time can be logged on it until it's resumed."
+  );
+  expect(await timers()).toEqual([]);
+});
+
+// A pause that commits between a Start's checks and its write: the write
+// waits on the job's row and reads Paused, so no timer runs on the paused job.
+test("a Start that read the job before a pause committed writes no timer", async ({
+  client,
+  company,
+  connect
+}) => {
+  const { start, timers, jobId } = await gates(client, company);
+  const [holder, monitor] = await Promise.all([connect(), connect()]);
+  let started: ReturnType<typeof start> | undefined;
+
+  await holder.transaction().execute(async (trx) => {
+    // The pause's status write, not yet committed.
+    await trx
+      .updateTable("job")
+      .set({ status: "Paused" })
+      .where("id", "=", jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    let settled = false;
+    started = start().finally(() => {
+      settled = true;
+    });
+    await waitUntilAnyBlockedBy(monitor, await backendPid(trx), () => settled);
+  });
+
+  expect(await toast(await started)).toBe(
+    "This job is paused. No time can be logged on it until it's resumed."
+  );
   expect(await timers()).toEqual([]);
 });
 

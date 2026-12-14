@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, one {# niezgodność łącznie} few {# niezgodnoś
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} pozostanie otwarte"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# aktywny licznik czasu zostanie zatrzymany} few {# aktywne liczniki czasu zostaną zatrzymane} many {# aktywnych liczników czasu zostanie zatrzymanych} other {# aktywnego licznika czasu zostanie zatrzymanego}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# dostawca ma procent podatku i brak kodu podatku. Wybierz go i wybierz Przypisz Kod Podatku.} other {# dostawcy mają procent podatku i brak kodu podatku. Wybierz ich i wybierz Przypisz Kod Podatku.}}"
 
@@ -6117,6 +6120,9 @@ msgstr "Ilości partii"
 
 msgid "Batch Size"
 msgstr "Rozmiar partii"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Liczniki partii produkcyjnej będą działać dalej: partia obejmuje także inne zlecenia produkcyjne."
 
 msgid "Batch tracking"
 msgstr "Śledzenie partii"
@@ -11901,6 +11907,9 @@ msgstr "Nie anuluj"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Nie pozwól im pracować nad tym procesem, dopóki nie będą posiadać umiejętności."
 
+msgid "Don't Pause"
+msgstr "Nie wstrzymuj"
+
 msgid "Don't see a serial number?"
 msgstr "Nie widzisz numeru seryjnego?"
 
@@ -17438,6 +17447,9 @@ msgstr "operacje zlecenia produkcyjnego"
 
 msgid "Job Operations"
 msgstr "Operacje zlecenia"
+
+msgid "Job paused"
+msgstr "Zlecenie produkcyjne wstrzymane"
 
 msgid "Job Priority"
 msgstr "Priorytet zadania"
@@ -23693,6 +23705,9 @@ msgstr "Ścieżka"
 msgid "Pause"
 msgstr "Wstrzymaj"
 
+msgid "Pause Job"
+msgstr "Wstrzymaj zlecenie produkcyjne"
+
 msgid "Pause Reason"
 msgstr "Powód wstrzymania"
 
@@ -29412,6 +29427,9 @@ msgstr "Wysyłanie faktury"
 msgid "Sends this document for approval before it can go active."
 msgstr "Wysyła ten dokument do zatwierdzenia, zanim będzie mógł zostać aktywny."
 
+msgid "Sensor"
+msgstr "Czujnik"
+
 msgid "Sent"
 msgstr "Wysłano"
 
@@ -34671,6 +34689,9 @@ msgstr "Czas i materiały"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Czas wpisany po oknie wpisywania z podanym powodem"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Dotychczas zarejestrowany czas zostanie zapisany. Operatorzy nie będą mogli rejestrować więcej czasu w tym zleceniu produkcyjnym, dopóki nie zostanie wznowione."
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Czas przeniesiony między numerami opłat z powodem i zatwierdzającym"
 
@@ -37383,6 +37404,9 @@ msgstr "Które zdarzenie produkcyjne uruchamia zegar czasu przechowywania — na
 
 msgid "Which operation was this?"
 msgstr "Która to była operacja?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Gdy zlecenie produkcyjne jest wstrzymane, czas obróbki maszyny zostanie zaliczony do czasu nieprzypisanego."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Dopóki to zlecenie utrzymania ruchu jest otwarte, stanowisko robocze jest niedostępne dla harmonogramu (do zaplanowanego czasu zakończenia lub do czasu ukończenia zlecenia)."

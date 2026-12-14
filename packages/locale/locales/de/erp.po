@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, one {# Qualitätsabweichung insgesamt} other {# Qu
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} bleibt offen"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# laufender Timer wird gestoppt} other {# laufende Timer werden gestoppt}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# Lieferant hat einen Steuersatz und keinen Steuerkode. Wählen Sie ihn aus und wählen Sie \"Steuerkode zuweisen\".} other {# Lieferanten haben einen Steuersatz und keinen Steuerkode. Wählen Sie sie aus und wählen Sie \"Steuerkode zuweisen\".}}"
 
@@ -6117,6 +6120,9 @@ msgstr "Losmengen"
 
 msgid "Batch Size"
 msgstr "Chargengröße"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Timer für Lose laufen weiter: Ein Los umfasst auch andere Fertigungsaufträge."
 
 msgid "Batch tracking"
 msgstr "Chargenverfolgung"
@@ -11901,6 +11907,9 @@ msgstr "Nicht abbrechen"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Lassen Sie sie nicht an diesem Verfahren arbeiten, bis sie die erforderliche Qualifikation haben."
 
+msgid "Don't Pause"
+msgstr "Nicht unterbrechen"
+
 msgid "Don't see a serial number?"
 msgstr "Keine Seriennummer vorhanden?"
 
@@ -17438,6 +17447,9 @@ msgstr "Auftragsarbeitsgänge"
 
 msgid "Job Operations"
 msgstr "Auftragsvorgang­änge"
+
+msgid "Job paused"
+msgstr "Fertigungsauftrag unterbrochen"
 
 msgid "Job Priority"
 msgstr "Auftragspriorität"
@@ -23693,6 +23705,9 @@ msgstr "Pfad"
 msgid "Pause"
 msgstr "Unterbrechen"
 
+msgid "Pause Job"
+msgstr "Fertigungsauftrag unterbrechen"
+
 msgid "Pause Reason"
 msgstr "Unterbrechungsgrund"
 
@@ -29412,6 +29427,9 @@ msgstr "Rechnung wird versendet"
 msgid "Sends this document for approval before it can go active."
 msgstr "Sendet dieses Dokument zur Genehmigung, bevor es aktiv werden kann."
 
+msgid "Sensor"
+msgstr "Sensor"
+
 msgid "Sent"
 msgstr "Gesendet"
 
@@ -34671,6 +34689,9 @@ msgstr "Zeit und Material"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Zeit eingegeben nach dem Eingabefenster mit angegebenem Grund"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Bisher erfasste Zeit wird gespeichert. Werker können für diesen Fertigungsauftrag erst wieder Zeit erfassen, wenn er fortgesetzt wird."
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Zeit zwischen Kostenträgern verschoben mit Grund und Genehmiger"
 
@@ -37383,6 +37404,9 @@ msgstr "Welches Fertigungsereignis die Lagerfrist-Uhr startet — z. B. Füllen,
 
 msgid "Which operation was this?"
 msgstr "Welcher Arbeitsgang war das?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Während der Fertigungsauftrag pausiert ist, wird die Bearbeitungszeit der Maschine als nicht zugeordnete Zeit erfasst."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Während dieser Instandhaltungsauftrag offen ist, ist der Arbeitsplatz für den Terminplan nicht verfügbar (bis zur geplanten Endzeit oder bis der Instandhaltungsauftrag fertiggestellt ist)."

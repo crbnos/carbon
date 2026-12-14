@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, other {共 # 个不合格项}}"
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} 将保持未结"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# 个运行中的计时器将停止} other {# 个运行中的计时器将停止}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 个供应商有税率但没有税码。选择它并选择「分配税码」。} other {# 个供应商有税率但没有税码。选择它们并选择「分配税码」。}}"
 
@@ -6117,6 +6120,9 @@ msgstr "批次数量"
 
 msgid "Batch Size"
 msgstr "批量大小"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "生产批次计时器将继续运行：一个生产批次也涵盖其他工单。"
 
 msgid "Batch tracking"
 msgstr "批次追踪"
@@ -11901,6 +11907,9 @@ msgstr "不要取消"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "在他们拥有此技能之前，不允许他们在此工艺上工作。"
 
+msgid "Don't Pause"
+msgstr "不暂停"
+
 msgid "Don't see a serial number?"
 msgstr "看不到序列号？"
 
@@ -17438,6 +17447,9 @@ msgstr "工单工序"
 
 msgid "Job Operations"
 msgstr "工单工序"
+
+msgid "Job paused"
+msgstr "工单已暂停"
 
 msgid "Job Priority"
 msgstr "工作优先级"
@@ -23693,6 +23705,9 @@ msgstr "路径"
 msgid "Pause"
 msgstr "暂停"
 
+msgid "Pause Job"
+msgstr "暂停工单"
+
 msgid "Pause Reason"
 msgstr "暂停原因"
 
@@ -29412,6 +29427,9 @@ msgstr "正在发送发票"
 msgid "Sends this document for approval before it can go active."
 msgstr "在文件启用前发送进行审批。"
 
+msgid "Sensor"
+msgstr "传感器"
+
 msgid "Sent"
 msgstr "已发送"
 
@@ -34671,6 +34689,9 @@ msgstr "工时和材料"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "在规定时间窗口后输入的时间，并说明原因"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "已记录的工时将被保存。在工单恢复之前，操作员将无法继续记录工时。"
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "在费用代码之间移动的时间，说明原因和批准人"
 
@@ -37383,6 +37404,9 @@ msgstr "哪个制造事件启动保质期时钟 — 例如填充、密封或最�
 
 msgid "Which operation was this?"
 msgstr "这是哪个工序?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "工单暂停期间，机器的加工时间将计入未归属时间。"
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "当此派遣打开时，工作中心对计划不可用（直到计划结束时间或派遣完成）。"

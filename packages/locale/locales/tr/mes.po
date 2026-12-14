@@ -2366,6 +2366,9 @@ msgstr "Stok yok"
 msgid "No stock at this location"
 msgstr "Bu lokasyonda stok yok"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Devam ettirilene kadar bu iş emrine süre kaydedilemez."
+
 msgid "No time entries for this week"
 msgstr "Bu hafta için zaman girişi yok"
 
@@ -4024,6 +4027,9 @@ msgstr "Bu iş emrinin fatura oranı yoktur. Zaman faturalandırılmadan önce o
 
 msgid "This job has no operations"
 msgstr "Bu iş emrinin operasyonu yok"
+
+msgid "This job is paused"
+msgstr "Bu iş emri duraklatıldı"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Bu etiket bu şirketteki bir birime ait değil"

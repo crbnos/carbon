@@ -874,7 +874,7 @@
     {"name":"production_moveScheduleJob","classification":"WRITE","schema":"316750f4ccc1","response":"3797626bd17e","permission":"production.priorities:create+update+view","paginates":false},
     {"name":"production_notifyScheduleInputsChanged","classification":"WRITE","schema":"2acfb6224dc2","response":"bcde375ebd4c","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_orderPlannedJobs","classification":"WRITE","schema":"fde6928fa632","response":"e4283ffbd4ca","permission":"production.jobs:create+view","paginates":false},
-    {"name":"production_pauseJob","classification":"WRITE","schema":"e3efee9a18c7","response":"64aaffa78287","permission":"production.jobs:create+update+view","paginates":false},
+    {"name":"production_pauseJob","classification":"WRITE","schema":"faaeca09a68f","response":"ced27061f140","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_planJobFromPlanning","classification":"WRITE","schema":"322915079b66","response":"8e58a21e4c94","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_reassignAssemblyComponents","classification":"DESTRUCTIVE","schema":"46e344b45a17","response":"3797626bd17e","permission":"production.assemblies:create+update+view","paginates":false},
     {"name":"production_recalculateJobRequirements","classification":"WRITE","schema":"0e1e18fda53d","response":"9e056a59d695","permission":"production.jobs:create+update+view","paginates":false},

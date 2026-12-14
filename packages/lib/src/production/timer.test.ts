@@ -89,9 +89,7 @@ function depsOf(
   const deps: TimerDeps = {
     client: fake.client,
     serviceRole: serviceRole.client,
-    db: () => {
-      throw new Error("no machine time here");
-    },
+    db: fake.db,
     permitted: () => permitted,
     numberUnit: async () => undefined,
     postEnded: async (ids) => {
@@ -140,7 +138,8 @@ const eventWrites = (fake: ReturnType<typeof fakeClient>) =>
   fake.writes().filter((w) => w.table === "productionEvent");
 
 describe("startOperationTimer", () => {
-  it.each(["Draft", "Planned", "Completed", "Cancelled"])(
+  // A Paused job is on the floor (its page opens) but on hold: no new time.
+  it.each(["Draft", "Planned", "Paused", "Completed", "Cancelled"])(
     "refuses an operation whose job is %s, before anything is written",
     async (jobStatus) => {
       const fake = floor({ jobStatus });

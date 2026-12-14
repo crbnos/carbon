@@ -27,6 +27,7 @@ import {
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
+import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -778,12 +779,7 @@ export const cancelJob = defineServiceFn({
           ctx.asSystem.pg,
           { jobId, companyId, userId }
         );
-        // Batch timers are not ended here, so every ended event posts.
-        const unposted: string[] = [];
-        for (const event of ended) {
-          const reason = await service.postEndedEvent(ctx, event.id);
-          if (reason) unposted.push(reason);
-        }
+        const unposted = await service.postStoppedTimers(ctx, ended);
         if (unposted.length > 0) {
           logger.error("Posting stopped timers failed after a cancel", {
             companyId,
@@ -837,24 +833,122 @@ export const cancelJob = defineServiceFn({
   }
 });
 /**
- * Pause a job on the floor.
+ * Pause a job on the floor, and stop the timers running on its operations.
  *
  * @remarks
- * Only a Ready or In Progress job can be paused. The status is the only
- * change: its operations, picks and schedule stay as they are.
+ * Only a Ready or In Progress job can be paused. A pause is a hold: the job
+ * moves to Paused and the timers running on its operations end, in one change,
+ * so no time is recorded on it after the pause; their time is posted after.
+ * Stopping those timers is confirmed first: without `stopRunningTimers`, a
+ * job with running timers is refused as a conflict, nothing changes, and the
+ * refusal names each timer. A batch's shared timer
+ * keeps running, since it covers other jobs' operations too, and needs no
+ * confirmation. The job's operations, picks and schedule stay as they are.
+ * When the cost of the stopped timers cannot be posted, the job stays Paused
+ * and `warning` says so.
+ *
+ * @param stopRunningTimers - Confirms that the pause stops the timers running on the job's operations.
  *
  * @mcp
  */
 export const pauseJob = defineServiceFn({
-  input: z.object({ jobId: z.string() }),
+  input: z.object({
+    jobId: z.string(),
+    stopRunningTimers: z.boolean().optional()
+  }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { jobId }) {
-    return service.moveJobStatus(ctx, jobId, {
-      from: ["Ready", "In Progress"],
-      to: "Paused",
-      refusal: "Only a Ready or In Progress job can be paused"
+  async run(ctx, { jobId, stopRunningTimers }) {
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
+    const from = [
+      "Ready",
+      "In Progress"
+    ] as const satisfies readonly JobStatus[];
+    const refusal = "Only a Ready or In Progress job can be paused";
+    const pausedResult = await Result.tryPromise({
+      try: () =>
+        service.pauseJobAndStopTimers(ctx.asSystem.pg, {
+          jobId,
+          companyId,
+          userId,
+          from,
+          confirmed: stopRunningTimers === true
+        }),
+      catch: (error) => error
     });
+    if (pausedResult.isErr()) {
+      return new InternalFailure({
+        message: "Failed to pause the job",
+        cause: pausedResult.error
+      });
+    }
+    const paused = pausedResult.value;
+    if ("notFound" in paused)
+      return new NotFoundRefusal({ message: "Job not found" });
+    if ("refused" in paused) return new RuleRefusal({ message: refusal });
+    if ("unconfirmed" in paused) {
+      // A conflict, not a rule: the job page tells it apart from a status
+      // refusal and asks the person to confirm.
+      return new ConflictRefusal({
+        message: service.pauseStopsTimersRefusal(paused.unconfirmed)
+      });
+    }
+
+    await service.raiseJobStatusMoment({
+      id: jobId,
+      companyId,
+      updatedBy: userId,
+      source: "erp",
+      updated: true,
+      priorStatus: paused.priorStatus,
+      status: "Paused"
+    });
+    let warning: string | null = null;
+    const unposted = await service.postStoppedTimers(ctx, paused.ended);
+    if (unposted.length > 0) {
+      logger.error("Posting stopped timers failed after a pause", {
+        companyId,
+        jobId,
+        reasons: unposted
+      });
+      warning =
+        "The job is paused, but the cost of its stopped timers was not posted.";
+    }
+    return {
+      jobId,
+      status: "Paused" as const,
+      stoppedTimers: paused.ended.length,
+      warning
+    };
+  }
+});
+
+/**
+ * The timers running on a job's operations: what pausing the job would stop.
+ *
+ * @remarks
+ * Each timer's operation, work center, type, operator and start time, oldest
+ * first. A timer with a `jobOperationBatchId` is a batch's shared timer,
+ * which a pause leaves running. A timer `createdBy` "system" is a machine
+ * sensor's.
+ */
+export const getJobRunningTimers = defineServiceFn({
+  input: z.object({ jobId: z.string() }),
+  permission: { "production.jobs": "View" },
+
+  async run(ctx, { jobId }) {
+    const timers = await service.getJobRunningTimers(ctx.asCaller.supabase, {
+      jobId,
+      companyId: ctx.company.id
+    });
+    if (timers.error) {
+      return new InternalFailure({
+        message: "Failed to read the job's running timers",
+        cause: timers.error
+      });
+    }
+    return timers.data;
   }
 });
 
@@ -1629,11 +1723,15 @@ export const moveScheduleJob = defineServiceFn({
  *
  * @remarks
  * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). An event sent with an `endTime` is posted to the GL right away
+ * Cancelled) or Paused: a pause saved the time logged so far, and no time is
+ * logged on the job until it is resumed. An event sent with an `endTime` is
+ * posted to the GL right away
  * (`post-production-event`); when that is skipped or fails the event is still
  * saved and the reason is returned as `postingError`. On a work center set to
  * one job at a time, an entry that leaves Machine time open is refused while
- * another job's machine time runs there; a closed entry is always allowed.
+ * another job's machine time runs there; a closed entry is allowed there.
+ * The work center must be this company's, and the employee one of its
+ * employees, active or not.
  *
  * @mcp
  */
@@ -1642,6 +1740,8 @@ export const createProductionEvent = defineServiceFn({
   permission: { "production.jobs": "Create" },
 
   async run(ctx, { id: _id, ...event }) {
+    const foreign = await service.refuseForeignProductionEvent(ctx, event);
+    if (foreign) return foreign;
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
       .select("job(status)")
@@ -1660,12 +1760,16 @@ export const createProductionEvent = defineServiceFn({
       return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
     }
 
+    // A paused job is on hold: the pause saved its time, and none is logged
+    // until it is resumed. Both writes read the status under the job's lock.
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
       const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
         companyId: ctx.company.id,
         userId: ctx.auditUserId,
         event: { ...event, workCenterId: event.workCenterId }
       });
+      if ("paused" in written)
+        return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
       if ("busy" in written)
         return new ConflictRefusal({ message: written.busy });
       if ("notFound" in written)
@@ -1673,25 +1777,36 @@ export const createProductionEvent = defineServiceFn({
       return { id: written.id, postingError: null };
     }
 
-    const insert = await service.upsertProductionEvent(ctx.asCaller.supabase, {
-      ...event,
-      companyId: ctx.company.id,
-      createdBy: ctx.auditUserId
+    const writtenResult = await Result.tryPromise({
+      try: () =>
+        service.writeProductionEvent(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          event
+        }),
+      catch: (error) => error
     });
-    if (insert.error) {
-      if (service.isSecondOpenTimer(insert.error)) {
+    if (writtenResult.isErr()) {
+      if (service.isSecondOpenTimer(writtenResult.error as { code?: string })) {
         return new RuleRefusal({ message: service.SECOND_OPEN_TIMER_MESSAGE });
       }
       return new InternalFailure({
         message: "Failed to insert production event",
-        cause: insert.error
+        cause: writtenResult.error
       });
     }
+    const written = writtenResult.value;
+    if ("paused" in written)
+      return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
+    if ("busy" in written)
+      return new ConflictRefusal({ message: written.busy });
+    if ("notFound" in written)
+      return new NotFoundRefusal({ message: written.notFound });
 
     const postingError = event.endTime
-      ? await service.postEndedEvent(ctx, insert.data.id)
+      ? await service.postEndedEvent(ctx, written.id)
       : null;
-    return { id: insert.data.id, postingError };
+    return { id: written.id, postingError };
   }
 });
 
@@ -1705,15 +1820,29 @@ export const createProductionEvent = defineServiceFn({
  * when that is skipped or fails the update still stands and the reason is
  * returned as `postingError`. On a work center set to one job at a time, an
  * entry that leaves Machine time open is refused while another job's machine
- * time runs there; a closed entry is always allowed.
+ * time runs there; a closed entry is allowed there. Refused when the event's
+ * job, or the job of the operation it moves to, is Paused: a pause saved the
+ * time logged so far, and none of it changes until the job is resumed. The one
+ * change allowed there closes a timer that still runs: only its `endTime` is
+ * written, and only while every other field sent matches the stored event, so
+ * stopping time is never blocked. The work center must be this company's,
+ * and an employee the edit names in place of the stored one must be one of
+ * its employees, active or not.
  *
  * @mcp
  */
 export const updateProductionEvent = defineServiceFn({
-  input: productionEventValidator.safeExtend({ id: z.string() }),
+  input: productionEventValidator.safeExtend({
+    id: z.string().min(1, { message: "Production event ID is required" })
+  }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, ...event }) {
+    const foreign = await service.refuseForeignProductionEvent(ctx, event, id);
+    if (foreign) return foreign;
+    // A paused job is on hold: the pause saved its time, and none of it
+    // changes until it is resumed, on the event's job or the one it moves to.
+    // Both writes read the status under the jobs' locks.
     if (event.type === "Machine" && event.workCenterId && !event.endTime) {
       const written = await service.writeOpenMachineEvent(ctx.asSystem.pg, {
         companyId: ctx.company.id,
@@ -1721,6 +1850,8 @@ export const updateProductionEvent = defineServiceFn({
         id,
         event: { ...event, workCenterId: event.workCenterId }
       });
+      if ("paused" in written)
+        return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
       if ("busy" in written)
         return new ConflictRefusal({ message: written.busy });
       if ("notFound" in written)
@@ -1728,21 +1859,32 @@ export const updateProductionEvent = defineServiceFn({
       return { id, postingError: null };
     }
 
-    const update = await service.upsertProductionEvent(ctx.asCaller.supabase, {
-      id,
-      ...event,
-      companyId: ctx.company.id,
-      updatedBy: ctx.auditUserId
+    const writtenResult = await Result.tryPromise({
+      try: () =>
+        service.writeProductionEvent(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          id,
+          event
+        }),
+      catch: (error) => error
     });
-    if (update.error) {
-      if (service.isSecondOpenTimer(update.error)) {
+    if (writtenResult.isErr()) {
+      if (service.isSecondOpenTimer(writtenResult.error as { code?: string })) {
         return new RuleRefusal({ message: service.SECOND_OPEN_TIMER_MESSAGE });
       }
       return new InternalFailure({
         message: "Failed to update production event",
-        cause: update.error
+        cause: writtenResult.error
       });
     }
+    const written = writtenResult.value;
+    if ("paused" in written)
+      return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
+    if ("busy" in written)
+      return new ConflictRefusal({ message: written.busy });
+    if ("notFound" in written)
+      return new NotFoundRefusal({ message: written.notFound });
 
     const postingError = event.endTime
       ? await service.postEndedEvent(ctx, id)
@@ -1763,7 +1905,8 @@ const TIMER_NEEDS_SIGN_IN =
  * time against the signed-in caller. An API key is refused: it must be the
  * caller's own sign-in (the MCP connector or a session). Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
- * floor, a work center that does not run the operation's process, a work
+ * floor, an operation of a Paused job (its running batch's timer still
+ * starts), a work center that does not run the operation's process, a work
  * center blocked for maintenance, a missing required ability, a unit the
  * operation cannot run, and a Machine start on a work center set to one job
  * at a time while another job's machine time runs there. Refused when the
@@ -3506,25 +3649,24 @@ export const setJobOperationStatus = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, status }) {
-    const update = await ctx.asCaller.supabase
-      .from("jobOperation")
-      .update({
-        status,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .eq("id", id)
-      .eq("companyId", ctx.company.id)
-      .in("status", jobOperationStatus.from(status))
-      .select("id")
-      .maybeSingle();
-    if (update.error) {
+    const updatedResult = await Result.tryPromise({
+      try: () =>
+        service.setJobOperationStatusLocked(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          id,
+          status
+        }),
+      catch: (error) => error
+    });
+    if (updatedResult.isErr()) {
       return new InternalFailure({
         message: "Failed to update status",
-        cause: update.error
+        cause: updatedResult.error
       });
     }
-    if (!update.data) {
+    const updated = updatedResult.value;
+    if (!updated) {
       const current = await ctx.asCaller.supabase
         .from("jobOperation")
         .select("status")
@@ -3674,25 +3816,25 @@ export const completeOperation = defineServiceFn({
     );
     if (accounted < target) return { operationId, done: false, warning: null };
 
-    const finished = await ctx.asCaller.supabase
-      .from("jobOperation")
-      .update({
-        status: "Done",
-        updatedBy: userId,
-        updatedAt: datetime.timestamp()
-      })
-      .eq("id", operationId)
-      .eq("companyId", companyId)
-      .in("status", jobOperationStatus.from("Done"))
-      .select("id");
-    if (finished.error) {
+    const finishedResult = await Result.tryPromise({
+      try: () =>
+        service.setJobOperationStatusLocked(ctx.asSystem.pg, {
+          companyId,
+          userId,
+          id: operationId,
+          status: "Done"
+        }),
+      catch: (error) => error
+    });
+    if (finishedResult.isErr()) {
       return new InternalFailure({
         message:
           "The quantity is recorded, but the operation could not be finished",
-        cause: finished.error
+        cause: finishedResult.error
       });
     }
-    if (finished.data.length === 0) {
+    const finished = finishedResult.value;
+    if (!finished) {
       return new RuleRefusal({
         message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`
       });
@@ -6945,6 +7087,7 @@ export const deleteProcedureParameter = defineServiceFn({
  * If the event was posted to the GL, its journal entry is reversed first. When
  * the reversal fails or is refused, the event is not deleted. Production
  * quantities recorded against the event stay, with their link to it cleared.
+ * Refused on a Paused job: none of its time changes until it is resumed.
  *
  * Fails as not applied when no event has that id.
  *
@@ -6954,6 +7097,21 @@ export const deleteProductionEvent = defineServiceFn({
   input: z.looseObject({ productionEventId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
+    const event = await ctx.asCaller.supabase
+      .from("productionEvent")
+      .select("jobOperation(job(status))")
+      .eq("id", input.productionEventId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (event.error) {
+      return new InternalFailure({
+        message: "Failed to read the event's job",
+        cause: event.error
+      });
+    }
+    if (event.data?.jobOperation?.job?.status === "Paused") {
+      return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
+    }
     return unwrap(
       ctx,
       await service.deleteProductionEvent(

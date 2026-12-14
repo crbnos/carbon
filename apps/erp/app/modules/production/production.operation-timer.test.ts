@@ -77,15 +77,74 @@ function rowsClient(tables: Record<string, Row[]>) {
       return query;
     }
   };
-  return { client, touched, writes };
+  /** The Start's insert runs over Kysely in a transaction: the same tables, the same write log. */
+  const query = (table: string, op: "select" | "insert") => {
+    touched.push(table);
+    const where: [string, unknown][] = [];
+    let values: unknown;
+    let withJob = false;
+    const builder: Record<string, unknown> = {};
+    for (const method of ["select", "returning", "orderBy", "forNoKeyUpdate"]) {
+      builder[method] = () => builder;
+    }
+    builder.innerJoin = (other: string) => {
+      withJob = other === "job";
+      return builder;
+    };
+    builder.where = (column: string, _operator: string, value: unknown) => {
+      where.push([column.replace(/^\w+\./, ""), value]);
+      return builder;
+    };
+    builder.values = (row: unknown) => {
+      values = row;
+      return builder;
+    };
+    const run = async (): Promise<Row[]> => {
+      if (op === "insert") {
+        writes.push({ table, op, values });
+        return [{ id: `${table}_new` }];
+      }
+      const rows = (tables[table] ?? []).filter((row) =>
+        where.every(([column, value]) =>
+          Array.isArray(value)
+            ? value.includes(row[column])
+            : row[column] === value
+        )
+      );
+      return withJob
+        ? rows.map((row) => ({
+            jobOperationId: row.id,
+            jobOperationBatchId: row.jobOperationBatchId ?? null,
+            jobStatus:
+              tables.job?.find((job) => job.id === row.jobId)?.status ?? null
+          }))
+        : rows;
+    };
+    builder.execute = run;
+    builder.executeTakeFirstOrThrow = async () => {
+      const [row] = await run();
+      if (!row) throw new Error(`No ${table} row`);
+      return row;
+    };
+    return builder;
+  };
+  const db = {
+    transaction: () => ({
+      execute: (work: (trx: unknown) => unknown) => work(db)
+    }),
+    selectFrom: (table: string) => query(table, "select"),
+    insertInto: (table: string) => query(table, "insert")
+  };
+  return { client, db, touched, writes };
 }
 
-const contextAs = (actor: Actor, client: unknown) =>
+const contextAs = (actor: Actor, client: unknown, db?: unknown) =>
   testContext({
     actor,
     company: { id: "c1", groupId: "g1" },
     caller: client,
-    system: client
+    system: client,
+    ...(db ? { pg: db } : {})
   });
 
 const apiKey: Actor = { type: "apiKey", createdBy: "u1", permissions };
@@ -153,8 +212,8 @@ describe("the API's shop-floor timer", () => {
   });
 
   it("records a signed-in user's time against that user", async () => {
-    const { client, writes } = rowsClient(released());
-    const result = await startOperationTimer(contextAs(user, client), {
+    const { client, db, writes } = rowsClient(released());
+    const result = await startOperationTimer(contextAs(user, client, db), {
       jobOperationId: "op1",
       type: "Labor"
     });
@@ -184,11 +243,11 @@ describe("the API's shop-floor timer", () => {
   ])("tags a Start on a member of a %s batch with %s", async (status, tag) => {
     const tables = released("Planned");
     tables.jobOperation[0]!.jobOperationBatchId = "bat1" as never;
-    const { client, writes } = rowsClient({
+    const { client, db, writes } = rowsClient({
       ...tables,
       jobOperationBatch: [{ id: "bat1", companyId: "c1", status }]
     });
-    const result = await startOperationTimer(contextAs(user, client), {
+    const result = await startOperationTimer(contextAs(user, client, db), {
       jobOperationId: "op1",
       type: "Labor"
     });
@@ -208,14 +267,14 @@ describe("the API's shop-floor timer", () => {
       order: 1,
       status: "Ready"
     } as never);
-    const { client } = rowsClient({
+    const { client, db } = rowsClient({
       ...tables,
       companySettings: [{ id: "c1", stepOrderPolicy: "Warn" }],
       jobOperationDependency: [
         { operationId: "op1", dependsOnId: "op0", companyId: "c1" }
       ]
     });
-    const result = await startOperationTimer(contextAs(user, client), {
+    const result = await startOperationTimer(contextAs(user, client, db), {
       jobOperationId: "op1",
       type: "Labor"
     });
@@ -227,8 +286,8 @@ describe("the API's shop-floor timer", () => {
   });
 
   it("leaves a Start on an unbatched operation untagged", async () => {
-    const { client, writes } = rowsClient(released());
-    await startOperationTimer(contextAs(user, client), {
+    const { client, db, writes } = rowsClient(released());
+    await startOperationTimer(contextAs(user, client, db), {
       jobOperationId: "op1",
       type: "Labor"
     });

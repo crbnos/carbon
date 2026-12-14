@@ -18,6 +18,7 @@ import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
+import { openMissingJobPauses } from "../../../backups/derived-job-pauses";
 import { refreshReceiptInspectionStatuses } from "../../../backups/derived-receipts";
 import { applyTableRenames } from "../../../backups/renames";
 import { removeBucketPrefix } from "../../../backups/storage";
@@ -282,6 +283,7 @@ export async function wipeAndLoad(
       wipedGroups.map((g) => g.id)
     );
     await refreshReceiptInspectionStatuses(trx, companyId);
+    await openMissingJobPauses(trx, companyId);
 
     // Every list an open client keeps a copy of has just been replaced. With
     // triggers off nothing logged that, so say it here: a null row id tells

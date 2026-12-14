@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, one {कुल # गैर-अनुरूपत�
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} खुला रहेगा"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# चालू टाइमर रुक जाएगा} other {# चालू टाइमर रुक जाएँगे}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# आपूर्तिकर्ता के पास कर प्रतिशत है और कोई कर कोड नहीं है। इसे चुनें और कर कोड असाइन करें चुनें।} other {# आपूर्तिकर्ताओं के पास कर प्रतिशत है और कोई कर कोड नहीं है। उन्हें चुनें और कर कोड असाइन करें चुनें।}}"
 
@@ -6117,6 +6120,9 @@ msgstr "बैच मात्राएं"
 
 msgid "Batch Size"
 msgstr "बैच आकार"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "बैच टाइमर चलते रहेंगे: बैच में दूसरे जॉब भी शामिल होते हैं।"
 
 msgid "Batch tracking"
 msgstr "बैच ट्रैकिंग"
@@ -11901,6 +11907,9 @@ msgstr "रद्द न करें"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "उन्हें कौशल मिलने तक इस प्रक्रिया पर काम न करने दें।"
 
+msgid "Don't Pause"
+msgstr "न रोकें"
+
 msgid "Don't see a serial number?"
 msgstr "सीरियल नंबर नहीं दिख रहा?"
 
@@ -17438,6 +17447,9 @@ msgstr "जॉब ऑपरेशन"
 
 msgid "Job Operations"
 msgstr "जॉब ऑपरेशन"
+
+msgid "Job paused"
+msgstr "जॉब रोका गया"
 
 msgid "Job Priority"
 msgstr "नौकरी प्राथमिकता"
@@ -23693,6 +23705,9 @@ msgstr "पथ"
 msgid "Pause"
 msgstr "रोकें"
 
+msgid "Pause Job"
+msgstr "जॉब रोकें"
+
 msgid "Pause Reason"
 msgstr "रोकने का कारण"
 
@@ -29412,6 +29427,9 @@ msgstr "चालान भेज रहे हैं"
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
 
+msgid "Sensor"
+msgstr "सेंसर"
+
 msgid "Sent"
 msgstr "भेजा गया"
 
@@ -34671,6 +34689,9 @@ msgstr "समय और सामग्री"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "प्रवेश विंडो के बाद दर्ज किया गया समय, कारण के साथ दिया गया"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "अब तक दर्ज किया गया समय सहेजा जाएगा। जब तक जॉब फिर से शुरू नहीं होता, ऑपरेटर इस जॉब पर और समय दर्ज नहीं कर पाएँगे।"
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "चार्ज नंबरों के बीच स्थानांतरित समय, कारण और अनुमोदक के साथ"
 
@@ -37383,6 +37404,9 @@ msgstr "कौन सी विनिर्माण घटना शेल्�
 
 msgid "Which operation was this?"
 msgstr "यह कौन-सा ऑपरेशन था?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "जब जॉब रुका हुआ है, तब मशीन का रन समय अनिर्दिष्ट समय में चला जाएगा।"
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "जबकि यह रखरखाव कार्य खुला है, वर्क सेंटर शेड्यूल के लिए अनुपलब्ध है (योजनाबद्ध समाप्ति समय तक, या जब तक रखरखाव कार्य पूर्ण नहीं हो जाता)।"

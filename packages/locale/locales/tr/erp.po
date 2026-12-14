@@ -1504,6 +1504,9 @@ msgstr "{statusTotal, plural, one {# uygunsuzluk toplamda} other {# uygunsuzluk 
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} açık kalacak"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# çalışan zamanlayıcı duracak} other {# çalışan zamanlayıcı duracak}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# tedarikçinin bir vergi yüzdesi var, ancak vergi kodu yok. Bunu seçin ve Vergi Kodu Ata'yı seçin.} other {# tedarikçinin bir vergi yüzdesi var, ancak vergi kodu yok. Bunları seçin ve Vergi Kodu Ata'yı seçin.}}"
 
@@ -6117,6 +6120,9 @@ msgstr "Parti Miktarları"
 
 msgid "Batch Size"
 msgstr "Lot Boyutu"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Parti zamanlayıcıları çalışmaya devam edecek: bir parti başka iş emirlerini de kapsar."
 
 msgid "Batch tracking"
 msgstr "Batch takibi"
@@ -11901,6 +11907,9 @@ msgstr "İptal Etme"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Yetkinliğe sahip olana kadar bu proses üzerinde çalışmasına izin vermeyin."
 
+msgid "Don't Pause"
+msgstr "Duraklatma"
+
 msgid "Don't see a serial number?"
 msgstr "Seri numarası göremiyorsunuz?"
 
@@ -17438,6 +17447,9 @@ msgstr "İş emri operasyonları"
 
 msgid "Job Operations"
 msgstr "İş emri operasyonları"
+
+msgid "Job paused"
+msgstr "İş emri duraklatıldı"
 
 msgid "Job Priority"
 msgstr "İş Önceliği"
@@ -23693,6 +23705,9 @@ msgstr "Yol"
 msgid "Pause"
 msgstr "Duraklat"
 
+msgid "Pause Job"
+msgstr "İş emrini duraklat"
+
 msgid "Pause Reason"
 msgstr "Duraklatma Nedeni"
 
@@ -29412,6 +29427,9 @@ msgstr "Fatura gönderiliyor"
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."
 
+msgid "Sensor"
+msgstr "Sensör"
+
 msgid "Sent"
 msgstr "Gönderildi"
 
@@ -34671,6 +34689,9 @@ msgstr "Zaman ve Malzeme"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Giriş penceresi sonrasında girilen zaman, verilen nedenle"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Şu ana kadar kaydedilen süre saklanacak. İş devam ettirilene kadar operatörler bu iş emrine daha fazla süre kaydedemeyecek."
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Şarj numaraları arasında taşınan zaman, neden ve onaylayan ile"
 
@@ -37383,6 +37404,9 @@ msgstr "Hangi üretim olayı raf ömrü saatini başlatır — örneğin, doldur
 
 msgid "Which operation was this?"
 msgstr "Bu hangi operasyondu?"
+
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "İş emri duraklatılmışken makinenin işleme süresi Atanmamış Süre'ye aktarılır."
 
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Bu sevkiyat açık olsa da, iş merkezi plana kullanılamaz (planlanan bitiş saatine veya sevkiyat tamamlanana kadar)."

@@ -2366,6 +2366,9 @@ msgstr "Нет запасов"
 msgid "No stock at this location"
 msgstr "На этой площадке нет запаса"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Пока производственный заказ не возобновлён, время на него записать нельзя."
+
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
 
@@ -4024,6 +4027,9 @@ msgstr "У этого производственного заказа нет с�
 
 msgid "This job has no operations"
 msgstr "У этого производственного заказа нет операций"
+
+msgid "This job is paused"
+msgstr "Производственный заказ приостановлен"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Эта метка не относится к единице этой организации"

@@ -2366,6 +2366,9 @@ msgstr "Kein Bestand"
 msgid "No stock at this location"
 msgstr "Kein Bestand an diesem Standort"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Auf diesem Fertigungsauftrag kann keine Zeit erfasst werden, bis er fortgesetzt wird."
+
 msgid "No time entries for this week"
 msgstr "Keine Zeiteinträge für diese Woche"
 
@@ -4024,6 +4027,9 @@ msgstr "Dieser Fertigungsauftrag hat keinen Stundensatz. Bitten Sie das Büro, i
 
 msgid "This job has no operations"
 msgstr "Dieser Fertigungsauftrag hat keine Arbeitsgänge"
+
+msgid "This job is paused"
+msgstr "Dieser Fertigungsauftrag ist unterbrochen"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Dieses Etikett gehört zu keiner Einheit in diesem Unternehmen"
