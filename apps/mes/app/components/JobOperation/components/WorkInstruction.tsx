@@ -3,28 +3,20 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/database/precision";
-import type { JSONContent } from "@carbon/react";
+import type { JSONContent, MentionAttrs } from "@carbon/react";
 import {
   Button,
   cn,
-  generateHTML,
   Popover,
   PopoverAnchor,
   PopoverContent,
+  RichText,
   useViewport
 } from "@carbon/react";
 import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  type ReactNode,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   LuGitBranchPlus,
   LuPackageSearch,
@@ -41,22 +33,7 @@ import type { PresetItem } from "./NeedMaterialModal";
 // Long enough that sweeping the pointer across a paragraph opens nothing.
 const PEEK_DELAY_MS = 300;
 
-type Target = {
-  itemId: string;
-  anchor: HTMLElement;
-  /** A hover shows the part; a click or key also offers its actions. */
-  mode: "peek" | "menu";
-};
-
-/** The item mention (`@Part`) an event came from, if any. */
-function mentionOf(target: EventTarget | null): HTMLElement | null {
-  if (!(target instanceof Element)) return null;
-  const chip = target.closest<HTMLElement>('[data-type="mention"][data-id]');
-  return chip?.dataset.id ? chip : null;
-}
-
-type WorkInstructionProps = {
-  content: JSONContent | null | undefined;
+type PartActionsProps = {
   operationId: string;
   materials: JobMaterial[];
   onIssue: (material: JobMaterial) => void;
@@ -65,6 +42,10 @@ type WorkInstructionProps = {
   onRequest: (item: PresetItem) => void;
   /** The operator may not issue or scrap here. */
   disabled?: boolean;
+};
+
+type WorkInstructionProps = PartActionsProps & {
+  content: JSONContent | null | undefined;
   className?: string;
 };
 
@@ -75,164 +56,131 @@ type WorkInstructionProps = {
  */
 export function WorkInstruction({
   content,
+  className,
+  ...actions
+}: WorkInstructionProps) {
+  return (
+    <RichText
+      className={className}
+      content={content}
+      renderMention={(mention) => <PartMention {...mention} {...actions} />}
+    />
+  );
+}
+
+/** A hover shows the part; a click or key also offers its actions. */
+type Mode = "peek" | "menu" | null;
+
+function PartMention({
+  id,
+  label,
   operationId,
   materials,
   onIssue,
   onScrap,
   onRequest,
-  disabled,
-  className
-}: WorkInstructionProps) {
+  disabled
+}: MentionAttrs & PartActionsProps) {
   const { isPhone } = useViewport();
   const [items] = useItems();
-  const [target, setTarget] = useState<Target | null>(null);
-  // Radix measures the anchor through a ref; the chip is markup, not React.
-  const anchorRef = useRef<HTMLElement | null>(null);
+  const [mode, setMode] = useState<Mode>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const peekTimer = useRef<ReturnType<typeof setTimeout>>();
   // A menu closed from outside leaves focus where the operator put it, as
-  // Radix does for a trigger; so does an action, whose dialog takes focus.
-  const refocusChip = useRef(true);
+  // Radix does for a trigger; so does an action, whose dialog takes focus,
+  // and a peek, which never took it.
+  const refocus = useRef(true);
 
-  const show = (chip: HTMLElement, mode: Target["mode"]) => {
+  const open = (next: Mode) => {
     clearTimeout(peekTimer.current);
-    anchorRef.current = chip;
-    setTarget({ itemId: chip.dataset.id!, anchor: chip, mode });
+    refocus.current = next === "menu";
+    setMode(next);
   };
-  const close = () => {
-    clearTimeout(peekTimer.current);
-    setTarget(null);
-  };
-
-  const onClick = (event: MouseEvent) => {
-    const chip = mentionOf(event.target);
-    if (chip) show(chip, "menu");
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    const chip = mentionOf(event.target);
-    if (!chip) return;
-    event.preventDefault();
-    show(chip, "menu");
-  };
-  // Touch has no hover: a tap opens the menu, which shows the picture too.
-  const onPointerOver = (event: PointerEvent) => {
-    if (event.pointerType !== "mouse" || target?.mode === "menu") return;
-    const chip = mentionOf(event.target);
-    if (!chip || chip === target?.anchor) return;
-    clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => show(chip, "peek"), PEEK_DELAY_MS);
-  };
-  const onPointerOut = (event: PointerEvent) => {
-    const chip = mentionOf(event.target);
-    if (!chip || chip.contains(event.relatedTarget as Node | null)) return;
-    clearTimeout(peekTimer.current);
-    if (target?.mode === "peek") setTarget(null);
-  };
-
   const run = <T,>(action: (arg: T) => void) => {
     return (arg: T) => {
-      refocusChip.current = false;
-      close();
+      refocus.current = false;
+      open(null);
       action(arg);
     };
   };
 
-  const peek = target?.mode === "peek";
-  const material = target
-    ? materialForItem(materials, target.itemId, operationId)
-    : null;
-  // Each hover renders again; the document only when its content changes.
-  const html = useMemo(
-    () =>
-      generateHTML((content ?? {}) as JSONContent, {
-        interactiveMentions: true
-      }),
-    [content]
-  );
+  const peek = mode === "peek";
+  const material = mode ? materialForItem(materials, id, operationId) : null;
+  const name = items.find((i) => i.id === id)?.name || label;
 
   return (
-    <>
-      {/* Clicks and keys reach the chips by delegation: they are rendered
-          HTML, and each is a focusable button (`interactiveMentions`); the
-          wrapper itself is no control. */}
-      <div
-        role="presentation"
-        className={cn(
-          "[&_.mention]:cursor-pointer [&_.mention]:underline [&_.mention]:underline-offset-2 [&_.mention:hover]:bg-blue-200 dark:[&_.mention:hover]:bg-blue-900 [&_.mention:focus-visible]:outline-none [&_.mention:focus-visible]:ring-2 [&_.mention:focus-visible]:ring-ring",
-          className
-        )}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        onPointerOver={onPointerOver}
-        onPointerOut={onPointerOut}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
-      <Popover
-        open={!!target && !(isPhone && peek)}
-        onOpenChange={(open) => !open && close()}
-      >
-        {!isPhone && <PopoverAnchor virtualRef={anchorRef} />}
-        {target && (
-          <PopoverContent
-            side="top"
-            className={cn(
-              "w-96 overflow-hidden rounded-xl p-0 shadow-2xl",
-              peek && "pointer-events-none"
-            )}
-            // A peek follows the pointer; only the menu takes focus.
-            onOpenAutoFocus={(event) => peek && event.preventDefault()}
-            onInteractOutside={(event) => {
-              // A press on another chip switches the card through its click.
-              // On touch Radix reports the press only at that click, after
-              // the chip's own handler, so closing here would undo it.
-              if (mentionOf(event.target)) {
-                event.preventDefault();
-                return;
-              }
-              refocusChip.current = false;
-            }}
-            onCloseAutoFocus={(event) => {
+    <Popover
+      open={mode !== null && !(isPhone && peek)}
+      onOpenChange={(isOpen) => !isOpen && open(null)}
+    >
+      <PopoverAnchor asChild>
+        <button
+          ref={buttonRef}
+          type="button"
+          className="mention cursor-pointer underline underline-offset-2 hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-blue-900"
+          onClick={() => open(mode === "menu" ? null : "menu")}
+          // Touch has no hover: a tap opens the menu, which shows the picture too.
+          onPointerEnter={(event) => {
+            if (event.pointerType !== "mouse" || mode === "menu") return;
+            peekTimer.current = setTimeout(() => open("peek"), PEEK_DELAY_MS);
+          }}
+          onPointerLeave={() => {
+            clearTimeout(peekTimer.current);
+            if (peek) open(null);
+          }}
+        >
+          @{label}
+        </button>
+      </PopoverAnchor>
+      {mode && (
+        <PopoverContent
+          side="top"
+          className={cn(
+            "w-96 overflow-hidden rounded-xl p-0 shadow-2xl",
+            peek && "pointer-events-none"
+          )}
+          // A peek follows the pointer; only the menu takes focus.
+          onOpenAutoFocus={(event) => peek && event.preventDefault()}
+          onInteractOutside={(event) => {
+            // The chip's own click toggles the menu.
+            if (buttonRef.current?.contains(event.target as Node)) {
               event.preventDefault();
-              if (!peek && refocusChip.current) target.anchor.focus();
-              refocusChip.current = true;
-            }}
-          >
-            <PartCard
-              itemId={target.itemId}
-              fallbackLabel={target.anchor.dataset.label}
-              material={material}
-              footer={
-                peek ? (
-                  <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                    {material ? (
-                      <Trans>Click to issue, scrap or request</Trans>
-                    ) : (
-                      <Trans>Click to request</Trans>
-                    )}
-                  </p>
-                ) : (
-                  <PartActions
-                    material={material}
-                    disabled={disabled}
-                    onIssue={run(onIssue)}
-                    onScrap={run(onScrap)}
-                    onRequest={() =>
-                      run(onRequest)({
-                        id: target.itemId,
-                        name:
-                          items.find((i) => i.id === target.itemId)?.name ||
-                          target.anchor.dataset.label ||
-                          ""
-                      })
-                    }
-                  />
-                )
-              }
-            />
-          </PopoverContent>
-        )}
-      </Popover>
-    </>
+              return;
+            }
+            refocus.current = false;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (refocus.current) buttonRef.current?.focus();
+          }}
+        >
+          <PartCard
+            itemId={id}
+            fallbackLabel={label}
+            material={material}
+            footer={
+              peek ? (
+                <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                  {material ? (
+                    <Trans>Click to issue, scrap or request</Trans>
+                  ) : (
+                    <Trans>Click to request</Trans>
+                  )}
+                </p>
+              ) : (
+                <PartActions
+                  material={material}
+                  disabled={disabled}
+                  onIssue={run(onIssue)}
+                  onScrap={run(onScrap)}
+                  onRequest={() => run(onRequest)({ id, name })}
+                />
+              )
+            }
+          />
+        </PopoverContent>
+      )}
+    </Popover>
   );
 }
 

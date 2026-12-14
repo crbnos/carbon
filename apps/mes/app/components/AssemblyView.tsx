@@ -2632,30 +2632,23 @@ export function AssemblyView({
                     <p className="text-lg font-medium leading-relaxed">
                       {step.name ?? `Step ${currentStep + 1}`}
                     </p>
-                    {/* generateHTML returns nothing on the server, so the
-                        server never renders this block: rendering it during
-                        hydration would not match. */}
-                    <ClientOnly>
-                      {() =>
-                        stepHasDescription ? (
-                          <WorkInstruction
-                            className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
-                            content={stepDescription}
-                            operationId={operationId}
-                            materials={allMaterials as JobMaterial[]}
-                            onIssue={(material) => {
-                              setSelectedMaterial(material);
-                              issueModal.onOpen();
-                            }}
-                            onScrap={(material) =>
-                              scrapParts.open(material.id ?? undefined)
-                            }
-                            onRequest={requestMaterial}
-                            disabled={abilityBlocked || issueDialogBlocked}
-                          />
-                        ) : null
-                      }
-                    </ClientOnly>
+                    {stepHasDescription ? (
+                      <WorkInstruction
+                        className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                        content={stepDescription}
+                        operationId={operationId}
+                        materials={allMaterials as JobMaterial[]}
+                        onIssue={(material) => {
+                          setSelectedMaterial(material);
+                          issueModal.onOpen();
+                        }}
+                        onScrap={(material) =>
+                          scrapParts.open(material.id ?? undefined)
+                        }
+                        onRequest={requestMaterial}
+                        disabled={abilityBlocked || issueDialogBlocked}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
