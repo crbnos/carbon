@@ -108,6 +108,12 @@ export interface AllowlistEntry {
    * groups a recurring series' instances together), the cap would otherwise
    * cut whole event types instead of the far future. */
   sortItemsBy?: Record<string, readonly string[]>;
+  /**
+   * Per-action: the props that hold email recipients. A sandbox company sends
+   * only to its employees and allowlist (`filterOutbound`), so an action that
+   * mails outside addresses must name them here.
+   */
+  recipientProps?: Record<string, readonly string[]>;
 }
 
 /**
@@ -321,6 +327,7 @@ export const PIECE_ALLOWLIST: Record<ActivepiecesPiece, AllowlistEntry> = {
       field: "email"
     },
     metadata: { scopes: "scope" },
+    recipientProps: { gmail_send_email: ["receiver", "cc", "bcc"] },
     props: {
       gmail_send_email: {
         // The piece declares the email body a ShortText. It is the one field an

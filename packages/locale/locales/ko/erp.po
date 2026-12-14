@@ -2599,6 +2599,9 @@ msgstr "영업 견적 요청(RFQ)은 일정한 부품 및 수량에 대한 가�
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "영업 견적 요청(고객이 견적을 요청) 또는 구매 견적 요청(공급업체에 견적을 요청); 둘 다 영업 기회로 이어집니다."
 
+msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
+msgstr ""
+
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "carbon-key 요청 헤더에서 전송되는 범위 제한 암호로서, Carbon에 대한 프로그래밍 방식 호출을 인증하며 사용자 세션의 권한이 아닌 자체 권한 및 속도 제한을 전달합니다."
 
@@ -4158,6 +4161,9 @@ msgstr "또한 알림"
 
 msgid "Also on this receipt, posting with it"
 msgstr "이 입고의 다른 항목도 함께 전기"
+
+msgid "Also send to"
+msgstr ""
 
 msgid "Always"
 msgstr "항상"
@@ -12955,6 +12961,9 @@ msgstr "\"답장\" 헤더로 설정할 이메일 주소"
 msgid "Email Domains"
 msgstr "이메일 도메인"
 
+msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgstr ""
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "이메일 알림은 회사의 현재 요금제에 포함되어 있지 않습니다. 이메일 환경 설정이 활성화된 경우 적용됩니다."
 
@@ -12972,6 +12981,9 @@ msgstr "이메일 발송됨"
 
 msgid "Emails"
 msgstr "이메일"
+
+msgid "Emails go only to your team"
+msgstr ""
 
 msgid "Emails of the attendees (guests)"
 msgstr "참석자(게스트)의 이메일 주소"
@@ -22578,6 +22590,9 @@ msgstr "여기에서 시리얼 번호가 있는 수량은 {quantity}뿐입니다
 msgid "Only {remaining} left to invoice on the order"
 msgstr "주문에 남은 송장 발행 가능 금액은 {remaining}뿐입니다"
 
+msgid "Only Carbon staff can change this. Restoring a backup never changes it."
+msgstr ""
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "초안 절차서만 편집 가능합니다. 활성 또는 보관됨 절차서를 변경하려면 새로운 버전을 생성하세요."
 
@@ -28439,6 +28454,9 @@ msgstr "샘플링 표준"
 msgid "Sampling standard updated"
 msgstr "샘플링 보통 검사가 업데이트되었습니다"
 
+msgid "Sandbox"
+msgstr ""
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "샌드박스"
@@ -28544,6 +28562,12 @@ msgstr "서명 저장됨"
 
 msgid "Saved tax code mapping"
 msgstr "세금 코드 매핑 저장됨"
+
+msgid "Saved the sandbox allowlist"
+msgstr ""
+
+msgid "Saved the sandbox setting"
+msgstr ""
 
 msgid "Saved this document"
 msgstr "이 문서를 저장했습니다"
@@ -29748,6 +29772,9 @@ msgstr "보고서, 전표, 회계 기간, 감가상각 실행 등을 사용하�
 
 msgid "Set up authenticator app"
 msgstr "인증자 앱 설정"
+
+msgid "Set up Email in Integrations first"
+msgstr ""
 
 msgid "Set up the right way"
 msgstr "올바른 방식으로 설정하기"
@@ -34117,6 +34144,9 @@ msgstr "이 변경 통지는 승인을 기다리고 있습니다. 승인 또는 
 
 msgid "This company already synced with another Ramp environment"
 msgstr "이 회사는 이미 다른 Ramp 환경과 동기화되었습니다"
+
+msgid "This company is a sandbox"
+msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "이 회사의 데이터는 이 백업의 내용으로 바뀝니다. 오늘의 데이터가 먼저 저장되므로 되돌릴 수 있습니다."

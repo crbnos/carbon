@@ -58,6 +58,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Run several companies in one `step.run` of a cron, or let one company's failure throw out of the run. Give each company its own step and catch (`runIsolatedCompanyStep`).
 - Read a key a `step.run` result just gained without a default: a run in flight at deploy replays the step's old memoized output, which lacks it.
 - Read to decide or write the database in an Inngest function body outside `step.run`: the body re-runs after every step. Collect events in the step, then one `step.sendEvent`.
+- Send a company's mail other than through `sendCompanyEmail` (or the `carbon/send-email` event), or an invoice through Stripe other than through `sendPostedSalesInvoiceViaStripe`. A sandbox company (`company.isSandbox`) delivers only to its employees and allowlist (`filterOutbound`), and both apply that gate. `outbound-mail-through-gate` fails a new sender.
 
 ## How it connects
 

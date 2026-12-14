@@ -7304,10 +7304,23 @@ async function fileAndSendPostedSalesInvoice(
       if (!args.customerContact) {
         return fail("Customer contact is required");
       }
-      const [customer, seller] = await Promise.all([
+      const [customer, seller, company] = await Promise.all([
         getCustomerContact(serviceRole, args.customerContact, companyId),
-        getUser(serviceRole, userId)
+        getUser(serviceRole, userId),
+        serviceRole
+          .from("company")
+          .select("isSandbox")
+          .eq("id", companyId)
+          .single()
       ]);
+      if (company.error) {
+        logger.error("Failed to read the company before an invoice email", {
+          companyId,
+          invoiceId,
+          error: company.error
+        });
+        return fail("Failed to send email");
+      }
       const contact = customer?.data?.contact;
       if (!contact) return fail("Failed to get customer contact");
       if (!isEmailableContact(contact)) {
@@ -7356,9 +7369,15 @@ async function fileAndSendPostedSalesInvoice(
         companyId
       });
 
-      // trigger() only queues the email, so sentAt here means "queued".
+      // trigger() only queues the email, so sentAt here means "queued". A
+      // sandbox delivers only to its own people (`filterOutbound` in the job).
+      const requested = [contact.email, ...(args.cc ?? [])]
+        .filter(Boolean)
+        .join(", ");
       await stampSent(
-        [contact.email, ...(args.cc ?? [])].filter(Boolean).join(", ")
+        company.data.isSandbox
+          ? `${requested} (Sandbox: sent only to your team and allowlist)`
+          : requested
       );
     } catch (err) {
       logger.error("Failed to send sales invoice email", {

@@ -78,6 +78,7 @@ import { noLocalTimezone } from "./conformance/server/no-local-timezone";
 import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-headers";
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
+import { outboundMailThroughGate } from "./conformance/server/outbound-mail-through-gate";
 import { databaseTestsHome } from "./conformance/tests/database-tests-home";
 import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
@@ -171,6 +172,7 @@ export const CHECKS: Check[] = [
   noRawForwardedHeaders,
   noInterpolatedErrorLog,
   noZeroConcurrency,
+  outboundMailThroughGate,
   noLocalTimezone,
   noDateUtc,
   noIntegrationIdBranching,

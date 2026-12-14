@@ -8087,6 +8087,7 @@ export type Database = {
           id: string;
           industryId: string | null;
           isEliminationEntity: boolean;
+          isSandbox: boolean;
           logoDark: string | null;
           logoDarkIcon: string | null;
           logoLight: string | null;
@@ -8097,6 +8098,7 @@ export type Database = {
           phone: string | null;
           postalCode: string | null;
           registrationNumber: string | null;
+          sandboxRecipients: string[];
           selectedModules: string[] | null;
           slackChannel: string | null;
           stateProvince: string | null;
@@ -8127,6 +8129,7 @@ export type Database = {
           id?: string;
           industryId?: string | null;
           isEliminationEntity?: boolean;
+          isSandbox?: boolean;
           logoDark?: string | null;
           logoDarkIcon?: string | null;
           logoLight?: string | null;
@@ -8137,6 +8140,7 @@ export type Database = {
           phone?: string | null;
           postalCode?: string | null;
           registrationNumber?: string | null;
+          sandboxRecipients?: string[];
           selectedModules?: string[] | null;
           slackChannel?: string | null;
           stateProvince?: string | null;
@@ -8166,6 +8170,7 @@ export type Database = {
           id?: string;
           industryId?: string | null;
           isEliminationEntity?: boolean;
+          isSandbox?: boolean;
           logoDark?: string | null;
           logoDarkIcon?: string | null;
           logoLight?: string | null;
@@ -8176,6 +8181,7 @@ export type Database = {
           phone?: string | null;
           postalCode?: string | null;
           registrationNumber?: string | null;
+          sandboxRecipients?: string[];
           selectedModules?: string[] | null;
           slackChannel?: string | null;
           stateProvince?: string | null;
@@ -94312,6 +94318,7 @@ export type Database = {
           countryCode: string | null;
           createdAt: string;
           customIndustryDescription: string | null;
+          dimensions: NonNullable<Json>;
           email: string | null;
           employeeType: string | null;
           eori: string | null;
@@ -94320,6 +94327,7 @@ export type Database = {
           id: string;
           industryId: string | null;
           isEliminationEntity: boolean;
+          isSandbox: boolean;
           logoDark: string | null;
           logoDarkIcon: string | null;
           logoLight: string | null;
@@ -94332,6 +94340,7 @@ export type Database = {
           postalCode: string | null;
           registrationNumber: string | null;
           role: Database["public"]["Enums"]["role"];
+          sandboxRecipients: string[];
           selectedModules: string[] | null;
           slackChannel: string | null;
           stateProvince: string | null;

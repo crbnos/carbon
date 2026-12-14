@@ -24,6 +24,10 @@ type ServiceRole = SupabaseClient<Database>;
 
 export const STRIPE_CONNECT_INTEGRATION = "stripe-connect";
 
+/** Why a sandbox company's invoice was not sent through Stripe. */
+export const STRIPE_SEND_SANDBOX_BLOCKED =
+  "Sandbox: Stripe sends are blocked, because Stripe emails the customer";
+
 /**
  * The connected account this company bills through, or null if the
  * integration is not set up or onboarding is not far enough along to accept
@@ -329,6 +333,16 @@ export async function sendPostedSalesInvoiceViaStripe(args: {
     dueDateOverride,
     linkStripeInvoice
   } = args;
+
+  // Stripe emails the customer itself, so a sandbox cannot filter who gets it:
+  // it never sends. Production has one live Stripe key, so there is no test mode.
+  const company = await serviceRole
+    .from("company")
+    .select("isSandbox")
+    .eq("id", companyId)
+    .single();
+  if (company.error) throw new Error(company.error.message);
+  if (company.data.isSandbox) throw new Error(STRIPE_SEND_SANDBOX_BLOCKED);
 
   const [salesInvoice, invoiceLines, shipment, addresses, timeZone] =
     await Promise.all([

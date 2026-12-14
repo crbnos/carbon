@@ -8,6 +8,11 @@ import {
   MAX_LIST_ITEMS,
   type RuntimeValue
 } from "@carbon/ee/workflows";
+import {
+  addressList,
+  filterOutbound,
+  SANDBOX_SUBJECT_PREFIX
+} from "../../email/outbound";
 import { redactForLog } from "../engine/ledger";
 import { allowlistEntry } from "../integrations/allowlist";
 import { buildPieceContext } from "../integrations/context";
@@ -208,6 +213,35 @@ export async function runIntegrationAction(args: {
   } catch {
     // Ours, before any vendor call: nothing was sent.
     return { ok: false, error: `The ${label} step is not available.` };
+  }
+
+  const recipientProps =
+    allowlistEntry(pieceName)?.recipientProps?.[actionName];
+  if (recipientProps) {
+    const [toProp, ccProp, bccProp] = recipientProps;
+    const gate = await filterOutbound(getCarbonServiceRole(), companyId, {
+      to: addressList(toProp ? propsValue[toProp] : undefined),
+      cc: addressList(ccProp ? propsValue[ccProp] : undefined),
+      bcc: addressList(bccProp ? propsValue[bccProp] : undefined)
+    });
+    if (gate.sandbox) {
+      if (gate.kept.to.length === 0) {
+        return {
+          ok: false,
+          error:
+            "Sandbox: not sent. Nobody it was addressed to is on your team or the allowlist."
+        };
+      }
+      propsValue = {
+        ...propsValue,
+        ...(toProp && { [toProp]: gate.kept.to }),
+        ...(ccProp && { [ccProp]: gate.kept.cc }),
+        ...(bccProp && { [bccProp]: gate.kept.bcc }),
+        ...(typeof propsValue.subject === "string" && {
+          subject: `${SANDBOX_SUBJECT_PREFIX}${propsValue.subject}`
+        })
+      };
+    }
   }
 
   // Only a throw from the vendor call is the vendor's failure. Everything after it

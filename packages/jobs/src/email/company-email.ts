@@ -26,6 +26,11 @@ import {
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GmailSendingLimitError, sendViaGmail } from "./gmail";
+import {
+  addressList,
+  filterOutbound,
+  SANDBOX_SUBJECT_PREFIX
+} from "./outbound";
 
 const log = getLogger("jobs", "company-email");
 
@@ -34,25 +39,40 @@ export type CompanyEmailPayload = Omit<SendEmailPayload, "from"> & {
   document?: boolean;
 };
 
+export type CompanyEmailResult = SendEmailResult & {
+  /**
+   * Set when the company is a sandbox: who the message went to, and the
+   * outside addresses the gate removed. `deliveredTo` is empty when nobody was
+   * left, and then nothing was sent.
+   */
+  sandbox?: { deliveredTo: string[]; removed: string[] };
+};
+
 /**
  * Sends one email for a company the way its Email settings say: its own
  * Resend account, SMTP server or Gmail account, else this server's transport.
  * Carbon's own mail (sign-in codes, onboarding, the changelog) does not come
  * here — it calls `sendEmail` directly.
  *
+ * A sandbox company's message goes only to its employees and its allowlist
+ * (`filterOutbound`), with `[Sandbox]` before the subject.
+ *
  * `serviceClient` must be the service role: it reads the vaulted secrets and
  * the Gmail connection's token.
  *
- * Returns `sendEmail`'s result shape: `data: null` with no error means no
- * transport is configured. An installed method that cannot send returns an
- * error; it never falls back to another address. Throws only when the
- * company's settings cannot be read, which the caller's retry handles.
+ * Returns `sendEmail`'s result shape: `data: null` with no error means nothing
+ * was sent — no transport for it, or (with `sandbox`) nobody left to send to.
+ * An installed method that cannot send returns an error; it never falls back
+ * to another address.
+ *
+ * @throws When the company's settings or employees cannot be read. The
+ *   caller's retry handles it.
  */
 export async function sendCompanyEmail(
   serviceClient: SupabaseClient<Database>,
   companyId: string,
   payload: CompanyEmailPayload
-): Promise<SendEmailResult> {
+): Promise<CompanyEmailResult> {
   const { document = false, attachments, ...rest } = payload;
   // A `path` attachment is fetched by this server, not by the recipient.
   const message = {
@@ -73,9 +93,9 @@ export async function sendCompanyEmail(
       .maybeSingle(),
     serviceClient
       .from("company")
-      .select("name")
+      .select("name, isSandbox, sandboxRecipients")
       .eq("id", companyId)
-      .maybeSingle()
+      .single()
   ]);
   if (integration.error) {
     log.error("Failed to read the company's Email integration", {
@@ -92,8 +112,22 @@ export async function sendCompanyEmail(
     throw company.error;
   }
 
-  const route = companyMailRoute(integration.data, SERVER_MAIL_CONFIGURED);
-  const companyName = company.data?.name?.trim() || null;
+  const route = companyMailRoute(
+    integration.data,
+    SERVER_MAIL_CONFIGURED,
+    document
+  );
+  const companyName = company.data.name?.trim() || null;
+
+  if (route.route === "none") {
+    log.warning(
+      "A document was not emailed: the company has no Email delivery",
+      {
+        companyId
+      }
+    );
+    return { data: null, error: null };
+  }
 
   if (route.route === "unusable") {
     log.error("The company's Email settings cannot send", { companyId });
@@ -105,62 +139,93 @@ export async function sendCompanyEmail(
     };
   }
 
-  if (route.route === "shared") {
-    return sendEmail({
-      ...message,
-      ...sharedMailHeaders(
-        {
-          document,
-          companyName,
-          replyTo: message.replyTo,
-          companyAddress: route.delivery?.fromEmail
-        },
-        DEFAULT_FROM
-      )
-    });
-  }
+  const deliver = async (
+    outgoing: typeof message
+  ): Promise<SendEmailResult> => {
+    if (route.route === "shared") {
+      return sendEmail({
+        ...outgoing,
+        ...sharedMailHeaders(
+          {
+            document,
+            companyName,
+            replyTo: outgoing.replyTo,
+            companyAddress: route.delivery?.fromEmail
+          },
+          DEFAULT_FROM
+        )
+      });
+    }
 
-  const { metadata, secretRef, updatedBy } = route.integration;
-  const resolved = picksCredentialFreeEmail(Email.id, metadata)
-    ? metadata
-    : await resolveIntegrationSecrets(
+    const { metadata, secretRef, updatedBy } = route.integration;
+    const resolved = picksCredentialFreeEmail(Email.id, metadata)
+      ? metadata
+      : await resolveIntegrationSecrets(
+          serviceClient,
+          companyId,
+          Email.id,
+          metadata,
+          secretRef
+        );
+    let transport: ReturnType<typeof companyTransport>;
+    try {
+      transport = companyTransport(resolved);
+    } catch (error) {
+      // Incomplete saved settings (a missing key): a retry fails the same way.
+      log.error("The company's Email settings are incomplete", {
+        companyId,
+        error
+      });
+      return { data: null, error: error as Error };
+    }
+    const senderName = companyName ?? "Carbon";
+
+    if (transport.kind === "gmail") {
+      const sent = await sendViaGmail(
         serviceClient,
         companyId,
-        Email.id,
-        metadata,
-        secretRef
+        transport.connectionId,
+        senderName,
+        outgoing
       );
-  let transport: ReturnType<typeof companyTransport>;
-  try {
-    transport = companyTransport(resolved);
-  } catch (error) {
-    // Incomplete saved settings (a missing key): a retry fails the same way.
-    log.error("The company's Email settings are incomplete", {
-      companyId,
-      error
-    });
-    return { data: null, error: error as Error };
-  }
-  const senderName = companyName ?? "Carbon";
-
-  if (transport.kind === "gmail") {
-    const sent = await sendViaGmail(
-      serviceClient,
-      companyId,
-      transport.connectionId,
-      senderName,
-      message
-    );
-    if (sent.error instanceof GmailSendingLimitError) {
-      // Loaded here, not at the top: @carbon/kv boots the server env on import,
-      // which every job test that imports this module would then need.
-      const { notifyGmailSendingLimit } = await import("./sending-limit");
-      await notifyGmailSendingLimit(companyId, updatedBy);
+      if (sent.error instanceof GmailSendingLimitError) {
+        // Loaded here, not at the top: @carbon/kv boots the server env on import,
+        // which every job test that imports this module would then need.
+        const { notifyGmailSendingLimit } = await import("./sending-limit");
+        await notifyGmailSendingLimit(companyId, updatedBy);
+      }
+      return sent;
     }
-    return sent;
-  }
-  return deliverEmail(createSmtpTransport(transport), {
+    return deliverEmail(createSmtpTransport(transport), {
+      ...outgoing,
+      from: { name: senderName, address: transport.fromEmail }
+    });
+  };
+
+  const gate = await filterOutbound(
+    serviceClient,
+    companyId,
+    {
+      to: addressList(message.to),
+      cc: addressList(message.cc),
+      bcc: addressList(message.bcc)
+    },
+    company.data
+  );
+  if (!gate.sandbox) return deliver(message);
+
+  const { kept, removed } = gate;
+  const sandbox = {
+    deliveredTo: [...kept.to, ...kept.cc, ...kept.bcc],
+    removed
+  };
+  if (kept.to.length === 0) return { data: null, error: null, sandbox };
+  const sent = await deliver({
     ...message,
-    from: { name: senderName, address: transport.fromEmail }
+    to: kept.to,
+    cc: kept.cc.length > 0 ? kept.cc : undefined,
+    bcc: kept.bcc.length > 0 ? kept.bcc : undefined,
+    subject: `${SANDBOX_SUBJECT_PREFIX}${message.subject}`
   });
+  return { ...sent, sandbox };
 }

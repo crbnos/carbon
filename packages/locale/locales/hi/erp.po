@@ -2599,6 +2599,9 @@ msgstr "एक विक्रय कोटेशन अनुरोध (RFQ) �
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "एक बिक्रय RFQ (एक ग्राहक आपको उद्धृत करने के लिए कहता है) या खरीद RFQ (आप आपूर्तिकर्ताओं से पूछते हैं); दोनों अवसर धागे को खिलाते हैं।"
 
+msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
+msgstr ""
+
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "कार्बन-कुंजी अनुरोध हेडर पर भेजा गया एक स्कोप्ड गोपनीय जो कार्बन के लिए प्रोग्रामेटिक कॉल को प्रमाणित करता है, उपयोगकर्ता सत्र की बजाय अपनी स्वयं की अनुमतियां और दर सीमा ले जाता है।"
 
@@ -4158,6 +4161,9 @@ msgstr "साथ ही सूचित करें"
 
 msgid "Also on this receipt, posting with it"
 msgstr "इसी प्राप्ति पर भी, इसके साथ पोस्ट करें"
+
+msgid "Also send to"
+msgstr ""
 
 msgid "Always"
 msgstr "हमेशा"
@@ -12955,6 +12961,9 @@ msgstr "\"प्रतिक्रिया देने के लिए\" ह�
 msgid "Email Domains"
 msgstr "ईमेल डोमेन"
 
+msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgstr ""
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "ईमेल सूचनाएँ आपकी कंपनी की वर्तमान योजना में शामिल नहीं हैं; ईमेल प्राथमिकताएँ लागू होंगी यदि वे सक्षम हैं।"
 
@@ -12972,6 +12981,9 @@ msgstr "ईमेल किया गया"
 
 msgid "Emails"
 msgstr "ईमेल"
+
+msgid "Emails go only to your team"
+msgstr ""
 
 msgid "Emails of the attendees (guests)"
 msgstr "प्रतिभागियों (मेहमानों) के ईमेल"
@@ -22578,6 +22590,9 @@ msgstr "वहाँ सीरियल नंबर वाले केवल {
 msgid "Only {remaining} left to invoice on the order"
 msgstr "ऑर्डर पर चालान के लिए केवल {remaining} बचा है"
 
+msgid "Only Carbon staff can change this. Restoring a backup never changes it."
+msgstr ""
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "केवल ड्राफ्ट कार्यविधियाँ संपादन योग्य हैं। सक्रिय या संग्रहीत कार्यविधि को बदलने के लिए एक नया संस्करण बनाएँ।"
 
@@ -28439,6 +28454,9 @@ msgstr "नमूना मानक"
 msgid "Sampling standard updated"
 msgstr "नमूनाकरण सामान्य अपडेट किया गया"
 
+msgid "Sandbox"
+msgstr ""
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "सैंडबॉक्स"
@@ -28544,6 +28562,12 @@ msgstr "हस्ताक्षर सहेजा गया"
 
 msgid "Saved tax code mapping"
 msgstr "कर कोड मैपिंग सहेजा गया"
+
+msgid "Saved the sandbox allowlist"
+msgstr ""
+
+msgid "Saved the sandbox setting"
+msgstr ""
 
 msgid "Saved this document"
 msgstr "यह दस्तावेज़ सहेजा गया"
@@ -29748,6 +29772,9 @@ msgstr "लेखांकन को रिपोर्ट, जर्नल प�
 
 msgid "Set up authenticator app"
 msgstr "प्रमाणकर्ता ऐप सेटअप करें"
+
+msgid "Set up Email in Integrations first"
+msgstr ""
 
 msgid "Set up the right way"
 msgstr "सही तरीके से सेटअप करें"
@@ -34117,6 +34144,9 @@ msgstr "यह परिवर्तन सूचना अनुमोदन �
 
 msgid "This company already synced with another Ramp environment"
 msgstr "यह कंपनी पहले ही किसी दूसरे Ramp परिवेश के साथ सिंक हो चुकी है"
+
+msgid "This company is a sandbox"
+msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "इस कंपनी का डेटा इस बैकअप की सामग्री के साथ प्रतिस्थापित किया जाता है। आज का डेटा पहले सहेजा जाता है, इसलिए आप पूर्ववत कर सकते हैं।"

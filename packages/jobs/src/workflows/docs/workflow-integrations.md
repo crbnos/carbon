@@ -35,7 +35,7 @@ cd tests && pnpm exec vitest list integration/workflows/piece-auth
 ### Adding a piece
 
 1. `pnpm --filter @carbon/jobs add @activepieces/piece-<name>@<exact version>`.
-2. Add its name to `ACTIVEPIECES_PIECES` and its row to `PIECE_ALLOWLIST`: exact `version`, `label` (the app's own name), action names, the three `oauth` env var names, `accountLabel` and `metadata` if the vendor has them. Spell each scope as the vendor reports it granted (Google: the full URL, never an alias).
+2. Add its name to `ACTIVEPIECES_PIECES` and its row to `PIECE_ALLOWLIST`: exact `version`, `label` (the app's own name), action names, the three `oauth` env var names, `accountLabel` and `metadata` if the vendor has them. Spell each scope as the vendor reports it granted (Google: the full URL, never an alias). An action that emails an address names its to, cc and bcc props in `recipientProps`, so a sandbox company sends it only to its own people (`filterOutbound`).
 3. Register the OAuth app with the vendor and set the env vars, in `.env.example` too. This is the real work and the real gate.
 4. A new card: add the client id to `getBrowserEnv()` and `Window.env` in `packages/env/src/index.ts`, so the card can show "Coming soon".
 5. Add a config calling `definePieceIntegration`, register it in `integrations`, and write a migration inserting the piece's `integration` row (`companyIntegration.id` is a foreign key to it).

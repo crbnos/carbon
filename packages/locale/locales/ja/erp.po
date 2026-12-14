@@ -2599,6 +2599,9 @@ msgstr "売上見積依頼（RFQ）は、複数の部品と数量に関する価
 msgid "A sales RFQ (a customer asks you to quote) or a purchasing RFQ (you ask suppliers); both feed the opportunity thread."
 msgstr "売上見積依頼（得意先が見積をお願いする）または購買見積依頼（仕入先に見積をお願いする）で、どちらも商談に情報を提供します。"
 
+msgid "A sandbox runs like a live company, but its emails go only to your team and the addresses below (an email address or an @domain), with [Sandbox] before the subject. It never sends invoices through Stripe."
+msgstr ""
+
 msgid "A scoped secret sent on the carbon-key request header that authenticates programmatic calls to Carbon, carrying its own permissions and rate limit rather than a user session's."
 msgstr "carbon-key リクエスト ヘッダーで送信されるスコープ付きシークレット。Carbon へのプログラマティック呼び出しを認証し、ユーザー セッションではなく独自の権限とレート制限を保有します。"
 
@@ -4158,6 +4161,9 @@ msgstr "また通知する"
 
 msgid "Also on this receipt, posting with it"
 msgstr "この入荷の他の明細も、転記に含める"
+
+msgid "Also send to"
+msgstr ""
 
 msgid "Always"
 msgstr "常に"
@@ -12955,6 +12961,9 @@ msgstr "「返信先」ヘッダーとして設定するメールアドレス"
 msgid "Email Domains"
 msgstr "メールドメイン"
 
+msgid "Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them."
+msgstr ""
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "メール通知はあなたの会社の現在のプランに含まれていません。メール設定が有効になっている場合は適用されます。"
 
@@ -12972,6 +12981,9 @@ msgstr "メール送信済"
 
 msgid "Emails"
 msgstr "メール"
+
+msgid "Emails go only to your team"
+msgstr ""
 
 msgid "Emails of the attendees (guests)"
 msgstr "参加者（ゲスト）のメールアドレス"
@@ -22578,6 +22590,9 @@ msgstr "そこにはシリアル番号付きの{quantity}のみ"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "受注の請求可能残高は{remaining}のみです"
 
+msgid "Only Carbon staff can change this. Restoring a backup never changes it."
+msgstr ""
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "下書きの手順書のみが編集可能です。有効またはアーカイブ済の手順書を変更するには、新しいバージョンを作成してください。"
 
@@ -28439,6 +28454,9 @@ msgstr "抜取検査基準"
 msgid "Sampling standard updated"
 msgstr "抜取検査水準が更新されました"
 
+msgid "Sandbox"
+msgstr ""
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "サンドボックス"
@@ -28544,6 +28562,12 @@ msgstr "署名を保存しました"
 
 msgid "Saved tax code mapping"
 msgstr "{0}個のディメンション値マッピングを保存しました"
+
+msgid "Saved the sandbox allowlist"
+msgstr ""
+
+msgid "Saved the sandbox setting"
+msgstr ""
 
 msgid "Saved this document"
 msgstr "このドキュメントを保存しました"
@@ -29748,6 +29772,9 @@ msgstr "レポート、仕訳、会計期間、減価償却実行などを使用
 
 msgid "Set up authenticator app"
 msgstr "認証アプリをセットアップ"
+
+msgid "Set up Email in Integrations first"
+msgstr ""
 
 msgid "Set up the right way"
 msgstr "正しい方法でセットアップ"
@@ -34117,6 +34144,9 @@ msgstr "この変更通知は承認を待機中です。その変更は承認さ
 
 msgid "This company already synced with another Ramp environment"
 msgstr "この会社は、すでに別の Ramp 環境と同期されています"
+
+msgid "This company is a sandbox"
+msgstr ""
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "この会社のデータはこのバックアップの内容に置き換えられます。今日のデータが最初に保存されるため、元に戻すことができます。"

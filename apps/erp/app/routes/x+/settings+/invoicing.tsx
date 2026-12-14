@@ -40,6 +40,7 @@ import { useLoaderData } from "react-router";
 import { z } from "zod";
 import { EmailRecipients, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
+import { useIntegrations } from "~/hooks/useIntegrations";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   accountsReceivableBillingAddressValidator,
@@ -165,6 +166,8 @@ export default function InvoicingSettingsRoute() {
     "Post and Email": t`Post and email`,
     "Post and Send via Stripe": t`Post and send via Stripe`
   };
+  // Without the Email integration on this server, nothing can email an invoice.
+  const canEmail = useIntegrations().has("email");
   // Only the user's pick is state; until they pick, the saved mode shows.
   const [pickedInvoiceAutomation, setInvoiceAutomation] = useState<
     string | null
@@ -232,7 +235,9 @@ export default function InvoicingSettingsRoute() {
                     helper:
                       mode === "Post and Send via Stripe" && !isStripeConnected
                         ? t`Connect Stripe in Integrations first`
-                        : undefined
+                        : mode === "Post and Email" && !canEmail
+                          ? t`Set up Email in Integrations first`
+                          : undefined
                   }))}
                   onChange={(selected) =>
                     setInvoiceAutomation(selected?.value ?? "")
@@ -242,7 +247,9 @@ export default function InvoicingSettingsRoute() {
                       ? isStripeConnected
                         ? t`Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent.`
                         : t`Connect Stripe in Integrations first`
-                      : undefined
+                      : invoiceAutomation === "Post and Email" && !canEmail
+                        ? t`Email is not set up, so invoices are posted and marked not sent. Set up Email in Integrations to send them.`
+                        : undefined
                   }
                 />
               </div>

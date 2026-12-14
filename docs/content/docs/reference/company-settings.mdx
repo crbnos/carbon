@@ -77,6 +77,19 @@ Every company posts journals for every receipt, shipment, invoice, payment and j
 
 After accounting is set up, Settings → Accounting can also show a warning: documents posted before Carbon kept journals that have no journal. These are posted documents dated on or after the cutover. Press **Write missing journals** to write and post their journals with today's account defaults and item costs. The button needs permission to update settings and to update accounting.
 
+## Sandbox companies
+
+A sandbox is a company for trying things before you do them in your live company. It works like a live company: jobs run, invoices post and integrations such as Xero sync. The difference is who its email reaches.
+
+- A sandbox sends email only to its own employees and to the addresses on its allowlist. Carbon removes every other recipient and adds **[Sandbox]** before the subject.
+- A sandbox never sends an invoice through Stripe, because Stripe emails the customer itself.
+- An invoice records who got it, for example "jo@acme.co (Sandbox: removed buyer@customer.com)". When nobody is left, the invoice shows **"Sandbox: not sent"**.
+- Every page of a sandbox shows a **Sandbox** badge in the top bar.
+
+Only Carbon staff can make a company a sandbox, or a live company again. Restoring a backup into a sandbox never changes it, so you can copy your live data in safely.
+
+An admin edits the allowlist in **Settings → Company**, under **Sandbox**: one email address or `@domain` per entry, up to 50. Webhooks in workflows are not filtered: check them after you copy a live company's data in.
+
 ## Base currency
 
 Each company has one `baseCurrencyCode`. Carbon converts foreign-currency transactions at their exchange rate and stores posted amounts in the base currency. The value is chosen during onboarding. A subsidiary can use a different base currency from its parent; consolidation handles the conversion.

@@ -42,6 +42,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { render } from "react-email";
 import { sendCompanyEmail } from "../email/company-email";
+import { sandboxSendRecord } from "../email/outbound";
 
 const logger = getLogger("jobs", "invoice-automation");
 
@@ -826,6 +827,17 @@ async function emailLockedInvoice(args: {
     if (sent.error) {
       return stampSendError(client, companyId, invoiceId, sent.error.message);
     }
+    // A sandbox delivers only to its own people: record who got it.
+    const sandbox = "sandbox" in sent ? sent.sandbox : undefined;
+    const sandboxRecord = sandbox ? sandboxSendRecord(sandbox) : null;
+    if (sandboxRecord && "sendError" in sandboxRecord) {
+      return stampSendError(
+        client,
+        companyId,
+        invoiceId,
+        sandboxRecord.sendError
+      );
+    }
     // No transport: nothing left the building, so it is not "sent".
     if (!sent.data) {
       return stampSendError(
@@ -836,7 +848,9 @@ async function emailLockedInvoice(args: {
       );
     }
 
-    const sentTo = [recipient.email, ...cc].join(", ");
+    const sentTo = sandboxRecord
+      ? sandboxRecord.sentTo
+      : [recipient.email, ...cc].join(", ");
     const stamped = await client
       .from("salesInvoice")
       .update({ sentAt: datetime.timestamp(), sentTo, sendError: null })

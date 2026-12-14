@@ -578,6 +578,26 @@ export const sequenceWeekNumberingValidator = z.object({
   sequenceWeekNumbering: z.enum(weekNumberings).default("iso")
 });
 
+/** One sandbox allowlist entry: an exact address or `@domain`. */
+const sandboxRecipient = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine(
+    (entry) =>
+      /^@[^@\s]+\.[^@\s]+$/.test(entry) ||
+      z.string().email().safeParse(entry).success,
+    { message: "Enter an email address or an @domain" }
+  );
+
+export const sandboxRecipientsValidator = z.object({
+  sandboxRecipients: z.array(sandboxRecipient).max(50).optional()
+});
+
+export const companySandboxValidator = z.object({
+  isSandbox: zfd.checkbox()
+});
+
 export const updateLeadTimesOnReceiptValidator = z.object({
   updateLeadTimesOnReceipt: zfd.checkbox()
 });

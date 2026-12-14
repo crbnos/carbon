@@ -157,6 +157,7 @@ import {
   kanbanOutputTypes,
   purchasePriceUpdateTimingTypes,
   returnPickedMaterialTimings,
+  sandboxRecipientsValidator,
   serialNumberTimings,
   stepOrderPolicies,
   subsidiaryValidator,
@@ -1375,6 +1376,87 @@ export const getBaseCurrencyChange = defineServiceFn({
       }
     }
     return service.getBaseCurrencyChangePreview(ctx.asSystem.pg, id);
+  }
+});
+
+/**
+ * Mark the company as a sandbox, or as a live company again.
+ *
+ * @remarks
+ * Only Carbon staff can call it. A sandbox delivers email only to its
+ * employees and the addresses on its sandbox allowlist, with "[Sandbox]"
+ * before the subject, and never sends an invoice through Stripe. A backup
+ * restore never changes the flag.
+ */
+export const updateCompanySandbox = defineServiceFn({
+  input: z.object({ isSandbox: z.boolean() }),
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = await service.refuseUnlessCarbonStaff(ctx);
+    if (refused) return refused;
+    const current = await ctx.asSystem.supabase
+      .from("company")
+      .select("isSandbox")
+      .eq("id", ctx.company.id)
+      .single();
+    if (current.error) {
+      return new InternalFailure({
+        message: "Failed to read the company",
+        cause: current.error
+      });
+    }
+    const saved = await service.saveCompanySandbox(
+      ctx,
+      { isSandbox: input.isSandbox },
+      "Failed to change whether the company is a sandbox"
+    );
+    if (saved) return saved;
+    if (current.data.isSandbox !== input.isSandbox) {
+      service.recordSandboxChange(ctx, {
+        old: current.data.isSandbox,
+        new: input.isSandbox
+      });
+    }
+    return input;
+  }
+});
+
+/**
+ * Change who a sandbox company may email besides its employees.
+ *
+ * @remarks
+ * Each entry is an exact address or an `@domain`. The list replaces the
+ * saved one. Refused for a company that is not a sandbox: a live company
+ * emails anyone, so the list would mean nothing.
+ *
+ * @param sandboxRecipients - Exact addresses or `@domain` entries.
+ */
+export const updateSandboxRecipients = defineServiceFn({
+  input: sandboxRecipientsValidator,
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const company = await ctx.asCaller.supabase
+      .from("company")
+      .select("isSandbox")
+      .eq("id", ctx.company.id)
+      .single();
+    if (company.error) {
+      return new InternalFailure({
+        message: "Failed to read the company",
+        cause: company.error
+      });
+    }
+    if (!company.data.isSandbox) {
+      return new RuleRefusal({
+        message: "Only a sandbox company has a recipient allowlist"
+      });
+    }
+    const saved = await service.saveCompanySandbox(
+      ctx,
+      { sandboxRecipients: input.sandboxRecipients ?? [] },
+      "Failed to save the sandbox allowlist"
+    );
+    return saved ?? input;
   }
 });
 
