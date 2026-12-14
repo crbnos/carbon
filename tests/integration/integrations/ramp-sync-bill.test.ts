@@ -770,6 +770,21 @@ describe("Ramp bills in Sync Activity", () => {
     ]);
   });
 
+  test("a bill whose remote id names no invoice of this company imports as a Ramp bill", async ({
+    db,
+    client
+  }) => {
+    const t = await createBill(db, client);
+    t.bill.remote_id = "an-id-another-system-wrote";
+
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+
+    const invoices = await t.invoices();
+    expect(invoices).toEqual([{ id: expect.any(String), status: "Open" }]);
+    expect(await t.mappedInvoice()).toBe(invoices[0]!.id);
+    expect(await activity(t, "bill")).toEqual([]);
+  });
+
   test("shows a family Ramp refuses for a missing scope until it runs again", async ({
     db,
     client
