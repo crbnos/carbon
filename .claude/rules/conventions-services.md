@@ -60,6 +60,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - `no-unscoped-kysely-write`: a Kysely `updateTable` or `deleteFrom` carries a `companyId` predicate.
 - `no-raw-or-search`: search several columns with `query.or(searchFilter([...], term))`, never a template literal.
 - `no-try-catch-in-operation`: an operation reads a failure it handles with `Result.tryPromise`, never `try/catch` or `.catch()`.
+- `no-server-fn-error`: a building block or posting engine refuses with a refusal class.
 
 ## Copy from
 
