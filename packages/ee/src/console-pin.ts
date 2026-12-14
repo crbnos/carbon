@@ -14,7 +14,7 @@ const KEYPAD_LINES = new Set(["2580", "0852"]);
  * times, a run up or down, two digits taking turns, a keypad line, or a year
  * from 1900 to 2099. A PIN that is not 4 digits is not judged here.
  */
-function isEasyPin(pin: string): boolean {
+export function isEasyPin(pin: string): boolean {
   if (!PIN_DIGITS.test(pin)) return false;
   const digits = [...pin].map(Number);
   const steps = digits.slice(1).map((digit, i) => digit - digits[i]!);
@@ -42,18 +42,3 @@ export const consolePinSchema = z
     (pin) => !isEasyPin(pin),
     "This PIN is easy to guess. Avoid repeated digits or pairs (1111, 1212), runs (1234, 4321), keypad lines (2580) and years"
   );
-
-/**
- * A generated console PIN: the first draw from 0 to 9999 that is not an easy
- * PIN, padded to 4 digits. Carbon never generates a PIN an admin could not
- * choose.
- *
- * @param draw - A random whole number from 0 to 9999.
- */
-export function nextConsolePin(draw: () => number): string {
-  let pin: string;
-  do {
-    pin = draw().toString().padStart(4, "0");
-  } while (isEasyPin(pin));
-  return pin;
-}

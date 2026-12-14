@@ -10,7 +10,7 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { CONSOLE_OPERATOR_GRANTS, consoleOperatorWork } from "./console-grants";
-import { nextConsolePin } from "./console-pin";
+import { isEasyPin } from "./console-pin";
 import { SUBJECT_RULES } from "./permission-grants";
 import {
   type AccessWriteError,
@@ -76,11 +76,14 @@ export async function isConsoleModeEnabledForCompany(
  * connection — never through a Supabase client, which is why these take `db`.
  * The plaintext PIN exists only in the request that sets it: the admin chooses
  * it (`consolePinSchema`) or it is generated here, and it is shown to the admin
- * once. A generated PIN is never an easy one (`nextConsolePin`). Two people may
+ * once. A generated PIN is never an easy one (`isEasyPin`). Two people may
  * have the same PIN: at a console the operator picks their name first.
  */
 export function generateConsolePin(): string {
-  return nextConsolePin(() => randomInt(0, 10000));
+  for (;;) {
+    const pin = randomInt(0, 10000).toString().padStart(4, "0");
+    if (!isEasyPin(pin)) return pin;
+  }
 }
 
 export async function setEmployeePin(

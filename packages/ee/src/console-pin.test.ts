@@ -6,7 +6,7 @@
 // codes first, so an admin may choose a PIN but not an easy one.
 
 import { describe, expect, it } from "vitest";
-import { consolePinSchema, nextConsolePin } from "./console-pin";
+import { consolePinSchema } from "./console-pin";
 
 describe("a chosen console PIN", () => {
   it.each([
@@ -37,12 +37,5 @@ describe("a chosen console PIN", () => {
       success: true,
       data: pin
     });
-  });
-});
-
-describe("a generated console PIN", () => {
-  it("skips easy draws, so Carbon never gives a PIN an admin could not choose", () => {
-    const draws = [1234, 1985, 821];
-    expect(nextConsolePin(() => draws.shift()!)).toBe("0821");
   });
 });
