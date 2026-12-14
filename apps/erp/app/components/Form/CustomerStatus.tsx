@@ -16,14 +16,22 @@ import CustomerStatusForm from "~/modules/sales/ui/CustomerStatuses/CustomerStat
 import { path } from "~/utils/path";
 import { useEmptyState } from "./emptyStates";
 
-type CustomerStatusSelectProps = Omit<ComboboxProps, "options">;
+type CustomerStatusSelectProps = Omit<ComboboxProps, "options"> & {
+  excludeCreditHold?: boolean;
+};
 
-const CustomerStatus = (props: CustomerStatusSelectProps) => {
+const CustomerStatus = ({
+  excludeCreditHold = false,
+  ...props
+}: CustomerStatusSelectProps) => {
   const { t } = useLingui();
   const create = useDrawerItem<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const options = useCustomerStatuses();
+  const visibleOptions = excludeCreditHold
+    ? options.filter((o) => !o.creditHold)
+    : options;
 
   const emptyMessage = useEmptyState("customerStatus", {
     onCreate: () => create.open("")
@@ -34,7 +42,7 @@ const CustomerStatus = (props: CustomerStatusSelectProps) => {
       <CreatableCombobox
         ref={triggerRef}
         options={
-          options.map((o) => ({
+          visibleOptions.map((o) => ({
             value: o.value,
             label: <Enumerable value={o.label} color={o.color} />
           })) ?? []
@@ -56,7 +64,8 @@ const CustomerStatus = (props: CustomerStatusSelectProps) => {
             create.afterClose(() => triggerRef.current?.click());
           }}
           initialValues={{
-            name: create.item
+            name: create.item,
+            creditHold: false
           }}
         />
       )}
@@ -88,7 +97,8 @@ export const useCustomerStatuses = (enabled = true) => {
     return dataSource.map((c) => ({
       value: c.id,
       label: c.name,
-      color: asColor(c.color)
+      color: asColor(c.color),
+      creditHold: Boolean(c.creditHold)
     }));
   }, [
     customerStatusFetcher.data?.data,

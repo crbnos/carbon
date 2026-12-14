@@ -63672,6 +63672,9 @@ export default {
             $ref: "#/parameters/rowFilter.customerStatus.color"
           },
           {
+            $ref: "#/parameters/rowFilter.customerStatus.creditHold"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -63761,6 +63764,9 @@ export default {
             $ref: "#/parameters/rowFilter.customerStatus.color"
           },
           {
+            $ref: "#/parameters/rowFilter.customerStatus.creditHold"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -63802,6 +63808,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.customerStatus.color"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerStatus.creditHold"
           },
           {
             $ref: "#/parameters/body.customerStatus"
@@ -175462,7 +175471,14 @@ export default {
       type: "object"
     },
     customerStatus: {
-      required: ["id", "name", "companyId", "createdAt", "createdBy"],
+      required: [
+        "id",
+        "name",
+        "companyId",
+        "createdAt",
+        "createdBy",
+        "creditHold"
+      ],
       properties: {
         id: {
           default: "public.id('cs'::text)",
@@ -175514,6 +175530,11 @@ export default {
         color: {
           format: "text",
           type: "string"
+        },
+        creditHold: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -238637,6 +238658,12 @@ export default {
     },
     "rowFilter.customerStatus.color": {
       name: "color",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerStatus.creditHold": {
+      name: "creditHold",
       required: false,
       in: "query",
       type: "string"

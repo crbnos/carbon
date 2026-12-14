@@ -9657,6 +9657,12 @@ msgstr "Crédito aplicado"
 msgid "Credit for line {lineNumber}"
 msgstr "Crédito da linha {lineNumber}"
 
+msgid "Credit Hold"
+msgstr ""
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr ""
+
 msgid "Credit Memo"
 msgstr "Nota de crédito"
 
@@ -22196,6 +22202,9 @@ msgstr "Apenas estes funcionários podem cobrar tempo ao projeto na contabilidad
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "Apenas a demanda deste projeto extrai seu estoque. Outro projeto precisa de uma transferência ou empréstimo primeiro."
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr ""
 
 msgid "Onshape assembly"
 msgstr "Montagem do Onshape"

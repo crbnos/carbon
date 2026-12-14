@@ -9657,6 +9657,12 @@ msgstr "Credit applied"
 msgid "Credit for line {lineNumber}"
 msgstr "Credit for line {lineNumber}"
 
+msgid "Credit Hold"
+msgstr "Credit Hold"
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr "Credit hold status can only be changed by users with Customer Credit Hold permission"
+
 msgid "Credit Memo"
 msgstr "Credit Memo"
 
@@ -22196,6 +22202,9 @@ msgstr "Only these employees can charge time to the project in DCAA timekeeping.
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
 
 msgid "Onshape assembly"
 msgstr "Onshape assembly"

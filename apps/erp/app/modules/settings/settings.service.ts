@@ -4704,6 +4704,7 @@ export async function seedCompany(
         .values(
           customerStatuses.map((name) => ({
             name,
+            creditHold: name === "On Hold",
             companyId,
             createdBy: "system"
           }))

@@ -310,7 +310,8 @@ export const customerStatusValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
   /** Empty keeps the color derived from the name. */
-  color: zfd.text(z.enum(colorNames).optional())
+  color: zfd.text(z.enum(colorNames).optional()),
+  creditHold: zfd.checkbox()
 });
 
 export const customerTypeValidator = z.object({

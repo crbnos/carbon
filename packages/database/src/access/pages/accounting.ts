@@ -215,5 +215,13 @@ export const PAGES = [
       "/x/supplier/$supplierId/bank-accounts",
       "/x/customer/$customerId/bank-accounts"
     ]
+  },
+  {
+    // No sidebar entry: gates placing, lifting, or configuring customer credit-hold statuses.
+    id: "accounting.customerCredit",
+    label: "Customer Credit Hold",
+    maxLevel: "Edit",
+    tables: [],
+    paths: []
   }
 ] as const satisfies readonly Page[];

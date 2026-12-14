@@ -73,7 +73,8 @@ export async function action({ request }: ActionFunctionArgs) {
 export default function NewCustomerStatusesRoute() {
   const dialog = useRouteDialog();
   const initialValues = {
-    name: ""
+    name: "",
+    creditHold: false
   };
 
   return (

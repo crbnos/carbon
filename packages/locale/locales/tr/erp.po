@@ -9657,6 +9657,12 @@ msgstr "Alacak uygulandı"
 msgid "Credit for line {lineNumber}"
 msgstr "{lineNumber} satırı için Alacak"
 
+msgid "Credit Hold"
+msgstr ""
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr ""
+
 msgid "Credit Memo"
 msgstr "Alacak dekontu"
 
@@ -22196,6 +22202,9 @@ msgstr "Yalnızca bu çalışanlar DCAA zaman takibinde projeye zaman ücretlend
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "Yalnızca bu projenin talebi stoğunu çeker. Başka bir proje önce bir transfer veya ödünç gereksinimi."
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr ""
 
 msgid "Onshape assembly"
 msgstr "Onshape montajı"

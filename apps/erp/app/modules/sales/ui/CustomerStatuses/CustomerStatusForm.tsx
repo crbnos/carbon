@@ -21,7 +21,13 @@ import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
-import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
+import {
+  Boolean,
+  CustomFormFields,
+  Hidden,
+  Input,
+  Submit
+} from "~/components/Form";
 import BadgeColor from "~/components/Form/BadgeColor";
 import { usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
@@ -61,6 +67,9 @@ const CustomerStatusForm = ({
   const isDisabled = isEditing
     ? !permissions.has({ "sales.statuses": "Edit" })
     : !permissions.has({ "sales.statuses": "Create" });
+  const canManageCreditHold = permissions.has({
+    "accounting.customerCredit": "Edit"
+  });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -95,6 +104,13 @@ const CustomerStatusForm = ({
               <VStack spacing={4}>
                 <Input name="name" label={t`Customer Status`} />
                 <BadgeColor />
+                <Boolean
+                  name="creditHold"
+                  label={t`Credit Hold`}
+                  description={t`Only users with Accounting → Customer Credit Hold permission can assign or clear this status.`}
+                  isDisabled={!canManageCreditHold}
+                  bordered
+                />
                 <CustomFormFields table="customerStatus" />
               </VStack>
             </ModalDrawerBody>

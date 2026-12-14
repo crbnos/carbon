@@ -91,6 +91,7 @@ export default function EditCustomerStatusesRoute() {
     id: customerStatus.id ?? undefined,
     name: customerStatus.name ?? "",
     color: asColor(customerStatus.color),
+    creditHold: customerStatus.creditHold ?? false,
     ...getCustomFields(customerStatus.customFields)
   };
 

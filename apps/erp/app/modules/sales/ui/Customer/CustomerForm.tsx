@@ -37,6 +37,7 @@ import {
   SequenceOrCustomId,
   Submit
 } from "~/components/Form";
+import { useCustomerStatuses } from "~/components/Form/CustomerStatus";
 import { useTaxCodes } from "~/components/Form/TaxCode";
 import { useCompanySettings, usePermissions } from "~/hooks";
 import { upsertIntoListStore, useCustomers } from "~/stores";
@@ -116,6 +117,15 @@ const CustomerForm = ({
   const isDisabled = isEditing
     ? !permissions.has({ "sales.customers": "Edit" })
     : !permissions.has({ "sales.customers": "Create" });
+  const canManageCreditHold = permissions.has({
+    "accounting.customerCredit": "Edit"
+  });
+  const customerStatuses = useCustomerStatuses();
+  const isCurrentlyOnCreditHold = Boolean(
+    initialValues.customerStatusId &&
+    customerStatuses.find((s) => s.value === initialValues.customerStatusId)
+      ?.creditHold
+  );
 
   const Wrapper = type === "card" ? "div" : Fragment;
 
@@ -187,6 +197,13 @@ const CustomerForm = ({
                     label={t`Customer Status`}
                     termId="customer-status"
                     placeholder={t`Select Customer Status`}
+                    isReadOnly={!canManageCreditHold && isCurrentlyOnCreditHold}
+                    excludeCreditHold={!canManageCreditHold}
+                    helperText={
+                      !canManageCreditHold && isCurrentlyOnCreditHold
+                        ? t`Credit hold status can only be changed by users with Customer Credit Hold permission`
+                        : undefined
+                    }
                   />
                   <CustomerType
                     name="customerTypeId"

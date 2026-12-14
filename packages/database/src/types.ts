@@ -15676,6 +15676,7 @@ export type Database = {
           companyId: string;
           createdAt: string;
           createdBy: string;
+          creditHold: boolean;
           customFields: Json | null;
           id: string;
           name: string;
@@ -15689,6 +15690,7 @@ export type Database = {
           companyId: string;
           createdAt?: string;
           createdBy: string;
+          creditHold?: boolean;
           customFields?: Json | null;
           id?: string;
           name: string;
@@ -15701,6 +15703,7 @@ export type Database = {
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
+          creditHold?: boolean;
           customFields?: Json | null;
           id?: string;
           name?: string;

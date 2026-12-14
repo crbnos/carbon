@@ -8445,6 +8445,26 @@ export const createCustomer = defineServiceFn({
   }),
   permission: { "sales.customers": "Create" },
   async run(ctx, input) {
+    if (
+      input.customerStatusId &&
+      !ctx.can({ "accounting.customerCredit": "Edit" })
+    ) {
+      const { data: statusRow, error: statusError } =
+        await ctx.asCaller.supabase
+          .from("customerStatus")
+          .select("creditHold")
+          .eq("id", input.customerStatusId)
+          .eq("companyId", ctx.company.id)
+          .maybeSingle();
+      if (statusError) return ctx.error("internal", statusError.message);
+      if (statusRow?.creditHold) {
+        return ctx.error(
+          "forbidden",
+          "Requires Accounting → Customer Credit Hold permission to assign a credit-hold status"
+        );
+      }
+    }
+
     return unwrap(
       ctx,
       await service.upsertCustomer(
@@ -8491,6 +8511,44 @@ export const updateCustomer = defineServiceFn({
     .required({ id: true }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
+    if (
+      input.customerStatusId !== undefined &&
+      !ctx.can({ "accounting.customerCredit": "Edit" })
+    ) {
+      const { data: existing, error: existingError } =
+        await ctx.asCaller.supabase
+          .from("customer")
+          .select("customerStatusId")
+          .eq("id", input.id)
+          .eq("companyId", ctx.company.id)
+          .maybeSingle();
+      if (existingError) return ctx.error("internal", existingError.message);
+
+      const previousStatusId = existing?.customerStatusId ?? null;
+      const nextStatusId = input.customerStatusId ?? null;
+      if (previousStatusId !== nextStatusId) {
+        const statusIds = [previousStatusId, nextStatusId].filter(
+          (v): v is string => Boolean(v)
+        );
+        if (statusIds.length > 0) {
+          const { data: holdRows, error: holdError } =
+            await ctx.asCaller.supabase
+              .from("customerStatus")
+              .select("id")
+              .eq("companyId", ctx.company.id)
+              .eq("creditHold", true)
+              .in("id", statusIds);
+          if (holdError) return ctx.error("internal", holdError.message);
+          if ((holdRows?.length ?? 0) > 0) {
+            return ctx.error(
+              "forbidden",
+              "Requires Accounting → Customer Credit Hold permission to place or lift a credit-hold status"
+            );
+          }
+        }
+      }
+    }
+
     return unwrap(
       ctx,
       await service.upsertCustomer(
@@ -8498,6 +8556,53 @@ export const updateCustomer = defineServiceFn({
         payload(ctx, input).forUpdate() as never
       )
     );
+  }
+});
+
+/**
+ * Set a customer's status (including credit-hold placement or release)
+ *
+ * @remarks
+ * Allows users with `accounting.customerCredit: Edit` to place or lift a
+ * customer credit hold without requiring full `sales.customers: Edit` rights.
+ *
+ * @mcp
+ */
+export const setCustomerStatus = defineServiceFn({
+  input: z.object({
+    customerId: z.string().min(1),
+    customerStatusId: z.string().min(1).nullable()
+  }),
+  permission: { "accounting.customerCredit": "Edit" },
+  async run(ctx, input) {
+    if (input.customerStatusId) {
+      const { data: statusRow, error: statusError } =
+        await ctx.asSystem.supabase
+          .from("customerStatus")
+          .select("id")
+          .eq("id", input.customerStatusId)
+          .eq("companyId", ctx.company.id)
+          .maybeSingle();
+      if (statusError) return ctx.error("internal", statusError.message);
+      if (!statusRow) {
+        return ctx.error("notFound", "Customer status not found");
+      }
+    }
+
+    const updated = await ctx.asSystem.supabase
+      .from("customer")
+      .update({
+        customerStatusId: input.customerStatusId,
+        updatedBy: ctx.auditUserId
+      })
+      .eq("id", input.customerId)
+      .eq("companyId", ctx.company.id)
+      .select("id, customerStatusId")
+      .maybeSingle();
+
+    if (updated.error) return ctx.error("internal", updated.error.message);
+    if (!updated.data) return ctx.error("notFound", "Customer not found");
+    return updated.data;
   }
 });
 
@@ -8835,6 +8940,7 @@ export const createCustomerStatus = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     color: z.enum(colorNames).nullish(),
+    creditHold: z.boolean().optional(),
     customFields: z.unknown().optional(),
     id: z
       .string()
@@ -8843,6 +8949,12 @@ export const createCustomerStatus = defineServiceFn({
   }),
   permission: { "sales.statuses": "Create" },
   async run(ctx, input) {
+    if (input.creditHold && !ctx.can({ "accounting.customerCredit": "Edit" })) {
+      return ctx.error(
+        "forbidden",
+        "Requires Accounting → Customer Credit Hold permission to create a credit-hold status"
+      );
+    }
     return unwrap(
       ctx,
       await service.upsertCustomerStatus(
@@ -8866,6 +8978,7 @@ export const updateCustomerStatus = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       color: z.enum(colorNames).nullish(),
+      creditHold: z.boolean().optional(),
       customFields: z.unknown().optional(),
       id: z
         .string()
@@ -8875,6 +8988,25 @@ export const updateCustomerStatus = defineServiceFn({
     .required({ id: true }),
   permission: { "sales.statuses": "Edit" },
   async run(ctx, input) {
+    if (
+      input.creditHold !== undefined &&
+      !ctx.can({ "accounting.customerCredit": "Edit" })
+    ) {
+      const { data: existing, error: existingError } =
+        await ctx.asCaller.supabase
+          .from("customerStatus")
+          .select("creditHold")
+          .eq("id", input.id)
+          .eq("companyId", ctx.company.id)
+          .maybeSingle();
+      if (existingError) return ctx.error("internal", existingError.message);
+      if (existing && existing.creditHold !== input.creditHold) {
+        return ctx.error(
+          "forbidden",
+          "Requires Accounting → Customer Credit Hold permission to change credit hold"
+        );
+      }
+    }
     return unwrap(
       ctx,
       await service.upsertCustomerStatus(

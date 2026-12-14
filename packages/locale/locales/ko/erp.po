@@ -9657,6 +9657,12 @@ msgstr "대변 적용됨"
 msgid "Credit for line {lineNumber}"
 msgstr "{lineNumber} 라인 대변"
 
+msgid "Credit Hold"
+msgstr ""
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr ""
+
 msgid "Credit Memo"
 msgstr "대변전표"
 
@@ -22196,6 +22202,9 @@ msgstr "이 직원들만 DCAA 시간 추적에서 프로젝트에 시간을 청�
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "이 프로젝트의 소요량만 해당 재고를 인출합니다. 다른 프로젝트는 먼저 이송 또는 대여가 필요합니다."
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr ""
 
 msgid "Onshape assembly"
 msgstr "Onshape 어셈블리"

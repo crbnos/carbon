@@ -51,7 +51,11 @@ export const attachments = {
   contact: { before: ["sync_contact_to_parent"], events: true },
   customField: { statement: ["broadcast_table_changes"] },
   customer: {
-    before: ["check_row_identity_change", "sync_update_customer_type_group"],
+    before: [
+      "check_row_identity_change",
+      "check_customer_status_change",
+      "sync_update_customer_type_group"
+    ],
     after: [
       "sync_create_customer_entries",
       "sync_create_customer_org_group",
@@ -75,6 +79,9 @@ export const attachments = {
   customerPartToItem: { events: true },
   customerPayment: { events: true },
   customerShipping: { events: true },
+  customerStatus: {
+    before: ["check_customer_status_change"]
+  },
   customerTax: { events: true },
   customerType: {
     before: [

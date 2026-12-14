@@ -160,10 +160,17 @@ const CustomerHeader = () => {
                 </CardAttributeLabel>
                 <CardAttributeValue>
                   {customerStatus ? (
-                    <Enumerable
-                      value={customerStatus}
-                      color={asColor(status?.color)}
-                    />
+                    <HStack spacing={2}>
+                      <Enumerable
+                        value={customerStatus}
+                        color={asColor(status?.color)}
+                      />
+                      {status?.creditHold && (
+                        <Status color="red">
+                          <Trans>Credit Hold</Trans>
+                        </Status>
+                      )}
+                    </HStack>
                   ) : (
                     "-"
                   )}

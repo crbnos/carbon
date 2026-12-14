@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem, Status } from "@carbon/react";
 import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
 import { BsPeopleFill } from "react-icons/bs";
-import { LuPencil, LuStar, LuTrash } from "react-icons/lu";
+import { LuPencil, LuShieldAlert, LuStar, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -48,6 +48,19 @@ const CustomerStatusesTable = memo(
           meta: {
             mobile: "P1",
             icon: <LuStar />
+          }
+        },
+        {
+          accessorKey: "creditHold",
+          header: t`Credit Hold`,
+          cell: ({ row }) =>
+            row.original.creditHold ? (
+              <Status color="red">
+                <Trans>Credit Hold</Trans>
+              </Status>
+            ) : null,
+          meta: {
+            icon: <LuShieldAlert />
           }
         }
       ];

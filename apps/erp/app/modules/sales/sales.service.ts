@@ -1312,7 +1312,7 @@ export async function getCustomerStatuses(
 ) {
   let query = client
     .from("customerStatus")
-    .select("id, name, color, customFields", {
+    .select("id, name, color, creditHold, customFields", {
       count: listCount(args)
     })
     .eq("companyId", companyId);
@@ -1334,7 +1334,7 @@ export async function getCustomerStatusesList(
 ) {
   return client
     .from("customerStatus")
-    .select("id, name, color")
+    .select("id, name, color, creditHold")
     .eq("companyId", companyId)
     .order("name");
 }

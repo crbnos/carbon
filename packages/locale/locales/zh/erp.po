@@ -9657,6 +9657,12 @@ msgstr "已应用信用"
 msgid "Credit for line {lineNumber}"
 msgstr "第 {lineNumber} 行贷方"
 
+msgid "Credit Hold"
+msgstr ""
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr ""
+
 msgid "Credit Memo"
 msgstr "贷项凭证"
 
@@ -22196,6 +22202,9 @@ msgstr "只有这些员工可以在DCAA工时记录中向项目计工时。"
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "只有此项目的需求才能消耗其库存。另一个项目需要先进行调拨或借用。"
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr ""
 
 msgid "Onshape assembly"
 msgstr "Onshape 装配体"

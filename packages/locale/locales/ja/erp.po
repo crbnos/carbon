@@ -9657,6 +9657,12 @@ msgstr "貸方が適用されました"
 msgid "Credit for line {lineNumber}"
 msgstr "明細 {lineNumber} の貸方"
 
+msgid "Credit Hold"
+msgstr ""
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr ""
+
 msgid "Credit Memo"
 msgstr "クレジットメモ"
 
@@ -22196,6 +22202,9 @@ msgstr "これらの従業員のみDCAA給時で当プロジェクトに時間�
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "このプロジェクトの所要量のみ在庫を引き出します。別のプロジェクトは最初に転送または借用が必要です。"
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr ""
 
 msgid "Onshape assembly"
 msgstr "Onshape アセンブリ"

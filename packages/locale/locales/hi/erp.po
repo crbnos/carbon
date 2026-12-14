@@ -9657,6 +9657,12 @@ msgstr "जमा लागू किया गया"
 msgid "Credit for line {lineNumber}"
 msgstr "पंक्ति {lineNumber} के लिए जमा"
 
+msgid "Credit Hold"
+msgstr ""
+
+msgid "Credit hold status can only be changed by users with Customer Credit Hold permission"
+msgstr ""
+
 msgid "Credit Memo"
 msgstr "क्रेडिट नोट"
 
@@ -22196,6 +22202,9 @@ msgstr "केवल ये कर्मचारी DCAA समयपत्र�
 
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "केवल इस परियोजना की मांग अपना स्टॉक निकालती है। दूसरी परियोजना को स्थानांतरण या पहले उधार की आवश्यकता है।"
+
+msgid "Only users with Accounting → Customer Credit Hold permission can assign or clear this status."
+msgstr ""
 
 msgid "Onshape assembly"
 msgstr "Onshape असेंबली"
