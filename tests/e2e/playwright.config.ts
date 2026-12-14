@@ -155,10 +155,11 @@ export default defineConfig({
           ...(localApi ? { SUPABASE_URL: localApi } : {})
         }
       },
-  // The run as it goes, then the results CI posts on the pull request:
-  // report.json and the table, results.md.
+  // The run as it goes, printed by Vitest's own reporter as the integration
+  // run is, then the results CI posts on the pull request: report.json and
+  // the table, results.md. A browser test is slow past 15 s, not 300 ms.
   reporter: [
-    ["list"],
+    ["@carbon/testing/vitest-reporter", { slowTestThreshold: 15_000 }],
     [
       "@carbon/testing/results-table",
       {

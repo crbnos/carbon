@@ -12,7 +12,8 @@
     "./areas": "./src/areas.ts",
     "./helpers": "./src/helpers.ts",
     "./vitest": "./src/vitest.ts",
-    "./results-table": "./src/results-table.ts"
+    "./results-table": "./src/results-table.ts",
+    "./vitest-reporter": "./src/vitest-reporter.ts"
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",
