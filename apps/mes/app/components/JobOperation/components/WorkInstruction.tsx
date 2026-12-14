@@ -61,7 +61,10 @@ function mentionOf(target: EventTarget | null): HTMLElement | null {
 type WorkInstructionProps = {
   content: JSONContent | null | undefined;
   operationId: string;
-  materials: Promise<{ materials: JobMaterial[] }>;
+  /** Deferred from a loader, or already in hand. */
+  materials:
+    | Promise<{ materials: JobMaterial[] }>
+    | { materials: JobMaterial[] };
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
   /** Ask the floor for the part, whether or not the job lists it. */

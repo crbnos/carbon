@@ -108,7 +108,10 @@ import {
   MaterialSource,
   ShortStockBadge
 } from "#/components/JobOperation/components/Materials";
-import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "#/components/JobOperation/components/NeedMaterialModal";
 import { usePhotoCountLabel } from "#/components/JobOperation/components/PhotoSequence";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
@@ -118,6 +121,7 @@ import { SerialSelectorModal } from "#/components/JobOperation/components/Serial
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { RecordModal } from "#/components/JobOperation/components/Step";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
+import { WorkInstruction } from "#/components/JobOperation/components/WorkInstruction";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MesAppBar } from "#/components/MesAppBar";
@@ -597,6 +601,12 @@ export function AssemblyView({
   const issueModal = useDisclosure();
   const qualityModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a step's mention asked for; none from the actions menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const scrapParts = useScrapParts(operationId);
   const completeModal = useDisclosure();
   const scrapModal = useDisclosure();
@@ -1141,8 +1151,6 @@ export function AssemblyView({
   const stepHasDescription =
     (stepDescriptionText.length > 0 && stepDescriptionText !== "{}") ||
     documentHasImages(stepDescription);
-  const stepDescriptionHtml =
-    stepDescription && stepHasDescription ? generateHTML(stepDescription) : "";
   const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
 
   // Reference slides for this step (first-class media, ordered) + "Completed item"
@@ -2629,12 +2637,23 @@ export function AssemblyView({
                         hydration would not match. */}
                     <ClientOnly>
                       {() =>
-                        stepDescriptionHtml ? (
-                          <div
+                        stepHasDescription ? (
+                          <WorkInstruction
                             className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
-                            dangerouslySetInnerHTML={{
-                              __html: stepDescriptionHtml
+                            content={stepDescription}
+                            operationId={operationId}
+                            materials={{
+                              materials: allMaterials as JobMaterial[]
                             }}
+                            onIssue={(material) => {
+                              setSelectedMaterial(material);
+                              issueModal.onOpen();
+                            }}
+                            onScrap={(material) =>
+                              scrapParts.open(material.id ?? undefined)
+                            }
+                            onRequest={requestMaterial}
+                            disabled={abilityBlocked || issueDialogBlocked}
                           />
                         ) : null
                       }
@@ -2943,6 +2962,7 @@ export function AssemblyView({
       <NeedMaterialModal
         operationId={operationId}
         unitId={issueUnitId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />
@@ -3102,7 +3122,7 @@ export function AssemblyView({
                 label={t`Need material`}
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               />
               {/* Manager-only override: record every remaining step for this unit at once.
