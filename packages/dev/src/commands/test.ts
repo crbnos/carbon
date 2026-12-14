@@ -27,6 +27,7 @@ import { join } from "pathe";
 import pc from "picocolors";
 import { getWorktreeRoot } from "../git.js";
 import { dockerCpuCount, ensureDockerRunning } from "../services/compose.js";
+import { dockerEndpoint } from "../services/docker-runtime.js";
 import { takeMachineLock } from "../services/machine-lock.js";
 import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
@@ -152,6 +153,11 @@ export async function test(options: TestOptions): Promise<void> {
     }
     if (suites.integration || suites.e2e || options.snapshot) {
       await ensureDockerRunning();
+      // testcontainers reads DOCKER_HOST and never the docker CLI's context:
+      // without it the stack goes to /var/run/docker.sock while `docker`
+      // goes to the context's engine (Kiri, Colima).
+      const endpoint = await dockerEndpoint();
+      if (endpoint) process.env.DOCKER_HOST = endpoint;
       // The suites size their workers by the cores the stack's containers
       // get too: an OrbStack or Docker Desktop VM can have fewer than this
       // machine, and workers past what it carries time out.
