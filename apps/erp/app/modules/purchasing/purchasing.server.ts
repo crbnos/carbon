@@ -7816,7 +7816,8 @@ export const getOutsideProcessingRepricing = defineServiceFn({
       ctx.company.id,
       purchaseOrderId
     );
-    if (!repricing) return ctx.error("notFound", "Purchase order not found");
+    if (!repricing)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
     return repricing;
   }
 });
@@ -7875,7 +7876,8 @@ export const getOutsideProcessingMoveTargets = defineServiceFn({
       ctx.company.id,
       purchaseOrderId
     );
-    if (!targets) return ctx.error("notFound", "Purchase order not found");
+    if (!targets)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
     return targets;
   }
 });

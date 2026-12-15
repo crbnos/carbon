@@ -311,7 +311,7 @@ export const releaseCheckedJobs = defineServiceFn({
       companyId,
       purchaseOrders
     );
-    if (targetRefusal) return ctx.error("rule", targetRefusal);
+    if (targetRefusal) return new RuleRefusal({ message: targetRefusal });
 
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(

@@ -13200,7 +13200,7 @@ export async function createDocument(
                 supplierId: supplier,
                 currencyCode: supplierCurrencyCode
               });
-              if (refusal) throw new InvalidInputError(refusal);
+              if (refusal) throw new RuleRefusal({ message: refusal });
             }
             const orderRate = order?.exchangeRate ?? exchangeRate;
             const taxDate = order?.orderDate ?? today;
