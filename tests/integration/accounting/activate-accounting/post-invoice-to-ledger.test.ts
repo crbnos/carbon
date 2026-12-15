@@ -979,12 +979,24 @@ test("adds each line's amount to its own asset's cost when no purchase order nam
   // Each asset takes its own lines, not every line on the class's account.
   const assets = await f.db
     .selectFrom("fixedAsset")
-    .select(["id", "status", "acquisitionCost"])
+    .select(["id", "status", "acquisitionCost", "depreciationStartDate"])
     .where("companyId", "=", f.companyId)
     .execute();
+  // Active at cost, and not in service: nothing depreciates until a person
+  // places each asset in service.
   expect(Object.fromEntries(assets.map((asset) => [asset.id, asset]))).toEqual({
-    [mill]: { id: mill, status: "Active", acquisitionCost: 300 },
-    [lathe]: { id: lathe, status: "Active", acquisitionCost: 500 }
+    [mill]: {
+      id: mill,
+      status: "Active",
+      acquisitionCost: 300,
+      depreciationStartDate: null
+    },
+    [lathe]: {
+      id: lathe,
+      status: "Active",
+      acquisitionCost: 500,
+      depreciationStartDate: null
+    }
   });
   expect(await glBalance(f, "fixed-assets")).toBeCloseTo(800, 6);
 });

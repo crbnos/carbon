@@ -11531,6 +11531,9 @@ msgstr "मूल्यह्रास शुरुआत"
 msgid "Depreciation Start Date"
 msgstr "मूल्यह्रास प्रारंभ तिथि"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr ""
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "इस आइटम की शेल्फ लाइफ को इसके घटकों की सबसे कम शेल्फ लाइफ से निकालें, ऊपर दिए गए डेज़ फील्ड को अनदेखा करते हुए।"
 
@@ -16320,6 +16323,9 @@ msgstr "चयनित अवधि में"
 
 msgid "In Service"
 msgstr "सेवा में"
+
+msgid "In service since <0/>"
+msgstr ""
 
 msgid "In stock"
 msgstr "स्टॉक में"
@@ -21987,6 +21993,9 @@ msgstr "असली खाता-बही वाली कंपनी के 
 
 msgid "Not funded"
 msgstr "वित्त पोषित नहीं"
+
+msgid "Not in service"
+msgstr ""
 
 msgid "Not job time"
 msgstr "जॉब का समय नहीं"

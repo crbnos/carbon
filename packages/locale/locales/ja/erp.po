@@ -11531,6 +11531,9 @@ msgstr "減価償却開始"
 msgid "Depreciation Start Date"
 msgstr "減価償却開始日"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr ""
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "この品目の保存期間を、その構成要素の最短保存期間から導出し、上記の日数フィールドを無視します。"
 
@@ -16320,6 +16323,9 @@ msgstr "選択された期間内"
 
 msgid "In Service"
 msgstr "サービス中"
+
+msgid "In service since <0/>"
+msgstr ""
 
 msgid "In stock"
 msgstr "在庫あり"
@@ -21987,6 +21993,9 @@ msgstr "実際の帳簿を持つ会社には使用しないでください"
 
 msgid "Not funded"
 msgstr "未資金化"
+
+msgid "Not in service"
+msgstr ""
 
 msgid "Not job time"
 msgstr "ジョブの時間ではない"

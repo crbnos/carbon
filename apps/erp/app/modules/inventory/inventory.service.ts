@@ -18905,7 +18905,6 @@ export async function postReceipt(
           | "id"
           | "status"
           | "acquisitionDate"
-          | "depreciationStartDate"
           | "acquisitionCost"
           | "locationId"
           | "fixedAssetClassId"
@@ -18929,7 +18928,6 @@ export async function postReceipt(
                     "id",
                     "status",
                     "acquisitionDate",
-                    "depreciationStartDate",
                     "acquisitionCost",
                     "locationId",
                     "fixedAssetClassId"
@@ -18982,11 +18980,8 @@ export async function postReceipt(
           if (!asset.acquisitionDate) {
             updateData.acquisitionDate = today;
           }
-          // A CIP asset does not depreciate until it is capitalized, so its
-          // depreciation start date stays null and it goes Under Construction.
-          if (!isConstructionInProgress && !asset.depreciationStartDate) {
-            updateData.depreciationStartDate = today;
-          }
+          // The depreciation start date stays null: an asset depreciates from
+          // the day it is placed in service, a CIP asset from its capitalization.
           if (asset.status === "Draft") {
             updateData.status = isConstructionInProgress
               ? "Under Construction"

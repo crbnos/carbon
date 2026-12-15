@@ -13,6 +13,11 @@
       "tests": ["tests/integration/accounting/period-close-concurrency.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/accounting/accounting.service.ts",
+      "functions": ["placeFixedAssetInService"],
+      "tests": ["tests/integration/accounting/depreciation-run.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["issueJobOperationMaterials"],
       "tests": [

@@ -11531,6 +11531,9 @@ msgstr "Depreciation Start"
 msgid "Depreciation Start Date"
 msgstr "Depreciation Start Date"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 
@@ -16320,6 +16323,9 @@ msgstr "in selected period"
 
 msgid "In Service"
 msgstr "In Service"
+
+msgid "In service since <0/>"
+msgstr "In service since <0/>"
 
 msgid "In stock"
 msgstr "In stock"
@@ -21987,6 +21993,9 @@ msgstr "Not for a company with real books"
 
 msgid "Not funded"
 msgstr "Not funded"
+
+msgid "Not in service"
+msgstr "Not in service"
 
 msgid "Not job time"
 msgstr "Not job time"

@@ -11531,6 +11531,9 @@ msgstr "Début d'amortissement"
 msgid "Depreciation Start Date"
 msgstr "Date de Début de l'Amortissement"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr ""
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Dériver la durée de conservation de cet article à partir de la durée de conservation la plus courte de ses composants, en ignorant le champ Jours ci-dessus."
 
@@ -16320,6 +16323,9 @@ msgstr "dans la période sélectionnée"
 
 msgid "In Service"
 msgstr "En Prestation"
+
+msgid "In service since <0/>"
+msgstr ""
 
 msgid "In stock"
 msgstr "En stock"
@@ -21987,6 +21993,9 @@ msgstr "Déconseillé pour une société dont la comptabilité est réelle"
 
 msgid "Not funded"
 msgstr "Non financé"
+
+msgid "Not in service"
+msgstr ""
 
 msgid "Not job time"
 msgstr "Pas du temps de production"

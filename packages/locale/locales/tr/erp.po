@@ -11531,6 +11531,9 @@ msgstr "Amortisman Başlangıcı"
 msgid "Depreciation Start Date"
 msgstr "Amortisman Başlangıç Tarihi"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr ""
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Bu öğenin raf ömrünü, bileşenlerinin en kısa raf ömründen türet, yukarıdaki Günler alanını yok say."
 
@@ -16320,6 +16323,9 @@ msgstr "seçilen dönemde"
 
 msgid "In Service"
 msgstr "Hizmette"
+
+msgid "In service since <0/>"
+msgstr ""
 
 msgid "In stock"
 msgstr "Stokta"
@@ -21987,6 +21993,9 @@ msgstr "Gerçek defteri olan bir şirket için değil"
 
 msgid "Not funded"
 msgstr "Finanse edilmedi"
+
+msgid "Not in service"
+msgstr ""
 
 msgid "Not job time"
 msgstr "İş süresi değil"
