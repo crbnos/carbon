@@ -880,8 +880,17 @@ msgstr "{lotSize} 中 {acceptedQuantity} を承諾。残りは NCR がクロー�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} は転記済の履歴があるため、削除できません。"
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {下書きにシリアル番号を # 件追加しました。} other {下書きにシリアル番号を # 件追加しました。}}"
+
+msgid "{added} new"
+msgstr "新規 {added} 件"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "入力済み {already} + 新規 {added} = 入荷待ち {toReceive}"
+
+msgid "{already} previously entered · {added} new"
+msgstr "入力済み {already} 件 · 新規 {added} 件"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}個の部品はスキップ済 — 既に進行中の製造指図があります"
@@ -1186,8 +1195,8 @@ msgstr "{inserted, plural, one {# 部品を作成} other {# 部品を作成}}"
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} 件が挿入されました、{updated} 件が更新されました、{0} 件の修正が必要です、{1} 件がスキップされました。"
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {ファイルに # 件の問題があります。ファイルを修正して差し替えてください。すべての行が問題ない状態になるまで、何も適用されません。} other {ファイルに # 件の問題があります。ファイルを修正して差し替えてください。すべての行が問題ない状態になるまで、何も適用されません。}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {以下の問題を修正し、ファイル全体をもう一度アップロードしてください。} other {以下の # 件の問題を修正し、ファイル全体をもう一度アップロードしてください。}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
@@ -1519,6 +1528,9 @@ msgstr "{termMonths, plural, one {# ヶ月} other {# ヶ月}}"
 msgid "{toReceive} to receive"
 msgstr "入荷待ち {toReceive}"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {シリアル番号を # 件入力済み} other {シリアル番号を # 件入力済み}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, other {# 件の値を結合しました。}}"
 
@@ -1653,9 +1665,6 @@ msgstr "≥ 以上"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 お知らせ：{0}にアカウントが erp.try.carbon.ms に移行されます"
-
-msgid "0 applied"
-msgstr "0 件適用済み"
 
 msgid "0 operations"
 msgstr "0 件の工程"
@@ -3390,6 +3399,9 @@ msgstr "少なくとも1つの資産を追加してください。"
 msgid "Add at least one line."
 msgstr "少なくとも1つの明細を追加してください。"
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "列見出しの下に少なくとも 1 行追加して、もう一度お試しください。"
+
 msgid "Add at least one service."
 msgstr "少なくとも1つの外注サービスを追加してください。"
 
@@ -4156,9 +4168,6 @@ msgstr "{otherStationNames}でも実施中"
 msgid "Also notify"
 msgstr "また通知する"
 
-msgid "Also on this receipt, posting with it"
-msgstr "この入荷の他の明細も、転記に含める"
-
 msgid "Always"
 msgstr "常に"
 
@@ -4740,6 +4749,9 @@ msgstr "適用中"
 
 msgid "Applying demo data"
 msgstr "デモデータを適用中"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "適用すると、これらのシリアル番号と入荷数量が下書きに保存されます。入荷を転記すると在庫が更新されます。"
 
 msgid "Apportioned"
 msgstr "按分"
@@ -5698,6 +5710,9 @@ msgstr "製造指図を添付"
 
 msgid "Attach Part Files Automatically"
 msgstr "部品ファイルを自動で添付"
+
+msgid "Attach supporting documents"
+msgstr "関連ドキュメントを添付"
 
 msgid "Attach to line"
 msgstr "明細に添付"
@@ -7067,6 +7082,9 @@ msgstr "Carbon + あなた"
 msgid "Carbon account"
 msgstr "Carbon勘定科目"
 
+msgid "Carbon calculates the received quantity automatically. No quantity column is required."
+msgstr "Carbon が入荷数量を自動計算します。数量の列は不要です。"
+
 msgid "Carbon client is not available"
 msgstr "Carbonクライアントは利用できません。"
 
@@ -7599,6 +7617,9 @@ msgstr "列を選択"
 msgid "Choose a CSV file"
 msgstr "CSV ファイルを選択"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "5 MB 以下の CSV ファイルを選択してください。"
+
 msgid "Choose a customer"
 msgstr "得意先を選択"
 
@@ -7659,6 +7680,9 @@ msgstr "この返品に明細を追加する方法を選択してください。
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "別の場所へ送る在庫では「移動」を、在庫が必要な保管ユニットでは「補充」を選択してください。"
+
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "CSV ファイルを 1 つ選択してください。スプレッドシートは .csv 形式で保存してからアップロードしてください。"
 
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "本番環境またはサンドボックスを選択してから、もう一度接続してください。"
@@ -8015,6 +8039,9 @@ msgstr "列ディメンション"
 
 msgid "Column field"
 msgstr "列フィールド"
+
+msgid "Column headings only"
+msgstr "列見出しのみ"
 
 msgid "Column visibility and order"
 msgstr "列の表示と順序"
@@ -9390,6 +9417,9 @@ msgstr "文書が読み込めません: {0}"
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "計画オーダーを読み込めませんでした。代わりに計画提案から数量を決定しました。"
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "ファイルを読み取れませんでした。CSV 形式で保存し、もう一度お試しください。"
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -13885,9 +13915,6 @@ msgstr "有効期限"
 msgid "Expiration Date"
 msgstr "有効期限"
 
-msgid "Expiration Date (optional)"
-msgstr "有効期限（任意）"
-
 msgid "Expiration date for new serials"
 msgstr "新規シリアル番号の有効期限"
 
@@ -14860,6 +14887,9 @@ msgstr "フォーム6765セクションE用"
 
 msgid "For job {jobReadableId}"
 msgstr "製造指図 {jobReadableId} 向け"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "保存期間が「{mode}」に設定された部品を新たに追加する場合は、有効期限を YYYY-MM-DD 形式で入力してください。その他の部品では空欄にしてください。"
 
 msgid "Force delete"
 msgstr "強制削除"
@@ -16220,6 +16250,12 @@ msgstr "インポート結果"
 msgid "Import serial numbers"
 msgstr "シリアル番号をインポート"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "仕入先の CSV からシリアル番号をインポートします。Carbon が入荷数量を計算し、保存前に確認できます。"
+
+msgid "Import supplier serial numbers"
+msgstr "仕入先のシリアル番号をインポート"
+
 msgid "Import WBS"
 msgstr "WBSをインポート"
 
@@ -17577,6 +17613,9 @@ msgstr "元の解像度を維持"
 
 msgid "Keep Job"
 msgstr "製造指図を保持"
+
+msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
+msgstr "シリアル番号の先頭のゼロは残してください。仕入先の列見出しは次のステップで対応付けられます。"
 
 msgid "Keep Line"
 msgstr "明細を維持"
@@ -19140,8 +19179,17 @@ msgstr "一致が見つかりました: {matchedId}"
 msgid "Match none"
 msgstr "いずれにも一致しない"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "プレビューするには、部品番号とシリアル番号に対応する列を選択してください。"
+
+msgid "Match your supplier's columns to Carbon's fields"
+msgstr "仕入先の列を Carbon の項目に対応付ける"
+
 msgid "Matched"
 msgstr "照合済み"
+
+msgid "Matched columns"
+msgstr "対応付けた列"
 
 msgid "matches"
 msgstr "一致する"
@@ -20866,6 +20914,9 @@ msgstr "変更なし"
 
 msgid "No changes recorded"
 msgstr "変更が記録されていません"
+
+msgid "No changes were made"
+msgstr "変更はありません"
 
 msgid "No changes yet."
 msgstr "まだ変更がありません。"
@@ -24689,6 +24740,9 @@ msgstr "設備の予防保全スケジュール"
 msgid "Preview"
 msgstr "プレビュー"
 
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "プレビューやキャンセルをしても、下書きは変更されません。"
+
 msgid "Preview failed: {error}"
 msgstr "プレビューに失敗しました: {error}"
 
@@ -26112,6 +26166,9 @@ msgstr "受取ID"
 msgid "Receipt Line"
 msgstr "領収書行"
 
+msgid "Receipt line {lineNumber}"
+msgstr "入荷明細 {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "領収書行"
 
@@ -27329,6 +27386,9 @@ msgstr "所要日"
 msgid "Required Date"
 msgstr "所要日"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "「{mode}」に設定された部品では必須です。YYYY-MM-DD 形式で入力してください（例：2027-06-30）。"
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "管理された環境では必須です。監査ログはオフにできません。"
 
@@ -27897,6 +27957,9 @@ msgstr "製造指図が完了すると、レビューが再び開き、次のバ
 msgid "Review opens when the Job is completed."
 msgstr "レビューは、製造指図が完了すると開始されます。"
 
+msgid "Review quantities and serial numbers"
+msgstr "数量とシリアル番号を確認"
+
 msgid "Review Status"
 msgstr "レビューステータス"
 
@@ -27905,6 +27968,9 @@ msgstr "タイムシートの変更をまず確認してください"
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "期間の貸借対照表と損益計算書をレビューして、数字が正しいことを確認してください。これは手動の承認です。レビュー後、完了にマークしてください。"
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "入荷内容を確認し、在庫への受け入れ準備完了後に「転記」を選択してください。"
 
 msgid "Review the record to make a correction as the next version."
 msgstr "レコードをレビューし、修正を次のバージョンとして加えます。"
@@ -28423,6 +28489,9 @@ msgstr "サンプルサイズ"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "サンプルサイズ {0} · 不合格 {1} 件まで合格 · {2} 件で不合格"
+
+msgid "Sample values"
+msgstr "値の例"
 
 msgid "Sampling"
 msgstr "抜取検査"
@@ -29290,6 +29359,12 @@ msgstr "仕入先タイプを選択"
 msgid "Select surfaces"
 msgstr "サーフェスを選択"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "1 個ごとに固有のシリアル番号が入っている列を選択してください。先頭のゼロは残してください。"
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "発注書に記載されている Carbon の部品番号が入っている列を選択してください。"
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "保証に基づいてサービスまたは交換する得意先のユニットを選択します。"
 
@@ -29509,9 +29584,6 @@ msgstr "シリアル番号:"
 msgid "Serial Numbers"
 msgstr "シリアル番号"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "入荷に適用されたシリアル番号。"
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "シリアル番号は個が生産されるときに割り当てられます"
 
@@ -29557,9 +29629,8 @@ msgstr "部品をシリアル化して販売する"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "この仕入先から受け取った在庫のシリアルとバッチ"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "{0} のシリアル番号"
+msgid "Serials for {partNumber}"
+msgstr "{partNumber} のシリアル番号"
 
 msgid "Series"
 msgstr "シリーズ"
@@ -32645,9 +32716,6 @@ msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効�
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "固定資産として表示される原価処理方法で、固定資産を建設するプロジェクトに適用されます。その原価は、供用開始まで、プロジェクト用に1つと最終資産要素ごとに1つの建設中の資産に転記されます。"
 
-msgid "The CSV file has no rows."
-msgstr "CSV ファイルに行がありません。"
-
 msgid "The CSV file is empty."
 msgstr "CSV ファイルが空です。"
 
@@ -33639,9 +33707,6 @@ msgstr "販売ではなくレンタルアウトするために構築または資
 msgid "the selected class"
 msgstr "選択されたクラス"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "そのシリアル番号は既に入荷に登録されています。"
-
 msgid "The serial numbers were applied"
 msgstr "シリアル番号を適用しました"
 
@@ -34032,6 +34097,9 @@ msgstr "これらの製造指図には、この作業区に割り当てられた
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "これらの仕訳はまだ下書きであるため、それらの借方と貸方は当期の元帳に含まれていません。各仕訳を転記するか、後の開いている期間に再度日付を付け直してください。"
 
+msgid "These lines will also post with this receipt"
+msgstr "以下の明細もこの入荷と一緒に転記されます"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "これらの工程は複数の仕入先に対応可能な工法を使用しています。各工程について仕入先を選択してください。"
 
@@ -34049,6 +34117,9 @@ msgstr "これらの行はこの会社外のデータにリンクしているた
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "これらの行は会社外のデータにリンクしているため、復元することはできません。その他すべてがバックアップされました。"
+
+msgid "These serial numbers are already on your draft."
+msgstr "これらのシリアル番号はすでに下書きにあります。"
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "これらの出荷の原価はこの期間に記録されていますが、一部の数量は期末までに請求されていませんでした。新しい売上請求書は本日の日付で転記されるため、期末後に請求してもこの警告は解消されません。計上時期の差異と必要な会計調整を確認し、警告が残る場合は処理内容を説明する理由を記入してタスクをスキップしてください。"
@@ -34803,6 +34874,9 @@ msgstr "無効化するには、行メニューを使用して、アカウント
 
 msgid "To Deliver"
 msgstr "納入待ち"
+
+msgid "To import serial numbers, use Import serial numbers above."
+msgstr "シリアル番号をインポートするには、上の「シリアル番号をインポート」を使用してください。"
 
 msgid "To Location"
 msgstr "到着地"
@@ -35997,6 +36071,9 @@ msgstr "このインテグレーションを接続するには、プランをア
 msgid "Upload"
 msgstr "アップロード"
 
+msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
+msgstr "シリアル管理対象の部品 1 個につき 1 行の CSV をアップロードしてください。この発注書の部品番号と各部品のシリアル番号を記入してください。"
+
 msgid "Upload a PDF first"
 msgstr "まずPDFをアップロードしてください"
 
@@ -36133,6 +36210,9 @@ msgstr "DCAA制御を使用する"
 
 msgid "Use metric system for default material dimensions."
 msgstr "デフォルト材料ディメンションにメートル法を使用してください。"
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "部品番号とシリアル番号は別々の列に入力してください。"
 
 msgid "Use Sub-Assembly"
 msgstr "サブアセンブリを使用"

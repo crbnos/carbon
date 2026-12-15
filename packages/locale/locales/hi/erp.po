@@ -880,8 +880,17 @@ msgstr "{lotSize} में से {acceptedQuantity} स्वीकृत। �
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} का पोस्ट किया गया इतिहास है, इसलिए इसे हटाया नहीं जा सकता।"
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {ड्राफ्ट में # सीरियल नंबर जोड़ा गया।} other {ड्राफ्ट में # सीरियल नंबर जोड़े गए।}}"
+
+msgid "{added} new"
+msgstr "नए {added}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} पहले से दर्ज + {added} नई = {toReceive} प्राप्त करने के लिए"
+
+msgid "{already} previously entered · {added} new"
+msgstr "पहले से दर्ज {already} · नए {added}"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} पार्ट्स छोड़ा गया — उनके पास पहले से खुला जॉब हैं"
@@ -1186,8 +1195,8 @@ msgstr "{inserted, plural, one {# पार्ट बनाया गया} oth
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} सम्मिलित किया गया, {updated} अपडेट किया गया, {0} को ठीक करने की आवश्यकता है, {1} छोड़ा गया।"
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {फ़ाइल में # समस्या है। फ़ाइल सुधारकर उसे बदलें: जब तक हर पंक्ति सही न हो, कुछ भी लागू नहीं होगा।} other {फ़ाइल में # समस्याएँ हैं। फ़ाइल सुधारकर उसे बदलें: जब तक हर पंक्ति सही न हो, कुछ भी लागू नहीं होगा।}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {नीचे दी गई समस्या ठीक करें और पूरी फ़ाइल फिर से अपलोड करें।} other {नीचे दी गई # समस्याएँ ठीक करें और पूरी फ़ाइल फिर से अपलोड करें।}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# परिवर्तन} other {# परिवर्तन}}"
@@ -1519,6 +1528,9 @@ msgstr "{termMonths, plural, one {# महीना} other {# महीने}}"
 msgid "{toReceive} to receive"
 msgstr "{toReceive} प्राप्त करने के लिए"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {# सीरियल नंबर दर्ज है} other {# सीरियल नंबर दर्ज हैं}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {# मान जोड़ा गया।} other {# मान जोड़े गए।}}"
 
@@ -1653,9 +1665,6 @@ msgstr "≥ कम से कम"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 ध्यान दें: {0} को आपका खाता erp.try.carbon.ms पर स्थानांतरित कर दिया जाएगा"
-
-msgid "0 applied"
-msgstr "0 लागू"
 
 msgid "0 operations"
 msgstr "0 ऑपरेशन"
@@ -3390,6 +3399,9 @@ msgstr "कम से कम एक संपत्ति जोड़ें।"
 msgid "Add at least one line."
 msgstr "कम से कम एक पंक्ति जोड़ें।"
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "कॉलम के शीर्षकों के नीचे कम से कम एक पंक्ति जोड़ें और फिर से कोशिश करें।"
+
 msgid "Add at least one service."
 msgstr "कम से कम एक सेवा जोड़ें।"
 
@@ -4156,9 +4168,6 @@ msgstr "यह भी {otherStationNames} पर"
 msgid "Also notify"
 msgstr "साथ ही सूचित करें"
 
-msgid "Also on this receipt, posting with it"
-msgstr "इसी प्राप्ति पर भी, इसके साथ पोस्ट करें"
-
 msgid "Always"
 msgstr "हमेशा"
 
@@ -4740,6 +4749,9 @@ msgstr "लागू कर रहे हैं"
 
 msgid "Applying demo data"
 msgstr "डेमो डेटा लागू कर रहे हैं"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "लागू करने पर Carbon ये सीरियल नंबर और प्राप्त मात्राएँ ड्राफ्ट में सहेजता है। प्राप्ति पोस्ट करने पर इन्वेंटरी अपडेट होगी।"
 
 msgid "Apportioned"
 msgstr "विभाजित"
@@ -5698,6 +5710,9 @@ msgstr "जॉब संलग्न करें"
 
 msgid "Attach Part Files Automatically"
 msgstr "पार्ट फ़ाइलें अपने-आप अटैच करें"
+
+msgid "Attach supporting documents"
+msgstr "सहायक दस्तावेज़ संलग्न करें"
 
 msgid "Attach to line"
 msgstr "पंक्ति से जोड़ें"
@@ -7067,6 +7082,9 @@ msgstr "Carbon + आप"
 msgid "Carbon account"
 msgstr "कार्बन खाता"
 
+msgid "Carbon calculates the received quantity automatically. No quantity column is required."
+msgstr "Carbon प्राप्त मात्रा की गणना अपने आप करता है। मात्रा का कॉलम ज़रूरी नहीं है।"
+
 msgid "Carbon client is not available"
 msgstr "Carbon क्लाइंट उपलब्ध नहीं है"
 
@@ -7599,6 +7617,9 @@ msgstr "कॉलम चुनें"
 msgid "Choose a CSV file"
 msgstr "CSV फ़ाइल चुनें"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "5 MB या उससे छोटी CSV फ़ाइल चुनें।"
+
 msgid "Choose a customer"
 msgstr "एक ग्राहक चुनें"
 
@@ -7659,6 +7680,9 @@ msgstr "इस रिटर्न में पंक्तियाँ कै�
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "किसी दूसरी जगह भेजने के लिए स्टॉक पर “स्थानांतरित करें” चुनें, या स्टॉक की ज़रूरत वाली भंडारण इकाई पर “भरें” चुनें."
+
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "एक CSV फ़ाइल चुनें। अपलोड करने से पहले स्प्रेडशीट को .csv के रूप में सहेजें।"
 
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "उत्पादन या सैंडबॉक्स चुनें, फिर दोबारा कनेक्ट करें।"
@@ -8015,6 +8039,9 @@ msgstr "कॉलम आयाम"
 
 msgid "Column field"
 msgstr "कॉलम क्षेत्र"
+
+msgid "Column headings only"
+msgstr "केवल कॉलम के शीर्षक"
 
 msgid "Column visibility and order"
 msgstr "कॉलम दृश्यता और क्रम"
@@ -9390,6 +9417,9 @@ msgstr "दस्तावेज़ नहीं पढ़ा जा सका: 
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "योजनाबद्ध ऑर्डर पढ़े नहीं जा सके। इसके बजाय ऑर्डर की मात्रा योजना कार्रवाइयों से तय की गई।"
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "यह फ़ाइल पढ़ी नहीं जा सकी। इसे CSV के रूप में सहेजें और फिर से कोशिश करें।"
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -13885,9 +13915,6 @@ msgstr "समाप्ति तिथि"
 msgid "Expiration Date"
 msgstr "समाप्ति तिथि"
 
-msgid "Expiration Date (optional)"
-msgstr "समाप्ति तिथि (वैकल्पिक)"
-
 msgid "Expiration date for new serials"
 msgstr "नए सीरियल के लिए समाप्ति तिथि"
 
@@ -14860,6 +14887,9 @@ msgstr "फॉर्म 6765 खंड E के लिए"
 
 msgid "For job {jobReadableId}"
 msgstr "जॉब {jobReadableId} के लिए"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "जिन नई इकाइयों की शेल्फ लाइफ ‘{mode}’ पर सेट है, उनके लिए समाप्ति तिथि YYYY-MM-DD प्रारूप में दर्ज करें। अन्य पार्ट्स के लिए इसे खाली छोड़ें।"
 
 msgid "Force delete"
 msgstr "ज़बरदस्ती हटाएँ"
@@ -16220,6 +16250,12 @@ msgstr "आयात परिणाम"
 msgid "Import serial numbers"
 msgstr "सीरियल नंबर आयात करें"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "आपूर्तिकर्ता की CSV से सीरियल नंबर आयात करें। Carbon प्राप्त की जाने वाली मात्रा की गणना करता है। सहेजने से पहले आप मात्रा जाँच सकते हैं।"
+
+msgid "Import supplier serial numbers"
+msgstr "आपूर्तिकर्ता के सीरियल नंबर आयात करें"
+
 msgid "Import WBS"
 msgstr "WBS आयात करें"
 
@@ -17577,6 +17613,9 @@ msgstr "पूर्ण रिज़ॉल्यूशन रखें"
 
 msgid "Keep Job"
 msgstr "जॉब रखें"
+
+msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
+msgstr "सीरियल नंबर की शुरुआत के शून्य बनाए रखें। अगले चरण में आप आपूर्तिकर्ता के कॉलम के शीर्षकों का मिलान कर सकते हैं।"
 
 msgid "Keep Line"
 msgstr "पंक्ति रखें"
@@ -19140,8 +19179,17 @@ msgstr "मिलान मिला: {matchedId}"
 msgid "Match none"
 msgstr "कोई भी मेल न खाएं"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "पूर्वावलोकन के लिए पार्ट नंबर और सीरियल नंबर के कॉलम का मिलान करें।"
+
+msgid "Match your supplier's columns to Carbon's fields"
+msgstr "आपूर्तिकर्ता के कॉलम का मिलान Carbon के फ़ील्ड से करें"
+
 msgid "Matched"
 msgstr "मेल खाया"
+
+msgid "Matched columns"
+msgstr "मिलान किए गए कॉलम"
 
 msgid "matches"
 msgstr "मेल खाता है"
@@ -20866,6 +20914,9 @@ msgstr "कोई परिवर्तन नहीं"
 
 msgid "No changes recorded"
 msgstr "कोई परिवर्तन दर्ज नहीं किया गया"
+
+msgid "No changes were made"
+msgstr "कोई बदलाव नहीं किया गया"
 
 msgid "No changes yet."
 msgstr "अभी तक कोई परिवर्तन नहीं।"
@@ -24689,6 +24740,9 @@ msgstr "आपकी उपकरण के लिए निवारक रख�
 msgid "Preview"
 msgstr "पूर्वावलोकन"
 
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "पूर्वावलोकन करने या ‘रद्द करें’ चुनने से ड्राफ्ट नहीं बदलता।"
+
 msgid "Preview failed: {error}"
 msgstr "पूर्वावलोकन विफल: {error}"
 
@@ -26112,6 +26166,9 @@ msgstr "रसीद आईडी"
 msgid "Receipt Line"
 msgstr "रसीद लाइन"
 
+msgid "Receipt line {lineNumber}"
+msgstr "प्राप्ति की पंक्ति {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "रसीद लाइनें"
 
@@ -27329,6 +27386,9 @@ msgstr "आवश्यक तिथि"
 msgid "Required Date"
 msgstr "आवश्यक तिथि"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "‘{mode}’ पर सेट पार्ट्स के लिए अनिवार्य है। YYYY-MM-DD प्रारूप का उपयोग करें, जैसे 2027-06-30।"
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "नियंत्रित वातावरण में आवश्यक — ऑडिट लॉगिंग को बंद नहीं किया जा सकता।"
 
@@ -27897,6 +27957,9 @@ msgstr "जॉब पूरा होने पर समीक्षा फि�
 msgid "Review opens when the Job is completed."
 msgstr "जॉब पूर्ण होने पर समीक्षा खुलती है।"
 
+msgid "Review quantities and serial numbers"
+msgstr "मात्रा और सीरियल नंबर जाँचें"
+
 msgid "Review Status"
 msgstr "समीक्षा स्थिति"
 
@@ -27905,6 +27968,9 @@ msgstr "पहले अपने समय पत्र के परिवर�
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "अवधि के तुलन पत्र और आय विवरण की समीक्षा करें और पुष्टि करें कि आंकड़े सही दिखते हैं। यह एक मैनुअल हस्ताक्षर बंद है — समीक्षा के बाद इसे पूरा करें।"
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "प्राप्ति जाँचें और जब आप इन इकाइयों को इन्वेंटरी में लेने के लिए तैयार हों, तो ‘पोस्ट करें’ चुनें।"
 
 msgid "Review the record to make a correction as the next version."
 msgstr "अगले संस्करण के रूप में सुधार करने के लिए रिकॉर्ड की समीक्षा करें।"
@@ -28423,6 +28489,9 @@ msgstr "नमूना आकार"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "नमूना आकार {0} · {1} विफल तक स्वीकार · {2} पर अस्वीकार"
+
+msgid "Sample values"
+msgstr "नमूना मान"
 
 msgid "Sampling"
 msgstr "नमूनाकरण"
@@ -29290,6 +29359,12 @@ msgstr "आपूर्तिकर्ता प्रकार चुनें"
 msgid "Select surfaces"
 msgstr "सतहें चुनें"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "वह कॉलम चुनें जिसमें हर इकाई का विशिष्ट सीरियल नंबर है। शुरुआत के शून्य बनाए रखें।"
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "वह कॉलम चुनें जिसमें आपके क्रय आदेश पर दिखाया गया Carbon का पार्ट नंबर है।"
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "वारंटी के तहत सेवा या प्रतिस्थापन के लिए ग्राहक की इकाइयों को चुनें।"
 
@@ -29509,9 +29584,6 @@ msgstr "सीरियल नंबर:"
 msgid "Serial Numbers"
 msgstr "सीरियल नंबर"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "इस प्राप्ति पर सीरियल नंबर लागू किए गए।"
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "जब एक इकाई का उत्पादन किया जाता है तो सीरियल नंबर तैयार किए जाते हैं"
 
@@ -29557,9 +29629,8 @@ msgstr "अपने पार्ट्स को सीरियलाइज़
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "इस आपूर्तिकर्ता से प्राप्त सीरीज़ और बैच"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "{0} के लिए सीरियल नंबर"
+msgid "Serials for {partNumber}"
+msgstr "{partNumber} के सीरियल नंबर"
 
 msgid "Series"
 msgstr "श्रृंखला"
@@ -32645,9 +32716,6 @@ msgstr "एक परियोजना घंटे की लागत वर�
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "अचल संपत्तियाँ बनाने वाली परियोजना का लागत व्यवहार, जो अचल संपत्ति के रूप में दिखाया जाता है। इसके प्रभार निर्माणाधीन संपत्तियों में पोस्ट होते हैं, परियोजना के लिए एक और प्रत्येक अंतिम संपत्ति तत्व के लिए एक, जब तक उपयोग में न लाया जाए।"
 
-msgid "The CSV file has no rows."
-msgstr "CSV फ़ाइल में कोई पंक्ति नहीं है।"
-
 msgid "The CSV file is empty."
 msgstr "CSV फ़ाइल खाली है।"
 
@@ -33639,9 +33707,6 @@ msgstr "किराये पर देने के लिए निर्म�
 msgid "the selected class"
 msgstr "चयनित कक्षा"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "सीरियल नंबर पहले से ही प्राप्ति पर थे।"
-
 msgid "The serial numbers were applied"
 msgstr "सीरियल नंबर लागू किए गए"
 
@@ -34032,6 +34097,9 @@ msgstr "ये जॉब इस वर्क सेंटर को असाइ
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "ये जर्नल प्रविष्टियां अभी भी ड्राफ्ट हैं, इसलिए उनके नामे और जमा इस अवधि के लिए खाता बही में नहीं हैं। प्रत्येक को पोस्ट करें, या इसे बाद की खुली अवधि में फिर से दिनांकित करें।"
 
+msgid "These lines will also post with this receipt"
+msgstr "ये पंक्तियाँ भी इस प्राप्ति के साथ पोस्ट होंगी"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "ये ऑपरेशन कई आपूर्तिकर्ताओं के साथ एक प्रक्रिया का उपयोग करते हैं। प्रत्येक के लिए एक आपूर्तिकर्ता चुनें।"
 
@@ -34049,6 +34117,9 @@ msgstr "ये पंक्तियां इस कंपनी के बा�
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "ये पंक्तियां इस कंपनी के बाहर के डेटा से जुड़ी हुई हैं, इसलिए उन्हें कभी भी पुनर्स्थापित नहीं किया जा सकता। बाकी सब कुछ बैक अप किया गया था।"
+
+msgid "These serial numbers are already on your draft."
+msgstr "ये सीरियल नंबर आपके ड्राफ्ट में पहले से हैं।"
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "इन शिपमेंट की लागत इस अवधि में दर्ज हुई, लेकिन अवधि के अंत तक कुछ मात्राओं का चालान नहीं बना था। नए विक्रय चालान आज की तारीख से पोस्ट होते हैं, इसलिए अवधि समाप्त होने के बाद चालान बनाने से यह चेतावनी नहीं हटेगी। समय के इस अंतर और किसी आवश्यक लेखांकन समायोजन की समीक्षा करें। यदि चेतावनी बनी रहती है, तो किए गए उपचार का विवरण देने वाला कारण लिखकर कार्य छोड़ दें।"
@@ -34803,6 +34874,9 @@ msgstr "निष्क्रिय करने के लिए, पंक्�
 
 msgid "To Deliver"
 msgstr "डिलीवरी लंबित"
+
+msgid "To import serial numbers, use Import serial numbers above."
+msgstr "सीरियल नंबर आयात करने के लिए ऊपर ‘सीरियल नंबर आयात करें’ का उपयोग करें।"
 
 msgid "To Location"
 msgstr "स्थान को"
@@ -35997,6 +36071,9 @@ msgstr "इस एकीकरण को कनेक्ट करने के 
 msgid "Upload"
 msgstr "अपलोड करें"
 
+msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
+msgstr "ऐसी CSV अपलोड करें जिसमें सीरियल नंबर वाली हर इकाई के लिए एक पंक्ति हो। इस क्रय आदेश पर दिखाया गया पार्ट नंबर और उस इकाई का सीरियल नंबर दर्ज करें।"
+
 msgid "Upload a PDF first"
 msgstr "पहले एक PDF अपलोड करें"
 
@@ -36133,6 +36210,9 @@ msgstr "DCAA नियंत्रण का उपयोग करें"
 
 msgid "Use metric system for default material dimensions."
 msgstr "डिफ़ॉल्ट सामग्री आयामों के लिए मीट्रिक सिस्टम का उपयोग करें।"
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "पार्ट नंबर और सीरियल नंबर अलग-अलग कॉलम में रखें।"
 
 msgid "Use Sub-Assembly"
 msgstr "उप-विधानसभा का उपयोग करें"

@@ -252,18 +252,30 @@ const ReceiptLines = () => {
     <ReceiptSavesContext.Provider value={saves}>
       {!isRental && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>
               <Trans>Receipt Lines</Trans>
             </CardTitle>
             {canImportSerials && (
-              <Button
-                variant="secondary"
-                leftIcon={<LuFileUp />}
-                onClick={importDisclosure.onOpen}
-              >
-                <Trans>Import serial numbers</Trans>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    className="text-foreground"
+                    leftIcon={<LuFileUp />}
+                    onClick={importDisclosure.onOpen}
+                  >
+                    <Trans>Import serial numbers</Trans>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <Trans>
+                    Import serial numbers from a supplier CSV. Carbon calculates
+                    the quantities to receive and lets you review them before
+                    saving.
+                  </Trans>
+                </TooltipContent>
+              </Tooltip>
             )}
           </CardHeader>
 
@@ -300,6 +312,12 @@ const ReceiptLines = () => {
                       key={line.id}
                       line={line}
                       receipt={routeData?.receipt}
+                      canImportSerials={canImportSerials}
+                      lineNumber={
+                        canImportSerials && receiptLines.length > 1
+                          ? index + 1
+                          : undefined
+                      }
                       inspection={inspection}
                       requiresInspection={
                         !!inspection ||
@@ -710,6 +728,8 @@ function ReceiptLineInspectionBadge({
 function ReceiptLineItem({
   line,
   receipt,
+  canImportSerials,
+  lineNumber,
   inspection,
   requiresInspection,
   needsHeldUnit,
@@ -731,6 +751,8 @@ function ReceiptLineItem({
 }: {
   line: ReceiptLine;
   receipt?: Receipt;
+  canImportSerials: boolean;
+  lineNumber?: number;
   inspection?: ReceiptLineInspection;
   requiresInspection: boolean;
   needsHeldUnit: boolean;
@@ -827,6 +849,11 @@ function ReceiptLineItem({
               type={(item?.type as "Part") ?? "Part"}
             />
             <VStack spacing={0} className="flex-1 min-w-0">
+              {lineNumber && (
+                <span className="text-xs text-muted-foreground">
+                  <Trans>Receipt line {lineNumber}</Trans>
+                </span>
+              )}
               <span
                 className="text-sm font-medium line-clamp-2 break-words w-full min-w-0"
                 title={item?.name}
@@ -1067,7 +1094,17 @@ function ReceiptLineItem({
               }}
             </Await>
           </Suspense>
-          <FileDropzone onDrop={upload} />
+          <FileDropzone
+            label={t`Attach supporting documents`}
+            onDrop={upload}
+          />
+          {canImportSerials && line.requiresSerialTracking && (
+            <p className="text-xs text-muted-foreground">
+              <Trans>
+                To import serial numbers, use Import serial numbers above.
+              </Trans>
+            </p>
+          )}
           <SplitReceiptLineModal
             open={splitDisclosure.isOpen}
             line={line}
@@ -1679,8 +1716,10 @@ function SerialForm({
 
   return (
     <div className="flex flex-col gap-6 p-6 border rounded-lg max-md:gap-4 max-md:p-4">
-      <div className="flex justify-between items-center gap-6">
-        <Heading size="h4">Serial Numbers</Heading>
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <Heading size="h4">
+          <Trans>Serial Numbers</Trans>
+        </Heading>
         <div className="flex items-center gap-2">
           <PrintButton
             sourceDocument="Receipt"

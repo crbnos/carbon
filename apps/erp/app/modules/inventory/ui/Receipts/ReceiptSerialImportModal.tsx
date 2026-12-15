@@ -22,11 +22,20 @@ import {
   SelectTrigger,
   SelectValue,
   toast,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   VStack
 } from "@carbon/react";
+import { plural } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { LuChevronDown, LuChevronRight, LuCircleAlert } from "react-icons/lu";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  LuChevronDown,
+  LuChevronRight,
+  LuCircleAlert,
+  LuInfo
+} from "react-icons/lu";
 import { UploadCSV } from "~/components/ImportCSVModal/UploadCSV";
 import { ImportCsvContext } from "~/components/ImportCSVModal/useCsvContext";
 import { useDateFormatter, useRouteData } from "~/hooks";
@@ -131,6 +140,9 @@ function ImportWizard({
 }) {
   const { t } = useLingui();
   const saves = useReceiptSaves();
+  const receipt = useRouteData<{ receiptLines: ReceiptLine[] }>(
+    path.to.receipt(receiptId)
+  );
 
   const [file, setFile] = useState<File | null>(null);
   const [filePath, setFilePath] = useState<string | null>(null);
@@ -158,7 +170,7 @@ function ImportWizard({
   const [applied, setApplied] = useState<{
     lines: { receiptLineId: string; receivedQuantity: number }[];
     preview: ReceiptSerialImportPreview;
-    unchanged: boolean;
+    added: number;
   } | null>(null);
 
   // A preview answers for the upload and mapping it was asked for; one that
@@ -195,7 +207,7 @@ function ImportWizard({
       setApplied({
         lines: outcome.lines,
         preview: review.preview,
-        unchanged: outcome.status === "unchanged"
+        added: outcome.status === "applied" ? outcome.staged : 0
       });
     }
   });
@@ -267,10 +279,17 @@ function ImportWizard({
   };
 
   const refresh = useAppliedOnReceipt(receiptId, applied, () => {
+    const added = applied?.added ?? 0;
     toast.success(
-      applied?.unchanged
-        ? t`The serial numbers were already on the receipt.`
-        : t`Serial numbers applied to the receipt.`
+      added === 0
+        ? t`These serial numbers are already on your draft.`
+        : t`${plural(added, {
+            one: "# serial number added to your draft.",
+            other: "# serial numbers added to your draft."
+          })}`,
+      {
+        description: t`Review the receipt and select Post when you're ready to receive these units into inventory.`
+      }
     );
     onDone();
   });
@@ -300,6 +319,35 @@ function ImportWizard({
       <ImportCsvContext.Provider value={csv}>
         <UploadCSV
           minRows={1}
+          title={t`Import supplier serial numbers`}
+          instructions={
+            <VStack spacing={2} className="mb-4 text-sm">
+              <ModalDescription className="text-foreground max-md:text-sm">
+                <Trans>
+                  Upload a CSV with one row per serialized unit. Include the
+                  part number shown on this purchase order and its serial
+                  number.
+                </Trans>
+              </ModalDescription>
+              <p>
+                <Trans>
+                  Carbon calculates the received quantity automatically. No
+                  quantity column is required.
+                </Trans>
+              </p>
+              <p className="text-muted-foreground">
+                <Trans>
+                  Keep leading zeros in serial numbers. You can match your
+                  supplier's column headings in the next step.
+                </Trans>
+              </p>
+            </VStack>
+          }
+          validateColumns={(fields) =>
+            new Set(fields.filter(Boolean)).size < 2
+              ? t`Use separate columns for part numbers and serial numbers.`
+              : null
+          }
           template={{
             fileName: "receipt-serial-numbers.csv",
             headers: ["Part Number", "Serial Number", "Expiration Date"]
@@ -316,14 +364,29 @@ function ImportWizard({
 
   const canPreview = !!columns.partNumber && !!columns.serialNumber;
   const preview = shownReview?.preview;
+  const ready = preview?.status === "ready";
+  const mappingFields = (
+    <ColumnMapping
+      columns={fileColumns}
+      rows={firstRows ?? []}
+      mapping={columns}
+      ambiguous={matched.ambiguous}
+      isDisabled={isBusy}
+      onChange={(field, header) => setMapping({ ...columns, [field]: header })}
+    />
+  );
 
   return (
     <>
       <ModalHeader>
-        <ModalTitle>
-          <Trans>Import serial numbers</Trans>
+        <ModalTitle className="max-md:whitespace-normal">
+          {ready ? (
+            <Trans>Review quantities and serial numbers</Trans>
+          ) : (
+            <Trans>Match your supplier's columns to Carbon's fields</Trans>
+          )}
         </ModalTitle>
-        <ModalDescription>
+        <ModalDescription className="max-w-full truncate">
           {file?.name}{" "}
           <Plural
             value={firstRows?.length ?? 0}
@@ -334,15 +397,21 @@ function ImportWizard({
       </ModalHeader>
       <ModalBody>
         <VStack spacing={4}>
-          <ColumnMapping
-            columns={fileColumns}
-            mapping={columns}
-            ambiguous={matched.ambiguous}
-            isDisabled={isBusy}
-            onChange={(field, header) => {
-              setMapping({ ...columns, [field]: header });
-            }}
-          />
+          {ready ? (
+            <details className="w-full text-sm">
+              <summary className="cursor-pointer text-muted-foreground">
+                <Trans>Matched columns</Trans>
+              </summary>
+              {mappingFields}
+            </details>
+          ) : (
+            mappingFields
+          )}
+          {!canPreview && (
+            <p role="status" className="text-sm">
+              <Trans>Match Part Number and Serial Number to preview.</Trans>
+            </p>
+          )}
           {unresolved && (
             <Alert variant="destructive">
               <LuCircleAlert />
@@ -390,12 +459,25 @@ function ImportWizard({
           {preview?.status === "ready" && (
             <ImportProposal
               preview={preview}
+              receiptLines={receipt?.receiptLines ?? []}
               canEditQuantities={canEditQuantities}
             />
           )}
         </VStack>
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter className="flex-wrap max-md:[&_button]:whitespace-normal max-md:[&_button]:h-auto max-md:[&_button]:min-h-11">
+        {!applied && (
+          <p className="w-full text-sm text-muted-foreground max-md:flex-none! max-md:text-xs">
+            {ready ? (
+              <Trans>
+                Applying saves these serial numbers and received quantities to
+                your draft. Inventory will update when you post the receipt.
+              </Trans>
+            ) : (
+              <Trans>Preview and Cancel leave your draft unchanged.</Trans>
+            )}
+          </p>
+        )}
         {applied ? (
           <>
             <Button
@@ -456,59 +538,130 @@ function ImportWizard({
 
 function ColumnMapping({
   columns,
+  rows,
   mapping,
   ambiguous,
   isDisabled,
   onChange
 }: {
   columns: string[];
+  rows: Record<string, string>[];
   mapping: Mapping;
   ambiguous: ReceiptSerialImportField[];
   isDisabled: boolean;
   onChange: (field: ReceiptSerialImportField, header: string | null) => void;
 }) {
   const { t } = useLingui();
+  const id = useId();
+  const mode = t`Entered At Receipt`;
   const labels: Record<ReceiptSerialImportField, string> = {
     partNumber: t`Part Number`,
     serialNumber: t`Serial Number`,
-    expirationDate: t`Expiration Date (optional)`
+    expirationDate: t`Expiration Date`
+  };
+  const help: Record<ReceiptSerialImportField, string> = {
+    partNumber: t`Select the column containing the Carbon part number shown on your purchase order.`,
+    serialNumber: t`Select the column containing each unit's unique serial number. Preserve leading zeros.`,
+    expirationDate: t`Required for parts configured as ${mode}. Use YYYY-MM-DD, for example 2027-06-30.`
   };
   const headers = [...new Set(columns.map((c) => c.trim()).filter(Boolean))];
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      {RECEIPT_SERIAL_IMPORT_FIELDS.map((field) => (
-        <div key={field} className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">
-            {labels[field]}
-          </label>
-          <Select
-            disabled={isDisabled}
-            value={mapping[field] === null ? NO_COLUMN : (mapping[field] ?? "")}
-            onValueChange={(value) =>
-              onChange(field, value === NO_COLUMN ? null : value)
-            }
-          >
-            <SelectTrigger aria-label={labels[field]}>
-              <SelectValue placeholder={t`Choose a column`} />
-            </SelectTrigger>
-            <SelectContent>
-              {field === "expirationDate" && (
-                <SelectItem value={NO_COLUMN}>{t`None`}</SelectItem>
+    <div className="w-full grid grid-cols-1 gap-3 md:grid-cols-3">
+      {RECEIPT_SERIAL_IMPORT_FIELDS.map((field) => {
+        const header = mapping[field];
+        const required = field !== "expirationDate";
+        const fieldId = `${id}-${field}`;
+        return (
+          <div key={field} className="min-w-0 flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-1 text-sm">
+              <label htmlFor={fieldId} className="font-medium">
+                {labels[field]}
+              </label>
+              <Tooltip>
+                <TooltipTrigger
+                  type="button"
+                  aria-label={labels[field]}
+                  className="rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <LuInfo className="size-4" aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent elevated>{help[field]}</TooltipContent>
+              </Tooltip>
+              {required && (
+                <span className="text-xs text-muted-foreground">
+                  <Trans>Required</Trans>
+                </span>
               )}
-              {headers.map((header) => (
-                <SelectItem key={header} value={header}>
-                  {header}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {ambiguous.includes(field) && (
-            <span className="text-xs text-muted-foreground">
-              <Trans>More than one column fits. Choose one.</Trans>
-            </span>
-          )}
-        </div>
-      ))}
+            </div>
+            <Select
+              required={required}
+              disabled={isDisabled}
+              value={header === null ? NO_COLUMN : (header ?? "")}
+              onValueChange={(value) =>
+                onChange(field, value === NO_COLUMN ? null : value)
+              }
+            >
+              <SelectTrigger
+                id={fieldId}
+                aria-label={labels[field]}
+                aria-describedby={required ? undefined : `${id}-date`}
+              >
+                <SelectValue placeholder={t`Choose a column`} />
+              </SelectTrigger>
+              <SelectContent className="max-w-[min(24rem,90vw)]">
+                {field === "expirationDate" && (
+                  <SelectItem value={NO_COLUMN}>{t`None`}</SelectItem>
+                )}
+                {headers.map((header) => (
+                  <SelectItem
+                    key={header}
+                    value={header}
+                    className="[overflow-wrap:anywhere] max-md:[&_.truncate]:whitespace-normal"
+                  >
+                    {header}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {header && (
+              <ul
+                aria-label={t`Sample values`}
+                className="mt-1 flex flex-wrap gap-1"
+              >
+                {rows.slice(0, 3).map((row, index) => {
+                  const value = Object.hasOwn(row, header) ? row[header] : "";
+                  return (
+                    <li
+                      key={index}
+                      className="max-w-full max-h-20 overflow-auto rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums whitespace-pre-wrap [overflow-wrap:anywhere]"
+                    >
+                      {value || (
+                        <span className="text-muted-foreground">
+                          <Trans>Empty</Trans>
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {ambiguous.includes(field) && (
+              <span className="text-xs text-muted-foreground">
+                <Trans>More than one column fits. Choose one.</Trans>
+              </span>
+            )}
+          </div>
+        );
+      })}
+      <p
+        id={`${id}-date`}
+        className="text-sm text-muted-foreground md:col-span-3"
+      >
+        <Trans>
+          For new units with shelf life set to {mode}, include Expiration Date
+          in YYYY-MM-DD format. Leave it blank for other parts.
+        </Trans>
+      </p>
     </div>
   );
 }
@@ -524,21 +677,21 @@ function ImportIssues({
       <Alert variant="destructive">
         <LuCircleAlert />
         <AlertTitle>
-          <Trans>0 applied</Trans>
+          <Trans>No changes were made</Trans>
         </AlertTitle>
         <AlertDescription>
           <Plural
             value={issueCount}
-            one="The file has # problem. Fix the file and replace it: nothing is applied until every row passes."
-            other="The file has # problems. Fix the file and replace it: nothing is applied until every row passes."
+            one="Correct the problem below and upload the complete file again."
+            other="Correct the # problems below and upload the complete file again."
           />
         </AlertDescription>
       </Alert>
       <div className="max-h-80 w-full overflow-auto rounded-md border">
-        <table className="w-full text-sm">
+        <table className="w-full table-fixed text-sm [overflow-wrap:anywhere]">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-3 py-2">
+              <th className="w-16 px-3 py-2">
                 <Trans>Row</Trans>
               </th>
               <th className="px-3 py-2">
@@ -575,13 +728,23 @@ function ImportIssues({
 
 function ImportProposal({
   preview,
+  receiptLines,
   canEditQuantities
 }: {
   preview: Extract<ReceiptSerialImportPreview, { status: "ready" }>;
+  receiptLines: ReceiptLine[];
   canEditQuantities: boolean;
 }) {
+  const { t } = useLingui();
+  // Use the receipt's displayed order, not the subset or order in the file.
+  const labels = new Map(
+    receiptLines.map(({ id }, index) => {
+      const lineNumber = index + 1;
+      return [id, t`Receipt line ${lineNumber}`] as const;
+    })
+  );
   return (
-    <VStack spacing={3}>
+    <VStack spacing={3} className="[overflow-wrap:anywhere]">
       {preview.changesQuantity && !canEditQuantities && (
         <Alert variant="warning">
           <LuCircleAlert />
@@ -592,19 +755,23 @@ function ImportProposal({
       )}
       <div className="w-full rounded-md border">
         {preview.lines.map((line) => (
-          <ProposalLine key={line.purchaseOrderLineId} line={line} />
+          <ProposalLine
+            key={line.purchaseOrderLineId}
+            line={line}
+            labels={labels}
+          />
         ))}
       </div>
       {preview.alsoPosting.length > 0 && (
         <div className="w-full rounded-md border p-3 text-sm">
           <span className="text-xs text-muted-foreground">
-            <Trans>Also on this receipt, posting with it</Trans>
+            <Trans>These lines will also post with this receipt</Trans>
           </span>
           <ul className="mt-1">
             {preview.alsoPosting.map((other) =>
               other.type === "line" ? (
                 <li key={other.receiptLineId}>
-                  {other.partNumber}:{" "}
+                  {labels.get(other.receiptLineId)} · {other.partNumber}:{" "}
                   <span className="tabular-nums">{other.receivedQuantity}</span>
                 </li>
               ) : (
@@ -620,8 +787,15 @@ function ImportProposal({
   );
 }
 
-function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
+function ProposalLine({
+  line,
+  labels
+}: {
+  line: ReceiptSerialImportLine;
+  labels: Map<string, string>;
+}) {
   const { t } = useLingui();
+  const summaryId = useId();
   const { formatDate } = useDateFormatter();
   // Hundreds of serials stay folded until the person opens the line.
   const [isOpen, setIsOpen] = useState(false);
@@ -638,14 +812,24 @@ function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
     0
   );
   const already = entered + matched;
+  const total = already + added;
+  const partNumber = line.partNumber;
+  const lineLabels =
+    labels.size > 1
+      ? line.splits
+          .map((split) => labels.get(split.receiptLineId))
+          .filter(Boolean)
+          .join(", ")
+      : "";
 
   return (
     <div className="border-b p-3 last:border-none">
       <button
         type="button"
-        className="flex w-full items-start gap-2 text-left"
+        className="flex w-full cursor-pointer items-start gap-2 text-left"
         aria-expanded={isOpen}
-        aria-label={t`Serials for ${line.partNumber}`}
+        aria-label={t`Serials for ${partNumber}`}
+        aria-describedby={summaryId}
         onClick={() => setIsOpen((open) => !open)}
       >
         {isOpen ? (
@@ -653,11 +837,14 @@ function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
         ) : (
           <LuChevronRight className="mt-1" />
         )}
-        <VStack spacing={1} className="flex-1">
-          <span className="font-medium">{line.partNumber}</span>
+        <VStack id={summaryId} spacing={1} className="min-w-0 flex-1">
+          <span className="font-medium">{partNumber}</span>
+          {lineLabels && (
+            <span className="text-xs text-muted-foreground">{lineLabels}</span>
+          )}
           <span className="flex flex-wrap gap-x-2 text-sm tabular-nums">
             <span>
-              {already > 0 ? (
+              {already > 0 && total === toReceive ? (
                 <Trans>
                   {already} already entered + {added} new = {toReceive} to
                   receive
@@ -666,11 +853,34 @@ function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
                 <Trans>{toReceive} to receive</Trans>
               )}
             </span>
+            {total !== toReceive ? (
+              <span>
+                ·{" "}
+                <Plural
+                  value={total}
+                  one="# serial number entered"
+                  other="# serial numbers entered"
+                />
+              </span>
+            ) : (
+              already === 0 && (
+                <span>
+                  · <Trans>{added} new</Trans>
+                </span>
+              )
+            )}
             <span aria-hidden>·</span>
             <span>
               <Trans>{stayOpen} will stay open</Trans>
             </span>
           </span>
+          {total !== toReceive && (
+            <span className="text-sm tabular-nums">
+              <Trans>
+                {already} previously entered · {added} new
+              </Trans>
+            </span>
+          )}
           {current !== toReceive && (
             <span className="text-xs text-muted-foreground tabular-nums">
               <Trans>
@@ -699,41 +909,52 @@ function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
         </VStack>
       </button>
       {isOpen && (
-        <div className="mt-2 max-h-72 overflow-auto pl-6">
-          {line.splits.map((split) => (
-            <table key={split.receiptLineId} className="w-full text-sm">
-              <tbody>
-                {split.units.map((unit) => (
-                  <tr key={`${split.receiptLineId}-${unit.index}`}>
-                    <td className="w-12 py-0.5 text-muted-foreground tabular-nums">
-                      {unit.index + 1}
-                    </td>
-                    <td className="py-0.5">{unit.serialNumber}</td>
-                    <td className="py-0.5 text-muted-foreground">
-                      {unit.expirationDate
-                        ? formatDate(unit.expirationDate)
-                        : null}
-                    </td>
-                    <td className="py-0.5 text-right">
-                      {unit.origin === "new" ? (
-                        <Badge variant="green">
-                          <Trans>New</Trans>
-                        </Badge>
-                      ) : unit.origin === "matched" ? (
-                        <Badge variant="secondary">
-                          <Trans>In file, already entered</Trans>
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline">
-                          <Trans>Entered</Trans>
-                        </Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ))}
+        <div className="mt-2 max-h-72 overflow-auto md:pl-6">
+          {line.splits.map(
+            ({ receiptLineId, proposedQuantity: toReceive, units }) => (
+              <table key={receiptLineId} className="w-full table-fixed text-sm">
+                {line.splits.length > 1 && (
+                  <caption className="py-2 text-left font-medium">
+                    {labels.get(receiptLineId)} ·{" "}
+                    <Trans>{toReceive} to receive</Trans>
+                  </caption>
+                )}
+                <tbody>
+                  {units.map((unit) => (
+                    <tr key={unit.index}>
+                      <td className="w-9 py-0.5 text-muted-foreground tabular-nums">
+                        {unit.index + 1}
+                      </td>
+                      <td className="py-0.5 pr-1">{unit.serialNumber}</td>
+                      <td className="py-0.5 text-muted-foreground">
+                        {unit.expirationDate
+                          ? formatDate(unit.expirationDate)
+                          : null}
+                      </td>
+                      <td className="py-0.5 text-right">
+                        {unit.origin === "new" ? (
+                          <Badge variant="green">
+                            <Trans>New</Trans>
+                          </Badge>
+                        ) : unit.origin === "matched" ? (
+                          <Badge
+                            variant="secondary"
+                            className="whitespace-normal"
+                          >
+                            <Trans>In file, already entered</Trans>
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">
+                            <Trans>Entered</Trans>
+                          </Badge>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )
+          )}
         </div>
       )}
     </div>

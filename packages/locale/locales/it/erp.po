@@ -880,8 +880,17 @@ msgstr "{acceptedQuantity} di {lotSize} accettati. Il resto resta bloccato finch
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} ha una cronologia registrata, quindi non può essere rimosso."
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {# numero di serie aggiunto alla bozza.} other {# numeri di serie aggiunti alla bozza.}}"
+
+msgid "{added} new"
+msgstr "Nuovi: {added}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} già inseriti + {added} nuovi = {toReceive} da ricevere"
+
+msgid "{already} previously entered · {added} new"
+msgstr "Già inseriti: {already} · Nuovi: {added}"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} componenti saltati — hanno già ordini di produzione aperti"
@@ -1186,8 +1195,8 @@ msgstr "{inserted, plural, one {# componente creato} other {# componenti creati}
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} inseriti, {updated} aggiornati, {0} richiedono correzione, {1} saltati."
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {Il file contiene # problema. Correggi il file e sostituiscilo: non viene applicato nulla finché ogni riga non supera la verifica.} other {Il file contiene # problemi. Correggi il file e sostituiscilo: non viene applicato nulla finché ogni riga non supera la verifica.}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {Correggi il problema indicato di seguito e carica di nuovo il file completo.} other {Correggi i # problemi indicati di seguito e carica di nuovo il file completo.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# modifica} other {# modifiche}}"
@@ -1519,6 +1528,9 @@ msgstr "{termMonths, plural, one {# mese} other {# mesi}}"
 msgid "{toReceive} to receive"
 msgstr "{toReceive} da ricevere"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {# numero di serie inserito} other {# numeri di serie inseriti}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {Unito # valore.} other {Uniti # valori.}}"
 
@@ -1653,9 +1665,6 @@ msgstr "≥ almeno"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 Attenzione: il {0} il tuo account verrà trasferito su erp.try.carbon.ms"
-
-msgid "0 applied"
-msgstr "0 applicati"
 
 msgid "0 operations"
 msgstr "0 operazioni"
@@ -3390,6 +3399,9 @@ msgstr "Aggiungi almeno un bene."
 msgid "Add at least one line."
 msgstr "Aggiungi almeno una riga."
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "Aggiungi almeno una riga sotto le intestazioni delle colonne e riprova."
+
 msgid "Add at least one service."
 msgstr "Aggiungi almeno un servizio."
 
@@ -4156,9 +4168,6 @@ msgstr "anche presso {otherStationNames}"
 msgid "Also notify"
 msgstr "Notifica inoltre"
 
-msgid "Also on this receipt, posting with it"
-msgstr "Anche su questa entrata merci, registrati insieme"
-
 msgid "Always"
 msgstr "Sempre"
 
@@ -4740,6 +4749,9 @@ msgstr "Applicazione in corso"
 
 msgid "Applying demo data"
 msgstr "Applicazione dei dati demo"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "Quando applichi le modifiche, i numeri di serie e le quantità ricevute vengono salvati nella bozza. Il magazzino si aggiornerà quando registrerai l’entrata merci."
 
 msgid "Apportioned"
 msgstr "Ripartito"
@@ -5698,6 +5710,9 @@ msgstr "Allega Ordine di produzione"
 
 msgid "Attach Part Files Automatically"
 msgstr "Allega automaticamente i file dei componenti"
+
+msgid "Attach supporting documents"
+msgstr "Allega documenti di accompagnamento"
 
 msgid "Attach to line"
 msgstr "Allega alla riga"
@@ -7067,6 +7082,9 @@ msgstr "Carbon + tu"
 msgid "Carbon account"
 msgstr "Conto Carbon"
 
+msgid "Carbon calculates the received quantity automatically. No quantity column is required."
+msgstr "Carbon calcola automaticamente la quantità ricevuta. Non serve una colonna per la quantità."
+
 msgid "Carbon client is not available"
 msgstr "Il client Carbon non è disponibile"
 
@@ -7599,6 +7617,9 @@ msgstr "Scegli una colonna"
 msgid "Choose a CSV file"
 msgstr "Scegli un file CSV"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "Scegli un file CSV di massimo 5 MB."
+
 msgid "Choose a customer"
 msgstr "Scegli un cliente"
 
@@ -7659,6 +7680,9 @@ msgstr "Scegli come aggiungere righe a questo reso."
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Scegli Sposta sulla giacenza da inviare altrove, oppure Riempi su un'unità di stoccaggio che ha bisogno di giacenza."
+
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "Scegli un solo file CSV. Salva i fogli di calcolo in formato .csv prima di caricarli."
 
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "Scegli Produzione o Sandbox, poi connetti di nuovo."
@@ -8015,6 +8039,9 @@ msgstr "Dimensione colonna"
 
 msgid "Column field"
 msgstr "Campo colonna"
+
+msgid "Column headings only"
+msgstr "Solo intestazioni delle colonne"
 
 msgid "Column visibility and order"
 msgstr "Visibilità e ordine delle colonne"
@@ -9390,6 +9417,9 @@ msgstr "Non è stato possibile leggere il documento: {0}"
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "Impossibile leggere gli ordini pianificati. Gli ordini sono stati dimensionati in base alle proposte di pianificazione."
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "Impossibile leggere il file. Salvalo in formato CSV e riprova."
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -13885,9 +13915,6 @@ msgstr "Data di scadenza"
 msgid "Expiration Date"
 msgstr "Data di scadenza"
 
-msgid "Expiration Date (optional)"
-msgstr "Data di scadenza (facoltativa)"
-
 msgid "Expiration date for new serials"
 msgstr "Data di scadenza per i nuovi numeri di serie"
 
@@ -14860,6 +14887,9 @@ msgstr "Per il modulo 6765 sezione E"
 
 msgid "For job {jobReadableId}"
 msgstr "Per ordine di produzione {jobReadableId}"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "Per le nuove unità con durata di conservazione impostata su «{mode}», indica la data di scadenza nel formato YYYY-MM-DD. Lascia vuota la cella per gli altri componenti."
 
 msgid "Force delete"
 msgstr "Elimina forzatamente"
@@ -16220,6 +16250,12 @@ msgstr "Risultati dell'Importazione"
 msgid "Import serial numbers"
 msgstr "Importa numeri di serie"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "Importa i numeri di serie da un file CSV del fornitore. Carbon calcola le quantità da ricevere e ti permette di verificarle prima di salvare."
+
+msgid "Import supplier serial numbers"
+msgstr "Importa numeri di serie del fornitore"
+
 msgid "Import WBS"
 msgstr "Importa WBS"
 
@@ -17577,6 +17613,9 @@ msgstr "Mantieni risoluzione piena"
 
 msgid "Keep Job"
 msgstr "Mantieni Ordine di produzione"
+
+msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
+msgstr "Mantieni gli zeri iniziali nei numeri di serie. Nel passo successivo potrai associare le intestazioni delle colonne del fornitore."
 
 msgid "Keep Line"
 msgstr "Mantieni riga"
@@ -19140,8 +19179,17 @@ msgstr "Corrispondenza trovata: {matchedId}"
 msgid "Match none"
 msgstr "Non corrispondere a nessuno"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "Associa Numero componente e Numero di Serie per visualizzare l’anteprima."
+
+msgid "Match your supplier's columns to Carbon's fields"
+msgstr "Associa le colonne del fornitore ai campi di Carbon"
+
 msgid "Matched"
 msgstr "Abbinato"
+
+msgid "Matched columns"
+msgstr "Colonne associate"
 
 msgid "matches"
 msgstr "corrisponde"
@@ -20866,6 +20914,9 @@ msgstr "Nessuna modifica"
 
 msgid "No changes recorded"
 msgstr "Nessuna modifica registrata"
+
+msgid "No changes were made"
+msgstr "Nessuna modifica apportata"
 
 msgid "No changes yet."
 msgstr "Nessuna modifica ancora."
@@ -24689,6 +24740,9 @@ msgstr "Programmi di manutenzione preventiva per il tuo impianto"
 msgid "Preview"
 msgstr "Anteprima"
 
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "Le opzioni Anteprima e Annulla lasciano invariata la bozza."
+
 msgid "Preview failed: {error}"
 msgstr "Anteprima non riuscita: {error}"
 
@@ -26112,6 +26166,9 @@ msgstr "ID Ricevuta"
 msgid "Receipt Line"
 msgstr "Riga di Ricevimento"
 
+msgid "Receipt line {lineNumber}"
+msgstr "Riga di entrata merci {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "Righe di ricezione"
 
@@ -27329,6 +27386,9 @@ msgstr "Data fabbisogno"
 msgid "Required Date"
 msgstr "Data fabbisogno"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "Obbligatoria per i componenti configurati come «{mode}». Usa il formato YYYY-MM-DD, ad esempio 2027-06-30."
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "Richiesto in un ambiente controllato — i registri di audit non possono essere disattivati."
 
@@ -27897,6 +27957,9 @@ msgstr "La revisione si riapre quando l'ordine di produzione è completato, per 
 msgid "Review opens when the Job is completed."
 msgstr "La revisione si apre quando l'ordine di produzione è completato."
 
+msgid "Review quantities and serial numbers"
+msgstr "Verifica quantità e numeri di serie"
+
 msgid "Review Status"
 msgstr "Stato Revisione"
 
@@ -27905,6 +27968,9 @@ msgstr "Rivedi prima le modifiche al tuo foglio presenze"
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Rivedi lo stato patrimoniale e il conto economico del periodo e conferma che i dati siano corretti. Si tratta di un'autorizzazione manuale — segna come fatto dopo averli revisionati."
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "Verifica l’entrata merci e seleziona «Registra» quando sei pronto a caricare queste unità in magazzino."
 
 msgid "Review the record to make a correction as the next version."
 msgstr "Esamina il record per creare una correzione come versione successiva."
@@ -28423,6 +28489,9 @@ msgstr "Dimensione del Campione"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "Dimensione campione {0} · accetta fino a {1} non conformi · rifiuta a {2}"
+
+msgid "Sample values"
+msgstr "Valori di esempio"
 
 msgid "Sampling"
 msgstr "Campionamento"
@@ -29290,6 +29359,12 @@ msgstr "Seleziona Tipo Fornitore"
 msgid "Select surfaces"
 msgstr "Seleziona superfici"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "Seleziona la colonna che contiene il numero di serie univoco di ogni unità. Mantieni gli zeri iniziali."
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "Seleziona la colonna che contiene il numero componente di Carbon riportato nell’ordine di acquisto."
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "Seleziona le unità del cliente da assistere o sostituire in garanzia."
 
@@ -29509,9 +29584,6 @@ msgstr "Numero di Serie:"
 msgid "Serial Numbers"
 msgstr "Numeri di Serie"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "Numeri di serie applicati all'entrata merci."
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "I numeri di serie sono estratti quando un'unità è prodotta"
 
@@ -29557,9 +29629,8 @@ msgstr "Serializza e vendi i tuoi componenti"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "Numeri di serie e lotti disponibili ricevuti da questo fornitore"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "Numeri di serie per {0}"
+msgid "Serials for {partNumber}"
+msgstr "Numeri di serie per {partNumber}"
 
 msgid "Series"
 msgstr "Serie"
@@ -32645,9 +32716,6 @@ msgstr "La classe di costo di un'ora di progetto, come Ingegnere II, con una tar
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "Il trattamento dei costi, indicato come Cespite, di un progetto che realizza cespiti. I suoi addebiti vengono registrati sui cespiti in costruzione, uno per il progetto e uno per ogni elemento di cespite finale, fino alla Messa in servizio."
 
-msgid "The CSV file has no rows."
-msgstr "Il file CSV non contiene righe."
-
 msgid "The CSV file is empty."
 msgstr "Il file CSV è vuoto."
 
@@ -33639,9 +33707,6 @@ msgstr "La classe di cespiti predefinita per unità che costruisci o capitalizzi
 msgid "the selected class"
 msgstr "la classe selezionata"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "I numeri di serie erano già presenti nell'entrata merci."
-
 msgid "The serial numbers were applied"
 msgstr "I numeri di serie sono stati applicati"
 
@@ -34032,6 +34097,9 @@ msgstr "Questi ordini di produzione hanno operazioni assegnate a questo centro d
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "Queste voci di prima nota sono ancora Bozza, quindi i loro dare e avere non sono nel registro per questo periodo. Registra ognuno, o ri-datalo in un periodo aperto successivo."
 
+msgid "These lines will also post with this receipt"
+msgstr "Anche queste righe verranno registrate con l’entrata merci"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "Queste operazioni utilizzano un processo con più fornitori. Scegli un fornitore per ciascuna operazione."
 
@@ -34049,6 +34117,9 @@ msgstr "Queste righe sono collegate a dati esterni a questa azienda, pertanto no
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "Queste righe collegano i dati al di fuori di questa azienda, quindi non potrebbero mai essere ripristinate. Tutto il resto è stato sottoposto a backup."
+
+msgid "These serial numbers are already on your draft."
+msgstr "Questi numeri di serie sono già presenti nella bozza."
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "Queste spedizioni hanno registrato costi in questo periodo, ma alcune quantità non erano ancora fatturate alla fine del periodo. Le nuove fatture di vendita vengono registrate con la data odierna, quindi fatturare dopo la fine del periodo non eliminerà questo avviso. Esamina la differenza temporale e le eventuali rettifiche contabili necessarie, quindi salta l’attività indicando un motivo che documenti il trattamento se l’avviso rimane."
@@ -34803,6 +34874,9 @@ msgstr "Per disattivare, usa il menu della riga e scegli Disattiva Account."
 
 msgid "To Deliver"
 msgstr "Da Consegnare"
+
+msgid "To import serial numbers, use Import serial numbers above."
+msgstr "Per importare i numeri di serie, seleziona «Importa numeri di serie» qui sopra."
 
 msgid "To Location"
 msgstr "Ubicazione di destinazione"
@@ -35997,6 +36071,9 @@ msgstr "Aggiorna il tuo piano per connettere questa integrazione."
 msgid "Upload"
 msgstr "Carica"
 
+msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
+msgstr "Carica un file CSV con una riga per ogni unità con numero di serie. Includi il numero componente indicato in questo ordine di acquisto e il numero di serie dell’unità."
+
 msgid "Upload a PDF first"
 msgstr "Carica prima un PDF"
 
@@ -36133,6 +36210,9 @@ msgstr "Usa controlli DCAA"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Utilizza il sistema metrico per le dimensioni predefinite dei materiali."
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "Usa colonne separate per i numeri dei componenti e i numeri di serie."
 
 msgid "Use Sub-Assembly"
 msgstr "Utilizza Sotto-insieme"

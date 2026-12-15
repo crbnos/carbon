@@ -107,11 +107,9 @@ test.describe("inventory.receipt", () => {
     await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 9 });
     await order.finalize();
     const receipt = await order.receive();
-    const [cancelled, replaced, kept] = [
-      unique("SN"),
-      unique("SN"),
-      unique("SN")
-    ];
+    const [cancelled, replaced] = [unique("SN"), unique("SN")];
+    // A number parser would drop the zeros from a purely numeric serial.
+    const kept = "004101";
 
     // Cancel writes nothing.
     await receipt.chooseSerialFile(
@@ -130,24 +128,39 @@ test.describe("inventory.receipt", () => {
     await carbon.ui.in("dialog").press("Replace file");
     await receipt.attachSerialFile(
       csvOf("Mfr Part,S/N,Use By,Supplier Lot", [
-        [part.readableId, `00${kept}`, "2027-06-30", "L-1"]
+        [part.readableId, kept, "2027-06-30", "L-1"]
       ]),
       "supplier.csv"
     );
-    await carbon.ui.in("dialog").choose("Part Number", "Mfr Part");
-    await carbon.ui.in("dialog").press("Preview", { saves: true });
-    await carbon.ui.in("dialog").sees("1 to receive", "2 will stay open");
-    await carbon.ui.in("dialog").press("Apply to draft", { saves: true });
-    await carbon.ui.sees("Serial numbers applied to the receipt.");
+    const dialog = carbon.ui.in("dialog");
+    const preview = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Preview" });
+    await dialog.sees(
+      /Match Part Number and Serial Number/i,
+      /Entered At Receipt/i,
+      /YYYY-MM-DD/,
+      kept,
+      /^2027-06-30$/
+    );
+    await expect(preview).toBeDisabled();
+    await dialog.choose("Part Number", "Mfr Part");
+    await dialog.sees(part.readableId);
+    await expect(preview).toBeEnabled();
+    await dialog.press("Preview", { saves: true });
+    await dialog.sees("1 to receive", "2 will stay open", /inventory.*post/i);
+    await dialog.press("Apply to draft", { saves: true });
+    await carbon.ui.sees(/1 serial number added/, /select Post/i);
 
     // Before anything navigates: the inputs on the page hold what Apply wrote.
     await expect(
       page.getByLabel(`Received quantity for ${part.readableId}`)
     ).toHaveValue("1");
-    await expectBox(page, part, 1, `00${kept}`, /Jun 30, 2027/);
+    await expectBox(page, part, 1, kept, /Jun 30, 2027/);
 
     await page.reload();
-    await expectBox(page, part, 1, `00${kept}`, /Jun 30, 2027/);
+    await expectBox(page, part, 1, kept, /Jun 30, 2027/);
+    await part.assert.hasStock(0);
     await receipt.post();
     await receipt.assert.hasStatus("Posted");
     await part.assert.hasStock(1);

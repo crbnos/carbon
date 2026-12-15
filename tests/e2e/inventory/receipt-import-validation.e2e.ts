@@ -2,16 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { text } from "node:stream/consumers";
 import { expect, unique } from "@carbon/testing/helpers";
 import { type Carbon, test } from "../test.ts";
 
-async function serialReceipt(carbon: Carbon) {
+async function serialReceipt(carbon: Carbon, purchaseQuantity = 3) {
   const supplier = await carbon.approvedSupplier();
   const part = await carbon.part.create({ itemTrackingType: "Serial" });
   const order = await carbon.purchaseOrder.create({ supplier });
-  await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 9 });
+  await order.addLine({ part, purchaseQuantity, supplierUnitPrice: 9 });
   await order.finalize();
   return { part, receipt: await order.receive() };
+}
+
+function supplierFile(part: { readableId: string }, serials: string[]) {
+  return [
+    "Part Number,Serial Number",
+    ...serials.map((serial) => `${part.readableId},${serial}`)
+  ].join("\n");
 }
 
 test("one invalid supplier row leaves the whole file unapplied and the scanned unit in place", async ({
@@ -34,7 +42,7 @@ test("one invalid supplier row leaves the whole file unapplied and the scanned u
   );
   const dialog = carbon.ui.in("dialog");
   await dialog.press("Preview", { saves: true });
-  await dialog.sees("0 applied");
+  await dialog.sees(/No changes were made/, /complete file/i);
   const errorRow = page
     .getByRole("dialog")
     .getByRole("row")
@@ -105,7 +113,7 @@ test("a unit scanned in another tab requires a fresh confirmation before the fil
     await expect(boxes.nth(2)).toHaveValue("");
 
     await dialog.press("Apply to draft", { saves: true });
-    await carbon.ui.sees("Serial numbers applied to the receipt.");
+    await carbon.ui.sees(/1 serial number added/);
     await scanner.reload();
     await expect(quantity).toHaveValue("2");
     await expect(boxes).toHaveCount(2);
@@ -114,4 +122,190 @@ test("a unit scanned in another tab requires a fresh confirmation before the fil
   } finally {
     await scanner.close();
   }
+});
+
+test("a saved serial in box five leaves two boxes to fill when the file adds two units", async ({
+  carbon,
+  page
+}) => {
+  const { part, receipt } = await serialReceipt(carbon, 10);
+  const saved = unique("SN");
+  const first = unique("SN");
+  const second = unique("SN");
+  await carbon.ui.type(`Serial number 5 for ${part.readableId}`, saved);
+  await receipt.chooseSerialFile(supplierFile(part, [first, second]));
+  const dialog = carbon.ui.in("dialog");
+  await dialog.press("Preview", { saves: true });
+  const line = page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Serials for/ });
+  await expect(line).toHaveAttribute("aria-expanded", "false");
+  await expect(line).not.toContainText("1 already entered + 2 new = 5");
+  await dialog.sees(
+    /5 to receive/,
+    /3 serial numbers entered/,
+    /1 previously entered/,
+    /2 new/,
+    /2 boxes still to fill/,
+    "5 will stay open"
+  );
+  await line.click();
+  const savedRow = page
+    .getByRole("dialog")
+    .getByRole("row")
+    .filter({ hasText: saved });
+  await expect(savedRow.getByRole("cell").first()).toHaveText("5");
+  await dialog.press("Apply to draft", { saves: true });
+  await carbon.ui.sees(/2 serial numbers added/);
+  const boxes = page.getByPlaceholder(/^Serial \d+$/);
+  await expect(boxes).toHaveCount(5);
+  for (const [index, value] of [first, second, "", "", saved].entries()) {
+    await expect(boxes.nth(index)).toHaveValue(value);
+  }
+});
+
+test("at zero received, the header-only template works after rejected file selections", async ({
+  carbon,
+  page
+}) => {
+  const { part, receipt } = await serialReceipt(carbon);
+  const quantity = page.getByLabel(`Received quantity for ${part.readableId}`);
+  await quantity.fill("0");
+  await quantity.press("Tab");
+  await carbon.ui.idle();
+  await page.reload();
+  await expect(quantity).toHaveValue("0");
+  const action = page.getByRole("button", {
+    name: "Import serial numbers",
+    exact: true
+  });
+  await expect(action).toHaveAccessibleDescription(/supplier CSV/);
+  await action.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(action).toBeFocused();
+  await expect(
+    page.getByText(/from a supplier CSV/).filter({ visible: true })
+  ).toBeVisible();
+  await action.press("Enter");
+  const dialog = carbon.ui.in("dialog");
+  await dialog.sees(/one row per serialized unit/i, /leading zeros/i);
+  const downloading = page.waitForEvent("download");
+  await dialog.press("Download template");
+  const template = await downloading;
+  const header = (await text(await template.createReadStream())).trim();
+  expect(header).toBe("Part Number,Serial Number,Expiration Date");
+
+  const error = page.getByRole("dialog").getByRole("alert");
+  await dialog.attach("Choose a CSV file", {
+    name: "packing.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("not a CSV")
+  });
+  await expect(error).toContainText(/CSV/);
+  await dialog.attach("Choose a CSV file", {
+    name: "large.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1)
+  });
+  await expect(error).toContainText(/5 MB or less/);
+  const serial = unique("SN");
+  await receipt.attachSerialFile(`${header}\n${part.readableId},${serial},`);
+  await receipt.applySerialFile();
+  await expect(quantity).toHaveValue("1");
+  await expect(page.getByPlaceholder("Serial 1", { exact: true })).toHaveValue(
+    serial
+  );
+});
+
+test("a supporting CSV stays an attachment until imported, and applying it twice counts only new units", async ({
+  carbon,
+  page
+}) => {
+  const { part, receipt } = await serialReceipt(carbon, 10);
+  const scanned = [unique("SN"), unique("SN")];
+  const added = Array.from({ length: 6 }, () => unique("SN"));
+  const csv = supplierFile(part, [...scanned, ...added]);
+  await carbon.ui.attach("Attach supporting documents", {
+    name: "packing.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv)
+  });
+  await carbon.ui.sees("packing.csv");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const boxes = page.getByPlaceholder(/^Serial \d+$/);
+  await expect(boxes).toHaveCount(10);
+  await expect(boxes.first()).toHaveValue("");
+  for (const [index, serial] of scanned.entries()) {
+    await boxes.nth(index).fill(serial);
+    await boxes.nth(index).press("Enter");
+    await expect(boxes.nth(index + 1)).toBeFocused();
+  }
+
+  await receipt.chooseSerialFile(csv);
+  const dialog = carbon.ui.in("dialog");
+  await dialog.press("Preview", { saves: true });
+  await dialog.sees(
+    "2 already entered + 6 new = 8 to receive",
+    "2 will stay open"
+  );
+  await dialog.press("Apply to draft", { saves: true });
+  await carbon.ui.sees(/6 serial numbers added/);
+  await expect(boxes).toHaveCount(8);
+  await receipt.chooseSerialFile(csv);
+  await dialog.press("Preview", { saves: true });
+  await dialog.press("Apply to draft", { saves: true });
+  await carbon.ui.sees(/already on your draft/);
+  await carbon.ui.lacks(/serial numbers? added/);
+  await expect(boxes).toHaveCount(8);
+});
+
+test("a repeated part shows its separate receipt lines, splits and the other part posting with them", async ({
+  carbon,
+  page
+}) => {
+  const supplier = await carbon.approvedSupplier();
+  const part = await carbon.part.create({ itemTrackingType: "Serial" });
+  const other = await carbon.part.create();
+  const order = await carbon.purchaseOrder.create({ supplier });
+  await order.addLine({ part, purchaseQuantity: 2, supplierUnitPrice: 9 });
+  await order.addLine({ part, purchaseQuantity: 2, supplierUnitPrice: 9 });
+  await order.addLine({
+    part: other,
+    purchaseQuantity: 7,
+    supplierUnitPrice: 3
+  });
+  await order.finalize();
+  const receipt = await order.receive();
+  const dialog = carbon.ui.in("dialog");
+  await carbon.ui.press(`Line options for ${part.readableId}`);
+  await carbon.ui.press("Split receipt line");
+  await dialog.type("Quantity", 1);
+  await dialog.press("Split Line", { saves: true });
+  await carbon.ui.sees("Receipt line 4");
+
+  await receipt.chooseSerialFile(
+    supplierFile(
+      part,
+      Array.from({ length: 4 }, () => unique("SN"))
+    )
+  );
+  await dialog.press("Preview", { saves: true });
+  const review = page.getByRole("dialog");
+  const proposals = review.getByRole("button", {
+    name: `Serials for ${part.readableId}`
+  });
+  await expect(proposals).toHaveCount(2);
+  for (const proposal of await proposals.all()) {
+    await expect(proposal).toHaveAccessibleDescription(/Receipt line \d/);
+    await proposal.click();
+  }
+  const splits = review.getByRole("table", {
+    name: /Receipt line \d.*1 to receive/
+  });
+  await expect(splits).toHaveCount(2);
+  const additional = review
+    .getByRole("listitem")
+    .filter({ hasText: other.readableId });
+  await expect(additional).toContainText(/Receipt line \d.*7/);
+  await dialog.press("Cancel");
 });

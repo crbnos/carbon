@@ -55,7 +55,7 @@ export class Receipt extends TestRecord<{ id: string }> {
     const dialog = this.ui.in("dialog");
     await dialog.press("Preview", { saves: true });
     await dialog.press("Apply to draft", { saves: true });
-    await this.ui.sees("Serial numbers applied to the receipt.");
+    await this.ui.sees(/\d+ serial numbers? added/);
   }
 
   /** Imports the serial numbers of a CSV of `csv` onto the draft. */
