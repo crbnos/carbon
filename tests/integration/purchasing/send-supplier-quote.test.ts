@@ -7,7 +7,12 @@
 // quote stays sent.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  USER,
+  seedBatch,
+  withEmail
+} from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import {
   receivedEvents,
@@ -17,7 +22,7 @@ import { expect, test } from "@tests/helpers/test";
 import { sendSupplierQuoteToSupplier } from "~/modules/purchasing/purchasing.server";
 
 /** A supplier quote for the part, a supplier contact with an email address,
- *  and the buyer who sends it. */
+ *  the buyer who sends it, and Email set up to send it with. */
 async function quoteToSend(company: Company) {
   const { prefix, companyId } = company;
   const ids = {
@@ -88,6 +93,7 @@ async function quoteToSend(company: Company) {
       })
       .execute();
   });
+  await withEmail(company);
   return { ids, emails };
 }
 

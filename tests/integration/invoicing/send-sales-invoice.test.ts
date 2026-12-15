@@ -6,7 +6,7 @@
 // it. When the queue refuses, or the invoice could not go out, the person is
 // told.
 
-import { type Company, seedBatch } from "@tests/helpers/company";
+import { type Company, withEmail } from "@tests/helpers/company";
 import { postServiceInvoice } from "@tests/helpers/documents";
 import {
   receivedEvents,
@@ -16,23 +16,6 @@ import { expect, test } from "@tests/helpers/test";
 import { sendSalesInvoice } from "~/modules/invoicing/invoicing.server";
 
 const INVOICING = { invoicing: "all" } as const;
-
-/** An active Email integration, so the company can email documents. */
-const withEmail = (company: Company) =>
-  seedBatch(company, (trx) =>
-    trx
-      .insertInto("companyIntegration")
-      .values({
-        id: "email",
-        companyId: company.companyId,
-        active: true,
-        metadata: JSON.stringify({
-          provider: "resend",
-          fromEmail: "billing@example.com"
-        })
-      })
-      .execute()
-  );
 
 /** The resends queued for the invoice. */
 const resendsOf = (company: Company, invoiceId: string) =>

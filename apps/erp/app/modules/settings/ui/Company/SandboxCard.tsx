@@ -194,6 +194,8 @@ function RecipientChips({ name, label }: { name: string; label: string }) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // Enter also confirms an IME candidate (CJK input), not the entry.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
       add();
