@@ -27030,7 +27030,9 @@ const wipLineEventType = sql<string | null>`CASE
   THEN substring(coalesce("original"."description", "journal"."description")
     from '^(Setup|Labor|Machine) Time') END`;
 
-const wipLineIsOverhead = sql<boolean>`coalesce("line"."description" = 'WIP Account (Overhead)', false)`;
+// A project's job names its overhead apart, and can post it to this account:
+// a new company has one account for job and project WIP.
+const wipLineIsOverhead = sql<boolean>`coalesce("line"."description" IN ('WIP Account (Overhead)', 'Project Overhead'), false)`;
 
 const wipLineSourceType = sql<
   string | null
