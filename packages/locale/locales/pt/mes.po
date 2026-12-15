@@ -1400,6 +1400,9 @@ msgstr "Não foi possível carregar as requisições de material"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Falha ao carregar os compartimentos. Feche isto e tente novamente."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Falha ao carregar os registros de etapas. Feche isto e tente novamente."
+
 msgid "Failed to process image"
 msgstr "Falha ao processar imagem"
 
@@ -2360,6 +2363,9 @@ msgstr "Nenhuma estação neste local"
 msgid "No stations match"
 msgstr "Nenhuma estação corresponde"
 
+msgid "No steps recorded for this serial number"
+msgstr "Nenhuma etapa registrada para este número de série"
+
 msgid "No stock"
 msgstr "Sem stock"
 
@@ -2377,6 +2383,9 @@ msgstr "Sem unidade"
 
 msgid "No unit selected"
 msgstr "Nenhuma unidade selecionada"
+
+msgid "No value recorded"
+msgstr "Nenhum valor registrado"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Nenhum estoque de armazém está registrado para este item. Você ainda pode coletá-lo — o estoque disponível ficará negativo até que a contagem seja reconciliada."
@@ -3746,6 +3755,9 @@ msgstr "Ficar nesta página"
 msgid "step {stepNumber}: {name}"
 msgstr "etapa {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Registros de Etapas"
+
 msgid "Steps"
 msgstr "Etapas"
 
@@ -4373,6 +4385,9 @@ msgstr "Verificar"
 
 msgid "View"
 msgstr "Visualizar"
+
+msgid "View file"
+msgstr "Visualizar arquivo"
 
 msgid "View maintenance dispatch"
 msgstr "Visualizar ordem de manutenção"

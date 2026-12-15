@@ -2851,6 +2851,65 @@ export async function getStepRecordFiles(
   );
 }
 
+/**
+ * The serial number of each step record's unit, by record id. A record names
+ * its unit only by its position among every unit of the make method, in the
+ * order of `getTrackedEntitiesByMakeMethodId`, so all of them are read. A part
+ * without serial tracking has no entry: its index counts record sets.
+ */
+export async function getStepRecordSerialNumbers(
+  client: SupabaseClient<Database>,
+  records: { id: string; operationId: string; index: number }[],
+  companyId: string
+) {
+  const operations = await fetchAllByIds(
+    [...new Set(records.map((record) => record.operationId))],
+    (batch) =>
+      client
+        .from("jobOperation")
+        .select("id, jobMakeMethodId, jobMakeMethod!inner(id)")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .eq("jobMakeMethod.requiresSerialTracking", true)
+        .order("id")
+  );
+  if (operations.error) return { data: null, error: operations.error };
+  const makeMethodByOperation = new Map(
+    operations.data.map(({ id, jobMakeMethodId }) => [id, jobMakeMethodId])
+  );
+
+  const units = await fetchAllByIds(
+    [...new Set(makeMethodByOperation.values())].filter((id) => id !== null),
+    (batch) =>
+      client
+        .from("trackedEntity")
+        .select("id, readableId, attributes")
+        .in("attributes->>Job Make Method", batch)
+        .eq("companyId", companyId)
+        .order("createdAt", { ascending: true })
+        .order("readableId", { ascending: true })
+        .order("id", { ascending: true })
+  );
+  if (units.error) return { data: null, error: units.error };
+  const unitsByMakeMethod = Map.groupBy(
+    units.data,
+    (unit) =>
+      (unit.attributes as Record<string, unknown> | null)?.["Job Make Method"]
+  );
+
+  return {
+    data: new Map(
+      records.flatMap(({ id, operationId, index }) => {
+        const unit = unitsByMakeMethod.get(
+          makeMethodByOperation.get(operationId)
+        )?.[index];
+        return unit ? [[id, unit.readableId ?? unit.id] as const] : [];
+      })
+    ),
+    error: null
+  };
+}
+
 type StepTimingStep = {
   id: string;
   name: string;

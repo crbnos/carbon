@@ -1400,6 +1400,9 @@ msgstr "सामग्री अनुरोध लोड नहीं हो �
 msgid "Failed to load the bins. Close this and try again."
 msgstr "बिन लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "चरण रिकॉर्ड लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
+
 msgid "Failed to process image"
 msgstr "छवि को संसाधित करने में विफल"
 
@@ -2360,6 +2363,9 @@ msgstr "इस स्थान पर कोई स्टेशन नहीं"
 msgid "No stations match"
 msgstr "कोई स्टेशन मेल नहीं खाता"
 
+msgid "No steps recorded for this serial number"
+msgstr "इस सीरियल नंबर के लिए कोई चरण दर्ज नहीं किया गया"
+
 msgid "No stock"
 msgstr "कोई स्टॉक नहीं"
 
@@ -2377,6 +2383,9 @@ msgstr "कोई इकाई नहीं"
 
 msgid "No unit selected"
 msgstr "कोई इकाई नहीं चुनी गई"
+
+msgid "No value recorded"
+msgstr "कोई मान दर्ज नहीं किया गया"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "इस आइटम के लिए कोई गोदाम स्टॉक रिकॉर्ड पर नहीं है। आप इसे अभी भी चुन सकते हैं — ऑन-हैंड नकारात्मक हो जाएगा जब तक गिनती समेकित नहीं हो जाती।"
@@ -3746,6 +3755,9 @@ msgstr "इस पृष्ठ पर रहें"
 msgid "step {stepNumber}: {name}"
 msgstr "चरण {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "चरण रिकॉर्ड"
+
 msgid "Steps"
 msgstr "चरण"
 
@@ -4373,6 +4385,9 @@ msgstr "सत्यापित करें"
 
 msgid "View"
 msgstr "देखें"
+
+msgid "View file"
+msgstr "फ़ाइल देखें"
 
 msgid "View maintenance dispatch"
 msgstr "रखरखाव कार्य देखें"

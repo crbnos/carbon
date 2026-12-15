@@ -1400,6 +1400,9 @@ msgstr "Malzeme talepleri yüklenemedi"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Adım kayıtları yüklenemedi. Bunu kapatıp yeniden deneyin."
+
 msgid "Failed to process image"
 msgstr "Görüntüyü işlemede başarısız oldu"
 
@@ -2360,6 +2363,9 @@ msgstr "Bu lokasyonda istasyon yok"
 msgid "No stations match"
 msgstr "Eşleşen istasyon yok"
 
+msgid "No steps recorded for this serial number"
+msgstr "Bu seri numarası için kayıtlı adım yok"
+
 msgid "No stock"
 msgstr "Stok yok"
 
@@ -2377,6 +2383,9 @@ msgstr "Adet yok"
 
 msgid "No unit selected"
 msgstr "Adet seçilmedi"
+
+msgid "No value recorded"
+msgstr "Kayıtlı değer yok"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Bu ürün için depoda kayıtlı stok bulunmamaktadır. Sayım yeniden yapılana kadar eldeki stok negatif olabilir, ancak yine de alabilirsiniz."
@@ -3746,6 +3755,9 @@ msgstr "Bu sayfada kal"
 msgid "step {stepNumber}: {name}"
 msgstr "adım {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Adım Kayıtları"
+
 msgid "Steps"
 msgstr "Adımlar"
 
@@ -4373,6 +4385,9 @@ msgstr "Doğrula"
 
 msgid "View"
 msgstr "Görüntüle"
+
+msgid "View file"
+msgstr "Dosyayı görüntüle"
 
 msgid "View maintenance dispatch"
 msgstr "Bakım emrini Görüntüle"

@@ -75,7 +75,9 @@ export const path = {
         generatePath(
           `${api}/suggested-allocation?itemId=${itemId}&locationId=${locationId}&quantity=${quantity}${operationId ? `&operationId=${operationId}` : ""}`
         ),
-      systemStatus: `${api}/system-status`
+      systemStatus: `${api}/system-status`,
+      unitStepRecords: (operationId: string, trackedEntityId: string) =>
+        `${api}/unit-step-records?${new URLSearchParams({ operationId, trackedEntityId })}`
     },
     assembly: (id: string) => generatePath(`${x}/assembly/${id}`),
     assigned: `${x}/assigned`,

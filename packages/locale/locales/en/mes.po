@@ -1400,6 +1400,9 @@ msgstr "Failed to load material requests"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Failed to load the bins. Close this and try again."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Failed to load the step records. Close this and try again."
+
 msgid "Failed to process image"
 msgstr "Failed to process image"
 
@@ -2360,6 +2363,9 @@ msgstr "No stations at this location"
 msgid "No stations match"
 msgstr "No stations match"
 
+msgid "No steps recorded for this serial number"
+msgstr "No steps recorded for this serial number"
+
 msgid "No stock"
 msgstr "No stock"
 
@@ -2377,6 +2383,9 @@ msgstr "No unit"
 
 msgid "No unit selected"
 msgstr "No unit selected"
+
+msgid "No value recorded"
+msgstr "No value recorded"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
@@ -3746,6 +3755,9 @@ msgstr "Stay on this page"
 msgid "step {stepNumber}: {name}"
 msgstr "step {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Step Records"
+
 msgid "Steps"
 msgstr "Steps"
 
@@ -4373,6 +4385,9 @@ msgstr "Verify"
 
 msgid "View"
 msgstr "View"
+
+msgid "View file"
+msgstr "View file"
 
 msgid "View maintenance dispatch"
 msgstr "View maintenance dispatch"

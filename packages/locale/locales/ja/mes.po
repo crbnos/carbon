@@ -1400,6 +1400,9 @@ msgstr "材料要求の読み込みに失敗しました"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "ビンの読み込みに失敗しました。閉じてから再試行してください。"
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "ステップレコードの読み込みに失敗しました。閉じてから再試行してください。"
+
 msgid "Failed to process image"
 msgstr "画像の処理に失敗"
 
@@ -2360,6 +2363,9 @@ msgstr "この拠点にはステーションがありません"
 msgid "No stations match"
 msgstr "一致するステーションはありません"
 
+msgid "No steps recorded for this serial number"
+msgstr "このシリアル番号にはステップが記録されていません"
+
 msgid "No stock"
 msgstr "在庫なし"
 
@@ -2377,6 +2383,9 @@ msgstr "ユニットなし"
 
 msgid "No unit selected"
 msgstr "個が選択されていません"
+
+msgid "No value recorded"
+msgstr "値が記録されていません"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "このアイテムの倉庫在庫は記録されていません。それでも選択できます。在庫数が負になるまで、実在庫は負のままになります。"
@@ -3746,6 +3755,9 @@ msgstr "このページに留まる"
 msgid "step {stepNumber}: {name}"
 msgstr "ステップ {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "ステップレコード"
+
 msgid "Steps"
 msgstr "ステップ"
 
@@ -4373,6 +4385,9 @@ msgstr "確認"
 
 msgid "View"
 msgstr "表示"
+
+msgid "View file"
+msgstr "ファイルを表示"
 
 msgid "View maintenance dispatch"
 msgstr "保全指示を表示"

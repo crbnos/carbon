@@ -1400,6 +1400,9 @@ msgstr "Не удалось загрузить заявки на материа�
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Не удалось загрузить ячейки. Закройте это окно и попробуйте снова."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Не удалось загрузить записи шагов. Закройте это окно и попробуйте снова."
+
 msgid "Failed to process image"
 msgstr "Не удалось обработать изображение"
 
@@ -2360,6 +2363,9 @@ msgstr "На этой площадке нет станций"
 msgid "No stations match"
 msgstr "Нет подходящих постов"
 
+msgid "No steps recorded for this serial number"
+msgstr "Для этого серийного номера нет записанных шагов"
+
 msgid "No stock"
 msgstr "Нет запасов"
 
@@ -2377,6 +2383,9 @@ msgstr "Нет единицы"
 
 msgid "No unit selected"
 msgstr "Единица не выбрана"
+
+msgid "No value recorded"
+msgstr "Значение не записано"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "На складе нет записей о наличии этого товара. Вы все равно можете его подобрать — количество в наличии станет отрицательным до тех пор, пока инвентаризация не будет согласована."
@@ -3746,6 +3755,9 @@ msgstr "Остаться на этой странице"
 msgid "step {stepNumber}: {name}"
 msgstr "шаг {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Записи шагов"
+
 msgid "Steps"
 msgstr "Шаги"
 
@@ -4373,6 +4385,9 @@ msgstr "Подтвердить"
 
 msgid "View"
 msgstr "Просмотр"
+
+msgid "View file"
+msgstr "Просмотреть файл"
 
 msgid "View maintenance dispatch"
 msgstr "Просмотреть заявку на техобслуживание"

@@ -26,6 +26,7 @@ import {
 } from "@carbon/lib/production/occupancy";
 import { netTrackedInputs } from "@carbon/lib/production/required-scans";
 import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
+import { getOperationUnitAxis } from "@carbon/lib/production/work-unit-resolve";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -990,6 +991,60 @@ export async function getJobOperationForCompany(
     .eq("id", operationId)
     .eq("companyId", companyId)
     .maybeSingle();
+}
+
+/**
+ * The steps recorded for one serial unit, over every operation of its make
+ * method in routing order. A record names its unit only by position in the
+ * unit axis, so the position is looked up first.
+ *
+ * `data` is null when the ids name no serial unit of the company's operation.
+ * A part without serial tracking is one of those: its records' index counts
+ * record sets, not units.
+ */
+export async function getUnitStepRecords(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; operationId: string; trackedEntityId: string }
+) {
+  const { companyId, operationId, trackedEntityId } = args;
+  const operation = await getJobOperationForCompany(
+    client,
+    operationId,
+    companyId
+  );
+  if (operation.error) return { data: null, error: operation.error };
+  const { jobId, jobMakeMethodId, jobMakeMethod } = operation.data ?? {};
+  if (!jobId || !jobMakeMethodId || !jobMakeMethod?.requiresSerialTracking) {
+    return { data: null, error: null };
+  }
+
+  const units = await getOperationUnitAxis(client, {
+    jobId,
+    operationId,
+    jobMakeMethodId,
+    companyId,
+    includeSerialOutputs: false
+  });
+  if (units.error) return { data: null, error: units.error };
+  const index = units.data.findIndex((unit) => unit.id === trackedEntityId);
+  if (index === -1) return { data: null, error: null };
+
+  return client
+    .from("jobOperation")
+    .select(
+      "id, description, process(name), jobOperationStep!inner(id, name, type, sortOrder, unitOfMeasureCode, minValue, maxValue, jobOperationStepRecord!inner(id, value, numericValue, booleanValue, userValue, createdBy, createdAt, updatedAt, jobOperationStepRecordFile(id, label, path, sortOrder)))"
+    )
+    .eq("jobMakeMethodId", jobMakeMethodId)
+    .eq("companyId", companyId)
+    .eq("jobOperationStep.jobOperationStepRecord.index", index)
+    .order("order")
+    .order("id")
+    .order("sortOrder", { referencedTable: "jobOperationStep" })
+    .order("id", { referencedTable: "jobOperationStep" })
+    .order("sortOrder", {
+      referencedTable:
+        "jobOperationStep.jobOperationStepRecord.jobOperationStepRecordFile"
+    });
 }
 
 export async function getJob(client: SupabaseClient<Database>, jobId: string) {
@@ -2186,8 +2241,9 @@ export async function getPauseReasonsList(
  * numeric collator in JS if that ever turns up.
  *
  * Kept in step with the ERP copy (`inventory.service.ts`), the inline copies
- * (`getJobOperationBatch` here, `JobHeader.tsx`) and the `issue` edge
- * function's serial-complete branch — they all index into this same axis.
+ * (`getJobOperationBatch` here, `JobHeader.tsx`, `getStepRecordSerialNumbers`)
+ * and the `issue` edge function's serial-complete branch — they all index into
+ * this same axis.
  */
 export async function getTrackedEntitiesByMakeMethodId(
   client: SupabaseClient<Database>,

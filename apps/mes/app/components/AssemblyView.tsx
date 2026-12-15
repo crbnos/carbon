@@ -84,6 +84,7 @@ import {
   LuGitPullRequest,
   LuHammer,
   LuHardHat,
+  LuHistory,
   LuListChecks,
   LuListFilter,
   LuPackageSearch,
@@ -118,6 +119,7 @@ import { SerialSelectorModal } from "#/components/JobOperation/components/Serial
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { RecordModal } from "#/components/JobOperation/components/Step";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
+import { UnitStepRecordsModal } from "#/components/JobOperation/components/UnitStepRecordsModal";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MesAppBar } from "#/components/MesAppBar";
@@ -597,6 +599,7 @@ export function AssemblyView({
   const issueModal = useDisclosure();
   const qualityModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  const stepRecordsModal = useDisclosure();
   const scrapParts = useScrapParts(operationId);
   const completeModal = useDisclosure();
   const scrapModal = useDisclosure();
@@ -2947,6 +2950,15 @@ export function AssemblyView({
         onClose={needMaterialModal.onClose}
       />
 
+      {requiresSerialTracking && reviewEntity && (
+        <UnitStepRecordsModal
+          operationId={operationId}
+          unit={reviewEntity}
+          open={stepRecordsModal.isOpen}
+          onClose={stepRecordsModal.onClose}
+        />
+      )}
+
       {operation && !writesBlocked && completeModal.openCount > 0 && (
         <QuantityModal
           key={`complete-${completeModal.openCount}`}
@@ -3088,6 +3100,16 @@ export function AssemblyView({
                   qualityModal.onOpen();
                 }}
               />
+              {requiresSerialTracking && reviewEntity ? (
+                <ActionSheetButton
+                  icon={<LuHistory className="size-4 shrink-0" />}
+                  label={t`Step Records`}
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    stepRecordsModal.onOpen();
+                  }}
+                />
+              ) : null}
               <ActionSheetButton
                 icon={<LuPackageX className="size-4 shrink-0" />}
                 label={t`Scrap parts`}

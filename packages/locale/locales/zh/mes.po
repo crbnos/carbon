@@ -1400,6 +1400,9 @@ msgstr "无法加载物料申请"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "加载料箱失败。请关闭后重试。"
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "加载步骤记录失败。请关闭后重试。"
+
 msgid "Failed to process image"
 msgstr "处理图像失败"
 
@@ -2360,6 +2363,9 @@ msgstr "此地点没有工位"
 msgid "No stations match"
 msgstr "没有匹配的工位"
 
+msgid "No steps recorded for this serial number"
+msgstr "此序列号没有已记录的步骤"
+
 msgid "No stock"
 msgstr "无库存"
 
@@ -2377,6 +2383,9 @@ msgstr "无件"
 
 msgid "No unit selected"
 msgstr "未选择件"
+
+msgid "No value recorded"
+msgstr "未记录值"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "此物料的仓库库存无记录。您仍可拣货 — 库存将为负数，直到数量被核对。"
@@ -3746,6 +3755,9 @@ msgstr "留在此页面"
 msgid "step {stepNumber}: {name}"
 msgstr "步骤{stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "步骤记录"
+
 msgid "Steps"
 msgstr "步骤"
 
@@ -4373,6 +4385,9 @@ msgstr "验证"
 
 msgid "View"
 msgstr "查看"
+
+msgid "View file"
+msgstr "查看文件"
 
 msgid "View maintenance dispatch"
 msgstr "查看维护工单"

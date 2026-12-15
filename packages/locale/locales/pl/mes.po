@@ -1400,6 +1400,9 @@ msgstr "Nie udało się wczytać zapotrzebowań materiałowych"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Nie udało się wczytać pojemników. Zamknij to okno i spróbuj ponownie."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Nie udało się wczytać rekordów kroków. Zamknij to okno i spróbuj ponownie."
+
 msgid "Failed to process image"
 msgstr "Nie udało się przetworzyć obrazu"
 
@@ -2360,6 +2363,9 @@ msgstr "Brak stanowisk w tej lokalizacji"
 msgid "No stations match"
 msgstr "Brak pasujących stanowisk"
 
+msgid "No steps recorded for this serial number"
+msgstr "Brak zarejestrowanych kroków dla tego numeru seryjnego"
+
 msgid "No stock"
 msgstr "Brak zapasu"
 
@@ -2377,6 +2383,9 @@ msgstr "Brak sztuki"
 
 msgid "No unit selected"
 msgstr "Nie wybrano sztuki"
+
+msgid "No value recorded"
+msgstr "Brak zarejestrowanej wartości"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Brak zapasu w magazynie dla tego artykułu. Możesz go mimo tego pobrać — dostępna ilość będzie ujemna do czasu uzgodnienia stanu."
@@ -3746,6 +3755,9 @@ msgstr "Zostań na tej stronie"
 msgid "step {stepNumber}: {name}"
 msgstr "krok {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Rekordy Kroków"
+
 msgid "Steps"
 msgstr "Kroki"
 
@@ -4373,6 +4385,9 @@ msgstr "Zweryfikuj"
 
 msgid "View"
 msgstr "Wyświetl"
+
+msgid "View file"
+msgstr "Wyświetl plik"
 
 msgid "View maintenance dispatch"
 msgstr "Wyświetl zlecenie utrzymania ruchu"
