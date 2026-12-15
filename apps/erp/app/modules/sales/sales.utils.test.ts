@@ -519,23 +519,45 @@ describe("repricedUnitPrice", () => {
 });
 
 describe("canDeleteRentalAgreement", () => {
-  it("allows a Draft and one cancelled before activation, nothing else", () => {
+  const activatedAt = "2026-08-07T00:00:00Z";
+
+  it("allows a Draft, and a Cancelled one never activated or with no unit left", () => {
     expect(
-      canDeleteRentalAgreement({ status: "Draft", activatedAt: null })
+      canDeleteRentalAgreement({
+        status: "Draft",
+        activatedAt: null,
+        lineCount: 2
+      })
     ).toBe(true);
     expect(
-      canDeleteRentalAgreement({ status: "Cancelled", activatedAt: null })
+      canDeleteRentalAgreement({
+        status: "Cancelled",
+        activatedAt: null,
+        lineCount: 2
+      })
     ).toBe(true);
-    const activatedAt = "2026-08-07T00:00:00Z";
-    expect(canDeleteRentalAgreement({ status: "Cancelled", activatedAt })).toBe(
-      false
-    );
-    expect(canDeleteRentalAgreement({ status: "Active", activatedAt })).toBe(
-      false
-    );
-    expect(canDeleteRentalAgreement({ status: "Closed", activatedAt })).toBe(
-      false
-    );
+    expect(
+      canDeleteRentalAgreement({
+        status: "Cancelled",
+        activatedAt,
+        lineCount: 0
+      })
+    ).toBe(true);
+  });
+
+  it("keeps a cancelled agreement that still has a unit, and every live or closed one", () => {
+    expect(
+      canDeleteRentalAgreement({
+        status: "Cancelled",
+        activatedAt,
+        lineCount: 1
+      })
+    ).toBe(false);
+    for (const status of ["Active", "Closed"] as const) {
+      expect(
+        canDeleteRentalAgreement({ status, activatedAt, lineCount: 0 })
+      ).toBe(false);
+    }
   });
 });
 

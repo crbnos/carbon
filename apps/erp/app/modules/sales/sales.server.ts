@@ -11624,7 +11624,7 @@ export const getRentalAgreement = defineServiceFn({
 });
 
 /**
- * Delete a Draft rental agreement, or one cancelled before it was activated.
+ * Delete a Draft rental agreement, or a cancelled one that never booked anything.
  *
  * @remarks
  * Refused for an activated agreement (it has billing periods and possibly

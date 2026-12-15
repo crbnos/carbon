@@ -10283,8 +10283,9 @@ export async function saveRentalAgreementContacts(
 }
 
 /**
- * Delete a Draft agreement, or one cancelled before it was activated, that
- * holds no deposit; otherwise the refusal, and nothing is deleted.
+ * Delete a Draft agreement, or a cancelled one that never booked anything
+ * (see `canDeleteRentalAgreement`), that holds no deposit; otherwise the
+ * refusal, and nothing is deleted.
  *
  * @remarks
  * Run it in a transaction: the agreement row is locked first, so a deposit
@@ -10308,11 +10309,20 @@ export async function deleteRentalAgreement(
   if (!agreement) {
     return { category: "notFound", message: "Rental agreement not found" };
   }
-  if (!canDeleteRentalAgreement(agreement)) {
+  // Units are only added in Draft, and the lock above holds the status.
+  const lines = await db
+    .selectFrom("rentalAgreementLine")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (
+    !canDeleteRentalAgreement({ ...agreement, lineCount: Number(lines.count) })
+  ) {
     return {
       category: "rule",
       message:
-        "Only a Draft rental agreement, or one cancelled before it was activated, can be deleted"
+        "Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted"
     };
   }
 
