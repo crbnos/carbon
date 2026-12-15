@@ -431,7 +431,8 @@ export const restoreDocument = defineServiceFn({
  *
  * @remarks
  * Records the document row for a file. To change an existing document, use
- * `documents_updateDocument`.
+ * `documents_updateDocument`. A file on a purchase invoice also needs
+ * permission to edit purchase invoices.
  *
  * @mcp
  */
@@ -476,6 +477,8 @@ export const createDocument = defineServiceFn({
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
+    const refused = await service.refuseAttach(ctx, input);
+    if (refused) return refused;
     const document = unwrap(
       ctx,
       await service.upsertDocument(
@@ -496,7 +499,8 @@ export const createDocument = defineServiceFn({
  * Update a document
  *
  * @remarks
- * Changes the document with this `id`.
+ * Changes the document with this `id`. Moving a file to a purchase invoice,
+ * or changing the file there, also needs permission to edit purchase invoices.
  *
  * @mcp
  */
@@ -544,6 +548,8 @@ export const updateDocument = defineServiceFn({
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
+    const refused = await service.refuseAttach(ctx, input);
+    if (refused) return refused;
     return unwrap(
       ctx,
       await service.upsertDocument(
@@ -594,7 +600,8 @@ export const createDocumentUploadUrl = defineServiceFn({
  * Second step after `documents_createDocumentUploadUrl`: pass the path it
  * returned. The path must be in the company's folder. Read and write access
  * default to the caller alone. A staged HEIC upload is converted to an image
- * and stored under its real path, and the record names that file.
+ * and stored under its real path, and the record names that file. A file on a
+ * purchase invoice also needs permission to edit purchase invoices.
  *
  * @param path - Path returned by `documents_createDocumentUploadUrl`.
  * @param size - File size in KB.
@@ -639,6 +646,8 @@ export const insertUploadedDocument = defineServiceFn({
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
+    const refused = await service.refuseAttach(ctx, input);
+    if (refused) return refused;
     const document = unwrap(
       ctx,
       await service.insertUploadedDocument(
