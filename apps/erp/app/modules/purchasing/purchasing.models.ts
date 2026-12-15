@@ -2403,10 +2403,6 @@ export function lockedReturnLineField(
   return changed ? changed[0] : null;
 }
 
-/**
- * Credit dialog: repeatable per-line quantity rows (same encoding as
- * selectedLines — a JSON-encoded field)
- */
 /** The prices the Reprice preview showed, as its dialog sends them. */
 export const outsideProcessingRepriceValidator = z.object({
   lines: z
@@ -2437,6 +2433,10 @@ export const purchaseOrderLinesMoveValidator = z.object({
   targetPurchaseOrderId: zfd.text(z.string().optional())
 });
 
+/**
+ * Credit dialog: repeatable per-line quantity rows (same encoding as
+ * selectedLines — a JSON-encoded field)
+ */
 export const purchaseReturnOrderCreditValidator = z.object({
   lines: z
     .string()

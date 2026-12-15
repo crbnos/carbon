@@ -7889,8 +7889,9 @@ export const getOutsideProcessingMoveTargets = defineServiceFn({
  * Moves outside processing lines from a Draft or Planned purchase order to
  * another one of the same supplier and currency, or to a new Draft order
  * when no target is sent. Each line keeps its job, price and tax: run
- * `repriceOutsideProcessingLines` on the target to share the minimum. A line
- * that a shipment, receipt, invoice, non-conformance or return names stays.
+ * `repriceOutsideProcessingLines` on the target to share the minimum. If a
+ * shipment, receipt, invoice, non-conformance or return names any of the
+ * lines, nothing moves.
  * An order emptied by the move stays as a Draft.
  *
  * @mcp

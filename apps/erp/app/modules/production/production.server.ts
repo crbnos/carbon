@@ -269,7 +269,8 @@ export const planDraftJob = defineServiceFn({
  * caller's (one location run, or a notify, after all jobs are released).
  * Validation (`getJobReleaseReadiness`) is the caller's, BEFORE this runs.
  *
- * `purchaseOrdersBySupplierId` maps a supplier to "new" or a Draft PO id; a
+ * `purchaseOrdersBySupplierId` maps a supplier to "new" or the id of one of
+ * its Draft or Planned Outside Processing POs in its currency; a
  * supplier's first "new" PO is reused for the jobs after it, so a batch puts
  * each supplier's outside operations from every member job on one PO. The map
  * is returned with those POs filled in, for a caller releasing job by job.
@@ -522,7 +523,8 @@ type JobRef = { jobId: string; readableId: string };
  * - an assembly has no operations
  * - an outside operation has no supplier, or several and none chosen
  * - it is Make to Asset and cannot complete to its asset
- * - a supplier has Draft purchase orders and no choice was sent
+ * - a supplier has Draft or Planned Outside Processing purchase orders and no
+ *   choice was sent
  *
  * @param jobIds - The jobs to release.
  * @param supplierProcessByOperationId - The supplier process to use for each
@@ -530,7 +532,8 @@ type JobRef = { jobId: string; readableId: string };
  * checks run. Refused when the supplier process is for a different process than
  * the operation's, or the operation is not on these jobs.
  * @param purchaseOrdersBySupplierId - For each supplier id, `new` or the id of
- * one of its Draft purchase orders to add the outside operations to.
+ * one of its Draft or Planned Outside Processing purchase orders in its
+ * currency, to add the outside operations to. Any other order is refused.
  * @param carriedPurchaseOrders - The purchase order each supplier went on in an
  * earlier call of the same release, as that call returned it in
  * `purchaseOrdersBySupplierId`. A release of many jobs can run as several
@@ -1264,7 +1267,8 @@ export const completeJob = defineServiceFn({
  * problem refuses the whole batch before anything changes.
  * `purchaseOrdersBySupplierId` is the planner's PO choice from the Release
  * dialog; unattended callers (bulk release) send none, and a batch that needs
- * a choice — a supplier with Draft POs to pick from — is refused so the
+ * a choice — a supplier with Draft or Planned Outside Processing POs to pick
+ * from — is refused so the
  * planner can release it from its dialog. An unattended release of several
  * batches passes `carriedPurchaseOrders`, the PO each supplier went on in an
  * earlier batch of the same release: that supplier stays on it instead of
@@ -1362,8 +1366,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
  * the job page's checks (any problem refuses the batch untouched), put the
  * batch on the floor, then tell the scheduler. A batch that is not Planned is
  * listed in `skipped`. `purchaseOrdersBySupplierId` is the release dialog's
- * choice; without one, a batch whose suppliers have Draft purchase orders is
- * refused, except for the PO this release itself made: a supplier's
+ * choice; without one, a batch whose suppliers have Draft or Planned Outside
+ * Processing purchase orders is refused, except for the PO this release itself made: a supplier's
  * outside operations from every batch go on the one PO the first batch
  * created. `carriedPurchaseOrders` names the POs an earlier call of the same
  * release made; the result returns the map for the next call.
@@ -9027,7 +9031,7 @@ export const updateJobBatchNumber = defineServiceFn({
 });
 
 /**
- * List what stands between jobs and release, and the Draft purchase orders each outside supplier could use.
+ * List what stands between jobs and release, and the Draft or Planned Outside Processing purchase orders, in its currency, each outside supplier could use.
  *
  * @remarks
  * Returns `jobs`, one entry per job with its blocking problems (nothing to

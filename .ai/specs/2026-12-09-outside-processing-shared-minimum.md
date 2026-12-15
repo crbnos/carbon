@@ -225,9 +225,9 @@ The 4 service functions:
 | `getOutsideProcessingMoveTargets` | `{ purchaseOrderId }` | The orders that pass the target rule for the order: `id`, `purchaseOrderId`, `status` | View on `purchasing.purchaseOrders` |
 | `movePurchaseOrderLines` | `{ purchaseOrderId, lineIds, targetPurchaseOrderId? }`. No target means New purchase order. | `{ purchaseOrderId, readableId, moved }` of the target | Edit on `purchasing.purchaseOrders` |
 
-Both writes run through `amendPurchaseOrder`, under `withPurchaseOrderEditLock`. Each write reads the order status, the lines and the job operations after it takes the lock. Each write is one set-based `UPDATE … FROM (VALUES …)` with `companyId` and the order id in its predicate. Each write ends with `RETURNING id`. If the count of returned ids differs from the count sent, the write rolls back.
+Reprice runs through `amendPurchaseOrder`, under `withPurchaseOrderEditLock`. Move takes `withPurchaseOrderEditLock` on both orders itself. Each write then locks its order rows (`FOR NO KEY UPDATE`), because finalize takes no edit lock. Each write reads the order status, the lines and the job operations after it takes the locks. Each write is one set-based `UPDATE … FROM (VALUES …)` with `companyId` and the order id in its predicate. Each write ends with `RETURNING id`. If the count of returned ids differs from the count sent, the write rolls back.
 
-The validator removes duplicate ids from `lineIds` and `lines`.
+`movePurchaseOrderLines` removes duplicate ids from `lineIds`. `repriceOutsideProcessingLines` refuses a duplicate id in `lines`. Reprice clears `createdFromPlanning`, as Move does (`clearPlanningOrigin`).
 
 Finalize needs no change. If finalize runs with `updatePrices` (the default), `updatePurchasedPrices` writes each line's `unitPrice` to its job operation's `operationUnitCost`. It also sets `operationMinimumCost` to 0. After a Reprice, each job operation gets its share of the minimum.
 
@@ -243,7 +243,7 @@ Page archetype: B, Document workspace (3-pane). The purchase order page keeps it
 
 | Where | Change | Shown when |
 |---|---|---|
-| `PurchaseOrderHeader.tsx`, actions menu | Add Reprice outside processing. It opens the Reprice dialog. | The order is in `staging`, has 1 or more outside processing lines, and the user has Edit. |
+| `PurchaseOrderHeader.tsx`, actions menu | Add Reprice outside processing. It opens the Reprice dialog. | Shown when the order has 1 or more outside processing lines. Enabled when the order is in `staging` and the user has Edit. |
 | `PurchaseOrderHeader.tsx`, actions menu | Add Move lines. It opens the Move lines dialog. | The same condition. |
 | `PurchaseOrderExplorer.tsx`, line menu | Add Move to purchase order. It opens the Move lines dialog with the line selected. | The line has a `jobOperationId`, the order is in `staging`, and the user has Edit. |
 | New `ui/PurchaseOrder/RepriceOutsideProcessingModal.tsx` | A table for each process group: job, quantity, current unit price, new unit price. A group row shows base total, group minimum and group total. Buttons: Cancel, Reprice. | |
@@ -277,7 +277,7 @@ Release (integration tests):
 
 - [ ] A supplier in EUR at rate 0.9 and an operation at 5.00 USD: release writes `supplierUnitPrice` 4.50. `unitPrice` reads 5.00.
 - [ ] Release into an existing Draft order at rate 0.9, with today's rate at 0.95: the line's `exchangeRate` is 0.9.
-- [ ] A supplier in the company currency: release writes the same prices as before this change.
+- [ ] A supplier in the company currency: release writes the same prices as before this change, rounded to 5 decimal places per unit. One exception: an operation with quantity 0 and minimum 0 released at 0.00 and now releases at its unit cost, with `purchaseQuantity` 1.
 - [ ] `releaseJobs` with the id of an order of type Purchase: the lines go on a new Outside Processing order.
 - [ ] `releaseCheckedJobs` with the id of an order of type Purchase, or of a Draft order in another currency: it refuses. The job stays in its status, and no line goes on that order.
 - [ ] A supplier whose only Draft order is of type Purchase: release asks for no choice.

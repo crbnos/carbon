@@ -4273,7 +4273,8 @@ export type JobReleaseReadiness = {
     materialsWithoutStorageUnit: { id: string; description: string }[];
   }[];
   // Suppliers whose outside operations release will put on a purchase order,
-  // with the Draft POs the planner may add them to instead of a new one.
+  // with the Draft or Planned Outside Processing POs in the supplier's
+  // currency the planner may add them to instead of a new one.
   suppliers: {
     supplierId: string;
     draftPurchaseOrders: { id: string; purchaseOrderId: string }[];
