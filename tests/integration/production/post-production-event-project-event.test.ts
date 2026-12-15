@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { callersOf } from "@tests/helpers/callers";
+import { unwrap } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -9,6 +11,10 @@ import {
   PROJECT_TEST_USER
 } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
+import {
+  getProductionReport,
+  getProductionReportExceptions
+} from "~/modules/accounting/accounting.server";
 import { postProductionEvent as postProductionEventBody } from "~/modules/production/production.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
@@ -230,6 +236,59 @@ test("shop labor carries the employee's labor category on its Labor ledger row",
     .where("companyId", "=", f.companyId)
     .execute();
   expect(entries).toEqual([]);
+});
+
+test("project labor and overhead on the account job WIP uses tie out in the Production report", async ({
+  db,
+  client
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  // As a new company's defaults are: one account for both.
+  await f.db
+    .updateTable("accountDefault")
+    .set({ projectWorkInProgressAccount: f.account("wip") })
+    .where("companyId", "=", f.companyId)
+    .execute();
+  const { job, eventId } = await shopHour(f, {
+    laborCategoryId: f.laborCategoryId
+  });
+  await f.db
+    .updateTable("workCenter")
+    .set({ overheadRate: 10 })
+    .where("id", "=", job.workCenterId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+  const period = { startDate: "2000-01-01", endDate: "2099-12-31" };
+  const absorbed = async () => {
+    const { tieOut } = unwrap(
+      await getProductionReport(callersOf(f, client).system(), period)
+    );
+    if (!tieOut || tieOut === "unavailable") return tieOut;
+    return tieOut.absorption.map((account) => [
+      account.accountId,
+      account.report,
+      account.difference
+    ]);
+  };
+
+  const post = () => postProductionEvent(f.ctx, { productionEventId: eventId });
+  expect((await post()).data?.success).toBe(true);
+  expect(await absorbed()).toEqual(
+    expect.arrayContaining([
+      [f.account("labor-absorption"), 50, 0],
+      [f.account("overhead-absorption"), 10, 0]
+    ])
+  );
+
+  // Two hours instead of one: one line takes both amounts back.
+  await setEventEnd(f, eventId, "2026-10-06T01:30:00Z");
+  expect((await post()).data?.success).toBe(true);
+  expect(await absorbed()).toEqual(
+    expect.arrayContaining([
+      [f.account("labor-absorption"), 100, 0],
+      [f.account("overhead-absorption"), 20, 0]
+    ])
+  );
 });
 
 test("shop labor under a Time & Materials line bills at the labor category's bill rate", async ({
@@ -464,7 +523,8 @@ async function setEventEnd(
 }
 
 test("DCAA: an edit of the event updates its Draft entry, and a reversal removes it", async ({
-  db
+  db,
+  client
 }) => {
   const f = await createProjectCompany(db, { costTreatment: "Expense" });
   await f.db
@@ -487,6 +547,14 @@ test("DCAA: an edit of the event updates its Draft entry, and a reversal removes
   expect((await post()).data?.success).toBe(true);
   expect(await eventEntries(f, eventId)).toEqual([[2, "Draft"]]);
   expect(await entryIds(f, eventId)).toEqual([first]);
+  // The timesheet posts the labor, so the hours are no exception.
+  const { rows } = unwrap(
+    await getProductionReportExceptions(callersOf(f, client).system(), {
+      startDate: "2026-10-01",
+      endDate: "2026-10-31"
+    })
+  );
+  expect(rows).toEqual([]);
 
   // Deleting the event reverses it first: the entry goes.
   expect((await post(true)).data?.success).toBe(true);

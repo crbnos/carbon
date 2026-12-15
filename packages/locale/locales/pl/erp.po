@@ -6790,6 +6790,9 @@ msgstr "Według artykułu"
 msgid "By Item"
 msgstr "Wg pozycji"
 
+msgid "By Job"
+msgstr "Według zlecenia produkcyjnego"
+
 msgid "By Location"
 msgstr "Wg lokalizacji"
 
@@ -7501,6 +7504,9 @@ msgstr "Podlegający rozliczeniu"
 msgid "Charged on each rent invoice line"
 msgstr "Naliczane na każdej pozycji faktury wynajmu"
 
+msgid "Charged to WIP"
+msgstr "Obciążono produkcję w toku"
+
 msgid "Charges"
 msgstr "Obciążenia"
 
@@ -7975,6 +7981,9 @@ msgstr "Zamknięcie"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Zamknięcie kończy umowę. Każda jednostka musi być zwrócona lub sprzedana, a każdy okres rozliczeniowy musi być zafakturowany."
+
+msgid "Closing WIP"
+msgstr "Stan końcowy produkcji w toku"
 
 msgid "Closure blocked"
 msgstr "Zamknięcie zablokowane"
@@ -9288,6 +9297,9 @@ msgstr "Koszt naliczony projektom z kontraktową produkcją w toku. Rozliczenie 
 msgid "Cost charged to Expense projects"
 msgstr "Koszt rozliczony na projekty wydatkowe"
 
+msgid "Cost Consumed"
+msgstr "Zużyty koszt"
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Koszt trafia do puli. Podstawa to wartość, do której stosowana jest stawka puli."
 
@@ -9338,6 +9350,9 @@ msgstr "Cost Plus i Procent Ukończenia wymagają aktualizacji."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Rozliczanie Cost Plus i przychód Procent Ukończenia wymagają aktualizacji. Rozliczanie Time & Materials i prawo do przychodu z fakturowania są dołączone."
+
+msgid "Cost Produced"
+msgstr "Wyprodukowany koszt"
 
 msgid "Cost Rate"
 msgstr "Stawka kosztów"
@@ -10616,6 +10631,9 @@ msgstr "Liczba dni po terminie"
 
 msgid "Days Remaining"
 msgstr "Dni pozostałe"
+
+msgid "Days Since Last Activity"
+msgstr "Dni od ostatniej aktywności"
 
 msgid "DCAA rules"
 msgstr "Reguły DCAA"
@@ -13773,11 +13791,17 @@ msgstr "Przekracza {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB łącznie — usuń kilka z
 msgid "Excepted"
 msgstr "Wyłączone"
 
+msgid "Exception"
+msgstr "Wyjątek"
+
 msgid "Exception project"
 msgstr "Projekt wyjątkowy"
 
 msgid "Exception Project"
 msgstr "Projekt Wyjątku"
+
+msgid "Exceptions"
+msgstr "Wyjątki"
 
 msgid "Excess Rule"
 msgstr "Reguła Nadwyżki"
@@ -17508,11 +17532,20 @@ msgstr "Zlecenie produkcyjne ukończone pomyślnie"
 msgid "Job completions"
 msgstr "Ukończenia zleceń produkcyjnych"
 
+msgid "Job cost starts on <0/>"
+msgstr "Koszt zlecenia produkcyjnego od <0/>"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "Koszt zlecenia produkcyjnego od uruchomienia księgowości"
+
 msgid "Job ID"
 msgstr "ID zadania"
 
 msgid "Job in progress"
 msgstr "Zadanie w toku"
+
+msgid "Job Item"
+msgstr "Artykuł zlecenia"
 
 msgid "Job Location"
 msgstr "Lokalizacja Zadania"
@@ -17567,6 +17600,9 @@ msgstr "Zwolniono zlecenie produkcyjne"
 
 msgid "Job reopened"
 msgstr "Wznowiono zlecenie produkcyjne"
+
+msgid "Job Status"
+msgstr "Status zlecenia"
 
 msgid "Job Traveler"
 msgstr "Przewodnik zlecenia"
@@ -17804,6 +17840,9 @@ msgstr "Robocizna i odchylenie maszyn"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Robocizna i odchylenie maszyn (domyślnie)"
+
+msgid "Labor and Overhead Absorption"
+msgstr "Rozliczenie robocizny i kosztów pośrednich"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Robocizna i części dla zleceń usługowych do rozliczenia i umownych. Powraca do Kosztu własnego sprzedaży."
@@ -19329,6 +19368,9 @@ msgstr "Ustawienie ID materiałów zaktualizowane"
 msgid "Material is pre-selected"
 msgstr "Materiały są wstępnie wybrane"
 
+msgid "Material Issued and Goods Received"
+msgstr "Wydany materiał i przyjęte towary"
+
 msgid "material item"
 msgstr "artykuł materiału"
 
@@ -19416,6 +19458,9 @@ msgstr "Odchylenie zużycia materiału (domyślne)"
 msgid "Material Variance"
 msgstr "Odchylenie materiału"
 
+msgid "Material Without Cost"
+msgstr "Materiał bez kosztu"
+
 msgid "materials"
 msgstr "Materiały"
 
@@ -19427,6 +19472,9 @@ msgstr "Materiały są uwzględnione"
 
 msgid "Materials are not included"
 msgstr "Materiały nie są uwzględnione"
+
+msgid "Materials Issued"
+msgstr "Wydane materiały"
 
 msgid "Materials missing a Pull From"
 msgstr "Materiały bez Pull From"
@@ -20004,6 +20052,9 @@ msgstr "przeniesiono do {0}"
 #. placeholder {0}: created.stockTransferId
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Przeniesiono. Zarejestrowano w <0>{0}</0>"
+
+msgid "Movement"
+msgstr "Zmiana"
 
 msgid "Movements"
 msgstr "Ruchy"
@@ -22143,6 +22194,9 @@ msgstr "Nie jest wymagane"
 msgid "Not now"
 msgstr "Nie teraz"
 
+msgid "Not on a Job"
+msgstr "Poza zleceniem produkcyjnym"
+
 msgid "Not on the page"
 msgstr "Poza stroną"
 
@@ -23073,14 +23127,23 @@ msgstr "Otwarty"
 msgid "Opening"
 msgstr "Otwarcie"
 
+msgid "Opening at Cutover"
+msgstr "Stan otwarcia na dzień uruchomienia"
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Saldo otwarcia amortyzacji już zaksięgowanej przed dodaniem tego zasobu do Carbon (użyj 0 dla nowych przejęć)."
 
 msgid "Opening balances as of"
 msgstr "Salda otwarcia na dzień"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "Stan produkcji w toku od otwarcia do zamknięcia według zlecenia, z uzgodnieniem z Księgą główną"
+
 msgid "Opening Value"
 msgstr "Wartość Otwarcia"
+
+msgid "Opening WIP"
+msgstr "Stan początkowy produkcji w toku"
 
 msgid "Operating"
 msgstr "Operacyjny"
@@ -25102,6 +25165,9 @@ msgstr "Procesy (tylko dostawcy)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Status zaopatrzenia — wymaga zamówienia, zaplanowane, zamówione lub odebrane. Ten sam wskaźnik wyświetlany w drzewie BoM."
 
+msgid "Produced"
+msgstr "Wyprodukowano"
+
 msgid "produced item"
 msgstr "artykuł wyprodukowany"
 
@@ -25124,6 +25190,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "Produkcja"
 
+msgid "Production by Item"
+msgstr "Produkcja według artykułu"
+
+msgid "Production by Job"
+msgstr "Produkcja według zlecenia produkcyjnego"
+
 msgid "Production Dashboard"
 msgstr "Panel produkcji"
 
@@ -25141,6 +25213,12 @@ msgstr "Zdarzenia produkcji"
 
 msgid "Production Events"
 msgstr "Zdarzenia produkcyjne"
+
+msgid "Production Exceptions"
+msgstr "Wyjątki produkcyjne"
+
+msgid "Production Lines"
+msgstr "Pozycje produkcyjne"
 
 msgid "Production planning"
 msgstr "Planowanie produkcji"
@@ -25811,6 +25889,9 @@ msgstr "Ilość ukończona"
 msgid "Quantity Completed"
 msgstr "Ilość ukończona"
 
+msgid "Quantity Consumed"
+msgstr "Zużyta ilość"
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "Ilość dla partii produkcyjnej {0}"
@@ -25850,6 +25931,9 @@ msgstr "Ilość na wyrób nadrzędny"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Ilość fizycznie na jednostce magazynowej (półce) przypisanej do materiału. Zmienia kolor na czerwony, gdy ilość jest poniżej tego, co ta jednostka musi dostarczyć."
+
+msgid "Quantity Produced"
+msgstr "Wyprodukowana ilość"
 
 msgid "Quantity Range"
 msgstr "Zakres Ilości"
@@ -26289,6 +26373,9 @@ msgstr "Data żądanego odbioru"
 msgid "Receipt voided"
 msgstr "Przyjęcie unieważnione"
 
+msgid "Receipt Without Cost"
+msgstr "Przyjęcie bez kosztu"
+
 msgid "Receipts"
 msgstr "Paragony"
 
@@ -26375,6 +26462,9 @@ msgstr "Przyjęta ilość dla {itemName}"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Ilość otrzymana nie została jeszcze zaakceptowana. Faktura korygująca jest tworzona jako wersja robocza."
+
+msgid "Received to Stock"
+msgstr "Przyjęto na stan"
 
 msgid "Received: {assetName}"
 msgstr "Przyjęto: {assetName}"
@@ -28917,6 +29007,9 @@ msgstr "Braki / Koszt jakości"
 msgid "scrap +{scrap}"
 msgstr "braki +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "Braki niezaksięgowane"
+
 msgid "Scrap Percent"
 msgstr "Procent braków"
 
@@ -28955,6 +29048,9 @@ msgstr "Braki jednostki"
 
 msgid "Scrapped"
 msgstr "Złomowany"
+
+msgid "Scrapped Quantity"
+msgstr "Ilość braków"
 
 msgid "Search"
 msgstr "Szukaj"
@@ -34925,6 +35021,9 @@ msgstr "Dotychczas zarejestrowany czas zostanie zapisany. Operatorzy nie będą 
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Czas przeniesiony między numerami opłat z powodem i zatwierdzającym"
 
+msgid "Time Not Posted"
+msgstr "Czas niezaksięgowany"
+
 msgid "Time not posted yet"
 msgstr "Czas jeszcze nie zaksięgowany"
 
@@ -34945,6 +35044,9 @@ msgstr "Ustawienia czasu zostały zaktualizowane"
 
 msgid "Time Utilization"
 msgstr "Wykorzystanie czasowe"
+
+msgid "Time Without Cost"
+msgstr "Czas bez kosztu"
 
 msgid "Timecard"
 msgstr "Karta czasu pracy"
@@ -35466,6 +35568,9 @@ msgstr "Przenieś Własność"
 
 msgid "Transfer ownership of this company to another user"
 msgstr "Przenieś własność tej firmy na innego użytkownika"
+
+msgid "Transferred to Asset"
+msgstr "Przeniesiono do środków trwałych"
 
 msgid "Transfers"
 msgstr "Przesunięcia"
@@ -36558,6 +36663,9 @@ msgstr "Zmienne"
 
 msgid "Variance"
 msgstr "Odchylenie"
+
+msgid "Variance at Close"
+msgstr "Odchylenie przy zamknięciu"
 
 msgid "Variance at completion"
 msgstr "Odchylenie przy ukończeniu"
@@ -37878,11 +37986,17 @@ msgstr "Praca ukończona"
 msgid "Work Complete"
 msgstr "Praca Ukończona"
 
+msgid "Work Date"
+msgstr "Data pracy"
+
 msgid "Work in process (WIP)"
 msgstr "Produkcja w toku"
 
 msgid "Work in progress"
 msgstr "Prace w toku"
+
+msgid "Work in Progress"
+msgstr "Produkcja w toku"
 
 msgid "Work in Progress (default)"
 msgstr "W toku (domyślnie)"
