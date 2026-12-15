@@ -6790,9 +6790,6 @@ msgstr "按物料"
 msgid "By Item"
 msgstr "按物品"
 
-msgid "By Job"
-msgstr "按工单"
-
 msgid "By Location"
 msgstr "按位置"
 
@@ -7504,9 +7501,6 @@ msgstr "可计费的"
 msgid "Charged on each rent invoice line"
 msgstr "在每个租赁发票行计费"
 
-msgid "Charged to WIP"
-msgstr "计入在制品"
-
 msgid "Charges"
 msgstr "卡消费"
 
@@ -7981,9 +7975,6 @@ msgstr "结余"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "关闭将完成协议。每个件都必须已返回或已售出，每个计费期间都必须已开票。"
-
-msgid "Closing WIP"
-msgstr "期末在制品"
 
 msgid "Closure blocked"
 msgstr "关闭被阻止"
@@ -9297,9 +9288,6 @@ msgstr "计入合同在制品项目的成本。随收入确认，收入运行会
 msgid "Cost charged to Expense projects"
 msgstr "计入费用项目的成本"
 
-msgid "Cost Consumed"
-msgstr "已消耗成本"
-
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "成本进入费池。基础是费池费率适用的对象。"
 
@@ -9350,9 +9338,6 @@ msgstr "成本加成和完成百分比需要升级。"
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "成本加成计费和完成百分比收入需要升级。包括计时计价和开票权收入。"
-
-msgid "Cost Produced"
-msgstr "生产成本"
 
 msgid "Cost Rate"
 msgstr "成本费率"
@@ -10631,9 +10616,6 @@ msgstr "逾期天数"
 
 msgid "Days Remaining"
 msgstr "剩余天数"
-
-msgid "Days Since Last Activity"
-msgstr "距上次活动天数"
 
 msgid "DCAA rules"
 msgstr "DCAA 规则"
@@ -13791,17 +13773,11 @@ msgstr "超过 {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB 总限制 — 删除一些附�
 msgid "Excepted"
 msgstr "例外的"
 
-msgid "Exception"
-msgstr "异常"
-
 msgid "Exception project"
 msgstr "例外项目"
 
 msgid "Exception Project"
 msgstr "例外项目"
-
-msgid "Exceptions"
-msgstr "异常"
 
 msgid "Excess Rule"
 msgstr "超额规则"
@@ -17532,20 +17508,11 @@ msgstr "工单已成功完成"
 msgid "Job completions"
 msgstr "工单完成"
 
-msgid "Job cost starts on <0/>"
-msgstr "工单成本始于 <0/>"
-
-msgid "Job cost starts when accounting is set up"
-msgstr "工单成本始于会计启用之时"
-
 msgid "Job ID"
 msgstr "工作ID"
 
 msgid "Job in progress"
 msgstr "作业进行中"
-
-msgid "Job Item"
-msgstr "工单物料"
 
 msgid "Job Location"
 msgstr "工作地点"
@@ -17600,9 +17567,6 @@ msgstr "工单已下达"
 
 msgid "Job reopened"
 msgstr "工单已重新打开"
-
-msgid "Job Status"
-msgstr "工单状态"
 
 msgid "Job Traveler"
 msgstr "工单流转卡"
@@ -17840,9 +17804,6 @@ msgstr "人工机器差异"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "人工机器差异（默认）"
-
-msgid "Labor and Overhead Absorption"
-msgstr "人工与制造费用分配"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "可计费和合同服务工单上的人工和零件。回退到销售成本。"
@@ -19368,9 +19329,6 @@ msgstr "原材料ID设置已更新"
 msgid "Material is pre-selected"
 msgstr "原材料已预选"
 
-msgid "Material Issued and Goods Received"
-msgstr "发料与收货"
-
 msgid "material item"
 msgstr "原材料物料"
 
@@ -19458,9 +19416,6 @@ msgstr "原材料使用差异(默认)"
 msgid "Material Variance"
 msgstr "原材料差异"
 
-msgid "Material Without Cost"
-msgstr "无成本物料"
-
 msgid "materials"
 msgstr "原材料"
 
@@ -19472,9 +19427,6 @@ msgstr "已包含原材料"
 
 msgid "Materials are not included"
 msgstr "未包含原材料"
-
-msgid "Materials Issued"
-msgstr "已发料"
 
 msgid "Materials missing a Pull From"
 msgstr "缺少拉取来源的物料"
@@ -20052,9 +20004,6 @@ msgstr "移动到{0}"
 #. placeholder {0}: created.stockTransferId
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "已移动。已记录在<0>{0}</0>"
-
-msgid "Movement"
-msgstr "变动"
 
 msgid "Movements"
 msgstr "移动"
@@ -22194,9 +22143,6 @@ msgstr "不需要"
 msgid "Not now"
 msgstr "暂不"
 
-msgid "Not on a Job"
-msgstr "不属于任何工单"
-
 msgid "Not on the page"
 msgstr "不在页面上"
 
@@ -23127,23 +23073,14 @@ msgstr "打开"
 msgid "Opening"
 msgstr "期初"
 
-msgid "Opening at Cutover"
-msgstr "切换时期初余额"
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "在将此资产添加到Carbon之前已入账的折旧的期初余额（新购置的情况下使用0）。"
 
 msgid "Opening balances as of"
 msgstr "期初余额截至"
 
-msgid "Opening to closing work in progress by job, with GL tie-out"
-msgstr "按工单列示期初至期末在制品，并与总账勾稽"
-
 msgid "Opening Value"
 msgstr "期初价值"
-
-msgid "Opening WIP"
-msgstr "期初在制品"
 
 msgid "Operating"
 msgstr "经营"
@@ -25165,9 +25102,6 @@ msgstr "工艺（仅供应商）"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "采购状态——需要订购、已计划、已订购或已收货。与 BoM 树中显示的指示器相同。"
 
-msgid "Produced"
-msgstr "已生产"
-
 msgid "produced item"
 msgstr "生产物料"
 
@@ -25190,12 +25124,6 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "生产"
 
-msgid "Production by Item"
-msgstr "按物料的生产"
-
-msgid "Production by Job"
-msgstr "按工单的生产"
-
 msgid "Production Dashboard"
 msgstr "生产仪表板"
 
@@ -25213,12 +25141,6 @@ msgstr "生产事件"
 
 msgid "Production Events"
 msgstr "生产事件"
-
-msgid "Production Exceptions"
-msgstr "生产异常"
-
-msgid "Production Lines"
-msgstr "生产行"
 
 msgid "Production planning"
 msgstr "生产计划"
@@ -25889,9 +25811,6 @@ msgstr "数量完成"
 msgid "Quantity Completed"
 msgstr "完成数量"
 
-msgid "Quantity Consumed"
-msgstr "已消耗数量"
-
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "生产批次 {0} 的数量"
@@ -25931,9 +25850,6 @@ msgstr "单位用量"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "原材料在其分配的货架上的实际数量。当低于该存储单元需要供应的数量时显示为红色。"
-
-msgid "Quantity Produced"
-msgstr "生产数量"
 
 msgid "Quantity Range"
 msgstr "数量范围"
@@ -26373,9 +26289,6 @@ msgstr "收货要求日期"
 msgid "Receipt voided"
 msgstr "收货已作废"
 
-msgid "Receipt Without Cost"
-msgstr "无成本收货"
-
 msgid "Receipts"
 msgstr "收据"
 
@@ -26462,9 +26375,6 @@ msgstr "{itemName} 的接收数量"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "已收到的数量尚未进行贷项。贷项通知单已创建为草稿。"
-
-msgid "Received to Stock"
-msgstr "已入库"
 
 msgid "Received: {assetName}"
 msgstr "已接收：{assetName}"
@@ -29007,9 +28917,6 @@ msgstr "报废/质量成本"
 msgid "scrap +{scrap}"
 msgstr "报废 +{scrap}"
 
-msgid "Scrap Not Posted"
-msgstr "未过账报废"
-
 msgid "Scrap Percent"
 msgstr "报废率"
 
@@ -29048,9 +28955,6 @@ msgstr "报废件"
 
 msgid "Scrapped"
 msgstr "已报废"
-
-msgid "Scrapped Quantity"
-msgstr "报废数量"
 
 msgid "Search"
 msgstr "搜索"
@@ -35021,9 +34925,6 @@ msgstr "已记录的工时将被保存。在工单恢复之前，操作员将无
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "在费用代码之间移动的时间，说明原因和批准人"
 
-msgid "Time Not Posted"
-msgstr "未过账工时"
-
 msgid "Time not posted yet"
 msgstr "时间尚未过账"
 
@@ -35044,9 +34945,6 @@ msgstr "时间设置已更新"
 
 msgid "Time Utilization"
 msgstr "时间利用率"
-
-msgid "Time Without Cost"
-msgstr "无成本工时"
 
 msgid "Timecard"
 msgstr "时间卡"
@@ -35568,9 +35466,6 @@ msgstr "转移所有权"
 
 msgid "Transfer ownership of this company to another user"
 msgstr "将此公司的所有权转移给另一个用户"
-
-msgid "Transferred to Asset"
-msgstr "转入固定资产"
 
 msgid "Transfers"
 msgstr "调拨"
@@ -36663,9 +36558,6 @@ msgstr "变量"
 
 msgid "Variance"
 msgstr "差异"
-
-msgid "Variance at Close"
-msgstr "关闭差异"
 
 msgid "Variance at completion"
 msgstr "完成时差异"
@@ -37986,17 +37878,11 @@ msgstr "工作完成"
 msgid "Work Complete"
 msgstr "工作完成"
 
-msgid "Work Date"
-msgstr "工作日期"
-
 msgid "Work in process (WIP)"
 msgstr "在制品(WIP)"
 
 msgid "Work in progress"
 msgstr "进行中的工作"
-
-msgid "Work in Progress"
-msgstr "在制品"
 
 msgid "Work in Progress (default)"
 msgstr "在制品（默认）"

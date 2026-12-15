@@ -6790,9 +6790,6 @@ msgstr "By item"
 msgid "By Item"
 msgstr "By Item"
 
-msgid "By Job"
-msgstr "By Job"
-
 msgid "By Location"
 msgstr "By Location"
 
@@ -7504,9 +7501,6 @@ msgstr "Chargeable"
 msgid "Charged on each rent invoice line"
 msgstr "Charged on each rent invoice line"
 
-msgid "Charged to WIP"
-msgstr "Charged to WIP"
-
 msgid "Charges"
 msgstr "Charges"
 
@@ -7981,9 +7975,6 @@ msgstr "Closing"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
-
-msgid "Closing WIP"
-msgstr "Closing WIP"
 
 msgid "Closure blocked"
 msgstr "Closure blocked"
@@ -9297,9 +9288,6 @@ msgstr "Cost charged to Contract WIP projects. The revenue run moves it to cost 
 msgid "Cost charged to Expense projects"
 msgstr "Cost charged to Expense projects"
 
-msgid "Cost Consumed"
-msgstr "Cost Consumed"
-
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Cost goes into the pool. Base is what the pool's rate applies to."
 
@@ -9350,9 +9338,6 @@ msgstr "Cost Plus and Percent Complete need an upgrade."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
-
-msgid "Cost Produced"
-msgstr "Cost Produced"
 
 msgid "Cost Rate"
 msgstr "Cost Rate"
@@ -10631,9 +10616,6 @@ msgstr "Days Past Due"
 
 msgid "Days Remaining"
 msgstr "Days Remaining"
-
-msgid "Days Since Last Activity"
-msgstr "Days Since Last Activity"
 
 msgid "DCAA rules"
 msgstr "DCAA rules"
@@ -13791,17 +13773,11 @@ msgstr "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachme
 msgid "Excepted"
 msgstr "Excepted"
 
-msgid "Exception"
-msgstr "Exception"
-
 msgid "Exception project"
 msgstr "Exception project"
 
 msgid "Exception Project"
 msgstr "Exception Project"
-
-msgid "Exceptions"
-msgstr "Exceptions"
 
 msgid "Excess Rule"
 msgstr "Excess Rule"
@@ -17532,20 +17508,11 @@ msgstr "Job completed successfully"
 msgid "Job completions"
 msgstr "Job completions"
 
-msgid "Job cost starts on <0/>"
-msgstr "Job cost starts on <0/>"
-
-msgid "Job cost starts when accounting is set up"
-msgstr "Job cost starts when accounting is set up"
-
 msgid "Job ID"
 msgstr "Job ID"
 
 msgid "Job in progress"
 msgstr "Job in progress"
-
-msgid "Job Item"
-msgstr "Job Item"
 
 msgid "Job Location"
 msgstr "Job Location"
@@ -17600,9 +17567,6 @@ msgstr "Job released"
 
 msgid "Job reopened"
 msgstr "Job reopened"
-
-msgid "Job Status"
-msgstr "Job Status"
 
 msgid "Job Traveler"
 msgstr "Job Traveler"
@@ -17840,9 +17804,6 @@ msgstr "Labor & Machine Variance"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Labor & Machine Variance (default)"
-
-msgid "Labor and Overhead Absorption"
-msgstr "Labor and Overhead Absorption"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
@@ -19368,9 +19329,6 @@ msgstr "Material IDs setting updated"
 msgid "Material is pre-selected"
 msgstr "Material is pre-selected"
 
-msgid "Material Issued and Goods Received"
-msgstr "Material Issued and Goods Received"
-
 msgid "material item"
 msgstr "material item"
 
@@ -19458,9 +19416,6 @@ msgstr "Material Usage Variance (default)"
 msgid "Material Variance"
 msgstr "Material Variance"
 
-msgid "Material Without Cost"
-msgstr "Material Without Cost"
-
 msgid "materials"
 msgstr "materials"
 
@@ -19472,9 +19427,6 @@ msgstr "Materials are included"
 
 msgid "Materials are not included"
 msgstr "Materials are not included"
-
-msgid "Materials Issued"
-msgstr "Materials Issued"
 
 msgid "Materials missing a Pull From"
 msgstr "Materials missing a Pull From"
@@ -20052,9 +20004,6 @@ msgstr "moved to {0}"
 #. placeholder {0}: created.stockTransferId
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Moved. Recorded on <0>{0}</0>"
-
-msgid "Movement"
-msgstr "Movement"
 
 msgid "Movements"
 msgstr "Movements"
@@ -22194,9 +22143,6 @@ msgstr "Not needed"
 msgid "Not now"
 msgstr "Not now"
 
-msgid "Not on a Job"
-msgstr "Not on a Job"
-
 msgid "Not on the page"
 msgstr "Not on the page"
 
@@ -23127,23 +23073,14 @@ msgstr "Opened"
 msgid "Opening"
 msgstr "Opening"
 
-msgid "Opening at Cutover"
-msgstr "Opening at Cutover"
-
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 
 msgid "Opening balances as of"
 msgstr "Opening balances as of"
 
-msgid "Opening to closing work in progress by job, with GL tie-out"
-msgstr "Opening to closing work in progress by job, with GL tie-out"
-
 msgid "Opening Value"
 msgstr "Opening Value"
-
-msgid "Opening WIP"
-msgstr "Opening WIP"
 
 msgid "Operating"
 msgstr "Operating"
@@ -25165,9 +25102,6 @@ msgstr "Processes (suppliers only)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 
-msgid "Produced"
-msgstr "Produced"
-
 msgid "produced item"
 msgstr "produced item"
 
@@ -25190,12 +25124,6 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "Production"
 
-msgid "Production by Item"
-msgstr "Production by Item"
-
-msgid "Production by Job"
-msgstr "Production by Job"
-
 msgid "Production Dashboard"
 msgstr "Production Dashboard"
 
@@ -25213,12 +25141,6 @@ msgstr "Production events"
 
 msgid "Production Events"
 msgstr "Production Events"
-
-msgid "Production Exceptions"
-msgstr "Production Exceptions"
-
-msgid "Production Lines"
-msgstr "Production Lines"
 
 msgid "Production planning"
 msgstr "Production planning"
@@ -25889,9 +25811,6 @@ msgstr "Quantity complete"
 msgid "Quantity Completed"
 msgstr "Quantity Completed"
 
-msgid "Quantity Consumed"
-msgstr "Quantity Consumed"
-
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "Quantity for batch {0}"
@@ -25931,9 +25850,6 @@ msgstr "Quantity per Parent"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
-
-msgid "Quantity Produced"
-msgstr "Quantity Produced"
 
 msgid "Quantity Range"
 msgstr "Quantity Range"
@@ -26373,9 +26289,6 @@ msgstr "Receipt Requested Date"
 msgid "Receipt voided"
 msgstr "Receipt voided"
 
-msgid "Receipt Without Cost"
-msgstr "Receipt Without Cost"
-
 msgid "Receipts"
 msgstr "Receipts"
 
@@ -26462,9 +26375,6 @@ msgstr "Received quantity for {itemName}"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Received quantity not yet credited. The credit memo is created as a draft."
-
-msgid "Received to Stock"
-msgstr "Received to Stock"
 
 msgid "Received: {assetName}"
 msgstr "Received: {assetName}"
@@ -29007,9 +28917,6 @@ msgstr "Scrap / Cost of Quality"
 msgid "scrap +{scrap}"
 msgstr "scrap +{scrap}"
 
-msgid "Scrap Not Posted"
-msgstr "Scrap Not Posted"
-
 msgid "Scrap Percent"
 msgstr "Scrap Percent"
 
@@ -29048,9 +28955,6 @@ msgstr "Scrap Unit"
 
 msgid "Scrapped"
 msgstr "Scrapped"
-
-msgid "Scrapped Quantity"
-msgstr "Scrapped Quantity"
 
 msgid "Search"
 msgstr "Search"
@@ -35021,9 +34925,6 @@ msgstr "Time logged so far will be saved. Operators won't be able to log more ti
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Time moved between charge numbers, with the reason and approver"
 
-msgid "Time Not Posted"
-msgstr "Time Not Posted"
-
 msgid "Time not posted yet"
 msgstr "Time not posted yet"
 
@@ -35044,9 +34945,6 @@ msgstr "Time settings updated"
 
 msgid "Time Utilization"
 msgstr "Time Utilization"
-
-msgid "Time Without Cost"
-msgstr "Time Without Cost"
 
 msgid "Timecard"
 msgstr "Timecard"
@@ -35568,9 +35466,6 @@ msgstr "Transfer Ownership"
 
 msgid "Transfer ownership of this company to another user"
 msgstr "Transfer ownership of this company to another user"
-
-msgid "Transferred to Asset"
-msgstr "Transferred to Asset"
 
 msgid "Transfers"
 msgstr "Transfers"
@@ -36663,9 +36558,6 @@ msgstr "Variables"
 
 msgid "Variance"
 msgstr "Variance"
-
-msgid "Variance at Close"
-msgstr "Variance at Close"
 
 msgid "Variance at completion"
 msgstr "Variance at completion"
@@ -37986,17 +37878,11 @@ msgstr "Work complete"
 msgid "Work Complete"
 msgstr "Work Complete"
 
-msgid "Work Date"
-msgstr "Work Date"
-
 msgid "Work in process (WIP)"
 msgstr "Work in process (WIP)"
 
 msgid "Work in progress"
 msgstr "Work in progress"
-
-msgid "Work in Progress"
-msgstr "Work in Progress"
 
 msgid "Work in Progress (default)"
 msgstr "Work in Progress (default)"

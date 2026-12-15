@@ -20,15 +20,9 @@ import type { ReactNode } from "react";
 import { Fragment } from "react";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
-import { journalEntrySourceTypes } from "../../../accounting.models";
 import type { TieOutAccount, TieOutLine } from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import { generalLedgerPath } from "./closeReportLinks";
-
-/** Whether the General Ledger can filter by a source. Time charged to a
- *  project is listed apart from other time here, and not there. */
-const isLedgerSource = (sourceType: string) =>
-  journalEntrySourceTypes.some((type) => type === sourceType);
 
 type Period = { startDate: string; endDate: string };
 
@@ -183,19 +177,15 @@ export const TieOutAccounts = ({
                     <Td className="pl-12">{sourceType}</Td>
                     <Td />
                     <Td className="text-right">
-                      {isLedgerSource(sourceType) ? (
-                        <AmountLink
-                          value={amount}
-                          currency={currency}
-                          to={generalLedgerPath({
-                            accountId: account.accountId,
-                            sourceType,
-                            ...period
-                          })}
-                        />
-                      ) : (
-                        <Money value={amount} currency={currency} />
-                      )}
+                      <AmountLink
+                        value={amount}
+                        currency={currency}
+                        to={generalLedgerPath({
+                          accountId: account.accountId,
+                          sourceType,
+                          ...period
+                        })}
+                      />
                     </Td>
                     <Td />
                     <Td />

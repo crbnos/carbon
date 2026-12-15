@@ -293,7 +293,7 @@ export function applyPivotDisplayParams(
   return { ...state, measure, percentOfTotal, sort };
 }
 
-// -- Close reports: Sales Detail and Production --
+// -- Close reports --
 
 const reportListInput = {
   startDate: z.iso.date(),
@@ -329,13 +329,12 @@ export const reportRowsInput = z.object({
 });
 
 /** The close reports that save views, by their key on the Reports page. */
-export const closeReportKeys = ["sales-detail", "production"] as const;
+export const closeReportKeys = ["sales-detail"] as const;
 export type CloseReportKey = (typeof closeReportKeys)[number];
 
 /** The tabs of each close report, as `tab` in its URL. The first is the default. */
 export const closeReportTabs = {
-  "sales-detail": ["lines", "customers", "tie-out"],
-  production: ["summary", "jobs", "items", "lines", "exceptions", "tie-out"]
+  "sales-detail": ["lines", "customers", "tie-out"]
 } as const satisfies Record<CloseReportKey, readonly string[]>;
 
 /** A close report's saved view: one tab's filters, order and columns. */

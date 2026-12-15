@@ -28,7 +28,6 @@ import {
   LuBookOpen,
   LuBoxes,
   LuBriefcase,
-  LuFactory,
   LuFileSpreadsheet,
   LuGauge,
   LuHandCoins,
@@ -203,15 +202,6 @@ export default function ReportsIndexRoute() {
         description: t`Every invoice and memo line posted in a period, with GL tie-out`,
         to: path.to.salesDetailReport,
         icon: LuReceipt,
-        category: t`Close Reports`,
-        defaultPinned: false
-      },
-      {
-        key: "production",
-        name: t`Production`,
-        description: t`Opening to closing work in progress by job, with GL tie-out`,
-        to: path.to.productionReport,
-        icon: LuFactory,
         category: t`Close Reports`,
         defaultPinned: false
       },

@@ -2325,9 +2325,6 @@ export const path = {
     productionPlanning: `${x}/production/planning`,
     productionPlanningItem: (itemId: string) =>
       generatePath(`${x}/production/planning/${itemId}`),
-    productionReport: `${x}/reports/production`,
-    productionReportCsv: `${x}/reports/production.csv`,
-    productionReportExcel: `${x}/reports/production.xlsx`,
     productionSettings: `${x}/settings/production`,
     profile: `${x}/account/profile`,
     project: (id: string) => generatePath(`${x}/project/${id}`),
