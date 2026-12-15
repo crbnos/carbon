@@ -518,6 +518,30 @@ describe("Reprice", () => {
     expect(orderTotal).toBe(150);
   });
 
+  test("ends the planning origin of an order planning made", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    const process = await outsideProcess(company);
+    const job = await outsideJob(company, "1", process, anodizing(10));
+    const orderId = await releasedOrder(as, [job.jobId], company.supplierId);
+    await setOrder(company, orderId, { createdFromPlanning: true });
+
+    expect(await reprice(editor, orderId)).toBeOk({ updated: 1 });
+
+    const { createdFromPlanning } = await company.db
+      .selectFrom("purchaseOrder")
+      .select("createdFromPlanning")
+      .where("id", "=", orderId)
+      .executeTakeFirstOrThrow();
+    expect(createdFromPlanning).toBe(false);
+  });
+
   test("charges each process its own minimum", async ({
     as,
     company,
