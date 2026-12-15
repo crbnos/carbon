@@ -3232,11 +3232,12 @@ export function reportQueryError(
   query: { filters?: ReportFilter[]; sorts?: ReportSort[] },
   columns: readonly string[]
 ): string | null {
-  for (const { column, operator } of query.filters ?? []) {
+  for (const { column, operator, value } of query.filters ?? []) {
     if (!columns.includes(column)) return `Cannot filter by ${column}`;
     if (!REPORT_FILTER_OPERATORS.has(operator)) {
       return `Invalid filter operator: ${operator}`;
     }
+    if (!value) return `The filter on ${column} has no value`;
   }
   const sort = query.sorts?.find(({ sortBy }) => !columns.includes(sortBy));
   return sort ? `Cannot sort by ${sort.sortBy}` : null;
@@ -3257,7 +3258,7 @@ export function queryReportRows<T extends Record<string, unknown>>(
   searchable: (row: T) => (string | null | undefined)[]
 ): T[] {
   const words = (query.search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  const filters = (query.filters ?? []).filter((filter) => filter.value);
+  const filters = query.filters ?? [];
   const sorts = query.sorts ?? [];
   const matching =
     words.length === 0 && filters.length === 0

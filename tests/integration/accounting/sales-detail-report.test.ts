@@ -23,6 +23,7 @@ import {
   getSalesDetailReport,
   getSalesDetailSummary
 } from "~/modules/accounting/accounting.server";
+import { reverseJournalEntry } from "~/modules/accounting/accounting.service";
 import { salesDetailTies } from "~/modules/accounting/accounting.utils";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import {
@@ -598,6 +599,55 @@ test("an invoice force deleted the next month is a named difference in both", as
       documents: [{ documentNumber, report: 0, ledger }]
     });
   }
+});
+
+test("an invoice whose journal is reversed by hand is a difference, until that reversal is reversed", async ({
+  as,
+  client,
+  company
+}) => {
+  const { first, second } = await openBooks(company);
+  const invoice = await draftInvoice(company, "1", [{ taxPercent: 0.1 }]);
+  await postInvoice(company, invoice, first.day(2));
+  const reverse = async (journalId: string, postingDate: string) => {
+    const reversal = await reverseJournalEntry(client, company.db, journalId, {
+      postingDate,
+      companyId: company.companyId,
+      userId: USER
+    });
+    if (!reversal.data) throw reversal.error;
+    return reversal.data.id;
+  };
+  const read = async (period: { startDate: string; endDate: string }) => {
+    const { tieOut } = unwrap(
+      await getSalesDetailSummary(as.employee(reporting), {
+        startDate: period.startDate,
+        endDate: period.endDate
+      })
+    );
+    if (!tieOut || tieOut === "unavailable") throw new Error(String(tieOut));
+    return tieOut;
+  };
+  const posted = await company.db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Sales Invoice")
+    .executeTakeFirstOrThrow();
+
+  const reversal = await reverse(posted.id, second.day(4));
+  expect(salesDetailTies(await read(first))).toBe(true);
+  const taken = await read(second);
+  expect(taken).toMatchObject({
+    sales: { report: 0, ledger: -100, difference: 100 },
+    tax: { report: 0, ledger: -10, difference: 10 },
+    receivable: { report: 0, ledger: -110, difference: 110 },
+    documents: [{ documentType: "Invoice", documentId: invoice }]
+  });
+  expect(salesDetailTies(taken)).toBe(false);
+
+  await reverse(reversal, second.day(5));
+  expect(salesDetailTies(await read(second))).toBe(true);
 });
 
 test("a document with no journal is named in the tie-out with its whole amount", async ({

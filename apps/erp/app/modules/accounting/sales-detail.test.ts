@@ -420,7 +420,7 @@ describe("filters and sorts of a close report", () => {
     }
   );
 
-  it("refuses a column or operator it cannot apply, rather than ignore it", () => {
+  it("refuses a filter or sort it cannot apply, rather than ignore it", () => {
     const filter = { column: "total", operator: "eq", value: "1" };
     expect(reportQueryError({ filters: [filter] }, ["total"])).toBeNull();
     expect(reportQueryError({ filters: [filter] }, ["id"])).toBe(
@@ -431,6 +431,11 @@ describe("filters and sorts of a close report", () => {
         "total"
       ])
     ).toBe("Invalid filter operator: near");
+    for (const value of [undefined, ""]) {
+      expect(
+        reportQueryError({ filters: [{ ...filter, value }] }, ["total"])
+      ).toBe("The filter on total has no value");
+    }
     expect(
       reportQueryError({ sorts: [{ sortBy: "x", sortAsc: true }] }, ["total"])
     ).toBe("Cannot sort by x");

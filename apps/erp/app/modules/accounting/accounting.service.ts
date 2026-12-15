@@ -26714,8 +26714,30 @@ async function readSalesDetailTieOut(
   const startDate = args.startDate < cutoverDate ? cutoverDate : args.startDate;
   const reported = rows.filter((row) => row.postingDate >= startDate);
 
-  // The journals of sales documents: every sales invoice journal, and the
-  // memo journals whose memo is a customer's.
+  // The journals of sales documents: every sales invoice journal, the memo
+  // journals whose memo is a customer's, and the reversals made of either by
+  // hand. A reversal is a Manual journal and can be reversed in turn, so each
+  // is followed to the journal it started from.
+  const reversed = sql<{ journalId: string; sourceType: string | null }>`(
+    WITH RECURSIVE "chain" AS (
+      SELECT "id" AS "journalId", "reversalOfId" AS "originalId"
+      FROM "journal"
+      WHERE "companyId" = ${companyId}
+        AND "reversalOfId" IS NOT NULL
+        AND "postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
+      UNION ALL
+      SELECT "chain"."journalId", "earlier"."reversalOfId"
+      FROM "chain"
+      JOIN "journal" "earlier" ON "earlier"."id" = "chain"."originalId"
+                              AND "earlier"."companyId" = ${companyId}
+      WHERE "earlier"."reversalOfId" IS NOT NULL
+    )
+    SELECT "chain"."journalId", "original"."sourceType"
+    FROM "chain"
+    JOIN "journal" "original" ON "original"."id" = "chain"."originalId"
+                             AND "original"."companyId" = ${companyId}
+    WHERE "original"."reversalOfId" IS NULL
+  )`;
   const postings = db
     .selectFrom("journal")
     .innerJoin("journalLine as line", (join) =>
@@ -26730,13 +26752,17 @@ async function readSalesDetailTieOut(
         .onRef("memo.companyId", "=", "line.companyId")
         .on("line.documentType", "=", "Memo")
     )
+    .leftJoin(reversed.as("reversed"), (join) =>
+      join.onRef("reversed.journalId", "=", "journal.id")
+    )
     .where("journal.companyId", "=", companyId)
     .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
     .where("journal.postingDate", ">=", startDate)
     .where("journal.postingDate", "<=", endDate);
+  const source = sql`coalesce("reversed"."sourceType", "journal"."sourceType")`;
   const isSalesDocument = sql<boolean>`(
-    "journal"."sourceType" = 'Sales Invoice' OR (
-      "journal"."sourceType" IN ('Credit Memo', 'Debit Memo')
+    ${source} = 'Sales Invoice' OR (
+      ${source} IN ('Credit Memo', 'Debit Memo')
       AND "memo"."customerId" IS NOT NULL
     )
   )`;
