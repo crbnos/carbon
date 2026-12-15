@@ -27034,6 +27034,9 @@ msgstr "Rent invoice"
 msgid "Rental"
 msgstr "Rental"
 
+msgid "Rental {agreement}"
+msgstr "Rental {agreement}"
+
 msgid "Rental agreement"
 msgstr "Rental agreement"
 
@@ -31524,7 +31527,7 @@ msgstr "Suggest Match"
 msgid "Suggest with AI"
 msgstr "Suggest with AI"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "Suggested from the asset's warranty: {0}"
 
