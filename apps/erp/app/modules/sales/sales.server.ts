@@ -11632,9 +11632,12 @@ export const deleteRentalAgreement = defineServiceFn({
         ctx.company.id,
         id
       );
-      return refusal ? tx.error(refusal.category, refusal.message) : { id };
+      if (!refusal) return { id };
+      return refusal.category === "notFound"
+        ? new NotFoundRefusal({ message: refusal.message })
+        : new RuleRefusal({ message: refusal.message });
     });
-    return settled.data ?? settled.error;
+    return settled.isErr() ? settled.error : settled.value;
   }
 });
 

@@ -526,6 +526,10 @@ test("a Draft or never-activated agreement is deleted; an activated one, or one 
   const f = await fleet(company, client);
   const remove = (rentalAgreementId: string) =>
     deleteRentalAgreement(f.ctx, { rentalAgreementId });
+  const refusalOf = async (rentalAgreementId: string) => {
+    const removed = await remove(rentalAgreementId);
+    return removed.isErr() ? removed.error : null;
+  };
   const exists = async (id: string) =>
     (await company.db
       .selectFrom("rentalAgreement")
@@ -535,10 +539,13 @@ test("a Draft or never-activated agreement is deleted; an activated one, or one 
 
   // A Draft with no deposit is deleted, not cancelled.
   const draft = await f.agreement();
-  expect(
-    (await setRentalAgreementStatus(f.ctx, { id: draft, intent: "cancel" }))
-      .error
-  ).toMatchObject({ category: "rule" });
+  const cancelled = await setRentalAgreementStatus(f.ctx, {
+    id: draft,
+    intent: "cancel"
+  });
+  expect(cancelled.isErr() && cancelled.error).toMatchObject({
+    category: "rule"
+  });
   unwrap(await remove(draft));
   expect(await exists(draft)).toBe(false);
 
@@ -549,7 +556,7 @@ test("a Draft or never-activated agreement is deleted; an activated one, or one 
   unwrap(
     await setRentalAgreementStatus(f.ctx, { id: activated, intent: "cancel" })
   );
-  expect((await remove(activated)).error).toMatchObject({ category: "rule" });
+  expect(await refusalOf(activated)).toMatchObject({ category: "rule" });
   expect(await exists(activated)).toBe(true);
 
   // A Draft holding a deposit is cancelled and kept until the deposit is voided.
@@ -575,14 +582,14 @@ test("a Draft or never-activated agreement is deleted; an activated one, or one 
       })
       .execute();
   });
-  expect((await remove(deposited)).error).toMatchObject({
+  expect(await refusalOf(deposited)).toMatchObject({
     category: "rule",
     message: expect.stringContaining("deposit")
   });
   unwrap(
     await setRentalAgreementStatus(f.ctx, { id: deposited, intent: "cancel" })
   );
-  expect((await remove(deposited)).error).toMatchObject({ category: "rule" });
+  expect(await refusalOf(deposited)).toMatchObject({ category: "rule" });
 
   await seed(company, (trx) =>
     trx
