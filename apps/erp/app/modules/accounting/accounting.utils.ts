@@ -3172,13 +3172,15 @@ export const wipMovements = [
 ] as const;
 export type WipMovement = (typeof wipMovements)[number];
 
-/** Why a job movement or a time entry is on the Production exceptions list. */
+/** Why a job, its movement or a time entry is on the Production exceptions
+ *  list. */
 export const productionExceptionTypes = [
   "Material Without Cost",
   "Receipt Without Cost",
   "Time Without Cost",
   "Time Not Posted",
-  "Scrap Not Posted"
+  "Scrap Not Posted",
+  "Closed Job With WIP"
 ] as const;
 export type ProductionExceptionType = (typeof productionExceptionTypes)[number];
 
@@ -4199,7 +4201,8 @@ export type ProductionReportLine = {
   employeeName: string | null;
 };
 
-/** A movement that left no cost, or work that never reached the ledger. */
+/** A movement that left no cost, work that never reached the ledger, or a
+ *  closed job that still holds WIP. */
 export type ProductionReportException = {
   id: string;
   type: ProductionExceptionType;
@@ -4211,8 +4214,11 @@ export type ProductionReportException = {
   itemName: string | null;
   operation: string | null;
   workCenter: string | null;
-  quantity: number;
+  /** Null for a closed job: it is listed for its cost. */
+  quantity: number | null;
   unitOfMeasureCode: string | null;
+  /** The WIP a closed job holds, in base currency. Null for the others. */
+  amount: number | null;
   locationId: string | null;
   customerId: string | null;
 };

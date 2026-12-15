@@ -7976,6 +7976,9 @@ msgstr "Tarafından kapatıldı"
 msgid "Closed Date"
 msgstr "Kapatma Tarihi"
 
+msgid "Closed Job With WIP"
+msgstr "Yarı mamulü kalan kapalı iş emri"
+
 msgid "Closing"
 msgstr "Kapanış"
 

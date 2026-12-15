@@ -7976,6 +7976,9 @@ msgstr "종료자"
 msgid "Closed Date"
 msgstr "종료일"
 
+msgid "Closed Job With WIP"
+msgstr "재공품이 남은 종료된 작업 지시"
+
 msgid "Closing"
 msgstr "마감"
 

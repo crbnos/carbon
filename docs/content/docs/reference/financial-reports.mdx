@@ -99,7 +99,7 @@ The **Production** report rolls work in progress from its opening to its closing
   <Field name="By Job">The same movements for each job, with the quantity received and scrapped and the days since its last activity. The jobs and the **Not on a Job** row add up to the WIP account.</Field>
   <Field name="By Item">What jobs consumed and produced, by item and stock account, in quantity and cost.</Field>
   <Field name="Lines">Every line on the WIP account, with its journal entry, job, item and operation. **Posting Date** is the day the cost posted and **Work Date** is the day the time was worked. The **Employee** column needs View on People's Employees page.</Field>
-  <Field name="Exceptions">What production left out of the ledger: material, receipts and time with no cost, finished time that has not posted, and scrapped units whose material cost has not posted.</Field>
+  <Field name="Exceptions">What production left out of the ledger: material, receipts and time with no cost, finished time that has not posted, and scrapped units whose material cost has not posted. A closed job that still holds work in progress is listed too, with the amount: closing writes it off, so either the write-off failed or something posted after it.</Field>
   <Field name="Tie-Out">Opening and Closing WIP, and labor and overhead absorption, against the Trial Balance. The By Item costs come from the cost ledger and are checked against what jobs posted to the stock accounts.</Field>
 </FieldTable>
 

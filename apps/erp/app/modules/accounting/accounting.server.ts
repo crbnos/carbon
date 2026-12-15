@@ -6303,11 +6303,13 @@ export const getProductionReportLines = defineServiceFn({
 });
 
 /**
- * List the production of a period that left no cost in the ledger
+ * List the production of a period that left no cost in the ledger, and closed jobs that hold WIP
  *
  * @remarks
  * Material issued or goods received at no cost, finished time with no cost or
- * never posted, and scrap with no posting. Newest first. Time is in hours.
+ * never posted, and scrap with no posting. Time is in hours. A closed job that
+ * held WIP at the end of the period and still does is listed with that WIP as
+ * its `amount`, dated its last posting in the period or before it. Newest first.
  *
  * @param startDate - The first date (YYYY-MM-DD).
  * @param endDate - The last date (YYYY-MM-DD).

@@ -7976,6 +7976,9 @@ msgstr "Закрыто пользователем"
 msgid "Closed Date"
 msgstr "Дата закрытия"
 
+msgid "Closed Job With WIP"
+msgstr "Закрытый производственный заказ с незавершенным производством"
+
 msgid "Closing"
 msgstr "Закрытие"
 

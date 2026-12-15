@@ -112,7 +112,8 @@ const EXCEPTION_COLUMNS: ReportExportColumns<ProductionReportException> = {
   operation: { type: "text", value: (row) => row.operation },
   workCenter: { type: "text", value: (row) => row.workCenter },
   quantity: { type: "number", value: (row) => row.quantity },
-  unitOfMeasure: { type: "text", value: (row) => row.unitOfMeasureCode }
+  unitOfMeasure: { type: "text", value: (row) => row.unitOfMeasureCode },
+  amount: { type: "money", value: (row) => row.amount }
 };
 
 export async function productionDownload(

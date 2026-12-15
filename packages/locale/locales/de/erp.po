@@ -7976,6 +7976,9 @@ msgstr "Geschlossen von"
 msgid "Closed Date"
 msgstr "Schließungsdatum"
 
+msgid "Closed Job With WIP"
+msgstr "Geschlossener Fertigungsauftrag mit WIP"
+
 msgid "Closing"
 msgstr "Schlussbilanz"
 

@@ -7976,6 +7976,9 @@ msgstr "Closed by"
 msgid "Closed Date"
 msgstr "Closed Date"
 
+msgid "Closed Job With WIP"
+msgstr "Closed Job With WIP"
+
 msgid "Closing"
 msgstr "Closing"
 

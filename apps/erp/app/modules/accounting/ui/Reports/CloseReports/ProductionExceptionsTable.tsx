@@ -8,6 +8,7 @@ import { memo, useMemo } from "react";
 import {
   LuBox,
   LuCalendar,
+  LuCircleDollarSign,
   LuCog,
   LuHardHat,
   LuHash,
@@ -16,8 +17,9 @@ import {
 } from "react-icons/lu";
 import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import { exportOnlyColumn } from "~/components/Table/utils";
-import { useQuantityFormatter } from "~/hooks";
+import { useBaseCurrency, useQuantityFormatter } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   type ProductionExceptionType,
@@ -46,6 +48,7 @@ const ProductionExceptionsTable = memo(
     views
   }: ProductionExceptionsTableProps) => {
     const { t } = useLingui();
+    const baseCurrency = useBaseCurrency();
     const formatQuantity = useQuantityFormatter();
     const itemLink = useItemLink();
     const pageViews = useReportViews(views);
@@ -56,7 +59,8 @@ const ProductionExceptionsTable = memo(
         "Receipt Without Cost": t`Receipt Without Cost`,
         "Time Without Cost": t`Time Without Cost`,
         "Time Not Posted": t`Time Not Posted`,
-        "Scrap Not Posted": t`Scrap Not Posted`
+        "Scrap Not Posted": t`Scrap Not Posted`,
+        "Closed Job With WIP": t`Closed Job With WIP`
       };
       return [
         {
@@ -130,15 +134,25 @@ const ProductionExceptionsTable = memo(
         {
           accessorKey: "quantity",
           header: t`Quantity`,
-          cell: ({ row }) => (
-            <span className="tabular-nums">
-              {formatQuantity(row.original.quantity)}{" "}
-              <span className="text-muted-foreground">
-                {row.original.unitOfMeasureCode}
+          cell: ({ row }) =>
+            row.original.quantity !== null && (
+              <span className="tabular-nums">
+                {formatQuantity(row.original.quantity)}{" "}
+                <span className="text-muted-foreground">
+                  {row.original.unitOfMeasureCode}
+                </span>
               </span>
-            </span>
-          ),
+            ),
           meta: { mobile: "P2", icon: <LuHash /> }
+        },
+        {
+          accessorKey: "amount",
+          header: t`WIP`,
+          cell: ({ row }) =>
+            row.original.amount !== null && (
+              <Money value={row.original.amount} currency={baseCurrency} />
+            ),
+          meta: { mobile: "P2", icon: <LuCircleDollarSign /> }
         },
         exportOnlyColumn<ProductionReportException>({
           id: "itemName",
@@ -151,7 +165,7 @@ const ProductionExceptionsTable = memo(
           value: (row) => row.unitOfMeasureCode
         })
       ];
-    }, [t, formatQuantity, itemLink, options]);
+    }, [t, baseCurrency, formatQuantity, itemLink, options]);
 
     return (
       <Table<ProductionReportException>

@@ -26988,15 +26988,23 @@ type WipArgs = ReportPeriodArgs & {
 
 const PRODUCTION_EVENT_REVERSAL = "Production Event Reversal";
 
+/** `closeJob` leaves a balance below this where it is. */
+const CLOSED_JOB_WIP_TOLERANCE = 0.01;
+
 /**
- * The lines on the WIP account through the period's end, each with the job it
- * belongs to: the rule of `job_wip_balance` (the job's own lines and those of
- * its outside processing receipts). A line that charged a project in place of
- * WIP is not the job's, unless the job keeps WIP for the asset it builds.
+ * The lines on the WIP account through the period's end, or all of them when
+ * `endDate` is null, each with the job it belongs to: the rule of
+ * `job_wip_balance` (the job's own lines and those of its outside processing
+ * receipts). A line that charged a project in place of WIP is not the job's,
+ * unless the job keeps WIP for the asset it builds.
  */
 function selectWipLines(
   db: Kysely<KyselyDatabase>,
-  { companyId, endDate, wipAccountId }: WipArgs
+  {
+    companyId,
+    endDate,
+    wipAccountId
+  }: Pick<WipArgs, "companyId" | "wipAccountId"> & { endDate: string | null }
 ) {
   return db
     .selectFrom("journalLine as line")
@@ -27039,7 +27047,9 @@ function selectWipLines(
     .where("line.companyId", "=", companyId)
     .where("line.accountId", "=", wipAccountId)
     .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
-    .where("journal.postingDate", "<=", endDate);
+    .$if(endDate !== null, (query) =>
+      query.where("journal.postingDate", "<=", endDate)
+    );
 }
 
 const wipLineJobId = (companyId: string) => sql<string | null>`CASE
@@ -28218,9 +28228,40 @@ export async function loadProductionReportLines(
 }
 
 /**
- * What production left out of the ledger in the period: stock issued to or
- * received from a job at no cost, time with no cost or never posted, and scrap
- * with no posting. Newest first.
+ * The closed jobs that held WIP at the period's end and still do. `closeJob`
+ * writes a job's WIP off, so one that holds any has cost no one will clear: the
+ * write-off failed, or something posted after it. Both dates count because a
+ * job has no closed date: one that held WIP at the period's end can have been
+ * closed, and written off, since.
+ */
+async function readClosedJobsWithWip(
+  db: Kysely<KyselyDatabase>,
+  { companyId, endDate, wipAccountId }: WipArgs
+) {
+  const atEnd = sql<number>`coalesce(sum("line"."amount") FILTER (WHERE "journal"."postingDate" <= ${endDate}::date), 0)`;
+  const balance = sql<number>`sum("line"."amount")`;
+  return selectWipLines(db, { companyId, endDate: null, wipAccountId })
+    .select([
+      "job.id as jobId",
+      "job.itemId",
+      sql<string>`max("journal"."postingDate") FILTER (WHERE "journal"."postingDate" <= ${endDate}::date)`.as(
+        "date"
+      ),
+      balance.as("amount")
+    ])
+    .where("job.status", "=", "Closed")
+    .where(wipLineJobId(companyId), "is not", null)
+    .groupBy(["job.id", "job.itemId"])
+    .having(sql<boolean>`abs(${atEnd}) >= ${CLOSED_JOB_WIP_TOLERANCE}`)
+    .having(sql<boolean>`abs(${balance}) >= ${CLOSED_JOB_WIP_TOLERANCE}`)
+    .$narrowType<{ jobId: string }>()
+    .execute();
+}
+
+/**
+ * What production left out of the ledger in the period (stock issued to or
+ * received from a job at no cost, time with no cost or never posted, scrap with
+ * no posting), and the closed jobs that still hold WIP. Newest first.
  */
 async function readProductionExceptions(
   db: Kysely<KyselyDatabase>,
@@ -28228,7 +28269,7 @@ async function readProductionExceptions(
 ): Promise<ProductionReportException[]> {
   const { companyId, ledgerStartDate, endDate } = args;
   const timeZone = await getCompanyTimeZone(db, companyId);
-  const { rows } = await sql<{
+  const { rows: movements } = await sql<{
     type: ProductionExceptionType;
     id: string;
     date: string;
@@ -28381,8 +28422,22 @@ async function readProductionExceptions(
           AND coalesce("kitted"."methodType", "material"."methodType") <> 'Make to Order'
           AND greatest("cost"."unitCost", "cost"."standardCost") > 0
       )
-    ORDER BY "date" DESC, "id"
   `.execute(db);
+  const closedJobs = await readClosedJobsWithWip(db, args);
+  const rows = [
+    ...movements.map((row) => ({ ...row, amount: null })),
+    ...closedJobs.map((row) => ({
+      ...row,
+      type: "Closed Job With WIP" as const,
+      id: `Closed Job:${row.jobId}`,
+      operation: null,
+      workCenter: null,
+      quantity: null,
+      amount: round(Number(row.amount))
+    }))
+  ].toSorted(
+    (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)
+  );
 
   const jobs = new Map(
     (
@@ -28423,8 +28478,13 @@ async function readProductionExceptions(
         jobNumber: job.jobNumber,
         itemReadableId: item?.itemReadableId ?? null,
         itemName: item?.name ?? null,
-        quantity: round(Number(row.quantity)),
-        unitOfMeasureCode: isTime ? "HUR" : (item?.unitOfMeasureCode ?? null),
+        quantity: row.quantity === null ? null : round(Number(row.quantity)),
+        unitOfMeasureCode:
+          row.quantity === null
+            ? null
+            : isTime
+              ? "HUR"
+              : (item?.unitOfMeasureCode ?? null),
         locationId: job.locationId,
         customerId: job.customerId
       }
@@ -28442,6 +28502,7 @@ const PRODUCTION_EXCEPTION_COLUMNS = [
   "operation",
   "workCenter",
   "quantity",
+  "amount",
   "locationId",
   "customerId"
 ];

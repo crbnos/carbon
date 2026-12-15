@@ -7976,6 +7976,9 @@ msgstr "द्वारा बंद"
 msgid "Closed Date"
 msgstr "बंद तारीख"
 
+msgid "Closed Job With WIP"
+msgstr "WIP वाला बंद जॉब"
+
 msgid "Closing"
 msgstr "समापन"
 

@@ -7976,6 +7976,9 @@ msgstr "完了者"
 msgid "Closed Date"
 msgstr "終了日"
 
+msgid "Closed Job With WIP"
+msgstr "仕掛品が残るクローズ済み製造指図"
+
 msgid "Closing"
 msgstr "終了残高"
 

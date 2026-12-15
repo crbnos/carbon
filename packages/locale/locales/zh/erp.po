@@ -7976,6 +7976,9 @@ msgstr "关闭人"
 msgid "Closed Date"
 msgstr "关闭日期"
 
+msgid "Closed Job With WIP"
+msgstr "仍有在制品的已关闭工单"
+
 msgid "Closing"
 msgstr "结余"
 

@@ -44,6 +44,7 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { productionTies } from "~/modules/accounting/accounting.utils";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { closeJob as closeJobOperation } from "~/modules/production/production.server";
 import {
   closeJob,
   postProductionEvent
@@ -538,6 +539,84 @@ test("the units issued with no cost are listed when others of the part had one t
   expect(
     rows.map(({ type, date, quantity }) => [type, date, quantity])
   ).toEqual([["Material Without Cost", first.day(3), 3]]);
+});
+
+test("a closed job is listed while it holds WIP, from the first period that ends with it", async ({
+  as,
+  client,
+  company
+}) => {
+  const { first, second } = await openShop(company);
+  const issued = async (key: string) => {
+    const job = await createJob(company, key);
+    await postedOn(company, first.day(3), () => issueParts(company, job));
+    return job.jobId;
+  };
+  const setStatus = (jobId: string, status: "Completed" | "Closed") =>
+    company.db
+      .updateTable("job")
+      .set({ status })
+      .where("id", "=", jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  const close = async (jobId: string, date: string) => {
+    await setStatus(jobId, "Completed");
+    const closed = await postedOn(company, date, () =>
+      closeJobOperation(
+        as.employee({ "production.jobs": ["view", "update"] }),
+        { jobId }
+      )
+    );
+    expect(unwrap(closed).warning).toBeNull();
+  };
+
+  await close(await issued("closed"), first.day(5));
+  // Open at the end of the first month, so its WIP there is right.
+  await close(await issued("closed-later"), second.day(2));
+  // A close whose write-off failed leaves the status and the cost.
+  await setStatus(await issued("not-written-off"), "Closed");
+  const reversedJobId = await issued("reversed");
+  await close(reversedJobId, first.day(5));
+  const issue = await company.db
+    .selectFrom("journal")
+    .innerJoin("journalLine", "journalLine.journalId", "journal.id")
+    .select("journal.id")
+    .where("journal.companyId", "=", company.companyId)
+    .where("journal.sourceType", "=", "Job Consumption")
+    .where("journalLine.documentId", "=", reversedJobId)
+    .executeTakeFirstOrThrow();
+  const reversal = await reverseJournalEntry(client, company.db, issue.id, {
+    postingDate: second.day(4),
+    companyId: company.companyId,
+    userId: USER
+  });
+  expect(reversal.error).toBeNull();
+
+  const listed = async (period: Period) =>
+    unwrap(
+      await getProductionReportExceptions(as.employee(reporting), {
+        startDate: period.startDate,
+        endDate: period.endDate
+      })
+    ).rows.map(({ type, jobNumber, date, quantity, amount }) => [
+      type,
+      jobNumber,
+      date,
+      quantity,
+      amount
+    ]);
+  const notWrittenOff = [
+    "Closed Job With WIP",
+    "J-not-written-off",
+    first.day(3),
+    null,
+    20
+  ];
+  expect(await listed(first)).toEqual([notWrittenOff]);
+  expect(await listed(second)).toEqual([
+    ["Closed Job With WIP", "J-reversed", second.day(4), null, -20],
+    notWrittenOff
+  ]);
 });
 
 test("a journal reversed by hand takes the cost out of WIP, counts no units and leaves a stock difference", async ({

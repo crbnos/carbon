@@ -7976,6 +7976,9 @@ msgstr "Fechado por"
 msgid "Closed Date"
 msgstr "Data de Encerramento"
 
+msgid "Closed Job With WIP"
+msgstr "Ordem de produção fechada com produto em processo"
+
 msgid "Closing"
 msgstr "Encerramento"
 
