@@ -331,11 +331,17 @@ export async function insertUploadedDocument(
   });
 }
 
+/** The Ramp switch that sends the files of each kind of record. */
+const RAMP_FILE_SWITCHES = new Map<unknown, string>([
+  ["Purchase Invoice", "pushInvoiceFiles"],
+  ["Purchase Order", "pushPurchaseOrderFiles"]
+]);
+
 /**
  * After a file is added to a record Ramp has too, send it there now instead of
- * at the next hourly sync, if the company turned on Invoice files. Best effort:
- * that sync sends the same files, so a lost event delays a file and loses
- * nothing.
+ * at the next hourly sync, if the company turned on that record's files. Best
+ * effort: that sync sends the same files, so a lost event delays a file and
+ * loses nothing.
  *
  * @param client - The service role: the person adding a file may not be
  * allowed to read the company's integrations.
@@ -345,7 +351,8 @@ export async function queueRampAttachmentPush(
   companyId: string,
   sourceDocument: unknown
 ) {
-  if (sourceDocument !== "Purchase Invoice") return;
+  const fileSwitch = RAMP_FILE_SWITCHES.get(sourceDocument);
+  if (!fileSwitch) return;
   try {
     const ramp = await client
       .from("companyIntegration")
@@ -353,7 +360,7 @@ export async function queueRampAttachmentPush(
       .eq("id", "ramp")
       .eq("companyId", companyId)
       .eq("active", true)
-      .eq("metadata->>pushInvoiceFiles", "true")
+      .eq(`metadata->>${fileSwitch}`, "true")
       .maybeSingle();
     if (ramp.error) throw ramp.error;
     if (ramp.data) await trigger("ramp-attachments", { companyId });

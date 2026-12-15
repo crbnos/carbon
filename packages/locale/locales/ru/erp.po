@@ -16378,6 +16378,9 @@ msgstr "В работе"
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "В Ramp откройте счет и скопируйте ссылку из адресной строки браузера."
 
+msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
+msgstr ""
+
 msgid "In Review"
 msgstr "На рассмотрении"
 
@@ -38150,6 +38153,9 @@ msgstr "Ваша команда проекта"
 
 msgid "Your Ramp app is missing"
 msgstr "Ваше приложение Ramp отсутствует"
+
+msgid "Your Ramp app is missing a scope"
+msgstr ""
 
 msgid "Your rate"
 msgstr "Ваш курс"

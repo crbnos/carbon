@@ -56,16 +56,20 @@ describe("Ramp settings by install mode", () => {
       "entityId",
       "pushPurchaseOrders",
       "pushInvoices",
-      "pushInvoiceFiles"
+      "pushInvoiceFiles",
+      "pushPurchaseOrderFiles"
     ]);
   });
 
-  it("shows invoice files as off to an install that never chose", () => {
-    const setting = (Ramp.settings as IntegrationSetting[]).find(
-      ({ name }) => name === "pushInvoiceFiles"
-    );
-    expect(setting?.value).toBe("false");
-  });
+  it.each(["pushInvoiceFiles", "pushPurchaseOrderFiles"])(
+    "shows %s as off to an install that never chose",
+    (name) => {
+      const setting = (Ramp.settings as IntegrationSetting[]).find(
+        (candidate) => candidate.name === name
+      );
+      expect(setting?.value).toBe("false");
+    }
+  );
 
   it("keeps the card liability account optional in the schema", () => {
     // It is required for a provider install, but push-only never renders the

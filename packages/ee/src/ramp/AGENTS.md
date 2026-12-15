@@ -34,7 +34,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 - Coding and amounts off the wire: `codeSelections` (`lib/coding.ts`), `normalizeRampTransactionAmount` (`lib/money.ts`).
 - The outbound push: `RampPurchaseOrderSyncer` (`packages/ee/src/ramp/entities/purchase-order.ts`), `RampBillSyncer` (`packages/ee/src/ramp/entities/bill.ts`); the Carbon half is in `packages/ee/src/spend/`.
 - Payment requests to bills: the `ramp-payment-requests` step (`lib/payment-requests.ts`).
-- Invoice files to bills: `pushRampAttachments` (`lib/attachments.ts`).
+- Invoice files to bills, order files to orders: `pushRampAttachments` (`lib/attachments.ts`).
 - Card posting: `postCharge`, `buildChargeJournal` (`apps/erp/app/modules/accounting/accounting.service.ts`).
 
 ## Domain terms

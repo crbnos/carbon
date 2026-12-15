@@ -20,7 +20,7 @@ import {
 
 /**
  * Sends the files Ramp lacks and keeps their Sync Activity rows. Does nothing
- * for a company that did not turn on Invoice files.
+ * for a company that turned on no files.
  */
 export async function sendRampAttachments(
   ctx: RampSyncLedgerContext,
@@ -33,14 +33,16 @@ export async function sendRampAttachments(
     budgetMs?: number;
   }
 ) {
-  if (!args.provider.sendsInvoiceFiles) {
+  const { client: ramp, fileTargets: targets } = args.provider;
+  if (targets.length === 0) {
     return { sent: 0, failed: 0, refused: 0, more: false };
   }
   const pushed = await pushRampAttachments({
     db: args.db,
-    ramp: args.provider.client,
+    ramp,
     companyId: ctx.companyId,
     userId: ctx.createdBy,
+    targets,
     floor: getSweepFloorDate({ todayIso: today("UTC").toString() }),
     readFile: args.readFile ?? ((path) => readCompanyFile(ctx, path)),
     budgetMs: args.budgetMs

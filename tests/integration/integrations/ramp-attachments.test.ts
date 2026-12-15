@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Files of a purchase invoice on their way to its Ramp bills. Ramp's API and
+// Files of a purchase invoice on their way to its Ramp bills, and of a purchase
+// order to its Ramp order. Ramp's API and
 // the file store are the fakes; the rows are real.
 
 import type { Database } from "@carbon/database";
@@ -13,7 +14,8 @@ import {
 import {
   patchRampSettings,
   type RampBill,
-  RampProvider
+  RampProvider,
+  type RampSyncFlags
 } from "@carbon/ee/ramp.server";
 import { sendRampAttachments } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-attachment";
 import { resolveSyncProvider } from "@packages/jobs/src/inngest/functions/integrations/sync-provider";
@@ -101,6 +103,57 @@ async function createInvoice(db: Db, client: SupabaseClient<Database>) {
       api.drafts.push({ id: draftId, remote_id: request.id });
       return request.id;
     },
+    /** A released order that Ramp holds, with the request behind it. */
+    async order(rampId: string, pushedAt?: string) {
+      const orderId = `${f.prefix}-${rampId}`;
+      await seedBatch(f, async (trx) => {
+        const interaction = await trx
+          .insertInto("supplierInteraction")
+          .values({ supplierId: f.supplierId, companyId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("purchaseOrder")
+          .values({
+            id: orderId,
+            purchaseOrderId: orderId,
+            supplierId: f.supplierId,
+            supplierInteractionId: interaction.id,
+            currencyCode: "USD",
+            exchangeRate: 1,
+            status: "To Receive and Invoice",
+            companyId,
+            createdBy: USER
+          })
+          .execute();
+      });
+      await f.mapping.link("purchaseOrder", orderId, "ramp", rampId);
+      if (pushedAt) {
+        await f.db
+          .updateTable("externalIntegrationMapping")
+          .set({ createdAt: pushedAt, updatedAt: pushedAt })
+          .where("companyId", "=", companyId)
+          .where("entityId", "=", orderId)
+          .execute();
+      }
+      api.purchaseOrders.set(rampId, { id: rampId, created_at: PUSHED_AT });
+      api.orderRequests.push({
+        id: `request-${rampId}`,
+        created_at: "2026-12-14T10:00:01.000Z",
+        purchase_order: { id: rampId }
+      });
+      return {
+        orderId,
+        /** A file a person added to the order. Returns its document id. */
+        file: (name: string, addedAt?: string, folder?: string) =>
+          this.file(
+            name,
+            addedAt,
+            { sourceDocument: "Purchase Order", sourceDocumentId: orderId },
+            folder
+          )
+      };
+    },
     /** A file a person added to the invoice. Returns its document id. */
     async file(
       name: string,
@@ -168,6 +221,17 @@ async function createInvoice(db: Db, client: SupabaseClient<Database>) {
       const { sent, failed } = await run({ onRead });
       return { sent, failed };
     },
+    /** Sends with some of the company's switches set differently. */
+    sendWith: async (sync: Partial<RampSyncFlags>) => {
+      const { metadata } = ctx;
+      const { sent, failed } = await run({
+        provider: new RampProvider(f.ramp, companyId, {
+          ...metadata,
+          sync: { ...metadata.sync, ...sync }
+        })
+      });
+      return { sent, failed };
+    },
     /** The company's Sync Activity rows for files. */
     activity: () =>
       f.db
@@ -216,6 +280,7 @@ function loseAnswerOf(name: string) {
 const held = () => api.attachments.map((a) => `${a.type} ${a.name}`);
 
 const LONG_AGO = "2026-01-05T12:00:00Z";
+const PUSHED_AT = "2026-12-14T10:00:00+00:00";
 
 describe("sending purchase invoice files to Ramp", () => {
   test("sends a file added after its bill, and sends it once", async ({
@@ -898,6 +963,319 @@ describe("sending purchase invoice files to Ramp", () => {
       const resolved = await resolveSyncProvider(client, companyId, "ramp");
       await f.run({ provider: resolved!.provider as RampProvider });
       expect(api.attachments).toHaveLength(files);
+    }
+  );
+});
+
+describe("sending purchase order files to Ramp", () => {
+  test("sends a file added after the order, once, where the vendor does not see it", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a", LONG_AGO);
+    await f.send();
+    expect(api.orderFiles).toEqual([]);
+
+    await order.file("quote.pdf");
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    expect(api.orderFiles).toEqual([
+      { requestId: "request-order-a", type: "SPEND_REQUEST", name: "quote.pdf" }
+    ]);
+    expect(api.attachments).toEqual([]);
+  });
+
+  test("each kind of file waits while its own switch is off", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    await f.bill("draft-a");
+    await f.file("invoice.pdf");
+    const order = await f.order("order-a");
+    await order.file("quote.pdf");
+
+    expect(await f.sendWith({ pushPurchaseOrderFiles: false })).toEqual({
+      sent: 1,
+      failed: 0
+    });
+    expect(api.orderFiles).toEqual([]);
+    expect(await f.sendWith({ pushInvoiceFiles: false })).toEqual({
+      sent: 1,
+      failed: 0
+    });
+    expect(api.attachments.map((a) => a.name)).toEqual(["invoice.pdf"]);
+    expect(api.orderFiles.map((a) => a.name)).toEqual(["quote.pdf"]);
+  });
+
+  test("puts the file on the order's own request, not on a later change to it", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    api.orderRequests.unshift({
+      id: "change-request",
+      created_at: "2026-12-14T15:00:00.000Z",
+      purchase_order: { id: "order-a" },
+      existing_spend_request: { id: "original" }
+    });
+    await order.file("quote.pdf");
+    await f.send();
+    expect(api.orderFiles.map((a) => a.requestId)).toEqual(["request-order-a"]);
+  });
+
+  test("leaves out an order that is closed or that Ramp no longer has", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const closed = await f.order("order-closed");
+    await closed.file("closed.pdf");
+    await seedBatch(f, (trx) =>
+      trx
+        .updateTable("purchaseOrder")
+        .set({ status: "Closed" })
+        .where("id", "=", closed.orderId)
+        .execute()
+    );
+    const archived = await f.order("order-archived");
+    await archived.file("archived.pdf");
+    api.purchaseOrders.delete("order-archived");
+
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    expect(await f.activity()).toEqual([]);
+  });
+
+  test("shows an order whose request Ramp does not list, and sends once it does", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    const documentId = await order.file("quote.pdf");
+    const requests = api.orderRequests;
+    api.orderRequests = [];
+    expect(await f.send()).toEqual({ sent: 0, failed: 1 });
+    expect(await f.activity()).toEqual([
+      {
+        entityId: `${documentId}:order-a`,
+        status: "Warning",
+        errorMessage:
+          "quote.pdf did not reach its Ramp purchase order: Ramp lists no request for this purchase order"
+      }
+    ]);
+    api.orderRequests = requests;
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+    expect(await f.activity()).toEqual([]);
+  });
+
+  test("records a file Ramp kept although its answer was lost, and sends the next one after it", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    await order.file("quote.pdf");
+    loseAnswerOf("quote.pdf");
+    expect(await f.send()).toEqual({ sent: 0, failed: 1 });
+    await order.file("terms.pdf");
+    expect(await f.send()).toEqual({ sent: 2, failed: 0 });
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    expect(api.orderFiles.map((a) => a.name)).toEqual([
+      "quote.pdf",
+      "terms.pdf"
+    ]);
+  });
+
+  test("the files of an order Ramp archived follow the order Carbon creates again, at any age", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a", LONG_AGO);
+    const sent = await order.file("quote.pdf");
+    await f.send();
+    await order.file("waited.pdf", "2026-01-06T12:00:00Z");
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    await f.db
+      .updateTable("document")
+      .set({ createdAt: LONG_AGO })
+      .where("id", "=", sent)
+      .execute();
+    await f.mapping.link("purchaseOrder", order.orderId, "ramp", "order-b");
+    api.purchaseOrders.set("order-b", { id: "order-b", created_at: PUSHED_AT });
+    api.orderRequests.push({
+      id: "request-order-b",
+      created_at: "2026-12-14T10:00:01.000Z",
+      purchase_order: { id: "order-b" }
+    });
+    expect(await f.send()).toEqual({ sent: 2, failed: 0 });
+    expect(api.orderFiles.map((a) => `${a.requestId} ${a.name}`)).toEqual([
+      "request-order-a quote.pdf",
+      "request-order-b quote.pdf",
+      "request-order-b waited.pdf"
+    ]);
+  });
+
+  test("holds a file added to a reopened order until it is released again", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    const setStatus = (status: "Draft" | "To Receive") =>
+      seedBatch(f, (trx) =>
+        trx
+          .updateTable("purchaseOrder")
+          .set({ status })
+          .where("id", "=", order.orderId)
+          .execute()
+      );
+    await setStatus("Draft");
+    await order.file("revised.pdf");
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    expect(api.orderFiles).toEqual([]);
+    await setStatus("To Receive");
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+  });
+
+  test("does not take a file a person added in Ramp for an upload that got no answer", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    await order.file("quote.pdf");
+    onUpload(() => Response.json({}, { status: 503 }));
+    expect(await f.send()).toEqual({ sent: 0, failed: 1 });
+    onUpload(() => null);
+    api.orderFiles.push({
+      requestId: "request-order-a",
+      type: "SPEND_REQUEST",
+      name: "approval.pdf"
+    });
+    await f.wait();
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+    expect(api.orderFiles.map((a) => a.name)).toEqual([
+      "approval.pdf",
+      "quote.pdf"
+    ]);
+  });
+
+  test("a run past its time limit looks up no further order, also when it sent nothing", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    for (const id of ["order-a", "order-b"]) {
+      const order = await f.order(id);
+      await order.file(`${id}.pdf`);
+      api.purchaseOrders.delete(id);
+    }
+    expect(await f.run({ budgetMs: 0 })).toMatchObject({ sent: 0, more: true });
+    expect(
+      api.requests.filter((r) => r.path.includes("/purchase-orders/"))
+    ).toHaveLength(1);
+  });
+
+  test("keeps a file on a single line, such as a drawing, in Carbon", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    await order.file("drawing.pdf", undefined, "supplier-interaction-line");
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    expect(api.orderFiles).toEqual([]);
+  });
+
+  test("keeps a retry whose files are off until they are on again", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    await f.bill("draft-a");
+    const documentId = await f.file("invoice.pdf");
+    onUpload(() => Response.json({}, { status: 400 }));
+    await f.send();
+    onUpload(() => null);
+    await f.press("Retry", documentId, "draft-a");
+    expect(await f.sendWith({ pushInvoiceFiles: false })).toEqual({
+      sent: 0,
+      failed: 0
+    });
+    expect(await f.activity()).toHaveLength(1);
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+  });
+
+  // `settings` and `scopes` are what the company's Ramp install stores.
+  const REQUESTS = ["unified_requests:read", "unified_requests:write"];
+  test.for([
+    ["does nothing for a company that never chose", {}, REQUESTS, 0, 0],
+    [
+      "sends it with files on",
+      { pushPurchaseOrderFiles: "true" },
+      REQUESTS,
+      1,
+      1
+    ],
+    [
+      "sends nothing on a connection from before the file scopes",
+      { pushPurchaseOrderFiles: "true" },
+      ["purchase_orders:write"],
+      1,
+      0
+    ],
+    [
+      "sends nothing with files on and orders off",
+      { pushPurchaseOrderFiles: "true", pushPurchaseOrders: "false" },
+      REQUESTS,
+      1,
+      0
+    ],
+    [
+      "does nothing with only invoice files on",
+      { pushInvoiceFiles: "true" },
+      REQUESTS,
+      0,
+      0
+    ]
+  ] as const)(
+    "after an upload to an order %s",
+    async ([, settings, scopes, runs, files], { db, client }) => {
+      const f = await createInvoice(db, client);
+      const { companyId } = f;
+      await patchRampSettings(client, companyId, { metadata: settings });
+      await f.db
+        .updateTable("companyIntegration")
+        .set({
+          metadata: sql`("metadata"::jsonb || ${JSON.stringify({ grantedScopes: scopes })}::jsonb)::json`
+        })
+        .where("companyId", "=", companyId)
+        .where("id", "=", "ramp")
+        .execute();
+      const { orderId } = await f.order("order-a");
+      unwrap(
+        await insertUploadedDocument(callersOf(f, client).system(), {
+          path: `${companyId}/supplier-interaction/${f.prefix}/quote.pdf`,
+          name: "quote.pdf",
+          size: 1,
+          sourceDocument: "Purchase Order",
+          sourceDocumentId: orderId
+        })
+      );
+      const started = receivedEvents({ companyId }).filter(
+        ({ name }) => name === "carbon/ramp-attachments"
+      );
+      expect(started).toHaveLength(runs);
+
+      const resolved = await resolveSyncProvider(client, companyId, "ramp");
+      // What starts the run that follows a new order.
+      expect(resolved!.afterCreate !== undefined).toBe(files > 0);
+      await f.run({ provider: resolved!.provider as RampProvider });
+      expect(api.orderFiles).toHaveLength(files);
     }
   );
 });

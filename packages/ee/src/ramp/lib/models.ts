@@ -441,7 +441,8 @@ export const RampSyncFlagsSchema = z
     pullReimbursements: z.boolean().default(true),
     pushPurchaseOrders: z.boolean().default(true),
     pushInvoices: z.boolean().default(true),
-    pushInvoiceFiles: z.boolean().default(false)
+    pushInvoiceFiles: z.boolean().default(false),
+    pushPurchaseOrderFiles: z.boolean().default(false)
   })
   .prefault({});
 
@@ -469,9 +470,10 @@ export type RampCursors = z.infer<typeof RampCursorsSchema>;
  * the schema default. Applied on every read, so all runtime `metadata.sync.*`
  * gates stay correct without the form and the sync engine agreeing on a shape.
  *
- * `pushInvoiceFiles` is the exception: it came after companies had installed
- * Ramp, so it is OFF until someone turns it on. A toggle added later does the
- * same, or the release changes what those companies sync.
+ * The file toggles are the exception (`laterSyncFlagEnabled`): they came after
+ * companies had installed Ramp, so they are OFF until someone turns them on. A
+ * toggle added later does the same, or the release changes what those companies
+ * sync.
  */
 function flatSyncFlagEnabled(
   raw: Record<string, unknown>,
@@ -481,14 +483,21 @@ function flatSyncFlagEnabled(
   return value !== "false" && value !== false;
 }
 
+function laterSyncFlagEnabled(
+  raw: Record<string, unknown>,
+  key: string
+): boolean {
+  return raw[key] === "true" || raw[key] === true;
+}
+
 const flatSyncFlags = (raw: Record<string, unknown>) => ({
   pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
   pullBills: flatSyncFlagEnabled(raw, "pullBills"),
   pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
   pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
   pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices"),
-  pushInvoiceFiles:
-    raw.pushInvoiceFiles === "true" || raw.pushInvoiceFiles === true
+  pushInvoiceFiles: laterSyncFlagEnabled(raw, "pushInvoiceFiles"),
+  pushPurchaseOrderFiles: laterSyncFlagEnabled(raw, "pushPurchaseOrderFiles")
 });
 
 /**

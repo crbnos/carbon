@@ -194,6 +194,80 @@ describe("RampClient bill attachments", () => {
   });
 });
 
+describe("findPurchaseOrderRequestId", () => {
+  /** Ramp with one order created at noon, and its requests in pages. */
+  function stubRequests(pages: unknown[]) {
+    const searches: URLSearchParams[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => {
+        if (isTokenRequest(input)) {
+          return mockResponse({ access_token: "tok", expires_in: 3600 });
+        }
+        const url = new URL(String(input));
+        if (url.pathname.includes("/purchase-orders/")) {
+          return mockResponse({ created_at: "2026-12-14T12:00:00+00:00" });
+        }
+        searches.push(url.searchParams);
+        return mockResponse(pages[searches.length - 1]);
+      })
+    );
+    return searches;
+  }
+  const others = Array.from({ length: 100 }, (_, i) => ({
+    id: `request-${i}`,
+    purchase_order: { id: `other-${i}` }
+  }));
+  const wanted = { id: "request-x", purchase_order: { id: "order-x" } };
+
+  it("searches a day around the order, past the first page", async () => {
+    const searches = stubRequests([others, [wanted]]);
+    expect(
+      await new RampClient(credentials).findPurchaseOrderRequestId("order-x")
+    ).toBe("request-x");
+    expect(searches[0]!.get("from_created_at")).toBe(
+      "2026-12-13T12:00:00.000Z"
+    );
+    expect(searches[0]!.get("to_created_at")).toBe("2026-12-15T12:00:00.000Z");
+    expect(searches[1]!.get("start")).toBe("request-99");
+  });
+
+  it("reads the list bare or under data", async () => {
+    stubRequests([{ data: [wanted] }]);
+    expect(
+      await new RampClient(credentials).findPurchaseOrderRequestId("order-x")
+    ).toBe("request-x");
+  });
+});
+
+describe("listRequestAttachments", () => {
+  const list = (body: unknown) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) =>
+        mockResponse(
+          isTokenRequest(input)
+            ? { access_token: "tok", expires_in: 3600 }
+            : body
+        )
+      )
+    );
+    return new RampClient(credentials).listRequestAttachments("request-x");
+  };
+  const file = { id: "file-1", filename: "quote.pdf" };
+
+  it.each([[[file]], [{ data: [file] }]])("reads %j", async (body) => {
+    expect(await list(body)).toEqual([file]);
+  });
+
+  // Read as empty, it would let a repeated upload leave a second copy.
+  it("refuses an answer with no list", async () => {
+    await expect(list({ attachments: [file] })).rejects.toThrow(
+      "Ramp did not return a list"
+    );
+  });
+});
+
 describe("RampClient OAuth (authorization code + refresh)", () => {
   const oauthApp = {
     clientId: "carbon-app",

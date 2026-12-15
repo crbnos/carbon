@@ -1075,8 +1075,9 @@ export type Events = {
       reason?: string;
     };
   };
-  // Send the files of Carbon's purchase invoices to their Ramp bills. Fired by
-  // each ramp-sync run and by an upload to a purchase invoice.
+  // Send the files of Carbon's purchase invoices and purchase orders to their
+  // Ramp bills and orders. Fired by each ramp-sync run, by the push of an order
+  // and by an upload to either document.
   "carbon/ramp-attachments": {
     data: {
       companyId: string;

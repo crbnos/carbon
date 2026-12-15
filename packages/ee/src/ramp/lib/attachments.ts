@@ -3,21 +3,22 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 /**
- * Files of a Carbon purchase invoice → attachments of its Ramp bills.
+ * Files of Carbon's purchase invoices and purchase orders → attachments of
+ * their records in Ramp: the bills, and the orders.
  *
  * Every Ramp bill comes from a payment request, so an invoice with two
- * requests has two bills and each gets the files. Selection is by what Ramp
- * lacks, not by when the invoice was posted: a file added after the bill was
- * sent goes out on the next run.
+ * requests has two bills and each gets the files. Ramp keeps an order's files
+ * on the request behind the order. Selection is by what Ramp lacks, not by when
+ * the document was released: a file added later goes out on the next run.
  *
  * Ramp's API cannot remove an attachment, takes one INVOICE per bill, and
- * documents no idempotency key for an upload. So a wrong upload is permanent:
- *   1. Each file and bill pair (`pairId`) has a mapping, written before the
- *      upload with the number of files the bill had, and completed with Ramp's
- *      attachment id.
- *   2. An upload with no clear answer ends the bill's turn, so a bill never has
- *      two of them. A later run settles it before it sends anything else: one
- *      file more on the bill than before means Ramp took it.
+ * replays no upload for a repeated key. So a wrong upload is permanent:
+ *   1. Each file and record pair (`pairId`) has a mapping, written before the
+ *      upload with the number of files the record had that could be this one,
+ *      and completed with Ramp's attachment id.
+ *   2. An upload with no clear answer ends the record's turn, so a record never
+ *      has two of them. A later run settles it before it sends anything else:
+ *      one such file more than before means Ramp took it.
  *   3. While the bill's invoice document waits, or after Ramp refused it, the
  *      files that were there with it go out as supporting files.
  */
@@ -27,6 +28,11 @@ import { getFileExtension } from "@carbon/files";
 import { type RawBuilder, sql } from "kysely";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import {
+  SPEND_PUSHED_PURCHASE_ORDER_STATUSES,
+  SPEND_SETTLED_PURCHASE_ORDER_STATUSES
+} from "../../spend/gates";
+import {
+  RAMP_REQUEST_ATTACHMENT_TYPE,
   type RampAttachmentBill,
   RampAttachmentRefusedError,
   type RampAttachmentType,
@@ -51,27 +57,35 @@ export const RAMP_ATTACHMENT_REFUSED = "RAMP_ATTACHMENT_REFUSED";
  */
 const RUN_BUDGET_MS = 4 * 60_000;
 
+/** The documents whose files go to Ramp. */
+export type RampAttachmentTarget = "Purchase Invoice" | "Purchase Order";
+
+/** The type a file has in Ramp. */
+type SentType = RampAttachmentType | typeof RAMP_REQUEST_ATTACHMENT_TYPE;
+
 /** What a pair's mapping keeps of its upload. */
 type Attempt = {
-  type: RampAttachmentType;
+  type: SentType;
   /** The stored file and the age of its row, by which a copy is known. */
   path: string;
   addedAt: string;
-  /** How many files the bill had before the upload; kept until it is settled. */
+  /** `RampRecord.countLike` before the upload; kept until it is settled. */
   billFiles?: number;
   refusedAt?: string;
 };
 
 type UnsentRampAttachment = {
-  /** `<document id>:<mapped bill id>`. */
+  /** `<document id>:<mapped Ramp id>`. */
   pairId: string;
   documentId: string;
   path: string;
   name: string;
   /** The document's `createdAt`, as Postgres writes it. */
   addedAt: string;
-  requestId: string;
-  mappedBillId: string;
+  target: RampAttachmentTarget;
+  /** The payment request of a bill, or the purchase order. */
+  recordId: string;
+  mappedId: string;
   attempt: Attempt | null;
   attemptIsRecent: boolean;
   /** Ramp refused the bill's invoice document after this file was added. */
@@ -91,11 +105,13 @@ export function rampAttachmentType(
     : "FILE";
 }
 
-/** What Carbon attached to a bill before. */
-type SentToBill = {
+/** What Carbon attached to a bill or an order before. */
+type Sent = {
   hasInvoice: boolean;
-  /** The supporting files. */
+  /** The files that are not a bill's invoice. */
   files: number;
+  /** Ramp's ids of them all. */
+  ids: string[];
   isRecent: boolean;
 };
 
@@ -111,7 +127,7 @@ const isRecent = (updatedAt: RawBuilder<unknown>) =>
  */
 export function billHasInvoice(
   bill: Pick<RampAttachmentBill, "files" | "hasInvoice">,
-  sent: SentToBill
+  sent: Omit<Sent, "ids">
 ): boolean {
   if (sent.isRecent && sent.hasInvoice) return true;
   if (bill.hasInvoice !== undefined) return bill.hasInvoice;
@@ -119,7 +135,7 @@ export function billHasInvoice(
 }
 
 /** The mapped bill id stays the draft's after the bill is submitted. */
-const PAIR_ID = sql<string>`d."id" || ':' || bill."externalId"`;
+const PAIR_ID = sql<string>`d."id" || ':' || m."externalId"`;
 
 /**
  * Uploading a name again replaces the stored file and adds a row, so a newer
@@ -138,41 +154,77 @@ const IS_REPLACED = sql<boolean>`EXISTS (
     )
 )`;
 
-const PAIRS_OF_BILL = sql`
+const PAIRS_OF_RECORD = sql`
   SELECT 1 FROM "externalIntegrationMapping" o
   WHERE o."companyId" = d."companyId"
     AND o."integration" = ${RAMP}
     AND o."entityType" = ${RAMP_ATTACHMENT_ENTITY}
-    AND split_part(o."entityId", ':', 2) = bill."externalId"`;
+    AND split_part(o."entityId", ':', 2) = m."externalId"`;
 
 /** The bill has these bytes from a newer row, since trashed or deleted. */
-const IS_SENT_AS_COPY = sql<boolean>`EXISTS (${PAIRS_OF_BILL}
+const IS_SENT_AS_COPY = sql<boolean>`EXISTS (${PAIRS_OF_RECORD}
     AND o."externalId" IS NOT NULL
     AND o."metadata"->>'path' = d."path"
     AND (o."metadata"->>'addedAt')::timestamptz >= d."createdAt"
 )`;
 
-const INVOICE_REFUSED_SINCE = sql<boolean>`EXISTS (${PAIRS_OF_BILL}
+const INVOICE_REFUSED_SINCE = sql<boolean>`EXISTS (${PAIRS_OF_RECORD}
     AND o."externalId" IS NULL
     AND o."metadata"->>'type' = 'INVOICE'
     AND (o."metadata"->>'refusedAt')::timestamptz > d."createdAt"
 )`;
 
-/** Each file and Ramp bill pair that Ramp lacks and Carbon could send. */
+/**
+ * Released and not settled. An order reopened for a revision keeps its files
+ * until it is released again, and Ramp archives a settled one, which then takes
+ * no files.
+ */
+const ORDER_STATUSES = SPEND_PUSHED_PURCHASE_ORDER_STATUSES.filter(
+  (status) => !SPEND_SETTLED_PURCHASE_ORDER_STATUSES.includes(status)
+);
+
+/** The records whose files go to Ramp, by the document the files are on. */
+function rampAttachmentRecords(db: Kysely<KyselyDatabase>, companyId: string) {
+  const requests = db
+    .selectFrom("paymentRequest as r")
+    .select([
+      sql<RampAttachmentTarget>`'Purchase Invoice'`.as("target"),
+      sql<string>`${RAMP_PAYMENT_REQUEST_ENTITY}::text`.as("entityType"),
+      "r.id as recordId",
+      "r.purchaseInvoiceId as documentId",
+      "r.requestNumber as sequence"
+    ])
+    .where("r.companyId", "=", companyId)
+    .where("r.status", "in", ["Sent", "Paid"]);
+  const orders = db
+    .selectFrom("purchaseOrder as o")
+    .select([
+      sql<RampAttachmentTarget>`'Purchase Order'`.as("target"),
+      sql<string>`'purchaseOrder'`.as("entityType"),
+      "o.id as recordId",
+      "o.id as documentId",
+      sql<number>`0`.as("sequence")
+    ])
+    .where("o.companyId", "=", companyId)
+    .where("o.status", "in", ORDER_STATUSES);
+  return requests.unionAll(orders);
+}
+
+/** Each file and Ramp record pair that Ramp lacks and Carbon could send. */
 const sendablePairs = (db: Kysely<KyselyDatabase>, companyId: string) =>
   db
     .selectFrom("document as d")
-    .innerJoin("paymentRequest as r", (join) =>
+    .innerJoin(rampAttachmentRecords(db, companyId).as("t"), (join) =>
       join
-        .onRef("r.purchaseInvoiceId", "=", "d.sourceDocumentId")
-        .onRef("r.companyId", "=", "d.companyId")
+        .onRef("t.documentId", "=", "d.sourceDocumentId")
+        .on(sql`d."sourceDocument"::text`, "=", sql.ref("t.target"))
     )
-    .innerJoin("externalIntegrationMapping as bill", (join) =>
+    .innerJoin("externalIntegrationMapping as m", (join) =>
       join
-        .onRef("bill.entityId", "=", "r.id")
-        .onRef("bill.companyId", "=", "d.companyId")
-        .on("bill.integration", "=", RAMP)
-        .on("bill.entityType", "=", RAMP_PAYMENT_REQUEST_ENTITY)
+        .onRef("m.entityId", "=", "t.recordId")
+        .onRef("m.entityType", "=", "t.entityType")
+        .onRef("m.companyId", "=", "d.companyId")
+        .on("m.integration", "=", RAMP)
     )
     .leftJoin("externalIntegrationMapping as a", (join) =>
       join
@@ -181,16 +233,14 @@ const sendablePairs = (db: Kysely<KyselyDatabase>, companyId: string) =>
         .on("a.integration", "=", RAMP)
         .on("a.entityType", "=", RAMP_ATTACHMENT_ENTITY)
     )
-    .where("bill.externalId", "is not", null)
+    .where("m.externalId", "is not", null)
     .where("a.externalId", "is", null)
     .where("d.companyId", "=", companyId)
     .where("d.active", "=", true)
-    .where("d.sourceDocument", "=", "Purchase Invoice")
-    // A line's files (drawings, certificates) have the invoice's id too.
+    // A line's files (drawings, certificates) have the document's id too.
     .where(
       sql<boolean>`NOT starts_with(d."path", ${`${companyId}/supplier-interaction-line/`})`
     )
-    .where("r.status", "in", ["Sent", "Paid"])
     .where(sql<boolean>`NOT ${IS_REPLACED}`)
     .where(sql<boolean>`NOT ${IS_SENT_AS_COPY}`);
 
@@ -198,14 +248,19 @@ const sendablePairs = (db: Kysely<KyselyDatabase>, companyId: string) =>
  * The pairs to send now, oldest file first.
  *
  * `floor` keeps a first run from sending a company's whole history: the file
- * or its bill must be that recent. A pair someone retried in Sync Activity is
- * selected at any age. One that Ramp refused or someone skipped is selected
- * only then.
+ * or its record in Ramp must be that recent. A pair someone retried in Sync
+ * Activity is selected at any age. One that Ramp refused or someone skipped is
+ * selected only then. An order is as recent as its last push: a revision, or a
+ * new order in place of one Ramp archived, brings the files that waited for it.
  */
 async function loadUnsentRampAttachments(
   db: Kysely<KyselyDatabase>,
-  args: { companyId: string; floor: string },
-  only?: Pick<UnsentRampAttachment, "documentId" | "requestId">
+  args: {
+    companyId: string;
+    floor: string;
+    targets: readonly RampAttachmentTarget[];
+  },
+  only?: Pick<UnsentRampAttachment, "documentId" | "recordId">
 ): Promise<UnsentRampAttachment[]> {
   const activity = sql`
     SELECT 1 FROM "accountingSyncOperation" op
@@ -220,8 +275,9 @@ async function loadUnsentRampAttachments(
       "d.path",
       "d.name",
       sql<string>`d."createdAt"::text`.as("addedAt"),
-      "r.id as requestId",
-      sql<string>`bill."externalId"`.as("mappedBillId"),
+      "t.target",
+      "t.recordId",
+      sql<string>`m."externalId"`.as("mappedId"),
       sql<Attempt | null>`a."metadata"`.as("attempt"),
       isRecent(sql`a."updatedAt"`).as("attemptIsRecent"),
       INVOICE_REFUSED_SINCE.as("invoiceRefusedSince")
@@ -230,53 +286,62 @@ async function loadUnsentRampAttachments(
       sql<boolean>`(
         EXISTS (${activity} AND op."status" = 'Pending')
         OR (
-          (d."createdAt" >= ${args.floor} OR bill."createdAt" >= ${args.floor})
+          (
+            d."createdAt" >= ${args.floor}
+            OR m."createdAt" >= ${args.floor}
+            OR (t."target" = 'Purchase Order' AND m."updatedAt" >= ${args.floor})
+          )
           AND NOT EXISTS (${activity} AND (
             op."status" = 'Skipped' OR op."errorCode" = ${RAMP_ATTACHMENT_REFUSED}
           ))
         )
       )`
     )
+    .where("t.target", "in", args.targets)
     .$if(only !== undefined, (query) =>
       query
         .where("d.id", "=", only!.documentId)
-        .where("r.id", "=", only!.requestId)
+        .where("t.recordId", "=", only!.recordId)
     )
     .orderBy("d.createdAt")
     .orderBy("d.id")
-    .orderBy("r.requestNumber")
+    .orderBy("t.sequence")
     .execute();
 }
 
-/** What Carbon already attached to each of the bills, by mapped bill id. */
-async function loadSentToBills(
+/** What Carbon already attached to each of the records, by mapped Ramp id. */
+async function loadSent(
   db: Kysely<KyselyDatabase>,
-  args: { companyId: string; mappedBillIds: string[] }
-): Promise<Map<string, SentToBill>> {
-  if (args.mappedBillIds.length === 0) return new Map();
-  const billId = sql<string>`split_part("entityId", ':', 2)`;
+  args: { companyId: string; mappedIds: string[] }
+): Promise<Map<string, Sent>> {
+  if (args.mappedIds.length === 0) return new Map();
+  const mappedId = sql<string>`split_part("entityId", ':', 2)`;
   const type = sql<string>`"metadata"->>'type'`;
   const rows = await db
     .selectFrom("externalIntegrationMapping")
     .select([
-      billId.as("billId"),
+      mappedId.as("mappedId"),
       sql<boolean>`bool_or(${type} = 'INVOICE')`.as("hasInvoice"),
-      sql<number>`(count(*) filter (where ${type} = 'FILE'))::int`.as("files"),
+      sql<number>`(count(*) filter (where ${type} <> 'INVOICE'))::int`.as(
+        "files"
+      ),
+      sql<string[]>`array_agg("externalId")`.as("ids"),
       isRecent(sql`max("updatedAt")`).as("isRecent")
     ])
     .where("companyId", "=", args.companyId)
     .where("integration", "=", RAMP)
     .where("entityType", "=", RAMP_ATTACHMENT_ENTITY)
     .where("externalId", "is not", null)
-    .where(billId, "in", args.mappedBillIds)
-    .groupBy(billId)
+    .where(mappedId, "in", args.mappedIds)
+    .groupBy(mappedId)
     .execute();
-  return new Map(rows.map(({ billId, ...sent }) => [billId, sent]));
+  return new Map(rows.map(({ mappedId, ...sent }) => [mappedId, sent]));
 }
 
 /**
  * The pairs in Sync Activity that Carbon can no longer send, or has sent: the
- * file was replaced, trashed or deleted, or its payment request cancelled.
+ * file was replaced, trashed or deleted, its payment request cancelled or its
+ * order closed. One whose push is off stays: it goes out once that is on.
  */
 async function loadSettledActivity(
   db: Kysely<KyselyDatabase>,
@@ -304,7 +369,66 @@ async function loadSettledActivity(
   return rows.map((row) => row.entityId);
 }
 
-/** Each entry is a file and bill pair, by `pairId`. */
+/** A bill or an order in Ramp, ready to take files. */
+type RampRecord = {
+  /** How many files it has, of any type. */
+  files: number;
+  hasInvoice?: boolean;
+  /**
+   * How many of its files can be the one named `name`: one more than before an
+   * upload means Ramp took it.
+   */
+  countLike: (name: string) => number;
+  upload: (args: {
+    file: Blob;
+    name: string;
+    type: SentType;
+  }) => Promise<{ id?: string }>;
+};
+
+/** The record a file goes on, or null when Ramp no longer has it. */
+async function openRecord(
+  ramp: RampClient,
+  { target, recordId, mappedId }: UnsentRampAttachment,
+  sent: Sent
+): Promise<RampRecord | null> {
+  if (target === "Purchase Order") {
+    const requestId = await ramp.findPurchaseOrderRequestId(mappedId);
+    if (!requestId) return null;
+    const attachments = await ramp.listRequestAttachments(requestId);
+    return {
+      files: attachments.length,
+      // People add files to a request too, so only the name tells. Carbon's own
+      // are left out: the list may lack one it just sent.
+      countLike: (name) =>
+        attachments.filter(
+          ({ id, filename }) => filename === name && !sent.ids.includes(id)
+        ).length,
+      upload: (args) => ramp.uploadRequestAttachment(requestId, args)
+    };
+  }
+  const bill = await ramp.findBillForAttachment(recordId);
+  if (!bill) return null;
+  const record: RampRecord = {
+    files: bill.files,
+    hasInvoice: bill.hasInvoice,
+    // A draft's files have no names.
+    countLike: () => record.files,
+    upload: (args) =>
+      ramp.uploadBillAttachment(bill, {
+        ...args,
+        type: args.type as RampAttachmentType
+      })
+  };
+  return record;
+}
+
+const RAMP_RECORD_NAME: Record<RampAttachmentTarget, string> = {
+  "Purchase Invoice": "bill",
+  "Purchase Order": "purchase order"
+};
+
+/** Each entry is a file and Ramp record pair, by `pairId`. */
 export type RampAttachmentPushResult = {
   sent: string[];
   /** Tried again on a later run. */
@@ -324,6 +448,8 @@ type Run = {
   ramp: RampClient;
   companyId: string;
   userId: string;
+  /** The documents whose push is on; files of the others wait. */
+  targets: readonly RampAttachmentTarget[];
   floor: string;
   readFile: (path: string) => Promise<Blob | null>;
   /** Whether the run may start another upload. It always may start one. */
@@ -333,11 +459,12 @@ type Run = {
 
 /**
  * Sends each file Ramp lacks. One file's failure does not stop the other
- * bills; a rate limit does, and leaves the rest to the next run.
+ * records; a rate limit does, and leaves the rest to the next run.
  *
  * @param args.readFile - The stored file, or null when it was deleted. Deleting
  * a file leaves its document row, so a missing one is passed over.
- * @param args.budgetMs - How long the run starts new uploads; it always makes one.
+ * @param args.budgetMs - How long the run starts new work; it always opens one
+ * record, and sends that record a file.
  */
 export async function pushRampAttachments({
   budgetMs = RUN_BUDGET_MS,
@@ -347,27 +474,35 @@ export async function pushRampAttachments({
 }): Promise<RampAttachmentPushResult> {
   const { db, companyId } = args;
   const startedAt = performance.now();
+  const inBudget = () => performance.now() - startedAt < budgetMs;
   const run: Run = {
     ...args,
     uploads: 0,
-    hasTime: () =>
-      run.uploads === 0 || performance.now() - startedAt < budgetMs,
+    hasTime: () => run.uploads === 0 || inBudget(),
     result: { sent: [], failed: [], refused: [], settled: [], more: false }
   };
 
   const unsent = await loadUnsentRampAttachments(db, args);
-  const bills = Map.groupBy(unsent, (file) => file.mappedBillId);
-  const sentToBills = await loadSentToBills(db, {
+  const records = Map.groupBy(unsent, (file) => file.mappedId);
+  const sentByRecord = await loadSent(db, {
     companyId,
-    mappedBillIds: [...bills.keys()]
+    mappedIds: [...records.keys()]
   });
-  for (const [mappedBillId, files] of bills) {
-    const sent = sentToBills.get(mappedBillId) ?? {
+  let opened = 0;
+  for (const [mappedId, files] of records) {
+    // Finding a record takes time too, also for one that gets no upload.
+    if (opened > 0 && !inBudget()) {
+      run.result.more = true;
+      break;
+    }
+    opened += 1;
+    const sent = sentByRecord.get(mappedId) ?? {
       hasInvoice: false,
       files: 0,
+      ids: [],
       isRecent: false
     };
-    if ((await sendToBill(run, files, sent)) === "stop") break;
+    if ((await sendToRecord(run, files, sent)) === "stop") break;
   }
 
   run.result.settled.push(...(await loadSettledActivity(db, companyId)));
@@ -376,26 +511,26 @@ export async function pushRampAttachments({
 
 const failure = (file: UnsentRampAttachment, err: unknown) => ({
   id: file.pairId,
-  message: `${file.name} did not reach its Ramp bill: ${err instanceof Error ? err.message : String(err)}`
+  message: `${file.name} did not reach its Ramp ${RAMP_RECORD_NAME[file.target]}: ${err instanceof Error ? err.message : String(err)}`
 });
 
-/** Sends one bill its files. "stop" ends the run, "next" goes to the next bill. */
-async function sendToBill(
+/** Sends one record its files. "stop" ends the run, "next" goes to the next one. */
+async function sendToRecord(
   run: Run,
   files: UnsentRampAttachment[],
-  sent: SentToBill
+  sent: Sent
 ): Promise<"next" | "stop"> {
   const { db, ramp, result } = run;
-  let bill: RampAttachmentBill | null;
+  let record: RampRecord | null;
   try {
-    bill = await ramp.findBillForAttachment(files[0]!.requestId);
+    record = await openRecord(ramp, files[0]!, sent);
   } catch (err) {
     if (err instanceof RampRateLimitError) return "stop";
     result.failed.push(...files.map((file) => failure(file, err)));
     return "next";
   }
-  if (!bill) {
-    // Someone discarded the draft in Ramp: there is nothing to attach to.
+  if (!record) {
+    // Someone discarded the draft or archived the order in Ramp: there is nothing to attach to.
     result.settled.push(...files.map((file) => file.pairId));
     return "next";
   }
@@ -403,15 +538,15 @@ async function sendToBill(
   if (sent.isRecent) {
     // Ramp may not list yet what an earlier run just sent.
     const sentFiles = sent.files + (sent.hasInvoice ? 1 : 0);
-    bill.files = Math.max(bill.files, sentFiles);
+    record.files = Math.max(record.files, sentFiles);
   }
-  const unsent = await settleUnanswered(run, bill, files, sent);
+  const unsent = await settleUnanswered(run, record, files, sent);
   // Last, so a file that keeps failing holds up no other.
   const failedBefore = unsent.filter(
     (file) => file.attempt && !file.attempt.refusedAt
   );
   const others = unsent.filter((file) => !failedBefore.includes(file));
-  let hasInvoice = billHasInvoice(bill, sent);
+  let hasInvoice = billHasInvoice(record, sent);
   let invoiceWaits = failedBefore.some(
     (file) => file.attempt?.type === "INVOICE"
   );
@@ -421,11 +556,14 @@ async function sendToBill(
       return "stop";
     }
     const isTheInvoice = file.attempt?.type === "INVOICE";
-    const type = rampAttachmentType(
-      file.name,
-      hasInvoice ||
-        (!isTheInvoice && (invoiceWaits || file.invoiceRefusedSince))
-    );
+    const type =
+      file.target === "Purchase Order"
+        ? RAMP_REQUEST_ATTACHMENT_TYPE
+        : rampAttachmentType(
+            file.name,
+            hasInvoice ||
+              (!isTheInvoice && (invoiceWaits || file.invoiceRefusedSince))
+          );
     let bytes: Blob | null;
     try {
       bytes = await run.readFile(file.path);
@@ -442,7 +580,7 @@ async function sendToBill(
         type,
         path: file.path,
         addedAt: file.addedAt,
-        billFiles: bill.files
+        billFiles: record.countLike(file.name)
       });
     } catch (err) {
       invoiceWaits ||= type === "INVOICE";
@@ -452,7 +590,7 @@ async function sendToBill(
 
     run.uploads += 1;
     try {
-      const attachment = await ramp.uploadBillAttachment(bill, {
+      const attachment = await record.upload({
         file: bytes,
         name: file.name,
         type
@@ -481,26 +619,26 @@ async function sendToBill(
     }
     result.sent.push(file.pairId);
     count(sent, type);
-    bill.files += 1;
+    record.files += 1;
     hasInvoice ||= type === "INVOICE";
   }
   return "next";
 }
 
 /**
- * Finds out what became of the bill's upload that got no answer. Returns the
+ * Finds out what became of the record's upload that got no answer. Returns the
  * files to send now: none while Ramp may not list that upload yet.
  */
 async function settleUnanswered(
   run: Run,
-  bill: RampAttachmentBill,
+  record: RampRecord,
   files: UnsentRampAttachment[],
-  sent: SentToBill
+  sent: Sent
 ): Promise<UnsentRampAttachment[]> {
   const file = files.find((file) => file.attempt?.billFiles !== undefined);
   if (!file?.attempt) return files;
   const { billFiles = 0, ...attempt } = file.attempt;
-  if (bill.files > billFiles) {
+  if (record.countLike(file.name) > billFiles) {
     // Ramp took it. Its id was in the answer Carbon never got.
     await complete(run, file, attempt.type, `unanswered:${file.pairId}`);
     count(sent, attempt.type);
@@ -513,7 +651,7 @@ async function settleUnanswered(
   return files;
 }
 
-function count(sent: SentToBill, type: RampAttachmentType) {
+function count(sent: Sent, type: SentType) {
   sent.isRecent = true;
   if (type === "INVOICE") sent.hasInvoice = true;
   else sent.files += 1;
@@ -522,7 +660,7 @@ function count(sent: SentToBill, type: RampAttachmentType) {
 async function complete(
   run: Run,
   file: UnsentRampAttachment,
-  type: RampAttachmentType,
+  type: SentType,
   attachmentId: string
 ): Promise<void> {
   const metadata: Attempt = { type, path: file.path, addedAt: file.addedAt };

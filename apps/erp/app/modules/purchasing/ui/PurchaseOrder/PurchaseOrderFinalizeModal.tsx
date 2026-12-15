@@ -14,6 +14,7 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
+  toast,
   VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
@@ -33,6 +34,7 @@ import { useIntegrations } from "~/hooks/useIntegrations";
 import { path } from "~/utils/path";
 import { purchaseOrderFinalizeValidator } from "../../purchasing.models";
 import type { PurchaseOrder } from "../../types";
+import { useSupplierInteractionDocuments } from "../SupplierInteraction/SupplierInteractionDocuments";
 
 type PurchaseOrderFinalizeModalProps = {
   purchaseOrder?: PurchaseOrder;
@@ -81,6 +83,16 @@ const PurchaseOrderFinalizeBody = ({
   if (!orderId) throw new Error("orderId not found");
 
   const { t } = useLingui();
+  const interactionId = purchaseOrder?.supplierInteractionId;
+  const { upload, isUploading } = useSupplierInteractionDocuments({
+    id: orderId,
+    interactionId: interactionId ?? "",
+    type: "Purchase Order"
+  });
+  const onUpload = (files: File[]) => {
+    if (interactionId) void upload(files);
+    else toast.error(t`Cannot upload — supplier interaction not yet created`);
+  };
   const integrations = useIntegrations();
   const canEmail = integrations.has("email");
 
@@ -155,9 +167,8 @@ const PurchaseOrderFinalizeBody = ({
                 helperText={t`Type an email and press Enter to add an external recipient`}
               />
               <AttachmentsList
-                supplierInteractionId={
-                  purchaseOrder?.supplierInteractionId ?? null
-                }
+                onUpload={onUpload}
+                isUploading={isUploading}
                 attachments={resolvedAttachments}
               />
             </>

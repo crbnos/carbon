@@ -302,10 +302,11 @@ export const rampSyncFunction = inngest.createFunction(
       }
     );
 
-    // After the request pushes, so a new bill gets its files now.
+    // After the order and request pushes, so a new order or bill gets its files
+    // now. The job decides whose files it may send.
     if (
-      metadata.sync.pushInvoiceFiles &&
-      !("skipped" in paymentRequestResult)
+      metadata.sync.pushInvoiceFiles ||
+      metadata.sync.pushPurchaseOrderFiles
     ) {
       await step.sendEvent("ramp-attachments", {
         name: "carbon/ramp-attachments",

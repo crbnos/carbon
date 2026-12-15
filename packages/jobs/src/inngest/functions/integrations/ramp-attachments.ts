@@ -12,9 +12,10 @@ import { notifyRampAttention } from "./ramp-sync-shared";
 import { resolveSyncProvider } from "./sync-provider";
 
 /**
- * Sends purchase invoice files to their Ramp bills. One run per company at a
- * time: two would both find a file unsent and send it twice. An upload of
- * several files starts a run for each; those after the first find nothing left.
+ * Sends purchase invoice files to their Ramp bills and purchase order files to
+ * their Ramp orders. One run per company at a time: two would both find a file
+ * unsent and send it twice. An upload of several files starts a run for each;
+ * those after the first find nothing left.
  */
 export const rampAttachmentsFunction = inngest.createFunction(
   {
@@ -54,7 +55,7 @@ export const rampAttachmentsFunction = inngest.createFunction(
         notifyRampAttention({
           companyId,
           userId: result.updatedBy,
-          body: `Ramp refused ${result.refused} invoice file(s). Review Sync Activity in the Ramp integration`
+          body: `Ramp refused ${result.refused} file(s). Review Sync Activity in the Ramp integration`
         })
       );
     }

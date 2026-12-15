@@ -68,9 +68,18 @@ type SyncConfirmation = {
 /** A file Ramp took on a bill or a draft, by the bill's id. */
 type UploadedAttachment = { billId: string; type: string; name: string };
 
+/** The request behind a Ramp purchase order, as the request list returns it. */
+type OrderRequest = {
+  id: string;
+  created_at: string;
+  purchase_order: { id: string };
+  existing_spend_request?: { id: string } | null;
+};
+
 /** Ramp's API: lists what it holds and records every request. */
 export function rampApi() {
   const requests: RampRequest[] = [];
+  const usedKeys = new Set<string>();
   const api = {
     bills: [] as RampBill[],
     /** Draft bills, as Carbon created them (`POST /bills/drafts`) or a test put them. */
@@ -84,6 +93,10 @@ export function rampApi() {
     transactions: [] as RampTransaction[],
     /** Purchase orders by id, as Ramp returns them. */
     purchaseOrders: new Map<string, unknown>(),
+    /** The requests behind the orders, newest first. */
+    orderRequests: [] as OrderRequest[],
+    /** The files Carbon attached to those requests, in order. */
+    orderFiles: [] as { requestId: string; type: string; name: string }[],
     requests,
     /** The outcomes Carbon reported, in order. */
     confirmations: () =>
@@ -144,6 +157,37 @@ export function rampApi() {
           { status: 201 }
         );
       }
+      const requestId = url.pathname.match(
+        /\/unified-requests\/([^/]+)\/attachments$/
+      )?.[1];
+      if (requestId) {
+        if (!form) {
+          return Response.json(
+            api.orderFiles.flatMap((file, i) =>
+              file.requestId === requestId
+                ? [{ id: `order-file-${i + 1}`, filename: file.name }]
+                : []
+            )
+          );
+        }
+        const key = new Headers(init?.headers).get("X-Idempotency-Key");
+        if (!key || usedKeys.has(key)) {
+          return Response.json(
+            { error_v2: { message: "Idempotency key missing or used" } },
+            { status: 400 }
+          );
+        }
+        usedKeys.add(key);
+        api.orderFiles.push({
+          requestId,
+          type: String(form.get("attachment_type")),
+          name: (form.get("file") as File).name
+        });
+        return Response.json(
+          { id: `order-file-${api.orderFiles.length}` },
+          { status: 201 }
+        );
+      }
       const purchaseOrder = api.purchaseOrders.get(
         url.pathname.split("/").at(-1)!
       );
@@ -167,6 +211,15 @@ export function rampApi() {
           return Response.json({
             data: api.drafts.filter((draft) => draft.remote_id === remoteId)
           });
+        }
+        case "/developer/v1/unified-requests": {
+          const from = url.searchParams.get("from_created_at")!;
+          const to = url.searchParams.get("to_created_at")!;
+          return Response.json(
+            api.orderRequests.filter(
+              (row) => row.created_at >= from && row.created_at <= to
+            )
+          );
         }
         case "/developer/v1/transactions":
           return Response.json({ data: api.transactions });
@@ -261,8 +314,10 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
       pullReimbursements: true,
       pushPurchaseOrders: true,
       pushInvoices: true,
-      pushInvoiceFiles: true
-    }
+      pushInvoiceFiles: true,
+      pushPurchaseOrderFiles: true
+    },
+    grantedScopes: ["unified_requests:read", "unified_requests:write"]
   } as RampIntegrationMetadata;
 
   return {

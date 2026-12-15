@@ -17,7 +17,8 @@ const sync: RampIntegrationMetadata["sync"] = {
   pullReimbursements: true,
   pushPurchaseOrders: true,
   pushInvoices: true,
-  pushInvoiceFiles: false
+  pushInvoiceFiles: false,
+  pushPurchaseOrderFiles: false
 };
 
 /** Metadata carrying a mode and a toggle set. */

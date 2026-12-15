@@ -37,11 +37,23 @@ their vendors there. Things to know:
   into several payment requests, each request's bill gets them. The first PDF, PNG or
   JPEG becomes the bill's invoice document and the others are supporting files.
   - Files added on the purchase order also show on the invoice, but aren't sent to its
-    bill. Nor are files added on an invoice line. Add the supplier's invoice on the
-    invoice itself.
-  - Deleting a file in Carbon doesn't remove it from Ramp.
-  - When you turn it on, files and bills from the past week are sent too. Older ones
-    aren't.
+    bill. Add the supplier's invoice on the invoice itself.
+- **Purchase order files follow the order, if you turn that on.** It's off until you
+  switch on **Purchase order files** under **Sync**. Files you add on a purchase order,
+  and the PDF Carbon makes when you finalize it, are then attached to the order in Ramp
+  under **Documentation**, also when you add them later. Ramp doesn't show them to the
+  vendor. Finalizing the order again adds its new PDF beside the old one. Files you
+  add while the order is reopened go out once it is released again.
+  - If you connected Ramp before this setting existed, no order files are sent until you
+    turn on the `unified_requests` scopes in your own Ramp app, if you use one, and
+    [connect again](#change-the-mode-environment-or-app).
+  - Files on the supplier quote it came from aren't sent.
+  - Orders made from the same supplier quote share one folder. When you add a file
+    with the same name to two of them, only the last one gets it.
+- **Files on a single line aren't sent.** Add a file to the invoice or order itself.
+- **Files stay in Ramp.** Deleting a file in Carbon doesn't remove it from Ramp.
+- **Turning files on sends the past week's too.** Older files stay behind unless their
+  bill is newer, or their order was sent or updated in Ramp within the week.
 - **A paid invoice sends no bill.** When a payment in Carbon settles an invoice, its
   open payment requests are cancelled before they reach Ramp. If Ramp already holds
   the draft bill, Sync Activity asks you to discard it in Ramp.
@@ -115,7 +127,8 @@ their vendors there. Things to know:
 
   You land back in Carbon. A sandbox connection shows a **Sandbox** badge on the
   Ramp card. Open the Ramp integration and choose what syncs under **Sync**.
-  Everything is on to start with, except **Invoice files**.
+  Everything is on to start with, except **Invoice files** and
+  **Purchase order files**.
 
   If you picked **Carbon is my accounting system**, also fill in the accounts under
   **Accounts**. Card spend can't sync until **Card liability account** is set.
@@ -127,6 +140,7 @@ their vendors there. Things to know:
 | | Carbon is my accounting system | Another system posts my ledger |
 | --- | :---: | :---: |
 | Create and update purchase orders | ✓ | ✓ |
+| Find the request behind a purchase order, and attach files to it | ✓ | ✓ |
 | Create draft bills, and see bills and their payments | ✓ | ✓ |
 | Create vendors | ✓ | ✓ |
 | See your business and its entities | ✓ | ✓ |
@@ -156,6 +170,8 @@ repayments:read
 statements:read
 transactions:read
 transfers:read
+unified_requests:read
+unified_requests:write
 vendors:read
 vendors:write
 ```
@@ -171,6 +187,8 @@ entities:read
 offline_access
 purchase_orders:read
 purchase_orders:write
+unified_requests:read
+unified_requests:write
 vendors:read
 vendors:write
 ```
@@ -183,6 +201,7 @@ vendors:write
 | --- | --- |
 | *Another system is connected to Ramp as its accounting system* | Your other accounting system already holds Ramp's one spot. Uninstall Ramp in Carbon, then connect again and pick **Another system posts my ledger**. Or disconnect the other system in Ramp, then open the Ramp integration in Carbon and save its settings. |
 | *Ramp denied the connection* | Ramp refused access, for example because it was cancelled. Connect again and allow access, signed in as an Admin or Business Owner. |
+| *Your Ramp app is missing a scope* | Turn on every scope in [the list](#use-your-own-ramp-app) for your Ramp app, then connect again. An app made for an earlier version of Carbon can lack the newer ones. |
 | *No Ramp environment chosen* | The connect didn't say Production or Sandbox. Press **Install** on the Ramp card and choose one. |
 | *Couldn't start the Ramp connection* | Carbon couldn't save your Ramp app before sending you to Ramp. Connect again. |
 | *Ramp is connected to another environment* | Ramp is installed in Production or Sandbox already. Uninstall Ramp in Carbon, then connect it in the other environment. |
@@ -196,7 +215,7 @@ vendors:write
 | *Your Ramp app is missing* | Enter both the client ID and the client secret of your Ramp app, as Ramp shows them. |
 | *Carbon's Ramp app isn't available here* | Carbon's app connects to Ramp production only, and only when your Carbon has one. Use your own Ramp app. |
 | A bill didn't reach Ramp, and **Sync Activity** says the supplier *needs a contact email*, *a country* or *a two-letter state* | Add the missing detail to the supplier in Carbon. The bill is retried on the next sync. |
-| **Sync Activity** says a file *did not reach its Ramp bill* | The message gives the reason. When Ramp doesn't accept the file, for example its type or size, add a version it accepts to the invoice, or attach the file in Ramp. **Retry** sends the same file again. After any other error, Carbon tries again on each sync for a week. |
+| **Sync Activity** says a file *did not reach its Ramp bill* or *purchase order* | The message gives the reason. When Ramp doesn't accept the file, for example its type or size, add a version it accepts to the invoice or order, or attach the file in Ramp. **Retry** sends the same file again. After any other error, Carbon tries again on each sync for a week. |
 | *Ramp connected but setup didn't finish* | Open the Ramp integration and save its settings to finish setup. If that fails too, uninstall Ramp and connect again. |
 
 ## Change the mode, environment or app
@@ -235,7 +254,7 @@ environment you connect to.
    and turn on the **refresh token** grant.
 2. Open **Set scopes** and turn on every scope in the first list above (it includes
    the second). If one is missing, Ramp refuses the connection with
-   `invalid_scope`, and Carbon shows *Ramp denied the connection*.
+   `invalid_scope`, and Carbon shows *Your Ramp app is missing a scope*.
 3. Add the **Redirect URL** that Carbon's connect dialog shows:
    `https://<your Carbon address>/api/integrations/ramp/oauth`.
 4. Copy the app's client ID and client secret into Carbon's connect dialog.
