@@ -3101,9 +3101,6 @@ msgstr "Rinomina"
 msgid "Rental"
 msgstr "Noleggio"
 
-msgid "Rental unit, no warranty"
-msgstr "Unità a noleggio, senza garanzia"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Riaprire il sottoassieme e creare un'unità di ricambio"
 

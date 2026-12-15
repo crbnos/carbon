@@ -3101,9 +3101,6 @@ msgstr "重命名"
 msgid "Rental"
 msgstr "租赁"
 
-msgid "Rental unit, no warranty"
-msgstr "租赁件，不提供保修"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "重新打开子装配件并创建替代件"
 

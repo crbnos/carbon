@@ -3101,9 +3101,6 @@ msgstr "名前変更"
 msgid "Rental"
 msgstr "レンタル"
 
-msgid "Rental unit, no warranty"
-msgstr "レンタル品、保証なし"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "サブアセンブリを再オープンし、代替品を作成"
 

@@ -3101,9 +3101,6 @@ msgstr "이름 바꾸기"
 msgid "Rental"
 msgstr "대여"
 
-msgid "Rental unit, no warranty"
-msgstr "대여 개, 보증 없음"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 

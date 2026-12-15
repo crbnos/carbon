@@ -148,6 +148,23 @@ export async function getServiceUnit(
     .maybeSingle();
 }
 
+/**
+ * The number of the rental agreement a rental line is on. Pass the system
+ * client: a technician sees it without rental agreement access.
+ */
+export async function getRentalAgreementNumber(
+  client: Client,
+  companyId: string,
+  rentalAgreementLineId: string
+) {
+  return client
+    .from("rentalAgreementLine")
+    .select("rentalAgreement(rentalAgreementId)")
+    .eq("id", rentalAgreementLineId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
 /** One job, with its customer, asset (and warranty dates), item and serial. */
 export async function getServiceJob(
   client: Client,

@@ -3101,9 +3101,6 @@ msgstr "Переименовать"
 msgid "Rental"
 msgstr "Аренда"
 
-msgid "Rental unit, no warranty"
-msgstr "Единица аренды, без гарантии"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Открыть заново узел и создать единицу для замены"
 

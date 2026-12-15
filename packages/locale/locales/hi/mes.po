@@ -3101,9 +3101,6 @@ msgstr "नाम बदलें"
 msgid "Rental"
 msgstr "किराया"
 
-msgid "Rental unit, no warranty"
-msgstr "किराये की इकाई, कोई वारंटी नहीं"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "सब-असेंबली को फिर से खोलें और एक रिप्लेसमेंट इकाई बनाएँ"
 

@@ -214,6 +214,13 @@ function NewServiceJobBody({
             <Trans>The job opens with your clock running.</Trans>
           </ModalDescription>
         </ModalHeader>
+        {/* Outside the stack: an empty field would take a spaced row. */}
+        <Hidden
+          name="customerAssetId"
+          value={asset && !isRental ? asset.id : ""}
+        />
+        <Hidden name="rentalAgreementLineId" value={isRental ? asset.id : ""} />
+        {asset && <Hidden name="customerId" value={asset.customerId} />}
         <ModalBody>
           <VStack spacing={4}>
             <div className="flex w-full flex-col gap-1">
@@ -311,17 +318,7 @@ function NewServiceJobBody({
               </div>
             )}
 
-            <Hidden
-              name="customerAssetId"
-              value={asset && !isRental ? asset.id : ""}
-            />
-            <Hidden
-              name="rentalAgreementLineId"
-              value={isRental ? asset.id : ""}
-            />
-            {asset ? (
-              <Hidden name="customerId" value={asset.customerId} />
-            ) : (
+            {!asset && (
               <Combobox
                 name="customerId"
                 label={t`Customer`}

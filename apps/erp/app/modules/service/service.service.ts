@@ -485,7 +485,7 @@ export async function getServiceJob(client: Client, id: string) {
   return client
     .from("serviceJob")
     .select(
-      "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, status, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), trackedEntity:trackedEntity!serviceJob_trackedEntityId_fkey(id, readableId), rentalAgreementLine(id, rentalAgreementId), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl), salesReturnOrderLine:salesReturnOrderLine!serviceJob_salesReturnOrderLineId_fkey(id, returnType, salesReturnOrder:salesReturnOrder!salesReturnOrderLine_salesReturnOrderId_fkey(id, salesReturnOrderId))"
+      "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, status, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), trackedEntity:trackedEntity!serviceJob_trackedEntityId_fkey(id, readableId), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl), salesReturnOrderLine:salesReturnOrderLine!serviceJob_salesReturnOrderLineId_fkey(id, returnType, salesReturnOrder:salesReturnOrder!salesReturnOrderLine_salesReturnOrderId_fkey(id, salesReturnOrderId))"
     )
     .eq("id", id)
     .single();
@@ -942,6 +942,23 @@ export async function companyServiceUnit(
     laborWarrantyEndDate: found.laborWarrantyEndDate,
     partsWarrantyEndDate: found.partsWarrantyEndDate
   };
+}
+
+/**
+ * The rental agreement a rental line is on: its id and number. Pass the
+ * system client: service access is enough to see it.
+ */
+export async function getRentalAgreementOfLine(
+  client: Client,
+  companyId: string,
+  rentalAgreementLineId: string
+) {
+  return client
+    .from("rentalAgreementLine")
+    .select("rentalAgreement(id, rentalAgreementId)")
+    .eq("id", rentalAgreementLineId)
+    .eq("companyId", companyId)
+    .maybeSingle();
 }
 
 /** The header columns `updateServiceJob` may write. */

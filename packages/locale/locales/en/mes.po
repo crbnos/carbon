@@ -3101,9 +3101,6 @@ msgstr "Rename"
 msgid "Rental"
 msgstr "Rental"
 
-msgid "Rental unit, no warranty"
-msgstr "Rental unit, no warranty"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reopen the subassembly and create a replacement unit"
 

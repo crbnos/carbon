@@ -272,20 +272,10 @@ const ServiceJobProperties = () => {
             <span className="whitespace-nowrap">
               {job.trackedEntity?.readableId}
             </span>
-            {/* Empty without rental agreement access. */}
-            {job.rentalAgreementLine ? (
-              <Hyperlink
-                to={path.to.rentalAgreement(
-                  job.rentalAgreementLine.rentalAgreementId
-                )}
-              >
-                <Trans>Rental</Trans>
-              </Hyperlink>
-            ) : (
-              <span className="text-muted-foreground">
-                <Trans>Rental</Trans>
-              </span>
-            )}
+            <RentalAgreementLabel
+              rental={job.rentalAgreement}
+              canView={permissions.has({ "sales.rentalAgreements": "View" })}
+            />
           </HStack>
         ) : (
           <span className="text-muted-foreground">
@@ -532,3 +522,22 @@ const ServiceJobProperties = () => {
 };
 
 export default ServiceJobProperties;
+
+/** "Rental RA000001", linked to the agreement for a user who may open it. */
+function RentalAgreementLabel({
+  rental,
+  canView
+}: {
+  rental: ServiceJobDetail["rentalAgreement"];
+  canView: boolean;
+}) {
+  const { t } = useLingui();
+  // Named as in the unit picker, so both share one translation.
+  const agreement = rental?.rentalAgreementId ?? "";
+  const label = t`Rental ${agreement}`;
+  return rental && canView ? (
+    <Hyperlink to={path.to.rentalAgreement(rental.id)}>{label}</Hyperlink>
+  ) : (
+    <span className="text-muted-foreground">{label}</span>
+  );
+}

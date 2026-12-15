@@ -290,7 +290,8 @@ export const getServiceJobs = defineServiceFn({
 });
 
 /**
- * Get one service job with its customer, asset and warranty, item, assignee and source RMA line.
+ * Get one service job with its customer, asset and warranty, item, assignee,
+ * source RMA line and, on a rented unit, its rental agreement.
  *
  * @param jobId - The service job's id, not its number.
  *
@@ -300,10 +301,25 @@ export const getServiceJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
   permission: { "service.jobs": "View" },
   async run(ctx, { jobId }) {
-    return unwrap(
+    const job = unwrap(
       ctx,
       await service.getServiceJob(ctx.asCaller.supabase, jobId)
     );
+    if (isServiceError(job) || !job.rentalAgreementLineId) {
+      return isServiceError(job) ? job : { ...job, rentalAgreement: null };
+    }
+    const line = await service.getRentalAgreementOfLine(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      job.rentalAgreementLineId
+    );
+    if (line.error) {
+      return new InternalFailure({
+        message: "Failed to load the job's rental agreement",
+        cause: line.error
+      });
+    }
+    return { ...job, rentalAgreement: line.data?.rentalAgreement ?? null };
   }
 });
 

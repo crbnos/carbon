@@ -3101,9 +3101,6 @@ msgstr "Yeniden adlandır"
 msgid "Rental"
 msgstr "Kiralama"
 
-msgid "Rental unit, no warranty"
-msgstr "Kiralık adet, garanti yok"
-
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Alt montajı yeniden aç ve bir yedek birim oluştur"
 

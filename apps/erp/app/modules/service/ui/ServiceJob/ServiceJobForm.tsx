@@ -80,6 +80,8 @@ const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
     initialValues.customerAssetId ?? initialValues.rentalAgreementLineId ?? ""
   );
   const unit = units.find((u) => u.id === unitId) ?? null;
+  const agreement = unit?.rentalAgreementReadableId ?? "";
+  const unitRentalLabel = t`Rental ${agreement}`;
   const [coverage, setCoverage] = useState<ServiceCoverage>(
     unit ? suggestCoverage(unit, today) : "Billable"
   );
@@ -177,7 +179,7 @@ const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
                     </span>
                     <span className="shrink-0">
                       {unit.assetType === "Rental" ? (
-                        <Trans>Rental</Trans>
+                        unitRentalLabel
                       ) : (
                         <WarrantyBadge asset={unit} />
                       )}
