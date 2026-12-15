@@ -33,6 +33,7 @@ import {
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   DOCUMENT_JOURNAL_STATUSES,
+  GL_JOURNAL_STATUSES,
   OPEN_ITEM_JOURNAL_STATUSES,
   PRE_CUTOVER_JOURNAL_STATUSES,
   REVERSE_CHARGE_TAX_POSTING_DESCRIPTION,
@@ -262,6 +263,8 @@ import { zfd } from "zod-form-data";
 import {
   getCurrencyByCode,
   getDefaultAccounts,
+  insertTaxLedgers,
+  rebuildSalesInvoiceJournal,
   saveJournalEntryWithLines
 } from "~/modules/accounting/accounting.service";
 import { hasAccountingCutover } from "~/modules/accounting/accounting.utils";
@@ -10756,6 +10759,85 @@ async function refuseVoidOfSettledInvoice(
   }
 }
 
+export const SALES_INVOICE_RECEIVABLE_MISMATCH_VOID_ERROR =
+  "This invoice is from before your accounting cutover, and its receivable no longer matches its lines. Issue a credit memo instead.";
+
+/**
+ * The posting of a sales invoice dated before the cutover, built again for
+ * its void. Refused unless the receivable it books is, account by account,
+ * exactly what the ledger still holds open for the invoice (its opening
+ * line): a tax code or receivables account changed since would otherwise
+ * leave a balance on a voided invoice.
+ */
+async function rebuildPreCutoverSalesInvoice(
+  trx: Transaction<KyselyDatabase>,
+  args: { companyId: string; invoiceId: string; cutoverDate: string }
+) {
+  const { companyId, invoiceId } = args;
+  const journal = await rebuildSalesInvoiceJournal(trx, args);
+  const lines = journal.lines.filter((line) => Number(line.amount) !== 0);
+  const isReceivable = (description: string | null | undefined) =>
+    (RECEIVABLE_POSTING_DESCRIPTIONS as readonly string[]).includes(
+      description ?? ""
+    );
+  const open = await trx
+    .selectFrom("journalLine")
+    .innerJoin("journal", (join) =>
+      join
+        .onRef("journal.id", "=", "journalLine.journalId")
+        .onRef("journal.companyId", "=", "journalLine.companyId")
+    )
+    .select(["journalLine.accountId", "journalLine.amount"])
+    .where("journalLine.companyId", "=", companyId)
+    .where("journalLine.documentType", "=", "Invoice")
+    .where("journalLine.documentId", "=", invoiceId)
+    .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
+    .execute();
+  const byAccount = (
+    rows: {
+      accountId?: string | null;
+      amount?: number | string | null;
+    }[]
+  ) => {
+    const sums = new Map<string, number>();
+    for (const row of rows) {
+      const key = row.accountId ?? "";
+      sums.set(key, (sums.get(key) ?? 0) + Number(row.amount ?? 0));
+    }
+    return sums;
+  };
+  const rebuilt = byAccount(
+    lines.filter((line) => isReceivable(line.description))
+  );
+  // Every line the ledger holds for the invoice, whatever its description:
+  // the opening line, and a payment voided since that netted its own. A
+  // line on any other account (a reclass since the cutover) refuses.
+  const held = byAccount(open);
+  const matches =
+    rebuilt.size === held.size &&
+    [...rebuilt].every(([accountId, amount]) =>
+      equals(amount, held.get(accountId) ?? Number.NaN)
+    );
+  if (!matches) {
+    throw new ValidationRefusal({
+      message: SALES_INVOICE_RECEIVABLE_MISMATCH_VOID_ERROR
+    });
+  }
+  const taxRow = await trx
+    .selectFrom("taxLedger")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("documentType", "=", "Sales Invoice")
+    .where("documentId", "=", invoiceId)
+    .limit(1)
+    .executeTakeFirst();
+  return {
+    lines,
+    taxLedger: journal.taxLedger ?? null,
+    hadTaxLedger: taxRow !== undefined
+  };
+}
+
 /** Posts or voids a sales invoice: its ledger, cost and journal rows, atomically. */
 export async function postSalesInvoice(
   ctx: ServiceContext,
@@ -12414,14 +12496,14 @@ export async function postSalesInvoice(
       }
 
       case "void": {
-        // The enable superseded this invoice's journal and opened its
-        // receivable in the opening journal.
-        await refuseVoidBeforeCutover(
-          db,
-          companyId,
-          invoiceHeader.postingDate,
-          SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR
-        );
+        // Before the cutover the enable superseded this invoice's journal and
+        // opened its receivable in the opening journal. The void builds the
+        // invoice's posting again and negates it today, so it nets that
+        // line, as the void of a memo dated before the cutover does.
+        const cutoverDate = await readAccountingCutoverDate(db, companyId);
+        const beforeCutover =
+          !!invoiceHeader.postingDate &&
+          isBeforeCutover(invoiceHeader.postingDate, cutoverDate);
         const rentalLineIds = salesInvoiceLines.data
           .filter((line) => line.invoiceLineType === "Rental")
           .map((line) => line.id);
@@ -12542,6 +12624,53 @@ export async function postSalesInvoice(
         if (originalItemLedger.error)
           throw new Error("Failed to fetch item ledger entries");
         const originalItemLedgerEntries = originalItemLedger.data;
+        // The rebuild books plain revenue, shipping, tax and the receivable,
+        // as the enable's legacy journals do. An invoice that posted anything
+        // else before the cutover (stock, a schedule, a contract position, an
+        // asset disposal, an intercompany receivable, project billing) is
+        // refused: its other legs came from rows the enable has moved on.
+        if (beforeCutover) {
+          const customerId = invoiceHeader.customerId;
+          const postedMore =
+            invoiceShipments.length > 0 ||
+            originalItemLedgerEntries.length > 0 ||
+            holdsSchedules ||
+            salesInvoiceLines.data.some(
+              (line) => line.invoiceLineType === "Fixed Asset" || !!line.assetId
+            ) ||
+            (!!customerId &&
+              (await db
+                .selectFrom("customer")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("id", "=", customerId)
+                .where("intercompanyCompanyId", "is not", null)
+                .executeTakeFirst()) !== undefined) ||
+            (await db
+              .selectFrom("costLedger")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("documentType", "=", "Sales Shipment")
+              .where("documentId", "=", invoiceId)
+              .unionAll(
+                db
+                  .selectFrom("projectBillableItem")
+                  .select("id")
+                  .where("companyId", "=", companyId)
+                  .where("salesInvoiceLineId", "in", [
+                    ...invoiceLineIds,
+                    // An id no line has: `in ()` is invalid SQL.
+                    ""
+                  ])
+              )
+              .limit(1)
+              .executeTakeFirst()) !== undefined;
+          if (postedMore) {
+            throw new ValidationRefusal({
+              message: SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR
+            });
+          }
+        }
         let voidDate = today;
         // Only standalone open AR is corrected on its own date. Keep a stock
         // or operational invoice's journal and subledgers together on today.
@@ -12660,10 +12789,14 @@ export async function postSalesInvoice(
             salesOrderLines,
             "A sales order line changed while this invoice was voiding. Void the invoice again."
           );
-          const journalEntries = await documentJournalLines(trx, companyId, {
-            documentId: invoiceId,
-            documentType: "Invoice"
-          });
+          // Before the cutover the invoice's Posted lines are the opening
+          // journal's receivable, not its posting: it is built again below.
+          const journalEntries = beforeCutover
+            ? []
+            : await documentJournalLines(trx, companyId, {
+                documentId: invoiceId,
+                documentType: "Invoice"
+              });
 
           // A Rental line's revenue legs reference the rental agreement, not
           // the invoice, so the query above misses them; a contract line's
@@ -12720,6 +12853,27 @@ export async function postSalesInvoice(
             journalLineReference: entry.journalLineReference,
             companyId
           }));
+
+          // The rebuilt posting, negated: its lines follow the reversed ones,
+          // and carry their own dimension values.
+          const rebuilt = beforeCutover
+            ? await rebuildPreCutoverSalesInvoice(trx, {
+                companyId,
+                invoiceId,
+                cutoverDate: cutoverDate!
+              })
+            : null;
+          const rebuiltDimensions = (rebuilt?.lines ?? []).map((line) => {
+            const { dimensions: _, dimensionValues, ...insert } = line;
+            reversingJournalEntries.push({
+              ...insert,
+              description: `VOID: ${insert.description}`,
+              amount: -Number(insert.amount),
+              quantity: -Number(insert.quantity ?? 0),
+              companyId
+            });
+            return dimensionValues ?? [];
+          });
 
           // The position lock before any schedule row, as a recognition
           // proposal and a run's Recalculate, Post, Reverse and Delete take it
@@ -13185,6 +13339,23 @@ export async function postSalesInvoice(
               }))
             });
 
+            const rebuiltDimensionRows = rebuiltDimensions.flatMap(
+              (values, index) =>
+                values.map(({ dimensionId, valueId }) => ({
+                  journalLineId:
+                    reversingLineIds[reversedJournalEntries.length + index]!,
+                  dimensionId,
+                  valueId,
+                  companyId
+                }))
+            );
+            if (rebuiltDimensionRows.length > 0) {
+              await trx
+                .insertInto("journalLineDimension")
+                .values(rebuiltDimensionRows)
+                .execute();
+            }
+
             await negateDocumentTaxLedger(trx, {
               companyId,
               documentType: "Sales Invoice",
@@ -13193,6 +13364,21 @@ export async function postSalesInvoice(
               postingDate: voidDate,
               createdBy: userId
             });
+            // An invoice whose tax rows went with its journal: the rebuilt
+            // tax ledger, negated, as the void journal books it.
+            if (rebuilt?.taxLedger && !rebuilt.hadTaxLedger) {
+              await insertTaxLedgers(trx, {
+                companyId,
+                userId,
+                journals: [
+                  {
+                    journalId: voidJournalResult.id,
+                    postingDate: voidDate,
+                    taxLedger: { ...rebuilt.taxLedger, sign: -1 }
+                  }
+                ]
+              });
+            }
 
             if (contractVoidEntries.length > 0) {
               await trx
