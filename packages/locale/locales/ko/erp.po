@@ -944,6 +944,9 @@ msgstr "{bucket3Start}~{b3}일"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}일 이상"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {승인자 #명은 승인할 수 없습니다} other {승인자 #명은 승인할 수 없습니다}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "{quantity} 수량의 {categoryLabel} 마크업"
 
@@ -8643,6 +8646,9 @@ msgstr "콘솔 모드 설정 업데이트"
 
 msgid "Console Operator"
 msgstr "콘솔 작업자"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "콘솔 작업자 계정은 승인할 수 없습니다: {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "콘솔 작업자가 생성되었습니다"
@@ -22037,6 +22043,9 @@ msgstr "일반"
 
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "표가 아니라 총계정원장 잔액입니다: 작업 지시 자재가 지급될 때 원가가 누적되고 작업 지시가 재고로 입고될 때 원가가 소거됩니다."
+
+msgid "Not an active employee: {inactiveNames}"
+msgstr "활성 직원이 아닙니다: {inactiveNames}"
 
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"

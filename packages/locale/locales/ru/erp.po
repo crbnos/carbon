@@ -944,6 +944,9 @@ msgstr "{bucket3Start}-{b3} дней"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ дней"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# утверждающий не может утвердить} other {# утверждающих не могут утвердить}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "{categoryLabel}: наценка для количества {quantity}"
 
@@ -8643,6 +8646,9 @@ msgstr "Параметры режима консоли обновлены"
 
 msgid "Console Operator"
 msgstr "Оператор консоли"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Учётные записи операторов консоли не могут утвердить: {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
@@ -22037,6 +22043,9 @@ msgstr "Обычный"
 
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Это не таблица, а остаток главной книги: себестоимость накапливается по мере выдачи материалов производственного заказа и очищается при получении заказа на запас."
+
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Не активный сотрудник: {inactiveNames}"
 
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"

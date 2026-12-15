@@ -944,6 +944,9 @@ msgstr "{bucket3Start}-{b3} jours"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ jours"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# approbateur ne peut pas approuver} other {# approbateurs ne peuvent pas approuver}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "Majoration {categoryLabel} pour la quantité {quantity}"
 
@@ -8643,6 +8646,9 @@ msgstr "Paramètres du mode console mis à jour"
 
 msgid "Console Operator"
 msgstr "Opérateur Console"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Les comptes Opérateur console ne peuvent pas approuver : {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "Opérateur console créé"
@@ -22037,6 +22043,9 @@ msgstr "Normal"
 
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Pas une table mais un solde du grand livre : le coût s'accumule à mesure que les composants d'OF sont émis et s'annule lorsque l'OF est reçu en stock."
+
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Pas un employé actif : {inactiveNames}"
 
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"

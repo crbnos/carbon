@@ -98,6 +98,7 @@ import {
   indexByMapped,
   pluckUnique
 } from "@carbon/utils/arrays";
+import { CONSOLE_OPERATOR_EMAIL_DOMAIN } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
 import { getClientIp } from "@carbon/utils/headers";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -419,7 +420,7 @@ export async function getConsoleOperators(
     .from("employees")
     .select("*", { count: listCount(args) })
     .eq("companyId", companyId)
-    .like("email", "%@console.internal");
+    .like("email", `%${CONSOLE_OPERATOR_EMAIL_DOMAIN}`);
 
   if (args.search) {
     query = query.ilike("name", `%${args.search}%`);
@@ -2080,7 +2081,7 @@ export async function createConsoleOperator(
 > {
   const serviceRole = getCarbonServiceRole();
   const userId = crypto.randomUUID();
-  const syntheticEmail = `${userId}@console.internal`;
+  const syntheticEmail = `${userId}${CONSOLE_OPERATOR_EMAIL_DOMAIN}`;
 
   // 1. Insert user record (no Supabase Auth)
   // Note: isConsoleOperator field added by migration 20260319000000_console-mode.sql
