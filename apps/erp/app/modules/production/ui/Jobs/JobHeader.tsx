@@ -1012,12 +1012,14 @@ export function JobStartModal({
         carbon
           .from("purchaseOrder")
           .select("id, purchaseOrderId, supplierId, currencyCode")
+          .eq("companyId", job.companyId!)
           .eq("purchaseOrderType", "Outside Processing")
           .in("status", [...purchaseOrderStatus.sets.staging])
           .in("supplierId", Array.from(uniqueSupplierIds)),
         carbon
           .from("supplier")
           .select("id, currencyCode")
+          .eq("companyId", job.companyId!)
           .in("id", Array.from(uniqueSupplierIds))
       ]);
       const currencyOf = new Map(
