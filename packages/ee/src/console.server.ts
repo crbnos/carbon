@@ -2,15 +2,15 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { randomInt } from "node:crypto";
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
+import { randomDigits } from "@carbon/utils/random";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { CONSOLE_OPERATOR_GRANTS, consoleOperatorWork } from "./console-grants";
-import { isEasyPin } from "./console-pin";
+import { CONSOLE_PIN_LENGTH, isEasyPin } from "./console-pin";
 import { SUBJECT_RULES } from "./permission-grants";
 import {
   type AccessWriteError,
@@ -81,7 +81,7 @@ export async function isConsoleModeEnabledForCompany(
  */
 export function generateConsolePin(): string {
   for (;;) {
-    const pin = randomInt(0, 10000).toString().padStart(4, "0");
+    const pin = randomDigits(CONSOLE_PIN_LENGTH);
     if (!isEasyPin(pin)) return pin;
   }
 }

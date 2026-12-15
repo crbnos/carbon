@@ -4,7 +4,14 @@
 
 import { z } from "zod";
 
-const PIN_DIGITS = /^\d{4}$/;
+/**
+ * How many digits a console PIN has. Fixed, not a setting: `set_employee_pin`
+ * and the MES console keypad take exactly 4 digits, and `isEasyPin` judges
+ * 4-digit PINs only.
+ */
+export const CONSOLE_PIN_LENGTH = 4;
+
+const PIN_DIGITS = new RegExp(`^\\d{${CONSOLE_PIN_LENGTH}}$`);
 
 /** Straight down and straight up the middle column of a keypad. */
 const KEYPAD_LINES = new Set(["2580", "0852"]);
