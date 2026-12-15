@@ -1492,6 +1492,9 @@ msgstr "Zaznaczono: {selectedTotal} — działania"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} nie ma komponentów zarejestrowanych w Carbon. Zamiast tego zbuduj z listy materiałowej artykułu."
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr ""
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# wiersz pominięty} other {# wiersze pominięte}}"
 
@@ -6763,6 +6766,9 @@ msgstr "Akceptując zaproszenie, zgadzasz się na <0>Warunki Usługi</0> i <1>Po
 msgid "By characteristic"
 msgstr "Według charakterystyki"
 
+msgid "By Customer"
+msgstr ""
+
 msgid "By default it'll be 30 min post start time"
 msgstr "Domyślnie będzie to 30 minut po czasie rozpoczęcia"
 
@@ -6783,6 +6789,9 @@ msgstr "Według artykułu"
 
 msgid "By Item"
 msgstr "Wg pozycji"
+
+msgid "By Job"
+msgstr ""
 
 msgid "By Location"
 msgstr "Wg lokalizacji"
@@ -7495,6 +7504,9 @@ msgstr "Podlegający rozliczeniu"
 msgid "Charged on each rent invoice line"
 msgstr "Naliczane na każdej pozycji faktury wynajmu"
 
+msgid "Charged to WIP"
+msgstr ""
+
 msgid "Charges"
 msgstr "Obciążenia"
 
@@ -7565,6 +7577,9 @@ msgstr "Sprawdź swoją pocztę"
 
 msgid "Checked for each unit once units are added"
 msgstr "Sprawdzane dla każdej sztuki po dodaniu sztuk"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr ""
 
 msgid "Checked value"
 msgstr "Sprawdzona wartość"
@@ -7966,6 +7981,9 @@ msgstr "Zamknięcie"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Zamknięcie kończy umowę. Każda jednostka musi być zwrócona lub sprzedana, a każdy okres rozliczeniowy musi być zafakturowany."
+
+msgid "Closing WIP"
+msgstr ""
 
 msgid "Closure blocked"
 msgstr "Zamknięcie zablokowane"
@@ -9279,6 +9297,9 @@ msgstr "Koszt naliczony projektom z kontraktową produkcją w toku. Rozliczenie 
 msgid "Cost charged to Expense projects"
 msgstr "Koszt rozliczony na projekty wydatkowe"
 
+msgid "Cost Consumed"
+msgstr ""
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Koszt trafia do puli. Podstawa to wartość, do której stosowana jest stawka puli."
 
@@ -9329,6 +9350,9 @@ msgstr "Cost Plus i Procent Ukończenia wymagają aktualizacji."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Rozliczanie Cost Plus i przychód Procent Ukończenia wymagają aktualizacji. Rozliczanie Time & Materials i prawo do przychodu z fakturowania są dołączone."
+
+msgid "Cost Produced"
+msgstr ""
 
 msgid "Cost Rate"
 msgstr "Stawka kosztów"
@@ -10608,6 +10632,9 @@ msgstr "Liczba dni po terminie"
 msgid "Days Remaining"
 msgstr "Dni pozostałe"
 
+msgid "Days Since Last Activity"
+msgstr ""
+
 msgid "DCAA rules"
 msgstr "Reguły DCAA"
 
@@ -11774,6 +11801,9 @@ msgstr "Rabat (%)"
 msgid "discount {was} → {now}"
 msgstr "rabat {was} → {now}"
 
+msgid "Discount %"
+msgstr ""
+
 msgid "Discount and tax"
 msgstr "Rabat i podatek"
 
@@ -11913,6 +11943,9 @@ msgstr "Szablon dokumentu"
 msgid "Document Templates"
 msgstr "Szablony dokumentów"
 
+msgid "Document Total"
+msgstr ""
+
 msgid "Document Type"
 msgstr "Typ dokumentu"
 
@@ -11934,8 +11967,14 @@ msgstr "Dokumenty zaksięgowane zanim Carbon prowadził dowody nie posiadają po
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Dokumenty wysyłają faktury, rachunki i płatności jako natywne dokumenty dostawcy; ich dowody księgowe są zapisywane jako objęte dokumentem. Pobiera również płatności zarejestrowane u dostawcy z powrotem do Carbon, zamykając pasującą fakturę lub rachunek i księgując dowód księgowy w Księdze głównej Carbon. Off je zapisuje jako celowo wykluczone."
 
+msgid "Documents That Differ"
+msgstr ""
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Dokumenty, które otworzysz, pojawią się tutaj w celu szybkiego dostępu."
+
+msgid "Does not tie"
+msgstr ""
 
 msgid "Dollar Utilization"
 msgstr "Wykorzystanie dolara"
@@ -13658,6 +13697,9 @@ msgstr "Każdy wpis w zakresie i każda zmiana dokonana na nim"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Każdy test w zakresie przechodzi w Twoim skonfigurowanym systemie, z Twoimi danymi."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr ""
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Każde zlecenie produkcyjne {name} jest zakończone. Czy jest gotowe?"
 
@@ -13749,11 +13791,17 @@ msgstr "Przekracza {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB łącznie — usuń kilka z
 msgid "Excepted"
 msgstr "Wyłączone"
 
+msgid "Exception"
+msgstr ""
+
 msgid "Exception project"
 msgstr "Projekt wyjątkowy"
 
 msgid "Exception Project"
 msgstr "Projekt Wyjątku"
+
+msgid "Exceptions"
+msgstr ""
 
 msgid "Excess Rule"
 msgstr "Reguła Nadwyżki"
@@ -14555,6 +14603,9 @@ msgstr "Pola"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr ""
+
 msgid "File"
 msgstr "Plik"
 
@@ -15011,6 +15062,9 @@ msgstr "Wolny zapas w każdym tygodniu, w którym można obiecać nowe zamówien
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Zamroź stary system, brak nowych transakcji"
+
+msgid "Freight"
+msgstr ""
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Koszt frachtu naliczony klientowi za tę pozycję, oddzielnie od ceny jednostkowej tej linii."
@@ -17066,6 +17120,9 @@ msgstr "Faktury"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Faktury są synchronizowane po aktywacji księgowości"
 
+msgid "Invoices and Memos"
+msgstr ""
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Faktury są tworzone jako wersje robocze. Nic nie jest zaksięgowane ani wysłane e-mailem, dopóki tego nie zrobisz."
 
@@ -17475,11 +17532,20 @@ msgstr "Zlecenie produkcyjne ukończone pomyślnie"
 msgid "Job completions"
 msgstr "Ukończenia zleceń produkcyjnych"
 
+msgid "Job cost starts on <0/>"
+msgstr ""
+
+msgid "Job cost starts when accounting is set up"
+msgstr ""
+
 msgid "Job ID"
 msgstr "ID zadania"
 
 msgid "Job in progress"
 msgstr "Zadanie w toku"
+
+msgid "Job Item"
+msgstr ""
 
 msgid "Job Location"
 msgstr "Lokalizacja Zadania"
@@ -17534,6 +17600,9 @@ msgstr "Zwolniono zlecenie produkcyjne"
 
 msgid "Job reopened"
 msgstr "Wznowiono zlecenie produkcyjne"
+
+msgid "Job Status"
+msgstr ""
 
 msgid "Job Traveler"
 msgstr "Przewodnik zlecenia"
@@ -17771,6 +17840,9 @@ msgstr "Robocizna i odchylenie maszyn"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Robocizna i odchylenie maszyn (domyślnie)"
+
+msgid "Labor and Overhead Absorption"
+msgstr ""
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Robocizna i części dla zleceń usługowych do rozliczenia i umownych. Powraca do Kosztu własnego sprzedaży."
@@ -18114,6 +18186,9 @@ msgstr "Opuść tę stronę"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Pozostaw Wartość pustą, aby wydrukować pole niestandardowe „{0}”."
+
+msgid "Ledger"
+msgstr ""
 
 msgid "Left item"
 msgstr "Element po lewej stronie"
@@ -19293,6 +19368,9 @@ msgstr "Ustawienie ID materiałów zaktualizowane"
 msgid "Material is pre-selected"
 msgstr "Materiały są wstępnie wybrane"
 
+msgid "Material Issued and Goods Received"
+msgstr ""
+
 msgid "material item"
 msgstr "artykuł materiału"
 
@@ -19380,6 +19458,9 @@ msgstr "Odchylenie zużycia materiału (domyślne)"
 msgid "Material Variance"
 msgstr "Odchylenie materiału"
 
+msgid "Material Without Cost"
+msgstr ""
+
 msgid "materials"
 msgstr "Materiały"
 
@@ -19391,6 +19472,9 @@ msgstr "Materiały są uwzględnione"
 
 msgid "Materials are not included"
 msgstr "Materiały nie są uwzględnione"
+
+msgid "Materials Issued"
+msgstr ""
 
 msgid "Materials missing a Pull From"
 msgstr "Materiały bez Pull From"
@@ -19969,6 +20053,9 @@ msgstr "przeniesiono do {0}"
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Przeniesiono. Zarejestrowano w <0>{0}</0>"
 
+msgid "Movement"
+msgstr ""
+
 msgid "Movements"
 msgstr "Ruchy"
 
@@ -20207,6 +20294,12 @@ msgstr "Netto prawo do użytkowania aktywów:"
 
 msgid "Net ROU Asset"
 msgstr "Netto ROU Aktywa"
+
+msgid "Net Sales"
+msgstr ""
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr ""
 
 msgid "Net Unit Price"
 msgstr "Cena jednostkowa netto"
@@ -22101,6 +22194,9 @@ msgstr "Nie jest wymagane"
 msgid "Not now"
 msgstr "Nie teraz"
 
+msgid "Not on a Job"
+msgstr ""
+
 msgid "Not on the page"
 msgstr "Poza stroną"
 
@@ -22282,6 +22378,9 @@ msgstr "Nic do rozpoznania. Przychody ze sprzedaży wynikają z tego, co faktury
 
 msgid "Nothing to review"
 msgstr "Nic do przeglądu"
+
+msgid "Nothing to tie to before accounting is set up"
+msgstr ""
 
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Nic nie zostało zastosowane. Sprawdź zaktualizowaną propozycję i zastosuj ponownie."
@@ -23028,14 +23127,23 @@ msgstr "Otwarty"
 msgid "Opening"
 msgstr "Otwarcie"
 
+msgid "Opening at Cutover"
+msgstr ""
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Saldo otwarcia amortyzacji już zaksięgowanej przed dodaniem tego zasobu do Carbon (użyj 0 dla nowych przejęć)."
 
 msgid "Opening balances as of"
 msgstr "Salda otwarcia na dzień"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr ""
+
 msgid "Opening Value"
 msgstr "Wartość Otwarcia"
+
+msgid "Opening WIP"
+msgstr ""
 
 msgid "Operating"
 msgstr "Operacyjny"
@@ -23349,6 +23457,9 @@ msgstr "Konto księgowe Pozostałych przychodów dla miesięcznych odsetek uzysk
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Inne płatności, które finansują lub zwracają ten dokument, są najpierw od niego odłączane; pozostają zaksięgowane."
+
+msgid "Other Sources"
+msgstr ""
 
 msgid "Other Type"
 msgstr "Inny typ"
@@ -25054,6 +25165,9 @@ msgstr "Procesy (tylko dostawcy)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Status zaopatrzenia — wymaga zamówienia, zaplanowane, zamówione lub odebrane. Ten sam wskaźnik wyświetlany w drzewie BoM."
 
+msgid "Produced"
+msgstr ""
+
 msgid "produced item"
 msgstr "artykuł wyprodukowany"
 
@@ -25076,6 +25190,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "Produkcja"
 
+msgid "Production by Item"
+msgstr ""
+
+msgid "Production by Job"
+msgstr ""
+
 msgid "Production Dashboard"
 msgstr "Panel produkcji"
 
@@ -25093,6 +25213,12 @@ msgstr "Zdarzenia produkcji"
 
 msgid "Production Events"
 msgstr "Zdarzenia produkcyjne"
+
+msgid "Production Exceptions"
+msgstr ""
+
+msgid "Production Lines"
+msgstr ""
 
 msgid "Production planning"
 msgstr "Planowanie produkcji"
@@ -25763,6 +25889,9 @@ msgstr "Ilość ukończona"
 msgid "Quantity Completed"
 msgstr "Ilość ukończona"
 
+msgid "Quantity Consumed"
+msgstr ""
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "Ilość dla partii produkcyjnej {0}"
@@ -25802,6 +25931,9 @@ msgstr "Ilość na wyrób nadrzędny"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Ilość fizycznie na jednostce magazynowej (półce) przypisanej do materiału. Zmienia kolor na czerwony, gdy ilość jest poniżej tego, co ta jednostka musi dostarczyć."
+
+msgid "Quantity Produced"
+msgstr ""
 
 msgid "Quantity Range"
 msgstr "Zakres Ilości"
@@ -26241,6 +26373,9 @@ msgstr "Data żądanego odbioru"
 msgid "Receipt voided"
 msgstr "Przyjęcie unieważnione"
 
+msgid "Receipt Without Cost"
+msgstr ""
+
 msgid "Receipts"
 msgstr "Paragony"
 
@@ -26327,6 +26462,9 @@ msgstr "Przyjęta ilość dla {itemName}"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Ilość otrzymana nie została jeszcze zaakceptowana. Faktura korygująca jest tworzona jako wersja robocza."
+
+msgid "Received to Stock"
+msgstr ""
 
 msgid "Received: {assetName}"
 msgstr "Przyjęto: {assetName}"
@@ -27272,6 +27410,9 @@ msgstr "Email Odpowiedź do"
 msgid "Report"
 msgstr "Raport"
 
+msgid "Report to Ledger"
+msgstr ""
+
 msgid "Reporting"
 msgstr "Raportowanie"
 
@@ -27744,6 +27885,9 @@ msgstr "Lokalizacja zwrotu"
 msgid "Return Number"
 msgstr "Numer zwrotu"
 
+msgid "Return Order"
+msgstr ""
+
 msgid "Return Quantity"
 msgstr "Ilość zwrotu"
 
@@ -27854,6 +27998,9 @@ msgstr "Przychody ze sprzedaży"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Konto przychodów ze sprzedaży za wysyłkę naliczaną klientom"
+
+msgid "Revenue Accounts"
+msgstr ""
 
 msgid "Revenue and expenses over a period"
 msgstr "Przychody ze sprzedaży i wydatki za okres"
@@ -28408,6 +28555,9 @@ msgstr "Sprzedaż i Wycena"
 msgid "Sales & Revenue"
 msgstr "Sprzedaż i przychód"
 
+msgid "Sales by Customer"
+msgstr ""
+
 msgid "Sales contact"
 msgstr "Kontakt sprzedaży"
 
@@ -28416,6 +28566,9 @@ msgstr "Kontakt sprzedażowy"
 
 msgid "Sales Dashboard"
 msgstr "Panel sprzedaży"
+
+msgid "Sales Detail"
+msgstr ""
 
 msgid "Sales Discounts"
 msgstr "Rabaty na sprzedaż"
@@ -28854,6 +29007,9 @@ msgstr "Braki / Koszt jakości"
 msgid "scrap +{scrap}"
 msgstr "braki +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr ""
+
 msgid "Scrap Percent"
 msgstr "Procent braków"
 
@@ -28892,6 +29048,9 @@ msgstr "Braki jednostki"
 
 msgid "Scrapped"
 msgstr "Złomowany"
+
+msgid "Scrapped Quantity"
+msgstr ""
 
 msgid "Search"
 msgstr "Szukaj"
@@ -33260,6 +33419,9 @@ msgstr "Leasingu"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "Aktywo dzierżawione staje się środkiem trwałym, który amortyzuje się od daty wykonania. Płatności należne po tej dacie są usuwane z listy. Inne aktywa leasingu nie zmieniają się."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr ""
+
 msgid "The ledger has entries"
 msgstr "Księga główna ma wpisy"
 
@@ -34817,6 +34979,9 @@ msgstr "Uzgodnienie niedostępne"
 msgid "Tier"
 msgstr "Poziom"
 
+msgid "Ties to Trial Balance"
+msgstr ""
+
 msgid "tight"
 msgstr "ciasne"
 
@@ -34856,6 +35021,9 @@ msgstr "Dotychczas zarejestrowany czas zostanie zapisany. Operatorzy nie będą 
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Czas przeniesiony między numerami opłat z powodem i zatwierdzającym"
 
+msgid "Time Not Posted"
+msgstr ""
+
 msgid "Time not posted yet"
 msgstr "Czas jeszcze nie zaksięgowany"
 
@@ -34876,6 +35044,9 @@ msgstr "Ustawienia czasu zostały zaktualizowane"
 
 msgid "Time Utilization"
 msgstr "Wykorzystanie czasowe"
+
+msgid "Time Without Cost"
+msgstr ""
 
 msgid "Timecard"
 msgstr "Karta czasu pracy"
@@ -35397,6 +35568,9 @@ msgstr "Przenieś Własność"
 
 msgid "Transfer ownership of this company to another user"
 msgstr "Przenieś własność tej firmy na innego użytkownika"
+
+msgid "Transferred to Asset"
+msgstr ""
 
 msgid "Transfers"
 msgstr "Przesunięcia"
@@ -36489,6 +36663,9 @@ msgstr "Zmienne"
 
 msgid "Variance"
 msgstr "Odchylenie"
+
+msgid "Variance at Close"
+msgstr ""
 
 msgid "Variance at completion"
 msgstr "Odchylenie przy ukończeniu"
@@ -37809,11 +37986,17 @@ msgstr "Praca ukończona"
 msgid "Work Complete"
 msgstr "Praca Ukończona"
 
+msgid "Work Date"
+msgstr ""
+
 msgid "Work in process (WIP)"
 msgstr "Produkcja w toku"
 
 msgid "Work in progress"
 msgstr "Prace w toku"
+
+msgid "Work in Progress"
+msgstr ""
 
 msgid "Work in Progress (default)"
 msgstr "W toku (domyślnie)"
