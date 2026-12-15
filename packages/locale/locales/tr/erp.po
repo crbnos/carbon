@@ -880,8 +880,14 @@ msgstr "{lotSize} içinden {acceptedQuantity} kabul edildi. Kalanı NCR'si kapan
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} muhasebeleştirilmiş geçmişe sahip olduğundan kaldırılamaz."
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {Taslağınıza # seri numarası eklendi.} other {Taslağınıza # seri numarası eklendi.}}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} zaten girildi + {added} yeni = {toReceive} mal kabul bekliyor"
+
+msgid "{already} previously entered · {added} new"
+msgstr "{already} önceden girildi · {added} yeni"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} parça atlandı — bunların zaten açık iş emirleri var"
@@ -1186,8 +1192,8 @@ msgstr "{inserted, plural, one {# parça oluşturuldu} other {# parça oluşturu
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} eklendi, {updated} güncellendi, {0} düzeltme gerekli, {1} atlandı."
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {Dosyada # sorun var. Dosyayı düzeltip değiştirin: her satır doğrulanana kadar hiçbir şey uygulanmaz.} other {Dosyada # sorun var. Dosyayı düzeltip değiştirin: her satır doğrulanana kadar hiçbir şey uygulanmaz.}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {Aşağıdaki sorunu düzeltip dosyanın tamamını yeniden yükleyin.} other {Aşağıdaki # sorunu düzeltip dosyanın tamamını yeniden yükleyin.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# değişiklik} other {# değişiklikler}}"
@@ -1519,6 +1525,9 @@ msgstr "{termMonths, plural, one {# ay} other {# ay}}"
 msgid "{toReceive} to receive"
 msgstr "{toReceive} mal kabul bekliyor"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {# seri numarası girildi} other {# seri numarası girildi}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {# değer birleştirildi.} other {# değer birleştirildi.}}"
 
@@ -1653,9 +1662,6 @@ msgstr "≥ en az"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 Dikkat: {0} tarihinde hesabınız erp.try.carbon.ms adresine taşınacak"
-
-msgid "0 applied"
-msgstr "0 uygulandı"
 
 msgid "0 operations"
 msgstr "0 operasyon"
@@ -3390,6 +3396,9 @@ msgstr "En az bir varlık ekleyin."
 msgid "Add at least one line."
 msgstr "En az bir satır ekleyin."
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "Sütun başlıklarının altına en az bir satır ekleyip tekrar deneyin."
+
 msgid "Add at least one service."
 msgstr "En az bir hizmet ekleyin."
 
@@ -4156,9 +4165,6 @@ msgstr "ayrıca {otherStationNames} adresinde"
 msgid "Also notify"
 msgstr "Ayrıca bildir"
 
-msgid "Also on this receipt, posting with it"
-msgstr "Bu mal kabulde de, onunla birlikte muhasebeleştirilir"
-
 msgid "Always"
 msgstr "Her zaman"
 
@@ -4740,6 +4746,9 @@ msgstr "Uygulanıyor"
 
 msgid "Applying demo data"
 msgstr "Demo verisi uygulanıyor"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "Uyguladığınızda bu seri numaraları ve teslim alınan miktarlar taslağınıza kaydedilir. Mal kabulü muhasebeleştirdiğinizde envanter güncellenir."
 
 msgid "Apportioned"
 msgstr "Dağıtılmış"
@@ -5698,6 +5707,9 @@ msgstr "İş Emrini Bağla"
 
 msgid "Attach Part Files Automatically"
 msgstr "Parça Dosyalarını Otomatik Ekle"
+
+msgid "Attach supporting documents"
+msgstr "Destekleyici belgeleri ekle"
 
 msgid "Attach to line"
 msgstr "Satıra ekle"
@@ -7082,6 +7094,9 @@ msgstr "Carbon sütunu"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon kaydettiği client secret'ı okuyamadı. Ramp'i yeniden bağlayın."
 
+msgid "Carbon field"
+msgstr "Carbon alanı"
+
 msgid "Carbon generates a new 4-digit PIN unless you choose one."
 msgstr "Bir tane seçmezseniz Carbon yeni bir 4 haneli PIN oluşturur."
 
@@ -7605,6 +7620,9 @@ msgstr "Bir sütun seçin"
 msgid "Choose a CSV file"
 msgstr "Bir CSV dosyası seçin"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "En fazla 5 MB boyutunda bir CSV dosyası seçin."
+
 msgid "Choose a customer"
 msgstr "Müşteri seç"
 
@@ -7666,6 +7684,9 @@ msgstr "Bu iade için satırları nasıl ekleyeceğinizi seçin."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Stoğu başka bir yere göndermek için stokta Taşı'yı, stoğa ihtiyacı olan bir depolama biriminde ise Doldur'u seçin."
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "Tek bir CSV dosyası seçin. Elektronik tabloları yüklemeden önce .csv olarak kaydedin."
+
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "Üretim veya Sandbox seçin, ardından yeniden bağlanın."
 
@@ -7722,6 +7743,9 @@ msgstr "Hedefini seçin"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Stok kartları, teklifler ve iş emirlerindeki malzeme ağacı gezgininin her satırı açıklama veya stok kartı kimliğiyle etiketleyip etiketlemeyeceğini seçin."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "Her alan için Carbon tarafından okunacak sütunu seçin."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Yeni satın alma siparişi satırlarında hangi parça numaralarının yazdırılacağını seçin. Tedarikçi bu seçimi geçersiz kılabilir ve her satır bunu değiştirebilir."
@@ -8021,6 +8045,9 @@ msgstr "Sütun boyutu"
 
 msgid "Column field"
 msgstr "Sütun alanı"
+
+msgid "Column headings only"
+msgstr "Yalnızca sütun başlıkları"
 
 msgid "Column visibility and order"
 msgstr "Sütun görünürlüğü ve sırası"
@@ -9396,6 +9423,9 @@ msgstr "Belge okunamadı: {0}"
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "Planlanan siparişler okunamadı. Siparişler bunun yerine planlama aksiyonlarına göre boyutlandırıldı."
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "Dosya okunamadı. CSV olarak kaydedip tekrar deneyin."
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -12058,6 +12088,9 @@ msgstr "Çizim değiştirildi. Balon yerleştirmeleri kaldırıldı; özellik sa
 msgid "drawings"
 msgstr "teknik resimler"
 
+msgid "Drop a CSV here or click to browse"
+msgstr "CSV dosyasını buraya bırakın veya seçmek için tıklayın"
+
 msgid "Drop a drawing or model"
 msgstr "Çizim veya model bırakın"
 
@@ -13891,9 +13924,6 @@ msgstr "Son kullanma tarihi"
 msgid "Expiration Date"
 msgstr "Son Kullanma Tarihi"
 
-msgid "Expiration Date (optional)"
-msgstr "Son kullanma tarihi (isteğe bağlı)"
-
 msgid "Expiration date for new serials"
 msgstr "Yeni seri numaraları için son kullanma tarihi"
 
@@ -14866,6 +14896,9 @@ msgstr "Form 6765 Bölüm E için"
 
 msgid "For job {jobReadableId}"
 msgstr "{jobReadableId} iş emri için"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "Raf ömrü «{mode}» olarak ayarlanmış yeni birimler için son kullanma tarihini YYYY-MM-DD biçiminde girin. Diğer parçalar için boş bırakın."
 
 msgid "Force delete"
 msgstr "Zorla sil"
@@ -16229,6 +16262,12 @@ msgstr "İçe Aktarma Sonuçları"
 msgid "Import serial numbers"
 msgstr "Seri numaralarını içe aktar"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "Seri numaralarını tedarikçinin CSV dosyasından içe aktarın. Carbon teslim alınacak miktarları hesaplar ve kaydetmeden önce incelemenizi sağlar."
+
+msgid "Import supplier serial numbers"
+msgstr "Tedarikçinin seri numaralarını içe aktar"
+
 msgid "Import WBS"
 msgstr "WBS'i İçe Aktar"
 
@@ -17586,6 +17625,9 @@ msgstr "Tam çözünürlüğü koru"
 
 msgid "Keep Job"
 msgstr "İş Emrini Tut"
+
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Baştaki sıfırları koruyun. Miktar sütunu gerekmez."
 
 msgid "Keep Line"
 msgstr "Satırı koru"
@@ -19122,6 +19164,9 @@ msgstr "Ana kayıtlar"
 msgid "Match"
 msgstr "Eşleşme"
 
+msgid "Match {missingField} to preview."
+msgstr "Önizleme için “{missingField}” alanını eşleştirin."
+
 msgid "Match all"
 msgstr "Tüm eşleşmeleri yakala"
 
@@ -19143,14 +19188,23 @@ msgstr "Ada göre eşleştir"
 msgid "Match by rate"
 msgstr "Orana Göre Eşleştir"
 
+msgid "Match columns"
+msgstr "Sütunları eşleştir"
+
 msgid "Match found: {matchedId}"
 msgstr "Eşleşme bulundu: {matchedId}"
 
 msgid "Match none"
 msgstr "Hiçbiriyle eşleşme"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "Önizlemek için Parça Numarası ve Seri Numarası alanlarını eşleştirin."
+
 msgid "Matched"
 msgstr "Eşleştirildi"
+
+msgid "Matched columns"
+msgstr "Eşleştirilen sütunlar"
 
 msgid "matches"
 msgstr "eşleşir"
@@ -20875,6 +20929,9 @@ msgstr "Değişiklik yok"
 
 msgid "No changes recorded"
 msgstr "Değişiklik kaydedilmedi"
+
+msgid "No changes were made"
+msgstr "Değişiklik yapılmadı"
 
 msgid "No changes yet."
 msgstr "Henüz değişiklik yok."
@@ -24635,6 +24692,9 @@ msgstr "Tercih Edilen Tedarikçi"
 msgid "Prefix"
 msgstr "Ön Ek"
 
+msgid "Preparing preview…"
+msgstr "Önizleme hazırlanıyor…"
+
 msgid "Preparing the backup for restore…"
 msgstr "Yedek geri yükleme için hazırlanıyor…"
 
@@ -24700,6 +24760,9 @@ msgstr "Ekipmanınız için önleyici bakım programları"
 
 msgid "Preview"
 msgstr "Önizle"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "Önizle ve İptal işlemleri taslağınızı değiştirmez."
 
 msgid "Preview failed: {error}"
 msgstr "Önizleme başarısız oldu: {error}"
@@ -26124,6 +26187,9 @@ msgstr "Fiş No"
 msgid "Receipt Line"
 msgstr "Mal Kabul Satırı"
 
+msgid "Receipt line {lineNumber}"
+msgstr "Mal kabul satırı {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "Mal Kabul Edilen Satırlar"
 
@@ -27341,6 +27407,9 @@ msgstr "İhtiyaç tarihi"
 msgid "Required Date"
 msgstr "İhtiyaç Tarihi"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "«{mode}» olarak yapılandırılan parçalar için gereklidir. YYYY-MM-DD biçimini kullanın, örneğin 2027-06-30."
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "Kontrollü ortamda gereklidir — denetim günlüğü kapatılamaz."
 
@@ -27909,6 +27978,9 @@ msgstr "İş emri tamamlandığında inceleme yeniden açılır ve bir sonraki s
 msgid "Review opens when the Job is completed."
 msgstr "İnceleme, İş emri tamamlandığında açılır."
 
+msgid "Review receipt"
+msgstr "Mal kabulünü incele"
+
 msgid "Review Status"
 msgstr "İnceleme Durumu"
 
@@ -27917,6 +27989,9 @@ msgstr "Önce zaman çizelgenizin değişikliklerini inceleyin"
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Dönemin bilançosunu ve gelir tablosunu incele ve rakamların doğru göründüğünü onayla. Bu manuel bir onay işlemi — bunları inceledikten sonra bitti olarak işaretle."
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "Mal kabulü inceleyin. Bu birimleri envantere almaya hazır olduğunuzda mal kabulü muhasebeleştirmek için Kaydet’i seçin."
 
 msgid "Review the record to make a correction as the next version."
 msgstr "Bir sonraki sürüm olarak düzeltme yapmak için kaydı inceleyin."
@@ -28435,6 +28510,9 @@ msgstr "Örneklem büyüklüğü"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "Örnek boyutu {0} · {1} başarısıza kadar kabul · {2} ile ret"
+
+msgid "Sample values"
+msgstr "Örnek değerler"
 
 msgid "Sampling"
 msgstr "Örnekleme"
@@ -29302,6 +29380,12 @@ msgstr "Tedarikçi Türü Seçin"
 msgid "Select surfaces"
 msgstr "Yüzeyleri seç"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "Her birimin benzersiz seri numarasını içeren sütunu seçin. Baştaki sıfırları koruyun."
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "Satın alma siparişinizdeki Carbon parça numarasını içeren sütunu seçin."
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "Garanti altında hizmet vermek veya değiştirmek için müşterinin birimlerini seçin."
 
@@ -29521,9 +29605,6 @@ msgstr "Seri Numarası:"
 msgid "Serial Numbers"
 msgstr "Seri Numaraları"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "Mal kabulüne uygulanan seri numaraları."
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "Seri numaraları bir adet üretildiğinde çizilir"
 
@@ -29569,9 +29650,8 @@ msgstr "Parçalarınızı seri hale getirin ve satın"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "Bu tedarikçiden alınan eldeki seri numaralar ve partiler"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "{0} için seri numaraları"
+msgid "Serials for {partNumber}"
+msgstr "{partNumber} için seri numaraları"
 
 msgid "Series"
 msgstr "Seri"
@@ -32657,9 +32737,6 @@ msgstr "Bir proje saatinin maliyet sınıfı, örneğin Mühendis II, muhasebele
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "Sabit kıymet olarak gösterilen maliyet işlemi, sabit kıymet üreten bir projeye aittir. Bu projenin masrafları, devreye alınana kadar yapım aşamasındaki varlıklara muhasebeleştirilir: proje için bir hesap ve her Nihai varlık öğesi için birer hesap."
 
-msgid "The CSV file has no rows."
-msgstr "CSV dosyasında satır yok."
-
 msgid "The CSV file is empty."
 msgstr "CSV dosyası boştur."
 
@@ -33654,9 +33731,6 @@ msgstr "Kiralamak için satış yerine inşa ettiğiniz veya aktifleştirdiğini
 msgid "the selected class"
 msgstr "seçilen sınıf"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "Seri numaraları zaten mal kabulde mevcut."
-
 msgid "The serial numbers were applied"
 msgstr "Seri numaraları uygulandı"
 
@@ -34047,6 +34121,9 @@ msgstr "Bu iş emirlerinin bu iş merkezine atanmış operasyonları vardır:"
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "Bu Muhasebe fişi girişleri hala Taslak durumundadır, bu nedenle Borçları ve Alacakları bu dönem için defteri kebire dahil edilmemiştir. Her birini Muhasebeleştirin veya daha sonraki bir Açık döneme yeniden tarihleyin."
 
+msgid "These lines will also post with this receipt"
+msgstr "Bu satırlar da bu mal kabulle birlikte muhasebeleştirilecek"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "Bu operasyonlar birden fazla tedarikçili bir proses kullanır. Her biri için bir tedarikçi seçin."
 
@@ -34064,6 +34141,9 @@ msgstr "Bu satırlar bu Şirket dışındaki verilere bağlı olduğundan, mevcu
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "Bu satırlar bu şirket dışındaki verilere bağlantılı, bu nedenle bunlar hiçbir zaman geri yüklenemez. Diğer her şey yedeklendi."
+
+msgid "These serial numbers are already on your draft."
+msgstr "Bu seri numaraları taslağınızda zaten var."
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "Bu sevkiyatların maliyetleri bu dönemde kaydedildi, ancak bazı miktarlar dönem sonuna kadar faturalanmadı. Yeni satış faturaları bugünün tarihiyle muhasebeleştirilir; bu nedenle dönem sonundan sonra faturalamak bu uyarıyı kaldırmaz. Tarih farkını ve gerekli muhasebe düzeltmelerini inceleyin. Uyarı devam ederse uygulanan işlemi açıklayan bir gerekçe yazarak görevi atlayın."
@@ -36148,6 +36228,12 @@ msgstr "DCAA denetimlerini kullan"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Varsayılan malzeme boyutları için metrik sistemi kullanın."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Her birim için ayrı bir satıra satın alma siparişindeki parça numarasını ve seri numarasını yazın."
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "Parça numaraları ve seri numaraları için ayrı sütunlar kullanın."
 
 msgid "Use Sub-Assembly"
 msgstr "Alt Montajı Kullan"
