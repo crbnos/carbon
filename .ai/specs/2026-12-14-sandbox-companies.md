@@ -100,12 +100,16 @@ What a person sees when a document cannot be emailed:
 | Daily billing digest | "… need review. 2 not emailed: Email isn't set up (Settings → Integrations)". |
 | Settings → Invoicing | A warning box with **Set up Email** when `Post and Email` is picked without Email. |
 
-The 9 operations that check: `postSalesInvoice`, `finalizeAndSendQuote`,
-`convertQuote`, `confirmSalesOrder`, `sendServiceJobEstimate`,
-`finalizePurchasingRfqAndNotify`, `sendSupplierQuoteToSupplier`,
-`finalizePurchaseOrderAndNotify` and `decidePurchaseOrderApproval`. A digital
-quote that the customer accepts is not refused: no person sent it, so the job
-side records it.
+The 10 operations that check: `postSalesInvoice`, `sendSalesInvoice`,
+`finalizeAndSendQuote`, `convertQuote`, `confirmSalesOrder`,
+`sendServiceJobEstimate`, `finalizePurchasingRfqAndNotify`,
+`sendSupplierQuoteToSupplier`, `finalizePurchaseOrderAndNotify` and
+`decidePurchaseOrderApproval` (an approval only: a rejection emails nobody).
+`sendSalesInvoice` checks the way the invoice goes out: Stripe in a sandbox is
+refused with `STRIPE_SEND_SANDBOX_BLOCKED`, as `postSalesInvoice` refuses it.
+A digital quote that the customer accepts is not refused: no person sent it.
+Its order is not emailed, and the sales person (else the digital quote group)
+gets a `SalesOrderNotEmailed` notification to send it themselves.
 
 ### Part 2 — Sandbox companies
 
@@ -144,7 +148,11 @@ readOutboundPolicy(serviceClient, companyId, addresses: string[])
 
 - For a live company, the gate returns the recipients unchanged.
 - An allowlist entry is an exact address or `@domain`. The match ignores case.
-- If `kept.to` is empty and `kept.cc` is not, the gate moves `cc` to `to`.
+- A recipient is kept only when it is one bare address. A list ("a, b") or a
+  display name ("Name <a>") is removed even on an allowed domain: the
+  transport splits it into the addresses inside.
+- If `kept.to` is empty and `kept.cc` is not, the gate moves `cc` to `to`;
+  else, if only `bcc` is left, it moves `bcc` to `to`.
 - `sendCompanyEmail` already reads the `company` row for its name. Add
   `isSandbox` and `sandboxRecipients` to that select. No new round trip.
 - **Fail closed means throw.** If the read fails, `sendCompanyEmail` throws, as it
@@ -167,9 +175,10 @@ Notes on the exits:
 - Carbon has one Stripe platform key, so production sends are always live. A
   sandbox therefore refuses every Stripe send. There is no test-mode path.
 - The workflow allowlist (`packages/jobs/src/workflows/integrations/allowlist.ts`)
-  already holds a reviewed decision per prop. `recipientProps` names the 3 Gmail
-  recipient props: `receiver`, `cc` and `bcc`. `runIntegrationAction` filters them.
-  If nobody is left, the step fails with "Sandbox: not sent".
+  already holds a reviewed decision per prop. `recipientProps` names the Gmail
+  recipient props (`receiver`, `cc`, `bcc`) and a calendar event's `attendees`.
+  `runIntegrationAction` filters them. If nobody is left, a Gmail step fails with
+  "Sandbox: not sent"; a calendar event is still created, with no guests.
 - The other `sendEmail` callers send sign-in codes, onboarding, the changelog and
   the weekly digest. They email Carbon users only, so the gate does not cover
   them.
@@ -280,6 +289,13 @@ and `20261214182924_sandbox-companies-view.sql` (the `companies` view).
 ## API / Service Changes
 
 - `companyMailRoute` takes `document` and gets the route `none` (Part 1).
+- New `getCompanySandbox` in `@carbon/database/sandbox`: the one read of the
+  flag and the allowlist. Email, Stripe, the ERP invoice stamp and both
+  settings operations call it. Its flag is `enabled`, so a raw column read
+  stands out. The `sandbox-read-through-helper` check refuses any other select
+  of the 2 columns (string or Kysely array), and in server code any
+  `.isSandbox` or `.sandboxRecipients` field read, so a later exit (an
+  accounting connect, a workflow webhook) reads the rule the same way.
 - New `keepSandboxRecipients`, `filterOutbound` and `sandboxSendRecord` in
   `packages/jobs/src/email/outbound.ts`.
 - `sendCompanyEmail` calls the gate and returns `deliveredTo` and `removed`.
@@ -397,3 +413,6 @@ None.
   2. The `companies` view is recreated, so the app shell sees the new columns.
   3. The top bar badge replaces a note in each of the 7 send modals.
   4. The server log records each flag change; the audit log has no company entity.
+- 2026-12-15: one read of the sandbox rule (`getCompanySandbox`) and a check
+  that refuses other selects, so phase 2 (sandboxes cloned from production)
+  adds its checks in one place.

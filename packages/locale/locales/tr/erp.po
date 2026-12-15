@@ -1945,6 +1945,9 @@ msgstr "Bir şirket aynı anda bir Onshape'e bağlanabilir. Onshape Government'�
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Bir şirket aynı anda bir Onshape'e bağlanabilir. Onshape'i kaldırın, ardından Onshape Government'a bağlanın."
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Gerçek işlemlerden önce denemeler yapmak için bir şirket. E-postaları yalnızca ekibinize ve izin verdiğiniz alıcılara ulaşır."
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Başka bir şirketin spesifikasyonuna göre parça üretmek yerine, kendi bitmiş ürünlerini uçtan uca tasarlayan ve inşa eden bir şirket (burada insansı robotlar inşa eden mağaza)."
 
@@ -4158,9 +4161,6 @@ msgstr "Ayrıca bildir"
 
 msgid "Also on this receipt, posting with it"
 msgstr "Bu mal kabulde de, onunla birlikte muhasebeleştirilir"
-
-msgid "Also send to"
-msgstr ""
 
 msgid "Always"
 msgstr "Her zaman"
@@ -12958,8 +12958,8 @@ msgstr "\"Yanıtla\" başlığı olarak ayarlanacak e-posta adresi"
 msgid "Email Domains"
 msgstr "E-posta Etki Alanları"
 
-msgid "Email isn't set up"
-msgstr ""
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "E-posta ayarlanmamış. Faturalar muhasebeleştirilir ancak e-posta ile gönderilmez ve her biri Gönderilmedi olarak görünür."
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "E-posta bildirimleri şirketinizin mevcut planına dahil değildir; e-posta tercihleriniz etkinleştirildiğinde uygulanacaktır."
@@ -12979,11 +12979,11 @@ msgstr "E-posta ile gönderildi"
 msgid "Emails"
 msgstr "E-posta Adresleri"
 
-msgid "Emails go only to your team"
-msgstr ""
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "E-postaların konusuna [Sandbox] eklenir. Stripe gönderimleri kapalıdır."
 
-msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
-msgstr ""
+msgid "Emails go only to your team"
+msgstr "E-postalar yalnızca ekibinize gönderilir"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Katılımcıların e-postaları (misafirler)"
@@ -13123,6 +13123,9 @@ msgstr "Tüm borç hesapları faturalarını tek bir fatura adresine yönlendirm
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Tüm alacak hesapları faturalarını tek bir fatura adresine yönlendirmek için etkinleştirin."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Yalnızca ekibinize ve izin verdiğiniz alıcılara e-posta göndermek için etkinleştirin."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Listeler, formlar ve açılır listelerde okunabilir bir Müşteri ID'si göstermek için etkinleştirin."
@@ -13270,7 +13273,7 @@ msgid "Enter a YouTube video link"
 msgstr "YouTube video bağlantısı girin"
 
 msgid "Enter an email address or an @domain"
-msgstr ""
+msgstr "E-posta adresi veya @domain girin"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Bir stok kartı ve miktar kendiniz girin."
@@ -17054,9 +17057,6 @@ msgstr "Bu muhasebe belgesinin uygulandığı faturalar. Belgeyi açmak için bi
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "Faturalar Muhasebeleştirilecek ancak e-posta yoluyla gönderilmeyecek — İlgili kişinin e-posta adresi yok"
 
-msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
-msgstr ""
-
 msgid "Invoicing"
 msgstr "Faturalama"
 
@@ -19999,7 +19999,7 @@ msgid "Name the new element, then press Enter"
 msgstr "Yeni öğeyi adlandırın, ardından Enter tuşuna basın"
 
 msgid "name@company.com or @company.com"
-msgstr ""
+msgstr "name@company.com veya @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Adlar, bu rollerin hub genelinde referans verildiği her yerde doldurulur."
@@ -22598,6 +22598,9 @@ msgstr "Orada yalnızca seri numarası olan {quantity} var"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Siparişte faturalanmak üzere yalnızca {remaining} kaldı"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Yalnızca Carbon personeli sandbox modunu açabilir."
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Yalnızca Taslak prosedürler düzenlenebilir. Aktif veya Arşivlenmiş bir prosedürü değiştirmek için yeni bir sürüm oluşturun."
@@ -26274,6 +26277,9 @@ msgstr "Son kullanılan"
 msgid "Recertify Every (Days)"
 msgstr "Her (Gün) Yeniden Sertifikalandır"
 
+msgid "Recipients"
+msgstr "Alıcılar"
+
 msgid "Recognition"
 msgstr "Tanıma"
 
@@ -26762,7 +26768,7 @@ msgid "Remove {email}"
 msgstr "{email} kaldır"
 
 msgid "Remove {entry}"
-msgstr ""
+msgstr "{entry} kaldır"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28464,11 +28470,14 @@ msgid "Sampling standard updated"
 msgstr "Örnekleme standardı güncellendi"
 
 msgid "Sandbox"
-msgstr ""
+msgstr "Sandbox"
 
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Sandbox Alıcıları"
 
 msgid "Satisfied by"
 msgstr "Tarafından Tatmin Edilen"
@@ -28586,9 +28595,6 @@ msgstr "Kaydedilmiş görünümler"
 
 msgid "Saved Views"
 msgstr "Kaydedilen Görünümler"
-
-msgid "Saved who sandbox emails can reach"
-msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Kaydedildi. Korumak için boş bırakın"
@@ -29780,10 +29786,10 @@ msgid "Set up authenticator app"
 msgstr "Doğrulayıcı uygulamayı ayarla"
 
 msgid "Set up Email"
-msgstr ""
+msgstr "E-postayı ayarla"
 
 msgid "Set up Email in Integrations first"
-msgstr ""
+msgstr "Önce Entegrasyonlar bölümünde e-postayı ayarlayın"
 
 msgid "Set up the right way"
 msgstr "Doğru şekilde ayarla"
@@ -34155,13 +34161,16 @@ msgid "This company already synced with another Ramp environment"
 msgstr "Bu şirket zaten başka bir Ramp ortamıyla senkronize edildi"
 
 msgid "This company is a sandbox"
-msgstr ""
+msgstr "Bu şirket bir sandbox"
+
+msgid "This company is live"
+msgstr "Bu şirket canlı"
 
 msgid "This company is now a sandbox"
-msgstr ""
+msgstr "Bu şirket artık bir sandbox"
 
 msgid "This company is now live"
-msgstr ""
+msgstr "Bu şirket artık canlı"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Bu şirketin verileri bu yedeklemenin içeriği ile değiştirilir. Bugünün verileri önce kaydedilir, bu nedenle geri alabilirsiniz."
@@ -36008,6 +36017,9 @@ msgstr "İş emri durumu güncellendi"
 msgid "Updated posting sync settings"
 msgstr "Muhasebeleştirme eşitleme ayarları güncellendi"
 
+msgid "Updated sandbox recipients"
+msgstr "Sandbox alıcıları güncellendi"
+
 msgid "Updated successfully"
 msgstr "Başarıyla güncellendi"
 
@@ -37470,6 +37482,9 @@ msgstr "Kimin ne yapabileceği"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Kimin ne yaptığı, altı adım boyunca. Sizin tarafınız yukarıda vurgulanmıştır. Bunu iyi yönetin ve proje ilerler."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Sandbox e-postalarını başka kimler alabilir. Ekibiniz her zaman alır."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Kimin ne konuda eğitim aldığı, hangi formatta eğitim alacağı. Sizin göreviniz: uygulamalı oturum zamanını şampiyonlarınızın takvimlerinde erken bir tarihte korumak. Şirketler meşgul olduğunda en çok bunu kaçırırlar."

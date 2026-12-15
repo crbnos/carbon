@@ -14,7 +14,8 @@ import { expect, test } from "@tests/helpers/test";
 /** An employee, a pending employee invite and a customer portal user. */
 async function people(f: Company) {
   const employee = `${f.prefix}-employee@example.com`;
-  const invited = `${f.prefix}-invited@example.com`;
+  // Stored as typed: mail matches an address whatever its case.
+  const invited = `${f.prefix}-Invited@Example.com`;
   const portal = `${f.prefix}-portal@example.com`;
   await seed(f, async (trx) => {
     await trx
@@ -59,7 +60,7 @@ async function people(f: Company) {
   return { employee, invited, portal };
 }
 
-test("a sandbox keeps its employees, pending employee invites and allowlist, and removes everyone else", async ({
+test("a sandbox keeps its employees, pending employee invites (in any case) and allowlist, and removes everyone else", async ({
   company
 }) => {
   const { employee, invited, portal } = await people(company);
@@ -68,7 +69,7 @@ test("a sandbox keeps its employees, pending employee invites and allowlist, and
     company.companyId,
     {
       to: [employee, "buyer@customer.example.com"],
-      cc: [invited, "qa@allowed.example.com"],
+      cc: [invited.toLowerCase(), "qa@allowed.example.com"],
       bcc: [portal]
     }
   );
@@ -76,7 +77,7 @@ test("a sandbox keeps its employees, pending employee invites and allowlist, and
     sandbox: true,
     kept: {
       to: [employee],
-      cc: [invited, "qa@allowed.example.com"],
+      cc: [invited.toLowerCase(), "qa@allowed.example.com"],
       bcc: []
     },
     removed: ["buyer@customer.example.com", portal]

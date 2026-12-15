@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 // Deep subpaths, not the `@carbon/ee` barrel: it validates the server env at
 // import, which every job test importing this module would then need.
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import {
   companyMailRoute,
   companyTransport,
@@ -84,7 +85,7 @@ export async function sendCompanyEmail(
     )
   };
 
-  const [integration, company] = await Promise.all([
+  const [integration, company, sandboxRule] = await Promise.all([
     serviceClient
       .from("companyIntegration")
       .select("active, metadata, secretRef, updatedBy")
@@ -93,9 +94,10 @@ export async function sendCompanyEmail(
       .maybeSingle(),
     serviceClient
       .from("company")
-      .select("name, isSandbox, sandboxRecipients")
+      .select("name")
       .eq("id", companyId)
-      .single()
+      .maybeSingle(),
+    getCompanySandbox(serviceClient, companyId)
   ]);
   if (integration.error) {
     log.error("Failed to read the company's Email integration", {
@@ -111,13 +113,20 @@ export async function sendCompanyEmail(
     });
     throw company.error;
   }
+  if (sandboxRule.error) {
+    log.error("Failed to read whether the company is a sandbox", {
+      companyId,
+      error: sandboxRule.error
+    });
+    throw sandboxRule.error;
+  }
 
   const route = companyMailRoute(
     integration.data,
     SERVER_MAIL_CONFIGURED,
     document
   );
-  const companyName = company.data.name?.trim() || null;
+  const companyName = company.data?.name?.trim() || null;
 
   if (route.route === "none") {
     log.warning(
@@ -210,7 +219,7 @@ export async function sendCompanyEmail(
       cc: addressList(message.cc),
       bcc: addressList(message.bcc)
     },
-    company.data
+    sandboxRule.data
   );
   if (!gate.sandbox) return deliver(message);
 

@@ -17,8 +17,10 @@ import {
   FormControl,
   FormErrorMessage,
   FormLabel,
+  HStack,
   Switch,
-  toast
+  toast,
+  VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -31,11 +33,12 @@ import { isValidEmail } from "~/utils/form";
 import { path } from "~/utils/path";
 
 /**
- * Settings → Company: whether the company is a sandbox, and who besides its
- * team its email may reach. Only Carbon staff see the switch; the server checks
- * both again.
+ * Settings → Company: whether the company is a sandbox, as a toggle card, and
+ * who besides its team its email may reach, as its own card. Only Carbon
+ * staff can flip the switch; everyone else sees it disabled. The server
+ * checks both again.
  */
-export function SandboxCard({
+export function SandboxCards({
   isSandbox,
   sandboxRecipients,
   isCarbonStaff
@@ -56,28 +59,50 @@ export function SandboxCard({
     }
   });
   const enabled = useSavedToggle(toggle, "sandbox", isSandbox);
-  if (!isSandbox && !isCarbonStaff) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-6">
-          <div className="flex flex-col gap-1.5">
-            <CardTitle>
-              <Trans>Sandbox</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>
-                Emails go only to your team and the addresses you allow, with
-                [Sandbox] in the subject. Stripe sends are off.
-              </Trans>
-            </CardDescription>
-          </div>
-          {isCarbonStaff ? (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>Sandbox</Trans>
+          </CardTitle>
+          <CardDescription>
+            <Trans>
+              A company for trying things before you do them for real. Its
+              emails reach only your team and the recipients you allow.
+            </Trans>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <HStack className="justify-between items-center">
+            <VStack className="items-start" spacing={1}>
+              <span className="font-medium">
+                {enabled ? (
+                  <Trans>This company is a sandbox</Trans>
+                ) : (
+                  <Trans>This company is live</Trans>
+                )}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {enabled ? (
+                  <Trans>
+                    Emails get [Sandbox] in the subject. Stripe sends are off.
+                  </Trans>
+                ) : isCarbonStaff ? (
+                  <Trans>
+                    Enable to send email only to your team and the recipients
+                    you allow.
+                  </Trans>
+                ) : (
+                  <Trans>Only Carbon staff can turn on sandbox mode.</Trans>
+                )}
+              </span>
+            </VStack>
             <Switch
-              aria-label={t`This company is a sandbox`}
+              aria-label={t`Sandbox`}
               checked={enabled}
-              disabled={toggle.state !== "idle"}
+              disabled={!isCarbonStaff || toggle.state !== "idle"}
               onCheckedChange={(checked) =>
                 toggle.submit(
                   { intent: "sandbox", enabled: checked.toString() },
@@ -85,38 +110,54 @@ export function SandboxCard({
                 )
               }
             />
-          ) : null}
-        </div>
-      </CardHeader>
-      {isSandbox ? <SandboxAllowlist recipients={sandboxRecipients} /> : null}
-    </Card>
+          </HStack>
+        </CardContent>
+      </Card>
+      {isSandbox ? (
+        <SandboxRecipientsCard recipients={sandboxRecipients} />
+      ) : null}
+    </>
   );
 }
 
-function SandboxAllowlist({ recipients }: { recipients: string[] }) {
+function SandboxRecipientsCard({ recipients }: { recipients: string[] }) {
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useAction({
-    onSuccess: () => toast.success(t`Saved who sandbox emails can reach`)
+    onSuccess: () => toast.success(t`Updated sandbox recipients`)
   });
   return (
-    <ValidatedForm
-      method="post"
-      action={path.to.company}
-      validator={sandboxRecipientsValidator}
-      defaultValues={{ sandboxRecipients: recipients }}
-      fetcher={fetcher}
-    >
-      <CardContent>
-        <Hidden name="intent" value="sandboxRecipients" />
-        <RecipientChips name="sandboxRecipients" label={t`Also send to`} />
-      </CardContent>
-      <CardFooter>
-        <Submit isDisabled={!permissions.has({ "settings.company": "Edit" })}>
-          <Trans>Save</Trans>
-        </Submit>
-      </CardFooter>
-    </ValidatedForm>
+    <Card>
+      <ValidatedForm
+        method="post"
+        action={path.to.company}
+        validator={sandboxRecipientsValidator}
+        defaultValues={{ sandboxRecipients: recipients }}
+        fetcher={fetcher}
+      >
+        <CardHeader>
+          <CardTitle>
+            <Trans>Sandbox Recipients</Trans>
+          </CardTitle>
+          <CardDescription>
+            <Trans>
+              Who else may receive sandbox emails. Your team always does.
+            </Trans>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Hidden name="intent" value="sandboxRecipients" />
+          <div className="flex flex-col gap-8 max-w-[400px]">
+            <RecipientChips name="sandboxRecipients" label={t`Recipients`} />
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Submit isDisabled={!permissions.has({ "settings.company": "Edit" })}>
+            <Trans>Save</Trans>
+          </Submit>
+        </CardFooter>
+      </ValidatedForm>
+    </Card>
   );
 }
 
@@ -177,6 +218,15 @@ function RecipientChips({ name, label }: { name: string; label: string }) {
           value={entry}
         />
       ))}
+      {/* An entry still typed is submitted too: an invalid one then fails the
+          validator and blocks Save, instead of being dropped. */}
+      {draft.trim() && (
+        <input
+          type="hidden"
+          name={`${name}[${entries.length}]`}
+          value={draft.trim().toLowerCase()}
+        />
+      )}
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the click only forwards focus to the inner <input>, the real control */}
       <div
         className={cn(

@@ -3,6 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import {
+  type CompanySandbox,
+  getCompanySandbox
+} from "@carbon/database/sandbox";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,10 +28,20 @@ const domainOf = (address: string) =>
   address.slice(address.lastIndexOf("@")).toLowerCase();
 
 /**
+ * One bare address and nothing else. The transports split an entry such as
+ * "a@x.co, b@y.co" or "Name <a@x.co>" into the addresses inside it, so the gate
+ * judges only entries it can read whole and removes the rest.
+ */
+const isBareAddress = (address: string) =>
+  /^[^\s@,;<>"(){}[\]\\%]+@[^\s@,;<>"(){}[\]\\%]+$/.test(address);
+
+/**
  * The recipients a sandbox company may deliver to: its employees and its
- * allowlist (an exact address or an `@domain` entry). Everyone else is removed.
- * If no `to` is left but a `cc` is, the `cc` moves up so the message still has a
- * main recipient.
+ * allowlist (an exact address or an `@domain` entry). Everyone else is removed,
+ * and so is an entry that is not one bare address. If no `to` is left, the
+ * `cc` (else the `bcc`) moves up so the message still has a main recipient.
+ * A bcc moved up sees the other bcc recipients: accepted, because only the
+ * company's own people and its allowlist are left to see each other.
  */
 export function keepSandboxRecipients(
   recipients: Recipients,
@@ -44,9 +58,10 @@ export function keepSandboxRecipients(
     list.filter((address) => {
       const lower = address.toLowerCase();
       const ok =
-        employees.has(lower) ||
-        allowed.has(lower) ||
-        allowed.has(domainOf(address));
+        isBareAddress(address) &&
+        (employees.has(lower) ||
+          allowed.has(lower) ||
+          allowed.has(domainOf(address)));
       if (!ok) removed.push(address);
       return ok;
     });
@@ -57,6 +72,9 @@ export function keepSandboxRecipients(
   };
   if (kept.to.length === 0 && kept.cc.length > 0) {
     return { kept: { to: kept.cc, cc: [], bcc: kept.bcc }, removed };
+  }
+  if (kept.to.length === 0 && kept.bcc.length > 0) {
+    return { kept: { to: kept.bcc, cc: [], bcc: [] }, removed };
   }
   return { kept, removed };
 }
@@ -96,8 +114,8 @@ export type OutboundDecision =
  * and the workflow Gmail step. The `outbound-mail-through-gate` check keeps it
  * that way.
  *
- * @param company - The `company` row's sandbox columns, when the caller has
- *   already read them; otherwise they are read here.
+ * @param sandbox - The company's sandbox rule, when the caller has already
+ *   read it with `getCompanySandbox`; otherwise it is read here.
  * @throws When the company or its employees cannot be read. The caller's retry
  *   handles it: guessing either way is wrong.
  */
@@ -105,26 +123,25 @@ export async function filterOutbound(
   serviceClient: SupabaseClient<Database>,
   companyId: string,
   recipients: Recipients,
-  company?: { isSandbox: boolean; sandboxRecipients: string[] } | null
+  sandbox?: CompanySandbox
 ): Promise<OutboundDecision> {
-  const row =
-    company ??
+  const rule =
+    sandbox ??
     (await (async () => {
-      const read = await serviceClient
-        .from("company")
-        .select("isSandbox, sandboxRecipients")
-        .eq("id", companyId)
-        .single();
+      const read = await getCompanySandbox(serviceClient, companyId);
       if (read.error) throw read.error;
       return read.data;
     })());
-  if (!row.isSandbox) return { sandbox: false };
+  if (!rule.enabled) return { sandbox: false };
 
+  // Matched without case, as mail is. Only bare addresses reach the filter,
+  // and a `_` there matches any one character: that only widens what is read,
+  // because `keepSandboxRecipients` compares each address exactly.
   const addresses = [
     ...new Set(
-      [...recipients.to, ...recipients.cc, ...recipients.bcc].flatMap(
-        (address) => [address, address.toLowerCase()]
-      )
+      [...recipients.to, ...recipients.cc, ...recipients.bcc]
+        .filter(isBareAddress)
+        .map((address) => address.toLowerCase())
     )
   ];
   const [members, invites] = await Promise.all([
@@ -135,7 +152,7 @@ export async function filterOutbound(
           .select("user!inner(email)")
           .eq("companyId", companyId)
           .eq("role", "employee")
-          .in("user.email", addresses),
+          .ilikeAnyOf("user.email", addresses),
     addresses.length === 0
       ? { data: [], error: null }
       : serviceClient
@@ -145,7 +162,7 @@ export async function filterOutbound(
           .eq("role", "employee")
           .is("acceptedAt", null)
           .is("revokedAt", null)
-          .in("email", addresses)
+          .ilikeAnyOf("email", addresses)
   ]);
   if (members.error) throw members.error;
   if (invites.error) throw invites.error;
@@ -158,7 +175,7 @@ export async function filterOutbound(
   ]);
   const { kept, removed } = keepSandboxRecipients(recipients, {
     employeeEmails,
-    allowlist: row.sandboxRecipients
+    allowlist: rule.recipients
   });
   log.info("Sandbox company mail filtered", {
     companyId,

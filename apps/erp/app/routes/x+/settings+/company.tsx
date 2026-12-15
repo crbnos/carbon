@@ -36,7 +36,7 @@ import {
 } from "~/modules/settings/settings.models";
 import type { Company as CompanyType } from "~/modules/settings/types";
 import { CompanyForm } from "~/modules/settings/ui";
-import { SandboxCard } from "~/modules/settings/ui/Company/SandboxCard";
+import { SandboxCards } from "~/modules/settings/ui/Company/SandboxCard";
 import { WeekNumberingCard } from "~/modules/settings/ui/Company/WeekNumberingCard";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -194,7 +194,7 @@ export default function Company() {
           </CardContent>
         </Card>
         <WeekNumberingCard weekNumbering={weekNumbering} />
-        <SandboxCard
+        <SandboxCards
           isSandbox={company.isSandbox}
           sandboxRecipients={company.sandboxRecipients}
           isCarbonStaff={isCarbonStaff}

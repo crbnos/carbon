@@ -62,6 +62,32 @@ describe("keepSandboxRecipients", () => {
     );
   });
 
+  // A transport splits "a, b" into two recipients: an allowed domain at the
+  // end must not carry a customer in with it.
+  it.each([
+    ["a list in one entry", "buyer@customer.com, qa@friendly.co"],
+    ["a list split by a semicolon", "buyer@customer.com;qa@friendly.co"]
+  ])("removes %s", (_name, entry) => {
+    expect(
+      keepSandboxRecipients(
+        recipients([entry]),
+        policy({ allowlist: ["@friendly.co", "@customer.com"] })
+      )
+    ).toEqual({ kept: recipients([]), removed: [entry] });
+  });
+
+  it("moves the bcc up when it is all that is left", () => {
+    expect(
+      keepSandboxRecipients(
+        recipients(["buyer@customer.com"], [], ["jo@acme.co"]),
+        policy()
+      )
+    ).toEqual({
+      kept: recipients(["jo@acme.co"]),
+      removed: ["buyer@customer.com"]
+    });
+  });
+
   it("moves the cc up when no main recipient is left", () => {
     expect(
       keepSandboxRecipients(

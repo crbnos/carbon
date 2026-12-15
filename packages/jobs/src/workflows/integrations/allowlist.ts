@@ -111,9 +111,14 @@ export interface AllowlistEntry {
   /**
    * Per-action: the props that hold email recipients. A sandbox company sends
    * only to its employees and allowlist (`filterOutbound`), so an action that
-   * mails outside addresses must name them here.
+   * mails outside addresses must name them here. `optional`: the action still
+   * runs when nobody is left (a calendar event with no guests); otherwise a
+   * sandbox refuses it.
    */
-  recipientProps?: Record<string, readonly string[]>;
+  recipientProps?: Record<
+    string,
+    { to: string; cc?: string; bcc?: string; optional?: boolean }
+  >;
 }
 
 /**
@@ -218,6 +223,10 @@ export const PIECE_ALLOWLIST: Record<ActivepiecesPiece, AllowlistEntry> = {
     // An all-day event has `start.date` and no `start.dateTime`.
     sortItemsBy: {
       google_calendar_get_events: ["start.dateTime", "start.date"]
+    },
+    // Google emails each guest an invite.
+    recipientProps: {
+      create_google_calendar_event: { to: "attendees", optional: true }
     },
     props: {
       google_calendar_get_events: {
@@ -327,7 +336,9 @@ export const PIECE_ALLOWLIST: Record<ActivepiecesPiece, AllowlistEntry> = {
       field: "email"
     },
     metadata: { scopes: "scope" },
-    recipientProps: { gmail_send_email: ["receiver", "cc", "bcc"] },
+    recipientProps: {
+      gmail_send_email: { to: "receiver", cc: "cc", bcc: "bcc" }
+    },
     props: {
       gmail_send_email: {
         // The piece declares the email body a ShortText. It is the one field an

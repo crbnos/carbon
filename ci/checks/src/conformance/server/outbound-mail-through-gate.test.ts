@@ -11,6 +11,19 @@ describe("outboundMailThroughGate", () => {
       .scan(file, contents)
       .map((violation) => violation.snippet);
 
+  it("outbound-mail-through-gate flags reaching sendEmail through a namespace or a dynamic import", () => {
+    expect(
+      scan(
+        "packages/jobs/src/inngest/functions/tasks/remind.ts",
+        `import * as mail from "@carbon/lib/email.server";
+const { sendEmail } = await import("@carbon/lib/email.server");`
+      )
+    ).toEqual([
+      'import * as mail from "@carbon/lib/email.server"',
+      'import("@carbon/lib/email.server")'
+    ]);
+  });
+
   it("outbound-mail-through-gate flags a new file that sends mail around the gate", () => {
     expect(
       scan(

@@ -1945,6 +1945,9 @@ msgstr "一家公司一次只能连接一个 Onshape。请卸载 Onshape Governm
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "一家公司一次只能连接一个 Onshape。请卸载 Onshape，然后连接 Onshape Government。"
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "用于在正式使用前试用的公司。其邮件仅发送给您的团队和您允许的收件人。"
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "设计和制造自己成品的公司（这里，制造人形机器人的工坊），而不是按照另一家公司的规格制造零件。"
 
@@ -4158,9 +4161,6 @@ msgstr "同时通知"
 
 msgid "Also on this receipt, posting with it"
 msgstr "本收货单上的其他行将与其一并过账"
-
-msgid "Also send to"
-msgstr ""
 
 msgid "Always"
 msgstr "始终"
@@ -12958,8 +12958,8 @@ msgstr "设置为\"回复-至\"标题的电子邮件地址"
 msgid "Email Domains"
 msgstr "电子邮件域"
 
-msgid "Email isn't set up"
-msgstr ""
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "尚未设置 Email。发票已过账但未通过邮件发送，每张发票均显示“未发送”。"
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "电子邮件通知不包含在贵公司的当前计划中；如果启用电子邮件偏好设置，这些偏好将适用。"
@@ -12979,11 +12979,11 @@ msgstr "已发邮件"
 msgid "Emails"
 msgstr "电子邮件"
 
-msgid "Emails go only to your team"
-msgstr ""
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "邮件主题中会加上 [Sandbox]。Stripe 发送已关闭。"
 
-msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
-msgstr ""
+msgid "Emails go only to your team"
+msgstr "邮件仅发送给您的团队"
 
 msgid "Emails of the attendees (guests)"
 msgstr "与会者(客人)的电子邮件"
@@ -13123,6 +13123,9 @@ msgstr "启用以将所有应付账款发票路由到单一的结算地址。"
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "启用以将所有应收账款发票路由到单一的结算地址。"
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "启用后，邮件将仅发送给您的团队和您允许的收件人。"
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "启用以在列表、表单和下拉列表中显示可读的客户ID。"
@@ -13270,7 +13273,7 @@ msgid "Enter a YouTube video link"
 msgstr "输入YouTube视频链接"
 
 msgid "Enter an email address or an @domain"
-msgstr ""
+msgstr "输入电子邮件地址或 @域名"
 
 msgid "Enter an item and quantity yourself."
 msgstr "自己输入物料和数量。"
@@ -17054,9 +17057,6 @@ msgstr "此备忘录已应用的发票。点击一行打开文件。"
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "发票将被过账但不会发送邮件——联系人没有电子邮件地址"
 
-msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
-msgstr ""
-
 msgid "Invoicing"
 msgstr "开票"
 
@@ -19999,7 +19999,7 @@ msgid "Name the new element, then press Enter"
 msgstr "命名新元素，然后按Enter键"
 
 msgid "name@company.com or @company.com"
-msgstr ""
+msgstr "name@company.com 或 @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名称会在整个中心内引用这些角色的任何地方填入。"
@@ -22598,6 +22598,9 @@ msgstr "该处仅有 {quantity} 带序列号"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "订单中仅剩 {remaining} 可开票"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "只有 Carbon 员工可以开启沙盒模式。"
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "仅草稿程序文件可编辑。创建新版本以更改启用或已归档程序文件。"
@@ -26274,6 +26277,9 @@ msgstr "最近使用"
 msgid "Recertify Every (Days)"
 msgstr "每(天)重新认证"
 
+msgid "Recipients"
+msgstr "收件人"
+
 msgid "Recognition"
 msgstr "确认"
 
@@ -26762,7 +26768,7 @@ msgid "Remove {email}"
 msgstr "移除 {email}"
 
 msgid "Remove {entry}"
-msgstr ""
+msgstr "移除 {entry}"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28464,11 +28470,14 @@ msgid "Sampling standard updated"
 msgstr "抽样正常检验已更新"
 
 msgid "Sandbox"
-msgstr ""
+msgstr "沙盒"
 
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "沙盒"
+
+msgid "Sandbox Recipients"
+msgstr "沙盒收件人"
 
 msgid "Satisfied by"
 msgstr "由...满足"
@@ -28586,9 +28595,6 @@ msgstr "已保存的视图"
 
 msgid "Saved Views"
 msgstr "已保存的视图"
-
-msgid "Saved who sandbox emails can reach"
-msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "已保存。留空则保留原值"
@@ -29780,10 +29786,10 @@ msgid "Set up authenticator app"
 msgstr "设置身份验证器应用"
 
 msgid "Set up Email"
-msgstr ""
+msgstr "设置 Email"
 
 msgid "Set up Email in Integrations first"
-msgstr ""
+msgstr "请先在集成中设置 Email"
 
 msgid "Set up the right way"
 msgstr "以正确的方式设置"
@@ -34155,13 +34161,16 @@ msgid "This company already synced with another Ramp environment"
 msgstr "本公司已与另一个 Ramp 环境同步"
 
 msgid "This company is a sandbox"
-msgstr ""
+msgstr "此公司为沙盒"
+
+msgid "This company is live"
+msgstr "此公司处于正式运行状态"
 
 msgid "This company is now a sandbox"
-msgstr ""
+msgstr "此公司现为沙盒"
 
 msgid "This company is now live"
-msgstr ""
+msgstr "此公司现已正式运行"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "此公司的数据将替换为此备份的内容。首先保存今天的数据，以便您可以恢复。"
@@ -36008,6 +36017,9 @@ msgstr "工单状态已更新"
 msgid "Updated posting sync settings"
 msgstr "过账同步设置已更新"
 
+msgid "Updated sandbox recipients"
+msgstr "已更新沙盒收件人"
+
 msgid "Updated successfully"
 msgstr "更新成功"
 
@@ -37470,6 +37482,9 @@ msgstr "谁可以做什么"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "谁在六个步骤中做什么。您的部分在上面突出显示。做好它，项目就会推进。"
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "其他可接收沙盒邮件的人员。您的团队始终可以接收。"
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "谁接受什么培训，采用什么形式。你的职责：尽早在你的冠军们的日程表上保护动手操作的会议时间。这是公司忙碌时最容易被推迟的事情。"

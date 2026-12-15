@@ -20,7 +20,6 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Button,
   Card,
   CardContent,
   CardDescription,
@@ -39,7 +38,7 @@ import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
-import { LuMail, LuTriangleAlert } from "react-icons/lu";
+import { LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
@@ -257,25 +256,20 @@ export default function InvoicingSettingsRoute() {
                 />
                 {invoiceAutomation === "Post and Email" && !canEmail ? (
                   <Alert variant="warning">
-                    <LuTriangleAlert className="size-4" />
+                    <LuTriangleAlert />
                     <AlertTitle>
-                      <Trans>Email isn't set up</Trans>
-                    </AlertTitle>
-                    <AlertDescription className="flex flex-col items-start gap-3">
                       <Trans>
-                        Invoices will be posted but not emailed, and each one
-                        shows as Not sent.
+                        Email isn't set up. Invoices are posted but not emailed,
+                        and each one shows as Not sent.
                       </Trans>
-                      <Button
-                        asChild
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<LuMail />}
+                    </AlertTitle>
+                    <AlertDescription>
+                      <Link
+                        to={path.to.integrations}
+                        className="font-medium hover:underline"
                       >
-                        <Link to={path.to.integrations}>
-                          <Trans>Set up Email</Trans>
-                        </Link>
-                      </Button>
+                        <Trans>Set up Email</Trans>
+                      </Link>
                     </AlertDescription>
                   </Alert>
                 ) : null}

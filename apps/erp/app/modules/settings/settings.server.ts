@@ -25,6 +25,7 @@ import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { Result } from "@carbon/database/postgrest";
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -1394,11 +1395,10 @@ export const updateCompanySandbox = defineServiceFn({
   async run(ctx, input) {
     const refused = await service.refuseUnlessCarbonStaff(ctx);
     if (refused) return refused;
-    const current = await ctx.asSystem.supabase
-      .from("company")
-      .select("isSandbox")
-      .eq("id", ctx.company.id)
-      .single();
+    const current = await getCompanySandbox(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
     if (current.error) {
       return new InternalFailure({
         message: "Failed to read the company",
@@ -1411,9 +1411,9 @@ export const updateCompanySandbox = defineServiceFn({
       "Failed to change whether the company is a sandbox"
     );
     if (saved) return saved;
-    if (current.data.isSandbox !== input.isSandbox) {
+    if (current.data.enabled !== input.isSandbox) {
       service.recordSandboxChange(ctx, {
-        old: current.data.isSandbox,
+        old: current.data.enabled,
         new: input.isSandbox
       });
     }
@@ -1435,18 +1435,17 @@ export const updateSandboxRecipients = defineServiceFn({
   input: sandboxRecipientsValidator,
   permission: { "settings.company": "Edit" },
   async run(ctx, input) {
-    const company = await ctx.asCaller.supabase
-      .from("company")
-      .select("isSandbox")
-      .eq("id", ctx.company.id)
-      .single();
-    if (company.error) {
+    const sandbox = await getCompanySandbox(
+      ctx.asCaller.supabase,
+      ctx.company.id
+    );
+    if (sandbox.error) {
       return new InternalFailure({
         message: "Failed to read the company",
-        cause: company.error
+        cause: sandbox.error
       });
     }
-    if (!company.data.isSandbox) {
+    if (!sandbox.data.enabled) {
       return new RuleRefusal({
         message: "Only a sandbox company has a recipient allowlist"
       });

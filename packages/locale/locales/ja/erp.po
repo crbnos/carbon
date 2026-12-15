@@ -1945,6 +1945,9 @@ msgstr "1つの会社は一度に1つのOnshapeにしか接続できません。
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "1つの会社は一度に1つのOnshapeにしか接続できません。Onshapeをアンインストールしてから、Onshape Governmentを接続してください。"
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "本番の前に操作を試すための会社です。メールはチームと許可した宛先にのみ届きます。"
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "自社で最初から最後まで完成製品を設計・製造する会社です（ここでは、ヒューマノイドロボットを製造するショップ）。別の会社の仕様に従って部品を製造するのではなく。"
 
@@ -4158,9 +4161,6 @@ msgstr "また通知する"
 
 msgid "Also on this receipt, posting with it"
 msgstr "この入荷の他の明細も、転記に含める"
-
-msgid "Also send to"
-msgstr ""
 
 msgid "Always"
 msgstr "常に"
@@ -12958,8 +12958,8 @@ msgstr "「返信先」ヘッダーとして設定するメールアドレス"
 msgid "Email Domains"
 msgstr "メールドメイン"
 
-msgid "Email isn't set up"
-msgstr ""
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Emailが設定されていません。請求書は転記されますが、メールは送信されず、各請求書には「未送信」と表示されます。"
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "メール通知はあなたの会社の現在のプランに含まれていません。メール設定が有効になっている場合は適用されます。"
@@ -12979,11 +12979,11 @@ msgstr "メール送信済"
 msgid "Emails"
 msgstr "メール"
 
-msgid "Emails go only to your team"
-msgstr ""
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "メールの件名には [Sandbox] が付きます。Stripe の送信は無効です。"
 
-msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
-msgstr ""
+msgid "Emails go only to your team"
+msgstr "メールはチームにのみ送信されます"
 
 msgid "Emails of the attendees (guests)"
 msgstr "参加者（ゲスト）のメールアドレス"
@@ -13123,6 +13123,9 @@ msgstr "すべての買掛金請求書を単一の請求先住所にルーティ
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "すべての売掛金請求書を単一の請求先住所にルーティングするために有効にします。"
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "有効にすると、メールはチームと許可した宛先にのみ送信されます。"
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "リスト、フォーム、ドロップダウンに読みやすい得意先IDを表示するために有効にします。"
@@ -13270,7 +13273,7 @@ msgid "Enter a YouTube video link"
 msgstr "YouTube動画リンクを入力"
 
 msgid "Enter an email address or an @domain"
-msgstr ""
+msgstr "メールアドレスまたは @ドメインを入力してください"
 
 msgid "Enter an item and quantity yourself."
 msgstr "品目と数量を手動で入力してください。"
@@ -17054,9 +17057,6 @@ msgstr "このメモが適用された請求書。行をクリックして文書
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "請求書は転記済となりますがメール送信されません — 担当者がメールアドレスを持っていません"
 
-msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
-msgstr ""
-
 msgid "Invoicing"
 msgstr "請求"
 
@@ -19999,7 +19999,7 @@ msgid "Name the new element, then press Enter"
 msgstr "新しい要素に名前を付けてEnterキーを押してください"
 
 msgid "name@company.com or @company.com"
-msgstr ""
+msgstr "name@company.com または @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名前はハブ全体でそれらのロールが参照されている場所に入力されます。"
@@ -22598,6 +22598,9 @@ msgstr "そこにはシリアル番号付きの{quantity}のみ"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "受注の請求可能残高は{remaining}のみです"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "サンドボックスモードを有効にできるのは Carbon のスタッフのみです。"
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "下書きの手順書のみが編集可能です。有効またはアーカイブ済の手順書を変更するには、新しいバージョンを作成してください。"
@@ -26274,6 +26277,9 @@ msgstr "最近使用した"
 msgid "Recertify Every (Days)"
 msgstr "再認定 (日)"
 
+msgid "Recipients"
+msgstr "受信者"
+
 msgid "Recognition"
 msgstr "計上"
 
@@ -26762,7 +26768,7 @@ msgid "Remove {email}"
 msgstr "{email} を削除"
 
 msgid "Remove {entry}"
-msgstr ""
+msgstr "{entry} を削除"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28464,11 +28470,14 @@ msgid "Sampling standard updated"
 msgstr "抜取検査水準が更新されました"
 
 msgid "Sandbox"
-msgstr ""
+msgstr "サンドボックス"
 
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "サンドボックス"
+
+msgid "Sandbox Recipients"
+msgstr "サンドボックスの受信者"
 
 msgid "Satisfied by"
 msgstr "～により満たされる"
@@ -28586,9 +28595,6 @@ msgstr "保存済みビュー"
 
 msgid "Saved Views"
 msgstr "保存済みビュー"
-
-msgid "Saved who sandbox emails can reach"
-msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "保存済み。変更しない場合は空欄のままにしてください。"
@@ -29780,10 +29786,10 @@ msgid "Set up authenticator app"
 msgstr "認証アプリをセットアップ"
 
 msgid "Set up Email"
-msgstr ""
+msgstr "Email を設定"
 
 msgid "Set up Email in Integrations first"
-msgstr ""
+msgstr "まず連携で Email を設定してください"
 
 msgid "Set up the right way"
 msgstr "正しい方法でセットアップ"
@@ -34155,13 +34161,16 @@ msgid "This company already synced with another Ramp environment"
 msgstr "この会社は、すでに別の Ramp 環境と同期されています"
 
 msgid "This company is a sandbox"
-msgstr ""
+msgstr "この会社はサンドボックスです"
+
+msgid "This company is live"
+msgstr "この会社は本番環境です"
 
 msgid "This company is now a sandbox"
-msgstr ""
+msgstr "この会社はサンドボックスになりました"
 
 msgid "This company is now live"
-msgstr ""
+msgstr "この会社は本番環境になりました"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "この会社のデータはこのバックアップの内容に置き換えられます。今日のデータが最初に保存されるため、元に戻すことができます。"
@@ -36008,6 +36017,9 @@ msgstr "製造指図ステータスが更新されました"
 msgid "Updated posting sync settings"
 msgstr "転記同期設定が更新されました"
 
+msgid "Updated sandbox recipients"
+msgstr "サンドボックスの受信者を更新しました"
+
 msgid "Updated successfully"
 msgstr "正常に更新されました"
 
@@ -37470,6 +37482,9 @@ msgstr "誰が何ができるか"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "6つのステップ全体で誰が何をするかを示します。あなたの側は上部でハイライトされています。うまく対応すればプロジェクトが進みます。"
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "サンドボックスのメールを受け取れるその他の宛先です。チームは常に受け取ります。"
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "誰が何をどのような形式で訓練を受けるか。あなたの役割：チャンピオンのカレンダーで実践的なセッション時間を早期に確保する。企業が忙しくなると、これが最も遅れやすい。"

@@ -67,8 +67,10 @@ export const outboundMailThroughGate = defineCheck({
           "Send company mail with sendCompanyEmail: it applies the sandbox gate (filterOutbound)"
       },
       {
+        // A named import, and the forms that reach `sendEmail` without naming
+        // it: a namespace import, or a dynamic import of the module.
         pattern:
-          /import\s*\{[^}]*\bsendEmail\b[^}]*\}\s*from\s*["']@carbon\/lib\/email\.server["']/g,
+          /import\s*\{[^}]*\bsendEmail\b[^}]*\}\s*from\s*["']@carbon\/lib\/email\.server["']|import\s*\*\s*as\s+\w+\s+from\s*["']@carbon\/lib\/email\.server["']|import\(\s*["']@carbon\/lib\/email\.server["']\s*\)/g,
         files: [
           // Carbon's own mail to Carbon users: sign-in codes, onboarding,
           // the changelog and the weekly digest. Never a company's customers.

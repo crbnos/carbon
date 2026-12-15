@@ -1945,6 +1945,9 @@ msgstr "Una empresa se conecta a un Onshape a la vez. Desinstale Onshape Governm
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Una empresa se conecta a un Onshape a la vez. Desinstale Onshape y luego conecte Onshape Government."
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Una empresa sandbox para probar cosas antes de usarla en real. Sus correos solo llegan a tu equipo y a los destinatarios que permitas."
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Una empresa que diseña y fabrica sus propios productos terminados de principio a fin (aquí, el taller que fabrica robots humanoides) en lugar de fabricar piezas según la especificación de otra empresa."
 
@@ -4158,9 +4161,6 @@ msgstr "También notificar"
 
 msgid "Also on this receipt, posting with it"
 msgstr "También en esta recepción, se contabilizará con ella"
-
-msgid "Also send to"
-msgstr ""
 
 msgid "Always"
 msgstr "Siempre"
@@ -12958,8 +12958,8 @@ msgstr "Dirección de email para establecer como encabezado \"Responder a\""
 msgid "Email Domains"
 msgstr "Dominios de correo electrónico"
 
-msgid "Email isn't set up"
-msgstr ""
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Email no está configurado. Las facturas se contabilizan pero no se envían por correo, y cada una aparece como No enviada."
 
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Las notificaciones por correo electrónico no se incluyen en el plan actual de su empresa; las preferencias de correo electrónico se aplicarán si se habilitan."
@@ -12979,11 +12979,11 @@ msgstr "Enviado por correo electrónico"
 msgid "Emails"
 msgstr "Correos electrónicos"
 
-msgid "Emails go only to your team"
-msgstr ""
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "Los correos llevan [Sandbox] en el asunto. Los envíos de Stripe están desactivados."
 
-msgid "Emails go only to your team and the addresses you allow, with [Sandbox] in the subject. Stripe sends are off."
-msgstr ""
+msgid "Emails go only to your team"
+msgstr "Los correos solo se envían a tu equipo"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Emails de los asistentes (invitados)"
@@ -13123,6 +13123,9 @@ msgstr "Habilitar para enrutar todas las facturas de Cuentas por pagar a una sol
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Habilitar para enrutar todas las facturas de Cuentas por cobrar a una sola dirección de facturación."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Activa para enviar correos solo a tu equipo y a los destinatarios que permitas."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Habilitar para mostrar un ID de cliente legible en listas, formularios y menús desplegables."
@@ -13270,7 +13273,7 @@ msgid "Enter a YouTube video link"
 msgstr "Ingrese un enlace de video de YouTube"
 
 msgid "Enter an email address or an @domain"
-msgstr ""
+msgstr "Introduce una dirección de correo electrónico o un @dominio"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Ingrese un artículo y cantidad usted mismo."
@@ -17054,9 +17057,6 @@ msgstr "Facturas a las que se ha aplicado este memorándum. Haga clic en una fil
 msgid "Invoices will be posted but not emailed — the contact has no email"
 msgstr "Las facturas se contabilizarán pero no se enviarán por correo — el contacto no tiene correo electrónico"
 
-msgid "Invoices will be posted but not emailed, and each one shows as Not sent."
-msgstr ""
-
 msgid "Invoicing"
 msgstr "Facturación"
 
@@ -19999,7 +19999,7 @@ msgid "Name the new element, then press Enter"
 msgstr "Nombre el nuevo elemento y luego presione Intro"
 
 msgid "name@company.com or @company.com"
-msgstr ""
+msgstr "name@company.com o @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Los nombres se rellenan dondequiera que esos roles se mencionen en todo el hub."
@@ -22598,6 +22598,9 @@ msgstr "Solo hay {quantity} con número de serie allí"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Solo quedan {remaining} por facturar en el pedido"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Solo el personal de Carbon puede activar el modo sandbox."
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Solo se pueden editar los procedimientos en Borrador. Crear una nueva versión para cambiar un procedimiento Activo o Archivado."
@@ -26274,6 +26277,9 @@ msgstr "Usado recientemente"
 msgid "Recertify Every (Days)"
 msgstr "Recertificar cada (Días)"
 
+msgid "Recipients"
+msgstr "Destinatarios"
+
 msgid "Recognition"
 msgstr "Reconocimiento"
 
@@ -26762,7 +26768,7 @@ msgid "Remove {email}"
 msgstr "Quitar {email}"
 
 msgid "Remove {entry}"
-msgstr ""
+msgstr "Quitar {entry}"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28464,11 +28470,14 @@ msgid "Sampling standard updated"
 msgstr "Muestreo Normal actualizado"
 
 msgid "Sandbox"
-msgstr ""
+msgstr "Sandbox"
 
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Destinatarios de sandbox"
 
 msgid "Satisfied by"
 msgstr "Satisfecho por"
@@ -28586,9 +28595,6 @@ msgstr "Vistas guardadas"
 
 msgid "Saved Views"
 msgstr "Vistas Guardadas"
-
-msgid "Saved who sandbox emails can reach"
-msgstr ""
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Guardada. Deje en blanco para conservarla"
@@ -29780,10 +29786,10 @@ msgid "Set up authenticator app"
 msgstr "Configurar aplicación autenticadora"
 
 msgid "Set up Email"
-msgstr ""
+msgstr "Configurar Email"
 
 msgid "Set up Email in Integrations first"
-msgstr ""
+msgstr "Configura primero Email en Integraciones"
 
 msgid "Set up the right way"
 msgstr "Configura de la manera correcta"
@@ -34155,13 +34161,16 @@ msgid "This company already synced with another Ramp environment"
 msgstr "Esta empresa ya se sincronizó con otro entorno de Ramp"
 
 msgid "This company is a sandbox"
-msgstr ""
+msgstr "Esta empresa es un sandbox"
+
+msgid "This company is live"
+msgstr "Esta empresa está en producción"
 
 msgid "This company is now a sandbox"
-msgstr ""
+msgstr "Esta empresa es ahora un sandbox"
 
 msgid "This company is now live"
-msgstr ""
+msgstr "Esta empresa está ahora en producción"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Los datos de esta empresa se reemplazan con el contenido de esta copia de seguridad. Primero se guardan los datos de hoy para que pueda revertir."
@@ -36008,6 +36017,9 @@ msgstr "Estado de orden de trabajo actualizado"
 msgid "Updated posting sync settings"
 msgstr "Configuración de sincronización de contabilización actualizada"
 
+msgid "Updated sandbox recipients"
+msgstr "Destinatarios de sandbox actualizados"
+
 msgid "Updated successfully"
 msgstr "Actualizado exitosamente"
 
@@ -37470,6 +37482,9 @@ msgstr "Quién puede hacer qué"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Quién hace qué, en los seis pasos. Tu lado está resaltado arriba. Hazlo bien y el proyecto avanza."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Quién más puede recibir correos de sandbox. Tu equipo siempre los recibe."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Quién recibe capacitación sobre qué, en qué formato. Tu parte: protege el tiempo de la sesión práctica en los calendarios de tus campeones con anticipación. Es lo que más se pospone cuando las empresas están ocupadas."

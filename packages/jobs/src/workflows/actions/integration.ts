@@ -215,17 +215,16 @@ export async function runIntegrationAction(args: {
     return { ok: false, error: `The ${label} step is not available.` };
   }
 
-  const recipientProps =
-    allowlistEntry(pieceName)?.recipientProps?.[actionName];
-  if (recipientProps) {
-    const [toProp, ccProp, bccProp] = recipientProps;
+  const recipients = allowlistEntry(pieceName)?.recipientProps?.[actionName];
+  if (recipients) {
+    const { to: toProp, cc: ccProp, bcc: bccProp } = recipients;
     const gate = await filterOutbound(getCarbonServiceRole(), companyId, {
-      to: addressList(toProp ? propsValue[toProp] : undefined),
+      to: addressList(propsValue[toProp]),
       cc: addressList(ccProp ? propsValue[ccProp] : undefined),
       bcc: addressList(bccProp ? propsValue[bccProp] : undefined)
     });
     if (gate.sandbox) {
-      if (gate.kept.to.length === 0) {
+      if (gate.kept.to.length === 0 && !recipients.optional) {
         return {
           ok: false,
           error:
@@ -234,7 +233,7 @@ export async function runIntegrationAction(args: {
       }
       propsValue = {
         ...propsValue,
-        ...(toProp && { [toProp]: gate.kept.to }),
+        [toProp]: gate.kept.to,
         ...(ccProp && { [ccProp]: gate.kept.cc }),
         ...(bccProp && { [bccProp]: gate.kept.bcc }),
         ...(typeof propsValue.subject === "string" && {

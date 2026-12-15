@@ -3921,7 +3921,8 @@ export const decidePurchaseOrderApproval = defineServiceFn({
   permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, input) {
-    if (input.notification === "Email") {
+    // Only an approval emails the supplier.
+    if (input.decision === "Approved" && input.notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
     }

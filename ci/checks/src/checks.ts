@@ -27,6 +27,7 @@ import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
 import { noServerFnError } from "./conformance/data-access/no-server-fn-error";
 import { noTryCatchInOperation } from "./conformance/data-access/no-try-catch-in-operation";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
+import { sandboxReadThroughHelper } from "./conformance/data-access/sandbox-read-through-helper";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
 import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
@@ -173,6 +174,7 @@ export const CHECKS: Check[] = [
   noInterpolatedErrorLog,
   noZeroConcurrency,
   outboundMailThroughGate,
+  sandboxReadThroughHelper,
   noLocalTimezone,
   noDateUtc,
   noIntegrationIdBranching,
