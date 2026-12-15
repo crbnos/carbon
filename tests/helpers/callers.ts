@@ -86,7 +86,7 @@ export async function keyCaller(
   const key = await f.db
     .insertInto("apiKey")
     .values({
-      name: "Test key",
+      name: `Test key ${crypto.randomUUID()}`,
       companyId: f.companyId,
       createdBy: USER,
       keyHash: createHash("sha256").update(rawKey).digest("hex"),
@@ -100,7 +100,8 @@ export async function keyCaller(
       Object.entries(grants).map(([page, level]) => ({
         companyId: f.companyId,
         apiKeyId: key.id,
-        module: page.charAt(0).toUpperCase() + page.slice(1, page.indexOf(".")),
+        // A module with one page names it without a dot (`documents`).
+        module: page.charAt(0).toUpperCase() + page.slice(1).split(".")[0],
         page,
         level,
         createdBy: USER

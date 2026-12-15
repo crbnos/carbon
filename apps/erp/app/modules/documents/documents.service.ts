@@ -498,7 +498,8 @@ export function refuseForeignPath(
 /**
  * What adding a file to this kind of record needs besides Documents. The files
  * of a purchase invoice go to its bill in Ramp, which cannot give one back, so
- * they need what the New button of the invoice's Files card needs.
+ * they need what the New button of the invoice's Files card needs. In the
+ * database, `check_purchase_invoice_document` holds a direct write to the same.
  */
 export function attachGate(sourceDocument: unknown): Gate {
   return sourceDocument === "Purchase Invoice"
