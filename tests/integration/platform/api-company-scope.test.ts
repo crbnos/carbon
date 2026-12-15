@@ -11,7 +11,6 @@ import { withoutTriggers } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { scopedToCompany } from "~/routes/api+/v1+/lib/company-scope.server";
-import { COMPANY_TABLES } from "~/routes/api+/v1+/lib/operations.server";
 
 const CUSTOMERS = {
   module: "Sales",
@@ -51,7 +50,7 @@ async function userOfBoth(company: Company, other: Company) {
   });
   return {
     client,
-    scoped: scopedToCompany(client, company.companyId, COMPANY_TABLES)
+    scoped: scopedToCompany(client, company.companyId, new Set(["customer"]))
   };
 }
 

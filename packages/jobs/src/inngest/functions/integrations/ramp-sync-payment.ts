@@ -1054,13 +1054,14 @@ export async function syncRampBatchPayment(
   });
   if ("error" in source) return fail(source.error);
 
-  const mapped: (RampPaidBill & { invoiceId: string | null })[] = [];
-  for (const paid of group) {
-    const invoiceId =
-      paid.request?.purchaseInvoiceId ??
-      (await deps.getMappedInvoiceId(paid.bill.id));
-    mapped.push({ ...paid, invoiceId });
-  }
+  const mapped = await Promise.all(
+    group.map(async (paid) => ({
+      ...paid,
+      invoiceId:
+        paid.request?.purchaseInvoiceId ??
+        (await deps.getMappedInvoiceId(paid.bill.id))
+    }))
+  );
   const refusal = rampBatchPaymentRefusal(mapped);
   if (refusal) return fail(refusal);
 
