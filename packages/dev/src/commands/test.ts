@@ -624,13 +624,6 @@ async function runE2eSuite(
   if (!ports) throw new Error("the browser stack has no app ports");
 
   const env = appEnv(stack.addresses, stack.jwt, ports);
-  const disabledFlag = process.env.CARBON_TEST_DISABLED_FLAG;
-  const flagsOff: Record<string, string> = disabledFlag
-    ? {
-        CARBON_TEST_DISABLED_FLAG: disabledFlag,
-        CARBON_TEST_FLAGS_OFF_ERP_URL: `http://127.0.0.1:${ports.flagsOffErp}`
-      }
-    : {};
   // Through execa: its `cleanup` stops the apps if crbn itself dies.
   const apps = execa(process.execPath, [join(root, "tests/e2e/serve.ts")], {
     cwd: join(root, "tests/e2e"),
@@ -638,7 +631,6 @@ async function runE2eSuite(
       PATH: process.env.PATH ?? "",
       HOME: process.env.HOME ?? "",
       ...env,
-      ...flagsOff,
       CARBON_TEST_STACK: "1",
       ...(options.erpImage ? { CARBON_TEST_ERP_IMAGE: options.erpImage } : {}),
       ...(options.mesImage ? { CARBON_TEST_MES_IMAGE: options.mesImage } : {})
@@ -656,14 +648,10 @@ async function runE2eSuite(
   apps.stderr?.pipe(appLog);
   const start = performance.now();
   await waitForLogin(env.ERP_URL ?? "");
-  if (flagsOff.CARBON_TEST_FLAGS_OFF_ERP_URL) {
-    await waitForLogin(flagsOff.CARBON_TEST_FLAGS_OFF_ERP_URL);
-  }
   log(`the apps answer in ${seconds(start)} (log: tests/e2e/.e2e/app.log)`);
 
   const { args, changedSince, also } = runnerArgs(options.args);
   const runnerEnv = {
-    ...flagsOff,
     ...(hostBrowser ? { PW_TEST_CONNECT_WS_ENDPOINT: hostBrowser } : {}),
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
     CARBON_TEST_MES_URL: env.MES_URL ?? "",

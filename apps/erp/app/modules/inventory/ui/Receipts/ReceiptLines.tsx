@@ -53,7 +53,6 @@ import {
   toast,
   toastError,
   useDisclosure,
-  useFeatureFlags,
   VStack
 } from "@carbon/react";
 import { getItemReadableId } from "@carbon/utils/items";
@@ -239,13 +238,11 @@ const ReceiptLines = () => {
   const isRental = routeData?.receipt?.sourceDocument === "Rental Agreement";
 
   const permissions = usePermissions();
-  const { feature } = useFeatureFlags();
   const importDisclosure = useDisclosure();
   const hasSerialLine = receiptLines.some(
     (line) => line.requiresSerialTracking
   );
   const canImportSerials =
-    feature("receipt-serial-import") &&
     routeData?.receipt.status === "Draft" &&
     routeData.receipt.sourceDocument === "Purchase Order" &&
     hasSerialLine &&
