@@ -7094,6 +7094,9 @@ msgstr "Carbon column"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon couldn't read the client secret it stored. Connect Ramp again."
 
+msgid "Carbon field"
+msgstr "Carbon field"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 
@@ -7734,6 +7737,9 @@ msgstr "Choose where it goes"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "Choose which column Carbon should read for each field."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
@@ -12075,6 +12081,9 @@ msgstr "Drawing replaced. Balloon placements were removed; characteristic rows a
 
 msgid "drawings"
 msgstr "drawings"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "Drop a CSV here or click to browse"
 
 msgid "Drop a drawing or model"
 msgstr "Drop a drawing or model"
@@ -17608,8 +17617,8 @@ msgstr "Keep full resolution"
 msgid "Keep Job"
 msgstr "Keep Job"
 
-msgid "Keep leading zeros. You can match your supplier's headings next."
-msgstr "Keep leading zeros. You can match your supplier's headings next."
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Keep leading zeros. No quantity column needed."
 
 msgid "Keep Line"
 msgstr "Keep Line"
@@ -19145,6 +19154,9 @@ msgstr "Master records"
 
 msgid "Match"
 msgstr "Match"
+
+msgid "Match {missingField} to preview."
+msgstr "Match {missingField} to preview."
 
 msgid "Match all"
 msgstr "Match all"
@@ -24667,6 +24679,9 @@ msgstr "Preferred Supplier"
 
 msgid "Prefix"
 msgstr "Prefix"
+
+msgid "Preparing preview…"
+msgstr "Preparing preview…"
 
 msgid "Preparing the backup for restore…"
 msgstr "Preparing the backup for restore…"
@@ -36062,9 +36077,6 @@ msgstr "Upgrade your plan to connect this integration."
 msgid "Upload"
 msgstr "Upload"
 
-msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
-msgstr "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
-
 msgid "Upload a PDF first"
 msgstr "Upload a PDF first"
 
@@ -36201,6 +36213,9 @@ msgstr "Use DCAA controls"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Use metric system for default material dimensions."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Use one row per serialized unit with the PO part number and serial number."
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "Use separate columns for part numbers and serial numbers."

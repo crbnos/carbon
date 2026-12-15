@@ -44,18 +44,21 @@ test("one invalid supplier row leaves the whole file unapplied and the scanned u
   const otherSerial = unique("SN");
   await receipt.chooseSerialFile(
     [
-      "Part Number,Serial Number",
-      ",",
-      `${part.readableId},${unique("SN")}`,
+      "Part Number,Serial Number,Customer code",
+      ",,",
+      `${part.readableId},${unique("SN")},${part.readableId}`,
       "",
-      `${otherPart},${otherSerial}`
+      `${otherPart},${otherSerial},${part.readableId}`
     ].join("\r\n")
   );
   const dialog = carbon.ui.in("dialog");
   // The count excludes blank rows, but the error names the physical CSV line.
   await dialog.sees("serials.csv (2 rows)");
-  await dialog.press("Preview", { saves: true });
-  await dialog.sees(/No changes were made/, /complete file/i);
+  await dialog.sees(
+    /No changes were made/,
+    /complete file/i,
+    "Matched columns"
+  );
   const errorRow = page
     .getByRole("dialog")
     .getByRole("row")
@@ -71,6 +74,15 @@ test("one invalid supplier row leaves the whole file unapplied and the scanned u
   await expect(
     page.getByRole("button", { name: "Apply to draft" })
   ).toHaveCount(0);
+  // Correct a bad automatic match without re-uploading. Cancel still leaves
+  // the original draft untouched after the corrected preview succeeds.
+  await page
+    .getByRole("dialog")
+    .getByText("Matched columns", { exact: true })
+    .click();
+  await dialog.choose("Part Number", "Customer code");
+  await dialog.press("Preview", { saves: true });
+  await dialog.sees("1 already entered + 2 new = 3 to receive");
   await dialog.press("Cancel");
   await page.reload();
   await expect(
@@ -94,7 +106,6 @@ test("a unit scanned in another tab requires a fresh confirmation before the fil
     `Part Number,Serial Number\n${part.readableId},${fromFile}`
   );
   const dialog = carbon.ui.in("dialog");
-  await dialog.press("Preview", { saves: true });
   await dialog.sees("1 to receive", "2 will stay open");
 
   const scanner = await page.context().newPage();
@@ -148,7 +159,6 @@ test("a saved serial in box five leaves two boxes to fill when the file adds two
   await carbon.ui.type(`Serial number 5 for ${part.readableId}`, saved);
   await receipt.chooseSerialFile(supplierFile(part, [first, second]));
   const dialog = carbon.ui.in("dialog");
-  await dialog.press("Preview", { saves: true });
   const line = page
     .getByRole("dialog")
     .getByRole("button", { name: /Serials for/ });
@@ -283,6 +293,62 @@ test("on a phone, a long supplier heading stays readable and only the six delive
   await dialog.press("Cancel");
 });
 
+test("ambiguous serial columns need a choice, kept on replacement until corrected", async ({
+  carbon,
+  page
+}) => {
+  const { part, receipt } = await serialReceipt(carbon);
+  const dialog = carbon.ui.in("dialog");
+  const modal = page.getByRole("dialog");
+  const preview = modal.getByRole("button", { name: "Preview", exact: true });
+  const apply = modal.getByRole("button", { name: "Apply to draft" });
+  let requests = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().includes("/import-serials")
+    )
+      requests++;
+  });
+
+  await receipt.chooseSerialFile(
+    `Part Number,Serial Number,S/N\n${part.readableId},001011,002022`
+  );
+  await dialog.sees(/more than one column/i, /Match Serial Number to preview/i);
+  await expect(preview).toBeDisabled();
+  await dialog.choose("Serial Number", "S/N");
+  await dialog.sees("002022");
+  await expect(preview).toBeEnabled();
+  expect(requests).toBe(0);
+  await dialog.press("Preview", { saves: true });
+  await expect(apply).toBeEnabled();
+  expect(requests).toBe(1);
+
+  // The same columns in a different order still have a known match.
+  await dialog.press("Replace file");
+  await receipt.attachSerialFile(
+    `S/N,Part Number,Serial Number\n003033,${part.readableId},004044`,
+    "replacement.csv"
+  );
+  await dialog.sees("replacement.csv (1 row)", "1 to receive");
+  await modal.getByText("Matched columns", { exact: true }).click();
+  await dialog.sees("003033");
+  await dialog.choose("Serial Number", "Serial Number");
+  await dialog.sees("004044");
+  await expect(apply).toHaveCount(0);
+  await expect(preview).toBeEnabled();
+  expect(requests).toBe(2);
+
+  await dialog.press("Preview", { saves: true });
+  await expect(apply).toBeEnabled();
+  expect(requests).toBe(3);
+  await receipt.applySerialFile();
+  await expect(page.getByPlaceholder("Serial 1", { exact: true })).toHaveValue(
+    "004044"
+  );
+  expect(requests).toBe(4);
+});
+
 test("a supporting CSV stays an attachment until imported, and applying it twice counts only new units", async ({
   carbon,
   page
@@ -309,7 +375,6 @@ test("a supporting CSV stays an attachment until imported, and applying it twice
 
   await receipt.chooseSerialFile(csv);
   const dialog = carbon.ui.in("dialog");
-  await dialog.press("Preview", { saves: true });
   await dialog.sees(
     "2 already entered + 6 new = 8 to receive",
     "2 will stay open"
@@ -318,7 +383,6 @@ test("a supporting CSV stays an attachment until imported, and applying it twice
   await carbon.ui.sees(/6 serial numbers added/);
   await expect(boxes).toHaveCount(8);
   await receipt.chooseSerialFile(csv);
-  await dialog.press("Preview", { saves: true });
   await dialog.press("Apply to draft", { saves: true });
   await carbon.ui.sees(/already on your draft/);
   await carbon.ui.lacks(/serial numbers? added/);
@@ -355,7 +419,6 @@ test("a repeated part shows its separate receipt lines, splits and the other par
       Array.from({ length: 4 }, () => unique("SN"))
     )
   );
-  await dialog.press("Preview", { saves: true });
   const review = page.getByRole("dialog");
   const proposals = review.getByRole("button", {
     name: `Serials for ${part.readableId}`

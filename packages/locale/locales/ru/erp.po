@@ -7094,6 +7094,9 @@ msgstr "Столбец Carbon"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon не смог прочитать сохранённый клиентский секрет. Подключите Ramp снова."
 
+msgid "Carbon field"
+msgstr "Поле Carbon"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon настроена так, как работает ваша организация, данные загружены, и ваша команда уверенно ею пользуется. Когда это так, вы готовы к запуску."
 
@@ -7734,6 +7737,9 @@ msgstr "Выберите, куда отправить"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Выберите, будут ли подписаны каждая строка спецификации на номенклатуре, коммерческих предложениях и производственных заказах с описанием или кодом номенклатуры."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "Выберите, из какого столбца Carbon должен брать данные для каждого поля."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Выберите, какие номера деталей будут печататься в новых строках заказов поставщику. Поставщик может переопределить этот выбор, а каждая строка может его изменить."
@@ -12075,6 +12081,9 @@ msgstr "Чертеж заменен. Размещения выносок был�
 
 msgid "drawings"
 msgstr "чертежи"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "Перетащите CSV сюда или нажмите для выбора"
 
 msgid "Drop a drawing or model"
 msgstr "Перетащите чертеж или модель"
@@ -17608,8 +17617,8 @@ msgstr "Сохранять полное разрешение"
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
 
-msgid "Keep leading zeros. You can match your supplier's headings next."
-msgstr "Сохраните начальные нули. На следующем шаге можно сопоставить заголовки поставщика."
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Сохраните начальные нули. Столбец количества не нужен."
 
 msgid "Keep Line"
 msgstr "Оставить строку"
@@ -19145,6 +19154,9 @@ msgstr "Основные записи"
 
 msgid "Match"
 msgstr "Совпадение"
+
+msgid "Match {missingField} to preview."
+msgstr "Для предпросмотра сопоставьте поле «{missingField}»."
 
 msgid "Match all"
 msgstr "Совпадают все"
@@ -24667,6 +24679,9 @@ msgstr "Основной поставщик"
 
 msgid "Prefix"
 msgstr "Префикс"
+
+msgid "Preparing preview…"
+msgstr "Подготовка предпросмотра…"
 
 msgid "Preparing the backup for restore…"
 msgstr "Подготовка резервной копии для восстановления…"
@@ -36062,9 +36077,6 @@ msgstr "Обновите свой план, чтобы подключить эт
 msgid "Upload"
 msgstr "Загрузить"
 
-msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
-msgstr "Загрузите CSV с отдельной строкой для каждой единицы с серийным номером. Укажите номер детали из заказа поставщику и серийный номер. Carbon подсчитает единицы автоматически, поэтому столбец количества не нужен."
-
 msgid "Upload a PDF first"
 msgstr "Сначала загрузите PDF"
 
@@ -36201,6 +36213,9 @@ msgstr "Использовать элементы управления DCAA"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Используйте метрическую систему для измерений материала по умолчанию."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Для каждой единицы укажите в отдельной строке номер детали из заказа поставщику и серийный номер."
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "Используйте отдельные столбцы для номеров деталей и серийных номеров."

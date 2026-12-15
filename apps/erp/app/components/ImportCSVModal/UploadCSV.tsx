@@ -54,6 +54,8 @@ export const UploadCSV = ({
   template,
   title,
   instructions,
+  renderFooter,
+  onUploaded,
   validateColumns,
   minRows = 2
 }: {
@@ -61,6 +63,10 @@ export const UploadCSV = ({
   template?: CsvTemplate;
   title?: string;
   instructions?: ReactNode;
+  /** Place the download action in the caller's footer instead of the template card. */
+  renderFooter?: (downloadButton: ReactNode) => ReactNode;
+  /** Called once for the current file after both upload and parsing succeed. */
+  onUploaded?: (path: string, headers: string[]) => void;
   validateColumns?: (fields: string[]) => string | null;
   /** Fewest data rows a file needs. */
   minRows?: number;
@@ -226,6 +232,7 @@ export const UploadCSV = ({
       setFilePath(stored.path);
       setFirstRows(read.rows);
       setFileColumns(read.columns);
+      onUploaded?.(stored.path, read.columns);
     });
   };
 
@@ -237,6 +244,17 @@ export const UploadCSV = ({
       maxSize: 5 * 1024 * 1024, // 5MB
       disabled: uploading
     });
+
+  const downloadButton = (
+    <Button
+      variant="secondary"
+      size="md"
+      leftIcon={<LuDownload />}
+      onClick={downloadTemplate}
+    >
+      <Trans>Download template</Trans>
+    </Button>
+  );
 
   return (
     <>
@@ -253,33 +271,28 @@ export const UploadCSV = ({
       </ModalHeader>
       <ModalBody>
         {instructions}
-        <div className="mt-1 mb-4 flex flex-wrap items-center justify-between gap-4 rounded-md border bg-muted/40 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border bg-background">
-              <LuFileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+        {!renderFooter && (
+          <div className="mt-1 mb-4 flex flex-wrap items-center justify-between gap-4 rounded-md border bg-muted/40 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border bg-background">
+                <LuFileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium">
+                  <Trans>Need the right columns?</Trans>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {template ? (
+                    <Trans>Column headings only</Trans>
+                  ) : (
+                    <Trans>Hints in the first row</Trans>
+                  )}
+                </span>
+              </div>
             </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="text-sm font-medium">
-                <Trans>Need the right columns?</Trans>
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {template ? (
-                  <Trans>Column headings only</Trans>
-                ) : (
-                  <Trans>Hints in the first row</Trans>
-                )}
-              </span>
-            </div>
+            {downloadButton}
           </div>
-          <Button
-            variant="secondary"
-            size="md"
-            leftIcon={<LuDownload />}
-            onClick={downloadTemplate}
-          >
-            <Trans>Download template</Trans>
-          </Button>
-        </div>
+        )}
         <div
           {...getRootProps({
             role: "button",
@@ -306,9 +319,15 @@ export const UploadCSV = ({
               </div>
             ) : (
               <div>
-                <p>
-                  <Trans>Drop your file here, or click to browse.</Trans>
-                </p>
+                {instructions ? (
+                  <p className="text-sm font-medium text-foreground">
+                    <Trans>Drop a CSV here or click to browse</Trans>
+                  </p>
+                ) : (
+                  <p>
+                    <Trans>Drop your file here, or click to browse.</Trans>
+                  </p>
+                )}
                 <span>
                   <Trans>5MB file limit</Trans>
                 </span>
@@ -323,6 +342,7 @@ export const UploadCSV = ({
           </Alert>
         )}
       </ModalBody>
+      {renderFooter?.(downloadButton)}
     </>
   );
 };

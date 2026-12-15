@@ -21,6 +21,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Spinner,
   toast,
   Tooltip,
   TooltipContent,
@@ -124,6 +125,43 @@ type Review = {
   wasStale: boolean;
 };
 
+function canPreviewImport({
+  mapping,
+  ambiguous
+}: ReturnType<typeof matchReceiptSerialImportHeaders>) {
+  return (
+    !!mapping.partNumber && !!mapping.serialNumber && ambiguous.length === 0
+  );
+}
+
+function importForm(
+  intent: "preview" | "apply",
+  filePath: string,
+  columns: Mapping
+) {
+  const form = new FormData();
+  form.append("intent", intent);
+  form.append("filePath", filePath);
+  form.append("partNumber", columns.partNumber ?? "");
+  form.append("serialNumber", columns.serialNumber ?? "");
+  if (columns.expirationDate)
+    form.append("expirationDate", columns.expirationDate);
+  return form;
+}
+
+// Cancel can close the wizard while the receipt is still saving. Invalidate
+// the pending preview before it can submit from a discarded wizard.
+function usePreviewRequest() {
+  const requested = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      requested.current = null;
+    },
+    []
+  );
+  return requested;
+}
+
 function ImportWizard({
   receiptId,
   canEditQuantities,
@@ -165,7 +203,7 @@ function ImportWizard({
   const reviewKey = JSON.stringify([filePath, columns]);
 
   const [unresolved, setUnresolved] = useState<string[] | null>(null);
-  const [checkingSaves, setCheckingSaves] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [applied, setApplied] = useState<{
     lines: { receiptLineId: string; receivedQuantity: number }[];
@@ -175,10 +213,11 @@ function ImportWizard({
 
   // A preview answers for the upload and mapping it was asked for; one that
   // lands after the person replaced the file or changed a column is dropped.
-  const requested = useRef<string | null>(null);
+  const requested = usePreviewRequest();
   const previewFetcher = useAction<{
     data: ReceiptSerialImportPreview | null;
   }>({
+    onSettled: () => setPreparing(false),
     onSuccess: (result) => {
       if (!result.data || requested.current !== reviewKeyRef.current) return;
       setReview({
@@ -216,33 +255,24 @@ function ImportWizard({
 
   const shownReview = review?.key === reviewKey ? review : null;
   const isBusy =
-    checkingSaves ||
+    preparing ||
     previewFetcher.state !== "idle" ||
     applyFetcher.state !== "idle" ||
     applied !== null;
 
-  const formOf = (intent: "preview" | "apply") => {
-    const form = new FormData();
-    form.append("intent", intent);
-    form.append("filePath", filePath ?? "");
-    form.append("partNumber", columns.partNumber ?? "");
-    form.append("serialNumber", columns.serialNumber ?? "");
-    if (columns.expirationDate) {
-      form.append("expirationDate", columns.expirationDate);
-    }
-    return form;
-  };
-
-  const requestPreview = async () => {
+  const requestPreview = async (uploadPath: string, fields: Mapping) => {
+    const key = JSON.stringify([uploadPath, fields]);
+    requested.current = key;
     // The preview reads the draft as the server has it: wait for the serials,
     // quantities and properties still saving, and stop on any that failed.
-    setCheckingSaves(true);
+    setPreparing(true);
     const settled = (await saves?.settle(SAVES_TIMEOUT_MS)) ?? {
       problems: [],
       timedOut: false
     };
-    setCheckingSaves(false);
+    if (requested.current !== key) return;
     if (settled.timedOut || settled.problems.length > 0) {
+      setPreparing(false);
       setUnresolved(
         settled.timedOut
           ? [...settled.problems, t`Changes to the receipt are still saving.`]
@@ -251,16 +281,15 @@ function ImportWizard({
       return;
     }
     setUnresolved(null);
-    requested.current = reviewKey;
-    previewFetcher.submit(formOf("preview"), {
+    previewFetcher.submit(importForm("preview", uploadPath, fields), {
       method: "post",
       action: path.to.receiptSerialImport(receiptId)
     });
   };
 
   const apply = () => {
-    if (shownReview?.preview.status !== "ready") return;
-    const form = formOf("apply");
+    if (!filePath || shownReview?.preview.status !== "ready") return;
+    const form = importForm("apply", filePath, columns);
     form.append("confirmation", shownReview.preview.confirmation);
     onLockChange(true);
     applyFetcher.submit(form, {
@@ -300,16 +329,7 @@ function ImportWizard({
     firstRows,
     filePath,
     setFile,
-    setFileColumns: (next: string[] | null) => {
-      setFileColumns(next);
-      // The columns of the new file, with the person's earlier choices kept
-      // where the file still allows them.
-      if (next) {
-        setMapping(
-          (prev) => matchReceiptSerialImportHeaders(next, prev).mapping
-        );
-      }
-    },
+    setFileColumns,
     // Match parseCsvLines for display only. The original file still supplies
     // the physical line numbers for validation.
     setFirstRows: (rows: Record<string, string>[] | null) =>
@@ -332,22 +352,34 @@ function ImportWizard({
           minRows={1}
           title={t`Import supplier serial numbers`}
           instructions={
-            <VStack spacing={2} className="mb-4 text-sm">
+            <VStack spacing={1} className="mb-4 text-sm">
               <ModalDescription className="text-foreground max-md:text-sm">
                 <Trans>
-                  Upload a CSV with one row per serialized unit, including the
-                  purchase order part number and serial number. Carbon counts
-                  the units automatically, so no quantity column is needed.
+                  Use one row per serialized unit with the PO part number and
+                  serial number.
                 </Trans>
               </ModalDescription>
               <p className="text-muted-foreground">
-                <Trans>
-                  Keep leading zeros. You can match your supplier's headings
-                  next.
-                </Trans>
+                <Trans>Keep leading zeros. No quantity column needed.</Trans>
               </p>
             </VStack>
           }
+          renderFooter={(downloadButton) => (
+            <ModalFooter className="sm:justify-between max-md:[&_button]:flex-auto! max-md:[&_button]:whitespace-normal max-md:[&_button]:h-auto max-md:[&_button]:min-h-11">
+              {downloadButton}
+              <Button variant="secondary" onClick={onDone}>
+                <Trans>Cancel</Trans>
+              </Button>
+            </ModalFooter>
+          )}
+          onUploaded={(uploadPath, headers) => {
+            // Only an upload can advance automatically. Editing a match always
+            // leaves the receiver in control of when to preview again.
+            const next = matchReceiptSerialImportHeaders(headers, mapping);
+            if (canPreviewImport(next)) {
+              void requestPreview(uploadPath, next.mapping);
+            }
+          }}
           validateColumns={(fields) =>
             new Set(fields.filter(Boolean)).size < 2
               ? t`Use separate columns for part numbers and serial numbers.`
@@ -358,16 +390,16 @@ function ImportWizard({
             headers: ["Part Number", "Serial Number", "Expiration Date"]
           }}
         />
-        <ModalFooter>
-          <Button variant="secondary" onClick={onDone}>
-            <Trans>Cancel</Trans>
-          </Button>
-        </ModalFooter>
       </ImportCsvContext.Provider>
     );
   }
 
-  const canPreview = !!columns.partNumber && !!columns.serialNumber;
+  const canPreview = canPreviewImport(matched);
+  const missingField = !columns.partNumber
+    ? t`Part Number`
+    : !columns.serialNumber
+      ? t`Serial Number`
+      : t`Expiration Date`;
   const preview = shownReview?.preview;
   const ready = preview?.status === "ready";
   const mappingFields = (
@@ -377,7 +409,10 @@ function ImportWizard({
       mapping={columns}
       ambiguous={matched.ambiguous}
       isDisabled={isBusy}
-      onChange={(field, header) => setMapping({ ...columns, [field]: header })}
+      onChange={(field, header) => {
+        setReview(null);
+        setMapping({ ...columns, [field]: header });
+      }}
     />
   );
 
@@ -385,7 +420,11 @@ function ImportWizard({
     <>
       <ModalHeader>
         <ModalTitle className="max-md:whitespace-normal">
-          {ready ? <Trans>Review receipt</Trans> : <Trans>Match columns</Trans>}
+          {preparing || preview ? (
+            <Trans>Review receipt</Trans>
+          ) : (
+            <Trans>Match columns</Trans>
+          )}
         </ModalTitle>
         <ModalDescription className="max-w-full truncate">
           {file?.name}{" "}
@@ -398,19 +437,28 @@ function ImportWizard({
       </ModalHeader>
       <ModalBody>
         <VStack spacing={4}>
-          {ready ? (
+          {preparing ? (
+            <div role="status" className="flex items-center gap-2 text-sm">
+              <Spinner />
+              <Trans>Preparing preview…</Trans>
+            </div>
+          ) : preview ? (
             <details className="w-full text-sm">
               <summary className="cursor-pointer text-muted-foreground">
                 <Trans>Matched columns</Trans>
               </summary>
-              {mappingFields}
+              <div className="mt-3">{mappingFields}</div>
             </details>
           ) : (
             mappingFields
           )}
           {!canPreview && (
             <p role="status" className="text-sm">
-              <Trans>Match Part Number and Serial Number to preview.</Trans>
+              {!columns.partNumber && !columns.serialNumber ? (
+                <Trans>Match Part Number and Serial Number to preview.</Trans>
+              ) : (
+                <Trans>Match {missingField} to preview.</Trans>
+              )}
             </p>
           )}
           {unresolved && (
@@ -467,7 +515,7 @@ function ImportWizard({
         </VStack>
       </ModalBody>
       <ModalFooter className="flex-wrap max-md:[&_button]:whitespace-normal max-md:[&_button]:h-auto max-md:[&_button]:min-h-11 max-md:[&_button]:flex-auto! max-md:[&_button]:px-2">
-        {!applied && (
+        {!applied && !preparing && (
           <p className="w-full text-sm text-muted-foreground max-md:flex-none! max-md:text-xs">
             {ready ? (
               <Trans>
@@ -513,7 +561,7 @@ function ImportWizard({
             </Button>
           </>
         )}
-        {applied ? null : preview?.status === "ready" ? (
+        {applied || preparing ? null : preview?.status === "ready" ? (
           <Button
             isLoading={applyFetcher.state !== "idle" || applied !== null}
             isDisabled={
@@ -525,9 +573,8 @@ function ImportWizard({
           </Button>
         ) : (
           <Button
-            isLoading={checkingSaves || previewFetcher.state !== "idle"}
             isDisabled={isBusy || !canPreview}
-            onClick={requestPreview}
+            onClick={() => requestPreview(filePath, columns)}
           >
             <Trans>Preview</Trans>
           </Button>
@@ -567,13 +614,30 @@ function ColumnMapping({
   };
   const headers = [...new Set(columns.map((c) => c.trim()).filter(Boolean))];
   return (
-    <div className="w-full grid grid-cols-1 gap-3 md:grid-cols-3">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
+      <p className="col-span-full text-sm">
+        <Trans>Choose which column Carbon should read for each field.</Trans>
+      </p>
+      <div className="hidden text-xs font-medium text-muted-foreground md:col-span-full md:grid md:grid-cols-subgrid">
+        <span>
+          <Trans>Carbon field</Trans>
+        </span>
+        <span>
+          <Trans>CSV column</Trans>
+        </span>
+        <span>
+          <Trans>Sample values</Trans>
+        </span>
+      </div>
       {RECEIPT_SERIAL_IMPORT_FIELDS.map((field) => {
         const header = mapping[field];
         const required = field !== "expirationDate";
         const fieldId = `${id}-${field}`;
         return (
-          <div key={field} className="min-w-0 flex flex-col gap-1">
+          <div
+            key={field}
+            className="col-span-full grid min-w-0 grid-cols-1 gap-y-1 md:grid-cols-subgrid md:items-center"
+          >
             <div className="flex flex-wrap items-center gap-1 text-sm">
               <label htmlFor={fieldId} className="font-medium">
                 {labels[field]}
@@ -594,44 +658,46 @@ function ColumnMapping({
                 </span>
               )}
             </div>
-            <Select
-              required={required}
-              disabled={isDisabled}
-              value={header === null ? NO_COLUMN : (header ?? "")}
-              onValueChange={(value) =>
-                onChange(field, value === NO_COLUMN ? null : value)
-              }
-            >
-              <SelectTrigger
-                id={fieldId}
-                className="max-md:h-auto max-md:min-h-11 max-md:text-left"
-                aria-label={labels[field]}
-                aria-describedby={required ? undefined : `${id}-date`}
+            <div className="min-w-0">
+              <Select
+                required={required}
+                disabled={isDisabled}
+                value={header === null ? NO_COLUMN : (header ?? "")}
+                onValueChange={(value) =>
+                  onChange(field, value === NO_COLUMN ? null : value)
+                }
               >
-                <SelectValue placeholder={t`Choose a column`} />
-              </SelectTrigger>
-              <SelectContent
-                aria-label={labels[field]}
-                className="max-w-[min(24rem,90vw)]"
-              >
-                {field === "expirationDate" && (
-                  <SelectItem value={NO_COLUMN}>{t`None`}</SelectItem>
-                )}
-                {headers.map((header) => (
-                  <SelectItem key={header} value={header}>
-                    <span className="max-md:block max-md:whitespace-normal [overflow-wrap:anywhere]">
-                      {header}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  id={fieldId}
+                  className="max-md:h-auto max-md:min-h-11 max-md:text-left"
+                  aria-label={labels[field]}
+                  aria-describedby={required ? undefined : `${id}-date`}
+                >
+                  <SelectValue placeholder={t`Choose a column`} />
+                </SelectTrigger>
+                <SelectContent
+                  aria-label={labels[field]}
+                  className="max-w-[min(24rem,90vw)]"
+                >
+                  {field === "expirationDate" && (
+                    <SelectItem value={NO_COLUMN}>{t`None`}</SelectItem>
+                  )}
+                  {headers.map((header) => (
+                    <SelectItem key={header} value={header}>
+                      <span className="max-md:block max-md:whitespace-normal [overflow-wrap:anywhere]">
+                        {header}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {ambiguous.includes(field) && (
+                <span className="text-xs text-muted-foreground">
+                  <Trans>More than one column fits. Choose one.</Trans>
+                </span>
+              )}
+            </div>
             {header && <ColumnSamples header={header} rows={rows} />}
-            {ambiguous.includes(field) && (
-              <span className="text-xs text-muted-foreground">
-                <Trans>More than one column fits. Choose one.</Trans>
-              </span>
-            )}
           </div>
         );
       })}
@@ -666,20 +732,28 @@ function ColumnSamples({
     return [...values];
   }, [header, rows]);
   return (
-    <ul aria-label={t`Sample values`} className="mt-1 flex flex-wrap gap-1">
-      {samples.map((value) => (
-        <li
-          key={value}
-          className="max-w-full max-h-20 overflow-auto rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums whitespace-pre-wrap [overflow-wrap:anywhere]"
-        >
-          {value || (
-            <span className="text-muted-foreground">
-              <Trans>Empty</Trans>
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:mt-1">
+      <span className="text-xs text-muted-foreground md:hidden">
+        <Trans>Sample values</Trans>
+      </span>
+      <ul
+        aria-label={t`Sample values`}
+        className="flex min-w-0 flex-wrap gap-1"
+      >
+        {samples.map((value) => (
+          <li
+            key={value}
+            className="max-w-full max-h-20 overflow-auto rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums whitespace-pre-wrap [overflow-wrap:anywhere]"
+          >
+            {value || (
+              <span className="text-muted-foreground">
+                <Trans>Empty</Trans>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

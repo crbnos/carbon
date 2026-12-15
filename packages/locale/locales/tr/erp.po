@@ -7094,6 +7094,9 @@ msgstr "Carbon sütunu"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon kaydettiği client secret'ı okuyamadı. Ramp'i yeniden bağlayın."
 
+msgid "Carbon field"
+msgstr "Carbon alanı"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon, şirketinizin çalışma şekline göre yapılandırılmış, verileriniz yüklenmiş ve ekibiniz bunu kullanmakta kendinden emin. Bu doğru olduğunda, canlı yayına geçmeye hazırsınız."
 
@@ -7734,6 +7737,9 @@ msgstr "Hedefini seçin"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Stok kartları, teklifler ve iş emirlerindeki malzeme ağacı gezgininin her satırı açıklama veya stok kartı kimliğiyle etiketleyip etiketlemeyeceğini seçin."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "Her alan için Carbon tarafından okunacak sütunu seçin."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Yeni satın alma siparişi satırlarında hangi parça numaralarının yazdırılacağını seçin. Tedarikçi bu seçimi geçersiz kılabilir ve her satır bunu değiştirebilir."
@@ -12075,6 +12081,9 @@ msgstr "Çizim değiştirildi. Balon yerleştirmeleri kaldırıldı; özellik sa
 
 msgid "drawings"
 msgstr "teknik resimler"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "CSV dosyasını buraya bırakın veya seçmek için tıklayın"
 
 msgid "Drop a drawing or model"
 msgstr "Çizim veya model bırakın"
@@ -17608,8 +17617,8 @@ msgstr "Tam çözünürlüğü koru"
 msgid "Keep Job"
 msgstr "İş Emrini Tut"
 
-msgid "Keep leading zeros. You can match your supplier's headings next."
-msgstr "Baştaki sıfırları koruyun. Sonraki adımda tedarikçinin sütun başlıklarını eşleştirebilirsiniz."
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Baştaki sıfırları koruyun. Miktar sütunu gerekmez."
 
 msgid "Keep Line"
 msgstr "Satırı koru"
@@ -19145,6 +19154,9 @@ msgstr "Ana kayıtlar"
 
 msgid "Match"
 msgstr "Eşleşme"
+
+msgid "Match {missingField} to preview."
+msgstr "Önizleme için “{missingField}” alanını eşleştirin."
 
 msgid "Match all"
 msgstr "Tüm eşleşmeleri yakala"
@@ -24667,6 +24679,9 @@ msgstr "Tercih Edilen Tedarikçi"
 
 msgid "Prefix"
 msgstr "Ön Ek"
+
+msgid "Preparing preview…"
+msgstr "Önizleme hazırlanıyor…"
 
 msgid "Preparing the backup for restore…"
 msgstr "Yedek geri yükleme için hazırlanıyor…"
@@ -36062,9 +36077,6 @@ msgstr "Bu entegrasyonu bağlamak için planınızı yükseltin."
 msgid "Upload"
 msgstr "Yükle"
 
-msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
-msgstr "Seri numaralı her birim için ayrı bir satır içeren CSV dosyası yükleyin. Satın alma siparişindeki parça numarasını ve seri numarasını ekleyin. Carbon birimleri otomatik saydığı için miktar sütunu gerekmez."
-
 msgid "Upload a PDF first"
 msgstr "Önce bir PDF yükleyin"
 
@@ -36201,6 +36213,9 @@ msgstr "DCAA denetimlerini kullan"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Varsayılan malzeme boyutları için metrik sistemi kullanın."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Her birim için ayrı bir satıra satın alma siparişindeki parça numarasını ve seri numarasını yazın."
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "Parça numaraları ve seri numaraları için ayrı sütunlar kullanın."

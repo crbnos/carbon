@@ -7094,6 +7094,9 @@ msgstr "कार्बन कॉलम"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon सहेजा गया क्लाइंट सीक्रेट नहीं पढ़ सका। Ramp को फिर से कनेक्ट करें।"
 
+msgid "Carbon field"
+msgstr "Carbon फ़ील्ड"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon को आपकी कंपनी के तरीके से कॉन्फ़िगर किया गया है, आपका डेटा लोड किया गया है, और आपकी टीम इसे उपयोग करने में आत्मविश्वास रखती है। जब यह सच हो, तो आप लाइव जाने के लिए तैयार हैं।"
 
@@ -7734,6 +7737,9 @@ msgstr "गंतव्य चुनें"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "चुनें कि आइटम, कोटेशन और जॉब पर बिल ऑफ मैटेरियल एक्सप्लोरर प्रत्येक पंक्ति को इसके विवरण या आइटम ID के साथ दिखाएगा।"
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "हर फ़ील्ड के लिए चुनें कि Carbon किस कॉलम से डेटा पढ़े।"
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "चुनें कि नई क्रय आदेश पंक्तियों पर कौन से पार्ट नंबर प्रिंट हों। आपूर्तिकर्ता इस चुनाव को बदल सकता है, और हर पंक्ति इसे बदल सकती है।"
@@ -12075,6 +12081,9 @@ msgstr "चित्र को प्रतिस्थापित किया
 
 msgid "drawings"
 msgstr "ड्रॉइंग"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "CSV यहाँ छोड़ें या चुनने के लिए क्लिक करें"
 
 msgid "Drop a drawing or model"
 msgstr "ड्रॉइंग या मॉडल यहाँ छोड़ें"
@@ -17608,8 +17617,8 @@ msgstr "पूर्ण रिज़ॉल्यूशन रखें"
 msgid "Keep Job"
 msgstr "जॉब रखें"
 
-msgid "Keep leading zeros. You can match your supplier's headings next."
-msgstr "शुरुआती शून्य बनाए रखें। अगले चरण में आप आपूर्तिकर्ता के कॉलम शीर्षकों का मिलान कर सकते हैं।"
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "शुरुआती शून्य रखें। मात्रा का कॉलम ज़रूरी नहीं है।"
 
 msgid "Keep Line"
 msgstr "पंक्ति रखें"
@@ -19145,6 +19154,9 @@ msgstr "मास्टर रिकॉर्ड"
 
 msgid "Match"
 msgstr "मेल खाएं"
+
+msgid "Match {missingField} to preview."
+msgstr "पूर्वावलोकन के लिए “{missingField}” फ़ील्ड का मिलान करें।"
 
 msgid "Match all"
 msgstr "सभी से मेल खाएं"
@@ -24667,6 +24679,9 @@ msgstr "पसंदीदा आपूर्तिकर्ता"
 
 msgid "Prefix"
 msgstr "उपसर्ग"
+
+msgid "Preparing preview…"
+msgstr "पूर्वावलोकन तैयार हो रहा है…"
 
 msgid "Preparing the backup for restore…"
 msgstr "पुनः स्थापन के लिए बैकअप तैयार किया जा रहा है…"
@@ -36062,9 +36077,6 @@ msgstr "इस एकीकरण को कनेक्ट करने के 
 msgid "Upload"
 msgstr "अपलोड करें"
 
-msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
-msgstr "CSV में सीरियल नंबर वाली हर इकाई के लिए एक पंक्ति रखें। उसमें क्रय आदेश का पार्ट नंबर और सीरियल नंबर दर्ज करके फ़ाइल अपलोड करें। Carbon इकाइयाँ अपने आप गिनता है, इसलिए मात्रा के लिए अलग कॉलम की ज़रूरत नहीं है।"
-
 msgid "Upload a PDF first"
 msgstr "पहले एक PDF अपलोड करें"
 
@@ -36201,6 +36213,9 @@ msgstr "DCAA नियंत्रण का उपयोग करें"
 
 msgid "Use metric system for default material dimensions."
 msgstr "डिफ़ॉल्ट सामग्री आयामों के लिए मीट्रिक सिस्टम का उपयोग करें।"
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "हर इकाई के लिए अलग पंक्ति में क्रय आदेश का पार्ट नंबर और सीरियल नंबर लिखें।"
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "पार्ट नंबर और सीरियल नंबर अलग-अलग कॉलम में रखें।"

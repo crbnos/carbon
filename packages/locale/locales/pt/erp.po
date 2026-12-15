@@ -7094,6 +7094,9 @@ msgstr "Coluna Carbon"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "O Carbon não conseguiu ler o segredo do cliente que guardou. Conecte o Ramp novamente."
 
+msgid "Carbon field"
+msgstr "Campo do Carbon"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon está configurado da forma como sua empresa funciona, seus dados estão carregados e sua equipe está confiante em usá-lo. Quando isso for verdade, você estará pronto para entrar em operação."
 
@@ -7734,6 +7737,9 @@ msgstr "Escolha para onde vai"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Escolha se o explorador da lista de materiais em itens, orçamentos e ordens de produção rotula cada linha com sua descrição ou sua ID do item."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "Escolha qual coluna o Carbon deve ler para cada campo."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Escolha quais números de peça as novas linhas de pedido de compra imprimem. Um fornecedor pode sobrescrever esta escolha, e cada linha pode alterá-la."
@@ -12075,6 +12081,9 @@ msgstr "Desenho substituído. Os posicionamentos de balão foram removidos; as l
 
 msgid "drawings"
 msgstr "desenhos"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "Solte um CSV aqui ou clique para escolher"
 
 msgid "Drop a drawing or model"
 msgstr "Solte um desenho ou modelo"
@@ -17608,8 +17617,8 @@ msgstr "Manter resolução completa"
 msgid "Keep Job"
 msgstr "Manter Ordem de produção"
 
-msgid "Keep leading zeros. You can match your supplier's headings next."
-msgstr "Mantenha os zeros à esquerda. Na próxima etapa, você poderá associar os cabeçalhos do fornecedor."
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Mantenha os zeros à esquerda. A coluna de quantidade é dispensável."
 
 msgid "Keep Line"
 msgstr "Manter linha"
@@ -19145,6 +19154,9 @@ msgstr "Registros mestres"
 
 msgid "Match"
 msgstr "Corresponder"
+
+msgid "Match {missingField} to preview."
+msgstr "Associe o campo “{missingField}” para ver a prévia."
 
 msgid "Match all"
 msgstr "Corresponder a todos"
@@ -24667,6 +24679,9 @@ msgstr "Fornecedor preferencial"
 
 msgid "Prefix"
 msgstr "Prefixo"
+
+msgid "Preparing preview…"
+msgstr "Preparando a prévia…"
 
 msgid "Preparing the backup for restore…"
 msgstr "Preparando o backup para restauração…"
@@ -36062,9 +36077,6 @@ msgstr "Atualize seu plano para conectar esta integração."
 msgid "Upload"
 msgstr "Enviar arquivo"
 
-msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
-msgstr "Envie um arquivo CSV com uma linha por unidade com número de série. Inclua o número da peça do pedido de compra e o número de série. O Carbon conta as unidades automaticamente, dispensando a coluna de quantidade."
-
 msgid "Upload a PDF first"
 msgstr "Envie um arquivo PDF primeiro"
 
@@ -36201,6 +36213,9 @@ msgstr "Usar controles DCAA"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Utilize o sistema métrico para dimensões padrão de materiais."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Use uma linha por unidade com o número da peça do pedido de compra e o número de série."
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "Use colunas separadas para números de peça e números de série."
