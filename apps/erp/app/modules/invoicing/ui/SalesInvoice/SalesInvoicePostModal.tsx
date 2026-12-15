@@ -737,13 +737,13 @@ const SalesInvoicePostBody = ({
                       onValueChange={(value) => {
                         if (value) setNotificationType(value as SendVia);
                       }}
-                      className="gap-0 rounded-lg border border-border bg-muted p-0.5"
+                      className="w-full gap-0 rounded-lg border border-border bg-muted p-0.5"
                     >
                       {sendOptions.map((option) => (
                         <ToggleGroupItem
                           key={option.value}
                           value={option.value}
-                          className="h-7 rounded-md border border-transparent bg-transparent px-3 text-sm font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 ease-out hover:bg-transparent hover:text-foreground active:scale-[0.97] data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-button-base hover:data-[state=on]:bg-background"
+                          className="h-6 flex-1 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 ease-out hover:bg-transparent hover:text-foreground active:scale-[0.97] data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-button-base hover:data-[state=on]:bg-background"
                         >
                           {option.label}
                         </ToggleGroupItem>
