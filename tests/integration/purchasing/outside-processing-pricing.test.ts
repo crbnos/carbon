@@ -223,7 +223,7 @@ describe("job release", () => {
       })
     ).unwrap();
 
-    expect(data?.released).toHaveLength(1);
+    expect(data.released).toHaveLength(1);
     expect(await linesOf(company)).toEqual([
       expect.objectContaining({
         jobOperationId: job.operationId,
@@ -319,9 +319,9 @@ describe("job release", () => {
     ).unwrap();
 
     const [line] = await linesOf(company);
-    expect(data?.released).toEqual([{ jobId: job.jobId, readableId: "J-1" }]);
+    expect(data.released).toEqual([{ jobId: job.jobId, readableId: "J-1" }]);
     expect(line?.purchaseOrderId).not.toBe(orderId);
-    expect(data?.purchaseOrdersBySupplierId).toEqual({
+    expect(data.purchaseOrdersBySupplierId).toEqual({
       [company.supplierId]: line?.purchaseOrderId
     });
   });
@@ -389,7 +389,7 @@ describe("job release", () => {
       })
     ).unwrap();
 
-    expect(data?.released).toEqual([{ jobId: job.jobId, readableId: "J-1" }]);
+    expect(data.released).toEqual([{ jobId: job.jobId, readableId: "J-1" }]);
   });
 });
 
@@ -404,7 +404,7 @@ async function releasedOrder(
       jobIds
     })
   ).unwrap();
-  return data!.purchaseOrdersBySupplierId[supplierId]!;
+  return data.purchaseOrdersBySupplierId[supplierId]!;
 }
 
 const orderLinesOf = (company: Company, purchaseOrderId: string) =>
@@ -797,7 +797,7 @@ describe("Move lines", () => {
         purchaseOrdersBySupplierId: { [company.supplierId]: "new" }
       })
     ).unwrap();
-    const target = data!.purchaseOrdersBySupplierId[company.supplierId]!;
+    const target = data.purchaseOrdersBySupplierId[company.supplierId]!;
     return { jobs, source, target };
   }
 
@@ -813,6 +813,16 @@ describe("Move lines", () => {
     const { source, target } = await twoOrders(as, company);
     const [first, second, third] = await orderLinesOf(company, source);
     const [own] = await orderLinesOf(company, target);
+    // Release leaves every line at the default sort order: number them, so
+    // the order the move keeps is the source's, not the ids'.
+    for (const [index, line] of [first, second, third].entries()) {
+      await company.db
+        .updateTable("purchaseOrderLine")
+        .set({ sortOrder: index + 1 })
+        .where("companyId", "=", company.companyId)
+        .where("id", "=", line!.id)
+        .execute();
+    }
     await setOrder(company, source, { createdFromPlanning: true });
     await setOrder(company, target, { createdFromPlanning: true });
 
