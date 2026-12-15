@@ -7,23 +7,15 @@ import type { JSONContent, MentionAttrs } from "@carbon/react";
 import {
   Button,
   cn,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  RichText,
-  useViewport
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+  RichText
 } from "@carbon/react";
 import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import {
-  createContext,
-  type PointerEvent,
-  type ReactNode,
-  useContext,
-  useRef,
-  useState
-} from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import {
   LuGitBranchPlus,
   LuPackageSearch,
@@ -70,9 +62,9 @@ export function PartMentions({
 
 /**
  * A work instruction or step description, read-only. Inside `PartMentions`
- * its part mentions are links: hovering one shows the part's picture, and
- * clicking it offers what the operator can do with the part on this job
- * (issue it, scrap it, ask for more).
+ * its part mentions are links: hovering or clicking one shows the part and
+ * what the operator can do with it on this job (issue it, scrap it, ask for
+ * more).
  */
 export function WorkInstruction({
   content,
@@ -95,9 +87,6 @@ export function WorkInstruction({
   );
 }
 
-/** A hover shows the part; a click or key also offers its actions. */
-type Mode = "peek" | "menu" | null;
-
 function PartMention({
   id,
   label,
@@ -108,117 +97,55 @@ function PartMention({
   onRequest,
   disabled
 }: MentionAttrs & PartActionsProps) {
-  const { isPhone } = useViewport();
   const [items] = useItems();
-  const [mode, setMode] = useState<Mode>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const peekTimer = useRef<ReturnType<typeof setTimeout>>();
-  // A menu closed from outside leaves focus where the operator put it, as
-  // Radix does for a trigger; so does an action, whose dialog takes focus,
-  // and a peek, which never took it.
-  const refocus = useRef(true);
-
-  const open = (next: Mode) => {
-    clearTimeout(peekTimer.current);
-    if (next) refocus.current = next === "menu";
-    setMode(next);
-  };
+  const [open, setOpen] = useState(false);
   const run = <T,>(action: (arg: T) => void) => {
     return (arg: T) => {
-      refocus.current = false;
-      open(null);
+      setOpen(false);
       action(arg);
     };
   };
-
-  const peek = mode === "peek";
-  // A peek stays open while the pointer is on the chip or its card (Radix
-  // wraps the card, so the wrapper counts), and closes once it is on neither.
-  const onPointerLeave = (event: PointerEvent) => {
-    clearTimeout(peekTimer.current);
-    const to = event.relatedTarget as Node | null;
-    const onCard = cardRef.current?.parentElement?.contains(to);
-    if (peek && !onCard && !buttonRef.current?.contains(to)) open(null);
-  };
-  const material = mode ? materialForItem(materials, id, operationId) : null;
+  const material = open ? materialForItem(materials, id, operationId) : null;
   const name = items.find((i) => i.id === id)?.name || label;
 
   return (
-    <Popover
-      open={mode !== null && !(isPhone && peek)}
-      onOpenChange={(isOpen) => !isOpen && open(null)}
-    >
-      <PopoverAnchor asChild>
+    <HoverCard open={open} onOpenChange={setOpen} openDelay={PEEK_DELAY_MS}>
+      <HoverCardTrigger asChild>
         <button
-          ref={buttonRef}
           type="button"
           className="mention cursor-pointer underline underline-offset-2 hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-blue-900"
-          onClick={() => open(mode === "menu" ? null : "menu")}
-          // Touch has no hover: a tap opens the menu, which shows the picture too.
-          onPointerEnter={(event) => {
-            if (event.pointerType !== "mouse" || mode === "menu") return;
-            peekTimer.current = setTimeout(() => open("peek"), PEEK_DELAY_MS);
-          }}
-          onPointerLeave={onPointerLeave}
+          // A press opens it at once: Enter or Space as a click, a tap as a
+          // pointer up (the hover trigger cancels a touch's click).
+          onClick={() => setOpen(true)}
+          onPointerUp={() => setOpen(true)}
+          // Focus alone does not: an action's dialog hands focus back to the
+          // chip as it closes, which must not bring the card back.
+          onFocus={(event) => event.preventDefault()}
         >
           @{label}
         </button>
-      </PopoverAnchor>
-      {mode && (
-        <PopoverContent
-          ref={cardRef}
-          side="top"
-          collisionPadding={8}
-          className={cn(
-            "w-96 overflow-hidden rounded-xl p-0 shadow-2xl",
-            peek && "cursor-pointer"
-          )}
-          onPointerLeave={onPointerLeave}
-          // The peek's footer offers the actions: a click on it opens them.
-          onClick={() => peek && open("menu")}
-          // A peek follows the pointer; only the menu takes focus.
-          onOpenAutoFocus={(event) => peek && event.preventDefault()}
-          onInteractOutside={(event) => {
-            // The chip's own click toggles the menu.
-            if (buttonRef.current?.contains(event.target as Node)) {
-              event.preventDefault();
-              return;
-            }
-            refocus.current = false;
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (refocus.current) buttonRef.current?.focus();
-          }}
-        >
-          <PartCard
-            itemId={id}
-            fallbackLabel={label}
-            material={material}
-            footer={
-              peek ? (
-                <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                  {material ? (
-                    <Trans>Click to issue, scrap or request</Trans>
-                  ) : (
-                    <Trans>Click to request</Trans>
-                  )}
-                </p>
-              ) : (
-                <PartActions
-                  material={material}
-                  disabled={disabled}
-                  onIssue={run(onIssue)}
-                  onScrap={run(onScrap)}
-                  onRequest={() => run(onRequest)({ id, name })}
-                />
-              )
-            }
-          />
-        </PopoverContent>
-      )}
-    </Popover>
+      </HoverCardTrigger>
+      <HoverCardContent
+        side="top"
+        collisionPadding={8}
+        className="w-96 overflow-hidden rounded-xl p-0 shadow-2xl"
+      >
+        <PartCard
+          itemId={id}
+          fallbackLabel={label}
+          material={material}
+          footer={
+            <PartActions
+              material={material}
+              disabled={disabled}
+              onIssue={run(onIssue)}
+              onScrap={run(onScrap)}
+              onRequest={() => run(onRequest)({ id, name })}
+            />
+          }
+        />
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 
@@ -283,7 +210,7 @@ function PartCard({
   // On a short screen the picture gives up its height, so the actions below it
   // stay on screen. It is out of flow: its own size would stretch the box.
   return (
-    <div className="flex max-h-(--radix-popover-content-available-height) flex-col">
+    <div className="flex max-h-(--radix-hover-card-content-available-height) flex-col">
       <div className="relative flex aspect-[16/10] min-h-0 items-center justify-center bg-gradient-to-b from-muted/20 to-muted dark:from-muted/40 dark:to-muted/80">
         <PartImage
           thumbnailPath={item?.thumbnailPath}

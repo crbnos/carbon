@@ -846,12 +846,6 @@ msgstr "Wyczyść domyślną stację"
 msgid "Click or drop to replace"
 msgstr "Kliknij lub upuść, aby zastąpić"
 
-msgid "Click to issue, scrap or request"
-msgstr ""
-
-msgid "Click to request"
-msgstr ""
-
 msgid "Clock In"
 msgstr "Rozpoczęcie pracy"
 

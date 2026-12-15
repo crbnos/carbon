@@ -846,12 +846,6 @@ msgstr "스테이션 기본값 초기화"
 msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
 
-msgid "Click to issue, scrap or request"
-msgstr ""
-
-msgid "Click to request"
-msgstr ""
-
 msgid "Clock In"
 msgstr "작업 시작"
 

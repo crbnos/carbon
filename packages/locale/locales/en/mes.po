@@ -846,12 +846,6 @@ msgstr "Clear station default"
 msgid "Click or drop to replace"
 msgstr "Click or drop to replace"
 
-msgid "Click to issue, scrap or request"
-msgstr "Click to issue, scrap or request"
-
-msgid "Click to request"
-msgstr "Click to request"
-
 msgid "Clock In"
 msgstr "Clock In"
 
