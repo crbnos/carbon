@@ -15960,7 +15960,8 @@ type RepricedLine = OutsideProcessingRepricingLine & {
 async function priceOrderOutsideProcessing(
   db: Kysely<KyselyDatabase>,
   companyId: string,
-  purchaseOrderId: string
+  purchaseOrderId: string,
+  { lock = false }: { lock?: boolean } = {}
 ): Promise<{
   repricing: OutsideProcessingRepricing;
   lines: RepricedLine[];
@@ -15970,6 +15971,8 @@ async function priceOrderOutsideProcessing(
     .select(["id", "purchaseOrderId", "status", "currencyCode", "exchangeRate"])
     .where("id", "=", purchaseOrderId)
     .where("companyId", "=", companyId)
+    // Finalize takes no edit lock: the row lock makes it wait for the write.
+    .$if(lock, (query) => query.forNoKeyUpdate())
     .executeTakeFirst();
   if (!order) return null;
   const rows = await db
@@ -16081,6 +16084,7 @@ export async function readOutsideProcessingRepricing(
  * edit lock. The caller sends the prices the preview showed: when a job
  * operation's cost changed since, the prices differ and nothing is written.
  * A coded line's tax amount follows the new price, as a price edit's does.
+ * Like every manual line edit, it ends the order's planning origin.
  */
 export async function repriceOutsideProcessingLines(
   ctx: ServiceContext,
@@ -16096,7 +16100,8 @@ export async function repriceOutsideProcessingLines(
       const priced = await priceOrderOutsideProcessing(
         db,
         companyId,
-        input.purchaseOrderId
+        input.purchaseOrderId,
+        { lock: true }
       );
       if (!priced)
         return new NotFoundRefusal({ message: "Purchase order not found" });
@@ -16151,11 +16156,10 @@ export async function repriceOutsideProcessingLines(
               .where("id", "in", codeIds)
               .execute()
           : [],
-        // A currency not set up leaves a coded line's amount as it is.
-        repricing.currencyCode
-          ? currencyDecimals(db, companyId, repricing.currencyCode).catch(
-              () => null
-            )
+        // A coded line's tax follows its new price, in the order's currency:
+        // a currency not set up refuses rather than keep a stale amount.
+        codeIds.length > 0 && repricing.currencyCode
+          ? currencyDecimals(db, companyId, repricing.currencyCode)
           : null
       ]);
       const taxable = new Map(items.map((item) => [item.id, item.taxable]));
@@ -16187,6 +16191,16 @@ export async function repriceOutsideProcessingLines(
           tax: amount.data ?? line.supplierTaxAmount
         });
       }
+
+      // An order planning made is no longer only planning's once a person
+      // changes its lines (`clearPlanningOrigin`).
+      await db
+        .updateTable("purchaseOrder")
+        .set({ createdFromPlanning: false })
+        .where("companyId", "=", companyId)
+        .where("id", "=", input.purchaseOrderId)
+        .where("createdFromPlanning", "=", true)
+        .execute();
 
       const rows = sql.join(
         values.map(
