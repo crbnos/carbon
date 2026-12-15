@@ -48,6 +48,7 @@ cd apps/erp && pnpm exec vitest list app/modules/resources
 - External training — a `trainingAssignment` with a `name` and no `trainingId`. It is one-time and has no employee page.
 - Training content — written text, one PDF (`guidePath`) or one video (`videoUrl`). Never two.
 - Partner, contractor — reference data. The scheduler books neither.
+- One job at a time — `workCenter.oneJobAtATime`, not in the `workCenters` views: a Machine start is refused while another job's machine time runs. Busy / Free reads `workCenterOccupancy`.
 
 ## Never
 

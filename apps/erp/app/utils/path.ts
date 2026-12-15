@@ -189,6 +189,9 @@ export const path = {
         generatePath(`${api}/quality/inspection-tracked-entities/${itemId}`),
       integrationConnect: (piece: string) =>
         generatePath(`${api}/integrations/connections/${piece}/connect`),
+      // An OAuth integration's connect start (`integrations.$id.connect`).
+      integrationOAuthConnect: (id: string) =>
+        generatePath(`${api}/integrations/${id}/connect`),
       integrationConnectionCallback: `${api}/integrations/connections/callback`,
       // The Sync Activity pages after the first; the tab adds `after`.
       integrationSyncActivity: (id: string, status?: string | null) =>
@@ -372,6 +375,12 @@ export const path = {
         generatePath(`${api}/purchase-invoice/${invoiceId}/ledger-preview`),
       purchaseInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/purchase-invoice/${invoiceId}/${lineId}/account`),
+      purchaseInvoicePostingDate: (
+        invoiceId: string,
+        date: string,
+        fallback?: "today"
+      ) =>
+        `${generatePath(`${api}/purchase-invoice/${invoiceId}/posting-date`)}?${new URLSearchParams({ date, ...(fallback ? { ifDateRefused: fallback } : {}) })}`,
       purchaseOrderFinalize: (id: string) =>
         generatePath(`${api}/purchasing/purchase-order/${id}/finalize`),
       purchasesReportLines: `${api}/accounting/purchase-lines`,
@@ -412,6 +421,12 @@ export const path = {
         ),
       root: api,
       salesCustomerOverride: `${api}/sales/customer-override`,
+      salesInvoicePostingDate: (
+        invoiceId: string,
+        date: string,
+        refresh?: string
+      ) =>
+        `${generatePath(`${api}/sales-invoice/${invoiceId}/posting-date`)}?${new URLSearchParams({ date, ...(refresh && { refresh }) })}`,
       salesInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/sales-invoice/${invoiceId}/${lineId}/account`),
       salesInvoicePostFacts: (invoiceId: string) =>
@@ -428,6 +443,7 @@ export const path = {
         generatePath(
           `${api}/schedule${locationId ? `?location=${locationId}` : ""}`
         ),
+      pauseReasons: `${api}/production/pause-reasons`,
       scrapReasons: `${api}/production/scrap-reasons`,
       search: `${api}/search`,
       seedQualityDocuments: `${api}/quality/documents/seed`,
@@ -1160,6 +1176,8 @@ export const path = {
       generatePath(`${x}/sales/sales-rules/${id}/delete`),
     deleteSavedView: (id: string) =>
       generatePath(`${x}/shared/views/delete/${id}`),
+    deletePauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/delete/${id}`),
     deleteScrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/delete/${id}`),
     deleteSerialNumberSequence: (id: string) =>
@@ -2121,6 +2139,7 @@ export const path = {
     newSalesRFQ: `${x}/sales-rfq/new`,
     newSalesRFQLine: (id: string) => generatePath(`${x}/sales-rfq/${id}/new`),
     newSalesRule: `${x}/sales/sales-rules/new`,
+    newPauseReason: `${x}/production/pause-reasons/new`,
     newScrapReason: `${x}/production/scrap-reasons/new`,
     newSerialNumberSequence: `${x}/settings/serial-numbers/new`,
     newService: `${x}/service/new`,
@@ -2407,6 +2426,12 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${id}/post`),
     purchaseInvoicePostToLedger: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
+    purchaseInvoicePostingDate: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/posting-date`),
+    purchaseInvoiceRampBill: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/ramp-bill`),
+    purchaseInvoiceRampBillUnlink: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/ramp-bill-unlink`),
     purchaseInvoiceRoot: `${x}/purchase-invoice`,
     purchaseInvoiceRounding: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/rounding`),
@@ -2570,6 +2595,8 @@ export const path = {
     receiptLinesTracking: (id: string) =>
       generatePath(`${x}/receipt/lines/tracking`),
     receiptPost: (id: string) => generatePath(`${x}/receipt/${id}/post`),
+    receiptSerialImport: (id: string) =>
+      generatePath(`${x}/receipt/${id}/import-serials`),
     receiptPutAway: (id: string) => generatePath(`${x}/receipt/${id}/put-away`),
     receiptRoot: `${x}/receipt`,
     receipts: `${x}/inventory/receipts`,
@@ -2774,6 +2801,9 @@ export const path = {
     saveViews: `${x}/shared/views`,
     scheduleForecast: `${x}/scheduling/forecast`,
     scheduleOutbound: `${x}/scheduling/outbound`,
+    pauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/${id}`),
+    pauseReasons: `${x}/production/pause-reasons`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),
     scrapReasons: `${x}/production/scrap-reasons`,

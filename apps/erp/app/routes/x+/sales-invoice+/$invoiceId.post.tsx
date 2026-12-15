@@ -20,6 +20,17 @@ export async function action(args: ActionFunctionArgs) {
     acknowledged: input.formData?.get("acknowledged") === "true",
     locale: getPreferenceHeaders(args.request).locale
   });
+  if (result.error?.category === "conflict") {
+    // Each refused confirmation starts a fresh preview, even when the
+    // selected date is unchanged or an earlier request is still in flight.
+    return {
+      ...result,
+      refreshDatePreview: {
+        postingDate: input.data.postingDate,
+        key: crypto.randomUUID()
+      }
+    };
+  }
   // The violation modal reads `violations` off the response.
   if (result.data && "violations" in result.data) return result.data;
   return result;

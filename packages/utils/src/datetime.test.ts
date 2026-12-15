@@ -4,7 +4,7 @@
 
 import { CalendarDate, parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
-import { datetime } from "./datetime";
+import { datetime, startOfPlanningWeek } from "./datetime";
 
 describe("datetime.businessDay", () => {
   it("assigns a late-evening US instant to the previous UTC day", () => {
@@ -80,6 +80,22 @@ describe("DST and exotic-zone stress", () => {
     expect(
       datetime.businessDay("2026-08-05T18:16:00Z", "Asia/Kathmandu").toString()
     ).toBe("2026-08-06");
+  });
+});
+
+describe("startOfPlanningWeek", () => {
+  // 2026-11-01 is a Sunday.
+  it.each([
+    ["2026-11-01", "Sunday", "2026-11-01"],
+    ["2026-11-07", "Sunday", "2026-11-01"],
+    ["2026-11-08", "Sunday", "2026-11-08"],
+    ["2026-11-01", "Monday", "2026-10-26"],
+    ["2026-11-02", "Monday", "2026-11-02"],
+    ["2026-11-08", "Monday", "2026-11-02"]
+  ] as const)("puts %s in the %s week of %s", (date, startDay, start) => {
+    expect(startOfPlanningWeek(parseDate(date), startDay).toString()).toBe(
+      start
+    );
   });
 });
 

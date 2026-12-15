@@ -18,6 +18,7 @@ import {
   HStack,
   ScrollArea
 } from "@carbon/react";
+import { isInternalEmail } from "@carbon/utils/const";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuKeySquare, LuRocket } from "react-icons/lu";
@@ -30,10 +31,12 @@ import { useCompanySettings, useRouteData } from "~/hooks";
 import { useImplementationReopenItem } from "~/hooks/useImplementationNavItem";
 import {
   companyDetailsValidator,
+  sandboxRecipientsValidator,
   sequenceWeekNumberingValidator
 } from "~/modules/settings/settings.models";
 import type { Company as CompanyType } from "~/modules/settings/types";
 import { CompanyForm } from "~/modules/settings/ui";
+import { SandboxCards } from "~/modules/settings/ui/Company/SandboxCard";
 import { WeekNumberingCard } from "~/modules/settings/ui/Company/WeekNumberingCard";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -44,15 +47,25 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "settings.company": "View" });
+  const { api, email } = await authorize(request, {
+    "settings.company": "View"
+  });
   const change = await api.settings.getBaseCurrencyChange({});
   // Unknown blockers keep the base currency read-only.
-  return { baseCurrencyChange: change.error ? null : change.data };
+  return {
+    baseCurrencyChange: change.error ? null : change.data,
+    // Shows the sandbox switch; `updateCompanySandbox` checks it again.
+    isCarbonStaff: isInternalEmail(email)
+  };
 }
 
 const companySettingsForm = z.discriminatedUnion("intent", [
   companyDetailsValidator.extend({ intent: z.literal("about") }),
-  sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") })
+  sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") }),
+  z.object({ intent: z.literal("sandbox"), enabled: z.string().optional() }),
+  sandboxRecipientsValidator.extend({
+    intent: z.literal("sandboxRecipients")
+  })
 ]);
 
 export async function action(args: ActionFunctionArgs) {
@@ -64,6 +77,16 @@ export async function action(args: ActionFunctionArgs) {
       sequenceWeekNumbering: input.data.sequenceWeekNumbering
     });
   }
+  if (input.data.intent === "sandbox") {
+    return api.settings.updateCompanySandbox({
+      isSandbox: input.data.enabled === "true"
+    });
+  }
+  if (input.data.intent === "sandboxRecipients") {
+    return api.settings.updateSandboxRecipients({
+      sandboxRecipients: input.data.sandboxRecipients ?? []
+    });
+  }
   const { intent: _intent, ...company } = input.data;
   const result = await api.settings.updateCompanyDetails(company);
   return respond(args.request, result).redirect(path.to.company, {
@@ -73,7 +96,7 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function Company() {
   const { t } = useLingui();
-  const { baseCurrencyChange } = useLoaderData<typeof loader>();
+  const { baseCurrencyChange, isCarbonStaff } = useLoaderData<typeof loader>();
   const routeData = useRouteData<{ company: CompanyType }>(
     path.to.authenticatedRoot
   );
@@ -171,6 +194,11 @@ export default function Company() {
           </CardContent>
         </Card>
         <WeekNumberingCard weekNumbering={weekNumbering} />
+        <SandboxCards
+          isSandbox={company.isSandbox}
+          sandboxRecipients={company.sandboxRecipients}
+          isCarbonStaff={isCarbonStaff}
+        />
       </SettingsPage>
     </ScrollArea>
   );

@@ -40,8 +40,12 @@ import {
 const INTEGRATION_ID = "stripe-connect";
 
 export const stripeConnectPullSweepFunction = inngest.createFunction(
-  { id: "stripe-connect-pull-sweep", retries: 2 },
-  { cron: "15,45 * * * *" }, // offset from the accounting pull sweep (*/30)
+  {
+    id: "stripe-connect-pull-sweep",
+    retries: 2,
+    // offset from the accounting pull sweep (*/30)
+    triggers: { cron: "15,45 * * * *" }
+  },
   async ({ step, logger }) => {
     const client = getCarbonServiceRole();
 

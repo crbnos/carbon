@@ -12,7 +12,8 @@ import {
   createCompany,
   type Company,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -254,8 +255,8 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
-    const issueId = rejected.data!.issueId!;
+    expect(rejected).toBeOk();
+    const issueId = rejected.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([]);
     expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
 
@@ -323,8 +324,8 @@ describe("Use As Is goes to Put Away", () => {
       acceptedQuantity: 6,
       createNcr: true
     });
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(partial).toBeOk();
+    const issueId = partial.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([
       { from: unitOf("part"), to: shelf, quantity: 6 }
     ]);
@@ -366,15 +367,15 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
-    const issueId = rejected.data!.issueId!;
+    expect(rejected).toBeOk();
+    const issueId = rejected.unwrap()!.issueId!;
     const other = await quality.rejectInspection(stackContext(), {
       id: second!.lotId,
       createNcr: false,
       reason: "Transit damage"
     });
-    expect(other.error).toBeNull();
-    await seed(f, async (trx) => {
+    expect(other).toBeOk();
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
         .values({
@@ -535,7 +536,7 @@ describe("Use As Is goes to Put Away", () => {
   };
 
   const sample = (lot: string, units: Record<string, "Passed" | "Failed">) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("inspectionSample")
         .values(
@@ -629,7 +630,7 @@ describe("Use As Is goes to Put Away", () => {
 
     // A backup taken before the flag existed loads it false; the load's
     // refresh sets it again from the lots.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("receipt")
         .set({ rejectedAtInspection: false })
@@ -677,8 +678,8 @@ describe("Use As Is goes to Put Away", () => {
       id: lot,
       createNcr: true
     });
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(partial).toBeOk();
+    const issueId = partial.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([
       { from: unitOf("spl"), to: shelf, quantity: 1 }
     ]);
@@ -736,8 +737,8 @@ describe("Use As Is goes to Put Away", () => {
       id: lot,
       createNcr: true
     });
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(partial).toBeOk();
+    const issueId = partial.unwrap()!.issueId!;
     const row = await f.db
       .selectFrom("nonConformanceItem")
       .select("id")
@@ -839,7 +840,7 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
+    expect(rejected).toBeOk();
 
     await sample(lot, { [unit]: "Passed" });
     const accepted = await dispositionInspection(f.db, {
@@ -911,7 +912,7 @@ describe("Use As Is goes to Put Away", () => {
     expect(await receiptStatus(receiptId)).toBe("Put Away");
     return {
       receiptId,
-      issueId: rejected.data!.issueId!,
+      issueId: rejected.unwrap()!.issueId!,
       untrackedLotId: untracked.id
     };
   };
@@ -931,7 +932,7 @@ describe("Use As Is goes to Put Away", () => {
     const { receiptId, issueId, untrackedLotId } =
       await putAwayBesideRejected("leg");
     // The rejected lot as a lot from before the hold: no unit of its own.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ storageUnitId: null })

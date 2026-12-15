@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
@@ -172,7 +172,7 @@ test("with no cutover, a payment against an invoice with no journal posts a Prov
     .execute();
   // An invoice posted before every company posted journals: no control line.
   const invoiceId = `${company.companyId}-unjournaled-invoice`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({

@@ -11,7 +11,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -28,6 +27,7 @@ import { join } from "pathe";
 import pc from "picocolors";
 import { getWorktreeRoot } from "../git.js";
 import { dockerCpuCount, ensureDockerRunning } from "../services/compose.js";
+import { dockerEndpoint } from "../services/docker-runtime.js";
 import { takeMachineLock } from "../services/machine-lock.js";
 import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
@@ -153,6 +153,11 @@ export async function test(options: TestOptions): Promise<void> {
     }
     if (suites.integration || suites.e2e || options.snapshot) {
       await ensureDockerRunning();
+      // testcontainers reads DOCKER_HOST and never the docker CLI's context:
+      // without it the stack goes to /var/run/docker.sock while `docker`
+      // goes to the context's engine (Kiri, Colima).
+      const endpoint = await dockerEndpoint();
+      if (endpoint) process.env.DOCKER_HOST = endpoint;
       // The suites size their workers by the cores the stack's containers
       // get too: an OrbStack or Docker Desktop VM can have fewer than this
       // machine, and workers past what it carries time out.
@@ -251,7 +256,13 @@ async function integrationSuite(
 ): Promise<Ended> {
   const stack = await startTestStack({ root, services: "integration", log });
   running.stacks.push(stack);
-  const env = suiteEnv(stack.addresses, stack.jwt);
+  const env = {
+    ...suiteEnv(stack.addresses, stack.jwt),
+    // The SQL test files' own Postgres, where tests/integration/sql runs psql.
+    ...(stack.sqlPostgres
+      ? { CARBON_TEST_SQL_POSTGRES: stack.sqlPostgres.container }
+      : {})
+  };
   const db = { port: stack.addresses.dbPort, database: "postgres" };
   let passed = true;
 
@@ -260,10 +271,20 @@ async function integrationSuite(
       passed = (await runInherit("pnpm", ["run", script], root, env)) && passed;
     }
   }
-  const prepared = await withAdmin(db, (c) =>
-    prepareTestDatabase(c, { allTriggers: options.allTriggers })
+  // The SQL test files' Postgres is prepared as the tests' database is.
+  const [prepared] = await Promise.all(
+    [
+      db,
+      ...(stack.sqlPostgres
+        ? [{ port: stack.sqlPostgres.port, database: "postgres" }]
+        : [])
+    ].map((target) =>
+      withAdmin(target, (c) =>
+        prepareTestDatabase(c, { allTriggers: options.allTriggers })
+      )
+    )
   );
-  log(prepared);
+  log(prepared ?? "");
 
   // The run's results as files: the summary reads them, and CI makes its
   // report from them (`packages/testing/src/integration-results.ts`), in the
@@ -289,72 +310,12 @@ async function integrationSuite(
       env
     )) && passed;
 
-  // What Postgres decides alone. Each file rolls its own transaction back;
-  // they alter what the migrations made, so they run as its owner.
-  const sql = join(root, "tests/integration/sql");
-  const files = [
-    "setup.sql",
-    ...readdirSync(sql)
-      .filter((file) => file.endsWith(".test.sql"))
-      .toSorted()
-  ];
-  // They use psql's own commands, so psql runs them: the one in the
-  // Postgres container, as the migrations' owner, from the checkout's root
-  // (mounted at /repo), as some read repository files.
-  const sqlResults: {
-    file: string;
-    passed: boolean;
-    ms: number;
-    output: string;
-  }[] = [];
-  for (const file of files) {
-    const start = performance.now();
-    const result = await execa(
-      "docker",
-      [
-        "exec",
-        "-w",
-        "/repo",
-        stack.postgresContainer,
-        "psql",
-        "-U",
-        "supabase_admin",
-        "-d",
-        "postgres",
-        "-X",
-        "-q",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-f",
-        `tests/integration/sql/${file}`
-      ],
-      { reject: false, all: true }
-    );
-    // setup.sql makes what the tests read: it is no test.
-    if (file !== "setup.sql" || result.exitCode !== 0) {
-      sqlResults.push({
-        file,
-        passed: result.exitCode === 0,
-        ms: Math.round(performance.now() - start),
-        output: result.exitCode === 0 ? "" : (result.all ?? "")
-      });
-    }
-    if (result.exitCode === 0) {
-      log(`sql ${file}: passed`);
-    } else {
-      passed = false;
-      clackLog.error(`sql ${file}: ${result.all ?? ""}`);
-    }
-  }
-  mkdirSync(reportDir, { recursive: true });
-  writeFileSync(join(reportDir, "sql.json"), JSON.stringify(sqlResults));
   return {
     passed,
     ...integrationDetail(
       existsSync(vitestJson)
         ? JSON.parse(readFileSync(vitestJson, "utf8"))
         : undefined,
-      sqlResults,
       root
     )
   };
@@ -584,6 +545,7 @@ async function runE2eSuite(
   const e2eDir = join(root, "tests/e2e");
   const playwright = join(e2eDir, "node_modules/.bin/playwright");
   const onHost = browsersOnHost(options);
+  const hostBrowser = onHost && process.env.PW_TEST_CONNECT_WS_ENDPOINT;
   // The runner image, the stack and the build need nothing of each other, so
   // they start together; the probe waits for the image, and the apps below for
   // the stack and the build. Every one ends before a failure is thrown: one
@@ -605,7 +567,7 @@ async function runE2eSuite(
       return image;
     },
     async browser() {
-      if (!onHost) return;
+      if (!onHost || hostBrowser) return;
       // Playwright's browser of its version, on this machine: downloaded once
       // into Playwright's cache, then found there in 0.3 s.
       await execa(
@@ -690,6 +652,7 @@ async function runE2eSuite(
 
   const { args, changedSince, also } = runnerArgs(options.args);
   const runnerEnv = {
+    ...(hostBrowser ? { PW_TEST_CONNECT_WS_ENDPOINT: hostBrowser } : {}),
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
     CARBON_TEST_MES_URL: env.MES_URL ?? "",
     CARBON_TEST_EMAIL: TEST_USER_EMAIL,

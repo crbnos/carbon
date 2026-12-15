@@ -24,8 +24,8 @@ import {
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -45,7 +45,7 @@ async function addJob(
     clock: boolean;
   }
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("serviceJob")
       .values({
@@ -130,7 +130,7 @@ async function createCompanies(db: Db, clock: { mine: boolean }) {
       assigned: f === other,
       clock: f === other || clock.mine
     });
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("companySettings")
         .set({ serviceLaborCostRate: 40 })

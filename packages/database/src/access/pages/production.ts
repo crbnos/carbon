@@ -140,6 +140,13 @@ export const PAGES = [
     paths: ["/x/production/procedures", "/x/procedure/"]
   },
   {
+    id: "production.pauseReasons",
+    label: "Pause Reasons",
+    maxLevel: "Full",
+    tables: ["pauseReason"],
+    paths: ["/x/production/pause-reasons"]
+  },
+  {
     id: "production.scrapReasons",
     label: "Scrap Reasons",
     maxLevel: "Full",

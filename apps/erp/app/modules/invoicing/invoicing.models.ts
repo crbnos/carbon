@@ -302,7 +302,7 @@ export const stripeCustomerChoiceValidator = z.object({
   )
 });
 
-export const salesInvoicePostValidator = z
+export const salesInvoicePostOptionsValidator = z
   .object({
     notification: z.enum(["Email", "Stripe", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
@@ -350,6 +350,13 @@ export const salesInvoicePostValidator = z
       path: ["stripeCustomerId"]
     }
   );
+
+/** The screen requires a chosen date. API and MCP callers may omit it. */
+export const salesInvoicePostValidator =
+  salesInvoicePostOptionsValidator.safeExtend({
+    postingDate: z.iso.date({ message: "Choose an invoice date" }),
+    expectedDueDate: z.iso.date({ message: "Review the invoice due date" })
+  });
 
 export const salesInvoiceShipmentValidator = z.object({
   id: z.string(),
@@ -936,6 +943,26 @@ export const invoiceLineAccountValidator = z.object({
 
 export const purchaseInvoiceRoundingValidator = z.object({
   targetTotal: zfd.numeric(z.number({ error: "Amount to match is required" }))
+});
+
+/** Linking a posted purchase invoice to the Ramp bill it is. */
+export const purchaseInvoiceRampBillValidator = z.object({
+  rampBill: z
+    .string()
+    .trim()
+    .min(1, { message: "Ramp bill link or ID is required" })
+});
+
+/** Moving a posted purchase invoice to another posting date. */
+export const purchaseInvoicePostingDateValidator = z.object({
+  postingDate: z.iso.date({ message: "Posting date is required" })
+});
+
+/** Posting a purchase invoice: the day it posts on, and whether its receipt
+ *  waits for serial or batch numbers. */
+export const purchaseInvoicePostValidator = z.object({
+  postingDate: z.iso.date({ message: "Choose a posting date" }),
+  skipReceiptPost: zfd.checkbox({ trueValue: "true" })
 });
 
 /** Posting a pre-cutover purchase invoice to the GL: the journal's date and,

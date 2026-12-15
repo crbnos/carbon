@@ -852,7 +852,7 @@ test("finance can choose only a revenue pick list of the connected Rillet organi
       integrationId: "rillet",
       fieldId
     });
-    expect(refused.error?.category).toBe("rule");
+    expect(refused).toBeRefused({ category: "rule" });
   }
   expect((await settings()).settings.salesRepField).toBeUndefined();
 
@@ -986,7 +986,7 @@ test("a field choice keeps a setting another operator changed while Rillet was r
     );
     second.release();
     const refused = await saving;
-    expect(refused.error?.category).toBe("conflict");
+    expect(refused).toBeRefused({ category: "conflict" });
   } finally {
     second.restore();
   }

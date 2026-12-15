@@ -239,6 +239,8 @@ export const path = {
       `${getAppUrl()}${x}/job/${jobId}/make/${makeMethodId}`,
     jobs: `${x}/jobs`,
     lineFeed: `${x}/line-feed`,
+    lineFeedPurchase: (materialRequestId: string) =>
+      generatePath(`${x}/line-feed/${materialRequestId}/purchase`),
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
     lineFeedDismiss: (id: string) =>
@@ -306,12 +308,15 @@ export const path = {
     },
     scrapParts: (operationId: string) =>
       generatePath(`${x}/scrap-parts/${operationId}`),
+    pauseReasons: `${api}/pause-reasons`,
     scrapReasons: `${api}/scrap-reasons`,
     service: `${x}/service`,
     serviceJob: (id: string) => generatePath(`${x}/service/${id}`),
     serviceJobDetail: (id: string) => `${getAppUrl()}${x}/service-job/${id}`,
     serviceSettings: `${ERP_URL}/x/settings/service`,
     serviceTime: `${x}/service-time`,
+    serviceUnits: (serial: string) =>
+      `${api}/service-units?${new URLSearchParams({ serial })}`,
     setupRequired: "/setup-required",
     startOperation: (id: string) => generatePath(`${x}/start/${id}`),
     suggestion: `${x}/suggestion`,

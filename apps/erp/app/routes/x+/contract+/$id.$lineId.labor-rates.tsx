@@ -5,6 +5,7 @@
 import { assertIsPost, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { contractRateCeilingValidator } from "@carbon/ee/indirect-rates";
 import {
@@ -106,7 +107,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           error: saved.error
         });
         return failure(
-          saved.error.code === "23505"
+          classify(saved.error)?.kind === "duplicate"
             ? "This line already has a ceiling for the pool"
             : "Failed to save the ceiling"
         );

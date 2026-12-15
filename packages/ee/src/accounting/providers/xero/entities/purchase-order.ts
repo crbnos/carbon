@@ -146,6 +146,43 @@ export function xeroPurchaseOrderLineParts(
   ];
 }
 
+/**
+ * The Xero lines of one PO line from its parts: the goods, naming its item,
+ * then its shipping. `taxTypes` is each part's mapped purchase rate (NONE for
+ * an untaxed legacy line). Pure — exported for tests.
+ */
+export function xeroPurchaseOrderLineItems(
+  line: XeroPurchaseOrderLine,
+  parts: XeroPurchaseOrderLinePart[],
+  taxTypes: string[],
+  itemCode?: string | null
+): Xero.PurchaseOrderLineItem[] {
+  // PO is non-posting — Xero accepts PO lines without AccountCode, so only
+  // send one when the line actually carries an account number (no blunt
+  // default-account-code fallback).
+  const accountCode = line.accountNumber ?? undefined;
+  return parts.map((part, index) => ({
+    ...(part.shipping
+      ? {
+          Description: line.description
+            ? `Shipping: ${line.description}`
+            : "Shipping",
+          Quantity: 1,
+          UnitAmount: part.netAmount
+        }
+      : {
+          Description: line.description ?? undefined,
+          Quantity: line.quantity,
+          UnitAmount: line.unitPrice,
+          ItemCode: itemCode?.slice(0, 30) ?? undefined
+        }),
+    AccountCode: accountCode,
+    TaxAmount: part.taxAmount,
+    LineAmount: part.netAmount,
+    TaxType: taxTypes[index]
+  }));
+}
+
 // Status mapping between Carbon and Xero
 const CARBON_TO_XERO_STATUS: Record<
   PurchaseOrderRow["status"],
@@ -493,31 +530,12 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
           }
         }
 
-        // PO is non-posting — Xero accepts PO lines without AccountCode, so
-        // only send one when the line actually carries an account number
-        // (no blunt default-account-code fallback).
-        const accountCode = line.accountNumber ?? undefined;
-        return lineParts[index]!.map((part, partIndex) => ({
-          ...(part.shipping
-            ? {
-                Description: line.description
-                  ? `Shipping: ${line.description}`
-                  : "Shipping",
-                Quantity: 1,
-                UnitAmount: part.netAmount
-              }
-            : {
-                Description: line.description ?? undefined,
-                Quantity: line.quantity,
-                UnitAmount: line.unitPrice,
-                ItemCode: itemCode?.slice(0, 30) ?? undefined
-              }),
-          AccountCode: accountCode,
-          TaxAmount: part.taxAmount,
-          LineAmount: part.netAmount,
-          // The mapped purchase rate; NONE for an untaxed legacy line.
-          TaxType: taxTypes[index]![partIndex]
-        }));
+        return xeroPurchaseOrderLineItems(
+          line,
+          lineParts[index]!,
+          taxTypes[index]!,
+          itemCode
+        );
       })
     );
     const lineItems = lineItemGroups.flat();

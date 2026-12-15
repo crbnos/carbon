@@ -18,8 +18,8 @@ import {
   createCompany,
   createJob,
   createWorkCenter,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -43,7 +43,7 @@ describe("material request delivery", () => {
     f = await createCompany(db);
     shelfId = `${f.prefix}-shelf`;
     boltId = `${f.prefix}-bolt`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({

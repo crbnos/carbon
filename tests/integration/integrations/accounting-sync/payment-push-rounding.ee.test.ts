@@ -27,10 +27,10 @@ import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integr
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   type Company,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
@@ -121,7 +121,7 @@ async function withResidualAccounts(f: Company) {
   const gain = `${f.prefix}-fx-gain`;
   const loss = `${f.prefix}-fx-loss`;
   const rounding = `${f.prefix}-rounding`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("account")
       .values(
@@ -156,7 +156,7 @@ async function postedBill(
   currency = { code: "USD", rate: 1 }
 ) {
   const invoiceId = `${f.prefix}-bill-${crypto.randomUUID()}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -210,7 +210,7 @@ async function postedBill(
 /** A posted sales invoice with one service line per price. */
 async function postedInvoice(f: Company, prices: number[]) {
   const invoiceId = `${f.prefix}-invoice-${crypto.randomUUID()}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -277,7 +277,7 @@ async function postedPayment(
     "invoice" in target
       ? { targetSalesInvoiceId: target.invoice }
       : { targetPurchaseInvoiceId: target.bill };
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -591,7 +591,7 @@ test("a payment's minor unit comes from the currency of its company's group", as
   company,
   otherCompany
 }) => {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("currency")
       .set({ decimalPlaces: 0 })
@@ -632,7 +632,7 @@ test("a payment in a foreign currency is still parked as Skipped", async ({
   company
 }) => {
   const euro = { code: "EUR", rate: 1.1 };
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("currency")
       .values({

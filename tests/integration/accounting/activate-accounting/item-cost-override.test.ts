@@ -166,13 +166,13 @@ test("an accounting setup editor sets the cost, a viewer of the setup cannot", a
 
   // Opening the setup wizard needs View; saving a cost needs Edit.
   const viewer = await set({ "settings.accounting": ["view"] });
-  expect(viewer.error).toMatchObject({ category: "forbidden" });
+  expect(viewer).toBeRefused({ category: "forbidden" });
   expect(await typedCost()).toBeUndefined();
 
   // Either page of the setup gate admits an edit.
   const reporting = await set({ "accounting.reporting": "all" });
-  expect(reporting).toEqual({ data: { itemId: company.partId }, error: null });
+  expect(reporting).toBeOk({ itemId: company.partId });
   const settings = await set({ "settings.accounting": "all" });
-  expect(settings.error).toBeNull();
+  expect(settings).toBeOk();
   expect(await typedCost()).toEqual({ unitCost: 2.5 });
 });

@@ -5,7 +5,7 @@
 // Changing a Draft receipt's location rebuilds it from the purchase order; the
 // rebuild must keep the location the user chose, not fall back to the order's.
 
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { invokeCreate } from "~/modules/shared/shared.service";
@@ -15,7 +15,7 @@ async function purchaseOrderAt(
   storageUnitId?: string
 ): Promise<string> {
   const purchaseOrderId = `${company.prefix}-po-location`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -117,7 +117,7 @@ test("a receipt moved to another location does not keep a bin of the old one", a
   db
 }) => {
   const binAtOldLocation = `${company.prefix}-bin-a`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("storageUnit")
       .values({

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createCharge } from "@tests/helpers/charge";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { journalHeader, withRefusedWrites } from "@tests/helpers/database";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
@@ -412,7 +412,7 @@ test("a line on an Expense project debits the project account and writes a ledge
 }) => {
   const f = await createProjectCompany(db, { costTreatment: "Expense" });
   const chargeId = `${f.prefix}-charge`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("charge")
       .values({

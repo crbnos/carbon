@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createJob, seed, USER } from "@tests/helpers/company";
+import { createJob, USER, seedBatch } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -36,7 +36,7 @@ test("the job's backflush does not relieve a FIFO layer a concurrent consumer em
     const item = `${company.prefix}-fifo`;
     const bin = `${company.prefix}-bin`;
     let layerId = "";
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("item")
         .values({

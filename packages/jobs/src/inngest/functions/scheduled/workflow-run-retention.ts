@@ -173,8 +173,12 @@ async function writeCompactedSteps(
 export const workflowRunRetentionFunction = inngest.createFunction(
   // Woken by the database at 04:00, and only on a night when one of the four
   // passes has a run to work on (`util.workflow_run_retention_has_work`).
-  { id: "workflow-run-retention", retries: 2, concurrency: { limit: 1 } },
-  { event: "carbon/workflow-run-retention.process" },
+  {
+    id: "workflow-run-retention",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/workflow-run-retention.process" }
+  },
   async ({ step, logger }) => {
     const db = getJobDatabaseClient();
 

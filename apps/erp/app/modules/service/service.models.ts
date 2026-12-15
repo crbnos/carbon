@@ -201,26 +201,35 @@ export const returnTypes = [
   "Return for Warranty"
 ] as const satisfies readonly SalesReturnType[];
 
-/** A new job: the customer, the unit, where the work is done and how it bills. */
-export const serviceJobValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  customerId: z.string().min(1, { message: "Customer is required" }),
-  customerLocationId: zfd.text(z.string().optional()),
-  customerContactId: zfd.text(z.string().optional()),
-  customerAssetId: zfd.text(z.string().optional()),
-  locationId: z.string().min(1, { message: "Location is required" }),
-  workSite: z.enum(serviceWorkSites, { message: "Work site is required" }),
-  /** Left out, an asset's warranty suggests it; with no asset, Billable. */
-  coverage: zfd.text(z.enum(serviceCoverages).optional()),
-  billingMethod: z.enum(serviceBillingMethods, {
-    message: "Billing method is required"
-  }),
-  priority: z.enum(serviceJobPriorities, { message: "Priority is required" }),
-  assignee: zfd.text(z.string().optional()),
-  dueDate: optionalDate,
-  /** The editor's TipTap document as JSON (plain text is taken as paragraphs). */
-  problem: zfd.text(z.string().optional())
-});
+/**
+ * A new job: the customer, the unit, where the work is done and how it bills.
+ * The unit is a sold customer asset or a rental line On Rent, never both.
+ */
+export const serviceJobValidator = z
+  .object({
+    id: zfd.text(z.string().optional()),
+    customerId: z.string().min(1, { message: "Customer is required" }),
+    customerLocationId: zfd.text(z.string().optional()),
+    customerContactId: zfd.text(z.string().optional()),
+    customerAssetId: zfd.text(z.string().optional()),
+    rentalAgreementLineId: zfd.text(z.string().optional()),
+    locationId: z.string().min(1, { message: "Location is required" }),
+    workSite: z.enum(serviceWorkSites, { message: "Work site is required" }),
+    /** Left out, an asset's warranty suggests it; with no asset, Billable. */
+    coverage: zfd.text(z.enum(serviceCoverages).optional()),
+    billingMethod: z.enum(serviceBillingMethods, {
+      message: "Billing method is required"
+    }),
+    priority: z.enum(serviceJobPriorities, { message: "Priority is required" }),
+    assignee: zfd.text(z.string().optional()),
+    dueDate: optionalDate,
+    /** The editor's TipTap document as JSON (plain text is taken as paragraphs). */
+    problem: zfd.text(z.string().optional())
+  })
+  .refine((job) => !(job.customerAssetId && job.rentalAgreementLineId), {
+    message: "A job is on a sold unit or a rented one, not both",
+    path: ["rentalAgreementLineId"]
+  });
 
 /**
  * The header fields `updateServiceJob` sets one at a time. Not the status,
@@ -231,6 +240,7 @@ export const serviceJobUpdateFields = [
   "customerLocationId",
   "customerContactId",
   "customerAssetId",
+  "rentalAgreementLineId",
   "locationId",
   "workSite",
   "billingMethod",

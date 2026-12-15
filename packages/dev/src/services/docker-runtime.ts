@@ -76,7 +76,7 @@ export function dockerRuntime(
 
 /** The endpoint the docker CLI would use: `DOCKER_HOST`, else the current
  *  context's. Reading it does not need the daemon. */
-async function dockerEndpoint(): Promise<string | null> {
+export async function dockerEndpoint(): Promise<string | null> {
   const r = await execa(
     "docker",
     ["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],

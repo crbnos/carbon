@@ -54,9 +54,9 @@ export const webhookFunction = inngest.createFunction(
     concurrency: {
       limit: 1,
       key: "event.data.data.table + '-' + event.data.data.recordId"
-    }
+    },
+    triggers: { event: "carbon/event-webhook" }
   },
-  { event: "carbon/event-webhook" },
   async ({ event, step, logger, attempt }) => {
     const payload = webhookPayloadSchema.parse(event.data);
     const body = toWebhookBody(

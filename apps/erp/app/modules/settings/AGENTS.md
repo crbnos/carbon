@@ -31,6 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 - Every settings page's save: `saveCompanySettings` (`settings.service.ts`), under one update operation per page (`updatePlanningSettings` (`settings.server.ts`), `updateSalesSettings` (`settings.server.ts`)).
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
+- A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
@@ -47,6 +48,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Owner — the user who owns the company group. Billing and the ownership transfer need the owner, on top of the page permission.
 - Responsible employee — who owns an MRP action. The ladder is item, item group at a location, location, company default.
 - Logo — `company` stores a storage path, not a URL. Readers add the prefix.
+- Sandbox — a company with `company.isSandbox`. Its mail reaches only its employees and `company.sandboxRecipients` (`filterOutbound` in `@carbon/jobs`). Both columns are on `company` because a backup never restores that row.
 - Withheld integration — an internal-only integration a customer cannot install yet.
 - Sales rep field — the one Rillet Field finance chooses for the rep on each invoice item, stored at `companyIntegration.metadata.settings.salesRepField` with the Rillet environment and subsidiary it was chosen on. It is not a dimension slot: `postingSync.dimensionSlots` (`updateDimensionSync`) is never read by the Rillet syncers. Reads: `getRilletSalesRepFieldSettings`; resolution: `@carbon/ee/accounting` `resolveSalesRepField`. Each invoice line's rep is captured when it is billed: `captureSalesOrderSalesPerson` (`shared.service`).
 
@@ -57,6 +59,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Store or log a raw API key.
 - Write an integration or a custom field definition without clearing its cache (`clearCompanyIntegrationCache`, `clearCustomFieldsCache`).
 - Change `company.baseCurrencyCode` outside `updateCompanyWithBaseCurrencyChange`. The database refuses it.
+- Change `company.isSandbox` outside `updateCompanySandbox`. Only Carbon staff may call it, and the `guard_company_sandbox_flag` trigger refuses the API roles.
 - Redirect a flag-, plan- or environment-gated page to its own module root when it is off: `moduleIndexLoader` can send the person back. Use `path.to.authenticatedRoot`.
 
 ## How it connects

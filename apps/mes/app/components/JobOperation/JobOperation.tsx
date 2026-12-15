@@ -7,7 +7,6 @@ import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
-import type { MaintenanceBlock } from "@carbon/lib/production/floor";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -127,9 +126,7 @@ import {
   OperationStatusIcon,
   PrintButton
 } from "#/components";
-import { AbilityWarning } from "#/components/AbilityWarning";
 import { MethodItemTypeIcon } from "#/components/Icons";
-import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
@@ -137,7 +134,6 @@ import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import type { productionEventType } from "#/services/models";
 import type { MethodVersion } from "#/services/operations.service";
 import type {
-  AbilityShortfall,
   BatchMaterialTotal,
   BatchWorkInstructions,
   JobOperationBatch
@@ -166,6 +162,12 @@ import {
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import {
+  autoStartAllowed,
+  type StartGates,
+  startBlocked,
+  type WorkType
+} from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
 import {
   operationUnits,
@@ -187,13 +189,17 @@ import {
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
-import { NeedMaterialModal } from "./components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
 import { ReworkModal } from "./components/ReworkModal";
 import { useScrapParts } from "./components/ScrapPartsModal";
 import { SerialSelectorModal } from "./components/SerialSelectorModal";
+import { StartGateBanners } from "./components/StartGateBanners";
 import {
   DeleteStepRecordModal,
   RecordModal,
@@ -212,9 +218,8 @@ const DOCK_COLLAPSED_KEY = "mes:operation-dock-collapsed";
 const log = getLogger("mes", "job-operation");
 
 type JobOperationProps = {
-  abilityWarning?: AbilityShortfall | null;
-  /** The maintenance block on the work center; Start is disabled while it holds. */
-  maintenanceBlock?: MaintenanceBlock | null;
+  /** What stands between the operator and a timer Start. */
+  gates: StartGates;
   // Present only when the op belongs to an Active/Completing batch; the loader
   // resolves it and swaps in the batch's events. In batch mode the timers and
   // completion act on the whole batch.
@@ -275,8 +280,7 @@ type JobOperationProps = {
  * completion.
  */
 export const JobOperation = ({
-  abilityWarning,
-  maintenanceBlock,
+  gates,
   batch,
   batchMaterialTotals,
   batchWorkInstructions,
@@ -318,7 +322,10 @@ export const JobOperation = ({
   // Start/Stop timer, planned durations, and completion all act on the whole
   // batch rather than this single member.
   const isBatched = !!batch;
-  useAutoStartTimer(originalOperation.id, !isBatched && events.length === 0);
+  useAutoStartTimer(
+    originalOperation.id,
+    !isBatched && events.length === 0 && autoStartAllowed(gates)
+  );
 
   // Serial work names the unit in hand (`useWorkUnit`, shared with the
   // assembly view); a batch parent's lot entity is the default.
@@ -449,6 +456,12 @@ export const JobOperation = ({
   const maintenanceModal = useDisclosure();
   const qualityIssueModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a work instruction's mention asked for; none from the menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const [activeStep, setActiveStep] = useState(
     parentIsSerial ? serialIndex : 0
   );
@@ -774,7 +787,7 @@ export const JobOperation = ({
 
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
-  const abilityBlocked = abilityWarning?.policy === "Block";
+  const abilityBlocked = gates.ability?.policy === "Block";
 
   const askForUnit = () => {
     toast.info(t`Select a unit first`);
@@ -1452,16 +1465,11 @@ export const JobOperation = ({
                 </Card>
               </div>
             )}
-            {abilityWarning && (
-              <div className="px-4 pt-4 lg:px-6">
-                <AbilityWarning warning={abilityWarning} />
-              </div>
-            )}
-            {maintenanceBlock && (
-              <div className="px-4 pt-4 lg:px-6">
-                <MaintenanceBlockWarning block={maintenanceBlock} />
-              </div>
-            )}
+            <StartGateBanners
+              gates={gates}
+              runsMachine={displayOperation.machineDuration > 0}
+              className="px-4 pt-4 lg:px-6"
+            />
             {shownUnitHolds.length > 0 && (
               <div className="px-4 pt-4 lg:px-6">
                 <UnitHoldBanner
@@ -2838,6 +2846,7 @@ export const JobOperation = ({
                   onScrap={(material) =>
                     scrapParts.open(material.id ?? undefined)
                   }
+                  onRequest={requestMaterial}
                   disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
                 />
               </ScrollArea>
@@ -2914,7 +2923,8 @@ export const JobOperation = ({
                       method?.requiresBatchTracking === true)
                   }
                   trackedEntityId={trackedEntityId}
-                  startDisabled={abilityBlocked || !!maintenanceBlock}
+                  startDisabled={startBlocked(gates, eventType as WorkType)}
+                  requirePauseReason={gates.requirePauseReason}
                 />
                 {/* What is running, for assistive tech at every width: the
                     caption below is hidden on tablets and in the collapsed
@@ -3133,7 +3143,7 @@ export const JobOperation = ({
                   </button>
                 </>
               )}
-              {workCenter && !maintenanceBlock ? (
+              {workCenter && !gates.maintenance ? (
                 <button
                   type="button"
                   className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
@@ -3180,7 +3190,7 @@ export const JobOperation = ({
                 className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               >
                 <LuPackageSearch className="size-4 shrink-0 stroke-muted-foreground" />
@@ -3343,6 +3353,7 @@ export const JobOperation = ({
       <NeedMaterialModal
         operationId={operation.id}
         unitId={trackedEntityId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />

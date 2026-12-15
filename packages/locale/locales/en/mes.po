@@ -244,6 +244,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} and {moreParts} more"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} of {denominator}"
 
@@ -277,9 +280,6 @@ msgstr "{station} asked for it. Nothing is delivered, and the request leaves the
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
-
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} timer started"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
@@ -426,8 +426,8 @@ msgstr "Add Spare Part"
 msgid "Add stock to a bin"
 msgstr "Add stock to a bin"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Add the stock you have to a bin, then deliver it from there."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
 
 msgid "Add to bin"
 msgstr "Add to bin"
@@ -493,6 +493,15 @@ msgstr "Allocate units"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "Another change was saved at the same time. Try again."
+
+msgid "another job"
+msgstr "another job"
+
+msgid "another operator"
+msgstr "another operator"
 
 msgid "Any part"
 msgstr "Any part"
@@ -702,6 +711,9 @@ msgstr "Bring only"
 msgid "Build kit"
 msgstr "Build kit"
 
+msgid "Busy"
+msgstr "Busy"
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "But don't worry. You can use the forgot password flow to request a new magic link."
 
@@ -834,8 +846,11 @@ msgstr "Clear station default"
 msgid "Click or drop to replace"
 msgstr "Click or drop to replace"
 
-msgid "Click to issue or scrap"
-msgstr "Click to issue or scrap"
+msgid "Click to issue, scrap or request"
+msgstr "Click to issue, scrap or request"
+
+msgid "Click to request"
+msgstr "Click to request"
 
 msgid "Clock In"
 msgstr "Clock In"
@@ -1054,6 +1069,9 @@ msgstr "Date"
 msgid "Date range"
 msgstr "Date range"
 
+msgid "Dates"
+msgstr "Dates"
+
 msgid "Deadline"
 msgstr "Deadline"
 
@@ -1235,6 +1253,9 @@ msgstr "Each job's output is its own lot — keep each job's parts apart."
 msgid "Earlier photos"
 msgstr "Earlier photos"
 
+msgid "Earlier steps are not finished"
+msgstr "Earlier steps are not finished"
+
 msgid "Edit"
 msgstr "Edit"
 
@@ -1295,6 +1316,9 @@ msgstr "Every job in the batch follows these steps. Record a step for all of the
 
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
+
+msgid "Exit console mode"
+msgstr "Exit console mode"
 
 msgid "Expand characteristics table"
 msgstr "Expand characteristics table"
@@ -1394,6 +1418,9 @@ msgstr "Failed to save result"
 msgid "Failed to save the hours"
 msgstr "Failed to save the hours"
 
+msgid "Failed to send to purchasing"
+msgstr "Failed to send to purchasing"
+
 msgid "Failed to submit the week"
 msgstr "Failed to submit the week"
 
@@ -1455,6 +1482,9 @@ msgstr "Finish kit"
 msgid "Finish setting up your account"
 msgstr "Finish setting up your account"
 
+msgid "Finish these first: {steps}"
+msgstr "Finish these first: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "Finish with material unpicked?"
 
@@ -1482,6 +1512,9 @@ msgstr "Flow chart view"
 
 msgid "Forgot to Clock Out?"
 msgstr "Forgot to Clock Out?"
+
+msgid "Free"
+msgstr "Free"
 
 msgid "Gauge"
 msgstr "Gauge"
@@ -1691,6 +1724,9 @@ msgstr "Issuing. {waiting} more scanned."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "It is still used by a \"{table}\" record; remove that first."
+
+msgid "It is still used by another record; remove that first."
+msgstr "It is still used by another record; remove that first."
 
 msgid "Italic"
 msgstr "Italic"
@@ -1908,8 +1944,17 @@ msgstr "Low · {kitsReady} ready"
 msgid "Machine"
 msgstr "Machine"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "Machine busy with {job}, running from the machine sensor"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "Machine busy with {job}, started by {name}"
+
 msgid "Machine down for maintenance now?"
 msgstr "Machine down for maintenance now?"
+
+msgid "Machine sensor"
+msgstr "Machine sensor"
 
 msgid "Machine, timer running"
 msgstr "Machine, timer running"
@@ -2085,6 +2130,9 @@ msgstr "Next"
 
 msgid "Next step"
 msgstr "Next step"
+
+msgid "Next up"
+msgstr "Next up"
 
 msgid "Next up at your station"
 msgstr "Next up at your station"
@@ -2318,6 +2366,9 @@ msgstr "No stock"
 msgid "No stock at this location"
 msgstr "No stock at this location"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "No time can be logged on it until it's resumed."
+
 msgid "No time entries for this week"
 msgstr "No time entries for this week"
 
@@ -2369,6 +2420,9 @@ msgstr "Normal"
 msgid "Not a material on this job."
 msgstr "Not a material on this job."
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "Not finished: {steps}. You can still start, after you confirm."
+
 msgid "Not in this operation"
 msgstr "Not in this operation"
 
@@ -2380,6 +2434,9 @@ msgstr "Not scheduled"
 
 msgid "Not set"
 msgstr "Not set"
+
+msgid "Not the next job. Start is blocked."
+msgstr "Not the next job. Start is blocked."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Not usable stock. MRP and planning do not count it, and picking does not take from it."
@@ -2582,6 +2639,9 @@ msgstr "Output lot"
 msgid "Overall result"
 msgstr "Overall result"
 
+msgid "Overdue"
+msgstr "Overdue"
+
 msgid "Overdue PMs?"
 msgstr "Overdue PMs?"
 
@@ -2632,10 +2692,6 @@ msgstr "Passkeys are disabled"
 msgid "Pause"
 msgstr "Pause"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Pause {0} timer"
-
 msgid "Pause {workType}"
 msgstr "Pause {workType}"
 
@@ -2644,6 +2700,9 @@ msgstr "Pause {workTypeLabel} timer"
 
 msgid "Pause maintenance"
 msgstr "Pause maintenance"
+
+msgid "Pause reason"
+msgstr "Pause reason"
 
 msgid "Pending"
 msgstr "Pending"
@@ -2851,6 +2910,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "Purchasing"
 
+msgid "Purchasing has been asked for this part."
+msgstr "Purchasing has been asked for this part."
+
 msgid "Quality"
 msgstr "Quality"
 
@@ -3036,6 +3098,9 @@ msgstr "Removed signature"
 msgid "Rename"
 msgstr "Rename"
 
+msgid "Rental"
+msgstr "Rental"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reopen the subassembly and create a replacement unit"
 
@@ -3044,6 +3109,9 @@ msgstr "Repairable"
 
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
+
+msgid "Request"
+msgstr "Request"
 
 msgid "Request cancelled"
 msgstr "Request cancelled"
@@ -3056,6 +3124,9 @@ msgstr "Request dismissed"
 
 msgid "Request material"
 msgstr "Request material"
+
+msgid "Request purchase"
+msgstr "Request purchase"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Require a 6-digit code from an authenticator app when signing in."
@@ -3404,6 +3475,9 @@ msgstr "Send"
 msgid "Send to Carbon"
 msgstr "Send to Carbon"
 
+msgid "Sent to purchasing"
+msgstr "Sent to purchasing"
+
 msgid "Separate lots"
 msgstr "Separate lots"
 
@@ -3605,10 +3679,6 @@ msgstr "Start"
 msgid "Start {0}"
 msgstr "Start {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Start {0} timer"
-
 msgid "Start {workType}"
 msgstr "Start {workType}"
 
@@ -3617,6 +3687,12 @@ msgstr "Start {workTypeLabel} timer"
 
 msgid "Start a correction?"
 msgstr "Start a correction?"
+
+msgid "Start anyway"
+msgstr "Start anyway"
+
+msgid "Start before earlier steps are finished?"
+msgstr "Start before earlier steps are finished?"
 
 msgid "Start clock"
 msgstr "Start clock"
@@ -3820,6 +3896,9 @@ msgstr "The change and its reason are kept in the timesheet's history."
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "The database is not available right now. Try again in a moment."
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "The date is before the entry window. The reason is kept with the entry."
 
@@ -3870,6 +3949,9 @@ msgstr "The lot will be marked Passed and {remaining} remaining unit(s) will be 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 
+msgid "The serial lookup failed. Try again."
+msgstr "The serial lookup failed. Try again."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -3913,6 +3995,9 @@ msgstr "There are serial or batch tracked materials on the bill of material that
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "These items still have material to pick. Finishing now marks the list Partial."
 
+msgid "These steps are not finished yet:"
+msgstr "These steps are not finished yet:"
+
 msgid "This batch has no work instructions."
 msgstr "This batch has no work instructions."
 
@@ -3931,6 +4016,9 @@ msgstr "This inspection plan has no work instructions."
 msgid "This is a pass / fail check. Press P or F."
 msgstr "This is a pass / fail check. Press P or F."
 
+msgid "This isn't the next job"
+msgstr "This isn't the next job"
+
 msgid "This job"
 msgstr "This job"
 
@@ -3945,6 +4033,9 @@ msgstr "This job has no bill rate. Ask the office to set it before the time is b
 
 msgid "This job has no operations"
 msgstr "This job has no operations"
+
+msgid "This job is paused"
+msgstr "This job is paused"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "This label does not belong to a unit in this company"
@@ -4325,6 +4416,9 @@ msgstr "Whole batch"
 msgid "Why"
 msgstr "Why"
 
+msgid "Why are you pausing?"
+msgstr "Why are you pausing?"
+
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "Why isn't this needed? Not needed any more, a duplicate…"
 
@@ -4393,6 +4487,9 @@ msgstr "Your photo"
 
 msgid "Your profile could not be loaded."
 msgstr "Your profile could not be loaded."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Your session has ended. Sign in again."
 
 msgid "Your session was locked after inactivity."
 msgstr "Your session was locked after inactivity."

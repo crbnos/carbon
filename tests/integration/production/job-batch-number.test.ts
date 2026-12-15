@@ -10,8 +10,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -76,7 +76,7 @@ describe("updateJobBatchNumber", () => {
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
     const id = `${f.prefix}-unit-${key}`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({
@@ -114,10 +114,7 @@ describe("updateJobBatchNumber", () => {
       value: "  SN-7 "
     });
 
-    expect(result).toEqual({
-      data: { id: unit, readableId: "SN-7" },
-      error: null
-    });
+    expect(result).toBeOk({ id: unit, readableId: "SN-7" });
     expect(await numberOf(unit)).toBe("SN-7");
   });
 
@@ -142,13 +139,13 @@ describe("updateJobBatchNumber", () => {
       value: "SN-8"
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await numberOf(unit)).toBe("SN-3");
   });
 
   test("refuses a unit of a completed job", async () => {
     const unit = await unitOf(otherJobId, "locked", "SN-4");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ status: "Completed" })
@@ -163,7 +160,7 @@ describe("updateJobBatchNumber", () => {
       value: "SN-9"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await numberOf(unit)).toBe("SN-4");
   });
 });

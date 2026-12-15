@@ -6,20 +6,18 @@ import { randomUUID } from "node:crypto";
 import {
   type Database,
   getCompanyTimeZone,
-  PERIOD_LOCK_KEY
+  getPlanningWeekStartDay,
+  PERIOD_LOCK_KEY,
+  type WeekStartDay
 } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import type { MethodType } from "@carbon/database/mrp-engine";
 import type { WriteGroupPegs } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils/datetime";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
 import { planDemandForecast } from "@carbon/utils/planning-sizing";
-import {
-  type CalendarDate,
-  parseDate,
-  startOfWeek
-} from "@internationalized/date";
+import { type CalendarDate, parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -39,6 +37,7 @@ import { loadPlannedOrderInputs } from "./planned-order-inputs.ts";
 import {
   type PlannedOrderSnapshot,
   PlannedOrdersChangedError,
+  PlanningWeekChangedError,
   readPlannedOrderSnapshot,
   retryOnPlannedOrderChange,
   writePlannedOrderDiff
@@ -144,8 +143,6 @@ export async function runMrp(
   logger.info("run started", { type, companyId, userId });
 
   const today = datetime.today(await getCompanyTimeZone(db, companyId));
-  const ranges = getStartAndEndDates(today, "Week");
-  const periods = await getOrCreateDemandPeriods(db, ranges, "Week");
 
   const locations = await client
     .from("location")
@@ -168,7 +165,6 @@ export async function runMrp(
         companyId,
         userId,
         today,
-        periods,
         locations: locations.data,
         deps,
         attempt
@@ -176,6 +172,7 @@ export async function runMrp(
       if (!written) return { skipped: true };
       const {
         runStartedAt,
+        weekStartDay,
         plannedOrderIdByKey,
         plannedOrderSnapshot,
         commonSurplusDraws,
@@ -210,6 +207,7 @@ export async function runMrp(
           companyId,
           userId,
           runStartedAt,
+          weekStartDay,
           commonSurplusDraws,
           plannedOrders: {
             newSupplyByRow,
@@ -245,10 +243,11 @@ export async function runMrp(
       } catch (err) {
         // Any other error is logged once, by the run's catch below.
         if (err instanceof PlannedOrdersChangedError) {
-          logger.info(
-            "planned orders changed before the worklist write; planning again",
-            { companyId, attempt }
-          );
+          logger.info("planning again: changed before the worklist write", {
+            companyId,
+            attempt,
+            reason: err.message
+          });
         }
         throw err;
       }
@@ -276,18 +275,28 @@ async function loadPlanAndWrite(
     companyId: string;
     userId: string;
     today: CalendarDate;
-    periods: DemandPeriod[];
     locations: Database["public"]["Tables"]["location"]["Row"][];
     deps: MrpDeps | undefined;
     attempt: number;
   }
 ) {
-  const { companyId, userId, today, periods, locations, deps, attempt } = args;
+  const { companyId, userId, today, locations, deps, attempt } = args;
 
   // Before any input is read: the attempt's place in the newest-read-wins
   // order (an attempt that plans again reads again, so it starts again).
   const runStartedAt = await databaseNow(db);
   logger.info("run attempt started", { companyId, attempt, runStartedAt });
+
+  // Read after the start: a planning week start day changed before it is the
+  // one this attempt plans in, and an attempt that started earlier never saves
+  // over this one (`newestRunSaves`). A day changed after this read makes both
+  // writes throw `PlanningWeekChangedError`, and the run plans again.
+  const weekStartDay = await getPlanningWeekStartDay(db, companyId);
+  const periods = await getOrCreateDemandPeriods(
+    db,
+    getStartAndEndDates(today, "Week", weekStartDay),
+    "Week"
+  );
 
   const {
     plannedOrderSnapshot,
@@ -328,6 +337,7 @@ async function loadPlanAndWrite(
         companyId,
         userId,
         runStartedAt,
+        weekStartDay,
         locationIds: locations.map((l) => l.id),
         plan,
         snapshot: plannedOrderSnapshot
@@ -344,6 +354,7 @@ async function loadPlanAndWrite(
 
     return {
       runStartedAt,
+      weekStartDay,
       plannedOrderIdByKey: written.idByKey,
       plannedOrderSnapshot: written.committedSnapshot,
       commonSurplusDraws: plan.commonSurplusDraws,
@@ -361,9 +372,10 @@ async function loadPlanAndWrite(
   } catch (err) {
     // Any other error is logged once, by `runMrp`'s catch.
     if (err instanceof PlannedOrdersChangedError) {
-      logger.info("planned orders changed during the run; planning again", {
+      logger.info("planning again: changed during the run", {
         companyId,
-        attempt
+        attempt,
+        reason: err.message
       });
     }
     throw err;
@@ -793,6 +805,8 @@ async function writeMrpPlan(
     companyId: string;
     userId: string;
     runStartedAt: string;
+    /** The planning week start day the plan's weeks start on. */
+    weekStartDay: WeekStartDay;
     locationIds: string[];
     plan: PlanCompanyOutputs;
     snapshot: PlannedOrderSnapshot;
@@ -849,11 +863,20 @@ async function writeMrpPlan(
     updatedAt: datetime.timestamp(),
     snapshot: args.snapshot
   });
-  await trx
+  // The update locks the settings row, as a change of the planning week start
+  // does first (`setPlanningWeekStartDay`). A change that committed since the
+  // run read the day deleted the old weeks' actuals: this plan would write
+  // them back, where no later run zeroes them. So the run plans again. A
+  // change that comes after waits for this save, then moves what it wrote.
+  const settings = await trx
     .updateTable("companySettings")
     .set({ lastMrpRunStartedAt: runStartedAt })
     .where("id", "=", companyId)
-    .execute();
+    .returning("planningWeekStartDay")
+    .executeTakeFirst();
+  if (settings && settings.planningWeekStartDay !== args.weekStartDay) {
+    throw new PlanningWeekChangedError();
+  }
 
   // Delete existing MRP forecasts
   await trx
@@ -1017,10 +1040,11 @@ async function companyHasPlanningGroups(
 
 function getStartAndEndDates(
   today: CalendarDate,
-  groupBy: "Week" | "Day" | "Month"
+  groupBy: "Week" | "Day" | "Month",
+  weekStartDay: WeekStartDay
 ): { startDate: string; endDate: string }[] {
   const periods: { startDate: string; endDate: string }[] = [];
-  const start = startOfWeek(today, "en-US");
+  const start = startOfPlanningWeek(today, weekStartDay);
   const end = start.add({ weeks: WEEKS_TO_FORECAST });
 
   switch (groupBy) {
