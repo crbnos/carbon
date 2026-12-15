@@ -8,7 +8,7 @@ import {
   type RampClient
 } from "@carbon/ee/ramp.server";
 import {
-  clearUnreportedRampPushOperations,
+  clearUnreportedPaymentRequestOperations,
   type RampSyncContext,
   recordRampSyncFailures,
   resolveRampSyncOperations
@@ -54,12 +54,9 @@ export async function pushRampPaymentRequests(
   });
   // A row someone retried, or one whose request is now Sent, Paid or
   // Cancelled: this run did not report it, so nothing is left to show.
-  await clearUnreportedRampPushOperations(ctx, {
-    entityType: scope.entityType,
-    reportedIds: [...pushed.failed, ...pushed.overBalance].map(
-      (item) => item.id
-    ),
-    staleWarningCode: RAMP_PAYMENT_REQUEST_OVER_BALANCE
-  });
+  await clearUnreportedPaymentRequestOperations(
+    ctx,
+    [...pushed.failed, ...pushed.overBalance].map((item) => item.id)
+  );
   return { sent: pushed.sent.length, failed: pushed.failed.length };
 }

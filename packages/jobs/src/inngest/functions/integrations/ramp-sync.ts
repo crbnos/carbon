@@ -22,9 +22,7 @@ import {
   pushCostCenters,
   pushProjects
 } from "@carbon/ee/ramp.server";
-import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
-import { NotificationEvent } from "@carbon/notifications";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 import { drainSyncOperations } from "./accounting-sync-operations";
@@ -42,7 +40,7 @@ import {
 import { pushRampPaymentRequests } from "./ramp-sync-payment-request";
 import { syncRampReimbursements } from "./ramp-sync-reimbursement-family";
 import { syncRampRepayments } from "./ramp-sync-repayment";
-import type { RampSyncContext } from "./ramp-sync-shared";
+import { notifyRampAttention, type RampSyncContext } from "./ramp-sync-shared";
 import { reconcileEntities } from "./reconcile-executor";
 import { resolveSyncProvider } from "./sync-provider";
 import { loadIntegrationTopology } from "./topology";
@@ -364,29 +362,13 @@ export const rampSyncFunction = inngest.createFunction(
     ]);
 
     if (totalFailed > 0) {
-      await step.run("ramp-notify-failures", async () => {
-        const recipientId = integrationRow.data?.updatedBy;
-        if (!recipientId || recipientId === "system") {
-          return { notified: false };
-        }
-        try {
-          await trigger("notify", {
-            event: NotificationEvent.IntegrationSync,
-            companyId,
-            documentId: "ramp",
-            title: "Ramp sync needs attention",
-            body: `${totalFailed} issue(s) need attention — review the Accounting tab in Ramp`,
-            recipient: { type: "user", userId: recipientId }
-          });
-        } catch (notifyError) {
-          logger.error("Failed to send the Ramp sync-failure notification", {
-            companyId,
-            error: notifyError
-          });
-          return { notified: false };
-        }
-        return { notified: true };
-      });
+      await step.run("ramp-notify-failures", () =>
+        notifyRampAttention({
+          companyId,
+          userId: integrationRow.data?.updatedBy,
+          body: `${totalFailed} issue(s) need attention — review the Accounting tab in Ramp`
+        })
+      );
     }
 
     return {

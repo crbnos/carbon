@@ -8,6 +8,7 @@ import { RampProvider } from "@carbon/ee/ramp.server";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 import { sendRampAttachments } from "./ramp-sync-attachment";
+import { notifyRampAttention } from "./ramp-sync-shared";
 import { resolveSyncProvider } from "./sync-provider";
 
 /**
@@ -24,7 +25,7 @@ export const rampAttachmentsFunction = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { companyId } = event.data;
-    return step.run("send-attachments", async () => {
+    const result = await step.run("send-attachments", async () => {
       const client = getCarbonServiceRole();
       const resolved = await resolveSyncProvider(
         client,
@@ -32,12 +33,12 @@ export const rampAttachmentsFunction = inngest.createFunction(
         SpendProviderID.RAMP
       );
       if (!(resolved?.provider instanceof RampProvider)) {
-        return { sent: 0, failed: 0, skipped: "ramp not installed/active" };
+        return { skipped: "ramp not installed/active" };
       }
       if (!resolved.provider.getSyncConfig("bill")?.enabled) {
-        return { sent: 0, failed: 0, skipped: "invoice push disabled" };
+        return { skipped: "invoice push disabled" };
       }
-      return sendRampAttachments(
+      const pushed = await sendRampAttachments(
         {
           client,
           companyId,
@@ -46,6 +47,27 @@ export const rampAttachmentsFunction = inngest.createFunction(
         },
         { db: getJobDatabaseClient(), ramp: resolved.provider.client }
       );
+      return { ...pushed, updatedBy: resolved.updatedBy };
     });
+    if ("skipped" in result) return result;
+
+    // Only a refusal needs a person: a later run repeats the other failures.
+    if (result.refused > 0) {
+      await step.run("notify-refused", () =>
+        notifyRampAttention({
+          companyId,
+          userId: result.updatedBy,
+          body: `Ramp refused ${result.refused} invoice file(s). Review Sync Activity in the Ramp integration`
+        })
+      );
+    }
+    // With nothing sent, Ramp is likely down: the hourly sync tries again.
+    if (result.more && result.sent > 0) {
+      await step.sendEvent("send-the-rest", {
+        name: "carbon/ramp-attachments",
+        data: { companyId }
+      });
+    }
+    return result;
   }
 );

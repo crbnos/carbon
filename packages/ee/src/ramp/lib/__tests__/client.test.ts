@@ -119,11 +119,8 @@ describe("RampClient bill attachments", () => {
       [{ id: "draft-1" }]
     );
     expect(
-      await new RampClient(credentials).findBillForAttachment("preq_1", {
-        hasInvoice: false,
-        files: 0
-      })
-    ).toEqual({ id: "bill-1", isDraft: false, hasInvoice: true });
+      await new RampClient(credentials).findBillForAttachment("preq_1")
+    ).toEqual({ id: "bill-1", isDraft: false, files: 1, hasInvoice: true });
   });
 
   it("does not count a supporting file as the bill's invoice", async () => {
@@ -132,35 +129,21 @@ describe("RampClient bill attachments", () => {
       []
     );
     expect(
-      await new RampClient(credentials).findBillForAttachment("preq_1", {
-        hasInvoice: false,
-        files: 0
-      })
-    ).toEqual({ id: "bill-1", isDraft: false, hasInvoice: false });
+      await new RampClient(credentials).findBillForAttachment("preq_1")
+    ).toEqual({ id: "bill-1", isDraft: false, files: 1, hasInvoice: false });
   });
 
-  it.each([
-    { urls: 1, sent: { hasInvoice: false, files: 1 }, hasInvoice: false },
-    // Someone attached the invoice in Ramp.
-    { urls: 2, sent: { hasInvoice: false, files: 1 }, hasInvoice: true },
-    { urls: 1, sent: { hasInvoice: true, files: 1 }, hasInvoice: true }
-  ])(
-    "reads a draft with $urls files, $sent.files of them Carbon's supporting ones",
-    async ({ urls, sent, hasInvoice }) => {
-      stubRamp([], [{ id: "draft-1", invoice_urls: Array(urls).fill("url") }]);
-      expect(
-        await new RampClient(credentials).findBillForAttachment("preq_1", sent)
-      ).toEqual({ id: "draft-1", isDraft: true, hasInvoice });
-    }
-  );
+  it("counts a draft's files, whose types Ramp does not say", async () => {
+    stubRamp([], [{ id: "draft-1", invoice_urls: ["url", "url"] }]);
+    expect(
+      await new RampClient(credentials).findBillForAttachment("preq_1")
+    ).toEqual({ id: "draft-1", isDraft: true, files: 2 });
+  });
 
   it("finds no bill when Ramp holds neither", async () => {
     stubRamp([], []);
     expect(
-      await new RampClient(credentials).findBillForAttachment("preq_1", {
-        hasInvoice: false,
-        files: 0
-      })
+      await new RampClient(credentials).findBillForAttachment("preq_1")
     ).toBeNull();
   });
 
@@ -179,8 +162,7 @@ describe("RampClient bill attachments", () => {
         {
           file: new Blob(["%PDF"]),
           name: "invoice.pdf",
-          type: "FILE",
-          idempotencyKey: "key-1"
+          type: "FILE"
         }
       );
     };
@@ -198,8 +180,7 @@ describe("RampClient bill attachments", () => {
       {
         file: new Blob(["%PDF"], { type: "application/pdf" }),
         name: "invoice.pdf",
-        type: "INVOICE",
-        idempotencyKey: "key-1"
+        type: "INVOICE"
       }
     );
     const { url, init } = requests[0]!;

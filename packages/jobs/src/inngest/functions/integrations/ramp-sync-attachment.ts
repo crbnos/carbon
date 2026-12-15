@@ -13,7 +13,6 @@ import { today } from "@internationalized/date";
 import type { getJobDatabaseClient } from "../../../db";
 import { getSweepFloorDate } from "./accounting-sync-operations";
 import {
-  clearUnreportedRampPushOperations,
   type RampSyncLedgerContext,
   recordRampSyncFailures,
   resolveRampSyncOperations
@@ -27,16 +26,18 @@ export async function sendRampAttachments(
     ramp: RampClient;
     /** Reads a stored file; the company's bucket unless a test replaces it. */
     readFile?: (path: string) => Promise<Blob | null>;
+    /** How long the run starts new uploads. */
+    budgetMs?: number;
   }
 ) {
-  const before = new Date().toISOString();
   const pushed = await pushRampAttachments({
     db: args.db,
     ramp: args.ramp,
     companyId: ctx.companyId,
     userId: ctx.createdBy,
     floor: getSweepFloorDate({ todayIso: today("UTC").toString() }),
-    readFile: args.readFile ?? ((path) => readCompanyFile(ctx, path))
+    readFile: args.readFile ?? ((path) => readCompanyFile(ctx, path)),
+    budgetMs: args.budgetMs
   });
   const scope = {
     entityType: RAMP_ATTACHMENT_ENTITY,
@@ -48,21 +49,16 @@ export async function sendRampAttachments(
     failures: pushed.refused,
     errorCode: RAMP_ATTACHMENT_REFUSED
   });
-  await resolveRampSyncOperations(ctx, { ...scope, entityIds: pushed.sent });
-  const reported = [...pushed.failed, ...pushed.refused];
-  // A retried file whose bill was discarded or whose bytes are gone. After a
-  // rate limit it may only be untried, so its row waits for the next run.
-  if (!pushed.stopped) {
-    await clearUnreportedRampPushOperations(
-      { db: args.db, companyId: ctx.companyId },
-      {
-        entityType: scope.entityType,
-        reportedIds: reported.map((item) => item.id),
-        before
-      }
-    );
-  }
-  return { sent: pushed.sent.length, failed: reported.length };
+  await resolveRampSyncOperations(ctx, {
+    ...scope,
+    entityIds: [...pushed.sent, ...pushed.settled]
+  });
+  return {
+    sent: pushed.sent.length,
+    failed: pushed.failed.length + pushed.refused.length,
+    refused: pushed.refused.length,
+    more: pushed.more
+  };
 }
 
 async function readCompanyFile(

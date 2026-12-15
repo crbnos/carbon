@@ -15,6 +15,7 @@ import {
   buildRampIdempotencyKey,
   confirmSyncs,
   parseVerifiedRampMinorAmount,
+  RAMP_PAYMENT_REQUEST_OVER_BALANCE,
   type RampInboundFamily,
   type RampIntegrationMetadata,
   rampMinorAmountToMajor,
@@ -22,7 +23,9 @@ import {
   validateRampExchangeRate
 } from "@carbon/ee/ramp.server";
 import { getAppUrl } from "@carbon/env";
+import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
+import { NotificationEvent } from "@carbon/notifications";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { getJobDatabaseClient } from "../../../db";
 import {
@@ -147,6 +150,33 @@ export async function recordRampSyncFailures(
   }
 }
 
+/** Tells whoever last saved the Ramp settings. Never throws. */
+export async function notifyRampAttention(args: {
+  companyId: string;
+  /** `companyIntegration.updatedBy`. */
+  userId: string | null | undefined;
+  body: string;
+}): Promise<{ notified: boolean }> {
+  if (!args.userId || args.userId === "system") return { notified: false };
+  try {
+    await trigger("notify", {
+      event: NotificationEvent.IntegrationSync,
+      companyId: args.companyId,
+      documentId: "ramp",
+      title: "Ramp sync needs attention",
+      body: args.body,
+      recipient: { type: "user", userId: args.userId }
+    });
+  } catch (error) {
+    logger.error("Failed to send the Ramp sync-failure notification", {
+      companyId: args.companyId,
+      error
+    });
+    return { notified: false };
+  }
+  return { notified: true };
+}
+
 /**
  * Clear any prior failed operation for records that synced successfully this
  * run — a Ramp charge recoded and posted after an earlier failure must drop out
@@ -215,59 +245,40 @@ async function clearRampSyncOperations(
 }
 
 /**
- * Clear the push rows of a family that this run has nothing to say about: a
- * row someone retried (Pending, or Failed by an older drain), and a Warning
- * with `staleWarningCode`. Any other Warning stays until its record is sent or
- * a person skips it: it may name a draft to discard in Ramp.
- * `reportedIds` are the records this run recorded a row for. `before` is when
- * the run chose its records: a row retried after that waits for the next run.
- * Never throws.
+ * Clear the payment request push rows this run has nothing to say about: a
+ * row someone retried (Pending, or Failed by an older drain), and an
+ * over-balance warning whose request is no longer over its invoice's balance,
+ * Paid or Cancelled. Any other Warning stays until its request is sent or a
+ * person skips it: it may name a draft to discard in Ramp.
+ * `reportedIds` are the requests this run recorded a row for. Never throws.
  */
-export async function clearUnreportedRampPushOperations(
-  ctx: Pick<RampSyncContext, "db" | "companyId">,
-  args: {
-    entityType: string;
-    reportedIds: string[];
-    staleWarningCode?: string;
-    before?: string;
-  }
+export async function clearUnreportedPaymentRequestOperations(
+  ctx: RampSyncContext,
+  reportedIds: string[]
 ): Promise<void> {
-  const { entityType, reportedIds, staleWarningCode, before } = args;
   try {
     await ctx.db
       .deleteFrom("accountingSyncOperation")
       .where("companyId", "=", ctx.companyId)
       .where("integration", "=", RAMP_INTEGRATION_ID)
-      .where("entityType", "=", entityType)
+      .where("entityType", "=", "paymentRequest")
       .where("direction", "=", "push-to-accounting")
       .where((eb) =>
         eb.or([
           eb("status", "in", ["Pending", "Failed"]),
-          ...(staleWarningCode
-            ? [
-                eb.and([
-                  eb("status", "=", "Warning"),
-                  eb("errorCode", "=", staleWarningCode)
-                ])
-              ]
-            : [])
+          eb.and([
+            eb("status", "=", "Warning"),
+            eb("errorCode", "=", RAMP_PAYMENT_REQUEST_OVER_BALANCE)
+          ])
         ])
-      )
-      .$if(before !== undefined, (query) =>
-        query.where(
-          (eb) => eb.fn.coalesce("updatedAt", "createdAt"),
-          "<",
-          before!
-        )
       )
       .$if(reportedIds.length > 0, (query) =>
         query.where("entityId", "not in", reportedIds)
       )
       .execute();
   } catch (error) {
-    logger.error("Clearing unreported Ramp push operations threw", {
+    logger.error("Clearing resolved Ramp payment request operations threw", {
       companyId: ctx.companyId,
-      entityType,
       error
     });
   }

@@ -124,6 +124,16 @@ export function rampApi() {
             `https://ramp.test/${billId}/${api.attachments.length}`
           ];
         }
+        // A submitted bill says each file's type.
+        const bill = api.bills.find((row) => row.id === billId);
+        if (bill) {
+          Object.assign(bill, {
+            attachments: [
+              ...((bill as { attachments?: object[] }).attachments ?? []),
+              { attachment_type: type }
+            ]
+          });
+        }
         api.attachments.push({
           billId,
           type,

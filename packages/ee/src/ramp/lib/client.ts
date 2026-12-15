@@ -89,7 +89,10 @@ export type RampAttachmentType = "INVOICE" | "FILE";
 export type RampAttachmentBill = {
   id: string;
   isDraft: boolean;
-  hasInvoice: boolean;
+  /** How many files the bill has, of any type. */
+  files: number;
+  /** Unknown for a draft: Ramp lists its files without their types. */
+  hasInvoice?: boolean;
 };
 
 function toSearchParams(init?: SearchParamsInit): URLSearchParams {
@@ -737,24 +740,21 @@ export class RampClient {
    * The bill a file for `remoteId` goes on: the submitted bill, else its
    * draft; null when Ramp holds neither. The submitted bill is read first
    * because Ramp does not say whether a draft still takes files after submit.
-   * `hasInvoice`: the bill's one INVOICE attachment is taken.
-   *
-   * @param sent - What Carbon already put on the bill. A draft lists every file
-   * in `invoice_urls`, without types (verified live), so a file beyond Carbon's
-   * own supporting ones is taken for the invoice.
+   * Ramp reads both from a replica, so a file it just took may be missing.
    */
   async findBillForAttachment(
-    remoteId: string,
-    sent: { hasInvoice: boolean; files: number }
+    remoteId: string
   ): Promise<RampAttachmentBill | null> {
     const bill = await this.firstByRemoteId<{
       attachments?: Array<{ attachment_type?: string }> | null;
     }>("bills", remoteId);
     if (bill) {
+      const attachments = bill.attachments ?? [];
       return {
         id: bill.id,
         isDraft: false,
-        hasInvoice: (bill.attachments ?? []).some(
+        files: attachments.length,
+        hasInvoice: attachments.some(
           (attachment) => attachment.attachment_type === "INVOICE"
         )
       };
@@ -762,30 +762,27 @@ export class RampClient {
     const draft = await this.firstByRemoteId<{
       invoice_urls?: string[] | null;
     }>("drafts", remoteId);
+    // `invoice_urls` lists a draft's supporting files too (verified live).
     return draft
       ? {
           id: draft.id,
           isDraft: true,
-          hasInvoice:
-            sent.hasInvoice || (draft.invoice_urls ?? []).length > sent.files
+          files: (draft.invoice_urls ?? []).length
         }
       : null;
   }
 
   /**
    * Attach a file to a bill. Ramp takes one INVOICE per bill and any number of
-   * FILEs, and has no endpoint to remove either.
+   * FILEs, and has no endpoint to remove either. It documents no idempotency
+   * key for this call, so a repeat is a second copy: after a lost answer, look
+   * at the bill's files before you call again.
    *
    * @throws {RampAttachmentRefusedError} When Ramp refuses the file itself.
    */
   async uploadBillAttachment(
     bill: Pick<RampAttachmentBill, "id" | "isDraft">,
-    args: {
-      file: Blob;
-      name: string;
-      type: RampAttachmentType;
-      idempotencyKey: string;
-    }
+    args: { file: Blob; name: string; type: RampAttachmentType }
   ): Promise<{ id?: string }> {
     const body = new FormData();
     body.append("attachment_type", args.type);
@@ -797,7 +794,7 @@ export class RampClient {
       return await this.request<{ id?: string }>(
         "POST",
         `/developer/v1/bills/${bill.isDraft ? "drafts/" : ""}${bill.id}/attachments`,
-        { body, idempotencyKey: args.idempotencyKey }
+        { body }
       );
     } catch (err) {
       if (
