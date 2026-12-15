@@ -123,20 +123,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
     // reason it failed, or nothing. `body` holds the refusal's own fields
     // (`overIssue`), which MES puts back on the refusal it rebuilds.
     const { status, category, reason, _tag: code } = result.error;
-    const {
-      _tag,
-      message: _message,
-      category: _category,
-      reason: _reason,
-      title: _title,
-      ...body
-    } = (result.error as { toJSON(): Record<string, unknown> }).toJSON();
     const message =
       category === "internal"
         ? reason
           ? reasonText(reason)
           : ""
         : result.error.message;
+    const body = result.error.fields();
     return Response.json(
       { data: null, error: { status, message, code, category, body } },
       { status }

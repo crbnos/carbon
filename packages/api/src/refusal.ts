@@ -10,7 +10,11 @@ import {
 } from "@carbon/database/postgrest";
 import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
 import { databaseRefusal } from "./database-refusal";
-import { ERROR_STATUS, type ErrorCategory } from "./error-status";
+import {
+  ERROR_STATUS,
+  type ErrorCategory,
+  isErrorCategory
+} from "./error-status";
 import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 /** The message of a failure the caller cannot fix: its cause is logged, never sent. */
@@ -35,7 +39,21 @@ export type RefusalInstance<
   Props = {}
 > = TaggedErrorInstance<Tag, Props & RefusalProps & { category: C }> & {
   readonly status: (typeof ERROR_STATUS)[C];
+  /** The fields its class declares (`overIssue`), none every refusal has. */
+  fields(): Props;
 };
+
+/** What every refusal has; anything else on one is a field of its class. */
+const COMMON_FIELDS = new Set([
+  "_tag",
+  "name",
+  "message",
+  "cause",
+  "stack",
+  "title",
+  "reason",
+  "category"
+]);
 
 /** The class `Refusal(tag, category)` gives, like `TaggedError(tag)`: its own fields as type arguments. */
 export type RefusalClass<Tag extends string, C extends ErrorCategory> = new <
@@ -84,15 +102,16 @@ export function Refusal<
       return ERROR_STATUS[category];
     }
 
+    fields() {
+      return Object.fromEntries(
+        Object.entries(this).filter(([key]) => !COMMON_FIELDS.has(key))
+      );
+    }
+
     /** Its fields as data: never the cause or the stack, which quote the server. */
     override toJSON() {
-      const {
-        cause: _cause,
-        stack: _stack,
-        name: _name,
-        ...fields
-      } = this as unknown as Record<string, unknown>;
-      return { ...fields, _tag: this._tag, message: this.message };
+      const { _tag, message, category, reason, title } = this;
+      return { ...this.fields(), _tag, message, category, reason, title };
     }
   }
   return Base as unknown as RefusalClass<Tag, C>;
@@ -137,9 +156,11 @@ export type ServiceError = RefusalInstance<string, ErrorCategory>;
 
 /** Whether `value` is an error a service function returns. */
 export function isServiceError(value: unknown): value is ServiceError {
-  if (!isTaggedError(value)) return false;
-  const { category } = value as unknown as { category?: unknown };
-  return typeof category === "string" && category in ERROR_STATUS;
+  return (
+    isTaggedError(value) &&
+    "category" in value &&
+    isErrorCategory(value.category)
+  );
 }
 
 /** The refusal of a category known only at run time: a status, a table. */
@@ -163,10 +184,11 @@ export function refusal(
   if (
     typeof error === "object" &&
     error !== null &&
-    (error as { code?: unknown }).code === SERVICE_RULE_ERROR_CODE
+    "code" in error &&
+    error.code === SERVICE_RULE_ERROR_CODE
   ) {
     return new RuleRefusal({
-      message: String((error as { message?: unknown }).message)
+      message: "message" in error ? String(error.message) : ""
     });
   }
   const cause = rawDatabaseError(error);
