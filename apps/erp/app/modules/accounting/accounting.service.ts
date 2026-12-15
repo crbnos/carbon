@@ -26709,7 +26709,6 @@ async function readSalesDetailRows(
   );
 }
 
-/** The most documents a tie-out names. */
 const TIE_OUT_DOCUMENT_LIMIT = 100;
 
 /**
@@ -27885,7 +27884,6 @@ const PRODUCTION_ITEM_COLUMNS = [
   "costProduced"
 ];
 
-/** The By Item rows, by item number. */
 export async function loadProductionReportItems(
   db: Kysely<KyselyDatabase>,
   args: ReportPeriodArgs,

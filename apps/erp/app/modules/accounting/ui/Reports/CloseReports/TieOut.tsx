@@ -32,7 +32,6 @@ const isLedgerSource = (sourceType: string) =>
 
 type Period = { startDate: string; endDate: string };
 
-/** The column of cards a tie-out is laid out in. */
 export const TieOutPanel = ({ children }: { children: ReactNode }) => (
   <div className="h-full w-full overflow-y-auto">
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4">

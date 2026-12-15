@@ -36,7 +36,6 @@ type ReportViewMenuProps = {
   onSelect: (view: ReportView) => void;
 };
 
-/** Opens, saves and deletes a report's private and company views. */
 const ReportViewMenu = ({
   reportKey,
   state,

@@ -11,7 +11,6 @@ type ReportNoticeProps = {
   children: ReactNode;
 };
 
-/** What the reader has to know before reading the figures below it. */
 const ReportNotice = ({ variant, children }: ReportNoticeProps) => (
   <Alert variant={variant}>
     {variant === "info" ? <LuInfo /> : <LuTriangleAlert />}
