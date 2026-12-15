@@ -132,34 +132,7 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
         header: t`Asset`,
         enableSorting: false,
         accessorFn: (row) => row.trackedEntity?.readableId ?? "",
-        cell: ({ row }) => {
-          const { customerAsset, rentalAgreementLine } = row.original;
-          const serial = (
-            <span className="whitespace-nowrap">
-              {row.original.trackedEntity?.readableId}
-            </span>
-          );
-          if (customerAsset) {
-            return (
-              <Hyperlink to={path.to.customerAsset(customerAsset.id)}>
-                {serial}
-              </Hyperlink>
-            );
-          }
-          // Empty without rental agreement access: the serial shows unlinked.
-          if (rentalAgreementLine) {
-            return (
-              <Hyperlink
-                to={path.to.rentalAgreement(
-                  rentalAgreementLine.rentalAgreementId
-                )}
-              >
-                {serial}
-              </Hyperlink>
-            );
-          }
-          return serial;
-        },
+        cell: ({ row }) => <ServiceJobSerial job={row.original} />,
         meta: {
           icon: <LuServer />
         }
@@ -285,3 +258,27 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
 
 ServiceJobsTable.displayName = "ServiceJobsTable";
 export default ServiceJobsTable;
+
+/**
+ * A job's serial, linked to the unit it is on: the customer asset, else the
+ * rental agreement. The rental line embed is empty without rental agreement
+ * access, so the serial then shows unlinked.
+ */
+function ServiceJobSerial({
+  job
+}: {
+  job: Pick<
+    ServiceJob,
+    "trackedEntity" | "customerAsset" | "rentalAgreementLine"
+  >;
+}) {
+  const serial = (
+    <span className="whitespace-nowrap">{job.trackedEntity?.readableId}</span>
+  );
+  const to = job.customerAsset
+    ? path.to.customerAsset(job.customerAsset.id)
+    : job.rentalAgreementLine
+      ? path.to.rentalAgreement(job.rentalAgreementLine.rentalAgreementId)
+      : null;
+  return to ? <Hyperlink to={to}>{serial}</Hyperlink> : serial;
+}

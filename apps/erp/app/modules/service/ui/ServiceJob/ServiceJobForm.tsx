@@ -18,7 +18,7 @@ import { Editor } from "@carbon/react/Editor";
 import { getTestId } from "@carbon/testing";
 import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { z } from "zod";
 import {
   Combobox,
@@ -84,7 +84,25 @@ const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
     unit ? suggestCoverage(unit, today) : "Billable"
   );
 
-  const customerUnits = units.filter((u) => u.customerId === customerId);
+  const unitOptions = useMemo(
+    () =>
+      units.flatMap((u) => {
+        if (u.customerId !== customerId) return [];
+        const agreement = u.rentalAgreementReadableId ?? "";
+        return {
+          value: u.id,
+          label: u.serialNumber ?? u.id,
+          helper: [
+            u.itemReadableIdWithRevision,
+            u.itemName,
+            u.assetType === "Rental" ? t`Rental ${agreement}` : null
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        };
+      }),
+    [units, customerId, t]
+  );
 
   const [problem, setProblem] = useState<JSONContent>(
     initialValues.problem
@@ -133,20 +151,7 @@ const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
                   placeholder={
                     customerId ? t`Search by serial` : t`Choose a customer`
                   }
-                  options={customerUnits.map((u) => {
-                    const agreement = u.rentalAgreementReadableId ?? "";
-                    return {
-                      value: u.id,
-                      label: u.serialNumber ?? u.id,
-                      helper: [
-                        u.itemReadableIdWithRevision,
-                        u.itemName,
-                        u.assetType === "Rental" ? t`Rental ${agreement}` : null
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    };
-                  })}
+                  options={unitOptions}
                   onChange={(value) => {
                     const next = units.find((u) => u.id === value?.value);
                     setUnitId(next?.id ?? "");
