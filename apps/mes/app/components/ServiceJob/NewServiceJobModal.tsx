@@ -162,8 +162,10 @@ function NewServiceJobBody({
     setLookup({ state: "loading" });
     let found: ScannedUnit[];
     try {
+      // Fresh each scan: the office may register or deliver the unit meanwhile.
       found = await cachedApiQuery<ScannedUnit[]>(
-        path.to.serviceUnits(scanned)
+        path.to.serviceUnits(scanned),
+        { staleTime: 0 }
       );
     } catch {
       // Let the next Enter or blur look the same serial up again.
