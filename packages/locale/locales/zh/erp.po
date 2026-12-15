@@ -880,8 +880,14 @@ msgstr "已接受 {lotSize} 中的 {acceptedQuantity}。其余部分保持冻结
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} 有已过账的历史记录，因此无法删除。"
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {已向草稿添加 # 个序列号。} other {已向草稿添加 # 个序列号。}}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} 已录入 + {added} 新增 = {toReceive} 待收货"
+
+msgid "{already} previously entered · {added} new"
+msgstr "先前已录入 {already} 个 · 新增 {added} 个"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}个零件已跳过——它们已有未结的工单"
@@ -1186,8 +1192,8 @@ msgstr "{inserted, plural, one {已创建 # 个零件} other {已创建 # 个零
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "已插入{inserted}条，已更新{updated}条，需修复{0}条，已跳过{1}条。"
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {文件中有 # 个问题。请修正文件后重新替换：所有行通过校验后才会应用。} other {文件中有 # 个问题。请修正文件后重新替换：所有行通过校验后才会应用。}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {请修正以下问题，然后重新上传完整文件。} other {请修正以下 # 个问题，然后重新上传完整文件。}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 更改} other {# 更改}}"
@@ -1519,6 +1525,9 @@ msgstr "{termMonths, plural, one {# 个月} other {# 个月}}"
 msgid "{toReceive} to receive"
 msgstr "{toReceive} 待收货"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {已录入 # 个序列号} other {已录入 # 个序列号}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, other {已合并 # 个值。}}"
 
@@ -1653,9 +1662,6 @@ msgstr "≥ 至少"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 提醒：您的账户将于 {0} 迁移至 erp.try.carbon.ms"
-
-msgid "0 applied"
-msgstr "已应用 0 项"
 
 msgid "0 operations"
 msgstr "0个工序"
@@ -3390,6 +3396,9 @@ msgstr "请至少添加一项资产。"
 msgid "Add at least one line."
 msgstr "添加至少一行。"
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "请在列标题下方至少添加一行数据，然后重试。"
+
 msgid "Add at least one service."
 msgstr "至少添加一项服务。"
 
@@ -4156,9 +4165,6 @@ msgstr "也在 {otherStationNames}"
 msgid "Also notify"
 msgstr "同时通知"
 
-msgid "Also on this receipt, posting with it"
-msgstr "本收货单上的其他行将与其一并过账"
-
 msgid "Always"
 msgstr "始终"
 
@@ -4740,6 +4746,9 @@ msgstr "正在应用"
 
 msgid "Applying demo data"
 msgstr "正在应用演示数据"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "应用后，这些序列号和收货数量将保存到草稿。收货单过账时才会更新库存。"
 
 msgid "Apportioned"
 msgstr "分摊的"
@@ -5698,6 +5707,9 @@ msgstr "关联工单"
 
 msgid "Attach Part Files Automatically"
 msgstr "自动附加零件文件"
+
+msgid "Attach supporting documents"
+msgstr "附加相关文档"
 
 msgid "Attach to line"
 msgstr "附加到行"
@@ -7082,6 +7094,9 @@ msgstr "Carbon 列"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon 无法读取其保存的客户端密钥。请重新连接 Ramp。"
 
+msgid "Carbon field"
+msgstr "Carbon 字段"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon已按照您的公司运营方式进行配置，您的数据已加载，您的团队对其使用有信心。当这一切都实现时，您就可以准备上线了。"
 
@@ -7599,6 +7614,9 @@ msgstr "选择一列"
 msgid "Choose a CSV file"
 msgstr "选择 CSV 文件"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "请选择不超过 5 MB 的 CSV 文件。"
+
 msgid "Choose a customer"
 msgstr "选择客户"
 
@@ -7660,6 +7678,9 @@ msgstr "选择如何向此退货添加行。"
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "如需将库存发往其他位置，请对该库存选择“移动”；如存储单元需要补货，请选择“填充”。"
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "请选择一个 CSV 文件。上传前，请将电子表格保存为 .csv 格式。"
+
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "选择生产或沙盒环境，然后重新连接。"
 
@@ -7716,6 +7737,9 @@ msgstr "选择去向位置"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "选择物料清单浏览器是否在物料、报价单和工单上用描述或物料 ID 标记每行。"
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "为每个字段选择 Carbon 应读取的列。"
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "选择新建采购订单行打印哪些零件号。供应商可以覆盖此选择，每一行也可以更改此选择。"
@@ -8015,6 +8039,9 @@ msgstr "列维度"
 
 msgid "Column field"
 msgstr "列字段"
+
+msgid "Column headings only"
+msgstr "仅含列标题"
 
 msgid "Column visibility and order"
 msgstr "列的可见性和顺序"
@@ -9390,6 +9417,9 @@ msgstr "无法读取文件：{0}"
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "无法读取计划订单。已改为根据计划行动确定订单数量。"
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "无法读取此文件。请将其保存为 CSV 格式后重试。"
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -12052,6 +12082,9 @@ msgstr "绘图已替换。气泡位置已移除；特性行保持不变。"
 msgid "drawings"
 msgstr "图纸"
 
+msgid "Drop a CSV here or click to browse"
+msgstr "将 CSV 拖到此处或点击选择"
+
 msgid "Drop a drawing or model"
 msgstr "拖放图纸或模型"
 
@@ -13885,9 +13918,6 @@ msgstr "到期日期"
 msgid "Expiration Date"
 msgstr "到期日期"
 
-msgid "Expiration Date (optional)"
-msgstr "到期日期（可选）"
-
 msgid "Expiration date for new serials"
 msgstr "新序列号的到期日期"
 
@@ -14860,6 +14890,9 @@ msgstr "表格 6765 E 部分"
 
 msgid "For job {jobReadableId}"
 msgstr "用于工单 {jobReadableId}"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "对于保质期设为“{mode}”的新增零件，请按 YYYY-MM-DD 格式填写到期日期。其他零件请留空。"
 
 msgid "Force delete"
 msgstr "强制删除"
@@ -16220,6 +16253,12 @@ msgstr "导入结果"
 msgid "Import serial numbers"
 msgstr "导入序列号"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "从供应商的 CSV 文件导入序列号。Carbon 会计算待收货数量，您可在保存前核对。"
+
+msgid "Import supplier serial numbers"
+msgstr "导入供应商序列号"
+
 msgid "Import WBS"
 msgstr "导入WBS"
 
@@ -17577,6 +17616,9 @@ msgstr "保留原始分辨率"
 
 msgid "Keep Job"
 msgstr "保留工单"
+
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "保留前导零。无需数量列。"
 
 msgid "Keep Line"
 msgstr "保留行"
@@ -19113,6 +19155,9 @@ msgstr "主记录"
 msgid "Match"
 msgstr "匹配"
 
+msgid "Match {missingField} to preview."
+msgstr "请匹配“{missingField}”后再预览。"
+
 msgid "Match all"
 msgstr "全部匹配"
 
@@ -19134,14 +19179,23 @@ msgstr "按名称匹配"
 msgid "Match by rate"
 msgstr "按税率匹配"
 
+msgid "Match columns"
+msgstr "匹配列"
+
 msgid "Match found: {matchedId}"
 msgstr "找到匹配项：{matchedId}"
 
 msgid "Match none"
 msgstr "不匹配任何条件"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "请先匹配零件编号和序列号，再预览。"
+
 msgid "Matched"
 msgstr "已匹配"
+
+msgid "Matched columns"
+msgstr "已匹配的列"
 
 msgid "matches"
 msgstr "匹配"
@@ -20866,6 +20920,9 @@ msgstr "没有更改"
 
 msgid "No changes recorded"
 msgstr "未记录任何更改"
+
+msgid "No changes were made"
+msgstr "未做任何更改"
 
 msgid "No changes yet."
 msgstr "还没有变更。"
@@ -24623,6 +24680,9 @@ msgstr "首选供应商"
 msgid "Prefix"
 msgstr "前缀"
 
+msgid "Preparing preview…"
+msgstr "正在准备预览…"
+
 msgid "Preparing the backup for restore…"
 msgstr "正在准备用于恢复的备份…"
 
@@ -24688,6 +24748,9 @@ msgstr "您的设备预防性维护排程"
 
 msgid "Preview"
 msgstr "预览"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "预览和取消都不会更改草稿。"
 
 msgid "Preview failed: {error}"
 msgstr "预览失败：{error}"
@@ -26112,6 +26175,9 @@ msgstr "收据ID"
 msgid "Receipt Line"
 msgstr "收据行"
 
+msgid "Receipt line {lineNumber}"
+msgstr "收货单第 {lineNumber} 行"
+
 msgid "Receipt Lines"
 msgstr "收据行"
 
@@ -27329,6 +27395,9 @@ msgstr "需求日期"
 msgid "Required Date"
 msgstr "需求日期"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "设为“{mode}”的零件必须填写此项。请使用 YYYY-MM-DD 格式，例如 2027-06-30。"
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "在受控环境中需要 — 审计日志无法关闭。"
 
@@ -27897,6 +27966,9 @@ msgstr "工单完成后，评审将重新打开，以便在下一版本中进行
 msgid "Review opens when the Job is completed."
 msgstr "工单完成后即开启评审。"
 
+msgid "Review receipt"
+msgstr "核对收货"
+
 msgid "Review Status"
 msgstr "评审状态"
 
@@ -27905,6 +27977,9 @@ msgstr "请先评审您工时表的变更"
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "评审期间的资产负债表和利润表，并确认数字正确。这是手动签核——一旦您评审完毕即标记为完成。"
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "请核对收货单，待这些零件的入库准备工作就绪后，选择“过账”。"
 
 msgid "Review the record to make a correction as the next version."
 msgstr "评审记录，以下一版本的形式进行更正。"
@@ -28423,6 +28498,9 @@ msgstr "样本量"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "样本量 {0} · 不合格不超过 {1} 时接收 · 达到 {2} 时拒收"
+
+msgid "Sample values"
+msgstr "示例值"
 
 msgid "Sampling"
 msgstr "抽样"
@@ -29290,6 +29368,12 @@ msgstr "选择供应商类型"
 msgid "Select surfaces"
 msgstr "选择表面"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "请选择包含每件零件唯一序列号的列。请保留开头的零。"
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "请选择包含采购订单上所示 Carbon 零件编号的列。"
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "选择要在保修期内维修或更换的客户单位。"
 
@@ -29509,9 +29593,6 @@ msgstr "序列号："
 msgid "Serial Numbers"
 msgstr "序列号"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "已应用到收货单的序列号。"
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "序列号在生产件时生成"
 
@@ -29557,9 +29638,8 @@ msgstr "序列化并销售您的零件"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "从该供应商收到的现有序列号和批次"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "{0} 的序列号"
+msgid "Serials for {partNumber}"
+msgstr "{partNumber} 的序列号"
 
 msgid "Series"
 msgstr "序列"
@@ -32645,9 +32725,6 @@ msgstr "项目小时的成本等级，例如工程师 II，具有有效期的按
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "作为固定资产显示的成本处理方式，适用于建造固定资产的项目。其费用过账至在建资产：项目一项，每个最终资产要素各一项，直至投入使用。"
 
-msgid "The CSV file has no rows."
-msgstr "CSV 文件没有任何数据行。"
-
 msgid "The CSV file is empty."
 msgstr "CSV 文件为空。"
 
@@ -33639,9 +33716,6 @@ msgstr "用于您制造或资本化以出租而非销售的单位的预置资产
 msgid "the selected class"
 msgstr "选定的类别"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "这些序列号已在收货单上。"
-
 msgid "The serial numbers were applied"
 msgstr "序列号已应用"
 
@@ -34032,6 +34106,9 @@ msgstr "这些工单在此工作中心分配了工序:"
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "这些凭证仍是草稿，所以其借方和贷方不在此期间的账簿中。过账每一个，或将其重新标注日期到更后的未结期间。"
 
+msgid "These lines will also post with this receipt"
+msgstr "以下行也将随此收货单一起过账"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "这些工序使用的工艺支持多个供应商。请为每个工序选择一个供应商。"
 
@@ -34049,6 +34126,9 @@ msgstr "这些行链接到此公司外的数据，因此无法创建当前数据
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "这些行链接到公司外的数据，因此无法恢复它们。其他所有内容都已备份。"
+
+msgid "These serial numbers are already on your draft."
+msgstr "这些序列号已在草稿中。"
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "这些发货已在本期间记录成本，但部分数量在期末前尚未开票。新的销售发票使用当天日期过账，因此期末后开票不会消除此警告。请检查入账时间差异以及是否需要会计调整；如果警告仍然存在，请填写说明处理方式的原因后跳过此任务。"
@@ -36133,6 +36213,12 @@ msgstr "使用DCAA控件"
 
 msgid "Use metric system for default material dimensions."
 msgstr "使用公制作为默认原材料尺寸。"
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "每件产品占一行，填写采购订单上的零件号和序列号。"
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "请将零件编号和序列号分别放在两列中。"
 
 msgid "Use Sub-Assembly"
 msgstr "使用子装配体"

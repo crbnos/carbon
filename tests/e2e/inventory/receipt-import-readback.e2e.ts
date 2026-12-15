@@ -24,7 +24,6 @@ test("a delayed supplier serial import stays open until a retry reads the draft,
   await receipt.chooseSerialFile(
     `Part Number,Serial Number\n${part.readableId},${serial}`
   );
-  await carbon.ui.in("dialog").press("Preview", { saves: true });
   await carbon.ui.in("dialog").sees("1 to receive", "1 will stay open");
   await expect(box).toHaveValue("");
 

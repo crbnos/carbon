@@ -880,8 +880,14 @@ msgstr "{lotSize}개 중 {acceptedQuantity}개 수락. 나머지는 NCR이 종�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account}은(는) 전기된 이력이 있으므로 제거할 수 없습니다."
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {초안에 시리얼 번호 #개를 추가했습니다.} other {초안에 시리얼 번호 #개를 추가했습니다.}}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "이미 입력 {already} + 신규 {added} = 입고 대기 {toReceive}"
+
+msgid "{already} previously entered · {added} new"
+msgstr "기존 입력 {already}개 · 신규 {added}개"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}개 부품 건너뜀 — 이미 미결 작업 지시가 있음"
@@ -1186,8 +1192,8 @@ msgstr "{inserted, plural, one {# 부품 생성} other {# 부품 생성}}"
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted}개 추가, {updated}개 업데이트, {0}개 수정 필요, {1}개 건너뜀."
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {파일에 문제가 #건 있습니다. 파일을 수정한 후 다시 업로드하십시오. 모든 행이 통과해야 적용되며, 그 전에는 아무것도 적용되지 않습니다.} other {파일에 문제가 #건 있습니다. 파일을 수정한 후 다시 업로드하십시오. 모든 행이 통과해야 적용되며, 그 전에는 아무것도 적용되지 않습니다.}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {아래 문제를 수정한 후 전체 파일을 다시 업로드하세요.} other {아래 문제 #개를 수정한 후 전체 파일을 다시 업로드하세요.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 변경} other {# 변경}}"
@@ -1519,6 +1525,9 @@ msgstr "{termMonths, plural, one {# 개월} other {# 개월}}"
 msgid "{toReceive} to receive"
 msgstr "입고 대기 {toReceive}"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {시리얼 번호 #개 입력됨} other {시리얼 번호 #개 입력됨}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, other {값 #개를 결합했습니다.}}"
 
@@ -1653,9 +1662,6 @@ msgstr "≥ 최소"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 안내: {0}에 계정이 erp.try.carbon.ms(으)로 이전됩니다"
-
-msgid "0 applied"
-msgstr "0 적용됨"
 
 msgid "0 operations"
 msgstr "0개 공정"
@@ -3390,6 +3396,9 @@ msgstr "최소한 하나의 자산을 추가하세요."
 msgid "Add at least one line."
 msgstr "최소 하나의 라인을 추가하세요."
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "열 머리글 아래에 데이터 행을 하나 이상 추가한 후 다시 시도하세요."
+
 msgid "Add at least one service."
 msgstr "최소 1개의 서비스를 추가하세요."
 
@@ -4156,9 +4165,6 @@ msgstr "{otherStationNames}에서도"
 msgid "Also notify"
 msgstr "또한 알림"
 
-msgid "Also on this receipt, posting with it"
-msgstr "이 입고의 다른 항목도 함께 전기"
-
 msgid "Always"
 msgstr "항상"
 
@@ -4740,6 +4746,9 @@ msgstr "적용 중"
 
 msgid "Applying demo data"
 msgstr "데모 데이터 적용 중"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "적용하면 이 시리얼 번호와 입고 수량이 초안에 저장됩니다. 입고를 전기할 때 재고가 업데이트됩니다."
 
 msgid "Apportioned"
 msgstr "배분됨"
@@ -5698,6 +5707,9 @@ msgstr "작업 지시 첨부"
 
 msgid "Attach Part Files Automatically"
 msgstr "부품 파일 자동 첨부"
+
+msgid "Attach supporting documents"
+msgstr "관련 문서 첨부"
 
 msgid "Attach to line"
 msgstr "라인에 첨부"
@@ -7082,6 +7094,9 @@ msgstr "Carbon 열"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon이 저장된 클라이언트 시크릿을 읽을 수 없습니다. Ramp를 다시 연결하세요."
 
+msgid "Carbon field"
+msgstr "Carbon 필드"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon은 회사가 운영하는 방식으로 구성되고, 데이터가 로드되며, 팀이 확신을 가지고 사용할 때입니다. 그럴 때 실제 운영을 시작할 준비가 완료됩니다."
 
@@ -7599,6 +7614,9 @@ msgstr "열 선택"
 msgid "Choose a CSV file"
 msgstr "CSV 파일 선택"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "5 MB 이하의 CSV 파일을 선택하세요."
+
 msgid "Choose a customer"
 msgstr "고객 선택"
 
@@ -7660,6 +7678,9 @@ msgstr "이 반품에 라인을 추가하는 방법을 선택하세요."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "다른 곳으로 보낼 재고는 이동을, 재고가 필요한 보관 단위는 채우기를 선택하세요."
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "CSV 파일을 하나만 선택하세요. 스프레드시트는 .csv 형식으로 저장한 후 업로드하세요."
+
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "운영 또는 샌드박스를 선택한 후 다시 연결하세요."
 
@@ -7716,6 +7737,9 @@ msgstr "도착지를 선택하세요"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "품목, 견적서 및 작업 지시의 BoM 탐색기에서 각 라인을 설명으로 표시할지 품목 ID로 표시할지 선택하세요."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "각 필드에 대해 Carbon이 읽을 열을 선택하세요."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "새 발주서 라인에 인쇄할 품번을 선택합니다. 공급업체 설정으로 이 선택을 바꿀 수 있고, 각 라인에서도 변경할 수 있습니다."
@@ -8015,6 +8039,9 @@ msgstr "열 차원"
 
 msgid "Column field"
 msgstr "열 필드"
+
+msgid "Column headings only"
+msgstr "열 머리글만 포함"
 
 msgid "Column visibility and order"
 msgstr "열 표시 여부 및 순서"
@@ -9390,6 +9417,9 @@ msgstr "문서를 읽을 수 없습니다: {0}"
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "계획 주문을 읽을 수 없습니다. 대신 계획 조치를 기준으로 주문 수량을 정했습니다."
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "이 파일을 읽을 수 없습니다. CSV 형식으로 저장한 후 다시 시도하세요."
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -12052,6 +12082,9 @@ msgstr "도면이 교체되었습니다. 풍선 배치가 제거되었으며 특
 msgid "drawings"
 msgstr "도면"
 
+msgid "Drop a CSV here or click to browse"
+msgstr "CSV 파일을 여기에 놓거나 클릭하여 선택하세요"
+
 msgid "Drop a drawing or model"
 msgstr "도면이나 모델을 끌어다 놓으세요"
 
@@ -13885,9 +13918,6 @@ msgstr "만료일"
 msgid "Expiration Date"
 msgstr "만료일"
 
-msgid "Expiration Date (optional)"
-msgstr "만료일 (선택)"
-
 msgid "Expiration date for new serials"
 msgstr "신규 시리얼 번호의 만료일"
 
@@ -14860,6 +14890,9 @@ msgstr "양식 6765 섹션 E용"
 
 msgid "For job {jobReadableId}"
 msgstr "작업 지시 {jobReadableId}용"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "보존 기간이 ‘{mode}’로 설정된 부품을 새로 추가할 때는 만료일을 YYYY-MM-DD 형식으로 입력하세요. 다른 부품은 비워 두세요."
 
 msgid "Force delete"
 msgstr "강제 삭제"
@@ -16220,6 +16253,12 @@ msgstr "가져오기 결과"
 msgid "Import serial numbers"
 msgstr "시리얼 번호 가져오기"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "공급업체 CSV에서 시리얼 번호 가져오기. Carbon에서 입고 수량을 계산하며 저장 전에 확인할 수 있습니다."
+
+msgid "Import supplier serial numbers"
+msgstr "공급업체 시리얼 번호 가져오기"
+
 msgid "Import WBS"
 msgstr "WBS 가져오기"
 
@@ -17577,6 +17616,9 @@ msgstr "원본 해상도 유지"
 
 msgid "Keep Job"
 msgstr "작업 지시 유지"
+
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "앞자리의 0을 유지하세요. 수량 열은 필요 없습니다."
 
 msgid "Keep Line"
 msgstr "라인 유지"
@@ -19113,6 +19155,9 @@ msgstr "마스터 레코드"
 msgid "Match"
 msgstr "일치"
 
+msgid "Match {missingField} to preview."
+msgstr "미리 보려면 ‘{missingField}’ 필드를 연결하세요."
+
 msgid "Match all"
 msgstr "모두 일치"
 
@@ -19134,14 +19179,23 @@ msgstr "이름으로 일치"
 msgid "Match by rate"
 msgstr "요율로 일치"
 
+msgid "Match columns"
+msgstr "열 연결"
+
 msgid "Match found: {matchedId}"
 msgstr "일치 항목 발견: {matchedId}"
 
 msgid "Match none"
 msgstr "일치 안 함"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "미리보려면 부품 번호와 시리얼 번호에 해당하는 열을 연결하세요."
+
 msgid "Matched"
 msgstr "일치함"
+
+msgid "Matched columns"
+msgstr "연결된 열"
 
 msgid "matches"
 msgstr "일치"
@@ -20866,6 +20920,9 @@ msgstr "변경 사항 없음"
 
 msgid "No changes recorded"
 msgstr "기록된 변경 사항이 없습니다"
+
+msgid "No changes were made"
+msgstr "변경 사항이 없습니다"
 
 msgid "No changes yet."
 msgstr "아직 변경사항이 없습니다."
@@ -24623,6 +24680,9 @@ msgstr "우선 공급업체"
 msgid "Prefix"
 msgstr "접두사"
 
+msgid "Preparing preview…"
+msgstr "미리보기 준비 중…"
+
 msgid "Preparing the backup for restore…"
 msgstr "복원을 위해 백업 준비 중…"
 
@@ -24688,6 +24748,9 @@ msgstr "설비 예방 유지보수 일정"
 
 msgid "Preview"
 msgstr "미리보기"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "미리보기와 취소는 초안을 변경하지 않습니다."
 
 msgid "Preview failed: {error}"
 msgstr "미리보기 실패: {error}"
@@ -26112,6 +26175,9 @@ msgstr "입고 ID"
 msgid "Receipt Line"
 msgstr "입고 라인"
 
+msgid "Receipt line {lineNumber}"
+msgstr "입고 라인 {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "입고 라인"
 
@@ -27329,6 +27395,9 @@ msgstr "소요일"
 msgid "Required Date"
 msgstr "소요일"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "‘{mode}’로 설정된 부품에는 필수입니다. YYYY-MM-DD 형식을 사용하세요(예: 2027-06-30)."
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "통제된 환경에서 필수입니다 — 감사 로깅을 끌 수 없습니다."
 
@@ -27897,6 +27966,9 @@ msgstr "작업 지시가 완료되면 검토가 다시 열려, 다음 버전에�
 msgid "Review opens when the Job is completed."
 msgstr "작업 지시가 완료되면 검토가 시작됩니다."
 
+msgid "Review receipt"
+msgstr "입고 검토"
+
 msgid "Review Status"
 msgstr "검토 상태"
 
@@ -27905,6 +27977,9 @@ msgstr "먼저 타임시트의 변경사항을 검토하세요"
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "기간의 재무상태표 및 손익계산서를 검토하고 수치가 올바른지 확인합니다. 이는 수동 승인입니다 — 검토한 후 완료로 표시합니다."
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "입고 내역을 검토하고 재고 반영에 필요한 사항이 모두 준비됨을 확인한 후 ‘전기’를 선택하세요."
 
 msgid "Review the record to make a correction as the next version."
 msgstr "기록을 검토하여 정정 사항을 다음 버전으로 만드세요."
@@ -28423,6 +28498,9 @@ msgstr "샘플 크기"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "샘플 크기 {0} · 불합격 {1}개까지 합격 · {2}개에서 불합격"
+
+msgid "Sample values"
+msgstr "예시 값"
 
 msgid "Sampling"
 msgstr "샘플링"
@@ -29290,6 +29368,12 @@ msgstr "공급업체 유형 선택"
 msgid "Select surfaces"
 msgstr "표면 선택"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "부품 1개마다 고유한 시리얼 번호가 있는 열을 선택하세요. 앞의 0을 유지하세요."
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "발주서에 표시된 Carbon 부품 번호가 있는 열을 선택하세요."
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "보증 기간 내 서비스하거나 교체할 고객 장비를 선택하세요."
 
@@ -29509,9 +29593,6 @@ msgstr "시리얼 번호:"
 msgid "Serial Numbers"
 msgstr "시리얼 번호"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "입고에 적용된 시리얼 번호입니다."
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "시리얼 번호는 개가 생산될 때 그려집니다"
 
@@ -29557,9 +29638,8 @@ msgstr "부품에 일련번호를 부여하고 판매하세요."
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "이 공급업체에서 받은 현재 보유 중인 일련번호 및 배치"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "{0}의 시리얼 번호"
+msgid "Serials for {partNumber}"
+msgstr "{partNumber}의 시리얼 번호"
 
 msgid "Series"
 msgstr "시리즈"
@@ -32645,9 +32725,6 @@ msgstr "프로젝트 시간의 원가 등급(예: Engineer II)으로, 기록될 
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "고정자산으로 표시되는, 고정자산을 구축하는 프로젝트의 원가 처리 방식입니다. 이 프로젝트의 부과 금액은 사용 개시 전까지 건설 중인 자산으로 전기됩니다. 건설 중인 자산은 프로젝트당 하나, 최종 자산 요소마다 하나씩 있습니다."
 
-msgid "The CSV file has no rows."
-msgstr "CSV 파일에 행이 없습니다."
-
 msgid "The CSV file is empty."
 msgstr "CSV 파일이 비어있습니다."
 
@@ -33639,9 +33716,6 @@ msgstr "판매 대신 임대 목적으로 구축하거나 자본화할 개 단�
 msgid "the selected class"
 msgstr "선택한 클래스"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "해당 시리얼 번호는 이미 입고 건에 있습니다."
-
 msgid "The serial numbers were applied"
 msgstr "시리얼 번호가 적용되었습니다"
 
@@ -34032,6 +34106,9 @@ msgstr "이 작업장에 할당된 공정이 있는 작업 지시:"
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "이 전표들은 아직 초안 상태이므로 이 기간에 차변 및 대변이 원장에 없습니다. 각 전표를 전기하거나 이후 미결 기간으로 다시 날짜를 지정하십시오."
 
+msgid "These lines will also post with this receipt"
+msgstr "다음 라인도 이 입고와 함께 전기됩니다"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "이 공정들은 여러 공급업체에서 처리 가능합니다. 각 공정마다 공급업체를 선택하세요."
 
@@ -34049,6 +34126,9 @@ msgstr "이 행들은 이 회사 외부의 데이터와 연결되어 있으므�
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "이 행들은 회사 외부의 데이터와 연결되어 있어 복원할 수 없습니다. 그 외 모든 것은 백업되었습니다."
+
+msgid "These serial numbers are already on your draft."
+msgstr "이 시리얼 번호는 이미 초안에 있습니다."
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "이 출하의 원가는 이 기간에 기록되었지만 일부 수량은 기간 말까지 청구되지 않았습니다. 새 매출 송장은 오늘 날짜로 전기되므로 기간 종료 후 청구해도 이 경고는 해제되지 않습니다. 시점 차이와 필요한 회계 조정을 검토하고, 경고가 남아 있으면 처리 내용을 설명하는 사유를 입력하여 작업을 건너뛰세요."
@@ -36133,6 +36213,12 @@ msgstr "DCAA 컨트롤 사용"
 
 msgid "Use metric system for default material dimensions."
 msgstr "기본 자재 치수에 미터법 시스템 사용"
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "제품 한 개당 한 행에 발주서의 부품 번호와 시리얼 번호를 입력하세요."
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "부품 번호와 시리얼 번호를 서로 다른 열에 입력하세요."
 
 msgid "Use Sub-Assembly"
 msgstr "하위 어셈블리 사용"
