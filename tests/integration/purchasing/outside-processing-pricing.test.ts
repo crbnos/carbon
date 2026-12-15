@@ -217,9 +217,11 @@ describe("job release", () => {
       minimumCost: 150
     });
 
-    const { data } = await production.releaseJobs(as.employee(RELEASE), {
-      jobIds: [job.jobId]
-    });
+    const data = (
+      await production.releaseJobs(as.employee(RELEASE), {
+        jobIds: [job.jobId]
+      })
+    ).unwrap();
 
     expect(data?.released).toHaveLength(1);
     expect(await linesOf(company)).toEqual([
@@ -271,7 +273,7 @@ describe("job release", () => {
     const released = await production.releaseJobs(as.employee(RELEASE), {
       jobIds: [first.jobId]
     });
-    const orderId = released.data!.purchaseOrdersBySupplierId[supplierId]!;
+    const orderId = released.unwrap().purchaseOrdersBySupplierId[supplierId]!;
     await setEuroRate(company, 0.95);
 
     await production.releaseJobs(as.employee(RELEASE), {
@@ -309,10 +311,12 @@ describe("job release", () => {
       currencyCode: "USD"
     });
 
-    const { data } = await production.releaseJobs(as.employee(RELEASE), {
-      jobIds: [job.jobId],
-      purchaseOrdersBySupplierId: { [company.supplierId]: orderId }
-    });
+    const data = (
+      await production.releaseJobs(as.employee(RELEASE), {
+        jobIds: [job.jobId],
+        purchaseOrdersBySupplierId: { [company.supplierId]: orderId }
+      })
+    ).unwrap();
 
     const [line] = await linesOf(company);
     expect(data?.released).toEqual([{ jobId: job.jobId, readableId: "J-1" }]);
@@ -358,7 +362,7 @@ describe("job release", () => {
         purchaseOrdersBySupplierId: { [supplierId]: orderId }
       });
 
-      expect(result.error).toMatchObject({ category: "rule", message });
+      expect(result).toBeRefused({ category: "rule", message });
       expect(await jobStatusOf(company, job.jobId)).toBe("Planned");
       expect(await linesOf(company)).toEqual([]);
     }
@@ -379,9 +383,11 @@ describe("job release", () => {
       currencyCode: "USD"
     });
 
-    const { data } = await production.releaseJobs(as.employee(RELEASE), {
-      jobIds: [job.jobId]
-    });
+    const data = (
+      await production.releaseJobs(as.employee(RELEASE), {
+        jobIds: [job.jobId]
+      })
+    ).unwrap();
 
     expect(data?.released).toEqual([{ jobId: job.jobId, readableId: "J-1" }]);
   });
@@ -393,9 +399,11 @@ async function releasedOrder(
   jobIds: string[],
   supplierId: string
 ) {
-  const { data } = await production.releaseJobs(as.employee(RELEASE), {
-    jobIds
-  });
+  const data = (
+    await production.releaseJobs(as.employee(RELEASE), {
+      jobIds
+    })
+  ).unwrap();
   return data!.purchaseOrdersBySupplierId[supplierId]!;
 }
 
@@ -425,7 +433,7 @@ async function reprice(editor: Editor, purchaseOrderId: string) {
   });
   return purchasing.repriceOutsideProcessingLines(editor, {
     purchaseOrderId,
-    lines: preview.data!.groups.flatMap((group) =>
+    lines: preview.unwrap().groups.flatMap((group) =>
       group.lines.map((line) => ({
         id: line.id,
         supplierUnitPrice: line.newUnitPrice
@@ -486,7 +494,7 @@ describe("Reprice", () => {
       as.employee(VIEW_ORDERS),
       { purchaseOrderId: orderId }
     );
-    expect(preview.data?.groups).toEqual([
+    expect(preview.unwrap().groups).toEqual([
       expect.objectContaining({
         processId: process.processId,
         baseTotal: 100,
@@ -497,7 +505,7 @@ describe("Reprice", () => {
 
     const result = await reprice(editor, orderId);
 
-    expect(result.data).toEqual({ updated: 3 });
+    expect(result).toBeOk({ updated: 3 });
     const lines = await orderLinesOf(company, orderId);
     expect(lines.map((l) => [l.jobId, l.supplierUnitPrice])).toEqual(
       jobs.map((job) => [job.jobId, 7.5])
@@ -692,8 +700,10 @@ describe("Reprice", () => {
       lines: [{ id: line!.id, supplierUnitPrice: 15 }]
     });
 
-    expect(result.error?.category).toBe("rule");
-    expect(result.error?.message).toMatch(/is To Receive/);
+    expect(result).toBeRefused({
+      category: "rule",
+      message: expect.stringMatching(/is To Receive/)
+    });
   });
 
   test("refuses prices a cost change since the preview made stale, and writes nothing", async ({
@@ -728,13 +738,13 @@ describe("Reprice", () => {
 
     const result = await purchasing.repriceOutsideProcessingLines(editor, {
       purchaseOrderId: orderId,
-      lines: preview.data!.groups[0]!.lines.map((line) => ({
+      lines: preview.unwrap().groups[0]!.lines.map((line) => ({
         id: line.id,
         supplierUnitPrice: line.newUnitPrice
       }))
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "conflict",
       message: "Prices changed since the preview. Open Reprice again."
     });
@@ -760,7 +770,7 @@ describe("Reprice", () => {
       }
     );
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -781,10 +791,12 @@ describe("Move lines", () => {
       jobs.slice(0, 3).map((job) => job.jobId),
       company.supplierId
     );
-    const { data } = await production.releaseJobs(as.employee(RELEASE), {
-      jobIds: [jobs[3]!.jobId],
-      purchaseOrdersBySupplierId: { [company.supplierId]: "new" }
-    });
+    const data = (
+      await production.releaseJobs(as.employee(RELEASE), {
+        jobIds: [jobs[3]!.jobId],
+        purchaseOrdersBySupplierId: { [company.supplierId]: "new" }
+      })
+    ).unwrap();
     const target = data!.purchaseOrdersBySupplierId[company.supplierId]!;
     return { jobs, source, target };
   }
@@ -810,7 +822,10 @@ describe("Move lines", () => {
       targetPurchaseOrderId: target
     });
 
-    expect(result.data).toMatchObject({ purchaseOrderId: target, moved: 2 });
+    expect(result.unwrap()).toMatchObject({
+      purchaseOrderId: target,
+      moved: 2
+    });
     expect(
       (await orderLinesOf(company, target)).map((l) => [
         l.id,
@@ -863,7 +878,7 @@ describe("Move lines", () => {
         "exchangeRate",
         "jobId"
       ])
-      .where("id", "=", result.data!.purchaseOrderId)
+      .where("id", "=", result.unwrap().purchaseOrderId)
       .executeTakeFirstOrThrow();
     expect(created).toEqual({
       status: "Draft",
@@ -874,7 +889,7 @@ describe("Move lines", () => {
       jobId: jobs[1]!.jobId
     });
     expect(
-      (await orderLinesOf(company, result.data!.purchaseOrderId)).map(
+      (await orderLinesOf(company, result.unwrap().purchaseOrderId)).map(
         (l) => l.id
       )
     ).toEqual([second!.id]);
@@ -965,8 +980,10 @@ describe("Move lines", () => {
         targetPurchaseOrderId: orders.target
       });
 
-      expect(result.error?.category).toBe("rule");
-      expect(result.error?.message).toMatch(message);
+      expect(result).toBeRefused({
+        category: "rule",
+        message: expect.stringMatching(message)
+      });
       expect(
         (await orderLinesOf(company, orders.source)).map((l) => l.id)
       ).toContain(line!.id);
@@ -987,7 +1004,7 @@ describe("Move lines", () => {
       targetPurchaseOrderId: target
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 
   test("moves a line once when two moves of it run at the same time", async ({
@@ -1010,8 +1027,8 @@ describe("Move lines", () => {
 
     const results = await Promise.all([move(target), move()]);
 
-    expect(results.filter((result) => result.data).length).toBe(1);
-    expect(results.filter((result) => result.error).length).toBe(1);
+    expect(results.filter((result) => result.isOk()).length).toBe(1);
+    expect(results.filter((result) => result.isErr()).length).toBe(1);
     const owners = await company.db
       .selectFrom("purchaseOrderLine")
       .select("purchaseOrderId")

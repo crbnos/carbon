@@ -16088,7 +16088,7 @@ export async function repriceOutsideProcessingLines(
     purchaseOrderId: string;
     lines: { id: string; supplierUnitPrice: number }[];
   }
-): Promise<{ updated: number } | CarbonError> {
+): Promise<{ updated: number } | ServiceError> {
   const companyId = ctx.company.id;
   return amendPurchaseOrder(ctx, input.purchaseOrderId, async () => {
     const settled = await ctx.transaction(async (tx) => {
@@ -16098,19 +16098,18 @@ export async function repriceOutsideProcessingLines(
         companyId,
         input.purchaseOrderId
       );
-      if (!priced) return tx.error("notFound", "Purchase order not found");
+      if (!priced)
+        return new NotFoundRefusal({ message: "Purchase order not found" });
       const { repricing, lines } = priced;
       if (!purchaseOrderStatus.is("staging", repricing.status)) {
-        return tx.error(
-          "rule",
-          `${repricing.purchaseOrderId} is ${repricing.status}. Reprice works only on a Draft or Planned purchase order.`
-        );
+        return new RuleRefusal({
+          message: `${repricing.purchaseOrderId} is ${repricing.status}. Reprice works only on a Draft or Planned purchase order.`
+        });
       }
       if (lines.length === 0) {
-        return tx.error(
-          "rule",
-          `${repricing.purchaseOrderId} has no outside processing lines`
-        );
+        return new RuleRefusal({
+          message: `${repricing.purchaseOrderId} has no outside processing lines`
+        });
       }
       const sent = new Map(
         input.lines.map((line) => [line.id, line.supplierUnitPrice])
@@ -16122,10 +16121,9 @@ export async function repriceOutsideProcessingLines(
             sent.has(line.id) && equals(sent.get(line.id)!, line.newUnitPrice)
         );
       if (!unchanged) {
-        return tx.error(
-          "conflict",
-          "Prices changed since the preview. Open Reprice again."
-        );
+        return new ConflictRefusal({
+          message: "Prices changed since the preview. Open Reprice again."
+        });
       }
 
       const itemIds = [
@@ -16181,7 +16179,8 @@ export async function repriceOutsideProcessingLines(
           ),
           currencyDecimals: decimals
         });
-        if (amount.error !== null) return tx.error("rule", amount.error);
+        if (amount.error !== null)
+          return new RuleRefusal({ message: amount.error });
         values.push({
           id: line.id,
           price: line.newUnitPrice,
@@ -16201,14 +16200,13 @@ export async function repriceOutsideProcessingLines(
         db
       );
       if (updated.rows.length !== values.length) {
-        return tx.error(
-          "conflict",
-          "Prices changed since the preview. Open Reprice again."
-        );
+        return new ConflictRefusal({
+          message: "Prices changed since the preview. Open Reprice again."
+        });
       }
       return { updated: updated.rows.length };
     });
-    return settled.error ?? settled.data;
+    return settled.isErr() ? settled.error : settled.value;
   });
 }
 
@@ -16288,15 +16286,14 @@ export async function movePurchaseOrderLines(
     targetPurchaseOrderId?: string;
   }
 ): Promise<
-  { purchaseOrderId: string; readableId: string; moved: number } | CarbonError
+  { purchaseOrderId: string; readableId: string; moved: number } | ServiceError
 > {
   const companyId = ctx.company.id;
   const targetId = input.targetPurchaseOrderId;
   if (targetId === input.purchaseOrderId) {
-    return ctx.error(
-      "validation",
-      "The lines are already on this purchase order"
-    );
+    return new ValidationRefusal({
+      message: "The lines are already on this purchase order"
+    });
   }
   return withPurchaseOrderEditLock(
     ctx,
@@ -16332,7 +16329,8 @@ export async function movePurchaseOrderLines(
         const source = orders.find(
           (order) => order.id === input.purchaseOrderId
         );
-        if (!source) return tx.error("notFound", "Purchase order not found");
+        if (!source)
+          return new NotFoundRefusal({ message: "Purchase order not found" });
 
         const versions = await db
           .selectFrom("purchaseOrderVersion")
@@ -16345,7 +16343,7 @@ export async function movePurchaseOrderLines(
           status: source.status,
           versions: Number(versions.count)
         });
-        if (sourceRefusal) return tx.error("rule", sourceRefusal);
+        if (sourceRefusal) return new RuleRefusal({ message: sourceRefusal });
 
         const target = targetId
           ? orders.find((order) => order.id === targetId)
@@ -16355,7 +16353,7 @@ export async function movePurchaseOrderLines(
             supplierId: source.supplierId,
             currencyCode: source.currencyCode ?? ""
           });
-          if (targetRefusal) return tx.error("rule", targetRefusal);
+          if (targetRefusal) return new RuleRefusal({ message: targetRefusal });
         }
 
         const lines = await db
@@ -16383,10 +16381,9 @@ export async function movePurchaseOrderLines(
           .modifyEnd(sql`FOR NO KEY UPDATE OF pol`)
           .execute();
         if (lines.length !== input.lineIds.length) {
-          return tx.error(
-            "notFound",
-            "Purchase order line not found on this purchase order"
-          );
+          return new NotFoundRefusal({
+            message: "Purchase order line not found on this purchase order"
+          });
         }
 
         const ids = lines.map((line) => line.id);
@@ -16480,7 +16477,7 @@ export async function movePurchaseOrderLines(
             nonConformanceLines: nonConformances.get(line.id) ?? 0,
             purchaseReturnLines: returns.get(line.id) ?? 0
           });
-          if (refusal) return tx.error("rule", refusal);
+          if (refusal) return new RuleRefusal({ message: refusal });
         }
 
         let destination: {
@@ -16561,10 +16558,9 @@ export async function movePurchaseOrderLines(
           db
         );
         if (moved.rows.length !== lines.length) {
-          return tx.error(
-            "conflict",
-            "A line changed while it moved. Try again."
-          );
+          return new ConflictRefusal({
+            message: "A line changed while it moved. Try again."
+          });
         }
 
         // An order planning made is no longer only planning's once a person
@@ -16583,7 +16579,7 @@ export async function movePurchaseOrderLines(
           moved: moved.rows.length
         };
       });
-      return settled.error ?? settled.data;
+      return settled.isErr() ? settled.error : settled.value;
     }
   );
 }
