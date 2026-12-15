@@ -105,16 +105,22 @@ async function createInvoice(db: Db, client: SupabaseClient<Database>) {
     /** The stored file is gone; its document row stays. */
     deleteStored: (name: string) => missing.add(name),
     /** What Sync Activity's Retry and Skip buttons do to a file's row. */
-    press: (button: "Retry" | "Skip", documentId: string, draftId: string) =>
-      f.db
+    async press(button: "Retry" | "Skip", documentId: string, draftId: string) {
+      const pressedAt = new Date().toISOString();
+      await f.db
         .updateTable("accountingSyncOperation")
         .set({
           status: button === "Retry" ? "Pending" : "Skipped",
-          updatedAt: new Date().toISOString()
+          updatedAt: pressedAt
         })
         .where("companyId", "=", companyId)
         .where("entityId", "=", `${documentId}:${draftId}`)
-        .execute(),
+        .execute();
+      // A run keeps a row pressed in the millisecond it starts in.
+      await vi.waitUntil(() => new Date().toISOString() > pressedAt, {
+        interval: 1
+      });
+    },
     send: () =>
       sendRampAttachments(ctx, {
         db: f.db,
