@@ -883,9 +883,6 @@ msgstr "{account}은(는) 전기된 이력이 있으므로 제거할 수 없습�
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {초안에 시리얼 번호 #개를 추가했습니다.} other {초안에 시리얼 번호 #개를 추가했습니다.}}"
 
-msgid "{added} new"
-msgstr "신규 {added}개"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "이미 입력 {already} + 신규 {added} = 입고 대기 {toReceive}"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + 당신"
 
 msgid "Carbon account"
 msgstr "Carbon 계정"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon에서 입고 수량을 자동으로 계산합니다. 수량 열은 필요하지 않습니다."
 
 msgid "Carbon client is not available"
 msgstr "Carbon 클라이언트를 사용할 수 없음"
@@ -17614,8 +17608,8 @@ msgstr "원본 해상도 유지"
 msgid "Keep Job"
 msgstr "작업 지시 유지"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "시리얼 번호 앞의 0을 유지하세요. 다음 단계에서 공급업체의 열 머리글을 연결할 수 있습니다."
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "앞자리의 0을 유지하세요. 다음 단계에서 공급업체의 열 제목을 연결할 수 있습니다."
 
 msgid "Keep Line"
 msgstr "라인 유지"
@@ -19173,6 +19167,9 @@ msgstr "이름으로 일치"
 msgid "Match by rate"
 msgstr "요율로 일치"
 
+msgid "Match columns"
+msgstr "열 연결"
+
 msgid "Match found: {matchedId}"
 msgstr "일치 항목 발견: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "일치 안 함"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "미리보려면 부품 번호와 시리얼 번호에 해당하는 열을 연결하세요."
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "공급업체의 열을 Carbon 필드에 연결"
 
 msgid "Matched"
 msgstr "일치함"
@@ -27957,8 +27951,8 @@ msgstr "작업 지시가 완료되면 검토가 다시 열려, 다음 버전에�
 msgid "Review opens when the Job is completed."
 msgstr "작업 지시가 완료되면 검토가 시작됩니다."
 
-msgid "Review quantities and serial numbers"
-msgstr "수량 및 시리얼 번호 확인"
+msgid "Review receipt"
+msgstr "입고 검토"
 
 msgid "Review Status"
 msgstr "검토 상태"
@@ -34875,9 +34869,6 @@ msgstr "비활성화하려면 행 메뉴를 사용하여 계정 비활성화를 
 msgid "To Deliver"
 msgstr "배송 예정"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "시리얼 번호를 가져오려면 위의 ‘시리얼 번호 가져오기’를 사용하세요."
-
 msgid "To Location"
 msgstr "대상 위치"
 
@@ -36071,8 +36062,8 @@ msgstr "이 연동을 연결하려면 계획을 업그레이드하세요."
 msgid "Upload"
 msgstr "업로드"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "시리얼 관리 대상 부품 1개당 한 행씩 작성한 CSV를 업로드하세요. 이 발주서에 표시된 부품 번호와 각 부품의 시리얼 번호를 입력하세요."
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "시리얼 번호가 있는 제품 한 개당 한 행에 발주서의 부품 번호와 시리얼 번호를 입력한 CSV 파일을 업로드하세요. Carbon이 자동으로 집계하므로 수량 열은 필요하지 않습니다."
 
 msgid "Upload a PDF first"
 msgstr "먼저 PDF를 업로드하세요"

@@ -310,7 +310,18 @@ function ImportWizard({
         );
       }
     },
-    setFirstRows,
+    // Match parseCsvLines for display only. The original file still supplies
+    // the physical line numbers for validation.
+    setFirstRows: (rows: Record<string, string>[] | null) =>
+      setFirstRows(
+        rows?.filter((row) =>
+          Object.values(row).some((value) =>
+            Array.isArray(value)
+              ? value.some((cell) => cell.trim())
+              : value.trim()
+          )
+        ) ?? null
+      ),
     setFilePath
   };
 
@@ -324,21 +335,15 @@ function ImportWizard({
             <VStack spacing={2} className="mb-4 text-sm">
               <ModalDescription className="text-foreground max-md:text-sm">
                 <Trans>
-                  Upload a CSV with one row per serialized unit. Include the
-                  part number shown on this purchase order and its serial
-                  number.
+                  Upload a CSV with one row per serialized unit, including the
+                  purchase order part number and serial number. Carbon counts
+                  the units automatically, so no quantity column is needed.
                 </Trans>
               </ModalDescription>
-              <p>
-                <Trans>
-                  Carbon calculates the received quantity automatically. No
-                  quantity column is required.
-                </Trans>
-              </p>
               <p className="text-muted-foreground">
                 <Trans>
-                  Keep leading zeros in serial numbers. You can match your
-                  supplier's column headings in the next step.
+                  Keep leading zeros. You can match your supplier's headings
+                  next.
                 </Trans>
               </p>
             </VStack>
@@ -380,11 +385,7 @@ function ImportWizard({
     <>
       <ModalHeader>
         <ModalTitle className="max-md:whitespace-normal">
-          {ready ? (
-            <Trans>Review quantities and serial numbers</Trans>
-          ) : (
-            <Trans>Match your supplier's columns to Carbon's fields</Trans>
-          )}
+          {ready ? <Trans>Review receipt</Trans> : <Trans>Match columns</Trans>}
         </ModalTitle>
         <ModalDescription className="max-w-full truncate">
           {file?.name}{" "}
@@ -465,7 +466,7 @@ function ImportWizard({
           )}
         </VStack>
       </ModalBody>
-      <ModalFooter className="flex-wrap max-md:[&_button]:whitespace-normal max-md:[&_button]:h-auto max-md:[&_button]:min-h-11">
+      <ModalFooter className="flex-wrap max-md:[&_button]:whitespace-normal max-md:[&_button]:h-auto max-md:[&_button]:min-h-11 max-md:[&_button]:flex-auto! max-md:[&_button]:px-2">
         {!applied && (
           <p className="w-full text-sm text-muted-foreground max-md:flex-none! max-md:text-xs">
             {ready ? (
@@ -603,48 +604,29 @@ function ColumnMapping({
             >
               <SelectTrigger
                 id={fieldId}
+                className="max-md:h-auto max-md:min-h-11 max-md:text-left"
                 aria-label={labels[field]}
                 aria-describedby={required ? undefined : `${id}-date`}
               >
                 <SelectValue placeholder={t`Choose a column`} />
               </SelectTrigger>
-              <SelectContent className="max-w-[min(24rem,90vw)]">
+              <SelectContent
+                aria-label={labels[field]}
+                className="max-w-[min(24rem,90vw)]"
+              >
                 {field === "expirationDate" && (
                   <SelectItem value={NO_COLUMN}>{t`None`}</SelectItem>
                 )}
                 {headers.map((header) => (
-                  <SelectItem
-                    key={header}
-                    value={header}
-                    className="[overflow-wrap:anywhere] max-md:[&_.truncate]:whitespace-normal"
-                  >
-                    {header}
+                  <SelectItem key={header} value={header}>
+                    <span className="max-md:block max-md:whitespace-normal [overflow-wrap:anywhere]">
+                      {header}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {header && (
-              <ul
-                aria-label={t`Sample values`}
-                className="mt-1 flex flex-wrap gap-1"
-              >
-                {rows.slice(0, 3).map((row, index) => {
-                  const value = Object.hasOwn(row, header) ? row[header] : "";
-                  return (
-                    <li
-                      key={index}
-                      className="max-w-full max-h-20 overflow-auto rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums whitespace-pre-wrap [overflow-wrap:anywhere]"
-                    >
-                      {value || (
-                        <span className="text-muted-foreground">
-                          <Trans>Empty</Trans>
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            {header && <ColumnSamples header={header} rows={rows} />}
             {ambiguous.includes(field) && (
               <span className="text-xs text-muted-foreground">
                 <Trans>More than one column fits. Choose one.</Trans>
@@ -663,6 +645,41 @@ function ColumnMapping({
         </Trans>
       </p>
     </div>
+  );
+}
+
+function ColumnSamples({
+  header,
+  rows
+}: {
+  header: string;
+  rows: Record<string, string>[];
+}) {
+  const { t } = useLingui();
+  const samples = useMemo(() => {
+    const values = new Set<string>();
+    for (const row of rows) {
+      const value = Object.hasOwn(row, header) ? row[header] : "";
+      values.add(typeof value === "string" && value.trim() ? value : "");
+      if (values.size === 3) break;
+    }
+    return [...values];
+  }, [header, rows]);
+  return (
+    <ul aria-label={t`Sample values`} className="mt-1 flex flex-wrap gap-1">
+      {samples.map((value) => (
+        <li
+          key={value}
+          className="max-w-full max-h-20 overflow-auto rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums whitespace-pre-wrap [overflow-wrap:anywhere]"
+        >
+          {value || (
+            <span className="text-muted-foreground">
+              <Trans>Empty</Trans>
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -737,6 +754,9 @@ function ImportProposal({
 }) {
   const { t } = useLingui();
   // Use the receipt's displayed order, not the subset or order in the file.
+  const descriptions = new Map(
+    receiptLines.map(({ id, description }) => [id, description])
+  );
   const labels = new Map(
     receiptLines.map(({ id }, index) => {
       const lineNumber = index + 1;
@@ -758,6 +778,7 @@ function ImportProposal({
           <ProposalLine
             key={line.purchaseOrderLineId}
             line={line}
+            description={descriptions.get(line.splits[0]?.receiptLineId)}
             labels={labels}
           />
         ))}
@@ -789,9 +810,11 @@ function ImportProposal({
 
 function ProposalLine({
   line,
+  description,
   labels
 }: {
   line: ReceiptSerialImportLine;
+  description?: string;
   labels: Map<string, string>;
 }) {
   const { t } = useLingui();
@@ -838,12 +861,20 @@ function ProposalLine({
           <LuChevronRight className="mt-1" />
         )}
         <VStack id={summaryId} spacing={1} className="min-w-0 flex-1">
-          <span className="font-medium">{partNumber}</span>
+          <span className="font-medium">
+            {partNumber}
+            {description && description !== partNumber && (
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                · {description}
+              </span>
+            )}
+          </span>
           {lineLabels && (
             <span className="text-xs text-muted-foreground">{lineLabels}</span>
           )}
           <span className="flex flex-wrap gap-x-2 text-sm tabular-nums">
-            <span>
+            <span className="font-medium">
               {already > 0 && total === toReceive ? (
                 <Trans>
                   {already} already entered + {added} new = {toReceive} to
@@ -853,35 +884,27 @@ function ProposalLine({
                 <Trans>{toReceive} to receive</Trans>
               )}
             </span>
-            {total !== toReceive ? (
+            <span className="text-muted-foreground">
+              <span aria-hidden>· </span>
               <span>
-                ·{" "}
-                <Plural
-                  value={total}
-                  one="# serial number entered"
-                  other="# serial numbers entered"
-                />
+                <Trans>{stayOpen} will stay open</Trans>
               </span>
-            ) : (
-              already === 0 && (
-                <span>
-                  · <Trans>{added} new</Trans>
-                </span>
-              )
-            )}
-            <span aria-hidden>·</span>
-            <span>
-              <Trans>{stayOpen} will stay open</Trans>
             </span>
           </span>
           {total !== toReceive && (
             <span className="text-sm tabular-nums">
+              <Plural
+                value={total}
+                one="# serial number entered"
+                other="# serial numbers entered"
+              />
+              {" · "}
               <Trans>
                 {already} previously entered · {added} new
               </Trans>
             </span>
           )}
-          {current !== toReceive && (
+          {current > 0 && current !== toReceive && (
             <span className="text-xs text-muted-foreground tabular-nums">
               <Trans>
                 Received on the draft: {current} now, {toReceive} after applying
@@ -898,7 +921,8 @@ function ProposalLine({
             </span>
           )}
           {empty > 0 && (
-            <span className="text-xs text-destructive">
+            <span className="flex items-center gap-1 text-sm font-medium text-destructive">
+              <LuCircleAlert className="size-4 shrink-0" aria-hidden />
               <Plural
                 value={empty}
                 one="# box still to fill before posting"

@@ -883,9 +883,6 @@ msgstr "{account} muhasebeleştirilmiş geçmişe sahip olduğundan kaldırılam
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {Taslağınıza # seri numarası eklendi.} other {Taslağınıza # seri numarası eklendi.}}"
 
-msgid "{added} new"
-msgstr "{added} yeni"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} zaten girildi + {added} yeni = {toReceive} mal kabul bekliyor"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + siz"
 
 msgid "Carbon account"
 msgstr "Carbon hesabı"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon teslim alınan miktarı otomatik olarak hesaplar. Miktar sütunu gerekmez."
 
 msgid "Carbon client is not available"
 msgstr "Carbon istemcisi kullanılamıyor"
@@ -17614,8 +17608,8 @@ msgstr "Tam çözünürlüğü koru"
 msgid "Keep Job"
 msgstr "İş Emrini Tut"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "Seri numaralarının başındaki sıfırları koruyun. Tedarikçinin sütun başlıklarını sonraki adımda eşleştirebilirsiniz."
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "Baştaki sıfırları koruyun. Sonraki adımda tedarikçinin sütun başlıklarını eşleştirebilirsiniz."
 
 msgid "Keep Line"
 msgstr "Satırı koru"
@@ -19173,6 +19167,9 @@ msgstr "Ada göre eşleştir"
 msgid "Match by rate"
 msgstr "Orana Göre Eşleştir"
 
+msgid "Match columns"
+msgstr "Sütunları eşleştir"
+
 msgid "Match found: {matchedId}"
 msgstr "Eşleşme bulundu: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "Hiçbiriyle eşleşme"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "Önizlemek için Parça Numarası ve Seri Numarası alanlarını eşleştirin."
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "Tedarikçinin sütunlarını Carbon alanlarıyla eşleştirin"
 
 msgid "Matched"
 msgstr "Eşleştirildi"
@@ -27957,8 +27951,8 @@ msgstr "İş emri tamamlandığında inceleme yeniden açılır ve bir sonraki s
 msgid "Review opens when the Job is completed."
 msgstr "İnceleme, İş emri tamamlandığında açılır."
 
-msgid "Review quantities and serial numbers"
-msgstr "Miktarları ve seri numaralarını inceleyin"
+msgid "Review receipt"
+msgstr "Mal kabulünü incele"
 
 msgid "Review Status"
 msgstr "İnceleme Durumu"
@@ -34875,9 +34869,6 @@ msgstr "Devre dışı bırakmak için satır menüsünü kullanın ve Hesabı De
 msgid "To Deliver"
 msgstr "Teslim Edilecek"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "Seri numaralarını içe aktarmak için yukarıdaki Seri numaralarını içe aktar seçeneğini kullanın."
-
 msgid "To Location"
 msgstr "Varış Konumu"
 
@@ -36071,8 +36062,8 @@ msgstr "Bu entegrasyonu bağlamak için planınızı yükseltin."
 msgid "Upload"
 msgstr "Yükle"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "Seri numarası olan her birim için bir satır içeren bir CSV dosyası yükleyin. Bu satın alma siparişinde gösterilen parça numarasını ve seri numarasını ekleyin."
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "Seri numaralı her birim için ayrı bir satır içeren CSV dosyası yükleyin. Satın alma siparişindeki parça numarasını ve seri numarasını ekleyin. Carbon birimleri otomatik saydığı için miktar sütunu gerekmez."
 
 msgid "Upload a PDF first"
 msgstr "Önce bir PDF yükleyin"

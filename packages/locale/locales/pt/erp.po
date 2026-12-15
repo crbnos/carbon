@@ -883,9 +883,6 @@ msgstr "{account} tem histórico contabilizado, portanto não pode ser removido.
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {# número de série adicionado ao rascunho.} other {# números de série adicionados ao rascunho.}}"
 
-msgid "{added} new"
-msgstr "Novos: {added}"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} já informados + {added} novos = {toReceive} a receber"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + você"
 
 msgid "Carbon account"
 msgstr "Conta Carbon"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "O Carbon calcula a quantidade recebida automaticamente. Não é preciso incluir uma coluna de quantidade."
 
 msgid "Carbon client is not available"
 msgstr "Cliente Carbon não está disponível"
@@ -17614,8 +17608,8 @@ msgstr "Manter resolução completa"
 msgid "Keep Job"
 msgstr "Manter Ordem de produção"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "Mantenha os zeros à esquerda nos números de série. Na próxima etapa, você poderá associar os cabeçalhos das colunas do fornecedor."
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "Mantenha os zeros à esquerda. Na próxima etapa, você poderá associar os cabeçalhos do fornecedor."
 
 msgid "Keep Line"
 msgstr "Manter linha"
@@ -19173,6 +19167,9 @@ msgstr "Corresponder por nome"
 msgid "Match by rate"
 msgstr "Corresponder por taxa"
 
+msgid "Match columns"
+msgstr "Associar colunas"
+
 msgid "Match found: {matchedId}"
 msgstr "Correspondência encontrada: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "Não corresponder a nenhum"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "Associe Número da Peça e Número de Série para visualizar."
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "Associe as colunas do fornecedor aos campos do Carbon"
 
 msgid "Matched"
 msgstr "Correspondido"
@@ -27957,8 +27951,8 @@ msgstr "A revisão é reaberta quando a ordem de produção é concluída, para 
 msgid "Review opens when the Job is completed."
 msgstr "A revisão é aberta quando a Ordem de produção é concluída."
 
-msgid "Review quantities and serial numbers"
-msgstr "Revisar quantidades e números de série"
+msgid "Review receipt"
+msgstr "Revisar recebimento"
 
 msgid "Review Status"
 msgstr "Status da Revisão"
@@ -34875,9 +34869,6 @@ msgstr "Para desativar, use o menu de linha e escolha Desativar Conta."
 msgid "To Deliver"
 msgstr "A Entregar"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "Para importar números de série, selecione “Importar números de série” acima."
-
 msgid "To Location"
 msgstr "Para Localização"
 
@@ -36071,8 +36062,8 @@ msgstr "Atualize seu plano para conectar esta integração."
 msgid "Upload"
 msgstr "Enviar arquivo"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "Envie um arquivo CSV com uma linha por unidade com número de série. Inclua o número da peça indicado neste pedido de compra e o número de série da unidade."
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "Envie um arquivo CSV com uma linha por unidade com número de série. Inclua o número da peça do pedido de compra e o número de série. O Carbon conta as unidades automaticamente, dispensando a coluna de quantidade."
 
 msgid "Upload a PDF first"
 msgstr "Envie um arquivo PDF primeiro"

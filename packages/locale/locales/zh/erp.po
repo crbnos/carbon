@@ -883,9 +883,6 @@ msgstr "{account} 有已过账的历史记录，因此无法删除。"
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {已向草稿添加 # 个序列号。} other {已向草稿添加 # 个序列号。}}"
 
-msgid "{added} new"
-msgstr "新增 {added} 个"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} 已录入 + {added} 新增 = {toReceive} 待收货"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + 你"
 
 msgid "Carbon account"
 msgstr "Carbon 账户"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon 自动计算收货数量。无需提供数量列。"
 
 msgid "Carbon client is not available"
 msgstr "Carbon 客户端不可用"
@@ -17614,8 +17608,8 @@ msgstr "保留原始分辨率"
 msgid "Keep Job"
 msgstr "保留工单"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "请保留序列号开头的零。您可在下一步骤中匹配供应商的列标题。"
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "保留前导零。下一步可以匹配供应商的列标题。"
 
 msgid "Keep Line"
 msgstr "保留行"
@@ -19173,6 +19167,9 @@ msgstr "按名称匹配"
 msgid "Match by rate"
 msgstr "按税率匹配"
 
+msgid "Match columns"
+msgstr "匹配列"
+
 msgid "Match found: {matchedId}"
 msgstr "找到匹配项：{matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "不匹配任何条件"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "请先匹配零件编号和序列号，再预览。"
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "将供应商的列与 Carbon 字段匹配"
 
 msgid "Matched"
 msgstr "已匹配"
@@ -27957,8 +27951,8 @@ msgstr "工单完成后，评审将重新打开，以便在下一版本中进行
 msgid "Review opens when the Job is completed."
 msgstr "工单完成后即开启评审。"
 
-msgid "Review quantities and serial numbers"
-msgstr "核对数量和序列号"
+msgid "Review receipt"
+msgstr "核对收货"
 
 msgid "Review Status"
 msgstr "评审状态"
@@ -34875,9 +34869,6 @@ msgstr "要停用，请使用行菜单并选择停用账户。"
 msgid "To Deliver"
 msgstr "待交付"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "要导入序列号，请使用上方的“导入序列号”。"
-
 msgid "To Location"
 msgstr "至位置"
 
@@ -36071,8 +36062,8 @@ msgstr "升级您的计划以连接此集成。"
 msgid "Upload"
 msgstr "上传"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "请上传 CSV 文件，每件按序列号管理的零件占一行。每行需包含此采购订单上的零件编号及该件的序列号。"
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "上传 CSV 文件，每件有序列号的产品占一行，填写采购订单上的零件号和序列号。Carbon 会自动统计件数，无需数量列。"
 
 msgid "Upload a PDF first"
 msgstr "先上传 PDF"

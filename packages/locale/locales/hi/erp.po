@@ -883,9 +883,6 @@ msgstr "{account} का पोस्ट किया गया इतिहा�
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {ड्राफ्ट में # सीरियल नंबर जोड़ा गया।} other {ड्राफ्ट में # सीरियल नंबर जोड़े गए।}}"
 
-msgid "{added} new"
-msgstr "नए {added}"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} पहले से दर्ज + {added} नई = {toReceive} प्राप्त करने के लिए"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + आप"
 
 msgid "Carbon account"
 msgstr "कार्बन खाता"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon प्राप्त मात्रा की गणना अपने आप करता है। मात्रा का कॉलम ज़रूरी नहीं है।"
 
 msgid "Carbon client is not available"
 msgstr "Carbon क्लाइंट उपलब्ध नहीं है"
@@ -17614,8 +17608,8 @@ msgstr "पूर्ण रिज़ॉल्यूशन रखें"
 msgid "Keep Job"
 msgstr "जॉब रखें"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "सीरियल नंबर की शुरुआत के शून्य बनाए रखें। अगले चरण में आप आपूर्तिकर्ता के कॉलम के शीर्षकों का मिलान कर सकते हैं।"
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "शुरुआती शून्य बनाए रखें। अगले चरण में आप आपूर्तिकर्ता के कॉलम शीर्षकों का मिलान कर सकते हैं।"
 
 msgid "Keep Line"
 msgstr "पंक्ति रखें"
@@ -19173,6 +19167,9 @@ msgstr "नाम से मेल खाएं"
 msgid "Match by rate"
 msgstr "दर से मेल खाएँ"
 
+msgid "Match columns"
+msgstr "कॉलम मिलाएँ"
+
 msgid "Match found: {matchedId}"
 msgstr "मिलान मिला: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "कोई भी मेल न खाएं"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "पूर्वावलोकन के लिए पार्ट नंबर और सीरियल नंबर के कॉलम का मिलान करें।"
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "आपूर्तिकर्ता के कॉलम का मिलान Carbon के फ़ील्ड से करें"
 
 msgid "Matched"
 msgstr "मेल खाया"
@@ -27957,8 +27951,8 @@ msgstr "जॉब पूरा होने पर समीक्षा फि�
 msgid "Review opens when the Job is completed."
 msgstr "जॉब पूर्ण होने पर समीक्षा खुलती है।"
 
-msgid "Review quantities and serial numbers"
-msgstr "मात्रा और सीरियल नंबर जाँचें"
+msgid "Review receipt"
+msgstr "प्राप्ति की समीक्षा करें"
 
 msgid "Review Status"
 msgstr "समीक्षा स्थिति"
@@ -34875,9 +34869,6 @@ msgstr "निष्क्रिय करने के लिए, पंक्�
 msgid "To Deliver"
 msgstr "डिलीवरी लंबित"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "सीरियल नंबर आयात करने के लिए ऊपर ‘सीरियल नंबर आयात करें’ का उपयोग करें।"
-
 msgid "To Location"
 msgstr "स्थान को"
 
@@ -36071,8 +36062,8 @@ msgstr "इस एकीकरण को कनेक्ट करने के 
 msgid "Upload"
 msgstr "अपलोड करें"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "ऐसी CSV अपलोड करें जिसमें सीरियल नंबर वाली हर इकाई के लिए एक पंक्ति हो। इस क्रय आदेश पर दिखाया गया पार्ट नंबर और उस इकाई का सीरियल नंबर दर्ज करें।"
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "CSV में सीरियल नंबर वाली हर इकाई के लिए एक पंक्ति रखें। उसमें क्रय आदेश का पार्ट नंबर और सीरियल नंबर दर्ज करके फ़ाइल अपलोड करें। Carbon इकाइयाँ अपने आप गिनता है, इसलिए मात्रा के लिए अलग कॉलम की ज़रूरत नहीं है।"
 
 msgid "Upload a PDF first"
 msgstr "पहले एक PDF अपलोड करें"

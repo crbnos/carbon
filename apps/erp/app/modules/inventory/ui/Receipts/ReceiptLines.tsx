@@ -312,7 +312,6 @@ const ReceiptLines = () => {
                       key={line.id}
                       line={line}
                       receipt={routeData?.receipt}
-                      canImportSerials={canImportSerials}
                       lineNumber={
                         canImportSerials && receiptLines.length > 1
                           ? index + 1
@@ -728,7 +727,6 @@ function ReceiptLineInspectionBadge({
 function ReceiptLineItem({
   line,
   receipt,
-  canImportSerials,
   lineNumber,
   inspection,
   requiresInspection,
@@ -751,7 +749,6 @@ function ReceiptLineItem({
 }: {
   line: ReceiptLine;
   receipt?: Receipt;
-  canImportSerials: boolean;
   lineNumber?: number;
   inspection?: ReceiptLineInspection;
   requiresInspection: boolean;
@@ -1098,13 +1095,6 @@ function ReceiptLineItem({
             label={t`Attach supporting documents`}
             onDrop={upload}
           />
-          {canImportSerials && line.requiresSerialTracking && (
-            <p className="text-xs text-muted-foreground">
-              <Trans>
-                To import serial numbers, use Import serial numbers above.
-              </Trans>
-            </p>
-          )}
           <SplitReceiptLineModal
             open={splitDisclosure.isOpen}
             line={line}

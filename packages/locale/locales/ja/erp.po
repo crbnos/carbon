@@ -883,9 +883,6 @@ msgstr "{account} は転記済の履歴があるため、削除できません�
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {下書きにシリアル番号を # 件追加しました。} other {下書きにシリアル番号を # 件追加しました。}}"
 
-msgid "{added} new"
-msgstr "新規 {added} 件"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "入力済み {already} + 新規 {added} = 入荷待ち {toReceive}"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + あなた"
 
 msgid "Carbon account"
 msgstr "Carbon勘定科目"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon が入荷数量を自動計算します。数量の列は不要です。"
 
 msgid "Carbon client is not available"
 msgstr "Carbonクライアントは利用できません。"
@@ -17614,8 +17608,8 @@ msgstr "元の解像度を維持"
 msgid "Keep Job"
 msgstr "製造指図を保持"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "シリアル番号の先頭のゼロは残してください。仕入先の列見出しは次のステップで対応付けられます。"
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "先頭のゼロは残してください。次の手順で仕入先の列見出しを対応付けられます。"
 
 msgid "Keep Line"
 msgstr "明細を維持"
@@ -19173,6 +19167,9 @@ msgstr "名前で一致"
 msgid "Match by rate"
 msgstr "レートで一致"
 
+msgid "Match columns"
+msgstr "列の対応付け"
+
 msgid "Match found: {matchedId}"
 msgstr "一致が見つかりました: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "いずれにも一致しない"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "プレビューするには、部品番号とシリアル番号に対応する列を選択してください。"
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "仕入先の列を Carbon の項目に対応付ける"
 
 msgid "Matched"
 msgstr "照合済み"
@@ -27957,8 +27951,8 @@ msgstr "製造指図が完了すると、レビューが再び開き、次のバ
 msgid "Review opens when the Job is completed."
 msgstr "レビューは、製造指図が完了すると開始されます。"
 
-msgid "Review quantities and serial numbers"
-msgstr "数量とシリアル番号を確認"
+msgid "Review receipt"
+msgstr "入荷内容の確認"
 
 msgid "Review Status"
 msgstr "レビューステータス"
@@ -34875,9 +34869,6 @@ msgstr "無効化するには、行メニューを使用して、アカウント
 msgid "To Deliver"
 msgstr "納入待ち"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "シリアル番号をインポートするには、上の「シリアル番号をインポート」を使用してください。"
-
 msgid "To Location"
 msgstr "到着地"
 
@@ -36071,8 +36062,8 @@ msgstr "このインテグレーションを接続するには、プランをア
 msgid "Upload"
 msgstr "アップロード"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "シリアル管理対象の部品 1 個につき 1 行の CSV をアップロードしてください。この発注書の部品番号と各部品のシリアル番号を記入してください。"
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "シリアル管理対象の製品1個につき1行で、発注書の部品番号とシリアル番号を記載したCSVをアップロードしてください。Carbonが自動で集計するため、数量の列は不要です。"
 
 msgid "Upload a PDF first"
 msgstr "まずPDFをアップロードしてください"

@@ -883,9 +883,6 @@ msgstr "{account} имеет проведенную историю, поэтом
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {В черновик добавлен # серийный номер.} other {Добавлено серийных номеров в черновик: #.}}"
 
-msgid "{added} new"
-msgstr "Новых: {added}"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} уже введено + {added} новых = {toReceive} ожидает приемки"
 
@@ -1196,7 +1193,7 @@ msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} вставлено, {updated} обновлено, {0} требуют исправления, {1} пропущено."
 
 msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
-msgstr "{issueCount, plural, one {Исправьте указанную ниже ошибку и повторно загрузите весь файл.} other {Исправьте указанные ниже ошибки (#) и повторно загрузите весь файл.}}"
+msgstr "{issueCount, plural, one {Исправьте # ошибку из списка ниже и повторно загрузите весь файл.} other {Исправьте указанные ниже ошибки (#) и повторно загрузите весь файл.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# изменение} few {# изменения} other {# изменений}}"
@@ -7081,9 +7078,6 @@ msgstr "Carbon + вы"
 
 msgid "Carbon account"
 msgstr "Счет Carbon"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon автоматически рассчитывает принятое количество. Столбец с количеством не нужен."
 
 msgid "Carbon client is not available"
 msgstr "Клиент Carbon недоступен"
@@ -17614,8 +17608,8 @@ msgstr "Сохранять полное разрешение"
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "Сохраните начальные нули в серийных номерах. На следующем шаге можно сопоставить заголовки столбцов поставщика."
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "Сохраните начальные нули. На следующем шаге можно сопоставить заголовки поставщика."
 
 msgid "Keep Line"
 msgstr "Оставить строку"
@@ -19173,6 +19167,9 @@ msgstr "Совпадение по имени"
 msgid "Match by rate"
 msgstr "Сопоставить по ставке"
 
+msgid "Match columns"
+msgstr "Сопоставить столбцы"
+
 msgid "Match found: {matchedId}"
 msgstr "Найдено совпадение: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "Не совпадает ни одно"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "Для предпросмотра сопоставьте столбцы «Номер детали» и «Серийный номер»."
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "Сопоставьте столбцы поставщика с полями Carbon"
 
 msgid "Matched"
 msgstr "Сопоставлено"
@@ -27957,8 +27951,8 @@ msgstr "Рассмотрение снова открывается, когда �
 msgid "Review opens when the Job is completed."
 msgstr "Проверка открывается, когда производственный заказ завершён."
 
-msgid "Review quantities and serial numbers"
-msgstr "Проверьте количество и серийные номера"
+msgid "Review receipt"
+msgstr "Проверить поступление"
 
 msgid "Review Status"
 msgstr "Статус рассмотрения"
@@ -34875,9 +34869,6 @@ msgstr "Чтобы отключить, используйте меню стро�
 msgid "To Deliver"
 msgstr "Требует доставки"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "Чтобы импортировать серийные номера, нажмите «Импортировать серийные номера» выше."
-
 msgid "To Location"
 msgstr "На локацию"
 
@@ -36071,8 +36062,8 @@ msgstr "Обновите свой план, чтобы подключить эт
 msgid "Upload"
 msgstr "Загрузить"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "Загрузите файл CSV с отдельной строкой для каждой единицы с серийным номером. Укажите номер детали из этого заказа поставщику и её серийный номер."
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "Загрузите CSV с отдельной строкой для каждой единицы с серийным номером. Укажите номер детали из заказа поставщику и серийный номер. Carbon подсчитает единицы автоматически, поэтому столбец количества не нужен."
 
 msgid "Upload a PDF first"
 msgstr "Сначала загрузите PDF"

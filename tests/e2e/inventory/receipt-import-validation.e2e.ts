@@ -15,6 +15,16 @@ async function serialReceipt(carbon: Carbon, purchaseQuantity = 3) {
   return { part, receipt: await order.receive() };
 }
 
+async function zeroReceived({ page, ui }: Carbon, partNumber: string) {
+  const quantity = page.getByLabel(`Received quantity for ${partNumber}`);
+  await quantity.fill("0");
+  await quantity.press("Tab");
+  await ui.idle();
+  await page.reload();
+  await expect(quantity).toHaveValue("0");
+  return quantity;
+}
+
 function supplierFile(part: { readableId: string }, serials: string[]) {
   return [
     "Part Number,Serial Number",
@@ -35,12 +45,15 @@ test("one invalid supplier row leaves the whole file unapplied and the scanned u
   await receipt.chooseSerialFile(
     [
       "Part Number,Serial Number",
+      ",",
       `${part.readableId},${unique("SN")}`,
       "",
       `${otherPart},${otherSerial}`
     ].join("\r\n")
   );
   const dialog = carbon.ui.in("dialog");
+  // The count excludes blank rows, but the error names the physical CSV line.
+  await dialog.sees("serials.csv (2 rows)");
   await dialog.press("Preview", { saves: true });
   await dialog.sees(/No changes were made/, /complete file/i);
   const errorRow = page
@@ -50,7 +63,7 @@ test("one invalid supplier row leaves the whole file unapplied and the scanned u
       has: page.getByRole("cell", { name: otherSerial, exact: true })
     });
   await expect(errorRow.getByRole("cell")).toHaveText([
-    "4",
+    "5",
     otherPart,
     otherSerial,
     `Part ${otherPart} is not on this receipt`
@@ -169,12 +182,7 @@ test("at zero received, the header-only template works after rejected file selec
   page
 }) => {
   const { part, receipt } = await serialReceipt(carbon);
-  const quantity = page.getByLabel(`Received quantity for ${part.readableId}`);
-  await quantity.fill("0");
-  await quantity.press("Tab");
-  await carbon.ui.idle();
-  await page.reload();
-  await expect(quantity).toHaveValue("0");
+  const quantity = await zeroReceived(carbon, part.readableId);
   const action = page.getByRole("button", {
     name: "Import serial numbers",
     exact: true
@@ -188,7 +196,11 @@ test("at zero received, the header-only template works after rejected file selec
   ).toBeVisible();
   await action.press("Enter");
   const dialog = carbon.ui.in("dialog");
-  await dialog.sees(/one row per serialized unit/i, /leading zeros/i);
+  await dialog.sees(
+    /one row per serialized unit/i,
+    /no quantity column/i,
+    /leading zeros/i
+  );
   const downloading = page.waitForEvent("download");
   await dialog.press("Download template");
   const template = await downloading;
@@ -215,6 +227,60 @@ test("at zero received, the header-only template works after rejected file selec
   await expect(page.getByPlaceholder("Serial 1", { exact: true })).toHaveValue(
     serial
   );
+});
+
+test("on a phone, a long supplier heading stays readable and only the six delivered units count", async ({
+  carbon,
+  page
+}) => {
+  const { part, receipt } = await serialReceipt(carbon, 10);
+  await zeroReceived(carbon, part.readableId);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const heading =
+    "ManufacturerAssignedComponentIdentifierOnTheCustomerPurchaseOrder";
+  const serials = ["004101", "004102", "004103", "004104", "004105", "004106"];
+  await receipt.chooseSerialFile(
+    [
+      `${heading},S/N`,
+      ",",
+      "  ,  ",
+      ...serials.map((serial) => `${part.readableId},${serial}`)
+    ].join("\n")
+  );
+  const dialog = carbon.ui.in("dialog");
+  const modal = page.getByRole("dialog");
+  await dialog.sees("serials.csv (6 rows)");
+  await modal
+    .getByRole("button", { name: "Part Number", exact: true })
+    .filter({ hasText: "Choose a column" })
+    .click();
+  // A truncated heading still has its full text in the DOM. Check that the
+  // text fits before choosing a column and again after closing the list.
+  const fits = (el: HTMLElement | SVGElement) =>
+    el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight;
+  const option = page.getByRole("option", { name: heading, exact: true });
+  const optionText = option.getByText(heading, { exact: true });
+  await expect(optionText).toBeVisible();
+  expect(await optionText.evaluate(fits)).toBe(true);
+  await option.click();
+  const selected = modal
+    .getByRole("button", { name: "Part Number", exact: true })
+    .getByText(heading, { exact: true });
+  await expect(selected).toBeVisible();
+  expect(await selected.evaluate(fits)).toBe(true);
+
+  const samples = modal.getByRole("list", { name: "Sample values" });
+  await expect(samples.getByRole("listitem")).toHaveText([
+    part.readableId,
+    "004101",
+    "004102",
+    "004103"
+  ]);
+  await dialog.press("Preview", { saves: true });
+  await dialog.sees("6 to receive", "4 will stay open");
+  await dialog.lacks(/6 new/, /0 now/);
+  await dialog.press("Cancel");
 });
 
 test("a supporting CSV stays an attachment until imported, and applying it twice counts only new units", async ({

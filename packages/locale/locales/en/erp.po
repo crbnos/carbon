@@ -883,9 +883,6 @@ msgstr "{account} has posted history, so it cannot be removed."
 msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 msgstr "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
 
-msgid "{added} new"
-msgstr "{added} new"
-
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} already entered + {added} new = {toReceive} to receive"
 
@@ -7081,9 +7078,6 @@ msgstr "Carbon + you"
 
 msgid "Carbon account"
 msgstr "Carbon account"
-
-msgid "Carbon calculates the received quantity automatically. No quantity column is required."
-msgstr "Carbon calculates the received quantity automatically. No quantity column is required."
 
 msgid "Carbon client is not available"
 msgstr "Carbon client is not available"
@@ -17614,8 +17608,8 @@ msgstr "Keep full resolution"
 msgid "Keep Job"
 msgstr "Keep Job"
 
-msgid "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
-msgstr "Keep leading zeros in serial numbers. You can match your supplier's column headings in the next step."
+msgid "Keep leading zeros. You can match your supplier's headings next."
+msgstr "Keep leading zeros. You can match your supplier's headings next."
 
 msgid "Keep Line"
 msgstr "Keep Line"
@@ -19173,6 +19167,9 @@ msgstr "Match by name"
 msgid "Match by rate"
 msgstr "Match by rate"
 
+msgid "Match columns"
+msgstr "Match columns"
+
 msgid "Match found: {matchedId}"
 msgstr "Match found: {matchedId}"
 
@@ -19181,9 +19178,6 @@ msgstr "Match none"
 
 msgid "Match Part Number and Serial Number to preview."
 msgstr "Match Part Number and Serial Number to preview."
-
-msgid "Match your supplier's columns to Carbon's fields"
-msgstr "Match your supplier's columns to Carbon's fields"
 
 msgid "Matched"
 msgstr "Matched"
@@ -27957,8 +27951,8 @@ msgstr "Review opens again when the Job is completed, to make a correction as th
 msgid "Review opens when the Job is completed."
 msgstr "Review opens when the Job is completed."
 
-msgid "Review quantities and serial numbers"
-msgstr "Review quantities and serial numbers"
+msgid "Review receipt"
+msgstr "Review receipt"
 
 msgid "Review Status"
 msgstr "Review Status"
@@ -34875,9 +34869,6 @@ msgstr "To deactivate, use the row menu and choose Deactivate Account."
 msgid "To Deliver"
 msgstr "To Deliver"
 
-msgid "To import serial numbers, use Import serial numbers above."
-msgstr "To import serial numbers, use Import serial numbers above."
-
 msgid "To Location"
 msgstr "To Location"
 
@@ -36071,8 +36062,8 @@ msgstr "Upgrade your plan to connect this integration."
 msgid "Upload"
 msgstr "Upload"
 
-msgid "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
-msgstr "Upload a CSV with one row per serialized unit. Include the part number shown on this purchase order and its serial number."
+msgid "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
+msgstr "Upload a CSV with one row per serialized unit, including the purchase order part number and serial number. Carbon counts the units automatically, so no quantity column is needed."
 
 msgid "Upload a PDF first"
 msgstr "Upload a PDF first"
