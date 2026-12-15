@@ -10790,12 +10790,14 @@ export async function releaseApprovedPurchaseOrder(
     notification,
     supplierContact,
     cc,
+    bcc,
     locale
   }: {
     purchaseOrderId: string;
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
+    bcc?: string[];
     locale?: string;
   }
 ) {
@@ -10828,6 +10830,7 @@ export async function releaseApprovedPurchaseOrder(
           document: true,
           to: email.to,
           cc: cc?.length ? cc : undefined,
+          bcc: bcc?.length ? bcc : undefined,
           from: email.from,
           subject: email.subject,
           html: email.html,
@@ -10867,6 +10870,7 @@ export async function decidePendingPurchaseOrderRequest(
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
+    bcc?: string[];
     locale?: string;
   }
 ) {

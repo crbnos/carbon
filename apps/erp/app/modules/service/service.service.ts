@@ -3283,6 +3283,7 @@ export async function emailServiceJobEstimate(
     serviceJobId: string;
     customerContactId: string;
     cc?: string[];
+    bcc?: string[];
     companyName: string;
     total: string;
     itemName: string | null;
@@ -3321,6 +3322,7 @@ export async function emailServiceJobEstimate(
     document: true,
     to: [user.data.email, recipient.email],
     cc: args.cc?.length ? args.cc : undefined,
+    bcc: args.bcc?.length ? args.bcc : undefined,
     from: user.data.email,
     subject: `Estimate ${args.serviceJobId}`,
     html,

@@ -22286,6 +22286,9 @@ msgstr "Rien n'a été appliqué. Vérifiez la proposition mise à jour et appli
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Rien n'a été importé. Corriger ces lignes :"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Rien pour le moment. Une étape n'offre des valeurs qu'une fois configurée."
 
@@ -29544,14 +29547,26 @@ msgstr "Envoyer la demande d'achat"
 msgid "Send RFQ to Suppliers"
 msgstr "Envoyer l'appel d'offres aux fournisseurs"
 
+msgid "Send the estimate"
+msgstr ""
+
 msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
 msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Envoyer à Carbon"
-
-msgid "Send Via"
-msgstr "Envoyer via"
 
 msgid "Send via email"
 msgstr "Envoyer par e-mail"
@@ -30002,9 +30017,6 @@ msgstr "Partagez un lien de portail personnalisé pour que les clients puissent 
 
 msgid "Share link"
 msgstr "Partager le lien"
-
-msgid "Share Link"
-msgstr "Lien de partage"
 
 msgid "Share Quote"
 msgstr "Partager le devis"
@@ -35578,9 +35590,6 @@ msgstr "Tapez un nom pour créer un libellé."
 
 msgid "Type a value and press Enter…"
 msgstr "Tapez une valeur et appuyez sur Entrée…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Tapez un e-mail et appuyez sur Entrée pour ajouter un destinataire externe"
 
 msgid "Type of Permission Update"
 msgstr "Type de mise à jour d'autorisation"

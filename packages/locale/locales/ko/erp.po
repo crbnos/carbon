@@ -22286,6 +22286,9 @@ msgstr "아무것도 적용되지 않았습니다. 업데이트된 제안을 확
 msgid "Nothing was imported. Fix these lines:"
 msgstr "가져온 것이 없습니다. 다음 라인을 수정하세요:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "아직 없습니다. 단계는 구성된 후에만 값을 제공합니다."
 
@@ -29544,14 +29547,26 @@ msgstr "구매요청 발송"
 msgid "Send RFQ to Suppliers"
 msgstr "공급업체에 RFQ 전송"
 
+msgid "Send the estimate"
+msgstr ""
+
 msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
 msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon에 보내기"
-
-msgid "Send Via"
-msgstr "전송 방법"
 
 msgid "Send via email"
 msgstr "이메일로 보내기"
@@ -30001,9 +30016,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "고객이 주문과 문서를 추적할 수 있도록 브랜드 포털 링크를 공유하세요."
 
 msgid "Share link"
-msgstr "링크 공유"
-
-msgid "Share Link"
 msgstr "링크 공유"
 
 msgid "Share Quote"
@@ -35578,9 +35590,6 @@ msgstr "라벨을 생성할 이름을 입력하세요."
 
 msgid "Type a value and press Enter…"
 msgstr "값을 입력하고 Enter를 누르세요…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "이메일을 입력하고 Enter 키를 눌러 외부 수신자를 추가하세요"
 
 msgid "Type of Permission Update"
 msgstr "권한 업데이트 유형"

@@ -15878,6 +15878,7 @@ export async function emailQuote(
     quote: NonNullable<Awaited<ReturnType<typeof getQuote>>["data"]>;
     customerContactId: string;
     cc?: string[];
+    bcc?: string[];
     fileName: string;
     documentFilePath: string;
   }
@@ -15931,6 +15932,7 @@ export async function emailQuote(
     document: true,
     to: [user.data.email, customerContact.data.contact!.email!],
     cc: args.cc?.length ? args.cc : undefined,
+    bcc: args.bcc?.length ? args.bcc : undefined,
     from: user.data.email,
     subject: `Quote ${getQuoteDisplayId(args.quote)}`,
     html,

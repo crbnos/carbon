@@ -22286,6 +22286,9 @@ msgstr "Nothing was applied. Review the updated proposal and apply again."
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nothing was imported. Fix these lines:"
 
+msgid "Nothing will be sent."
+msgstr "Nothing will be sent."
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nothing yet. A step only offers values once it is configured."
 
@@ -29544,14 +29547,26 @@ msgstr "Send Requisition"
 msgid "Send RFQ to Suppliers"
 msgstr "Send RFQ to Suppliers"
 
+msgid "Send the estimate"
+msgstr "Send the estimate"
+
 msgid "Send the invoice"
 msgstr "Send the invoice"
 
+msgid "Send the purchase order"
+msgstr "Send the purchase order"
+
+msgid "Send the quote"
+msgstr "Send the quote"
+
+msgid "Send the sales order"
+msgstr "Send the sales order"
+
+msgid "Send the supplier quote"
+msgstr "Send the supplier quote"
+
 msgid "Send to Carbon"
 msgstr "Send to Carbon"
-
-msgid "Send Via"
-msgstr "Send Via"
 
 msgid "Send via email"
 msgstr "Send via email"
@@ -30002,9 +30017,6 @@ msgstr "Share a branded portal link so customers can track their orders and docu
 
 msgid "Share link"
 msgstr "Share link"
-
-msgid "Share Link"
-msgstr "Share Link"
 
 msgid "Share Quote"
 msgstr "Share Quote"
@@ -35578,9 +35590,6 @@ msgstr "Type a name to create a label."
 
 msgid "Type a value and press Enter…"
 msgstr "Type a value and press Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Type an email and press Enter to add an external recipient"
 
 msgid "Type of Permission Update"
 msgstr "Type of Permission Update"

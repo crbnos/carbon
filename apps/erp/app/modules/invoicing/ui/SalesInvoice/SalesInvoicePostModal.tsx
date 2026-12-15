@@ -23,8 +23,6 @@ import {
   Td,
   Th,
   Thead,
-  ToggleGroup,
-  ToggleGroupItem,
   Tr,
   toast,
   VStack
@@ -723,99 +721,39 @@ const SalesInvoicePostBody = ({
           )}
 
           {(canEmail || canStripe) && (
-            <>
-              <Hidden name="notification" value={notificationType} />
-              <Recipients.Root
-                defaultShown={defaultCc.length > 0 ? ["cc"] : []}
-              >
-                <Recipients.Row label={t`Send`}>
-                  <div className="flex h-10 items-center max-md:h-11">
-                    <ToggleGroup
-                      type="single"
-                      aria-label={t`Send the invoice`}
-                      value={notificationType}
-                      onValueChange={(value) => {
-                        if (value) setNotificationType(value as SendVia);
-                      }}
-                      className="w-full gap-0 rounded-lg border border-border bg-muted p-0.5"
-                    >
-                      {sendOptions.map((option) => (
-                        <ToggleGroupItem
-                          key={option.value}
-                          value={option.value}
-                          className="h-6 flex-1 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 ease-out hover:bg-transparent hover:text-foreground active:scale-[0.97] data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-button-base hover:data-[state=on]:bg-background"
-                        >
-                          {option.label}
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  </div>
-                </Recipients.Row>
-                {notificationType === "None" && (
-                  <p className="px-3 py-2.5 text-sm text-muted-foreground">
-                    <Trans>
-                      Posted without sending. You can send it from the invoice
-                      later.
-                    </Trans>
-                  </p>
-                )}
-                {/* Hidden, not removed, while they don't apply, so what was
-                    typed stays. The server reads cc and bcc for Email only. */}
-                <Recipients.Row
-                  label={t`To`}
-                  hidden={notificationType === "None"}
-                  end={
-                    notificationType === "Email" && (
-                      <>
-                        <Recipients.Reveal row="cc">{t`CC`}</Recipients.Reveal>
-                        <Recipients.Reveal row="bcc">{t`BCC`}</Recipients.Reveal>
-                      </>
-                    )
-                  }
-                >
-                  <CustomerContact
-                    name="customerContact"
-                    label=""
-                    aria-label={t`To`}
-                    customer={customerId ?? undefined}
-                    warnIfNoEmail={notificationType === "Email"}
-                    onMissingEmailChange={setContactMissingEmail}
-                    onChange={(contact) => {
-                      setContactId(contact?.id ?? null);
-                      // A different contact may have an email of its own, so
-                      // drop anything typed for the previous one.
-                      setStripeEmail("");
-                      setCommittedEmail(undefined);
-                    }}
-                  />
-                </Recipients.Row>
-                <Recipients.Row
-                  id="cc"
-                  label={t`CC`}
-                  htmlFor="cc"
-                  collapsed
-                  hidden={notificationType !== "Email"}
-                >
-                  <Recipients.Input
-                    name="cc"
-                    customerId={customerId ?? undefined}
-                  />
-                </Recipients.Row>
-                <Recipients.Row
-                  id="bcc"
-                  label={t`BCC`}
-                  htmlFor="bcc"
-                  collapsed
-                  hidden={notificationType !== "Email"}
-                >
-                  <Recipients.Input
-                    name="bcc"
-                    customerId={customerId ?? undefined}
-                    placeholder={t`Hidden from the other recipients`}
-                  />
-                </Recipients.Row>
-              </Recipients.Root>
-            </>
+            <Recipients.Send
+              aria-label={t`Send the invoice`}
+              value={notificationType}
+              onChange={setNotificationType}
+              options={sendOptions}
+              hasDefaultCc={defaultCc.length > 0}
+              search={{ customerId: customerId ?? undefined }}
+              note={
+                notificationType === "None" ? (
+                  <Trans>
+                    Posted without sending. You can send it from the invoice
+                    later.
+                  </Trans>
+                ) : undefined
+              }
+              to={
+                <CustomerContact
+                  name="customerContact"
+                  label=""
+                  aria-label={t`To`}
+                  customer={customerId ?? undefined}
+                  warnIfNoEmail={notificationType === "Email"}
+                  onMissingEmailChange={setContactMissingEmail}
+                  onChange={(contact) => {
+                    setContactId(contact?.id ?? null);
+                    // A different contact may have an email of its own, so
+                    // drop anything typed for the previous one.
+                    setStripeEmail("");
+                    setCommittedEmail(undefined);
+                  }}
+                />
+              }
+            />
           )}
           {isStripe && contactId && (
             <StripeCustomerPanel

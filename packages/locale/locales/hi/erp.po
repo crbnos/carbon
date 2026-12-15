@@ -22286,6 +22286,9 @@ msgstr "कुछ भी लागू नहीं हुआ। अद्यत�
 msgid "Nothing was imported. Fix these lines:"
 msgstr "कुछ भी आयात नहीं किया गया। ये लाइनें ठीक करें:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "अभी कुछ नहीं। एक चरण केवल तभी मान प्रदान करता है जब इसे कॉन्फ़िगर किया जाता है।"
 
@@ -29544,14 +29547,26 @@ msgstr "खरीद अनुरोध भेजें"
 msgid "Send RFQ to Suppliers"
 msgstr "आपूर्तिकर्ताओं को RFQ भेजें"
 
+msgid "Send the estimate"
+msgstr ""
+
 msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
 msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
-
-msgid "Send Via"
-msgstr "के माध्यम से भेजें"
 
 msgid "Send via email"
 msgstr "ईमेल द्वारा भेजें"
@@ -30001,9 +30016,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "एक ब्रांडेड पोर्टल लिंक साझा करें ताकि ग्राहक अपने ऑर्डर और दस्तावेज़ों को ट्रैक कर सकें।"
 
 msgid "Share link"
-msgstr "लिंक साझा करें"
-
-msgid "Share Link"
 msgstr "लिंक साझा करें"
 
 msgid "Share Quote"
@@ -35578,9 +35590,6 @@ msgstr "लेबल बनाने के लिए एक नाम टाइ
 
 msgid "Type a value and press Enter…"
 msgstr "एक मान दर्ज करें और Enter दबाएँ…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "एक ईमेल टाइप करें और एक बाहरी प्राप्तकर्ता जोड़ने के लिए Enter दबाएं"
 
 msgid "Type of Permission Update"
 msgstr "अनुमति अपडेट का प्रकार"

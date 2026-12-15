@@ -2,9 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useField } from "@carbon/form";
-import { cn, FormControl, FormErrorMessage } from "@carbon/react";
+import { Hidden, useField } from "@carbon/form";
+import {
+  cn,
+  FormControl,
+  FormErrorMessage,
+  ToggleGroup,
+  ToggleGroupItem
+} from "@carbon/react";
 import { getTestId } from "@carbon/testing";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type ComponentProps,
   createContext,
@@ -205,4 +212,103 @@ function Input({
   );
 }
 
-export const Recipients = { Root, Row, Reveal, Input };
+/**
+ * How a document goes out, and to whom, as one box: a Send row (`options`),
+ * then To with CC and BCC behind buttons for Email. Posts `notification`,
+ * `cc` and `bcc`; `to` is the caller's contact field, drawn bare
+ * (`label=""` and an `aria-label`).
+ *
+ * A `note` takes the recipients' place, as "None" does with its own line.
+ * Rows that don't apply hide rather than unmount, so what was typed stays:
+ * the server reads cc and bcc for Email only.
+ */
+function Send<V extends string>({
+  value,
+  onChange,
+  options,
+  to,
+  note,
+  search,
+  hasDefaultCc = false,
+  "aria-label": ariaLabel
+}: {
+  value: V;
+  onChange: (value: V) => void;
+  /** Every way to send; "None" is Don't send. */
+  options: { value: V; label: ReactNode }[];
+  to: ReactNode;
+  /** In place of the recipients, e.g. a share link. */
+  note?: ReactNode;
+  /** Whom CC and BCC suggest. */
+  search?: Pick<ComponentProps<typeof RecipientsInput>, "type" | "customerId">;
+  /** CC starts open: a collapsed row would post none of its addresses. */
+  hasDefaultCc?: boolean;
+  "aria-label": string;
+}) {
+  const { t } = useLingui();
+  const shownNote =
+    note ??
+    (value === "None" ? <Trans>Nothing will be sent.</Trans> : undefined);
+  const isEmail = value === "Email";
+  return (
+    <>
+      <Hidden name="notification" value={value} />
+      <Root defaultShown={hasDefaultCc ? ["cc"] : []}>
+        <Row label={t`Send`}>
+          <div className="flex h-10 items-center max-md:h-11">
+            <ToggleGroup
+              type="single"
+              aria-label={ariaLabel}
+              value={value}
+              onValueChange={(next) => {
+                if (next) onChange(next as V);
+              }}
+              className="w-full gap-0 rounded-lg border border-border bg-muted p-0.5"
+            >
+              {options.map((option) => (
+                <ToggleGroupItem
+                  key={option.value}
+                  value={option.value}
+                  className="h-6 flex-1 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 ease-out hover:bg-transparent hover:text-foreground active:scale-[0.97] data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-button-base hover:data-[state=on]:bg-background"
+                >
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        </Row>
+        {shownNote && (
+          <div className="px-3 py-2.5 text-sm text-muted-foreground">
+            {shownNote}
+          </div>
+        )}
+        <Row
+          label={t`To`}
+          hidden={!!shownNote}
+          end={
+            isEmail && (
+              <>
+                <Reveal row="cc">{t`CC`}</Reveal>
+                <Reveal row="bcc">{t`BCC`}</Reveal>
+              </>
+            )
+          }
+        >
+          {to}
+        </Row>
+        <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={!isEmail}>
+          <Input name="cc" {...search} />
+        </Row>
+        <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={!isEmail}>
+          <Input
+            name="bcc"
+            placeholder={t`Hidden from the other recipients`}
+            {...search}
+          />
+        </Row>
+      </Root>
+    </>
+  );
+}
+
+export const Recipients = { Root, Row, Reveal, Input, Send };

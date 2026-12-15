@@ -20,11 +20,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
 import { useParams } from "react-router";
-import {
-  EmailRecipients,
-  SelectControlled,
-  SupplierContact
-} from "~/components/Form";
+import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { path } from "~/utils/path";
 import { purchaseOrderApprovalValidator } from "../../purchasing.models";
@@ -118,35 +114,27 @@ const PurchaseOrderApprovalBody = ({
               : "Are you sure you want to reject this purchase order? The requester will be notified."}
           </p>
           {isApproving && canEmail && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                {
-                  label: t`None`,
-                  value: "None"
-                },
-                {
-                  label: t`Email`,
-                  value: "Email"
-                }
-              ]}
+            <Recipients.Send
+              aria-label={t`Send the purchase order`}
               value={notificationType}
-              onChange={(t) => {
-                if (t) setNotificationType(t.value);
-              }}
+              onChange={setNotificationType}
+              options={[
+                { value: "Email", label: t`Email` },
+                { value: "None", label: t`Don't send` }
+              ]}
+              hasDefaultCc={defaultCc.length > 0}
+              search={{ type: "employee" }}
+              to={
+                <SupplierContact
+                  name="supplierContact"
+                  label=""
+                  aria-label={t`To`}
+                  supplier={purchaseOrder?.supplierId ?? undefined}
+                  warnIfNoEmail={notificationType === "Email"}
+                  onMissingEmailChange={setContactMissingEmail}
+                />
+              }
             />
-          )}
-          {isApproving && notificationType === "Email" && (
-            <>
-              <SupplierContact
-                name="supplierContact"
-                supplier={purchaseOrder?.supplierId ?? undefined}
-                warnIfNoEmail
-                onMissingEmailChange={setContactMissingEmail}
-              />
-              <EmailRecipients name="cc" label={t`CC`} type="employee" />
-            </>
           )}
         </VStack>
       </ModalBody>

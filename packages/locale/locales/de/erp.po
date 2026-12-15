@@ -22286,6 +22286,9 @@ msgstr "Nichts wurde übernommen. Prüfen Sie den aktualisierten Vorschlag und �
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nichts wurde importiert. Beheben Sie diese Positionen:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Noch nichts. Ein Schritt bietet Werte erst nach der Konfiguration an."
 
@@ -29544,14 +29547,26 @@ msgstr "Bestellanforderung senden"
 msgid "Send RFQ to Suppliers"
 msgstr "RFQ an Lieferanten senden"
 
+msgid "Send the estimate"
+msgstr ""
+
 msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
 msgstr ""
 
 msgid "Send to Carbon"
 msgstr "An Carbon senden"
-
-msgid "Send Via"
-msgstr "Senden über"
 
 msgid "Send via email"
 msgstr "Per E-Mail senden"
@@ -30001,9 +30016,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "Teilen Sie einen Portallink mit Ihrem Branding, damit Kunden ihre Bestellungen und Dokumente verfolgen können."
 
 msgid "Share link"
-msgstr "Link teilen"
-
-msgid "Share Link"
 msgstr "Link teilen"
 
 msgid "Share Quote"
@@ -35578,9 +35590,6 @@ msgstr "Geben Sie einen Namen ein, um eine Bezeichnung zu erstellen."
 
 msgid "Type a value and press Enter…"
 msgstr "Geben Sie einen Wert ein und drücken Sie die Eingabetaste…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Geben Sie eine E-Mail ein und drücken Sie die Eingabetaste, um einen externen Empfänger hinzuzufügen"
 
 msgid "Type of Permission Update"
 msgstr "Art der Berechtigungsaktualisierung"

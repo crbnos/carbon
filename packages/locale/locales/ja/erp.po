@@ -22286,6 +22286,9 @@ msgstr "何も適用されませんでした。更新された提案を確認し
 msgid "Nothing was imported. Fix these lines:"
 msgstr "何もインポートされませんでした。これらの行を修正してください："
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "まだ何もありません。ステップは構成されると値を提供します。"
 
@@ -29544,14 +29547,26 @@ msgstr "購買依頼を送信"
 msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
 
+msgid "Send the estimate"
+msgstr ""
+
 msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
 msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
-
-msgid "Send Via"
-msgstr "経由で送信"
 
 msgid "Send via email"
 msgstr "メールで送信"
@@ -30001,9 +30016,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "ブランド化されたポータルリンクを共有して、得意先が注文とドキュメントを追跡できるようにします。"
 
 msgid "Share link"
-msgstr "リンクを共有"
-
-msgid "Share Link"
 msgstr "リンクを共有"
 
 msgid "Share Quote"
@@ -35578,9 +35590,6 @@ msgstr "名前を入力してラベルを作成してください。"
 
 msgid "Type a value and press Enter…"
 msgstr "値を入力して Enter キーを押してください…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "メールを入力して Enter キーを押し、社外受取人を追加します"
 
 msgid "Type of Permission Update"
 msgstr "権限更新のタイプ"
