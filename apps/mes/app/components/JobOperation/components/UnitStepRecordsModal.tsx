@@ -53,7 +53,7 @@ export function UnitStepRecordsModal({
           <ModalTitle>
             <Trans>Step Records</Trans>
           </ModalTitle>
-          <ModalDescription>{unit.readableId ?? unit.id}</ModalDescription>
+          <ModalDescription>{unit.readableId || unit.id}</ModalDescription>
         </ModalHeader>
         <ModalBody>
           <UnitStepRecordsBody operationId={operationId} unitId={unit.id} />

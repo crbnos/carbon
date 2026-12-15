@@ -9,7 +9,10 @@
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { now } from "@internationalized/date";
-import { deleteAttributeRecord } from "@mes/services/operations.service";
+import {
+  deleteAttributeRecord,
+  getUnitStepRecords
+} from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { mesFloor } from "@tests/helpers/mes-floor";
@@ -145,7 +148,7 @@ async function inspectionStep(client: Client, company: Company) {
     return { records, files };
   };
 
-  return { stepId, file, upload, record, rows };
+  return { floor, stepId, file, upload, record, rows };
 }
 
 /** The toast a response's flash cookie carries. */
@@ -279,6 +282,37 @@ test("one unit's record cannot take another unit's photo", async ({
   const { records, files } = await step.rows();
   expect(records).toHaveLength(1);
   expect(files).toHaveLength(2);
+});
+
+test("a unit's history has its own photos, in the order the step asks for them", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  await step.record([step.file("front", "a"), step.file("side", "b")]);
+  await step.record([step.file("side", "d"), step.file("front", "c")], {
+    index: 1
+  });
+  const history = await getUnitStepRecords(client, {
+    companyId: company.companyId,
+    operationId: step.floor.operationId,
+    trackedEntityId: step.floor.unit(2)
+  });
+  expect(
+    history.data?.flatMap((operation) =>
+      operation.jobOperationStep.flatMap((recorded) =>
+        recorded.jobOperationStepRecord.flatMap((record) =>
+          record.jobOperationStepRecordFile.map(({ label, path }) => [
+            label,
+            path
+          ])
+        )
+      )
+    )
+  ).toEqual([
+    ["Front", step.file("front", "c").path],
+    ["Side", step.file("side", "d").path]
+  ]);
 });
 
 test("the cleanup finds only old photos that no record uses", async ({
