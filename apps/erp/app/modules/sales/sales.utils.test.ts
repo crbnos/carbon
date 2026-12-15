@@ -9,6 +9,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   applyPriceRules,
+  canDeleteRentalAgreement,
   configurationSurcharge,
   configuredQuoteBasePrice,
   contractInvoiceTotals,
@@ -22,6 +23,7 @@ import {
   decideRecalcPricing,
   deliveryCheckRounds,
   getEffectiveDefaultMarkups,
+  holdsDeposit,
   leaseCommencementPreview,
   leaseTermMonths,
   nextDeliveryDateRecord,
@@ -513,6 +515,38 @@ describe("repricedUnitPrice", () => {
   it("is today's price at the line's precision when it differs", () => {
     expect(repricedUnitPrice(current(104.5678), 110, 2)).toBe(104.57);
     expect(repricedUnitPrice(current(104.5678), 110, 4)).toBe(104.5678);
+  });
+});
+
+describe("canDeleteRentalAgreement", () => {
+  it("allows a Draft and one cancelled before activation, nothing else", () => {
+    expect(
+      canDeleteRentalAgreement({ status: "Draft", activatedAt: null })
+    ).toBe(true);
+    expect(
+      canDeleteRentalAgreement({ status: "Cancelled", activatedAt: null })
+    ).toBe(true);
+    const activatedAt = "2026-08-07T00:00:00Z";
+    expect(canDeleteRentalAgreement({ status: "Cancelled", activatedAt })).toBe(
+      false
+    );
+    expect(canDeleteRentalAgreement({ status: "Active", activatedAt })).toBe(
+      false
+    );
+    expect(canDeleteRentalAgreement({ status: "Closed", activatedAt })).toBe(
+      false
+    );
+  });
+});
+
+describe("holdsDeposit", () => {
+  it("counts every payment but a voided one", () => {
+    expect(holdsDeposit([])).toBe(false);
+    expect(holdsDeposit([{ status: "Voided" }])).toBe(false);
+    expect(holdsDeposit([{ status: "Voided" }, { status: "Draft" }])).toBe(
+      true
+    );
+    expect(holdsDeposit([{ status: "Posted" }])).toBe(true);
   });
 });
 

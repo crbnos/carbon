@@ -526,6 +526,28 @@ export function rentalEquipmentStatus(
   return back > 0 ? "Returned" : null;
 }
 
+/** A Draft, or one cancelled before it was ever activated: neither has billed
+ *  or delivered anything. `deleteRentalAgreement` filters on the same rule. */
+export function canDeleteRentalAgreement(agreement: {
+  status: Database["public"]["Enums"]["rentalAgreementStatus"] | null;
+  activatedAt: string | null;
+}): boolean {
+  return (
+    agreement.status === "Draft" ||
+    (agreement.status === "Cancelled" && agreement.activatedAt === null)
+  );
+}
+
+/** A deposit or refund still on the books. A voided one holds nothing, so it
+ *  neither blocks a delete nor keeps a Draft cancellable. */
+export function holdsDeposit(
+  payments: {
+    status: Database["public"]["Enums"]["paymentStatus"] | null;
+  }[]
+): boolean {
+  return payments.some((payment) => payment.status !== "Voided");
+}
+
 /** The last Posted shipment that delivered the unit and the last Posted receipt that returned it. */
 export function rentalLineDocuments(
   lineId: string,
