@@ -165,7 +165,7 @@ test("labor on a consume-to-project job posts to the project, and a repost rever
  *  employee's job at the job's location in `laborCategoryId`. */
 async function shopHour(
   f: ProjectCompany,
-  options: { laborCategoryId: string | null }
+  options: { laborCategoryId: string | null; consumeToProject?: boolean }
 ) {
   const { itemId, locationId } = await f.addStockedItem("bolt", {
     quantity: 10,
@@ -175,7 +175,8 @@ async function shopHour(
     locationId,
     materialItemId: itemId,
     quantityPerParent: 1,
-    jobQuantity: 1
+    jobQuantity: 1,
+    consumeToProject: options.consumeToProject
   });
   await f.db
     .insertInto("employeeJob")
@@ -238,6 +239,57 @@ test("shop labor carries the employee's labor category on its Labor ledger row",
   expect(entries).toEqual([]);
 });
 
+/** The absorption accounts in the Production report's tie-out, for all time. */
+async function absorption(
+  f: ProjectCompany,
+  client: Parameters<typeof callersOf>[1]
+) {
+  const { tieOut } = unwrap(
+    await getProductionReport(callersOf(f, client).system(), {
+      startDate: "2000-01-01",
+      endDate: "2099-12-31"
+    })
+  );
+  if (!tieOut || tieOut === "unavailable") throw new Error(String(tieOut));
+  return tieOut.absorption;
+}
+
+test("time moved from WIP to a project by an edit ties out, with the project's part listed apart", async ({
+  db,
+  client
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Expense" });
+  const { job, eventId } = await shopHour(f, {
+    laborCategoryId: f.laborCategoryId,
+    consumeToProject: false
+  });
+  const post = () => postProductionEvent(f.ctx, { productionEventId: eventId });
+  expect((await post()).data?.success).toBe(true);
+  await f.db
+    .updateTable("job")
+    .set({
+      projectId: f.projectId,
+      projectElementId: f.elementId,
+      consumeToProject: true
+    })
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  // One journal takes the hour out of WIP and charges two to the project.
+  await setEventEnd(f, eventId, "2026-10-06T01:30:00Z");
+  expect((await post()).data?.success).toBe(true);
+  const labor = (await absorption(f, client)).find(
+    (account) => account.accountId === f.account("labor-absorption")
+  );
+  expect(labor).toMatchObject({
+    report: 0,
+    other: [{ sourceType: "Project Time", amount: 100 }],
+    trialBalance: 100,
+    difference: 0
+  });
+});
+
 test("project labor and overhead on the account job WIP uses tie out in the Production report", async ({
   db,
   client
@@ -258,18 +310,12 @@ test("project labor and overhead on the account job WIP uses tie out in the Prod
     .where("id", "=", job.workCenterId)
     .where("companyId", "=", f.companyId)
     .execute();
-  const period = { startDate: "2000-01-01", endDate: "2099-12-31" };
-  const absorbed = async () => {
-    const { tieOut } = unwrap(
-      await getProductionReport(callersOf(f, client).system(), period)
-    );
-    if (!tieOut || tieOut === "unavailable") return tieOut;
-    return tieOut.absorption.map((account) => [
+  const absorbed = async () =>
+    (await absorption(f, client)).map((account) => [
       account.accountId,
       account.report,
       account.difference
     ]);
-  };
 
   const post = () => postProductionEvent(f.ctx, { productionEventId: eventId });
   expect((await post()).data?.success).toBe(true);

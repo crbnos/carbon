@@ -336,6 +336,13 @@ test("outside processing, scrap and a close with a balance each leave WIP as the
     ["J-scrapped", 1, 0],
     ["J-outside", 0, 20]
   ]);
+  const units = (lines: typeof month.lines) =>
+    lines.map((line) => [line.movement, line.quantity]);
+  expect(units(month.lines).toSorted()).toEqual([
+    ["Materials Issued", 2],
+    ["Outside Processing", 4],
+    ["Scrapped", 1]
+  ]);
 
   // Two more scrapped the same day with no posting: only those are left out.
   await company.db
@@ -365,6 +372,7 @@ test("outside processing, scrap and a close with a balance each leave WIP as the
   });
   const closed = await readTied(caller, second);
   expect(closed.wip).toEqual([20, { "Variance at Close": -20 }, 0]);
+  expect(units(closed.lines)).toEqual([["Variance at Close", null]]);
 });
 
 test("what production left out of the ledger is on the exceptions list", async ({
@@ -421,6 +429,61 @@ test("what production left out of the ledger is on the exceptions list", async (
     first.day(5)
   );
   await postedOn(company, first.day(5), () => postTime(company, event));
+  // Scrap of a unit made only of the free part has no cost to post, whatever
+  // an operation alongside it uses.
+  const alongside = await company.db
+    .insertInto("jobOperation")
+    .columns([
+      "jobId",
+      "jobMakeMethodId",
+      "processId",
+      "description",
+      "companyId",
+      "createdBy"
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom("jobOperation")
+        .select([
+          "jobId",
+          "jobMakeMethodId",
+          "processId",
+          "description",
+          "companyId",
+          "createdBy"
+        ])
+        .where("id", "=", job.operationId)
+        .where("companyId", "=", company.companyId)
+    )
+    .returning(["id", "jobMakeMethodId"])
+    .executeTakeFirstOrThrow();
+  await company.db
+    .insertInto("jobMaterial")
+    .values({
+      jobId: job.jobId,
+      jobMakeMethodId: alongside.jobMakeMethodId!,
+      jobOperationId: alongside.id,
+      itemId: company.partId,
+      itemType: "Part",
+      methodType: "Pull from Inventory",
+      description: "Bracket",
+      quantity: 1,
+      unitOfMeasureCode: "EA",
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+  await company.db
+    .insertInto("productionQuantity")
+    .values({
+      jobOperationId: job.operationId,
+      type: "Scrap",
+      quantity: 1,
+      createdAt: `${first.day(6)}T17:00:00Z`,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
 
   const { rows } = unwrap(
     await getProductionReportExceptions(as.employee(reporting), first)
@@ -442,6 +505,39 @@ test("what production left out of the ledger is on the exceptions list", async (
   expect(month.items).toMatchObject([
     { itemId: freeId, quantityConsumed: 3, costConsumed: 0 }
   ]);
+});
+
+test("the units issued with no cost are listed when others of the part had one that day", async ({
+  as,
+  company
+}) => {
+  const { first } = await openShop(company);
+  const job = await createJob(company, "1");
+  const setUnitCost = (unitCost: number) =>
+    company.db
+      .updateTable("itemCost")
+      .set({ unitCost })
+      .where("itemId", "=", company.partId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  await postedOn(company, first.day(3), async () => {
+    await issueParts(company, job, 2);
+    await company.db
+      .updateTable("costLedger")
+      .set({ remainingQuantity: 0 })
+      .where("itemId", "=", company.partId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await setUnitCost(0);
+    await issueParts(company, job, 3);
+  });
+
+  const { rows } = unwrap(
+    await getProductionReportExceptions(as.employee(reporting), first)
+  );
+  expect(
+    rows.map(({ type, date, quantity }) => [type, date, quantity])
+  ).toEqual([["Material Without Cost", first.day(3), 3]]);
 });
 
 test("a journal reversed by hand takes the cost out of WIP, counts no units and leaves a stock difference", async ({

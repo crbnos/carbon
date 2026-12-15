@@ -415,6 +415,7 @@ import {
   trialBalanceLedgerSummary,
   type WipActivity,
   type WipTimePart,
+  wipLineUnits,
   wipMovementColumns,
   wipMovementOf,
   wipRollForward
@@ -27628,7 +27629,9 @@ async function readProductionTieOut(
   const { opening, closing } = wipRollForward(activities);
 
   // Time charged to a project never reached WIP: it is listed with the other
-  // sources, told apart by its journal having no line on the WIP account.
+  // sources, told apart by having no line on the WIP account. An edit's journal
+  // takes back the old amount and posts the new one, and the job can have moved
+  // to a project in between, so each half is matched to its own WIP line.
   const absorbed = absorptionIds.length
     ? await db
         .selectFrom("journal")
@@ -27647,6 +27650,8 @@ async function readProductionTieOut(
           WHERE "wipLine"."journalId" = "line"."journalId"
             AND "wipLine"."companyId" = "line"."companyId"
             AND "wipLine"."accountId" = ${args.wipAccountId}
+            AND ("wipLine"."description" IS NOT DISTINCT FROM ${PRODUCTION_EVENT_REVERSAL})
+              = ("line"."description" IS NOT DISTINCT FROM ${PRODUCTION_EVENT_REVERSAL})
         ) THEN 'Project Time'
         WHEN "line"."documentType" = 'Production Event' THEN 'Production Event'
         ELSE coalesce("journal"."sourceType"::text, 'Manual')
@@ -28098,7 +28103,7 @@ async function readProductionLines(
             name: job.itemName
           }
         : undefined);
-    const isTime = line.documentType === "Production Event";
+    const movement = wipMovementOf(line);
     const row = {
       journalId: line.journalId,
       journalNumber: line.journalNumber,
@@ -28120,10 +28125,9 @@ async function readProductionLines(
       description: line.description,
       // A time line's quantity is always 1, which counts nothing.
       quantity:
-        isTime || line.quantity === null
+        line.documentType === "Production Event" || line.quantity === null
           ? null
-          : (line.documentType === "Job Consumption" ? 1 : -1) *
-            Number(line.quantity),
+          : wipLineUnits(movement, Number(line.quantity)),
       workDate: source?.workDate ?? null,
       postingDate: line.postingDate,
       employeeId: source?.employeeId ?? null,
@@ -28141,7 +28145,7 @@ async function readProductionLines(
           {
             ...row,
             id: line.id,
-            movement: wipMovementOf(line),
+            movement,
             amount: round(Number(line.amount))
           }
         ];
@@ -28242,15 +28246,25 @@ async function readProductionExceptions(
         AND "documentType" IN ('Job Consumption', 'Job Receipt')
         AND "postingDate" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
       GROUP BY 1, 2, 3, 4
-      HAVING sum("quantity") <> 0
     ),
     "costed" AS (
-      SELECT DISTINCT "documentType", "documentId" AS "jobId", "itemId", "postingDate"
+      SELECT "documentType", "documentId" AS "jobId", "itemId", "postingDate",
+             sum("quantity") AS "quantity"
       FROM "costLedger"
       WHERE "companyId" = ${companyId}
         AND "documentType" IN ('Job Consumption', 'Job Receipt')
         AND "postingDate" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
         AND "cost" <> 0
+      GROUP BY 1, 2, 3, 4
+    ),
+    "uncosted" AS (
+      SELECT "moved"."documentType", "moved"."jobId", "moved"."itemId", "moved"."postingDate",
+             round("moved"."quantity" - coalesce("costed"."quantity", 0), 5) AS "quantity"
+      FROM "moved"
+      LEFT JOIN "costed" ON "costed"."documentType" = "moved"."documentType"
+                        AND "costed"."jobId" = "moved"."jobId"
+                        AND "costed"."itemId" = "moved"."itemId"
+                        AND "costed"."postingDate" = "moved"."postingDate"
     ),
     "work" AS (
       SELECT "operation"."id" AS "jobOperationId", "operation"."description" AS "operation",
@@ -28271,22 +28285,16 @@ async function readProductionExceptions(
         AND "event"."endTime" IS NOT NULL
         AND "event"."duration" > 0
     )
-    SELECT CASE "moved"."documentType" WHEN 'Job Receipt'
+    SELECT CASE "documentType" WHEN 'Job Receipt'
              THEN 'Receipt Without Cost' ELSE 'Material Without Cost' END AS "type",
-           "moved"."documentType" || ':' || "moved"."jobId" || ':' ||
-             "moved"."itemId" || ':' || "moved"."postingDate" AS "id",
-           "moved"."postingDate" AS "date", "moved"."jobId", "moved"."itemId",
+           "documentType" || ':' || "jobId" || ':' || "itemId" || ':' ||
+             "postingDate" AS "id",
+           "postingDate" AS "date", "jobId", "itemId",
            NULL AS "operation", NULL AS "workCenter",
-           CASE "moved"."documentType" WHEN 'Job Receipt'
-             THEN "moved"."quantity" ELSE -"moved"."quantity" END AS "quantity"
-    FROM "moved"
-    WHERE NOT EXISTS (
-      SELECT 1 FROM "costed"
-      WHERE "costed"."documentType" = "moved"."documentType"
-        AND "costed"."jobId" = "moved"."jobId"
-        AND "costed"."itemId" = "moved"."itemId"
-        AND "costed"."postingDate" = "moved"."postingDate"
-    )
+           CASE "documentType" WHEN 'Job Receipt'
+             THEN "quantity" ELSE -"quantity" END AS "quantity"
+    FROM "uncosted"
+    WHERE "quantity" <> 0
     UNION ALL
     SELECT CASE WHEN "entry"."postedToGL"
              THEN 'Time Without Cost' ELSE 'Time Not Posted' END,
@@ -28347,6 +28355,32 @@ async function readProductionExceptions(
               AND "posted"."date" = "scrap"."date"
     WHERE "scrap"."date" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
       AND "scrap"."quantity" > coalesce("posted"."quantity", 0)
+      -- Scrap takes out the material of its operation and those before it. With
+      -- no material that has a cost there is nothing to post.
+      AND EXISTS (
+        SELECT 1
+        FROM "jobOperation" "scrapped"
+        JOIN "jobOperation" "reached"
+          ON "reached"."jobMakeMethodId" = "scrapped"."jobMakeMethodId"
+         AND "reached"."companyId" = "scrapped"."companyId"
+         AND ("reached"."id" = "scrapped"."id" OR "reached"."order" < "scrapped"."order")
+        JOIN "jobMaterial" "material"
+          ON "material"."jobOperationId" = "reached"."id"
+         AND "material"."companyId" = "reached"."companyId"
+        LEFT JOIN "jobMakeMethod" "kit"
+          ON "material"."kit" AND "kit"."parentMaterialId" = "material"."id"
+         AND "kit"."companyId" = "material"."companyId"
+        LEFT JOIN "jobMaterial" "kitted"
+          ON "kitted"."jobMakeMethodId" = "kit"."id"
+         AND "kitted"."companyId" = "kit"."companyId"
+        JOIN "itemCost" "cost"
+          ON "cost"."itemId" = coalesce("kitted"."itemId", "material"."itemId")
+         AND "cost"."companyId" = "material"."companyId"
+        WHERE "scrapped"."id" = "scrap"."jobOperationId"
+          AND "scrapped"."companyId" = ${companyId}
+          AND coalesce("kitted"."methodType", "material"."methodType") <> 'Make to Order'
+          AND greatest("cost"."unitCost", "cost"."standardCost") > 0
+      )
     ORDER BY "date" DESC, "id"
   `.execute(db);
 

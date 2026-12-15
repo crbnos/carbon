@@ -3883,6 +3883,26 @@ export function wipMovementOf(line: WipLineKey): WipMovement {
   return line.eventType === "Machine" ? "Machine" : "Labor";
 }
 
+const WIP_MOVEMENTS_OUT: ReadonlySet<WipMovement> = new Set([
+  "Received to Stock",
+  "Transferred to Asset",
+  "Scrapped",
+  "Variance at Close"
+]);
+
+/**
+ * The units a line on the WIP account moved, from its quantity signed as its
+ * amount: above zero the way its movement goes, below for one taken back. Null
+ * when the line counts none, as a close does.
+ */
+export function wipLineUnits(
+  movement: WipMovement,
+  signedQuantity: number
+): number | null {
+  if (signedQuantity === 0) return null;
+  return WIP_MOVEMENTS_OUT.has(movement) ? -signedQuantity : signedQuantity;
+}
+
 /** A line a time entry posted on the WIP account, oldest first. */
 export type WipTimeLine = {
   id: string;

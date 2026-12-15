@@ -10,6 +10,7 @@ import {
   type WipActivity,
   type WipLineKey,
   type WipTimeLine,
+  wipLineUnits,
   wipMovementOf,
   wipRollForward
 } from "./accounting.utils";
@@ -73,6 +74,23 @@ describe("the movement of a line on the WIP account", () => {
       wipMovementOf(key({ documentType: null, sourceType: "Opening Balance" }))
     ).toBe("Opening at Cutover");
   });
+});
+
+describe("the units of a line on the WIP account", () => {
+  it.each([
+    ["Materials Issued", 2, 2],
+    ["Materials Issued", -2, -2],
+    ["Outside Processing", 4, 4],
+    ["Received to Stock", -3, 3],
+    ["Received to Stock", 3, -3],
+    ["Scrapped", -1, 1],
+    ["Variance at Close", 0, null]
+  ] as const)(
+    "go up the way the movement goes: %s, %s",
+    (movement, signedQuantity, units) => {
+      expect(wipLineUnits(movement, signedQuantity)).toBe(units);
+    }
+  );
 });
 
 describe("the reversal of an edited time entry", () => {
