@@ -6160,6 +6160,9 @@ msgstr "Partie do zwrotu"
 msgid "Batching"
 msgstr "Tworzenie Partii Produkcyjnych"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "E-mail UDW"
 
@@ -34192,6 +34195,9 @@ msgstr "Te jednostki są traktowane jako sprzedaż. Aktywacja wyłącza rozpozna
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Nie znajdują się w Twoim planie kont, ale są używane w dokumentach lub dowodach księgowych. Wybierz z Twojego planu kont konto, które zastępuje każde z nich."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "ta umiejętność"

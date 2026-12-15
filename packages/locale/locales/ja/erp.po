@@ -6160,6 +6160,9 @@ msgstr "返品するバッチ"
 msgid "Batching"
 msgstr "バッチ処理"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "BCC メール"
 
@@ -34192,6 +34195,9 @@ msgstr "これらの単位は販売として扱われます。起動により各
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "これらは勘定科目表にありませんが、ドキュメントまたは仕訳で使用されています。各々を置き換える勘定科目表内のアカウントを選択してください。"
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "このスキル"

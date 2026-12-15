@@ -6160,6 +6160,9 @@ msgstr "待退货的生产批次"
 msgid "Batching"
 msgstr "分批"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "抄送(BCC)电子邮件"
 
@@ -34192,6 +34195,9 @@ msgstr "这些单位被视为销售。激活时注销每一个单位并过账其
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "这些账户不在你的会计科目表中，但文档或凭证使用了它们。从你的会计科目表中选择替代每一个的账户。"
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "此能力"

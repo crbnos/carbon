@@ -6160,6 +6160,9 @@ msgstr "Lotti di produzione da restituire"
 msgid "Batching"
 msgstr "Raggruppamento in Lotti"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "BCC Email"
 
@@ -34192,6 +34195,9 @@ msgstr "Questi articoli sono trattati come vendite. L'attivazione cancella il ri
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Non sono nel tuo Piano dei conti, ma Documenti o Prima nota li utilizzano. Seleziona il conto nel tuo Piano dei conti che sostituisce ciascuno."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "questa competenza"

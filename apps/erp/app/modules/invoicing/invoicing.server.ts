@@ -996,6 +996,7 @@ export const postSalesInvoice = defineServiceFn({
       notification: sentVia,
       customerContact,
       cc: input.cc,
+      bcc: input.bcc,
       stripeSend,
       stripeDueDate: input.stripeDueDate,
       locale

@@ -6160,6 +6160,9 @@ msgstr "İade edilecek partiler"
 msgid "Batching"
 msgstr "Partileme"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "BCC E-posta"
 
@@ -34192,6 +34195,9 @@ msgstr "Bu birimler satış olarak ele alınır. Etkinleştirme her birini kayı
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Bunlar sizin hesap planınızda değil, ancak belgeler veya muhasebe fişleri tarafından kullanılıyorlar. Her birini değiştirecek hesap planınızdaki hesabı seçin."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "bu yetkinlik"

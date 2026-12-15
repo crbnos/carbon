@@ -54,6 +54,7 @@ import CustomFormFields from "./CustomFormFields";
 import DefaultMethodType from "./DefaultMethodType";
 import DeliveryDateControl from "./DeliveryDateControl";
 import Department from "./Department";
+import EmailCopyRecipients from "./EmailCopyRecipients";
 import EmailRecipients from "./EmailRecipients";
 import EmojiPicker from "./EmojiPicker";
 import Employee from "./Employee";
@@ -155,6 +156,7 @@ export {
   DefaultMethodType,
   DeliveryDateControl,
   Department,
+  EmailCopyRecipients,
   EmailRecipients,
   EmojiPicker,
   Employee,

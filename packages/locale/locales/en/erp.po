@@ -6160,6 +6160,9 @@ msgstr "Batches to return"
 msgid "Batching"
 msgstr "Batching"
 
+msgid "BCC"
+msgstr "BCC"
+
 msgid "BCC Email"
 msgstr "BCC Email"
 
@@ -34192,6 +34195,9 @@ msgstr "These units are treated as sales. Activating derecognizes each one and p
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr "They get a copy. No one else sees these addresses."
 
 msgid "this ability"
 msgstr "this ability"

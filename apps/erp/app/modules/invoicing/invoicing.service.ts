@@ -7173,6 +7173,7 @@ type SendPostedSalesInvoiceArgs = {
   notification: "Email" | "Stripe" | null;
   customerContact?: string;
   cc?: string[];
+  bcc?: string[];
   stripeSend: StripeSendContext | null;
   stripeDueDate?: string;
   locale: string;
@@ -7385,7 +7386,7 @@ async function fileAndSendPostedSalesInvoice(
             {
               to: [seller.data.email, contact.email ?? ""],
               cc: args.cc ?? [],
-              bcc: []
+              bcc: args.bcc ?? []
             },
             sandbox.data
           )
@@ -7395,6 +7396,7 @@ async function fileAndSendPostedSalesInvoice(
         document: true,
         to: [seller.data.email, contact.email ?? ""],
         cc: args.cc?.length ? args.cc : undefined,
+        bcc: args.bcc?.length ? args.bcc : undefined,
         from: seller.data.email,
         subject: `Invoice ${filed.document.invoiceReadableId} from ${filed.document.email.company.name}`,
         html,
@@ -7421,7 +7423,9 @@ async function fileAndSendPostedSalesInvoice(
           ? "sentTo" in record
             ? record.sentTo
             : record.sendError
-          : [contact.email, ...(args.cc ?? [])].filter(Boolean).join(", ")
+          : [contact.email, ...(args.cc ?? []), ...(args.bcc ?? [])]
+              .filter(Boolean)
+              .join(", ")
       );
     } catch (err) {
       logger.error("Failed to send sales invoice email", {

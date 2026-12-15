@@ -6160,6 +6160,9 @@ msgstr "Lotes de producción a retornar"
 msgid "Batching"
 msgstr "Lote de producción"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "Email CCO"
 
@@ -34192,6 +34195,9 @@ msgstr "Estas unidades se tratan como ventas. Activarlas da de baja cada una y c
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "No están en tu plan de cuentas, pero los documentos o asientos los utilizan. Selecciona la cuenta en tu plan de cuentas que reemplaza cada uno."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "esta habilidad"

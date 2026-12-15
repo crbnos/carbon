@@ -6160,6 +6160,9 @@ msgstr "Lotes de produção a devolver"
 msgid "Batching"
 msgstr "Lotes de Produção"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "Email com cópia oculta"
 
@@ -34192,6 +34195,9 @@ msgstr "Essas unidades são tratadas como vendas. Ativar desreconhece cada uma e
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Elas não estão em seu plano de contas, mas documentos ou diários as usam. Escolha a conta em seu plano de contas que substitui cada uma."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "esta habilidade"

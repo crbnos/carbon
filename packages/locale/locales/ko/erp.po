@@ -6160,6 +6160,9 @@ msgstr "반품할 배치"
 msgid "Batching"
 msgstr "배치 처리"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "숨은 참조 이메일"
 
@@ -34192,6 +34195,9 @@ msgstr "이 개들은 판매로 취급됩니다. 활성화하면 각각을 자�
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "이들은 귀사의 계정과목표에 없지만 문서 또는 전표에서 사용 중입니다. 각 항목을 대체할 귀사 계정과목표의 계정을 선택하세요."
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "이 역량"

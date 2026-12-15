@@ -46,7 +46,7 @@ import { CustomerAvatar, DateTime } from "~/components";
 import {
   CustomerContact,
   DatePicker,
-  EmailRecipients,
+  EmailCopyRecipients,
   Hidden,
   SelectControlled
 } from "~/components/Form";
@@ -790,12 +790,7 @@ const SalesInvoicePostBody = ({
             />
           )}
           {notificationType === "Email" && (
-            <EmailRecipients
-              name="cc"
-              label={t`CC`}
-              type="employee"
-              customerId={customerId ?? undefined}
-            />
+            <EmailCopyRecipients customerId={customerId ?? undefined} />
           )}
         </VStack>
       </ModalBody>

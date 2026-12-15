@@ -6160,6 +6160,9 @@ msgstr "वापस करने के लिए बैच"
 msgid "Batching"
 msgstr "बैचिंग"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "बीसीसी ईमेल"
 
@@ -34192,6 +34195,9 @@ msgstr "इन इकाइयों को बिक्री के रूप 
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "ये आपके चार्ट में नहीं हैं, लेकिन दस्तावेज़ या जर्नल उनका उपयोग करते हैं। अपने चार्ट में उस खाते को चुनें जो प्रत्येक को बदलता है।"
+
+msgid "They get a copy. No one else sees these addresses."
+msgstr ""
 
 msgid "this ability"
 msgstr "यह कौशल"

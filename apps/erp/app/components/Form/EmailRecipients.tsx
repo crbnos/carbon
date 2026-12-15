@@ -27,6 +27,7 @@ import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import {
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -49,6 +50,9 @@ type EmailRecipientsProps = {
   type?: "employee" | "supplier" | "customer";
   /** Also offer this customer's contacts, in a section under the team's. */
   customerId?: string;
+  /** Shown at the end of the field, after the input. */
+  endAdornment?: ReactNode;
+  autoFocus?: boolean;
 };
 
 type UserOption = {
@@ -179,7 +183,9 @@ export default function EmailRecipients({
   label,
   helperText,
   type = "employee",
-  customerId
+  customerId,
+  endAdornment,
+  autoFocus
 }: EmailRecipientsProps) {
   const { t } = useLingui();
   const {
@@ -338,6 +344,7 @@ export default function EmailRecipients({
               id={name}
               aria-label={label ? undefined : t`Email recipients`}
               ref={inputRef}
+              autoFocus={autoFocus}
               value={inputValue}
               onChange={(e) => {
                 setInputValue(e.target.value);
@@ -360,6 +367,7 @@ export default function EmailRecipients({
               }
               className="flex-1 min-w-[120px] bg-transparent outline-none placeholder:text-muted-foreground max-md:text-base"
             />
+            {endAdornment}
           </div>
         </PopoverTrigger>
         <PopoverContent
