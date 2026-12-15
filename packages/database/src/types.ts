@@ -78568,6 +78568,7 @@ export type Database = {
           locationId: string;
           priority: Database["public"]["Enums"]["serviceJobPriority"];
           problem: Json | null;
+          rentalAgreementLineId: string | null;
           repairable: boolean | null;
           resolution: Json | null;
           salesInvoiceId: string | null;
@@ -78610,6 +78611,7 @@ export type Database = {
           locationId: string;
           priority?: Database["public"]["Enums"]["serviceJobPriority"];
           problem?: Json | null;
+          rentalAgreementLineId?: string | null;
           repairable?: boolean | null;
           resolution?: Json | null;
           salesInvoiceId?: string | null;
@@ -78651,6 +78653,7 @@ export type Database = {
           locationId?: string;
           priority?: Database["public"]["Enums"]["serviceJobPriority"];
           problem?: Json | null;
+          rentalAgreementLineId?: string | null;
           repairable?: boolean | null;
           resolution?: Json | null;
           salesInvoiceId?: string | null;
@@ -78853,6 +78856,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "location";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "serviceJob_rentalAgreementLineId_fkey";
+            columns: ["rentalAgreementLineId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "rentalAgreementLine";
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "serviceJob_salesInvoiceId_fkey";

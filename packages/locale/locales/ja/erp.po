@@ -271,7 +271,7 @@ msgstr "{0, plural, one {一致する行を約#件選択しました} other {一
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {# 件の発注書を承認しました。} other {# 件の発注書を承認しました。}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -283,7 +283,7 @@ msgstr "{0, plural, one {# 件の割当を複製しました} other {# 件の割
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {# 件の発注書を承認できませんでした:} other {# 件の発注書を承認できませんでした:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -319,7 +319,7 @@ msgstr "{0, plural, one {このパスを削除すると、#件の接続も切断
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {承認できない、または承認が不要になった # 件をスキップしました。} other {承認できない、または承認が不要になった # 件をスキップしました。}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1012,7 +1012,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {一致する#行をすべて選択しました} other {一致する#行をすべて選択しました}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {# 件の発注書を承認} other {# 件の発注書を承認}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {# バッチを解散} other {# バッチを解散}}"
@@ -4803,7 +4803,7 @@ msgid "Approve all"
 msgstr "すべて承認"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "すべて承認 ({count})"
 
 msgid "Approve and delete"
 msgstr "承認して削除"
@@ -4812,10 +4812,10 @@ msgid "Approve and Delete"
 msgstr "承認して削除"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "一致するすべての発注書を承認"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "発注書を承認"
 
 msgid "Approve Request"
 msgstr "リクエスト承認"
@@ -8648,7 +8648,7 @@ msgid "Console Operator Created"
 msgstr "コンソールオペレーターが作成されました"
 
 msgid "Console terminals start the timer"
-msgstr ""
+msgstr "コンソール端末がタイマーを開始"
 
 msgid "Construction in Progress"
 msgstr "建設中資産"
@@ -12361,7 +12361,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "各操作の未使用材料は操作が完了するとすぐに戻されます。"
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "承認できる発注書は、リリース済になり、PDFが保存されます。残りはスキップされます。仕入先にメールは送信されません。"
 
 msgid "Each payment is due on the first day of its period."
 msgstr "各支払は期間の初日に支払期日になります。"
@@ -21615,7 +21615,7 @@ msgid "No projects yet"
 msgstr "プロジェクトがまだありません"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "発注書は承認されませんでした。いずれもあなたの承認待ちではありません。"
 
 msgid "No purchases in this period"
 msgstr "この期間に購入がありません"
@@ -27034,6 +27034,9 @@ msgstr "レンタル請求書"
 msgid "Rental"
 msgstr "レンタル"
 
+msgid "Rental {agreement}"
+msgstr "レンタル契約 {agreement}"
+
 msgid "Rental agreement"
 msgstr "レンタル契約"
 
@@ -30950,7 +30953,7 @@ msgid "Start Receipt Quantities at Zero"
 msgstr "入荷数量をゼロから開始"
 
 msgid "Start the timer on a console terminal"
-msgstr ""
+msgstr "コンソール端末でタイマーを開始"
 
 msgid "Start Time"
 msgstr "開始時刻"
@@ -31524,7 +31527,7 @@ msgstr "照合を提案"
 msgid "Suggest with AI"
 msgstr "AIで提案"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "資産の保証期間から提案: {0}"
 
@@ -33012,7 +33015,7 @@ msgid "The first day of a lease month (day {commencementDay}) where a payment pe
 msgstr "最後に転記済のリース実行の後の、支払期間が開始されるリース月の初日（{commencementDay}日）"
 
 msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr ""
+msgstr "作業者が初めてコンソール端末で工程を開くと、その工程のタイマーが開始され、作業の開始時点から時間が記録されます。"
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "ロットサイズに関係なく、各ロットの前面から検査する固定単位数。"

@@ -127,7 +127,7 @@ export async function renderServiceJobEstimatePdf(
       [job.data.item?.readableIdWithRevision, job.data.item?.name]
         .filter(Boolean)
         .join(" ") || null,
-    serial: asset?.trackedEntity?.readableId ?? null,
+    serial: job.data.trackedEntity?.readableId ?? null,
     laborWarranty: date(asset?.laborWarrantyEndDate ?? null),
     partsWarranty: date(asset?.partsWarrantyEndDate ?? null),
     lines: priced.map((line) => ({

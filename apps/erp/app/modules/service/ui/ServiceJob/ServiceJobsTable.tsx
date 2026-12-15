@@ -131,17 +131,34 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
         id: "serial",
         header: t`Asset`,
         enableSorting: false,
-        accessorFn: (row) => row.customerAsset?.trackedEntity?.readableId ?? "",
+        accessorFn: (row) => row.trackedEntity?.readableId ?? "",
         cell: ({ row }) => {
-          const asset = row.original.customerAsset;
-          if (!asset) return null;
-          return (
-            <Hyperlink to={path.to.customerAsset(asset.id)}>
-              <span className="whitespace-nowrap">
-                {asset.trackedEntity?.readableId}
-              </span>
-            </Hyperlink>
+          const { customerAsset, rentalAgreementLine } = row.original;
+          const serial = (
+            <span className="whitespace-nowrap">
+              {row.original.trackedEntity?.readableId}
+            </span>
           );
+          if (customerAsset) {
+            return (
+              <Hyperlink to={path.to.customerAsset(customerAsset.id)}>
+                {serial}
+              </Hyperlink>
+            );
+          }
+          // Empty without rental agreement access: the serial shows unlinked.
+          if (rentalAgreementLine) {
+            return (
+              <Hyperlink
+                to={path.to.rentalAgreement(
+                  rentalAgreementLine.rentalAgreementId
+                )}
+              >
+                {serial}
+              </Hyperlink>
+            );
+          }
+          return serial;
         },
         meta: {
           icon: <LuServer />

@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "जो स्टॉक आपके पास है, उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। स्टॉक न हो तो उसके लिए क्रय से अनुरोध करें।"
 
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
@@ -847,10 +847,10 @@ msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "निर्गम, स्क्रैप या अनुरोध के लिए क्लिक करें"
 
 msgid "Click to request"
-msgstr ""
+msgstr "अनुरोध के लिए क्लिक करें"
 
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
@@ -1419,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "घंटे सहेजने में विफल रहा"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "क्रय को भेजने में विफल"
 
 msgid "Failed to submit the week"
 msgstr "सप्ताह सबमिट करने में विफल रहा"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "क्रय"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "इस पार्ट के लिए क्रय से अनुरोध किया गया है।"
 
 msgid "Quality"
 msgstr "गुणवत्ता"
@@ -3098,6 +3098,12 @@ msgstr "हस्ताक्षर हटाया गया"
 msgid "Rename"
 msgstr "नाम बदलें"
 
+msgid "Rental"
+msgstr "किराया"
+
+msgid "Rental unit, no warranty"
+msgstr "किराये की इकाई, कोई वारंटी नहीं"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "सब-असेंबली को फिर से खोलें और एक रिप्लेसमेंट इकाई बनाएँ"
 
@@ -3108,7 +3114,7 @@ msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "अनुरोध"
 
 msgid "Request cancelled"
 msgstr "अनुरोध रद्द किया गया"
@@ -3123,7 +3129,7 @@ msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "क्रय अनुरोध करें"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय प्रमाणकर्ता ऐप्लिकेशन से 6-अंकीय कोड की आवश्यकता है।"
@@ -3473,7 +3479,7 @@ msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "क्रय को भेजा गया"
 
 msgid "Separate lots"
 msgstr "अलग-अलग लॉट"
@@ -3945,6 +3951,9 @@ msgstr "लॉट को उत्तीर्ण के रूप में च
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "लॉट को अभी भी डिस्पोज़ किया जाएगा, लेकिन कम से कम एक Issue Type कॉन्फ़िगर होने तक NCR नहीं बनाया जा सकता।"
+
+msgid "The serial lookup failed. Try again."
+msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

@@ -264,9 +264,29 @@ const ServiceJobProperties = () => {
         {asset ? (
           <Hyperlink to={path.to.customerAsset(asset.id)}>
             <span className="whitespace-nowrap">
-              {asset.trackedEntity?.readableId}
+              {job?.trackedEntity?.readableId}
             </span>
           </Hyperlink>
+        ) : job?.rentalAgreementLineId ? (
+          <HStack spacing={2}>
+            <span className="whitespace-nowrap">
+              {job.trackedEntity?.readableId}
+            </span>
+            {/* Empty without rental agreement access. */}
+            {job.rentalAgreementLine ? (
+              <Hyperlink
+                to={path.to.rentalAgreement(
+                  job.rentalAgreementLine.rentalAgreementId
+                )}
+              >
+                <Trans>Rental</Trans>
+              </Hyperlink>
+            ) : (
+              <span className="text-muted-foreground">
+                <Trans>Rental</Trans>
+              </span>
+            )}
+          </HStack>
         ) : (
           <span className="text-muted-foreground">
             <Trans>No asset</Trans>

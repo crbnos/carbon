@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "빈에 재고 추가"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "보유한 재고를 빈에 추가한 뒤 거기서 출고하세요. 재고가 없으면 구매팀에 요청하세요."
 
 msgid "Add to bin"
 msgstr "빈에 추가"
@@ -847,10 +847,10 @@ msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "클릭하여 불출, 스크랩 또는 요청"
 
 msgid "Click to request"
-msgstr ""
+msgstr "클릭하여 요청"
 
 msgid "Clock In"
 msgstr "작업 시작"
@@ -1419,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "시간 저장 실패"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "구매로 보내지 못했습니다"
 
 msgid "Failed to submit the week"
 msgstr "주 제출 실패"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "구매"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "이 부품에 대해 구매에 요청되었습니다."
 
 msgid "Quality"
 msgstr "품질"
@@ -3098,6 +3098,12 @@ msgstr "서명 제거됨"
 msgid "Rename"
 msgstr "이름 바꾸기"
 
+msgid "Rental"
+msgstr "대여"
+
+msgid "Rental unit, no warranty"
+msgstr "대여 개, 보증 없음"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 
@@ -3108,7 +3114,7 @@ msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "요청"
 
 msgid "Request cancelled"
 msgstr "요청 취소됨"
@@ -3123,7 +3129,7 @@ msgid "Request material"
 msgstr "자재 요청"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "구매 요청"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "로그인할 때 인증 앱에서 6자리 코드를 요구합니다."
@@ -3473,7 +3479,7 @@ msgid "Send to Carbon"
 msgstr "Carbon으로 보내기"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "구매로 전송됨"
 
 msgid "Separate lots"
 msgstr "별도 로트"
@@ -3945,6 +3951,9 @@ msgstr "로트는 통과로 표시되고 이 공정에서 남은 {remaining}개�
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "로트는 여전히 처리되지만 최소한 하나의 Issue Type이 구성될 때까지 NCR을 생성할 수 없습니다."
+
+msgid "The serial lookup failed. Try again."
+msgstr "시리얼 번호 조회에 실패했습니다. 다시 시도하세요."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

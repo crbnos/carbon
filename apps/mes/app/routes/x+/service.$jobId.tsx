@@ -802,6 +802,10 @@ export default function ServiceJobRoute() {
                     </span>
                   )}
                 </VStack>
+              ) : job.rentalAgreementLineId ? (
+                <span className="text-muted-foreground text-sm">
+                  <Trans>Rental unit, no warranty</Trans>
+                </span>
               ) : (
                 <span className="text-muted-foreground text-sm">
                   <Trans>No registered asset</Trans>

@@ -271,7 +271,7 @@ msgstr "Eşleşen satırların tümü seçildi (yaklaşık #)"
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {# satın alma siparişi onaylandı.} other {# satın alma siparişi onaylandı.}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -283,7 +283,7 @@ msgstr "{0, plural, one {# görevlendirme kopyalandı} other {# görevlendirme k
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {# satın alma siparişi onaylanamadı:} other {# satın alma siparişi onaylanamadı:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -319,7 +319,7 @@ msgstr "{0, plural, one {Bu yolu kaldırmak # bağlantının da kesilmesine nede
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {Onaylayamadığınız ya da artık onay gerektirmeyen # satın alma siparişi atlandı.} other {Onaylayamadığınız ya da artık onay gerektirmeyen # satın alma siparişi atlandı.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1012,7 +1012,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {Eşleşen # satır seçildi} other {Eşleşen # satırın tümü seçildi}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {# satın alma siparişini onayla} other {# satın alma siparişini onayla}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {# partiyi çöz} other {# partileri çöz}}"
@@ -4803,7 +4803,7 @@ msgid "Approve all"
 msgstr "Tümünü onayla"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "Tümünü onayla ({count})"
 
 msgid "Approve and delete"
 msgstr "Onayla ve sil"
@@ -4812,10 +4812,10 @@ msgid "Approve and Delete"
 msgstr "Onayla ve Sil"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "Eşleşen tüm satın alma siparişlerini onayla"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "Satın Alma Siparişlerini Onayla"
 
 msgid "Approve Request"
 msgstr "İsteği Onayla"
@@ -8648,7 +8648,7 @@ msgid "Console Operator Created"
 msgstr "Konsol operatörü oluşturuldu"
 
 msgid "Console terminals start the timer"
-msgstr ""
+msgstr "Konsol terminalleri zamanlayıcıyı başlatır"
 
 msgid "Construction in Progress"
 msgstr "İnşaat Halinde"
@@ -12361,7 +12361,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "Her operasyonun kullanılmayan malzemesi operasyon tamamlandıktan hemen sonra geri döner."
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "Onaylayabileceğiniz her sipariş işleme alınır ve PDF’i kaydedilir. Diğerleri atlanır. Tedarikçilere e-posta gönderilmez."
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Her ödeme, döneminin ilk gününde vadesi gelir."
@@ -21615,7 +21615,7 @@ msgid "No projects yet"
 msgstr "Henüz proje yok"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "Hiçbir satın alma siparişi onaylanmadı: hiçbiri onayınızı beklemiyor."
 
 msgid "No purchases in this period"
 msgstr "Bu dönemde satın alma yok"
@@ -27034,6 +27034,9 @@ msgstr "Kira faturası"
 msgid "Rental"
 msgstr "Kiralama"
 
+msgid "Rental {agreement}"
+msgstr "Kiralama {agreement}"
+
 msgid "Rental agreement"
 msgstr "Kiralama sözleşmesi"
 
@@ -30950,7 +30953,7 @@ msgid "Start Receipt Quantities at Zero"
 msgstr "Mal Kabul Miktarlarını Sıfırdan Başlat"
 
 msgid "Start the timer on a console terminal"
-msgstr ""
+msgstr "Konsol terminalinde zamanlayıcıyı başlat"
 
 msgid "Start Time"
 msgstr "Başlangıç Saati"
@@ -31524,7 +31527,7 @@ msgstr "Eşleştirme Öner"
 msgid "Suggest with AI"
 msgstr "Yapay Zeka ile Öner"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "Varlığın garantisinden önerilen: {0}"
 
@@ -33012,7 +33015,7 @@ msgid "The first day of a lease month (day {commencementDay}) where a payment pe
 msgstr "Kiralama ayının ilk günü (gün {commencementDay}) — son muhasebeleştirilmiş kiralama çalıştırmasından sonra ödeme döneminin başladığı gün"
 
 msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr ""
+msgstr "Bir operatör konsol terminalinde bir operasyonu ilk kez açtığında zamanlayıcısı başlar; böylece süre, iş başladığı andan itibaren izlenir."
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Parti büyüklüğüne bakılmaksızın her Lot'un başından muayene edilecek sabit Adet sayısı."

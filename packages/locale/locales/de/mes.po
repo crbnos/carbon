@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Bestand zu einem Lagerplatz hinzufügen"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Vorhandenen Bestand einem Lagerplatz hinzufügen und von dort liefern. Ist keiner vorhanden, beim Einkauf anfragen."
 
 msgid "Add to bin"
 msgstr "Zu Lagerplatz hinzufügen"
@@ -847,10 +847,10 @@ msgid "Click or drop to replace"
 msgstr "Klicken oder ablegen, um zu ersetzen"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "Klicken für Materialentnahme, Ausschuss oder Anforderung"
 
 msgid "Click to request"
-msgstr ""
+msgstr "Zum Anfordern klicken"
 
 msgid "Clock In"
 msgstr "Einstempeln"
@@ -1419,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "Fehler beim Speichern der Stunden"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Senden an den Einkauf fehlgeschlagen"
 
 msgid "Failed to submit the week"
 msgstr "Fehler beim Einreichen der Woche"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "Einkauf"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Für dieses Teil wurde der Einkauf angefragt."
 
 msgid "Quality"
 msgstr "Qualität"
@@ -3098,6 +3098,12 @@ msgstr "Entfernte Signatur"
 msgid "Rename"
 msgstr "Umbenennen"
 
+msgid "Rental"
+msgstr "Vermietung"
+
+msgid "Rental unit, no warranty"
+msgstr "Mieteinheit, keine Garantie"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Baugruppe wieder öffnen und Ersatzeinheit erstellen"
 
@@ -3108,7 +3114,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Ersatz angefordert: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Anfordern"
 
 msgid "Request cancelled"
 msgstr "Anforderung storniert"
@@ -3123,7 +3129,7 @@ msgid "Request material"
 msgstr "Material anfordern"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Einkauf anfordern"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Einen 6-stelligen Code aus einer Authentifizierungs-App bei der Anmeldung erforderlich."
@@ -3473,7 +3479,7 @@ msgid "Send to Carbon"
 msgstr "An Carbon senden"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "An den Einkauf gesendet"
 
 msgid "Separate lots"
 msgstr "Separate Chargen"
@@ -3945,6 +3951,9 @@ msgstr "Das Los wird als Bestanden markiert und {remaining} verbleibende Einheit
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Das Los wird weiterhin dispositioniert, aber ein NCR kann nicht erstellt werden, bis mindestens ein Problemtyp konfiguriert ist."
+
+msgid "The serial lookup failed. Try again."
+msgstr "Die Suche nach der Seriennummer ist fehlgeschlagen. Bitte erneut versuchen."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
