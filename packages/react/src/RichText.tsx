@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { JSONContent } from "@tiptap/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { toRichTextDoc } from "./HTML";
 
 export type MentionAttrs = { id: string; label: string };
@@ -78,6 +78,29 @@ function renderNodes(
   ));
 }
 
+/** A read-only task: its checkbox is named by the task's own text. */
+function TaskItem({
+  checked,
+  children
+}: {
+  checked: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <li className="my-4 flex items-start gap-2">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled
+        readOnly
+        aria-labelledby={id}
+      />
+      <div id={id}>{children}</div>
+    </li>
+  );
+}
+
 function RichTextNode({
   node,
   renderMention
@@ -114,17 +137,7 @@ function RichTextNode({
     case "taskList":
       return <ul className="not-prose pl-2">{children}</ul>;
     case "taskItem":
-      return (
-        <li className="my-4 flex items-start gap-2">
-          <input
-            type="checkbox"
-            checked={attrs.checked === true}
-            disabled
-            readOnly
-          />
-          <div>{children}</div>
-        </li>
-      );
+      return <TaskItem checked={attrs.checked === true}>{children}</TaskItem>;
     case "blockquote":
       return (
         <blockquote className="border-l-4 border-primary">
@@ -189,6 +202,8 @@ function RichTextNode({
           <iframe
             src={src}
             title={str(attrs.type) ?? "video"}
+            // The players need their own scripts and storage; nothing else.
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
             allowFullScreen
             className="absolute inset-0 size-full rounded-lg"
           />

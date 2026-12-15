@@ -59,8 +59,37 @@ describe("RichText", () => {
       });
     expect(
       embed('<iframe src="https://www.loom.com/embed/abc123"></iframe>')
-    ).toContain('src="https://www.loom.com/embed/abc123"');
+    ).toContain(
+      'src="https://www.loom.com/embed/abc123" title="loom" sandbox='
+    );
     expect(embed('<img src=x onerror="alert(1)">')).toBe("<div></div>");
+  });
+
+  it("names a task's checkbox by the task's text", () => {
+    const html = render({
+      type: "doc",
+      content: [
+        {
+          type: "taskList",
+          content: [
+            {
+              type: "taskItem",
+              attrs: { checked: true },
+              content: [
+                {
+                  type: "paragraph",
+                  content: [{ type: "text", text: "Deburr" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    });
+    // The checkbox points at the id the task's text carries.
+    expect(html).toMatch(
+      /aria-labelledby="([^"]+)"[^>]*\/><div id="\1"><p>Deburr<\/p><\/div>/
+    );
   });
 
   it("reads a legacy string scalar as text", () => {
