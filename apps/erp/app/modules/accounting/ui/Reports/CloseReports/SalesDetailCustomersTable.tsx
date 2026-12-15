@@ -15,17 +15,13 @@ import type {
 } from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
+import { salesDetailExport } from "./closeReportLinks";
 import { type CloseReportViews, useReportViews } from "./useReportViews";
 
 type SalesDetailCustomersTableProps = {
   data: SalesDetailCustomer[];
   linkTo: CloseReportLink<"sales-detail">;
   views: CloseReportViews;
-};
-
-const serverExport = {
-  csv: path.to.salesDetailReportCsv,
-  xlsx: path.to.salesDetailReportExcel
 };
 
 const SalesDetailCustomersTable = memo(
@@ -90,7 +86,7 @@ const SalesDetailCustomersTable = memo(
         getRowId={(row) => row.customerId}
         title={pageViews.current?.name ?? t`Sales by Customer`}
         pageViews={pageViews}
-        serverExport={serverExport}
+        serverExport={salesDetailExport}
         withCsvExport={false}
       />
     );

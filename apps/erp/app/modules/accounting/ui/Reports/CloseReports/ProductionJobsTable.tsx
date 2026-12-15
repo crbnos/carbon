@@ -34,6 +34,7 @@ import {
 } from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
+import { productionExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";
 import { useWipMovementLabels } from "./useWipMovementLabels";
@@ -48,10 +49,6 @@ type ProductionJobsTableProps = {
 };
 
 const defaultColumnPinning = { left: ["jobId"] };
-const serverExport = {
-  csv: path.to.productionReportCsv,
-  xlsx: path.to.productionReportExcel
-};
 
 const ProductionJobsTable = memo(
   ({
@@ -294,7 +291,7 @@ const ProductionJobsTable = memo(
         defaultColumnPinning={defaultColumnPinning}
         title={pageViews.current?.name ?? t`Production by Job`}
         pageViews={pageViews}
-        serverExport={serverExport}
+        serverExport={productionExport}
         withCsvExport={false}
       />
     );

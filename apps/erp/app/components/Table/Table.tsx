@@ -1635,6 +1635,12 @@ const Table = <T extends object>({
       })
     : undefined;
 
+  const viewMenu = pageViews?.renderMenu({
+    columnOrder,
+    columnPinning,
+    columnVisibility
+  });
+
   if (isPhoneList) {
     return (
       <CompactList
@@ -1654,7 +1660,16 @@ const Table = <T extends object>({
         isTruncated={isTruncated && !isInfinite}
         rowLimitNote={rowLimitNote}
         withSelectableRows={withSelectableRows}
-        headerActions={headerActions}
+        headerActions={
+          viewMenu ? (
+            <>
+              {headerActions}
+              {viewMenu}
+            </>
+          ) : (
+            headerActions
+          )
+        }
         primaryAction={primaryAction}
         mobileMenuItems={mobileMenuItems}
         emptyState={emptyState}
@@ -1768,6 +1783,7 @@ const Table = <T extends object>({
             <>
               {headerPrimaryAction}
               {headerActions}
+              {viewMenu}
             </>
           }
           csvExport={csvExport}
@@ -1815,11 +1831,7 @@ const Table = <T extends object>({
           forceEditMode={forceEditMode}
           withPagination={withPagination}
           withSavedView={withSavedView}
-          viewMenu={pageViews?.renderMenu({
-            columnOrder,
-            columnPinning,
-            columnVisibility
-          })}
+          viewMenu={viewMenu}
           withSearch={withSearch}
           withSelectableRows={withSelectableRows}
           withSidebarTrigger={withSidebarTrigger}

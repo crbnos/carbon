@@ -99,7 +99,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  return reportViewAction(request, closeReportViewValidator);
+  return reportViewAction(request, "sales-detail", closeReportViewValidator);
 }
 
 export default function SalesDetailRoute() {
@@ -130,11 +130,9 @@ export default function SalesDetailRoute() {
 
   return (
     <VStack spacing={0} className="h-full">
-      {tab === "tie-out" && (
-        <h1 className="sr-only">
-          <Trans>Sales Detail</Trans>
-        </h1>
-      )}
+      <h1 className="sr-only">
+        <Trans>Sales Detail</Trans>
+      </h1>
       <CloseReportBar<"sales-detail">
         tabs={[
           { key: "lines", name: t`Lines` },

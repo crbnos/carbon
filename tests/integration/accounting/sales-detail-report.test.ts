@@ -6,7 +6,7 @@
 // case ends with a zero difference: the report's rows are worked out from the
 // documents, the tie-out from the journals they posted.
 
-import type { KyselyDatabase } from "@carbon/database/client";
+import { type KyselyDatabase, withTransaction } from "@carbon/database/client";
 import { type Company, seedBatch, unwrap, USER } from "@tests/helpers/company";
 import { draftCreditMemo, stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -26,9 +26,13 @@ import {
 import { salesDetailTies } from "~/modules/accounting/accounting.utils";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import {
+  deleteForceDeleteDocument,
+  getForceDeleteDocument,
   postMemo,
-  postSalesInvoice
+  postSalesInvoice,
+  reverseDocumentByJournal
 } from "~/modules/invoicing/invoicing.service";
+import { resolveForceDeleteReversalAccounting } from "~/modules/purchasing/purchasing.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 /** The ledger, with an account in the optional defaults these postings use. */
@@ -547,6 +551,55 @@ test("a posting on a sales account from another source is named, and is no diffe
   });
 });
 
+test("an invoice force deleted the next month is a named difference in both", async ({
+  as,
+  company
+}) => {
+  const { first, second } = await openBooks(company);
+  const invoice = await draftInvoice(company, "1", [{}]);
+  await postInvoice(company, invoice, first.day(2));
+  const { companyId } = company;
+  const document = await getForceDeleteDocument(company.db, {
+    companyId,
+    documentType: "salesInvoice",
+    documentId: invoice
+  });
+  const reversal = await resolveForceDeleteReversalAccounting(company.db, {
+    companyId,
+    userId: USER
+  });
+  await postedOn(company, second.day(5), () =>
+    withTransaction(company.db, async (trx) => {
+      await reverseDocumentByJournal(trx, {
+        companyId,
+        userId: USER,
+        document: document!,
+        reversal
+      });
+      await deleteForceDeleteDocument(trx, {
+        companyId,
+        userId: USER,
+        document: document!,
+        reversal: null,
+        reversedByJournal: true
+      });
+    })
+  );
+
+  for (const [month, documentNumber, ledger] of [
+    [first, "Sales Invoice INV-1", 100],
+    [second, "FORCE DELETE INV-1", -100]
+  ] as const) {
+    const { tieOut } = unwrap(
+      await getSalesDetailSummary(as.employee(reporting), month)
+    );
+    expect(tieOut).toMatchObject({
+      receivable: { report: 0, ledger, difference: -ledger },
+      documents: [{ documentNumber, report: 0, ledger }]
+    });
+  }
+});
+
 test("a document with no journal is named in the tie-out with its whole amount", async ({
   as,
   company
@@ -623,6 +676,38 @@ test("the rows, pages, filters and totals are one company's, whoever asks with R
   expect(unknown.isErr() && unknown.error.message).toBe(
     "Cannot filter by companyId"
   );
+  const reversed = await getSalesDetail(as.employee(reporting), {
+    startDate: first.endDate,
+    endDate: first.startDate
+  });
+  expect(reversed.isErr() && reversed.error.message).toBe(
+    "The period ends before it starts"
+  );
+});
+
+test("a filter's value keeps its name in a period that has no row for it", async ({
+  as,
+  company,
+  otherCompany
+}) => {
+  const { first } = await openBooks(company);
+  const report = unwrap(
+    await getSalesDetailReport(as.employee(reporting), {
+      ...first,
+      filters: [
+        {
+          column: "customerId",
+          operator: "in",
+          value: `${company.customerId},${otherCompany.customerId}`
+        }
+      ]
+    })
+  );
+  expect(report.count).toBe(0);
+  // Another company's customer stays unnamed.
+  expect(report.options.customers).toEqual([
+    { value: company.customerId, label: `${company.prefix} customer` }
+  ]);
 });
 
 test("the report stands on its documents before accounting is set up, with no tie-out", async ({

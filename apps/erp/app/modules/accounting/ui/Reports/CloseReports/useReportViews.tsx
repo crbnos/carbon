@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useNavigate } from "react-router";
+import { AppBarAction } from "~/components/New";
 import type { TableColumnsState } from "~/components/Table/rememberedState";
 import { useUrlParams } from "~/hooks";
 import {
@@ -42,19 +43,21 @@ export function useReportViews({
         ? { id: activeView.id, name: activeView.name, ...config.data }
         : null,
     renderMenu: (columns: TableColumnsState) => (
-      <ReportViewMenu
-        reportKey={reportKey}
-        state={{
-          tab,
-          filters: params.getAll("filter").filter(Boolean),
-          sorts: params.getAll("sort").filter(Boolean),
-          ...columns
-        }}
-        savedViews={savedViews}
-        activeViewId={activeViewId}
-        currentUserId={currentUserId}
-        onSelect={(view) => navigate(reportViewPath(view, params))}
-      />
+      <AppBarAction>
+        <ReportViewMenu
+          reportKey={reportKey}
+          state={{
+            tab,
+            filters: params.getAll("filter").filter(Boolean),
+            sorts: params.getAll("sort").filter(Boolean),
+            ...columns
+          }}
+          savedViews={savedViews}
+          activeViewId={activeViewId}
+          currentUserId={currentUserId}
+          onSelect={(view) => navigate(reportViewPath(view, params))}
+        />
+      </AppBarAction>
     )
   };
 }

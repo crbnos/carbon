@@ -33,7 +33,8 @@ const LINE_COLUMNS: ReportExportColumns<SalesDetailRow> = {
   locationId: { type: "text", value: (row) => row.locationName },
   quantity: { type: "number", value: (row) => row.quantity },
   unitOfMeasure: { type: "text", value: (row) => row.unitOfMeasureCode },
-  unitPrice: { type: "money", value: (row) => row.unitPrice },
+  // A rate can have more decimals than an amount.
+  unitPrice: { type: "number", value: (row) => row.unitPrice },
   discountPercent: { type: "percent", value: (row) => row.discountPercent },
   discountAmount: {
     type: "money",

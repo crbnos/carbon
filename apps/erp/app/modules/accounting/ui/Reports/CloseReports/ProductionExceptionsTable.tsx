@@ -25,6 +25,7 @@ import {
   productionExceptionTypes,
   type productionExceptionOptions
 } from "../../../accounting.utils";
+import { productionExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";
 
@@ -34,11 +35,6 @@ type ProductionExceptionsTableProps = {
   nextCursor: string | null;
   options: ReturnType<typeof productionExceptionOptions>;
   views: CloseReportViews;
-};
-
-const serverExport = {
-  csv: path.to.productionReportCsv,
-  xlsx: path.to.productionReportExcel
 };
 
 const ProductionExceptionsTable = memo(
@@ -166,7 +162,7 @@ const ProductionExceptionsTable = memo(
         infinite={{ dataKey: "rows", nextCursor, isCountExact: true }}
         title={pageViews.current?.name ?? t`Production Exceptions`}
         pageViews={pageViews}
-        serverExport={serverExport}
+        serverExport={productionExport}
         withCsvExport={false}
       />
     );

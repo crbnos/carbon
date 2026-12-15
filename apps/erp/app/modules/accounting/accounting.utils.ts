@@ -3968,7 +3968,6 @@ export type WipActivity = WipLineKey & {
   opening: number;
   /** Posted in it. */
   amount: number;
-  quantity: number;
   lastPostingDate: string | null;
 };
 

@@ -18,6 +18,16 @@ const reportPaths: Record<CloseReportKey, string> = {
   production: path.to.productionReport
 };
 
+/** The downloads of each report, for its tables' Export menu. */
+export const salesDetailExport = {
+  csv: path.to.salesDetailReportCsv,
+  xlsx: path.to.salesDetailReportExcel
+};
+export const productionExport = {
+  csv: path.to.productionReportCsv,
+  xlsx: path.to.productionReportExcel
+};
+
 /** A place in a close report: a tab and what it is narrowed to. */
 export type CloseReportTarget<K extends CloseReportKey = CloseReportKey> = {
   tab?: (typeof closeReportTabs)[K][number];

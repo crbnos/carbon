@@ -86,7 +86,7 @@ The **Sales Detail** report lists every sales invoice line and customer memo pos
 
 **By Customer** adds up the whole range per customer. Click an amount to open the lines behind it.
 
-**Tie-Out** compares the report with the ledger: net sales with add-ons and freight, tax, and Accounts Receivable, then each revenue account against the Trial Balance. **Other Sources** shows what else posted to an account, such as a manual journal. A document that does not agree is named with its difference.
+**Tie-Out** compares the report with the ledger: net sales with add-ons and freight, tax, and Accounts Receivable, then each revenue account against the Trial Balance. **Other Sources** shows what else posted to an account, such as a manual journal. A document that does not agree is named with its difference. So is an invoice force deleted in a later month: the ledger still has it, the report does not.
 
 <Screenshot label="Sales Detail report with invoice, credit memo and void rows, the totals above the table and the Ties to Trial Balance status" ratio="wide" />
 
@@ -95,12 +95,12 @@ The **Sales Detail** report lists every sales invoice line and customer memo pos
 The **Production** report rolls work in progress from its opening to its closing balance for a date range. Open it from **Accounting → Reporting → Production**.
 
 <FieldTable>
-  <Field name="Summary">Opening WIP, what moved it, and Closing WIP. Each amount opens the lines behind it. **Not on a Job** is what posted to the WIP account without a job, such as a manual journal.</Field>
+  <Field name="Summary">Opening WIP, what moved it, and Closing WIP. Each movement opens the lines behind it; Opening and Closing WIP open By Job. **Not on a Job** is what posted to the WIP account without a job, such as a manual journal or a project that uses that account.</Field>
   <Field name="By Job">The same movements for each job, with the quantity received and scrapped and the days since its last activity. The jobs and the **Not on a Job** row add up to the WIP account.</Field>
   <Field name="By Item">What jobs consumed and produced, by item and stock account, in quantity and cost.</Field>
   <Field name="Lines">Every line on the WIP account, with its journal entry, job, item and operation. **Posting Date** is the day the cost posted and **Work Date** is the day the time was worked. The **Employee** column needs View on People's Employees page.</Field>
-  <Field name="Exceptions">What production left out of the ledger: material, receipts and time with no cost, finished time that has not posted, and scrap that has not posted.</Field>
-  <Field name="Tie-Out">Opening and Closing WIP, and labor and overhead absorption, against the Trial Balance. The By Item costs are checked against the stock accounts.</Field>
+  <Field name="Exceptions">What production left out of the ledger: material, receipts and time with no cost, finished time that has not posted, and scrapped units that have not posted.</Field>
+  <Field name="Tie-Out">Opening and Closing WIP, and labor and overhead absorption, against the Trial Balance. The By Item costs come from the cost ledger and are checked against what jobs posted to the stock accounts.</Field>
 </FieldTable>
 
 Job cost starts on the [accounting](/docs/reference/accounting#setting-up-accounting) cutover date. Before a company sets up accounting, Production shows no cost and Sales Detail works without its tie-out.

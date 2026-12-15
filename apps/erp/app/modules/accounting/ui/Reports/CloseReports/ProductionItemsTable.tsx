@@ -17,11 +17,11 @@ import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { exportOnlyColumn } from "~/components/Table/utils";
 import { useBaseCurrency, useQuantityFormatter } from "~/hooks";
-import { path } from "~/utils/path";
 import type {
   ProductionReportItem,
   productionItemOptions
 } from "../../../accounting.utils";
+import { productionExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";
 
@@ -31,11 +31,6 @@ type ProductionItemsTableProps = {
   nextCursor: string | null;
   options: ReturnType<typeof productionItemOptions>;
   views: CloseReportViews;
-};
-
-const serverExport = {
-  csv: path.to.productionReportCsv,
-  xlsx: path.to.productionReportExcel
 };
 
 const ProductionItemsTable = memo(
@@ -159,7 +154,7 @@ const ProductionItemsTable = memo(
         infinite={{ dataKey: "rows", nextCursor, isCountExact: true }}
         title={pageViews.current?.name ?? t`Production by Item`}
         pageViews={pageViews}
-        serverExport={serverExport}
+        serverExport={productionExport}
         withCsvExport={false}
       />
     );

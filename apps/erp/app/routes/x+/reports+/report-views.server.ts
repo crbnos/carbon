@@ -21,6 +21,7 @@ import {
  */
 export async function reportViewAction(
   request: Request,
+  reportKey: string | undefined,
   configValidator: z.ZodType
 ) {
   assertIsPost(request);
@@ -38,6 +39,11 @@ export async function reportViewAction(
     }
 
     const { id, config, ...reportView } = validation.data;
+    if (reportView.reportKey !== reportKey) {
+      throw new Response("This view belongs to another report", {
+        status: 400
+      });
+    }
 
     let parsedConfig: NonNullable<Json>;
     try {

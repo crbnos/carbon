@@ -331,8 +331,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request }: ActionFunctionArgs) {
-  return reportViewAction(request, pivotStateValidator);
+export async function action({ request, params }: ActionFunctionArgs) {
+  return reportViewAction(request, params.reportKey, pivotStateValidator);
 }
 
 export default function AnalyticsReportRoute() {

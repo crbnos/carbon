@@ -102,7 +102,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  return reportViewAction(request, closeReportViewValidator);
+  return reportViewAction(request, "production", closeReportViewValidator);
 }
 
 export default function ProductionReportRoute() {
@@ -130,11 +130,9 @@ export default function ProductionReportRoute() {
 
   return (
     <VStack spacing={0} className="h-full">
-      {(report.tab === "summary" || report.tab === "tie-out") && (
-        <h1 className="sr-only">
-          <Trans>Production</Trans>
-        </h1>
-      )}
+      <h1 className="sr-only">
+        <Trans>Production</Trans>
+      </h1>
       <CloseReportBar<"production">
         tabs={[
           { key: "summary", name: t`Summary` },

@@ -2982,7 +2982,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
 });
 
 /**
- * List the saved pivot views of the analytics reports, by name.
+ * List the saved views of the reports, by name.
  *
  * @remarks
  * Private views are visible to their creator only; Company views to every
@@ -3007,12 +3007,13 @@ export const getReportViews = defineServiceFn({
 });
 
 /**
- * Save a named pivot view of an analytics report.
+ * Save a named view of a report.
  *
  * @remarks
  * `visibility` is Private (only the creator sees it) or Company (every
- * employee reads it). `config` holds the pivot settings. Returns the new
- * view.
+ * employee reads it). `config` holds the settings of the report: the pivot of
+ * an analytics report, or the tab, filters, sorts and columns of Sales Detail
+ * and Production. Returns the new view.
  *
  * @mcp
  */
@@ -3039,7 +3040,7 @@ export const createReportView = defineServiceFn({
 });
 
 /**
- * Change the name, visibility and settings of a saved pivot view.
+ * Change the name, visibility and settings of a saved view.
  *
  * @remarks
  * Changes the view with `id`. Only its owner can write it.
@@ -3067,7 +3068,7 @@ export const updateReportView = defineServiceFn({
 });
 
 /**
- * Delete a saved pivot view.
+ * Delete a saved view.
  *
  * @remarks
  * Removes the view with `id`. Refused when the company has no such view.
@@ -6182,7 +6183,12 @@ export const getSalesDetailReport = defineServiceFn({
       ...reportPage(rows, { limit, offset }),
       totals: salesDetailTotals(rows),
       customers: salesDetailByCustomer(rows),
-      options: salesDetailOptions(all),
+      options: await service.nameFilteredValues(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        salesDetailOptions(all),
+        query.filters
+      ),
       tieOut
     };
   }
@@ -6347,7 +6353,12 @@ export const getProductionReportTab = defineServiceFn({
           tab,
           ...reportPage(rows, page),
           totals: productionJobTotals(rows),
-          options: productionJobOptions(all)
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionJobOptions(all),
+            query.filters
+          )
         };
       }
       case "items": {
@@ -6360,7 +6371,12 @@ export const getProductionReportTab = defineServiceFn({
           tab,
           ...reportPage(rows, page),
           totals: productionItemTotals(rows),
-          options: productionItemOptions(all)
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionItemOptions(all),
+            query.filters
+          )
         };
       }
       case "lines": {
@@ -6374,7 +6390,12 @@ export const getProductionReportTab = defineServiceFn({
           tab,
           ...reportPage(rows, page),
           totals: productionLineTotals(rows),
-          options: productionLineOptions(all)
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionLineOptions(all),
+            query.filters
+          )
         };
       }
       case "exceptions": {
@@ -6386,7 +6407,12 @@ export const getProductionReportTab = defineServiceFn({
         return {
           tab,
           ...reportPage(rows, page),
-          options: productionExceptionOptions(all)
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionExceptionOptions(all),
+            query.filters
+          )
         };
       }
     }

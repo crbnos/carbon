@@ -34,9 +34,11 @@ import { path } from "~/utils/path";
 import {
   type SalesDetailAmount,
   type SalesDetailRow,
+  type SalesDetailType,
   salesDetailTypes,
   type salesDetailOptions
 } from "../../../accounting.utils";
+import { salesDetailExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";
 
@@ -50,10 +52,6 @@ type SalesDetailTableProps = {
 
 const defaultColumnVisibility = { lineType: false, exchangeRate: false };
 const defaultColumnPinning = { left: ["documentNumber"] };
-const serverExport = {
-  csv: path.to.salesDetailReportCsv,
-  xlsx: path.to.salesDetailReportExcel
-};
 
 const SalesDetailTable = memo(
   ({ data, count, nextCursor, options, views }: SalesDetailTableProps) => {
@@ -65,6 +63,12 @@ const SalesDetailTable = memo(
     const pageViews = useReportViews(views);
 
     const columns = useMemo<ColumnDef<SalesDetailRow>[]>(() => {
+      const typeLabels: Record<SalesDetailType, string> = {
+        Invoice: t`Invoice`,
+        "Credit Memo": t`Credit Memo`,
+        "Debit Memo": t`Debit Memo`,
+        Void: t`Void`
+      };
       const amount = (
         key: SalesDetailAmount,
         header: string
@@ -96,14 +100,16 @@ const SalesDetailTable = memo(
         {
           accessorKey: "type",
           header: t`Type`,
-          cell: ({ row }) => <Enumerable value={row.original.type} />,
+          cell: ({ row }) => (
+            <Enumerable value={typeLabels[row.original.type]} />
+          ),
           meta: {
             icon: <LuTag />,
             filter: {
               type: "static",
               options: salesDetailTypes.map((type) => ({
                 value: type,
-                label: <Enumerable value={type} />
+                label: <Enumerable value={typeLabels[type]} />
               }))
             }
           }
@@ -215,7 +221,7 @@ const SalesDetailTable = memo(
           header: t`Item`,
           cell: ({ row }) =>
             row.original.itemReadableId && (
-              <Hyperlink to={itemLink(row.original.itemId) ?? "#"}>
+              <Hyperlink to={itemLink(row.original.itemId)}>
                 {row.original.itemReadableId}
               </Hyperlink>
             ),
@@ -351,7 +357,7 @@ const SalesDetailTable = memo(
         defaultColumnPinning={defaultColumnPinning}
         title={pageViews.current?.name ?? t`Sales Detail`}
         pageViews={pageViews}
-        serverExport={serverExport}
+        serverExport={salesDetailExport}
         withCsvExport={false}
       />
     );

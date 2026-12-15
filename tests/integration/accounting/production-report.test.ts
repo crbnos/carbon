@@ -38,7 +38,10 @@ import {
   getProductionReportJobs,
   getProductionReportLines
 } from "~/modules/accounting/accounting.server";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
+import {
+  activateAccounting,
+  reverseJournalEntry
+} from "~/modules/accounting/accounting.service";
 import { productionTies } from "~/modules/accounting/accounting.utils";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import {
@@ -334,6 +337,29 @@ test("outside processing, scrap and a close with a balance each leave WIP as the
     ["J-outside", 0, 20]
   ]);
 
+  // Two more scrapped the same day with no posting: only those are left out.
+  await company.db
+    .insertInto("productionQuantity")
+    .values({
+      jobOperationId: scrapped.operationId,
+      type: "Scrap",
+      quantity: 2,
+      scrapReasonId: reason.id,
+      createdAt: `${first.day(7)}T19:00:00Z`,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+  const exceptions = unwrap(await getProductionReportExceptions(caller, first));
+  expect(
+    exceptions.rows.map(({ type, jobNumber, date, quantity }) => [
+      type,
+      jobNumber,
+      date,
+      quantity
+    ])
+  ).toEqual([["Scrap Not Posted", "J-scrapped", first.day(7), 2]]);
+
   await postedOn(company, second.day(2), async () => {
     await closeJob(company.service, { jobId: outside.jobId });
   });
@@ -418,6 +444,47 @@ test("what production left out of the ledger is on the exceptions list", async (
   ]);
 });
 
+test("a journal reversed by hand takes the cost out of WIP, counts no units and leaves a stock difference", async ({
+  as,
+  client,
+  company
+}) => {
+  const { first } = await openShop(company);
+  const job = await createJob(company, "1");
+  await postedOn(company, first.day(3), () => issueParts(company, job));
+  const issue = await company.db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Job Consumption")
+    .executeTakeFirstOrThrow();
+  const reversed = await reverseJournalEntry(client, company.db, issue.id, {
+    postingDate: first.day(4),
+    companyId: company.companyId,
+    userId: USER
+  });
+  expect(reversed.error).toBeNull();
+
+  const caller = as.employee(reporting);
+  const { rows } = unwrap(await getProductionReportLines(caller, first));
+  expect(
+    rows
+      .map((line) => [line.postingDate, line.amount, line.quantity])
+      .toSorted()
+  ).toEqual([
+    [first.day(3), 20, 2],
+    [first.day(4), -20, null]
+  ]);
+  // The parts are still issued in the stock ledgers.
+  const { tieOut } = unwrap(await getProductionReport(caller, first));
+  expect(tieOut).toMatchObject({ closingWip: { report: 0, difference: 0 } });
+  expect(
+    tieOut && tieOut !== "unavailable"
+      ? tieOut.stock.map((line) => [line.direction, line.difference])
+      : tieOut
+  ).toEqual([["Consumed", 20]]);
+});
+
 test("the person is named only to a caller who can view employees", async ({
   as,
   company
@@ -452,7 +519,7 @@ test("the person is named only to a caller who can view employees", async ({
     byPerson
   );
   expect(refused.isErr() && refused.error.message).toBe(
-    "Cannot filter by employeeId"
+    "Filtering or sorting by employee needs View on Employees"
   );
   const denied = await getProductionReport(
     as.employee({ "production.jobs": "all" }),

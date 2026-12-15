@@ -27,7 +27,6 @@ const activity = (overrides: Partial<WipActivity> = {}): WipActivity => ({
   ...key(),
   opening: 0,
   amount: 0,
-  quantity: 0,
   lastPostingDate: null,
   ...overrides
 });
@@ -191,7 +190,7 @@ describe("opening to closing WIP", () => {
       amount: 50
     }),
     activity({ documentType: "Receipt", amount: 75 }),
-    activity({ documentType: "Job Receipt", amount: -700, quantity: 7 }),
+    activity({ documentType: "Job Receipt", amount: -700 }),
     activity({ documentType: "Scrap", amount: -25 }),
     activity({ documentType: "Job Close", amount: -20 })
   ];

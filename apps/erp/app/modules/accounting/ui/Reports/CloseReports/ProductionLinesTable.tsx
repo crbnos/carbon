@@ -33,6 +33,7 @@ import {
   wipMovements,
   type productionLineOptions
 } from "../../../accounting.utils";
+import { productionExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";
 import { useWipMovementLabels } from "./useWipMovementLabels";
@@ -49,10 +50,6 @@ const defaultColumnVisibility = {
   jobStatus: false,
   itemPostingGroupId: false,
   customerId: false
-};
-const serverExport = {
-  csv: path.to.productionReportCsv,
-  xlsx: path.to.productionReportExcel
 };
 
 const ProductionLinesTable = memo(
@@ -155,6 +152,7 @@ const ProductionLinesTable = memo(
             ),
           meta: {
             icon: <LuBox />,
+            sortBy: "jobItemReadableId",
             filter: { type: "static", options: options.jobItems }
           }
         },
@@ -287,7 +285,7 @@ const ProductionLinesTable = memo(
         defaultColumnVisibility={defaultColumnVisibility}
         title={pageViews.current?.name ?? t`Production Lines`}
         pageViews={pageViews}
-        serverExport={serverExport}
+        serverExport={productionExport}
         withCsvExport={false}
       />
     );

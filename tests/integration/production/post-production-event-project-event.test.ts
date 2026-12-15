@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { callersOf } from "@tests/helpers/callers";
+import { unwrap } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -9,6 +11,7 @@ import {
   PROJECT_TEST_USER
 } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
+import { getProductionReportExceptions } from "~/modules/accounting/accounting.server";
 import { postProductionEvent as postProductionEventBody } from "~/modules/production/production.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
@@ -464,7 +467,8 @@ async function setEventEnd(
 }
 
 test("DCAA: an edit of the event updates its Draft entry, and a reversal removes it", async ({
-  db
+  db,
+  client
 }) => {
   const f = await createProjectCompany(db, { costTreatment: "Expense" });
   await f.db
@@ -487,6 +491,14 @@ test("DCAA: an edit of the event updates its Draft entry, and a reversal removes
   expect((await post()).data?.success).toBe(true);
   expect(await eventEntries(f, eventId)).toEqual([[2, "Draft"]]);
   expect(await entryIds(f, eventId)).toEqual([first]);
+  // The timesheet posts the labor, so the hours are no exception.
+  const { rows } = unwrap(
+    await getProductionReportExceptions(callersOf(f, client).system(), {
+      startDate: "2026-10-01",
+      endDate: "2026-10-31"
+    })
+  );
+  expect(rows).toEqual([]);
 
   // Deleting the event reverses it first: the entry goes.
   expect((await post(true)).data?.success).toBe(true);
