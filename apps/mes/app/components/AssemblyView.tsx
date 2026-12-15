@@ -151,7 +151,7 @@ import {
   startBlocked
 } from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
-import { deriveUnits } from "#/utils/units";
+import { bySerialNumber, deriveUnits } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -895,18 +895,18 @@ export function AssemblyView({
     unitCount,
     navigatesByEntity ? { operationId, holds: unitHolds } : undefined
   );
+  // Listed and paged by serial number. The next unit to work stays in axis order
+  // (`useWorkUnit` below), as the server picks it.
+  const pagedEntities = navigatesByEntity
+    ? bySerialNumber(navigableEntities)
+    : navigableEntities;
   const axisIndexOf = (position: number) => {
-    const entity = navigableEntities[position];
+    const entity = pagedEntities[position];
     return entity ? axisEntities.indexOf(entity) : position;
   };
   const units = deriveUnits(
-    Math.max(unitCount, navigableEntities.length),
-    navigableEntities
-  );
-  // The tracked entities within the navigable set (for the serial picker; empty when
-  // the parent is untracked).
-  const unitEntities = units.flatMap((unit) =>
-    unit.entity ? [unit.entity] : []
+    Math.max(unitCount, pagedEntities.length),
+    pagedEntities
   );
 
   // Units already built. Drives the quantity progress indicator and, for untracked
@@ -924,7 +924,7 @@ export function AssemblyView({
   const workUnit = useWorkUnit({
     serial: navigatesByEntity,
     isFirstOperation,
-    units: unitEntities,
+    units: navigableEntities,
     isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId),
     isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
   });
@@ -1727,7 +1727,7 @@ export function AssemblyView({
     ? units.reduce((max, u) => (u.entity ? Math.max(max, u.index) : max), 0)
     : unitCount - 1;
 
-  // Navigate to a unit by its axis position (the prev/next pager). Serial units key
+  // Navigate to a unit by its place in `units` (the prev/next pager). Serial units key
   // off their entity so the loader refetches that entity's materials; batch + untracked
   // units key off ?unit (batch shares one lot, untracked has no entity to scan —
   // FIX-3/FIX-4). The unit-change effect above then moves the step cursor to that unit's
