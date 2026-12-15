@@ -19,6 +19,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { classify } from "@carbon/database/database-error";
+import { resolveInvoiceAutomation } from "@carbon/database/invoice-automation";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus
@@ -106,7 +107,11 @@ import {
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
 } from "~/modules/shared/shared.models";
-import { refuseUnlessOwned } from "~/modules/shared/shared.service";
+import {
+  refuseStripeSendInSandbox,
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
+} from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import * as accountingPostings from "../accounting/accounting.service";
 import * as purchasingPostings from "../purchasing/purchasing.service";
@@ -632,7 +637,9 @@ export const voidSalesInvoice = defineServiceFn({
  * @remarks
  * Refused for an invoice that is not posted, is voided, or was already sent.
  * Queues invoice automation with `resend`: it sends through Stripe when the
- * invoice's recurring source sends via Stripe, otherwise by email.
+ * invoice's recurring source sends via Stripe, otherwise by email. Refused
+ * when the company has no Email set up for an email send, and in a sandbox
+ * for a Stripe send.
  *
  * @mcp
  */
@@ -664,6 +671,25 @@ export const sendSalesInvoice = defineServiceFn({
     if (invoice.data.sentAt) {
       return new RuleRefusal({ message: "This invoice has already been sent" });
     }
+
+    // The job sends through Stripe or by email as the invoice's recurring
+    // source says; refuse here what it could not send, so Send never reads
+    // as done when nothing will go out.
+    const mode = await Result.tryPromise({
+      try: () =>
+        resolveInvoiceAutomation(ctx.asSystem.supabase, companyId, invoiceId),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to read how the invoice is sent",
+          cause
+        })
+    });
+    if (mode.isErr()) return mode.error;
+    const cannotSend =
+      mode.value === "Post and Send via Stripe"
+        ? await refuseStripeSendInSandbox(ctx)
+        : await refuseWithoutEmailDelivery(ctx);
+    if (cannotSend) return cannotSend;
 
     const sent = await Result.tryPromise({
       try: () =>
@@ -745,6 +771,13 @@ export const postSalesInvoice = defineServiceFn({
 
   async run(ctx, input) {
     const { invoiceId, notification, customerContact, locale } = input;
+    const cannotSend =
+      notification === "Email"
+        ? await refuseWithoutEmailDelivery(ctx)
+        : notification === "Stripe"
+          ? await refuseStripeSendInSandbox(ctx)
+          : null;
+    if (cannotSend) return cannotSend;
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;

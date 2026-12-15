@@ -155,6 +155,7 @@ import {
   roundSalesPostingAmounts,
   type SalesPostingMetadata
 } from "@carbon/database/sales-posting-amounts";
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
 import {
   type ComponentTax,
@@ -183,6 +184,7 @@ import {
 } from "@carbon/ee/rules.server";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
+import { filterOutbound, sandboxSendRecord } from "@carbon/jobs/outbound";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import {
   loadSalesInvoiceDocument,
@@ -7327,10 +7329,19 @@ async function fileAndSendPostedSalesInvoice(
       if (!args.customerContact) {
         return fail("Customer contact is required");
       }
-      const [customer, seller] = await Promise.all([
+      const [customer, seller, sandbox] = await Promise.all([
         getCustomerContact(serviceRole, args.customerContact, companyId),
-        getUser(serviceRole, userId)
+        getUser(serviceRole, userId),
+        getCompanySandbox(serviceRole, companyId)
       ]);
+      if (sandbox.error) {
+        logger.error("Failed to read the company before an invoice email", {
+          companyId,
+          invoiceId,
+          error: sandbox.error
+        });
+        return fail("Failed to send email");
+      }
       const contact = customer?.data?.contact;
       if (!contact) return fail("Failed to get customer contact");
       if (!isEmailableContact(contact)) {
@@ -7365,6 +7376,21 @@ async function fileAndSendPostedSalesInvoice(
         });
       }
 
+      // A sandbox delivers only to its own people (`filterOutbound` in the
+      // job): record who that leaves, as invoice automation does.
+      const sandboxed = sandbox.data.enabled
+        ? await filterOutbound(
+            serviceRole,
+            companyId,
+            {
+              to: [seller.data.email, contact.email ?? ""],
+              cc: args.cc ?? [],
+              bcc: []
+            },
+            sandbox.data
+          )
+        : null;
+
       await trigger("send-email", {
         document: true,
         to: [seller.data.email, contact.email ?? ""],
@@ -7380,8 +7406,22 @@ async function fileAndSendPostedSalesInvoice(
       });
 
       // trigger() only queues the email, so sentAt here means "queued".
+      const record = sandboxed?.sandbox
+        ? sandboxSendRecord({
+            deliveredTo: [
+              ...sandboxed.kept.to,
+              ...sandboxed.kept.cc,
+              ...sandboxed.kept.bcc
+            ],
+            removed: sandboxed.removed
+          })
+        : null;
       await stampSent(
-        [contact.email, ...(args.cc ?? [])].filter(Boolean).join(", ")
+        record
+          ? "sentTo" in record
+            ? record.sentTo
+            : record.sendError
+          : [contact.email, ...(args.cc ?? [])].filter(Boolean).join(", ")
       );
     } catch (err) {
       logger.error("Failed to send sales invoice email", {

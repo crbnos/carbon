@@ -1951,6 +1951,9 @@ msgstr "A company connects to one Onshape at a time. Uninstall Onshape Governmen
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 
@@ -12994,6 +12997,9 @@ msgstr "Email address to set as the \"Reply-To\" header"
 msgid "Email Domains"
 msgstr "Email Domains"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 
@@ -13011,6 +13017,12 @@ msgstr "Emailed"
 
 msgid "Emails"
 msgstr "Emails"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "Emails get [Sandbox] in the subject. Stripe sends are off."
+
+msgid "Emails go only to your team"
+msgstr "Emails go only to your team"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Emails of the attendees (guests)"
@@ -13150,6 +13162,9 @@ msgstr "Enable to route all AP invoices to a single billing address."
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Enable to route all AR invoices to a single billing address."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Enable to send email only to your team and the recipients you allow."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Enable to show a readable Customer ID on lists, forms and dropdowns."
@@ -13295,6 +13310,9 @@ msgstr "Enter a web address, such as https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Enter a YouTube video link"
+
+msgid "Enter an email address or an @domain"
+msgstr "Enter an email address or an @domain"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Enter an item and quantity yourself."
@@ -20043,6 +20061,9 @@ msgstr "Name an internal project owner with decision authority"
 msgid "Name the new element, then press Enter"
 msgstr "Name the new element, then press Enter"
 
+msgid "name@company.com or @company.com"
+msgstr "name@company.com or @company.com"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Names fill in wherever those roles are referenced across the hub."
 
@@ -22643,6 +22664,9 @@ msgstr "Only {quantity} with a serial number there"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Only {remaining} left to invoice on the order"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Only Carbon staff can turn on sandbox mode."
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
@@ -26331,6 +26355,9 @@ msgstr "Recently used"
 msgid "Recertify Every (Days)"
 msgstr "Recertify Every (Days)"
 
+msgid "Recipients"
+msgstr "Recipients"
+
 msgid "Recognition"
 msgstr "Recognition"
 
@@ -26817,6 +26844,9 @@ msgstr "Remove {deletingName} from the plan?"
 
 msgid "Remove {email}"
 msgstr "Remove {email}"
+
+msgid "Remove {entry}"
+msgstr "Remove {entry}"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28529,9 +28559,15 @@ msgstr "Sampling Standard"
 msgid "Sampling standard updated"
 msgstr "Sampling standard updated"
 
+msgid "Sandbox"
+msgstr "Sandbox"
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Sandbox Recipients"
 
 msgid "Satisfied by"
 msgstr "Satisfied by"
@@ -29840,6 +29876,12 @@ msgstr "Set up accounting to use reports, journal entries, accounting periods, d
 
 msgid "Set up authenticator app"
 msgstr "Set up authenticator app"
+
+msgid "Set up Email"
+msgstr "Set up Email"
+
+msgid "Set up Email in Integrations first"
+msgstr "Set up Email in Integrations first"
 
 msgid "Set up the right way"
 msgstr "Set up the right way"
@@ -34213,6 +34255,18 @@ msgstr "This change notice is waiting for approval. Its changes are locked until
 msgid "This company already synced with another Ramp environment"
 msgstr "This company already synced with another Ramp environment"
 
+msgid "This company is a sandbox"
+msgstr "This company is a sandbox"
+
+msgid "This company is live"
+msgstr "This company is live"
+
+msgid "This company is now a sandbox"
+msgstr "This company is now a sandbox"
+
+msgid "This company is now live"
+msgstr "This company is now live"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 
@@ -36058,6 +36112,9 @@ msgstr "Updated job status"
 msgid "Updated posting sync settings"
 msgstr "Updated posting sync settings"
 
+msgid "Updated sandbox recipients"
+msgstr "Updated sandbox recipients"
+
 msgid "Updated successfully"
 msgstr "Updated successfully"
 
@@ -37526,6 +37583,9 @@ msgstr "Who can do what"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Who else may receive sandbox emails. Your team always does."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."

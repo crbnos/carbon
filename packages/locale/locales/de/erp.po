@@ -1951,6 +1951,9 @@ msgstr "Ein Unternehmen verbindet sich gleichzeitig mit nur einem Onshape. Deins
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Ein Unternehmen verbindet sich gleichzeitig mit nur einem Onshape. Deinstallieren Sie Onshape, dann verbinden Sie Onshape Government."
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Ein Sandbox-Unternehmen zum Ausprobieren, bevor Sie mit echten Vorgängen arbeiten. Seine E-Mails erreichen nur Ihr Team und die von Ihnen freigegebenen Empfänger."
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Ein Unternehmen, das seine eigenen Fertigprodukte von Anfang bis Ende entwirft und baut (hier, der Shop, der humanoide Roboter baut), anstatt Teile nach den Vorgaben eines anderen Unternehmens herzustellen."
 
@@ -12994,6 +12997,9 @@ msgstr "E-Mail-Adresse, die als \"Antwort an\"-Header gesetzt werden soll"
 msgid "Email Domains"
 msgstr "E-Mail-Domänen"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "E-Mail ist nicht eingerichtet. Rechnungen werden gebucht, aber nicht per E-Mail versendet, und jede zeigt „Nicht gesendet“ an."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "E-Mail-Benachrichtigungen sind nicht in Ihrem aktuellen Unternehmensplan enthalten; E-Mail-Einstellungen werden angewendet, falls sie aktiviert sind."
 
@@ -13011,6 +13017,12 @@ msgstr "E-Mail versendet"
 
 msgid "Emails"
 msgstr "E-Mails"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "E-Mails erhalten [Sandbox] im Betreff. Stripe-Versand ist deaktiviert."
+
+msgid "Emails go only to your team"
+msgstr "E-Mails gehen nur an Ihr Team"
 
 msgid "Emails of the attendees (guests)"
 msgstr "E-Mails der Teilnehmer (Gäste)"
@@ -13150,6 +13162,9 @@ msgstr "Aktivieren, um alle Kreditoren-Rechnungen an eine einzelne Rechnungsadre
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Aktivieren, um alle Debitoren-Rechnungen an eine einzelne Rechnungsadresse weiterzuleiten."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Aktivieren, um E-Mails nur an Ihr Team und die von Ihnen freigegebenen Empfänger zu senden."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Aktivieren, um eine lesbare Kunden-ID in Listen, Formularen und Dropdown-Menüs anzuzeigen."
@@ -13295,6 +13310,9 @@ msgstr "Geben Sie eine Webadresse ein, z. B. https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Geben Sie einen YouTube-Videolink ein"
+
+msgid "Enter an email address or an @domain"
+msgstr "E-Mail-Adresse oder @Domain eingeben"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Geben Sie einen Artikel und eine Menge selbst ein."
@@ -20043,6 +20061,9 @@ msgstr "Benennen Sie einen internen Projektverantwortlichen mit Entscheidungsbef
 msgid "Name the new element, then press Enter"
 msgstr "Benennen Sie das neue Element und drücken Sie die Eingabetaste"
 
+msgid "name@company.com or @company.com"
+msgstr "name@company.com oder @company.com"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Namen werden überall dort eingefügt, wo diese Rollen im Hub referenziert werden."
 
@@ -22643,6 +22664,9 @@ msgstr "Dort nur {quantity} mit Seriennummer"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Auf dem Auftrag sind nur noch {remaining} in Rechnung zu stellen"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Nur Carbon-Mitarbeiter können den Sandbox-Modus aktivieren."
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Nur Verfahrensanweisungen im Entwurf sind bearbeitbar. Erstellen Sie eine neue Version, um eine aktive oder archivierte Verfahrensanweisung zu ändern."
@@ -26331,6 +26355,9 @@ msgstr "Zuletzt verwendet"
 msgid "Recertify Every (Days)"
 msgstr "Alle (Tage) Wiederbeglaubigung"
 
+msgid "Recipients"
+msgstr "Empfänger"
+
 msgid "Recognition"
 msgstr "Erfassung"
 
@@ -26817,6 +26844,9 @@ msgstr "{deletingName} aus dem Plan entfernen?"
 
 msgid "Remove {email}"
 msgstr "{email} entfernen"
+
+msgid "Remove {entry}"
+msgstr "{entry} entfernen"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28529,9 +28559,15 @@ msgstr "Stichprobenstandard"
 msgid "Sampling standard updated"
 msgstr "Stichprobenprüfung Normal aktualisiert"
 
+msgid "Sandbox"
+msgstr "Sandbox"
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Sandbox-Empfänger"
 
 msgid "Satisfied by"
 msgstr "Erfüllt von"
@@ -29840,6 +29876,12 @@ msgstr "Richten Sie die Buchhaltung ein, um Berichte, Buchungssätze, Buchungspe
 
 msgid "Set up authenticator app"
 msgstr "Authentifizierungs-App einrichten"
+
+msgid "Set up Email"
+msgstr "E-Mail einrichten"
+
+msgid "Set up Email in Integrations first"
+msgstr "Richten Sie zuerst E-Mail unter Integrationen ein"
 
 msgid "Set up the right way"
 msgstr "Richtig einrichten"
@@ -34213,6 +34255,18 @@ msgstr "Diese Änderungsmitteilung wartet auf Genehmigung. Ihre Änderungen sind
 msgid "This company already synced with another Ramp environment"
 msgstr "Dieses Unternehmen wurde bereits mit einer anderen Ramp-Umgebung synchronisiert"
 
+msgid "This company is a sandbox"
+msgstr "Dieses Unternehmen ist eine Sandbox"
+
+msgid "This company is live"
+msgstr "Dieses Unternehmen ist live"
+
+msgid "This company is now a sandbox"
+msgstr "Dieses Unternehmen ist jetzt eine Sandbox"
+
+msgid "This company is now live"
+msgstr "Dieses Unternehmen ist jetzt live"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Die Daten dieses Unternehmens werden durch den Inhalt dieser Sicherung ersetzt. Die heutigen Daten werden zuerst gespeichert, damit Sie rückgängig machen können."
 
@@ -36058,6 +36112,9 @@ msgstr "Status des Fertigungsauftrags aktualisiert"
 msgid "Updated posting sync settings"
 msgstr "Synchronisierungseinstellungen der Buchung aktualisiert"
 
+msgid "Updated sandbox recipients"
+msgstr "Sandbox-Empfänger aktualisiert"
+
 msgid "Updated successfully"
 msgstr "Erfolgreich aktualisiert"
 
@@ -37526,6 +37583,9 @@ msgstr "Wer kann was tun"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Wer macht was, über alle sechs Schritte hinweg. Ihre Seite ist oben hervorgehoben. Machen Sie es gut und das Projekt läuft."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Weitere Personen, die Sandbox-E-Mails erhalten dürfen. Ihr Team ist immer enthalten."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Wer wird auf was und in welchem Format geschult. Ihre Aufgabe: Schützen Sie die praktische Schulungszeit in den Kalendern Ihrer Champions frühzeitig. Das ist das, was am meisten verrutscht, wenn Unternehmen beschäftigt sind."

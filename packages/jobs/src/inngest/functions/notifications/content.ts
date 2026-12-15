@@ -1645,6 +1645,15 @@ async function buildEventContent(
       };
     }
 
+    // Payload-carried: the digital quote acceptance sends the order as `title`
+    // and why it was not emailed as `body`; documentId is the sales order.
+    case NotificationEvent.SalesOrderNotEmailed: {
+      return {
+        description: opts?.title ?? "Order not emailed",
+        details: opts?.body ? [{ label: "Why", value: opts.body }] : []
+      };
+    }
+
     // Payload-carried: the daily missing-time check sends the text as `body`;
     // documentId is the missed date, so there is nothing to read.
     case NotificationEvent.TimesheetMissing: {

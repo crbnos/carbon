@@ -41,6 +41,8 @@
     "./lease-months": "./src/lease-months.ts",
     "./rental-periods": "./src/rental-periods.ts",
     "./period": "./src/period.ts",
+    "./sandbox": "./src/sandbox.ts",
+    "./invoice-automation": "./src/invoice-automation.ts",
     "./lessor-lease": "./src/lessor-lease.ts",
     "./batch-split": "./src/batch-split.ts",
     "./run-journals": "./src/run-journals.ts",

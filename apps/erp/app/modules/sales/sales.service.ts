@@ -245,6 +245,7 @@ import {
   lockOrderLines,
   quoteOrderLocationId,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   resolveInventoryAccount,
   sendSalesOrderEmail,
   getModelByItemId,
@@ -16137,8 +16138,23 @@ export async function emailDigitalQuoteOrder(
     return;
   }
   try {
-    const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
+    const [order, noEmail] = await Promise.all([
+      getSalesOrder(ctx.asSystem.supabase, args.salesOrderId),
+      refuseWithoutEmailDelivery(ctx)
+    ]);
     if (order.error) throw order.error;
+    // Nobody is there to refuse: the customer accepted online. Tell the sales
+    // person (else the digital quote group) so they send the order themselves.
+    if (noEmail instanceof RuleRefusal) {
+      await notifyOrderNotEmailed(ctx, {
+        salesOrderId: args.salesOrderId,
+        readableId: order.data.salesOrderId,
+        salesPersonId: order.data.salesPersonId,
+        acceptedBy: args.acceptedBy,
+        email
+      });
+      return;
+    }
     const sent = await sendSalesOrderEmail({
       salesOrderId: args.salesOrderId,
       companyId,
@@ -16158,6 +16174,54 @@ export async function emailDigitalQuoteOrder(
       error
     });
   }
+}
+
+/**
+ * Tells the sales person, else the digital quote group, that an order from a
+ * quote accepted online was not emailed to the customer because the company
+ * has no Email delivery.
+ *
+ * @throws When the company settings cannot be read or the event not sent.
+ */
+async function notifyOrderNotEmailed(
+  ctx: ServiceContext,
+  args: {
+    salesOrderId: string;
+    readableId: string;
+    salesPersonId: string | null;
+    acceptedBy: string;
+    email: string;
+  }
+) {
+  let recipient:
+    | { type: "users"; userIds: string[] }
+    | { type: "group"; groupIds: string[] };
+  if (args.salesPersonId) {
+    recipient = { type: "users", userIds: [args.salesPersonId] };
+  } else {
+    const settings = await getCompanySettings(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (settings.error) throw settings.error;
+    const groupIds = settings.data?.digitalQuoteNotificationGroup ?? [];
+    if (groupIds.length === 0) {
+      logger.warning(
+        "An order from a quote accepted online was not emailed, and nobody owns it",
+        { companyId: ctx.company.id, salesOrderId: args.salesOrderId }
+      );
+      return;
+    }
+    recipient = { type: "group", groupIds };
+  }
+  await trigger("notify", {
+    companyId: ctx.company.id,
+    documentId: args.salesOrderId,
+    event: NotificationEvent.SalesOrderNotEmailed,
+    recipient,
+    title: `Order ${args.readableId} was not emailed`,
+    body: `${args.acceptedBy} (${args.email}) accepted the quote online, but Email isn't set up, so the order was not emailed to them. Send it yourself, or set up Email in Settings → Integrations.`
+  });
 }
 
 export async function advancingStatusRefusal(

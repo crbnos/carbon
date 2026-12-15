@@ -64,7 +64,8 @@ export const sendEmailFunction = inngest.createFunction(
       // terminal, because a replay of an ambiguous failure is how one click
       // becomes three copies in the customer's inbox.
       if (response.error) throw emailDeliveryFailure(response.error);
-      // data is null when SMTP is not configured — email is disabled.
+      // data is null when nothing was sent: no transport, or a sandbox
+      // company with nobody of its own among the recipients.
       return response.data;
     });
 

@@ -58,6 +58,25 @@ describe("buildRecurringInvoicingDigests", () => {
     ]);
   });
 
+  // "Need review" alone reads like a failure; a company with no Email set up
+  // must learn why its invoices were not emailed.
+  it("says how many were not emailed because Email isn't set up", () => {
+    expect(
+      buildRecurringInvoicingDigests(
+        [{ ...sale("inv-5", "ra-1", "unsent"), reason: "noEmail" }],
+        owners,
+        []
+      )
+    ).toEqual([
+      {
+        recipient: { type: "user", userId: "user-ana" },
+        documentType: "salesInvoice",
+        body: "1 posted, 0 emailed, 1 need review. 1 not emailed: Email isn't set up (Settings → Integrations)",
+        documentIds: ["inv-5"]
+      }
+    ]);
+  });
+
   it("links the posted invoices when nothing needs review", () => {
     expect(
       buildRecurringInvoicingDigests(

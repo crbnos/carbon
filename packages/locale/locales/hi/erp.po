@@ -1951,6 +1951,9 @@ msgstr "एक कंपनी एक बार में एक Onshape से 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "एक कंपनी एक बार में एक Onshape से जुड़ती है। Onshape को अनइंस्टॉल करें, फिर Onshape Government को कनेक्ट करें।"
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "वास्तविक काम से पहले चीज़ें आज़माने के लिए एक कंपनी। इसके ईमेल केवल आपकी टीम और आपके द्वारा अनुमति दिए गए प्राप्तकर्ताओं तक पहुँचते हैं।"
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "एक कंपनी जो अपने स्वयं के तैयार उत्पादों को अंत तक डिजाइन और निर्मित करती है (यहां, मानवीय रोबोट बनाने वाली दुकान) बजाय किसी अन्य कंपनी के विनिर्देश के अनुसार पार्ट्स बनाने के।"
 
@@ -12994,6 +12997,9 @@ msgstr "\"प्रतिक्रिया देने के लिए\" ह�
 msgid "Email Domains"
 msgstr "ईमेल डोमेन"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "ईमेल सेट अप नहीं है। चालान पोस्ट किए जाते हैं लेकिन ईमेल से नहीं भेजे जाते, और हर एक पर \"भेजा नहीं गया\" दिखता है।"
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "ईमेल सूचनाएँ आपकी कंपनी की वर्तमान योजना में शामिल नहीं हैं; ईमेल प्राथमिकताएँ लागू होंगी यदि वे सक्षम हैं।"
 
@@ -13011,6 +13017,12 @@ msgstr "ईमेल किया गया"
 
 msgid "Emails"
 msgstr "ईमेल"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "ईमेल के विषय में [Sandbox] जोड़ा जाता है। Stripe से भेजना बंद है।"
+
+msgid "Emails go only to your team"
+msgstr "ईमेल केवल आपकी टीम को जाते हैं"
 
 msgid "Emails of the attendees (guests)"
 msgstr "प्रतिभागियों (मेहमानों) के ईमेल"
@@ -13150,6 +13162,9 @@ msgstr "सभी देय खाते चालान को एक एकल
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "सभी प्राप्य खाते चालान को एक एकल बिलिंग पते पर भेजने के लिए सक्षम करें।"
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "केवल आपकी टीम और आपके द्वारा अनुमति दिए गए प्राप्तकर्ताओं को ईमेल भेजने के लिए सक्षम करें।"
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "सूचियों, फॉर्म और ड्रॉपडाउन पर एक पठनीय ग्राहक ID दिखाने के लिए सक्षम करें।"
@@ -13295,6 +13310,9 @@ msgstr "वेब पता दर्ज करें, जैसे https://exam
 
 msgid "Enter a YouTube video link"
 msgstr "YouTube वीडियो लिंक दर्ज करें"
+
+msgid "Enter an email address or an @domain"
+msgstr "ईमेल पता या @domain दर्ज करें"
 
 msgid "Enter an item and quantity yourself."
 msgstr "आइटम और मात्रा स्वयं दर्ज करें।"
@@ -20043,6 +20061,9 @@ msgstr "निर्णय लेने के अधिकार के सा�
 msgid "Name the new element, then press Enter"
 msgstr "नए तत्व का नाम दें, फिर Enter दबाएँ"
 
+msgid "name@company.com or @company.com"
+msgstr "name@company.com या @company.com"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "नाम हब भर में जहां भी उन भूमिकाओं का संदर्भ दिया जाता है वहां भरे जाते हैं।"
 
@@ -22643,6 +22664,9 @@ msgstr "वहाँ सीरियल नंबर वाले केवल {
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "ऑर्डर पर चालान के लिए केवल {remaining} बचा है"
+
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "केवल Carbon स्टाफ़ सैंडबॉक्स मोड चालू कर सकता है।"
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "केवल ड्राफ्ट कार्यविधियाँ संपादन योग्य हैं। सक्रिय या संग्रहीत कार्यविधि को बदलने के लिए एक नया संस्करण बनाएँ।"
@@ -26331,6 +26355,9 @@ msgstr "हाल ही में उपयोग किया गया"
 msgid "Recertify Every (Days)"
 msgstr "हर (दिन) को पुनः प्रमाणित करें"
 
+msgid "Recipients"
+msgstr "प्राप्तकर्ता"
+
 msgid "Recognition"
 msgstr "मान्यता"
 
@@ -26817,6 +26844,9 @@ msgstr "योजना से {deletingName} को निकालें?"
 
 msgid "Remove {email}"
 msgstr "{email} निकालें"
+
+msgid "Remove {entry}"
+msgstr "{entry} निकालें"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28529,9 +28559,15 @@ msgstr "नमूना मानक"
 msgid "Sampling standard updated"
 msgstr "नमूनाकरण सामान्य अपडेट किया गया"
 
+msgid "Sandbox"
+msgstr "सैंडबॉक्स"
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "सैंडबॉक्स"
+
+msgid "Sandbox Recipients"
+msgstr "सैंडबॉक्स प्राप्तकर्ता"
 
 msgid "Satisfied by"
 msgstr "द्वारा संतुष्ट"
@@ -29840,6 +29876,12 @@ msgstr "लेखांकन को रिपोर्ट, जर्नल प�
 
 msgid "Set up authenticator app"
 msgstr "प्रमाणकर्ता ऐप सेटअप करें"
+
+msgid "Set up Email"
+msgstr "ईमेल सेट अप करें"
+
+msgid "Set up Email in Integrations first"
+msgstr "पहले एकीकरण में ईमेल सेट अप करें"
 
 msgid "Set up the right way"
 msgstr "सही तरीके से सेटअप करें"
@@ -34213,6 +34255,18 @@ msgstr "यह परिवर्तन सूचना अनुमोदन �
 msgid "This company already synced with another Ramp environment"
 msgstr "यह कंपनी पहले ही किसी दूसरे Ramp परिवेश के साथ सिंक हो चुकी है"
 
+msgid "This company is a sandbox"
+msgstr "यह कंपनी एक सैंडबॉक्स है"
+
+msgid "This company is live"
+msgstr "यह कंपनी लाइव है"
+
+msgid "This company is now a sandbox"
+msgstr "यह कंपनी अब एक सैंडबॉक्स है"
+
+msgid "This company is now live"
+msgstr "यह कंपनी अब लाइव है"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "इस कंपनी का डेटा इस बैकअप की सामग्री के साथ प्रतिस्थापित किया जाता है। आज का डेटा पहले सहेजा जाता है, इसलिए आप पूर्ववत कर सकते हैं।"
 
@@ -36058,6 +36112,9 @@ msgstr "जॉब स्थिति अपडेट की गई"
 msgid "Updated posting sync settings"
 msgstr "पोस्टिंग सिंक सेटिंग्स अपडेट किए गए"
 
+msgid "Updated sandbox recipients"
+msgstr "सैंडबॉक्स प्राप्तकर्ता अपडेट किए गए"
+
 msgid "Updated successfully"
 msgstr "सफलतापूर्वक अपडेट किया गया"
 
@@ -37526,6 +37583,9 @@ msgstr "कौन क्या कर सकता है"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "छह चरणों में कौन क्या करता है। आपकी ओर ऊपर हाइलाइट की गई है। इसे अच्छी तरह से संभालें और परियोजना आगे बढ़ेगी।"
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "और कौन सैंडबॉक्स ईमेल प्राप्त कर सकता है। आपकी टीम हमेशा प्राप्त करती है।"
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "कौन किस पर प्रशिक्षण पाता है, किस प्रारूप में। आपका हिस्सा: अपने चैंपियन के कैलेंडर पर हाथों-हाथ सत्र का समय जल्दी सुरक्षित रखें। यह वह है जो कंपनियों के व्यस्त होने पर सबसे अधिक फिसलता है।"
