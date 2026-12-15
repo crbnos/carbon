@@ -1880,7 +1880,7 @@ const signalsLogger = getLogger("erp", "shared", "implementation-signals");
 // would keep showing that step as done.
 const IMPLEMENTATION_SIGNALS_TTL_SECONDS = 60 * 60 * 24;
 
-const implementationSignalsKey = (companyId: string) =>
+export const implementationSignalsKey = (companyId: string) =>
   `implementation:signals:${companyId}`;
 
 /**

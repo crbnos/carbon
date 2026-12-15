@@ -6186,26 +6186,52 @@ export async function getDefaultAttachmentsForPO(
     itemIds: string[];
   }
 ): Promise<PoDefaultAttachment[]> {
-  const { companyId, supplierId, itemIds } = args;
-
-  const prefixes: { source: PoDefaultAttachment["source"]; path: string }[] = [
-    { source: "company", path: `${companyId}/default-attachments/company` }
-  ];
-  if (supplierId) {
-    prefixes.push({
-      source: "supplier",
-      path: `${companyId}/default-attachments/supplier/${supplierId}`
-    });
-  }
-  // One listing of the item folder says which items have default attachments
-  // at all, so only those are listed. A listing per PO line item, almost
-  // always empty, was most of the storage calls a PO page made. A failed
-  // listing falls back to checking every item.
+  const { companyId, itemIds } = args;
   const bucket = storage(client).company(companyId);
   const itemFolders =
     itemIds.length === 0
       ? null
       : await bucket.list(`${companyId}/default-attachments/item`);
+  const prefixes = defaultAttachmentFolders(args, itemFolders);
+  const listings = await Promise.all(
+    prefixes.map(({ path }) => bucket.list(path))
+  );
+  return defaultAttachmentsIn(prefixes, listings);
+}
+
+type DefaultAttachmentFolder = {
+  source: PoDefaultAttachment["source"];
+  path: string;
+};
+
+/**
+ * The folders a PO's default attachments are in: the company's, the
+ * supplier's, and each item's that has any. One listing of the item folder
+ * (`itemFolders`, a folder's entry has no id) says which items have default
+ * attachments at all, so only those are listed: a listing per PO line item,
+ * almost always empty, was most of the storage calls a PO page made. A failed
+ * listing falls back to every item.
+ */
+export function defaultAttachmentFolders(
+  {
+    companyId,
+    supplierId,
+    itemIds
+  }: { companyId: string; supplierId: string | null; itemIds: string[] },
+  itemFolders: {
+    data: { id: string | null; name: string }[] | null;
+    error: unknown;
+  } | null
+): DefaultAttachmentFolder[] {
+  const folders: DefaultAttachmentFolder[] = [
+    { source: "company", path: `${companyId}/default-attachments/company` }
+  ];
+  if (supplierId) {
+    folders.push({
+      source: "supplier",
+      path: `${companyId}/default-attachments/supplier/${supplierId}`
+    });
+  }
   const withAttachments = itemFolders?.error
     ? null
     : new Set(
@@ -6213,32 +6239,33 @@ export async function getDefaultAttachmentsForPO(
           .filter((entry) => entry.id === null)
           .map((entry) => entry.name)
       );
-  for (const id of itemIds ?? []) {
+  for (const id of itemIds) {
     if (withAttachments && !withAttachments.has(id)) continue;
-    prefixes.push({
+    folders.push({
       source: "item",
       path: `${companyId}/default-attachments/item/${id}`
     });
   }
+  return folders;
+}
 
-  const results = await Promise.all(
-    prefixes.map(({ path }) => bucket.list(path))
-  );
-
-  return results.flatMap((result, idx) => {
-    const { source, path: prefix } = prefixes[idx];
-    // the union helper's structural type omits supabase's metadata field
-    return (result.data ?? []).map((f) => ({
-      source,
-      name: f.name,
-      size:
-        (f.metadata as { size?: number } | null | undefined)?.size != null
-          ? Math.round(
-              ((f.metadata as { size?: number }).size as number) / 1024
-            )
-          : null,
-      path: `${prefix}/${f.name}`
-    }));
+/** The files each folder's listing holds, sized in KB. */
+export function defaultAttachmentsIn(
+  folders: DefaultAttachmentFolder[],
+  listings: { data: { name: string; metadata?: unknown }[] | null }[]
+): PoDefaultAttachment[] {
+  return listings.flatMap((listing, idx) => {
+    const { source, path: prefix } = folders[idx];
+    return (listing.data ?? []).map((file) => {
+      const size = (file.metadata as { size?: number } | null | undefined)
+        ?.size;
+      return {
+        source,
+        name: file.name,
+        size: size != null ? round(size / 1024, 0) : null,
+        path: `${prefix}/${file.name}`
+      };
+    });
   });
 }
 

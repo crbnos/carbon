@@ -987,9 +987,21 @@ export async function isIntegrationInstallWithheld(
       integrationId,
       error: existing.error
     });
-    return true;
   }
-  return existing.data?.active !== true;
+  return isWithheldByInstall(existing);
+}
+
+/**
+ * Whether the company's install of a withheld integration still withholds it:
+ * where it was installed, its own admins can still reconnect it. A failed
+ * read withholds.
+ */
+export function isWithheldByInstall(install: {
+  data: { active: boolean | null } | null;
+  error: unknown;
+}): boolean {
+  if (install.error) return true;
+  return install.data?.active !== true;
 }
 
 export async function getIntegrations(

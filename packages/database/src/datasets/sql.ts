@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Kysely, PostgresDriver } from "kysely";
+import type { Kysely } from "kysely";
 import type { PoolClient } from "pg";
 import { getPostgresClient, type KyselyDatabase } from "../client.ts";
 import { sequences } from "../seed-data.ts";
@@ -401,8 +401,8 @@ export function kyselyOn(client: PoolClient): Kysely<KyselyDatabase> {
     release: () => undefined
   };
   // The app's client, so a failed query throws the same DatabaseError.
-  return getPostgresClient(
-    { connect: async () => connection, end: async () => undefined } as never,
-    PostgresDriver
-  );
+  return getPostgresClient({
+    connect: async () => connection,
+    end: async () => undefined
+  } as never);
 }

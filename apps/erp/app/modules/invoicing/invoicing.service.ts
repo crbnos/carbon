@@ -2696,38 +2696,7 @@ export async function getInvoiceSettlementsForInvoice(
 }> {
   const column =
     side === "sales" ? "targetSalesInvoiceId" : "targetPurchaseInvoiceId";
-  type Settlement = Pick<
-    Database["public"]["Tables"]["invoiceSettlement"]["Row"],
-    | "id"
-    | "paymentId"
-    | "memoId"
-    | "appliedViaPaymentId"
-    | "sourceAmount"
-    | "appliedAmount"
-    | "discountAmount"
-    | "writeOffAmount"
-    | "fxGainLossAmount"
-    | "targetExchangeRate"
-    | "sourceExchangeRate"
-    | "appliedDate"
-  > & {
-    payment: Pick<
-      Database["public"]["Tables"]["payment"]["Row"],
-      "id" | "paymentId" | "status" | "paymentDate" | "currencyCode"
-    > | null;
-    memo: Pick<
-      Database["public"]["Tables"]["memo"]["Row"],
-      | "id"
-      | "memoId"
-      | "status"
-      | "postingDate"
-      | "memoDate"
-      | "currencyCode"
-      | "direction"
-    > | null;
-    appliedViaPayment: { status: string | null } | null;
-  };
-  const apps = await fetchAllFromTable<Settlement>(
+  const apps = await fetchAllFromTable<InvoiceSettlementRow>(
     client,
     "invoiceSettlement",
     "id, paymentId, memoId, appliedViaPaymentId, sourceAmount, appliedAmount, discountAmount, writeOffAmount, fxGainLossAmount, targetExchangeRate, sourceExchangeRate, appliedDate, payment:payment!invoiceSettlement_paymentId_fkey(id,paymentId,status,paymentDate,currencyCode), memo:memo!invoiceSettlement_memoId_fkey(id,memoId,status,postingDate,memoDate,currencyCode,direction), appliedViaPayment:payment!invoiceSettlement_appliedViaPaymentId_fkey(status)",
@@ -2739,9 +2708,52 @@ export async function getInvoiceSettlementsForInvoice(
         .order("id")
   );
   if (apps.error) return { data: null, error: apps.error };
+  return { data: invoiceSettlementsBySource(apps.data ?? []), error: null };
+}
 
+/** An invoice's settlement row with its source documents embedded. */
+export type InvoiceSettlementRow = Pick<
+  Database["public"]["Tables"]["invoiceSettlement"]["Row"],
+  | "id"
+  | "paymentId"
+  | "memoId"
+  | "appliedViaPaymentId"
+  | "sourceAmount"
+  | "appliedAmount"
+  | "discountAmount"
+  | "writeOffAmount"
+  | "fxGainLossAmount"
+  | "targetExchangeRate"
+  | "sourceExchangeRate"
+  | "appliedDate"
+> & {
+  payment: Pick<
+    Database["public"]["Tables"]["payment"]["Row"],
+    "id" | "paymentId" | "status" | "paymentDate" | "currencyCode"
+  > | null;
+  memo: Pick<
+    Database["public"]["Tables"]["memo"]["Row"],
+    | "id"
+    | "memoId"
+    | "status"
+    | "postingDate"
+    | "memoDate"
+    | "currencyCode"
+    | "direction"
+  > | null;
+  appliedViaPayment: { status: string | null } | null;
+};
+
+/**
+ * The settlements that took effect, or wait on a Draft payment's post, one
+ * row per source, date and pending state: a source's allocations add up, so
+ * the panel shows each payment or memo once.
+ */
+export function invoiceSettlementsBySource(
+  apps: InvoiceSettlementRow[]
+): InvoiceSettlementForInvoice[] {
   const merged: InvoiceSettlementForInvoice[] = [];
-  for (const a of apps.data ?? []) {
+  for (const a of apps) {
     const effectiveness = {
       paymentId: a.paymentId,
       memoId: a.memoId,
@@ -2817,7 +2829,7 @@ export async function getInvoiceSettlementsForInvoice(
     if (previous.sourceExchangeRate !== row.sourceExchangeRate)
       previous.sourceExchangeRate = null;
   }
-  return { data: [...bySource.values()], error: null };
+  return [...bySource.values()];
 }
 
 /**
@@ -2854,23 +2866,7 @@ export async function getMemoApplications(
   // four embeds the inline literal form trips TS2589 ("Type instantiation is
   // excessively deep"). Paging is a free bonus — a heavily applied memo can
   // exceed PostgREST's 1000-row cap.
-  type SettlementRow = Pick<
-    Database["public"]["Tables"]["invoiceSettlement"]["Row"],
-    | "id"
-    | "appliedAmount"
-    | "appliedDate"
-    | "appliedViaPaymentId"
-    | "targetSalesInvoiceId"
-    | "targetPurchaseInvoiceId"
-    | "targetMemoId"
-    | "targetReimbursementId"
-  > & {
-    salesInvoice: { invoiceId: string } | null;
-    purchaseInvoice: { invoiceId: string } | null;
-    targetMemo: { memoId: string } | null;
-    targetReimbursement: { reimbursementId: string } | null;
-  };
-  const settlements = await fetchAllFromTable<SettlementRow>(
+  const settlements = await fetchAllFromTable<MemoSettlementRow>(
     client,
     "invoiceSettlement",
     "id, appliedAmount, appliedDate, appliedViaPaymentId, targetSalesInvoiceId, targetPurchaseInvoiceId, targetMemoId, targetReimbursementId, salesInvoice:targetSalesInvoiceId(invoiceId), purchaseInvoice:targetPurchaseInvoiceId(invoiceId), targetMemo:targetMemoId(memoId), targetReimbursement:reimbursement!invoiceSettlement_targetReimbursementId_fkey(reimbursementId)",
@@ -2911,11 +2907,39 @@ export async function getMemoApplications(
   const postedViaSet = new Set(
     ((postedViaPayments.data ?? []) as { id: string }[]).map((p) => p.id)
   );
+  return {
+    data: memoApplicationsFrom(settlements.data, postedViaSet),
+    error: null
+  };
+}
 
+/** A memo's settlement row with its target documents embedded. */
+export type MemoSettlementRow = Pick<
+  Database["public"]["Tables"]["invoiceSettlement"]["Row"],
+  | "id"
+  | "appliedAmount"
+  | "appliedDate"
+  | "appliedViaPaymentId"
+  | "targetSalesInvoiceId"
+  | "targetPurchaseInvoiceId"
+  | "targetMemoId"
+  | "targetReimbursementId"
+> & {
+  salesInvoice: { invoiceId: string } | null;
+  purchaseInvoice: { invoiceId: string } | null;
+  targetMemo: { memoId: string } | null;
+  targetReimbursement: { reimbursementId: string } | null;
+};
+
+/** Where a memo's settlements went: what each one settled, by its kind. */
+export function memoApplicationsFrom(
+  settlements: MemoSettlementRow[],
+  postedViaPayments: ReadonlySet<string>
+): MemoApplication[] {
   const rows: MemoApplication[] = [];
-  for (const s of settlements.data) {
+  for (const s of settlements) {
     // Staged on a Draft payment — not applied yet, so omit it.
-    if (s.appliedViaPaymentId && !postedViaSet.has(s.appliedViaPaymentId))
+    if (s.appliedViaPaymentId && !postedViaPayments.has(s.appliedViaPaymentId))
       continue;
 
     let target: MemoApplication["target"] | null = null;
@@ -2954,8 +2978,7 @@ export async function getMemoApplications(
       target
     });
   }
-
-  return { data: rows, error: null };
+  return rows;
 }
 
 /**

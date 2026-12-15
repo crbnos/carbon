@@ -489,18 +489,29 @@ export async function documentDownloadUrl(
   }
   if (!document.data)
     return new NotFoundRefusal({ message: "Document not found" });
+  return documentLink(
+    { userId: ctx.auditUserId, companyId: ctx.company.id },
+    document.data
+  );
+}
+
+/** The `/download/:token` link to a document already read, for `userId`. */
+export async function documentLink(
+  { userId, companyId }: { userId: string; companyId: string },
+  document: { id: string; name: string; path: string | null }
+) {
   // The list mints no link for a row without a file either.
-  if (!document.data.path) {
+  if (!document.path) {
     return new NotFoundRefusal({ message: "The document has no file" });
   }
 
   const token = await generateDownloadToken(
-    { userId: ctx.auditUserId, companyId: ctx.company.id, documentId },
+    { userId, companyId, documentId: document.id },
     { expiresInSeconds: FILE_LINK_SECONDS }
   );
   return {
-    documentId,
-    name: document.data.name,
+    documentId: document.id,
+    name: document.name,
     url: `${ERP_URL}${path.to.download(token)}`,
     expiresIn: FILE_LINK_SECONDS
   };

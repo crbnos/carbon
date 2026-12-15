@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
@@ -223,6 +224,54 @@ twoCompanies(
         periods: [weeks[0]!.id]
       })
     ).toEqual({ actuals: [], forecasts: [], projections: [], error: null });
+  }
+);
+
+// A read that did not answer says nothing about the item.
+test.for([
+  "demandActual",
+  "demandForecast",
+  "demandProjection",
+  "itemPlanning"
+])(
+  "a failed read of %s is an error, not an item with no demand",
+  async (table, { company }) => {
+    const demand = await getItemDemand(
+      clientRefusing(({ path }) => path === table),
+      {
+        itemId: company.partId,
+        locationId: company.locationId,
+        companyId: company.companyId,
+        periods: [`${company.prefix}-period`]
+      }
+    );
+
+    expect(demand.error).toMatchObject({ message: "refused" });
+  }
+);
+
+test.for([
+  ["items", "item"],
+  ["their change orders", "changeOrder"]
+])(
+  "the change order check blocks the write when the read of %s fails",
+  async ([, table], { company }) => {
+    await ownItem(company, company.partId, await changeOrder(company, "Draft"));
+    const client = clientRefusing(({ path }) => path === table);
+    const args = { itemId: company.partId, companyId: company.companyId };
+
+    const checked = await getUnreleasedChangeOrderItems(client, {
+      itemIds: [args.itemId],
+      companyId: args.companyId
+    });
+
+    expect(checked).toEqual({
+      data: [],
+      error: "These items could not be checked against their change orders."
+    });
+    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
+      checked.error
+    );
   }
 );
 

@@ -4,10 +4,10 @@
 
 import { verifyInternalCall } from "@carbon/api/internal-call";
 import { isServiceError } from "@carbon/api/refusal";
-import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { erpPosting, erpPostingUrl } = await import("./erp");
+const { callerAuthorization, erpPosting, erpPostingRequest, erpPostingUrl } =
+  await import("./erp");
 
 // SESSION_SECRET and SUPABASE_SERVICE_ROLE_KEY as vitest.config.ts sets them.
 const SECRET = "test";
@@ -53,25 +53,23 @@ describe("erpPosting", () => {
     expect(call).toMatchObject({ companyId, userId, mode: "system" });
   });
 
-  it("runs as the system for a service-role client", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const serviceRole = createClient("http://localhost", "test");
-    await erpPosting(
-      "recalculate",
-      { companyId, userId, client: serviceRole },
-      input
-    );
-    expect(sent[0]!.headers.get("x-carbon-mode")).toBe("system");
-    expect(sent[0]!.headers.get("authorization")).toBeNull();
+  it("runs as the system for the service role", () => {
+    expect(callerAuthorization({ key: SECRET }, SECRET)).toBe("");
+    expect(callerAuthorization(undefined, SECRET)).toBe("");
   });
 
   it("forwards a user's token and signs it in caller mode", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const user = createClient("http://localhost", "anon-key", {
-      global: { headers: { Authorization: "Bearer user-token" } }
-    });
-    await erpPosting("recalculate", { companyId, userId, client: user }, input);
-    const request = sent[0]!;
+    const authorization = callerAuthorization(
+      { key: "anon-key", authorization: "Bearer user-token" },
+      SECRET
+    );
+    const { url, init } = await erpPostingRequest(
+      "recalculate",
+      { companyId, userId },
+      input,
+      authorization
+    );
+    const request = new Request(url, init);
     expect(request.headers.get("authorization")).toBe("Bearer user-token");
     expect(
       verifyInternalCall(
@@ -140,17 +138,11 @@ describe("erpPosting", () => {
     });
   });
 
-  it("calls a set-up problem a configuration error, and sends nothing", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const signedOut = createClient("http://localhost", "anon-key");
-    const { error } = await erpPosting(
-      "recalculate",
-      { companyId, userId, client: signedOut },
-      input
+  // erpPosting answers this as a configuration error and sends nothing.
+  it("refuses a client with no signed-in user", () => {
+    expect(() => callerAuthorization({ key: "anon-key" }, SECRET)).toThrow(
+      /no signed-in user/
     );
-    expect(error).toMatchObject({ category: "internal", status: 500 });
-    expect(error?.message).toMatch(/not configured/);
-    expect(sent).toHaveLength(0);
   });
 
   it("posts to ERP_URL, else only to a known ERP", () => {

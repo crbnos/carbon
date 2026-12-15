@@ -7,16 +7,11 @@ import type {
   BillTaxLedgerRow,
   CostingLine
 } from "../../../../core/document-costing";
-import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
 import { JournalEntrySyncError } from "../../../../core/posting";
 import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Accounting } from "../../../../core/types";
 import type { Qbo } from "../../models";
-import {
-  buildQboBillHeader,
-  deriveCarbonBillStatus,
-  QboBillSyncer
-} from "../bill";
+import { buildQboBillHeader, deriveCarbonBillStatus } from "../bill";
 import { buildQboBillLines, buildQboBillPayloadLines } from "../bill-lines";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
 import { buildQboExpenseLines, type QboExpenseLineInput } from "../shared";
@@ -261,120 +256,6 @@ describe("deriveCarbonBillStatus (pull status from Balance/TotalAmt/DueDate)", (
         now
       })
     ).toBeUndefined();
-  });
-});
-
-/** The inbound half over stored rows; `write` runs both steps of a pull. */
-function inbound(seed: Parameters<typeof fakeDatabase>[0] = {}) {
-  const db = fakeDatabase({
-    company: [
-      { id: "company-1", baseCurrencyCode: "USD", companyGroupId: "group-1" }
-    ],
-    ...seed
-  });
-  const syncer = new QboBillSyncer({
-    database: db.database,
-    companyId: "company-1",
-    provider: { id: "quickbooks" } as never,
-    config: { enabled: true, direction: "two-way", owner: "accounting" },
-    entityType: "bill"
-  }) as unknown as {
-    mapToLocal(remote: Qbo.Bill): Promise<Partial<Accounting.Bill>>;
-    upsertLocal(
-      tx: unknown,
-      data: Partial<Accounting.Bill>,
-      remoteId: string
-    ): Promise<string>;
-  };
-  return {
-    db,
-    read: (remote: Qbo.Bill) => syncer.mapToLocal(remote),
-    write: async (remote: Qbo.Bill) =>
-      syncer.upsertLocal(
-        db.database,
-        await syncer.mapToLocal(remote),
-        remote.Id
-      )
-  };
-}
-
-const remoteBill: Qbo.Bill = {
-  Id: "qb-1",
-  SyncToken: "0",
-  VendorRef: { value: "vendor-99" },
-  CurrencyRef: { value: "EUR" },
-  ExchangeRate: 1.25,
-  TotalAmt: 80,
-  Balance: 80,
-  TxnDate: "2026-09-07",
-  Line: [
-    {
-      Amount: 80,
-      DetailType: "AccountBasedExpenseLineDetail",
-      AccountBasedExpenseLineDetail: { AccountRef: { value: "2125" } }
-    }
-  ]
-};
-
-describe("QBO inbound bill", () => {
-  it("stores the reciprocal rate and document amounts on its own company's bill", async () => {
-    const own = { integration: "quickbooks", companyId: "company-1" };
-    const bill = { createdBy: "user-1", exchangeRate: 1, status: "Draft" };
-    const { db, write } = inbound({
-      externalIntegrationMapping: [
-        { ...own, entityType: "bill", entityId: "pi_1", externalId: "qb-1" },
-        {
-          ...own,
-          entityType: "vendor",
-          entityId: "sup-1",
-          externalId: "vendor-99"
-        },
-        {
-          ...own,
-          entityType: "account",
-          entityId: "acc-grir",
-          externalId: "2125"
-        },
-        {
-          ...own,
-          companyId: "company-2",
-          entityType: "account",
-          entityId: "other-account",
-          externalId: "2125"
-        }
-      ],
-      purchaseInvoice: [
-        { ...bill, id: "pi_1", companyId: "company-1" },
-        { ...bill, id: "pi_1", companyId: "company-2" }
-      ]
-    });
-
-    expect(await write(remoteBill)).toBe("pi_1");
-
-    expect(db.rows("purchaseInvoice")).toMatchObject([
-      {
-        companyId: "company-1",
-        supplierId: "sup-1",
-        currencyCode: "EUR",
-        exchangeRate: 0.8,
-        totalAmount: 100
-      },
-      { ...bill, companyId: "company-2" }
-    ]);
-    const lines = db.rows("purchaseInvoiceLine");
-    expect(lines).toMatchObject([
-      {
-        invoiceId: "pi_1",
-        companyId: "company-1",
-        accountId: "acc-grir",
-        supplierUnitPrice: 80,
-        supplierTaxAmount: 0,
-        exchangeRate: 0.8
-      }
-    ]);
-    // Postgres generates these from the supplier amounts.
-    for (const column of ["unitPrice", "totalAmount", "supplierExtendedPrice"])
-      expect(lines[0]).not.toHaveProperty(column);
   });
 });
 

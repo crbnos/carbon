@@ -266,6 +266,60 @@ async function upsertSyncedDocument(
   return inserted.data.id;
 }
 
+type PriorModel = Pick<
+  Database["public"]["Tables"]["modelUpload"]["Row"],
+  "id" | "name" | "modelPath" | "originalPath" | "size" | "originalSize"
+>;
+
+/**
+ * Where and as what an item's prior model is kept as a document when another
+ * model replaces it, or null when it is not kept. The item's Documents tab
+ * lists objects under {companyId}/parts/{itemId} (items.service.ts).
+ *
+ * Filename equality is NOT provenance: a manual upload can share the released
+ * export's filename, and keying preservation off it silently dropped that
+ * manual model. A prior Onshape immutable generation (its id carries the
+ * "onshape-" prefix minted by ensureImmutableModel) is a superseded
+ * auto-generated artifact: kept as a record for existing references, never
+ * re-attached as a misleading duplicate document. One exception, for an
+ * export with no source id only: a prior model with the same file name is that
+ * export's earlier sync. Those syncs refreshed one row in place and gave it a
+ * plain id, so the prefix cannot mark them. It stays in storage, just not
+ * re-listed as a document.
+ */
+export function priorModelPreservation(
+  priorModel: PriorModel | null,
+  model: Pick<OnshapeModelFile, "fileName" | "sourceId"> | undefined,
+  companyId: string,
+  itemId: string
+): { sourcePath: string; name: string; path: string; size: number } | null {
+  if (!priorModel) return null;
+  const priorIsOnshapeGeneration =
+    priorModel.id.startsWith("onshape-") ||
+    (model !== undefined &&
+      model.sourceId === undefined &&
+      priorModel.name === model.fileName);
+  // The file the user uploaded: compaction moves `modelPath` to a compacted
+  // copy and keeps the upload at `originalPath`. With no original left, the
+  // kept file is the zstd copy and is named so.
+  const sourcePath = priorModel.originalPath ?? priorModel.modelPath ?? null;
+  if (!sourcePath || priorIsOnshapeGeneration) return null;
+  const compressed =
+    !priorModel.originalPath && (priorModel.modelPath ?? "").endsWith(".zst");
+  const fileName = stripSpecialCharacters(
+    `${priorModel.name ?? `prior-model-${priorModel.id}`}${compressed ? ".zst" : ""}`
+  );
+  return {
+    sourcePath,
+    name: compressed ? fileName : (priorModel.name ?? fileName),
+    path: `${companyId}/parts/${itemId}/${fileName}`,
+    size:
+      (priorModel.originalPath ? priorModel.originalSize : null) ??
+      priorModel.size ??
+      0
+  };
+}
+
 export async function attachOnshapeAssetsToItem(
   carbon: CarbonClient,
   input: AttachOnshapeAssetsInput,
@@ -340,47 +394,26 @@ export async function attachOnshapeAssetsToItem(
 
     if (modelUploadId !== priorModelId) {
       // Preserve a genuinely different prior model (e.g. a manual upload) as a
-      // document before repointing, so nothing is destroyed. The item's Documents
-      // tab lists objects under {companyId}/parts/{itemId} (items.service.ts), so
-      // copy the file there. Preserve failures are logged, never fatal.
-      // Filename equality is NOT provenance — a manual upload can share the
-      // released export's filename, and keying preservation off it silently
-      // dropped that manual model. Preserve unless the prior model is itself a
-      // prior Onshape immutable generation (its id carries the "onshape-" source
-      // prefix minted by ensureImmutableModel): those are superseded
-      // auto-generated artifacts, kept as a record for existing references but
-      // never re-attached as a misleading duplicate document.
-      // One exception, for an export with no source id only: a prior model
-      // with the same file name is that export's earlier sync. Those syncs
-      // refreshed one row in place and gave it a plain id, so the prefix cannot
-      // mark them. Main overwrote such a row; here it stays in storage, just
-      // not re-listed as a document.
-      const priorIsOnshapeGeneration =
-        (priorModel?.id ?? "").startsWith("onshape-") ||
-        (model !== undefined &&
-          model.sourceId === undefined &&
-          priorModel?.name === model.fileName);
-      // The file the user uploaded: compaction moves `modelPath` to a
-      // compacted copy and keeps the upload at `originalPath`. With no
-      // original left, the kept file is the zstd copy and is named so.
-      const priorSourcePath =
-        priorModel?.originalPath ?? priorModel?.modelPath ?? null;
-      const priorCompressed =
-        !priorModel?.originalPath &&
-        (priorModel?.modelPath ?? "").endsWith(".zst");
-      if (priorModel && priorSourcePath && !priorIsOnshapeGeneration) {
-        const preservedName = stripSpecialCharacters(
-          `${priorModel.name ?? `prior-model-${priorModel.id}`}${priorCompressed ? ".zst" : ""}`
-        );
-        const preservedPath = `${companyId}/parts/${itemId}/${preservedName}`;
+      // document before repointing, so nothing is destroyed. Preserve failures
+      // are logged, never fatal.
+      const preserved = priorModelPreservation(
+        priorModel,
+        model,
+        companyId,
+        itemId
+      );
+      if (priorModel && preserved) {
         // The raw source is in the company bucket once durable, else in
         // temp-staging. Copy it into the company bucket so the preserved file
         // sits with the item's documents.
-        const priorBucket = await sourceBucketOf(companyId, priorSourcePath);
+        const priorBucket = await sourceBucketOf(
+          companyId,
+          preserved.sourcePath
+        );
         const copied = priorBucket
           ? await carbon.storage
               .from(priorBucket)
-              .copy(priorSourcePath, preservedPath, {
+              .copy(preserved.sourcePath, preserved.path, {
                 destinationBucket: getCompanyPrivateBucket(companyId)
               })
           : { error: { message: "the prior model file is not in storage" } };
@@ -393,14 +426,9 @@ export async function attachOnshapeAssetsToItem(
         } else {
           try {
             const preservedId = await upsertSyncedDocument(carbon, {
-              path: preservedPath,
-              name: priorCompressed
-                ? preservedName
-                : (priorModel.name ?? preservedName),
-              size:
-                (priorModel.originalPath ? priorModel.originalSize : null) ??
-                priorModel.size ??
-                0,
+              path: preserved.path,
+              name: preserved.name,
+              size: preserved.size,
               sourceDocument,
               sourceDocumentId: itemId,
               companyId,
