@@ -152,6 +152,8 @@ describe("getJobReleaseReadiness", () => {
             purchaseOrderId: `PO-${key}`,
             supplierId: company.supplierId,
             supplierInteractionId: interaction.id,
+            // Release offers only an outside processing order.
+            purchaseOrderType: "Outside Processing",
             status,
             currencyCode: "USD",
             exchangeRate: 1,
