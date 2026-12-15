@@ -15702,6 +15702,9 @@ msgstr "Onaltılık değer"
 msgid "Hidden"
 msgstr "Gizli"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "Bu adımda gizli"
 
@@ -29019,6 +29022,9 @@ msgstr "Operatörleri ara..."
 msgid "Search or create..."
 msgstr "Ara veya Oluştur..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Parça ara..."
 
@@ -34195,9 +34201,6 @@ msgstr "Bu birimler satış olarak ele alınır. Etkinleştirme her birini kayı
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Bunlar sizin hesap planınızda değil, ancak belgeler veya muhasebe fişleri tarafından kullanılıyorlar. Her birini değiştirecek hesap planınızdaki hesabı seçin."
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "bu yetkinlik"

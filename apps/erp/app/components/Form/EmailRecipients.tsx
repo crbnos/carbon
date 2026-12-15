@@ -27,7 +27,6 @@ import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import {
   type KeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -50,9 +49,17 @@ type EmailRecipientsProps = {
   type?: "employee" | "supplier" | "customer";
   /** Also offer this customer's contacts, in a section under the team's. */
   customerId?: string;
-  /** Shown at the end of the field, after the input. */
-  endAdornment?: ReactNode;
+};
+
+type RecipientsInputProps = Omit<
+  EmailRecipientsProps,
+  "label" | "helperText"
+> & {
   autoFocus?: boolean;
+  placeholder?: string;
+  /** No border of its own: a row of `Recipients` draws it. */
+  bare?: boolean;
+  "aria-label"?: string;
 };
 
 type UserOption = {
@@ -178,22 +185,18 @@ const useEmailOptions = (
   return options;
 };
 
-export default function EmailRecipients({
+/** The chips and the search for one list of addresses, posted as `name[i]`. */
+export function RecipientsInput({
   name,
-  label,
-  helperText,
   type = "employee",
   customerId,
-  endAdornment,
-  autoFocus
-}: EmailRecipientsProps) {
+  autoFocus,
+  placeholder,
+  bare = false,
+  "aria-label": ariaLabel
+}: RecipientsInputProps) {
   const { t } = useLingui();
-  const {
-    error,
-    defaultValue,
-    validate,
-    isOptional: fieldIsOptional
-  } = useField(name);
+  const { defaultValue, validate } = useField(name);
   const [emails, setEmails] = useState<string[]>(defaultValue ?? []);
   const [inputValue, setInputValue] = useState("");
   const [inputError, setInputError] = useState(false);
@@ -294,12 +297,7 @@ export default function EmailRecipients({
   };
 
   return (
-    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
-      {label && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
-          {label}
-        </FormLabel>
-      )}
+    <>
       {emails.map((email, index) => (
         <input
           key={email}
@@ -313,8 +311,13 @@ export default function EmailRecipients({
           {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- click only forwards focus to the inner <input>, which is the real control */}
           <div
             className={cn(
-              "flex flex-wrap gap-1 min-h-10 w-full rounded-md border bg-transparent px-3 py-2 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 cursor-text max-md:min-h-11 max-md:text-base",
-              inputError ? "border-destructive" : "border-input"
+              "flex flex-wrap gap-1 min-h-10 w-full bg-transparent py-2 text-sm cursor-text max-md:min-h-11 max-md:text-base",
+              bare
+                ? inputError && "[&_input]:text-destructive"
+                : [
+                    "rounded-md border px-3 ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+                    inputError ? "border-destructive" : "border-input"
+                  ]
             )}
             onClick={(e) => {
               // Prevent popover toggle, just focus input
@@ -342,7 +345,7 @@ export default function EmailRecipients({
             ))}
             <input
               id={name}
-              aria-label={label ? undefined : t`Email recipients`}
+              aria-label={ariaLabel}
               ref={inputRef}
               autoFocus={autoFocus}
               value={inputValue}
@@ -363,11 +366,12 @@ export default function EmailRecipients({
               }}
               onKeyDown={handleKeyDown}
               placeholder={
-                emails.length === 0 ? "Search or enter email..." : ""
+                emails.length === 0
+                  ? (placeholder ?? t`Search or enter email...`)
+                  : ""
               }
               className="flex-1 min-w-[120px] bg-transparent outline-none placeholder:text-muted-foreground max-md:text-base"
             />
-            {endAdornment}
           </div>
         </PopoverTrigger>
         <PopoverContent
@@ -459,7 +463,31 @@ export default function EmailRecipients({
           </Command>
         </PopoverContent>
       </Popover>
-      {(helperText || customerId) && (
+    </>
+  );
+}
+
+export default function EmailRecipients({
+  name,
+  label,
+  helperText,
+  ...input
+}: EmailRecipientsProps) {
+  const { t } = useLingui();
+  const { error, isOptional } = useField(name);
+  return (
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
+      {label && (
+        <FormLabel htmlFor={name} isOptional={isOptional}>
+          {label}
+        </FormLabel>
+      )}
+      <RecipientsInput
+        name={name}
+        aria-label={label ? undefined : t`Email recipients`}
+        {...input}
+      />
+      {(helperText || input.customerId) && (
         <FormHelperText>
           {helperText ??
             t`Pick a customer contact or teammate, or type an email and press Enter`}

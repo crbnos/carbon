@@ -15702,6 +15702,9 @@ msgstr "16진수 값"
 msgid "Hidden"
 msgstr "숨김"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "이 단계에서 숨김"
 
@@ -29019,6 +29022,9 @@ msgstr "작업자 검색..."
 msgid "Search or create..."
 msgstr "검색 또는 생성..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "부품 검색..."
 
@@ -34195,9 +34201,6 @@ msgstr "이 개들은 판매로 취급됩니다. 활성화하면 각각을 자�
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "이들은 귀사의 계정과목표에 없지만 문서 또는 전표에서 사용 중입니다. 각 항목을 대체할 귀사 계정과목표의 계정을 선택하세요."
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "이 역량"

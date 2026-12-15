@@ -54,7 +54,6 @@ import CustomFormFields from "./CustomFormFields";
 import DefaultMethodType from "./DefaultMethodType";
 import DeliveryDateControl from "./DeliveryDateControl";
 import Department from "./Department";
-import EmailCopyRecipients from "./EmailCopyRecipients";
 import EmailRecipients from "./EmailRecipients";
 import EmojiPicker from "./EmojiPicker";
 import Employee from "./Employee";
@@ -87,6 +86,7 @@ import PaymentTerm from "./PaymentTerm";
 import Procedure from "./Procedure";
 import Process from "./Process";
 import Processes from "./Processes";
+import { Recipients } from "./Recipients";
 import Sequence from "./Sequence";
 import SequenceOrCustomId from "./SequenceOrCustomId";
 import {
@@ -156,7 +156,6 @@ export {
   DefaultMethodType,
   DeliveryDateControl,
   Department,
-  EmailCopyRecipients,
   EmailRecipients,
   EmojiPicker,
   Employee,
@@ -193,6 +192,7 @@ export {
   Process,
   Processes,
   Radios,
+  Recipients,
   Select,
   SelectControlled,
   Sequence,

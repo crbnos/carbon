@@ -15702,6 +15702,9 @@ msgstr "16進値"
 msgid "Hidden"
 msgstr "非表示"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "このステップで非表示"
 
@@ -29019,6 +29022,9 @@ msgstr "作業者を検索..."
 msgid "Search or create..."
 msgstr "検索または作成..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "部品を検索..."
 
@@ -34195,9 +34201,6 @@ msgstr "これらの単位は販売として扱われます。起動により各
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "これらは勘定科目表にありませんが、ドキュメントまたは仕訳で使用されています。各々を置き換える勘定科目表内のアカウントを選択してください。"
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "このスキル"

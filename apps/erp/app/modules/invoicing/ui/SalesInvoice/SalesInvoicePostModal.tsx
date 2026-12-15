@@ -46,8 +46,8 @@ import { CustomerAvatar, DateTime } from "~/components";
 import {
   CustomerContact,
   DatePicker,
-  EmailCopyRecipients,
   Hidden,
+  Recipients,
   SelectControlled
 } from "~/components/Form";
 import Money from "~/components/Money";
@@ -607,6 +607,20 @@ const SalesInvoicePostBody = ({
       resolution.state === "unavailable" ||
       resolution.state === "missing-email");
 
+  const contactField = {
+    name: "customerContact",
+    customer: customerId ?? undefined,
+    warnIfNoEmail: notificationType === "Email",
+    onMissingEmailChange: setContactMissingEmail,
+    onChange: (contact: { id: string } | null) => {
+      setContactId(contact?.id ?? null);
+      // A different contact may have an email of its own, so
+      // drop anything typed for the previous one.
+      setStripeEmail("");
+      setCommittedEmail(undefined);
+    }
+  };
+
   return (
     <ValidatedForm
       method="post"
@@ -748,21 +762,35 @@ const SalesInvoicePostBody = ({
             />
           )}
 
-          {(notificationType === "Email" || notificationType === "Stripe") && (
-            <CustomerContact
-              name="customerContact"
-              customer={customerId ?? undefined}
-              warnIfNoEmail={notificationType === "Email"}
-              onMissingEmailChange={setContactMissingEmail}
-              onChange={(contact) => {
-                setContactId(contact?.id ?? null);
-                // A different contact may have an email of its own, so
-                // drop anything typed for the previous one.
-                setStripeEmail("");
-                setCommittedEmail(undefined);
-              }}
-            />
+          {notificationType === "Email" && (
+            <Recipients.Root>
+              <Recipients.Row
+                label={t`To`}
+                end={<Recipients.Reveal row="bcc">{t`BCC`}</Recipients.Reveal>}
+              >
+                <CustomerContact
+                  {...contactField}
+                  label=""
+                  aria-label={t`To`}
+                />
+              </Recipients.Row>
+              <Recipients.Row label={t`CC`} htmlFor="cc">
+                <Recipients.Input
+                  name="cc"
+                  customerId={customerId ?? undefined}
+                />
+              </Recipients.Row>
+              <Recipients.Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed>
+                <Recipients.Input
+                  name="bcc"
+                  customerId={customerId ?? undefined}
+                  placeholder={t`Hidden from the other recipients`}
+                  autoFocus
+                />
+              </Recipients.Row>
+            </Recipients.Root>
           )}
+          {isStripe && <CustomerContact {...contactField} />}
           {isStripe && contactId && (
             <StripeCustomerPanel
               resolution={resolution}
@@ -788,9 +816,6 @@ const SalesInvoicePostBody = ({
               maxValue={maxStripeDueDate}
               isRequired
             />
-          )}
-          {notificationType === "Email" && (
-            <EmailCopyRecipients customerId={customerId ?? undefined} />
           )}
         </VStack>
       </ModalBody>

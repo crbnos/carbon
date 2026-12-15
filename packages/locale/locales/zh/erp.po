@@ -15702,6 +15702,9 @@ msgstr "十六进制值"
 msgid "Hidden"
 msgstr "已隐藏"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "在此步骤中隐藏"
 
@@ -29019,6 +29022,9 @@ msgstr "搜索操作员..."
 msgid "Search or create..."
 msgstr "搜索或创建..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "搜索零件..."
 
@@ -34195,9 +34201,6 @@ msgstr "这些单位被视为销售。激活时注销每一个单位并过账其
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "这些账户不在你的会计科目表中，但文档或凭证使用了它们。从你的会计科目表中选择替代每一个的账户。"
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "此能力"

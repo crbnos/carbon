@@ -15702,6 +15702,9 @@ msgstr "Hex value"
 msgid "Hidden"
 msgstr "Hidden"
 
+msgid "Hidden from the other recipients"
+msgstr "Hidden from the other recipients"
+
 msgid "Hidden on this step"
 msgstr "Hidden on this step"
 
@@ -29019,6 +29022,9 @@ msgstr "Search operators..."
 msgid "Search or create..."
 msgstr "Search or create..."
 
+msgid "Search or enter email..."
+msgstr "Search or enter email..."
+
 msgid "Search parts..."
 msgstr "Search parts..."
 
@@ -34195,9 +34201,6 @@ msgstr "These units are treated as sales. Activating derecognizes each one and p
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr "They get a copy. No one else sees these addresses."
 
 msgid "this ability"
 msgstr "this ability"

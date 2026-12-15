@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { useField } from "@carbon/form";
+import { cn, FormControl, FormErrorMessage } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useState
+} from "react";
+import { RecipientsInput } from "./EmailRecipients";
+
+/**
+ * An email's recipients as a mail client lays them out: one box, a row per
+ * line (To, CC, BCC) with its label on the left, and the rarer lines behind
+ * a button at the end of the first.
+ *
+ * ```tsx
+ * <Recipients.Root>
+ *   <Recipients.Row label="To" end={<Recipients.Reveal row="bcc">BCC</Recipients.Reveal>}>
+ *     <CustomerContact name="customerContact" label="" aria-label="To" />
+ *   </Recipients.Row>
+ *   <Recipients.Row label="CC" htmlFor="cc">
+ *     <Recipients.Input name="cc" />
+ *   </Recipients.Row>
+ *   <Recipients.Row id="bcc" label="BCC" htmlFor="bcc" collapsed>
+ *     <Recipients.Input name="bcc" autoFocus />
+ *   </Recipients.Row>
+ * </Recipients.Root>
+ * ```
+ */
+
+type RecipientsState = {
+  shown: ReadonlySet<string>;
+  show: (row: string) => void;
+};
+
+const RecipientsContext = createContext<RecipientsState | null>(null);
+
+function useRecipients(): RecipientsState {
+  const state = useContext(RecipientsContext);
+  if (!state) throw new Error("Recipients parts go inside <Recipients.Root>");
+  return state;
+}
+
+function Root({
+  children,
+  className
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const state = useMemo<RecipientsState>(
+    () => ({
+      shown,
+      show: (row) => setShown((prev) => new Set(prev).add(row))
+    }),
+    [shown]
+  );
+  return (
+    <RecipientsContext.Provider value={state}>
+      <div
+        className={cn(
+          "w-full divide-y divide-input rounded-md border border-input",
+          className
+        )}
+      >
+        {children}
+      </div>
+    </RecipientsContext.Provider>
+  );
+}
+
+/**
+ * One line of the box. A `collapsed` row stays hidden until a `Reveal` for
+ * its `id` is pressed; it then stays.
+ */
+function Row({
+  id,
+  label,
+  htmlFor,
+  end,
+  collapsed = false,
+  children
+}: {
+  id?: string;
+  label: ReactNode;
+  /** The id of the row's input, so its label focuses it. */
+  htmlFor?: string;
+  /** At the end of the line: `Reveal` buttons. */
+  end?: ReactNode;
+  collapsed?: boolean;
+  children: ReactNode;
+}) {
+  const { shown } = useRecipients();
+  if (collapsed && !(id && shown.has(id))) return null;
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-3 px-3 transition-colors duration-150 first:rounded-t-md last:rounded-b-md focus-within:bg-muted/40",
+        // A combobox in the row loses its own box: the row is the field.
+        "[&_[role=combobox]]:border-0 [&_[role=combobox]]:bg-transparent [&_[role=combobox]]:px-0 [&_[role=combobox]]:shadow-none [&_[role=combobox]]:focus:ring-0",
+        collapsed &&
+          "animate-in fade-in-0 duration-150 ease-out motion-safe:slide-in-from-top-1"
+      )}
+    >
+      <label
+        htmlFor={htmlFor}
+        className="flex h-10 w-9 shrink-0 items-center text-sm text-muted-foreground max-md:h-11"
+      >
+        {label}
+      </label>
+      <div className="min-w-0 flex-1">{children}</div>
+      {end && (
+        <div className="flex h-10 shrink-0 items-center gap-1 max-md:h-11">
+          {end}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shows the collapsed `row`, then goes away. */
+function Reveal({ row, children }: { row: string; children: ReactNode }) {
+  const { shown, show } = useRecipients();
+  if (shown.has(row)) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => show(row)}
+      className="rounded px-1.5 py-0.5 text-sm text-muted-foreground transition-[color,transform] duration-150 ease-out hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A list of addresses, posted as `name[i]`, drawn by its row. */
+function Input({
+  name,
+  ...props
+}: Omit<ComponentProps<typeof RecipientsInput>, "bare">) {
+  const { error } = useField(name);
+  return (
+    <FormControl
+      data-testid={getTestId("field", name)}
+      isInvalid={!!error}
+      className="gap-y-0"
+    >
+      <RecipientsInput name={name} bare {...props} />
+      {error && <FormErrorMessage className="pb-2">{error}</FormErrorMessage>}
+    </FormControl>
+  );
+}
+
+export const Recipients = { Root, Row, Reveal, Input };

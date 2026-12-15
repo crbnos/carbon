@@ -15702,6 +15702,9 @@ msgstr "Шестнадцатеричное значение"
 msgid "Hidden"
 msgstr "Скрыто"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "Скрыто на этом шаге"
 
@@ -29019,6 +29022,9 @@ msgstr "Поиск операторов..."
 msgid "Search or create..."
 msgstr "Поиск или создание..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Поиск деталей..."
 
@@ -34195,9 +34201,6 @@ msgstr "Эти единицы учитываются как продажи. Ак
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Их нет в вашем плане счетов, но документы и операции их используют. Выберите счет в вашем плане счетов, который заменит каждый из них."
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "этот навык"

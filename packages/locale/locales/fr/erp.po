@@ -15702,6 +15702,9 @@ msgstr "Valeur hexadécimale"
 msgid "Hidden"
 msgstr "Masqué"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "Masqué à cette étape"
 
@@ -29019,6 +29022,9 @@ msgstr "Rechercher des opérateurs..."
 msgid "Search or create..."
 msgstr "Rechercher ou créer..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Rechercher des pièces..."
 
@@ -34195,9 +34201,6 @@ msgstr "Ces unités sont traitées comme des ventes. L'activation retire chacune
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Ils ne figurent pas dans votre plan comptable, mais des documents ou des écritures les utilisent. Sélectionnez le compte dans votre plan comptable qui remplace chacun d'eux."
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "cette compétence"

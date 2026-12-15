@@ -15702,6 +15702,9 @@ msgstr "Wartość szesnastkowa"
 msgid "Hidden"
 msgstr "Ukryte"
 
+msgid "Hidden from the other recipients"
+msgstr ""
+
 msgid "Hidden on this step"
 msgstr "Ukryte na tym kroku"
 
@@ -29019,6 +29022,9 @@ msgstr "Wyszukaj operatory..."
 msgid "Search or create..."
 msgstr "Szukaj lub utwórz..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Wyszukaj części..."
 
@@ -34195,9 +34201,6 @@ msgstr "Te jednostki są traktowane jako sprzedaż. Aktywacja wyłącza rozpozna
 
 msgid "They are not in your chart, but documents or journals use them. Pick the account in your chart that replaces each one."
 msgstr "Nie znajdują się w Twoim planie kont, ale są używane w dokumentach lub dowodach księgowych. Wybierz z Twojego planu kont konto, które zastępuje każde z nich."
-
-msgid "They get a copy. No one else sees these addresses."
-msgstr ""
 
 msgid "this ability"
 msgstr "ta umiejętność"
