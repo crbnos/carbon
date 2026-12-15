@@ -5,6 +5,8 @@
 import type { ApprovalDecision } from "@carbon/ee/approvals";
 import { Hidden, ValidatedForm } from "@carbon/form";
 import {
+  Alert,
+  AlertTitle,
   Button,
   Modal,
   ModalBody,
@@ -36,6 +38,8 @@ type PurchaseOrderApprovalModalProps = {
   open?: boolean;
   onClose: () => void;
   defaultCc?: string[];
+  /** Why the order cannot be approved, shown before the approver submits. */
+  refusal?: string | null;
 };
 
 const PurchaseOrderApprovalModal = ({
@@ -63,7 +67,8 @@ const PurchaseOrderApprovalBody = ({
   decision,
   onClose,
   fetcher,
-  defaultCc = []
+  defaultCc = [],
+  refusal = null
 }: Omit<PurchaseOrderApprovalModalProps, "open">) => {
   const { orderId } = useParams();
   if (!orderId) throw new Error("orderId not found");
@@ -102,6 +107,11 @@ const PurchaseOrderApprovalBody = ({
         <Hidden name="approvalRequestId" />
         <Hidden name="decision" />
         <VStack spacing={4}>
+          {isApproving && refusal && (
+            <Alert variant="destructive">
+              <AlertTitle>{refusal}</AlertTitle>
+            </Alert>
+          )}
           <p className="text-sm text-muted-foreground">
             {isApproving
               ? "Are you sure you want to approve this purchase order? This will allow the order to proceed."
@@ -148,7 +158,8 @@ const PurchaseOrderApprovalBody = ({
           type="submit"
           variant={isApproving ? "primary" : "destructive"}
           isDisabled={
-            isApproving && notificationType === "Email" && contactMissingEmail
+            isApproving &&
+            (!!refusal || (notificationType === "Email" && contactMissingEmail))
           }
         >
           {isApproving ? "Approve" : "Reject"}

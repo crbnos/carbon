@@ -266,7 +266,8 @@ import type {
 import {
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
-  isPurchaseOrderMissingPromisedDate,
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal,
   leaseDetailFields,
   leaseLineColumns,
   leaseLinePaymentFields,
@@ -5833,9 +5834,18 @@ export async function requiredPromisedDateRefusal(
   const [lines, delivery] = await Promise.all([
     ctx.asSystem.pg
       .selectFrom("purchaseOrderLine")
-      .select(["purchaseOrderLineType", "promisedDate"])
-      .where("companyId", "=", companyId)
-      .where("purchaseOrderId", "=", purchaseOrderId)
+      .leftJoin("item", "item.id", "purchaseOrderLine.itemId")
+      .select([
+        "purchaseOrderLine.purchaseOrderLineType",
+        "purchaseOrderLine.promisedDate",
+        "purchaseOrderLine.description",
+        "item.readableIdWithRevision as itemReadableId"
+      ])
+      .where("purchaseOrderLine.companyId", "=", companyId)
+      .where("purchaseOrderLine.purchaseOrderId", "=", purchaseOrderId)
+      // The order the lines show in (`getPurchaseOrderLines`).
+      .orderBy("purchaseOrderLine.sortOrder")
+      .orderBy("purchaseOrderLine.createdAt")
       .execute(),
     ctx.asSystem.pg
       .selectFrom("purchaseOrderDelivery")
@@ -5844,12 +5854,9 @@ export async function requiredPromisedDateRefusal(
       .where("id", "=", purchaseOrderId)
       .executeTakeFirst()
   ]);
-  return isPurchaseOrderMissingPromisedDate(
-    lines,
-    delivery?.receiptPromisedDate
-  )
-    ? "Add a promised date before you finalize this purchase order."
-    : null;
+  return missingPromisedDateRefusal(
+    linesMissingPromisedDate(lines, delivery?.receiptPromisedDate)
+  );
 }
 
 /**

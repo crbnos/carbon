@@ -3327,9 +3327,6 @@ msgstr "Bir parametre ekle (yalnızca prosedürler için)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Etiketleri doğrudan yazdırmak için yazdırma ayarlarında bir yazıcı ekleyin."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Bu satın alma siparişini sonuçlandırmadan önce bir taahhüt tarihi ekleyin."
-
 msgid "Add a requirement"
 msgstr "Gereklilik ekle"
 

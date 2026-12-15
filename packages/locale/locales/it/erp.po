@@ -3327,9 +3327,6 @@ msgstr "Aggiungi un parametro (solo procedure)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Aggiungi una stampante nelle impostazioni di stampa per stampare le etichette direttamente."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Aggiungi una data promessa prima di finalizzare questo ordine di acquisto."
-
 msgid "Add a requirement"
 msgstr "Aggiungi un requisito"
 

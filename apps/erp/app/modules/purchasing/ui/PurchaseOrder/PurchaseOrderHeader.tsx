@@ -74,7 +74,8 @@ import { path } from "~/utils/path";
 import {
   canCreatePurchaseOrderRevision,
   isPurchaseOrderLocked,
-  isPurchaseOrderMissingPromisedDate
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal
 } from "../../purchasing.models";
 import type { PurchaseOrder, PurchaseOrderLine } from "../../types";
 import ApprovalSignatureModal from "./ApprovalSignatureModal";
@@ -192,6 +193,16 @@ const PurchaseOrderHeader = () => {
   const cancelModal = useDisclosure();
   const createRevisionModal = useDisclosure();
   const approval = useDrawerItem<ApprovalDecision>();
+  // The server checks the same rule on finalize and on approve.
+  const promisedDateRefusal =
+    companySettings?.requirePromisedDateToFinalizePurchaseOrder
+      ? missingPromisedDateRefusal(
+          linesMissingPromisedDate(
+            routeData?.lines ?? [],
+            routeData?.purchaseOrder?.receiptPromisedDate
+          )
+        )
+      : null;
   const [isSignaturePromptOpen, setIsSignaturePromptOpen] = useState(false);
 
   const relatedDocsErrorMessage = t`Couldn't load related documents. Refresh before creating a new one to avoid duplicates.`;
@@ -734,15 +745,7 @@ const PurchaseOrderHeader = () => {
         onClose={finalizeDisclosure.onClose}
         defaultCc={routeData?.defaultCc ?? []}
         resolvedAttachments={resolvedAttachments}
-        refusal={
-          companySettings?.requirePromisedDateToFinalizePurchaseOrder &&
-          isPurchaseOrderMissingPromisedDate(
-            routeData?.lines ?? [],
-            routeData?.purchaseOrder?.receiptPromisedDate
-          )
-            ? t`Add a promised date before you finalize this purchase order.`
-            : null
-        }
+        refusal={promisedDateRefusal}
       />
       <ConfirmDelete
         action={path.to.deletePurchaseOrder(orderId)}
@@ -801,6 +804,7 @@ const PurchaseOrderHeader = () => {
           open={approval.isOpen}
           onClose={approval.close}
           defaultCc={routeData?.defaultCc ?? []}
+          refusal={promisedDateRefusal}
         />
       )}
       <ApprovalSignatureModal
