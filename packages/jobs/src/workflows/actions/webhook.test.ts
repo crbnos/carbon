@@ -3,9 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import dns from "node:dns";
-import type { Database } from "@carbon/database";
 import { pairsValue, primitiveValue } from "@carbon/ee/workflows";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { outboundDispatcher } from "./url-guard";
 import { runWebhookAction } from "./webhook";
@@ -18,10 +16,6 @@ vi.mock("undici", async (importOriginal) => ({
   fetch: fetchMock
 }));
 
-function fakeClient() {
-  return {} as unknown as SupabaseClient<Database>;
-}
-
 function run(
   overrides: {
     body?: string;
@@ -31,7 +25,6 @@ function run(
   } = {}
 ) {
   return runWebhookAction({
-    client: fakeClient(),
     companyId: "c1",
     workflowId: "wf1",
     inputs: {
@@ -173,7 +166,6 @@ describe("runWebhookAction", () => {
 
   it("asks for a web address when none was supplied", async () => {
     const outcome = await runWebhookAction({
-      client: fakeClient(),
       companyId: "c1",
       workflowId: "wf1",
       inputs: {}

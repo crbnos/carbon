@@ -14,7 +14,7 @@ import {
 } from "@carbon/database/client";
 import { createBuyer, type Buyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
-import { PostgresDriver, sql } from "kysely";
+import { sql } from "kysely";
 import { Pool } from "pg";
 
 // community edition the other tests run (vitest.config.ts).
@@ -93,8 +93,7 @@ test("a released order saves shipping details until it locks", async ({
   const f = await createBuyer(db, { status: "To Receive" });
   // The edit lock holds one connection while the edit runs on another.
   const pg = getPostgresClient<KyselyDatabase>(
-    new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 }),
-    PostgresDriver
+    new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 })
   );
   const shipping = {
     id: "",

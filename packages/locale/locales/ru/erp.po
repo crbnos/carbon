@@ -880,8 +880,14 @@ msgstr "Принято {acceptedQuantity} из {lotSize}. Остальное з�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} имеет проведенную историю, поэтому его нельзя удалить."
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {В черновик добавлен # серийный номер.} other {Добавлено серийных номеров в черновик: #.}}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} уже введено + {added} новых = {toReceive} ожидает приемки"
+
+msgid "{already} previously entered · {added} new"
+msgstr "Введено ранее: {already} · Новых: {added}"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} деталей пропущено — у них уже есть открытые производственные заказы"
@@ -1186,8 +1192,8 @@ msgstr "{inserted, plural, one {# деталь создана} other {# дета
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} вставлено, {updated} обновлено, {0} требуют исправления, {1} пропущено."
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {В файле # ошибка. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} few {В файле # ошибки. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} many {В файле # ошибок. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} other {В файле # ошибки. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {Исправьте # ошибку из списка ниже и повторно загрузите весь файл.} other {Исправьте указанные ниже ошибки (#) и повторно загрузите весь файл.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# изменение} few {# изменения} other {# изменений}}"
@@ -1519,6 +1525,9 @@ msgstr "{termMonths, plural, one {# месяц} few {# месяца} many {# м�
 msgid "{toReceive} to receive"
 msgstr "{toReceive} ожидает приемки"
 
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {Введён # серийный номер} other {Введено серийных номеров: #}}"
+
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {Объединено # значение.} few {Объединено # значения.} many {Объединено # значений.} other {Объединено # значения.}}"
 
@@ -1653,9 +1662,6 @@ msgstr "≥ не менее"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 Внимание: {0} ваша учётная запись будет перенесена на erp.try.carbon.ms"
-
-msgid "0 applied"
-msgstr "Применено: 0"
 
 msgid "0 operations"
 msgstr "0 операций"
@@ -3393,6 +3399,9 @@ msgstr "Добавьте по крайней мере один актив."
 msgid "Add at least one line."
 msgstr "Добавьте по крайней мере одну строку."
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "Добавьте хотя бы одну строку под заголовками столбцов и повторите попытку."
+
 msgid "Add at least one service."
 msgstr "Добавьте хотя бы одну услугу."
 
@@ -4159,9 +4168,6 @@ msgstr "также на {otherStationNames}"
 msgid "Also notify"
 msgstr "Также уведомить"
 
-msgid "Also on this receipt, posting with it"
-msgstr "Также в этом поступлении — проводится вместе с ним"
-
 msgid "Always"
 msgstr "Всегда"
 
@@ -4743,6 +4749,9 @@ msgstr "Применение"
 
 msgid "Applying demo data"
 msgstr "Применение демо-данных"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "При применении серийные номера и принятое количество сохранятся в черновике. Запасы обновятся после проведения поступления."
 
 msgid "Apportioned"
 msgstr "Распределено"
@@ -5701,6 +5710,9 @@ msgstr "Прикрепить производственный заказ"
 
 msgid "Attach Part Files Automatically"
 msgstr "Автоматически прикреплять файлы деталей"
+
+msgid "Attach supporting documents"
+msgstr "Прикрепить сопроводительные документы"
 
 msgid "Attach to line"
 msgstr "Прикрепить к строке"
@@ -7085,6 +7097,9 @@ msgstr "Столбец Carbon"
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon не смог прочитать сохранённый клиентский секрет. Подключите Ramp снова."
 
+msgid "Carbon field"
+msgstr "Поле Carbon"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon настроена так, как работает ваша организация, данные загружены, и ваша команда уверенно ею пользуется. Когда это так, вы готовы к запуску."
 
@@ -7602,6 +7617,9 @@ msgstr "Выберите столбец"
 msgid "Choose a CSV file"
 msgstr "Выберите файл CSV"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "Выберите файл CSV размером не более 5 МБ."
+
 msgid "Choose a customer"
 msgstr "Выберите покупателя"
 
@@ -7663,6 +7681,9 @@ msgstr "Выберите, как добавить строки в этот во�
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Выберите «Переместить» для запаса, который нужно отправить в другое место, или «Заполнить» для единицы хранения, которой нужен запас."
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "Выберите один файл CSV. Перед загрузкой сохраните таблицу в формате .csv."
+
 msgid "Choose Production or Sandbox, then connect again."
 msgstr "Выберите «Производство» или «Тестовая среда», затем подключитесь снова."
 
@@ -7719,6 +7740,9 @@ msgstr "Выберите, куда отправить"
 
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Выберите, будут ли подписаны каждая строка спецификации на номенклатуре, коммерческих предложениях и производственных заказах с описанием или кодом номенклатуры."
+
+msgid "Choose which column Carbon should read for each field."
+msgstr "Выберите, из какого столбца Carbon должен брать данные для каждого поля."
 
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Выберите, какие номера деталей будут печататься в новых строках заказов поставщику. Поставщик может переопределить этот выбор, а каждая строка может его изменить."
@@ -8018,6 +8042,9 @@ msgstr "Измерение столбца"
 
 msgid "Column field"
 msgstr "Поле столбца"
+
+msgid "Column headings only"
+msgstr "Только заголовки столбцов"
 
 msgid "Column visibility and order"
 msgstr "Видимость и порядок столбцов"
@@ -9393,6 +9420,9 @@ msgstr "Не удалось прочитать документ: {0}"
 
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "Не удалось прочитать плановые заказы. Вместо этого заказы рассчитаны по действиям планирования."
+
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "Не удалось прочитать файл. Сохраните его в формате CSV и повторите попытку."
 
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
@@ -12055,6 +12085,9 @@ msgstr "Чертеж заменен. Размещения выносок был�
 msgid "drawings"
 msgstr "чертежи"
 
+msgid "Drop a CSV here or click to browse"
+msgstr "Перетащите CSV сюда или нажмите для выбора"
+
 msgid "Drop a drawing or model"
 msgstr "Перетащите чертеж или модель"
 
@@ -13903,9 +13936,6 @@ msgstr "Дата истечения срока"
 msgid "Expiration Date"
 msgstr "Дата истечения срока"
 
-msgid "Expiration Date (optional)"
-msgstr "Дата истечения срока (необязательно)"
-
 msgid "Expiration date for new serials"
 msgstr "Дата истечения срока для новых серийных номеров"
 
@@ -14878,6 +14908,9 @@ msgstr "Для формы 6765 раздел E"
 
 msgid "For job {jobReadableId}"
 msgstr "Для производственного заказа {jobReadableId}"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "Для новых единиц со сроком хранения «{mode}» заполните поле «Дата истечения срока» в формате YYYY-MM-DD. Для других деталей оставьте его пустым."
 
 msgid "Force delete"
 msgstr "Принудительное удаление"
@@ -16238,6 +16271,12 @@ msgstr "Импортировать результаты"
 msgid "Import serial numbers"
 msgstr "Импортировать серийные номера"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "Импортируйте серийные номера из файла CSV поставщика. Carbon рассчитает количество к приёмке и позволит проверить его перед сохранением."
+
+msgid "Import supplier serial numbers"
+msgstr "Импортировать серийные номера поставщика"
+
 msgid "Import WBS"
 msgstr "Импортировать WBS"
 
@@ -17595,6 +17634,9 @@ msgstr "Сохранять полное разрешение"
 
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
+
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Сохраните начальные нули. Столбец количества не нужен."
 
 msgid "Keep Line"
 msgstr "Оставить строку"
@@ -19131,6 +19173,9 @@ msgstr "Основные записи"
 msgid "Match"
 msgstr "Совпадение"
 
+msgid "Match {missingField} to preview."
+msgstr "Для предпросмотра сопоставьте поле «{missingField}»."
+
 msgid "Match all"
 msgstr "Совпадают все"
 
@@ -19152,14 +19197,23 @@ msgstr "Совпадение по имени"
 msgid "Match by rate"
 msgstr "Сопоставить по ставке"
 
+msgid "Match columns"
+msgstr "Сопоставить столбцы"
+
 msgid "Match found: {matchedId}"
 msgstr "Найдено совпадение: {matchedId}"
 
 msgid "Match none"
 msgstr "Не совпадает ни одно"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "Для предпросмотра сопоставьте столбцы «Номер детали» и «Серийный номер»."
+
 msgid "Matched"
 msgstr "Сопоставлено"
+
+msgid "Matched columns"
+msgstr "Сопоставленные столбцы"
 
 msgid "matches"
 msgstr "совпадает"
@@ -20887,6 +20941,9 @@ msgstr "Нет изменений"
 
 msgid "No changes recorded"
 msgstr "Изменений не записано"
+
+msgid "No changes were made"
+msgstr "Изменения не внесены"
 
 msgid "No changes yet."
 msgstr "Пока нет изменений."
@@ -24647,6 +24704,9 @@ msgstr "Основной поставщик"
 msgid "Prefix"
 msgstr "Префикс"
 
+msgid "Preparing preview…"
+msgstr "Подготовка предпросмотра…"
+
 msgid "Preparing the backup for restore…"
 msgstr "Подготовка резервной копии для восстановления…"
 
@@ -24712,6 +24772,9 @@ msgstr "Графики предупреждающего техобслужива
 
 msgid "Preview"
 msgstr "Предпросмотр"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "Действия «Предпросмотр» и «Отмена» не изменяют черновик."
 
 msgid "Preview failed: {error}"
 msgstr "Ошибка предпросмотра: {error}"
@@ -26136,6 +26199,9 @@ msgstr "ID квитанции"
 msgid "Receipt Line"
 msgstr "Строка квитанции"
 
+msgid "Receipt line {lineNumber}"
+msgstr "Строка поступления {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "Строки квитанции"
 
@@ -27359,6 +27425,9 @@ msgstr "Дата потребности"
 msgid "Required Date"
 msgstr "Дата потребности"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "Обязательно для деталей с настройкой «{mode}». Используйте формат YYYY-MM-DD, например 2027-06-30."
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "Требуется в контролируемой среде — ведение журнала аудита невозможно отключить."
 
@@ -27927,6 +27996,9 @@ msgstr "Рассмотрение снова открывается, когда �
 msgid "Review opens when the Job is completed."
 msgstr "Проверка открывается, когда производственный заказ завершён."
 
+msgid "Review receipt"
+msgstr "Проверить поступление"
+
 msgid "Review Status"
 msgstr "Статус рассмотрения"
 
@@ -27935,6 +28007,9 @@ msgstr "Сначала проверьте изменения в вашей та�
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Рассмотреть бухгалтерский баланс и отчет о прибылях и убытках периода и подтвердить, что цифры выглядят правильно. Это ручное утверждение — отметьте как готово как только вы их рассмотрели."
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "Проверьте поступление. Когда будете готовы принять эти единицы в запасы, выберите «Опубликовать», чтобы провести поступление."
 
 msgid "Review the record to make a correction as the next version."
 msgstr "Проверьте запись, чтобы внести исправление как следующую версию."
@@ -28453,6 +28528,9 @@ msgstr "Объем выборки"
 #. placeholder {2}: characteristic.rejectionNumber
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "Объём выборки {0} · принять до {1} не прошедших · отклонить при {2}"
+
+msgid "Sample values"
+msgstr "Примеры значений"
 
 msgid "Sampling"
 msgstr "Выборочный контроль"
@@ -29326,6 +29404,12 @@ msgstr "Выберите тип поставщика"
 msgid "Select surfaces"
 msgstr "Выберите поверхности"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "Выберите столбец с уникальным серийным номером каждой единицы. Сохраните начальные нули."
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "Выберите столбец с номером детали Carbon из заказа поставщику."
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "Выберите единицы покупателя для обслуживания или замены по гарантии."
 
@@ -29545,9 +29629,6 @@ msgstr "Серийный номер:"
 msgid "Serial Numbers"
 msgstr "Серийные номера"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "Серийные номера, привязанные к поступлению."
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "Серийные номера назначаются при производстве единицы"
 
@@ -29593,9 +29674,8 @@ msgstr "Сериализуйте и продавайте свои детали"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "Серийные номера и партии на складе, полученные от этого поставщика"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "Серийные номера для {0}"
+msgid "Serials for {partNumber}"
+msgstr "Серийные номера для {partNumber}"
 
 msgid "Series"
 msgstr "Серия"
@@ -32687,9 +32767,6 @@ msgstr "Класс себестоимости часа проекта, тако�
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "Режим учета себестоимости, отображаемый как «Основное средство», для проекта, который создает основные средства. Его начисления проводятся на активы в стадии строительства: один на проект и по одному на каждый элемент конечного актива, до «Ввод в эксплуатацию»."
 
-msgid "The CSV file has no rows."
-msgstr "В CSV-файле нет строк."
-
 msgid "The CSV file is empty."
 msgstr "Файл CSV пуст."
 
@@ -33681,9 +33758,6 @@ msgstr "Класс основных средств, заранее создан�
 msgid "the selected class"
 msgstr "выбранный класс"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "Серийные номера уже есть в поступлении."
-
 msgid "The serial numbers were applied"
 msgstr "Серийные номера присвоены"
 
@@ -34074,6 +34148,9 @@ msgstr "Эти производственные заказы имеют опер
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "Эти операции по-прежнему находятся в режиме Черновик, поэтому их дебеты и кредиты не включены в главную книгу для этого периода. Проведите каждый из них или переведите его в более поздний открытый период."
 
+msgid "These lines will also post with this receipt"
+msgstr "Эти строки также будут проведены вместе с поступлением"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "Эти операции выполняются по процессу с несколькими поставщиками. Выберите поставщика для каждой операции."
 
@@ -34091,6 +34168,9 @@ msgstr "Эти строки связаны с данными вне этой о�
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "Эти строки ссылаются на данные вне этой организации, поэтому они не могут быть восстановлены. Всё остальное было сохранено в резервной копии."
+
+msgid "These serial numbers are already on your draft."
+msgstr "Эти серийные номера уже есть в черновике."
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "Себестоимость этих отгрузок отражена в этом периоде, но к его концу счета были выставлены не на все количество. Новые выданные счета-фактуры проводятся текущей датой, поэтому выставление счета после окончания периода не устранит это предупреждение. Проверьте разницу в датах признания и необходимые бухгалтерские корректировки. Если предупреждение останется, пропустите задачу, указав причину, которая описывает принятое решение."
@@ -36190,6 +36270,12 @@ msgstr "Использовать элементы управления DCAA"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Используйте метрическую систему для измерений материала по умолчанию."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Для каждой единицы укажите в отдельной строке номер детали из заказа поставщику и серийный номер."
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "Используйте отдельные столбцы для номеров деталей и серийных номеров."
 
 msgid "Use Sub-Assembly"
 msgstr "Использовать под-сборку"

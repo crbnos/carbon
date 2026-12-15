@@ -490,9 +490,8 @@ export async function planJournalPostingOperation(args: {
     return { action: "skip", reason: transition.reason };
   }
 
-  // Effective state comes from the CALLER. This function is deliberately
-  // client-free for the simple cases (pinned by a test that fails if it ever
-  // touches the client), and resolving delegation needs a `companyIntegration`
+  // Effective state comes from the CALLER: this function reads only for the
+  // source types below, and resolving delegation needs a `companyIntegration`
   // read — so the caller, which already has one, does it.
   const { settings, syncConfig } = args.effective;
 
@@ -580,8 +579,7 @@ export type EffectivePostingState = {
  *
  * PURE, and the topology is injected. Two earlier shapes were wrong and both
  * broke tests: reading `companyIntegration` here made
- * `planJournalPostingOperation` touch the client (a contract an existing test
- * pins), and lazily importing the `@carbon/ee` barrel to get the registry booted
+ * `planJournalPostingOperation` read for every source type, and lazily importing the `@carbon/ee` barrel to get the registry booted
  * the server env at call time. The entry points already know the company; they
  * resolve the topology and pass it down.
  */

@@ -7,12 +7,11 @@
 import { describe, expect, it } from "vitest";
 import {
   type StepOrderStep,
+  stepOrderBeforeRead,
   stepOrderDecision,
   stepOrderRefusal,
-  stepOrderShortfallFor,
   stepOrderWarning
 } from "./step-order";
-import { fakeClient } from "./work-unit-test-fixture";
 
 function step(overrides: Partial<StepOrderStep> = {}): StepOrderStep {
   return {
@@ -122,28 +121,30 @@ describe("stepOrderWarning", () => {
   });
 });
 
-describe("stepOrderShortfallFor", () => {
+describe("stepOrderBeforeRead", () => {
   const failed = { message: "connection reset" };
-  const args = (policy: "Off" | "Warn", clocked = false) => ({
-    companyId: "co",
-    operationId: "op_15",
-    policy,
-    clocked,
-    clockedError: failed
-  });
 
-  it("returns a failed time read as the error, reading nothing more", async () => {
-    const fake = fakeClient();
-    expect(await stepOrderShortfallFor(fake.client, args("Warn"))).toEqual({
-      shortfall: null,
-      error: failed
-    });
-    expect(fake.calls).toEqual([]);
-  });
-
-  it("ignores a failed time read while the policy is Off", async () => {
+  it("returns a failed time read as the error, before reading the steps", () => {
     expect(
-      await stepOrderShortfallFor(fakeClient().client, args("Off"))
+      stepOrderBeforeRead({
+        policy: "Warn",
+        clocked: false,
+        clockedError: failed
+      })
+    ).toEqual({ shortfall: null, error: failed });
+  });
+
+  it("ignores a failed time read while the policy is Off", () => {
+    expect(
+      stepOrderBeforeRead({
+        policy: "Off",
+        clocked: false,
+        clockedError: failed
+      })
     ).toEqual({ shortfall: null, error: null });
+  });
+
+  it("leaves a gated Start with its time read to the steps", () => {
+    expect(stepOrderBeforeRead({ policy: "Block", clocked: false })).toBeNull();
   });
 });

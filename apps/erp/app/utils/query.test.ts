@@ -2,21 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { encodeCursor } from "./cursor";
 import {
   formatRangeFilter,
+  genericFilterSteps,
+  genericQuerySteps,
   getEffectiveSorts,
-  getGenericFilter,
   getGenericQueryFilters,
-  type Filterable,
   getSearchTokens,
   LIST_COUNT,
   listCount,
-  setGenericQueryFilters,
-  setSearchFilter
+  searchFilters
 } from "./query";
 
 describe("getSearchTokens", () => {
@@ -29,40 +26,19 @@ describe("getSearchTokens", () => {
   });
 });
 
-type ListQuery = Filterable;
-
-/** What PostgREST is sent for a list query `apply` was applied to. */
-async function sent(apply: (query: ListQuery) => ListQuery) {
-  let url: URL | undefined;
-  const client = createClient<Database>("http://list.test", "key", {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: async (input) => {
-        url = new URL(String(input));
-        return Response.json([]);
-      }
-    }
-  });
-  // A real table: a typed builder is what the list helpers are given.
-  await apply(client.from("unitOfMeasure").select("*"));
-  return [...url!.searchParams].filter(([key]) => key !== "select");
-}
-
-describe("setSearchFilter", () => {
+describe("searchFilters", () => {
   const search = (value: string | null) =>
-    sent((query) =>
-      setSearchFilter(query, value, ["name", "readableIdWithRevision"])
-    );
+    searchFilters(value, ["name", "readableIdWithRevision"]);
 
-  it("asks for a column match of every word, in their order", async () => {
-    expect(await search("M8 Washer")).toEqual([
-      ["or", '(name.ilike."%M8%",readableIdWithRevision.ilike."%M8%")'],
-      ["or", '(name.ilike."%Washer%",readableIdWithRevision.ilike."%Washer%")']
+  it("asks for a column match of every word, in their order", () => {
+    expect(search("M8 Washer")).toEqual([
+      'name.ilike."%M8%",readableIdWithRevision.ilike."%M8%"',
+      'name.ilike."%Washer%",readableIdWithRevision.ilike."%Washer%"'
     ]);
   });
 
-  it.each([null, "", "   "])("does not filter on %j", async (value) => {
-    expect(await search(value)).toEqual([]);
+  it.each([null, "", "   "])("does not filter on %j", (value) => {
+    expect(search(value)).toEqual([]);
   });
 });
 
@@ -83,41 +59,43 @@ describe("between filter", () => {
     ]);
   });
 
+  const bound = (filter: "gte" | "lte", value: string) => ({
+    filter,
+    column: "dueDate",
+    value
+  });
+
   it.each([
     [
       "2026-10-01,2026-10-31",
-      [
-        ["dueDate", "gte.2026-10-01"],
-        ["dueDate", "lte.2026-10-31"]
-      ]
+      [bound("gte", "2026-10-01"), bound("lte", "2026-10-31")]
     ],
-    ["2026-10-01,", [["dueDate", "gte.2026-10-01"]]],
-    [",2026-10-31", [["dueDate", "lte.2026-10-31"]]]
-  ])(
-    "applies an inclusive bound for each side of %s",
-    async (value, bounds) => {
-      expect(
-        await sent((query) =>
-          getGenericFilter(query, "dueDate", "between", value)
-        )
-      ).toEqual(bounds);
-    }
-  );
+    ["2026-10-01,", [bound("gte", "2026-10-01")]],
+    [",2026-10-31", [bound("lte", "2026-10-31")]]
+  ])("applies an inclusive bound for each side of %s", (value, bounds) => {
+    expect(genericFilterSteps("dueDate", "between", value)).toEqual(bounds);
+  });
 
   it.each([
-    ["eq", "eq.a"],
-    ["neq", "neq.a"],
-    ["gt", "gt.a"],
-    ["gte", "gte.a"],
-    ["lt", "lt.a"],
-    ["lte", "lte.a"],
-    ["contains", "ov.{a}"],
-    ["startsWith", "ilike.a%"],
-    ["in", "in.(a)"]
-  ])("sends the operator %s as %s", async (operator, filter) => {
-    expect(
-      await sent((query) => getGenericFilter(query, "name", operator, "a"))
-    ).toEqual([["name", filter]]);
+    ["eq", "eq", "a"],
+    ["neq", "neq", "a"],
+    ["gt", "gt", "a"],
+    ["gte", "gte", "a"],
+    ["lt", "lt", "a"],
+    ["lte", "lte", "a"],
+    ["contains", "overlaps", ["a"]],
+    ["startsWith", "ilike", "a%"],
+    ["in", "in", ["a"]]
+  ])("applies the operator %s as %s", (operator, filter, value) => {
+    expect(genericFilterSteps("name", operator, "a")).toEqual([
+      { filter, column: "name", value }
+    ]);
+  });
+
+  it("compares a number bound as a number", () => {
+    expect(genericFilterSteps("quantity", "gte", "10")).toEqual([
+      { filter: "gte", column: "quantity", value: 10 }
+    ]);
   });
 });
 
@@ -185,78 +163,75 @@ describe("getEffectiveSorts", () => {
   });
 });
 
-describe("setGenericQueryFilters", () => {
+describe("genericQuerySteps", () => {
   const sorts = [{ column: "createdAt", ascending: false }];
-  const page = (
-    args: Parameters<typeof setGenericQueryFilters>[1],
-    paging?: Parameters<typeof setGenericQueryFilters>[2]
-  ) => sent((query) => setGenericQueryFilters(query, args, paging));
-  const byDate = [["order", "createdAt.desc,id.asc"]];
+  const byDate = [
+    { order: "createdAt", ascending: false },
+    { order: "id", ascending: true }
+  ];
 
-  it("asks for one row for the count request", async () => {
+  it("asks for one row for the count request", () => {
     expect(
-      await page({ limit: 100, cursor: null, exactCount: true }, sorts)
-    ).toEqual([...byDate, ["limit", "1"]]);
+      genericQuerySteps({ limit: 100, cursor: null, exactCount: true }, sorts)
+    ).toEqual([...byDate, { limit: 1 }]);
   });
 
   // MCP and the v1 API.
   it.each([
     ["no cursor key", {}],
     ["an undefined cursor", { cursor: undefined }]
-  ])("pages by exact offset with %s", async (_, cursor) => {
-    expect(await page({ limit: 50, offset: 100, ...cursor }, sorts)).toEqual([
-      ...byDate,
-      ["offset", "100"],
-      ["limit", "50"]
-    ]);
+  ])("pages by exact offset with %s", (_, cursor) => {
+    expect(
+      genericQuerySteps({ limit: 50, offset: 100, ...cursor }, sorts)
+    ).toEqual([...byDate, { range: [100, 149] }]);
   });
 
-  it("filters after a cursor cut for the same order", async () => {
+  it("filters after a cursor cut for the same order", () => {
     const cursor = {
       values: ["2026-10-13"],
       id: "so_1",
       keys: ["createdAt:desc"]
     };
-    expect(await page({ limit: 100, cursor }, { defaultSorts: sorts })).toEqual(
-      [
-        [
-          "or",
-          '(createdAt.lt."2026-10-13",and(createdAt.eq."2026-10-13",id.gt."so_1"))'
-        ],
-        ...byDate,
-        ["limit", "101"]
-      ]
-    );
+    expect(
+      genericQuerySteps({ limit: 100, cursor }, { defaultSorts: sorts })
+    ).toEqual([
+      {
+        or: 'createdAt.lt."2026-10-13",and(createdAt.eq."2026-10-13",id.gt."so_1")'
+      },
+      ...byDate,
+      { limit: 101 }
+    ]);
   });
 
-  it("returns no rows for a cursor cut for another order", async () => {
+  it("returns no rows for a cursor cut for another order", () => {
     const cursor = { values: ["Bolt"], id: "it_1", keys: ["name:asc"] };
     expect(
-      await page(
+      genericQuerySteps(
         { limit: 100, cursor },
         { defaultSorts: sorts, idColumn: "itemId" }
       )
     ).toEqual([
-      ["or", "(and(itemId.is.null,itemId.not.is.null))"],
-      ["order", "createdAt.desc,itemId.asc"],
-      ["limit", "101"]
+      { or: "and(itemId.is.null,itemId.not.is.null)" },
+      { order: "createdAt", ascending: false },
+      { order: "itemId", ascending: true },
+      { limit: 101 }
     ]);
   });
 
-  it("adds no second id order when the order already ends with the id", async () => {
+  it("adds no second id order when the order already ends with the id", () => {
     expect(
-      await page({ cursor: null }, [{ column: "id", ascending: false }])
-    ).toEqual([["order", "id.desc"]]);
+      genericQuerySteps({ cursor: null }, [{ column: "id", ascending: false }])
+    ).toEqual([{ order: "id", ascending: false }]);
   });
 
-  it("applies each filter that has a value", async () => {
+  it("applies each filter that has a value", () => {
     expect(
-      await page({
+      genericQuerySteps({
         filters: [
           { column: "status", operator: "in", value: "Draft,Open" },
           { column: "name", operator: "eq", value: "" }
         ]
       })
-    ).toEqual([["status", "in.(Draft,Open)"]]);
+    ).toEqual([{ filter: "in", column: "status", value: ["Draft", "Open"] }]);
   });
 });

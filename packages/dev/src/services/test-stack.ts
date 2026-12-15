@@ -334,7 +334,7 @@ export type TestStack = {
   sqlPostgres?: { container: string; port: number };
   jwt: JwtCreds;
   /** The ERP and MES ports the stack was set up for (`"e2e"` only). */
-  appPorts?: { erp: number; mes: number; flagsOffErp: number };
+  appPorts?: { erp: number; mes: number };
   stop(): Promise<void>;
 };
 
@@ -424,9 +424,8 @@ async function startOn(
     erp,
     mes,
     smtpPort,
-    mailPort,
-    flagsOffErp
-  ] = await freePorts(browser ? 9 : 8);
+    mailPort
+  ] = await freePorts(8);
   if (
     !dbPort ||
     !apiPort ||
@@ -439,7 +438,6 @@ async function startOn(
   ) {
     throw new Error("no free ports");
   }
-  if (browser && !flagsOffErp) throw new Error("no free ERP port");
   const env = {
     DB_HOST: "postgres",
     DB_NAME: "postgres",
@@ -675,7 +673,7 @@ async function startOn(
     },
     jwt,
     ...(sqlPostgres ? { sqlPostgres: await sqlPostgres } : {}),
-    ...(flagsOffErp ? { appPorts: { erp, mes, flagsOffErp } } : {}),
+    ...(browser ? { appPorts: { erp, mes } } : {}),
     stop
   };
 }

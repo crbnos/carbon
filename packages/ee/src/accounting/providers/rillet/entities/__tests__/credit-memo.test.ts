@@ -2,29 +2,18 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  accountMappingRows,
-  fakeDatabase
-} from "../../../../core/fake-database-test-fixture";
+import { describe, expect, it } from "vitest";
 import { JournalEntrySyncError } from "../../../../core/posting";
-import type {
-  Rillet,
-  RilletCreditMemoCreate,
-  RilletProductWrite,
-  RilletVendorCreditCreate
-} from "../../models";
 import {
   buildCreditReasonProduct,
   buildRilletCreditMemoApplications,
   type CreditMemoSource,
-  mapMemoToRilletCreditMemo,
-  RilletCreditMemoSyncer
+  mapMemoToRilletCreditMemo
 } from "../credit-memo";
 import type { RilletMemoSource } from "../shared";
 import {
-  mapMemoToRilletVendorCredit,
-  RilletVendorCreditSyncer
+  buildRilletVendorCreditApplications,
+  mapMemoToRilletVendorCredit
 } from "../vendor-credit";
 
 const customerMemo = (
@@ -182,6 +171,74 @@ describe("buildCreditReasonProduct", () => {
 });
 
 describe("application sets", () => {
+  // The applications endpoint is a full reconcile: an entry left out of the
+  // one call is deleted remotely, so every application goes in it.
+  it("carries every applied invoice of a credit memo in one set", () => {
+    expect(
+      buildRilletCreditMemoApplications({
+        memo: customerMemo({
+          applications: [
+            {
+              id: "st_1",
+              targetSalesInvoiceId: "si_1",
+              targetPurchaseInvoiceId: null,
+              amount: 150,
+              appliedDate: "2026-09-22"
+            },
+            {
+              id: "st_2",
+              targetSalesInvoiceId: "si_2",
+              targetPurchaseInvoiceId: null,
+              amount: 100,
+              appliedDate: "2026-09-23"
+            }
+          ]
+        }),
+        invoiceRemoteIdsByLocalId: new Map([
+          ["si_1", "rillet-invoice-si_1"],
+          ["si_2", "rillet-invoice-si_2"]
+        ]),
+        decimalPlaces: 2
+      })
+    ).toEqual([
+      {
+        invoice_id: "rillet-invoice-si_1",
+        amount: { amount: "150.00", currency: "USD" },
+        application_date: "2026-09-22"
+      },
+      {
+        invoice_id: "rillet-invoice-si_2",
+        amount: { amount: "100.00", currency: "USD" },
+        application_date: "2026-09-23"
+      }
+    ]);
+  });
+
+  it("applies a supplier debit memo to its bill, with no application date", () => {
+    expect(
+      buildRilletVendorCreditApplications({
+        memo: supplierMemo({
+          applications: [
+            {
+              id: "st_3",
+              targetSalesInvoiceId: null,
+              targetPurchaseInvoiceId: "pi_1",
+              amount: 250,
+              appliedDate: "2026-09-22"
+            }
+          ]
+        }),
+        billRemoteIdsByLocalId: new Map([["pi_1", "rillet-bill-pi_1"]]),
+        decimalPlaces: 2
+      })
+    ).toEqual([
+      {
+        bill_id: "rillet-bill-pi_1",
+        amount: { amount: "250.00", currency: "USD" }
+      }
+    ]);
+  });
+
   it("parks the memo when an applied invoice is not synced yet", () => {
     expect(() =>
       buildRilletCreditMemoApplications({
@@ -200,193 +257,5 @@ describe("application sets", () => {
         decimalPlaces: 2
       })
     ).toThrow(JournalEntrySyncError);
-  });
-});
-
-/** The company, its currency and the reason account the memo syncers read. */
-function memoDatabase() {
-  return fakeDatabase({
-    company: [
-      { id: "company-1", baseCurrencyCode: "USD", companyGroupId: "group-1" }
-    ],
-    currency: [{ code: "USD", companyGroupId: "group-1", decimalPlaces: 2 }],
-    account: [
-      {
-        id: "acct_returns",
-        companyGroupId: "group-1",
-        name: "Sales Returns & Allowances",
-        number: "4200"
-      }
-    ],
-    externalIntegrationMapping: accountMappingRows(
-      { acct_returns: "4200" },
-      "rillet"
-    )
-  });
-}
-
-/** `POST /products` stub, typed so `mock.calls` keeps its argument tuple. */
-function makeCreateProduct() {
-  return vi.fn(async (_payload: RilletProductWrite) => ({
-    id: "rillet-product-uuid"
-  }));
-}
-
-function setupCreditMemoSyncer(args: {
-  memo: CreditMemoSource;
-  /** Shared between syncers to carry the reason product's mapping across. */
-  db?: ReturnType<typeof memoDatabase>;
-  createProduct?: ReturnType<typeof makeCreateProduct>;
-}) {
-  const applyCreditMemo = vi.fn(
-    async (_id: string, _applications: Rillet.CreditMemoApplication[]) =>
-      undefined
-  );
-  const createCreditMemo = vi.fn(async (_payload: RilletCreditMemoCreate) => ({
-    id: "rillet-credit-memo-1"
-  }));
-  const createProduct = args.createProduct ?? makeCreateProduct();
-
-  const syncer = new RilletCreditMemoSyncer({
-    database: (args.db ?? memoDatabase()).database,
-    companyId: "company-1",
-    entityType: "creditMemo",
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    provider: {
-      id: "rillet",
-      subsidiaryId: null,
-      createCreditMemo,
-      applyCreditMemo,
-      createProduct
-    } as never
-  });
-
-  vi.spyOn(syncer, "fetchLocal").mockResolvedValue(args.memo);
-  (syncer as any).ensureDependencySynced = vi.fn(
-    async (_type: string, localId: string) => `rillet-invoice-${localId}`
-  );
-
-  return { syncer, applyCreditMemo, createCreditMemo, createProduct };
-}
-
-describe("RilletCreditMemoSyncer", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("reconciles TWO applications in ONE applications POST", async () => {
-    const { syncer, applyCreditMemo, createCreditMemo } = setupCreditMemoSyncer(
-      {
-        memo: customerMemo({
-          applications: [
-            {
-              id: "st_1",
-              targetSalesInvoiceId: "si_1",
-              targetPurchaseInvoiceId: null,
-              amount: 150,
-              appliedDate: "2026-09-22"
-            },
-            {
-              id: "st_2",
-              targetSalesInvoiceId: "si_2",
-              targetPurchaseInvoiceId: null,
-              amount: 100,
-              appliedDate: "2026-09-23"
-            }
-          ]
-        })
-      }
-    );
-
-    expect(await syncer.pushToAccounting("memo_1")).toMatchObject({
-      status: "success",
-      remoteId: "rillet-credit-memo-1"
-    });
-
-    expect(createCreditMemo).toHaveBeenCalledTimes(1);
-    // FULL RECONCILE: one call carrying BOTH entries. A second additive call
-    // would delete the first call's application.
-    expect(applyCreditMemo).toHaveBeenCalledTimes(1);
-    expect(applyCreditMemo.mock.calls[0]?.[1]).toEqual([
-      {
-        invoice_id: "rillet-invoice-si_1",
-        amount: { amount: "150.00", currency: "USD" },
-        application_date: "2026-09-22"
-      },
-      {
-        invoice_id: "rillet-invoice-si_2",
-        amount: { amount: "100.00", currency: "USD" },
-        application_date: "2026-09-23"
-      }
-    ]);
-  });
-});
-
-function setupVendorCreditSyncer(memo: RilletMemoSource) {
-  const createVendorCredit = vi.fn(
-    async (_payload: RilletVendorCreditCreate) => ({ id: "rillet-vc-1" })
-  );
-  const applyVendorCredit = vi.fn(
-    async (_id: string, _applications: Rillet.VendorCreditApplication[]) =>
-      undefined
-  );
-  const syncer = new RilletVendorCreditSyncer({
-    database: memoDatabase().database,
-    companyId: "company-1",
-    entityType: "supplierCredit",
-    config: {
-      enabled: true,
-      direction: "push-to-accounting",
-      owner: "carbon"
-    },
-    provider: {
-      id: "rillet",
-      // Required on a vendor credit (optional on a credit memo and on bills).
-      subsidiaryId: "rillet-subsidiary-uuid",
-      createVendorCredit,
-      applyVendorCredit
-    } as never
-  });
-  vi.spyOn(syncer, "fetchLocal").mockResolvedValue(memo);
-  (syncer as any).ensureDependencySynced = vi.fn(
-    async (_type: string, localId: string) => `rillet-bill-${localId}`
-  );
-  return { syncer, createVendorCredit, applyVendorCredit };
-}
-
-describe("RilletVendorCreditSyncer", () => {
-  const setup = setupVendorCreditSyncer;
-
-  it("pushes a supplier DEBIT memo and applies it to its bill in one call", async () => {
-    const { syncer, createVendorCredit, applyVendorCredit } = setup(
-      supplierMemo({
-        applications: [
-          {
-            id: "st_3",
-            targetSalesInvoiceId: null,
-            targetPurchaseInvoiceId: "pi_1",
-            amount: 250,
-            appliedDate: "2026-09-22"
-          }
-        ]
-      })
-    );
-
-    expect(await syncer.pushToAccounting("memo_2")).toMatchObject({
-      status: "success",
-      remoteId: "rillet-vc-1"
-    });
-    expect(createVendorCredit.mock.calls[0]?.[0]).toMatchObject({
-      line_items: [
-        { account_code: "4200", amount: { amount: "250.00", currency: "USD" } }
-      ]
-    });
-    expect(applyVendorCredit).toHaveBeenCalledTimes(1);
-    expect(applyVendorCredit.mock.calls[0]?.[1]).toEqual([
-      {
-        bill_id: "rillet-bill-pi_1",
-        amount: { amount: "250.00", currency: "USD" }
-      }
-    ]);
   });
 });

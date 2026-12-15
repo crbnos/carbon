@@ -33,7 +33,7 @@ export class Receipt extends TestRecord<{ id: string }> {
   }
 
   /** Opens Import serial numbers on the receipt and picks a CSV of `csv`;
-   *  the wizard stays open on its columns. */
+   *  recognized columns go straight to the preview. */
   async chooseSerialFile(csv: string, name = "serials.csv") {
     await this.app.goto(this.page);
     await this.ui.press("Import serial numbers");
@@ -49,13 +49,12 @@ export class Receipt extends TestRecord<{ id: string }> {
     });
   }
 
-  /** Previews the file the wizard holds and applies it to the draft. The
+  /** Applies the reviewed file to the draft. The
    *  page is not left: what the receipt shows next is what Apply refreshed. */
   async applySerialFile() {
     const dialog = this.ui.in("dialog");
-    await dialog.press("Preview", { saves: true });
     await dialog.press("Apply to draft", { saves: true });
-    await this.ui.sees("Serial numbers applied to the receipt.");
+    await this.ui.sees(/\d+ serial numbers? added/);
   }
 
   /** Imports the serial numbers of a CSV of `csv` onto the draft. */

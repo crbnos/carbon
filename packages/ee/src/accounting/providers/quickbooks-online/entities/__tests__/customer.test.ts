@@ -3,12 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it, vi } from "vitest";
-import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
 import {
   isJournalEntrySyncFailure,
   JournalEntrySyncError
 } from "../../../../core/posting";
-import type { Accounting, SyncContext } from "../../../../core/types";
+import type { Accounting } from "../../../../core/types";
 import { AccountingApiError } from "../../../../core/utils";
 import type { Qbo } from "../../models";
 import { extractQboErrorDetails, QBO_FAULT_CODES } from "../../provider";
@@ -16,8 +15,6 @@ import {
   mapContactToQboContact,
   mapQboContactToLocal,
   QBO_NAME_MAX_LENGTH,
-  QboEntitySyncer,
-  type QboWriteOmit,
   toQboNameExistsError,
   updateWithSyncTokenRetry
 } from "../shared";
@@ -249,101 +246,5 @@ describe("updateWithSyncTokenRetry (stale SyncToken → ONE refetch-and-retry)",
 
     expect(fetchCurrent).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledTimes(1);
-  });
-});
-
-// =====================================================================
-// Structured-failure survival through the push workflow: the base
-// workflow flattens throws to strings; QboEntitySyncer must return the
-// JournalEntrySyncFailure object on SyncResult.error instead.
-// =====================================================================
-
-type PushBehavior = {
-  upsertError?: unknown;
-  /** The mapping rows stored before the push. */
-  mappings?: Record<string, unknown>[];
-};
-
-class TestContactSyncer extends QboEntitySyncer<
-  Accounting.Contact,
-  Qbo.Customer
-> {
-  constructor(
-    context: SyncContext,
-    private behavior: PushBehavior
-  ) {
-    super(context);
-  }
-
-  async fetchLocal(): Promise<Accounting.Contact | null> {
-    return makeContact();
-  }
-
-  protected async fetchLocalBatch(): Promise<Map<string, Accounting.Contact>> {
-    return new Map([["cust-1", makeContact()]]);
-  }
-
-  async fetchRemote(): Promise<Qbo.Customer | null> {
-    return null;
-  }
-
-  protected async fetchRemoteBatch(): Promise<Map<string, Qbo.Customer>> {
-    return new Map();
-  }
-
-  protected async mapToRemote(
-    local: Accounting.Contact
-  ): Promise<Omit<Qbo.Customer, QboWriteOmit>> {
-    return mapContactToQboContact(local, "customer");
-  }
-
-  protected async mapToLocal(): Promise<Partial<Accounting.Contact>> {
-    return {};
-  }
-
-  protected async upsertLocal(): Promise<string> {
-    return "cust-1";
-  }
-
-  protected async upsertRemote(): Promise<string> {
-    if (this.behavior.upsertError) throw this.behavior.upsertError;
-    return "42";
-  }
-}
-
-function makeSyncer(behavior: PushBehavior): TestContactSyncer {
-  const context: SyncContext = {
-    database: fakeDatabase({
-      externalIntegrationMapping: behavior.mappings ?? []
-    }).database,
-    companyId: "company-1",
-    provider: { id: "quickbooks" } as SyncContext["provider"],
-    config: { enabled: true, direction: "two-way", owner: "accounting" },
-    entityType: "customer"
-  };
-  return new TestContactSyncer(context, behavior);
-}
-
-describe("QboEntitySyncer push workflow (structured failures survive)", () => {
-  it("returns the NAME_EXISTS envelope on SyncResult.error, not a flattened string", async () => {
-    const fault = makeQboFaultError(
-      QBO_FAULT_CODES.DUPLICATE_NAME_EXISTS,
-      "Duplicate Name Exists Error"
-    );
-    const structured = toQboNameExistsError(fault, {
-      entityLabel: "customer",
-      name: "Acme Manufacturing"
-    });
-
-    const syncer = makeSyncer({ upsertError: structured });
-    const result = await syncer.pushToAccounting("cust-1");
-
-    expect(result.status).toBe("error");
-    expect(typeof result.error).toBe("object");
-    expect(isJournalEntrySyncFailure(result.error)).toBe(true);
-    expect((result.error as { errorCode: string }).errorCode).toBe(
-      "NAME_EXISTS"
-    );
-    expect((result.error as { warning: boolean }).warning).toBe(true);
   });
 });

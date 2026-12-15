@@ -198,36 +198,83 @@ export function formatRangeFilter(
   return `${from ?? ""},${to ?? ""}`;
 }
 
+/**
+ * One thing a list helper adds to a query, as plain data: a filter, an `or`
+ * expression, an order, or the page. `applyQuerySteps` adds them in order.
+ */
+export type QueryStep =
+  | {
+      filter: "eq" | "neq" | "gt" | "gte" | "lt" | "lte";
+      column: string;
+      value: unknown;
+    }
+  | { filter: "ilike"; column: string; value: string }
+  | { filter: "in" | "overlaps"; column: string; value: string[] }
+  | { or: string }
+  | { order: string; ascending: boolean; foreignTable?: string }
+  | { limit: number }
+  | { range: [from: number, to: number] };
+
+export function applyQuerySteps<Q extends Filterable>(
+  query: Q,
+  steps: QueryStep[]
+): Q {
+  for (const step of steps) {
+    if ("or" in step) query = query.or(step.or);
+    else if ("order" in step)
+      query = query.order(step.order, {
+        ascending: step.ascending,
+        foreignTable: step.foreignTable
+      });
+    else if ("limit" in step) query = query.limit(step.limit);
+    else if ("range" in step) query = query.range(...step.range);
+    else if (step.filter === "ilike")
+      query = query.ilike(step.column, step.value);
+    else if (step.filter === "in") query = query.in(step.column, step.value);
+    else if (step.filter === "overlaps")
+      query = query.overlaps(step.column, step.value);
+    else query = query[step.filter](step.column, step.value);
+  }
+  return query;
+}
+
 export function getGenericFilter<Q extends Filterable>(
   query: Q,
   column: string,
   operator: string,
   value: string
 ): Q {
+  return applyQuerySteps(query, genericFilterSteps(column, operator, value));
+}
+
+/** The steps of one list filter from the URL (`column:operator:value`). */
+export function genericFilterSteps(
+  column: string,
+  operator: string,
+  value: string
+): QueryStep[] {
   switch (operator) {
     case "eq":
-      return query.eq(column, value);
     case "neq":
-      return query.neq(column, value);
+      return [{ filter: operator, column, value }];
     case "gt":
-      return query.gt(column, getSafeNumber(value));
     case "gte":
-      return query.gte(column, getSafeNumber(value));
     case "lt":
-      return query.lt(column, getSafeNumber(value));
     case "lte":
-      return query.lte(column, getSafeNumber(value));
+      return [{ filter: operator, column, value: getSafeNumber(value) }];
     case "contains":
-      return query.overlaps(column, value.split(","));
+      return [{ filter: "overlaps", column, value: value.split(",") }];
     case "startsWith":
-      return query.ilike(column, `${value}%`);
+      return [{ filter: "ilike", column, value: `${value}%` }];
     case "in":
-      return query.in(column, value.split(","));
+      return [{ filter: "in", column, value: value.split(",") }];
     case "between": {
       const { from, to } = parseRangeFilter(value);
-      if (from) query = query.gte(column, getSafeNumber(from));
-      if (to) query = query.lte(column, getSafeNumber(to));
-      return query;
+      const steps: QueryStep[] = [];
+      if (from)
+        steps.push({ filter: "gte", column, value: getSafeNumber(from) });
+      if (to) steps.push({ filter: "lte", column, value: getSafeNumber(to) });
+      return steps;
     }
     default:
       throw badRequest(`Invalid filter operator: ${operator}`);
@@ -266,31 +313,38 @@ export function setGenericQueryFilters<Q extends Filterable>(
   args: Partial<GenericQueryFilters>,
   paging?: Paging | DefaultSort[]
 ): Q {
+  return applyQuerySteps(query, genericQuerySteps(args, paging));
+}
+
+/** The steps `setGenericQueryFilters` adds, in order. */
+export function genericQuerySteps(
+  args: Partial<GenericQueryFilters>,
+  paging?: Paging | DefaultSort[]
+): QueryStep[] {
   const { defaultSorts, idColumn = "id" } = toPaging(paging);
+  const steps: QueryStep[] = [];
 
   args.filters?.forEach((filter) => {
     if (!filter.value) return;
-    query = getGenericFilter(
-      query,
-      filter.column,
-      filter.operator,
-      filter.value
+    steps.push(
+      ...genericFilterSteps(filter.column, filter.operator, filter.value)
     );
   });
 
   const { orders, keyset } = resolveSorts(args.sorts, defaultSorts);
 
   if (args.cursor) {
-    query = query.or(
-      cursorMatchesSorts(args.cursor, keyset)
+    steps.push({
+      or: cursorMatchesSorts(args.cursor, keyset)
         ? buildKeysetFilter(keyset, args.cursor, idColumn)
         : // No row: the id is never both null and not null.
           `and(${idColumn}.is.null,${idColumn}.not.is.null)`
-    );
+    });
   }
 
   orders.forEach((sort) => {
-    query = query.order(sort.column, {
+    steps.push({
+      order: sort.column,
       ascending: sort.ascending,
       foreignTable: sort.foreignTable
     });
@@ -301,23 +355,23 @@ export function setGenericQueryFilters<Q extends Filterable>(
   // it pages by cursor, which needs the id order.
   const ordered = orders.length > 0 || args.cursor !== undefined;
   if (ordered && keyset[keyset.length - 1]?.column !== idColumn) {
-    query = query.order(idColumn, { ascending: true });
+    steps.push({ order: idColumn, ascending: true });
   }
 
   if (args.cursor !== undefined) {
     // Cursor paging (list loaders). One extra row tells `toPage` that a next
     // page exists. A count request needs no rows.
     if (args.exactCount) {
-      query = query.limit(1);
+      steps.push({ limit: 1 });
     } else if (typeof args.limit === "number") {
-      query = query.limit(args.limit + 1);
+      steps.push({ limit: args.limit + 1 });
     }
   } else if (Number.isInteger(args.offset) && Number.isInteger(args.limit)) {
     // Offset paging (MCP, v1 API): the exact page, as before cursor paging.
-    query = query.range(args.offset!, args.offset! + args.limit! - 1);
+    steps.push({ range: [args.offset!, args.offset! + args.limit! - 1] });
   }
 
-  return query;
+  return steps;
 }
 
 export function getSearchTokens(search: string): string[] {
@@ -333,15 +387,23 @@ export function setSearchFilter<Q extends Filterable>(
   search: string | null | undefined,
   columns: string[]
 ): Q {
-  if (!search) return query;
+  return applyQuerySteps(
+    query,
+    searchFilters(search, columns).map((or) => ({ or }))
+  );
+}
 
-  // Each token must match at least one column, and all tokens must match, so
-  // "M8 washer" finds "Washer, Flat, M8". Chained `.or(...)` calls are ANDed.
-  for (const token of getSearchTokens(search)) {
-    query = query.or(searchFilter(columns, token));
-  }
-
-  return query;
+/**
+ * The `or` filters of a search: each token must match at least one column,
+ * and all tokens must match, so "M8 washer" finds "Washer, Flat, M8". Chained
+ * `.or(...)` calls are ANDed.
+ */
+export function searchFilters(
+  search: string | null | undefined,
+  columns: string[]
+): string[] {
+  if (!search) return [];
+  return getSearchTokens(search).map((token) => searchFilter(columns, token));
 }
 
 const getSafeNumber = (value: string) => {
