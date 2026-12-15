@@ -17,6 +17,7 @@ cd packages/lib && pnpm exec vitest list
 - `sendEmail` does nothing when no mail server is configured, and builds its transport on first send, never at import.
 - Slack sends are skipped when the app runs on localhost (`src/slack.server.ts`).
 - `trigger` and `batchTrigger`: a task id maps to its event name (`taskToEvent`). The compiler checks the payload, no test the mapping.
+- The shop-floor gates fail open on a failed read: a Start goes ahead when the company's settings cannot be read, and a Pause ends without a reason when the setting, the reasons or the named reason cannot be read (`loadStartGates`, `pauseReasonRefusal` in `src/production/timer.ts`). The required-scan check is the exception: a failed read refuses the completion (`getRequiredScanShortfall`).
 
 ## Where to start reading
 

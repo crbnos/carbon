@@ -171,6 +171,9 @@ async function rampFixture(db: Db) {
     ramp,
     pushOrder: (id: string) =>
       syncer(RampPurchaseOrderSyncer).pushToAccounting(id),
+    /** A page of orders, pushed in one call as the drain does. */
+    pushOrders: (ids: string[]) =>
+      syncer(RampPurchaseOrderSyncer).pushBatchToAccounting(ids),
     pushBill: (id: string) => syncer(RampBillSyncer).pushToAccounting(id),
     /** An edit of the order after its last push. */
     async edit(id: string, status?: "Closed" | "To Receive") {
@@ -216,16 +219,17 @@ const interaction = async (company: Company) =>
 /** A purchase order of 5 at 10.00, whose readable id is `PO000018`. */
 async function order(
   company: Company,
-  status: "To Receive" | "Draft" | "Closed" = "To Receive"
+  status: "To Receive" | "Draft" | "Closed" = "To Receive",
+  purchaseOrderId = "PO000018"
 ): Promise<string> {
-  const id = `${company.prefix}-po`;
+  const id = `${company.prefix}-${purchaseOrderId}`;
   const supplierInteractionId = await interaction(company);
   await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseOrder")
       .values({
         id,
-        purchaseOrderId: "PO000018",
+        purchaseOrderId,
         status,
         supplierId: company.supplierId,
         supplierInteractionId,
@@ -359,6 +363,38 @@ describe("pushing a purchase order to Ramp", () => {
         expect(f.ramp.orders).toEqual([]);
       }));
   }
+
+  // The drain pushes a page in one call. An order Ramp took keeps its mapping
+  // when a later one fails, or its retry would create it again.
+  test("keeps the mapping of an order Ramp took when the next one fails", ({
+    db
+  }) =>
+    withRamp(db, async (f) => {
+      const taken = await order(f);
+      const refused = await order(f, "To Receive", "PO000019");
+      // Ramp already has a live order under the second's number.
+      f.ramp.orders.push({
+        id: "ramp-other",
+        external_id: "elsewhere",
+        purchase_order_number: "PO000019-1",
+        line_items: [],
+        archived: false
+      });
+
+      const pushed = await f.pushOrders([taken, refused]);
+
+      expect(pushed).toMatchObject({
+        successCount: 1,
+        errorCount: 1,
+        skippedCount: 0,
+        results: [
+          { status: "success", localId: taken, remoteId: "ramp-2" },
+          { status: "error", localId: refused }
+        ]
+      });
+      expect(await f.mapping("purchaseOrder", taken)).toBe("ramp-2");
+      expect(await f.mapping("purchaseOrder", refused)).toBeUndefined();
+    }));
 
   test("does not push another company's", ({ db }) =>
     withRamp(db, async (f) => {

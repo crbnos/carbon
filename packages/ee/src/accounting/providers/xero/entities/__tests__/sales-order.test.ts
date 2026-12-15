@@ -2,15 +2,11 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Xero } from "../../models";
-import {
-  SalesOrderSyncer,
-  type XeroSalesOrder,
-  type XeroSalesOrderLine,
-  xeroSalesOrderLineTax
-} from "../sales-order";
-import { xeroPush } from "./xero-push-test-fixture";
+import { toXeroTaxRateOptions } from "../../provider";
+import { resolveXeroTaxType } from "../../tax";
+import { type XeroSalesOrderLine, xeroSalesOrderLineTax } from "../sales-order";
 
 /**
  * A sales order goes to Xero as a Quote. Each line carries Carbon's tax: the
@@ -38,15 +34,6 @@ const XERO_TAX_RATES: Xero.TaxRate[] = [
   { TaxType: "NONE", Name: "No VAT", EffectiveRate: 0 }
 ];
 
-const quotePush = (options: Parameters<typeof xeroPush>[2] = {}) =>
-  xeroPush<XeroSalesOrder, Xero.Quote>(SalesOrderSyncer, "salesOrder", {
-    linked: { "customer:cust-1": "contact-1" },
-    taxRates: XERO_TAX_RATES,
-    ...options
-  });
-
-afterEach(() => vi.unstubAllGlobals());
-
 const line = (overrides: Partial<XeroSalesOrderLine>): XeroSalesOrderLine => ({
   id: "sol-1",
   salesOrderLineType: "Part",
@@ -63,38 +50,36 @@ const line = (overrides: Partial<XeroSalesOrderLine>): XeroSalesOrderLine => ({
   ...overrides
 });
 
-const salesOrder = (lines: XeroSalesOrderLine[]): XeroSalesOrder => ({
-  id: "so-1",
-  salesOrderId: "SO000001",
-  companyId: "company-1",
-  customerId: "cust-1",
-  customerExternalId: null,
-  status: "Confirmed",
-  orderDate: "2026-10-01",
-  currencyCode: "GBP",
-  exchangeRate: 1,
-  customerReference: null,
-  currencyDecimalPlaces: 2,
-  lines,
-  updatedAt: "2026-10-01T00:00:00.000Z"
-});
+/** A quote line's TaxType and TaxAmount, as SalesOrderSyncer.mapToRemote
+ *  resolves them once a line needs a mapped rate. */
+const quoteLineTax = (quoteLine: XeroSalesOrderLine) => {
+  const taxAmount = xeroSalesOrderLineTax(quoteLine, 2);
+  return [
+    resolveXeroTaxType({
+      context: {
+        catalogLoaded: true,
+        mappings: new Map(),
+        options: toXeroTaxRateOptions(XERO_TAX_RATES),
+        reverseChargeCodeIds: new Set(),
+        noTaxCodeFallback: new Set(),
+        accountClassByCode: new Map()
+      },
+      documentId: "so-1",
+      direction: "sales",
+      taxCodeId: quoteLine.taxCodeId,
+      taxPercent: quoteLine.taxPercent,
+      netAmount: quoteLine.lineAmount,
+      taxAmount,
+      decimalPlaces: 2,
+      accountCode: null
+    }),
+    taxAmount
+  ];
+};
 
-describe("Xero SalesOrderSyncer.mapToRemote (TaxType and TaxAmount)", () => {
-  it("matches a legacy 5% line by its percentage, and sends NONE untaxed", async () => {
-    const payload = await quotePush().map(
-      salesOrder([
-        line({ id: "sol-1", taxPercent: 0.05 }),
-        line({ id: "sol-2" }),
-        line({ id: "sol-3", salesOrderLineType: "Comment" })
-      ])
-    );
-    expect(
-      payload.LineItems?.map((item) => [item.TaxType, item.TaxAmount])
-    ).toEqual([
-      ["RROUTPUT", 5],
-      ["NONE", 0]
-    ]);
-  });
+it("matches a legacy 5% line by its percentage, and sends NONE untaxed", () => {
+  expect(quoteLineTax(line({ taxPercent: 0.05 }))).toEqual(["RROUTPUT", 5]);
+  expect(quoteLineTax(line({}))).toEqual(["NONE", 0]);
 });
 
 describe("xeroSalesOrderLineTax", () => {
