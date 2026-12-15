@@ -1801,6 +1801,9 @@ msgstr "Modelo 3D"
 msgid "3h"
 msgstr "3h"
 
+msgid "4 digits"
+msgstr "4 dígitos"
+
 msgid "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 msgstr "4 dígitos para um CLIN; 2 letras ou dígitos a mais para um SubCLIN"
 
@@ -1885,9 +1888,6 @@ msgstr "Uma regra \"deve coincidir\" neste processo impede que estes compartilhe
 msgid "A 3D model the operator can turn around"
 msgstr "Um modelo 3D que o operador pode girar"
 
-msgid "A 4-digit PIN is generated when the operator is created."
-msgstr "Um PIN de 4 dígitos é gerado quando o operador é criado."
-
 msgid "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 msgstr "Uma etiqueta de 4\" x 2\" ou 3\" x 2\" imprime um cartão por etiqueta, para uma impressora térmica como a Zebra."
 
@@ -1950,6 +1950,9 @@ msgstr "Uma empresa se conecta a um Onshape por vez. Desinstale Onshape Governme
 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Uma empresa se conecta a um Onshape por vez. Desinstale Onshape, então conecte Onshape Government."
+
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Uma empresa para testar antes de usar de verdade. Seus e-mails chegam apenas à sua equipe e aos destinatários que você permitir."
 
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Uma empresa que projeta e constrói seus próprios produtos acabados de ponta a ponta (aqui, a loja que constrói robôs humanoides) em vez de fabricar peças de acordo com a especificação de outra empresa."
@@ -7096,6 +7099,12 @@ msgstr "O Carbon não conseguiu ler o segredo do cliente que guardou. Conecte o 
 
 msgid "Carbon field"
 msgstr "Campo do Carbon"
+
+msgid "Carbon generates a new 4-digit PIN unless you choose one."
+msgstr "O Carbon gera um novo PIN de 4 dígitos, a menos que você escolha um."
+
+msgid "Carbon generates a PIN unless you choose one."
+msgstr "O Carbon gera um PIN, a menos que você escolha um."
 
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon está configurado da forma como sua empresa funciona, seus dados estão carregados e sua equipe está confiante em usá-lo. Quando isso for verdade, você estará pronto para entrar em operação."
@@ -12988,6 +12997,9 @@ msgstr "Endereço de email para definir como cabeçalho \"Responder para\""
 msgid "Email Domains"
 msgstr "Domínios de Email"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "O Email não está configurado. As faturas são contabilizadas, mas não enviadas por e-mail, e cada uma aparece como Não enviada."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "As notificações por email não estão incluídas no plano atual da sua empresa; as preferências de email serão aplicadas se habilitadas."
 
@@ -13005,6 +13017,12 @@ msgstr "Enviado por e-mail"
 
 msgid "Emails"
 msgstr "E-mails"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "Os e-mails recebem [Sandbox] no assunto. Os envios pelo Stripe estão desativados."
+
+msgid "Emails go only to your team"
+msgstr "Os e-mails são enviados apenas para a sua equipe"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Emails dos participantes (convidados)"
@@ -13144,6 +13162,9 @@ msgstr "Ativar para rotear todas as faturas de contas a pagar para um único end
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Ativar para rotear todas as faturas de contas a receber para um único endereço de cobrança."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Ative para enviar e-mails apenas para a sua equipe e os destinatários que você permitir."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Ativar para mostrar um ID de Cliente legível em listas, formulários e menus suspensos."
@@ -13289,6 +13310,9 @@ msgstr "Insira um endereço web, por exemplo https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Insira um link de vídeo do YouTube"
+
+msgid "Enter an email address or an @domain"
+msgstr "Digite um endereço de e-mail ou um @domínio"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Digite um item e quantidade você mesmo."
@@ -15239,9 +15263,6 @@ msgstr "Livro razão e encerramento do período"
 msgid "Generate"
 msgstr "Gerar"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Gerar um novo PIN de 4 dígitos. O PIN atual do operador deixa de funcionar imediatamente."
-
 msgid "Generate and send customer invoices"
 msgstr "Gerar e enviar faturas de cliente"
 
@@ -15263,8 +15284,14 @@ msgstr "Gerar IDs de material e descrições com base nas propriedades do materi
 msgid "Generate Picking List"
 msgstr "Gerar lista de separação"
 
+msgid "Generate the PIN"
+msgstr "Gerar o PIN"
+
 msgid "Generated {created} steps from the motion plan"
 msgstr "Geradas {created} etapas a partir do plano de movimento"
+
+msgid "Generated by Carbon"
+msgstr "Gerado pelo Carbon"
 
 msgid "Generated from a rental agreement. Change the agreement to change this line."
 msgstr "Gerado de um contrato de aluguel. Altere o contrato para alterar esta linha."
@@ -20034,6 +20061,9 @@ msgstr "Nomeie um responsável interno do projeto com autoridade de decisão"
 msgid "Name the new element, then press Enter"
 msgstr "Nomeie o novo elemento e pressione Enter"
 
+msgid "name@company.com or @company.com"
+msgstr "name@company.com ou @company.com"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Os nomes preenchem em qualquer lugar onde essas funções são referenciadas em todo o hub."
 
@@ -22635,6 +22665,9 @@ msgstr "Apenas {quantity} com número de série ali"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Restam apenas {remaining} para faturar no pedido"
 
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Somente funcionários da Carbon podem ativar o modo sandbox."
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Apenas os procedimentos em Rascunho são editáveis. Crie uma nova versão para alterar um procedimento Ativo ou Arquivado."
 
@@ -24255,6 +24288,9 @@ msgstr "Peças/Minuto"
 
 msgid "Pin"
 msgstr "Fixar"
+
+msgid "PIN"
+msgstr "PIN"
 
 #. placeholder {0}: report.name
 #. placeholder {0}: view.name
@@ -26319,6 +26355,9 @@ msgstr "Usado recentemente"
 msgid "Recertify Every (Days)"
 msgstr "Recertificar a Cada (Dias)"
 
+msgid "Recipients"
+msgstr "Destinatários"
+
 msgid "Recognition"
 msgstr "Reconhecimento"
 
@@ -26805,6 +26844,9 @@ msgstr "Remover {deletingName} do plano?"
 
 msgid "Remove {email}"
 msgstr "Remover {email}"
+
+msgid "Remove {entry}"
+msgstr "Remover {entry}"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28517,9 +28559,15 @@ msgstr "Padrão de Amostragem"
 msgid "Sampling standard updated"
 msgstr "Padrão de amostragem atualizado"
 
+msgid "Sandbox"
+msgstr "Sandbox"
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Destinatários do Sandbox"
 
 msgid "Satisfied by"
 msgstr "Satisfeito por"
@@ -29828,6 +29876,12 @@ msgstr "Configure a contabilidade para usar relatórios, lançamentos de diário
 
 msgid "Set up authenticator app"
 msgstr "Configurar aplicativo autenticador"
+
+msgid "Set up Email"
+msgstr "Configurar Email"
+
+msgid "Set up Email in Integrations first"
+msgstr "Configure o Email em Integrações primeiro"
 
 msgid "Set up the right way"
 msgstr "Configure da forma correta"
@@ -32740,6 +32794,9 @@ msgstr "As moedas em que você negocia e suas taxas"
 msgid "The current account could not be loaded."
 msgstr "Não foi possível carregar a conta atual."
 
+msgid "The current PIN will stop working immediately."
+msgstr "O PIN atual deixará de funcionar imediatamente."
+
 msgid "The current plan changed under this change request"
 msgstr "O plano atual mudou sob esta solicitação de mudança"
 
@@ -34197,6 +34254,18 @@ msgstr "Este aviso de alteração está aguardando aprovação. Suas alteraçõe
 
 msgid "This company already synced with another Ramp environment"
 msgstr "Esta empresa já sincronizou com outro ambiente da Ramp"
+
+msgid "This company is a sandbox"
+msgstr "Esta empresa é um sandbox"
+
+msgid "This company is live"
+msgstr "Esta empresa está em produção"
+
+msgid "This company is now a sandbox"
+msgstr "Esta empresa agora é um sandbox"
+
+msgid "This company is now live"
+msgstr "Esta empresa agora está em produção"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Os dados desta empresa são substituídos pelo conteúdo deste backup. Os dados de hoje são salvos primeiro, para que você possa reverter."
@@ -36043,6 +36112,9 @@ msgstr "Status da ordem de produção atualizado"
 msgid "Updated posting sync settings"
 msgstr "Configurações de sincronização de contabilização atualizadas"
 
+msgid "Updated sandbox recipients"
+msgstr "Destinatários do sandbox atualizados"
+
 msgid "Updated successfully"
 msgstr "Atualizado com sucesso"
 
@@ -37511,6 +37583,9 @@ msgstr "Quem pode fazer o quê"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Quem faz o quê, através das seis etapas. Seu lado está destacado no topo. Faça sua parte bem e o projeto avança."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Quem mais pode receber e-mails do sandbox. Sua equipe sempre recebe."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Quem recebe treinamento sobre o quê, em qual formato. Sua parte: proteja o tempo da sessão prática nos calendários de seus campeões com antecedência. É o que mais escapa quando as empresas ficam ocupadas."

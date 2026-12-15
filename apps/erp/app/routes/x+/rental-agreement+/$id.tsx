@@ -189,6 +189,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     charges: charges.data ?? [],
     periods: periods.data ?? [],
     deposits: deposits.data ?? [],
+    depositsFailed: !!deposits.error,
     contacts: contacts.error ? null : contacts.data,
     // A failed read leaves the lists empty rather than failing the page.
     shipments: related.error ? [] : related.data.shipments,
@@ -213,7 +214,9 @@ export default function RentalAgreementRoute() {
     leasePolicy,
     leaseInputs,
     shipments,
-    receipts
+    receipts,
+    deposits,
+    depositsFailed
   } = useLoaderData<typeof loader>();
   const { id } = useParams();
   const matches = useMatches();
@@ -236,6 +239,8 @@ export default function RentalAgreementRoute() {
           leaseInputs={leaseInputs}
           shipments={shipments}
           receipts={receipts}
+          deposits={deposits}
+          depositsFailed={depositsFailed}
         />
         <div className="flex h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))] overflow-hidden w-full">
           <div className="flex flex-grow overflow-hidden">

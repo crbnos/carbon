@@ -12,11 +12,16 @@ import {
   isServiceError,
   NotFoundRefusal,
   RuleRefusal,
-  type ServiceError,
   ValidationRefusal
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import {
+  paged,
+  payload,
+  refusalOf,
+  run,
+  unwrap
+} from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import {
@@ -33,7 +38,8 @@ import * as inventoryPostings from "../inventory/inventory.service";
 import {
   invokePosting,
   refuseKeyWithout,
-  refuseUnlessOwned
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
 } from "../shared/shared.service";
 import {
   customerAssetPatchValidator,
@@ -917,6 +923,10 @@ export const sendServiceJobEstimate = defineServiceFn({
   permission: { "service.jobs": "Edit" },
 
   async run(ctx, { jobId, notification, customerContact, cc, locale }) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     if (notification === "Email" && !customerContact) {
       return new ValidationRefusal({
         message: "Customer contact is required for email"
@@ -1583,7 +1593,7 @@ export const issueServiceJobPart = defineServiceFn({
           },
       inventoryPostings.issueMaterial
     );
-    if (issued.error) return unwrap(ctx, issued) as ServiceError;
+    if (issued.error) return refusalOf(issued.error);
     return { serviceJobId, itemId };
   }
 });
@@ -1630,7 +1640,7 @@ export const unissueServiceJobPart = defineServiceFn({
       { type: "serviceJobUnconsume" as const, serviceJobItemId: id },
       inventoryPostings.issueMaterial
     );
-    if (returned.error) return unwrap(ctx, returned) as ServiceError;
+    if (returned.error) return refusalOf(returned.error);
     return { id };
   }
 });

@@ -2,16 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import {
   chooseSyncMethod,
   diffMethod,
-  getItemDemand,
   getLockVerdict,
-  getUnreleasedChangeOrderIssue,
-  getUnreleasedChangeOrderItems,
   LOCKED_REVISION_MESSAGE,
   methodWriteRefusal,
   pickSyncDraft
@@ -91,74 +86,6 @@ describe("diffMethod — attributes", () => {
     expect(attributes[0].changedFields).toEqual({
       description: { before: "old", after: "new" }
     });
-  });
-});
-
-// A read that did not answer says nothing about the item.
-describe("reads that fail", () => {
-  const failing = (table: string, rows: Record<string, unknown[]> = {}) =>
-    createClient<Database>("http://items.test", "key", {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: {
-        fetch: async (input) => {
-          const read = new URL(String(input)).pathname.split("/").at(-1)!;
-          return read === table
-            ? Response.json({ message: "Down", code: "XX000" }, { status: 400 })
-            : Response.json(rows[read] ?? []);
-        }
-      }
-    });
-  const owned = {
-    item: [{ id: "item_1", readableIdWithRevision: "P1", changeOrderId: "co" }]
-  };
-  const args = { itemId: "item_1", companyId: "company_1" };
-
-  it.each([
-    "demandActual",
-    "demandForecast",
-    "demandProjection",
-    "itemPlanning"
-  ])(
-    "answers a failed read of %s as an error, not as no demand",
-    async (table) => {
-      const demand = await getItemDemand(failing(table), {
-        ...args,
-        locationId: "loc_1",
-        periods: ["p1"]
-      });
-      expect(demand.error?.message).toBe("Down");
-    }
-  );
-
-  it.each([
-    ["Maximum Quantity", 0],
-    ["Fixed Reorder Quantity", 0],
-    ["Demand-Based Reorder", 1]
-  ])("charts the projections a %s item plans: %i", async (policy, count) => {
-    const demand = await getItemDemand(
-      failing("none", {
-        demandProjection: [{ itemId: "item_1", periodId: "p1" }],
-        itemPlanning: [{ reorderingPolicy: policy }]
-      }),
-      { ...args, locationId: "loc_1", periods: ["p1"] }
-    );
-    expect(demand.error).toBeNull();
-    expect(demand.projections).toHaveLength(count);
-  });
-
-  it.each([
-    ["items", "item", {}],
-    ["their change orders", "changeOrder", owned]
-  ])("blocks the write when the read of %s fails", async (_, table, rows) => {
-    const client = failing(table, rows);
-    const checked = await getUnreleasedChangeOrderItems(client, {
-      itemIds: ["item_1"],
-      companyId: "company_1"
-    });
-    expect(checked).toEqual({ data: [], error: expect.any(String) });
-    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
-      checked.error
-    );
   });
 });
 

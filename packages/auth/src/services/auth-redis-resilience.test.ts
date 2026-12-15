@@ -2,15 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   setRedisReachable,
   testRedis
@@ -41,29 +33,11 @@ const smtp = await vi.hoisted(async () => {
   return server;
 });
 
-// The database answers get_claims for a plain employee.
-const fakeDatabase = async (input: RequestInfo | URL) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.pathname !== "/rest/v1/rpc/get_claims") {
-    return new Response("{}", { status: 404 });
-  }
-  return new Response(
-    JSON.stringify({
-      role: "employee",
-      grants: [{ subject: "role", module: "Parts", page: null, level: "View" }]
-    }),
-    { headers: { "Content-Type": "application/json" } }
-  );
-};
-
 beforeEach(async () => {
   setRedisReachable(true);
   await testRedis.flushall();
   smtp.received.length = 0;
-  vi.stubGlobal("fetch", fakeDatabase);
 });
-
-afterEach(() => vi.unstubAllGlobals());
 
 afterAll(() => {
   smtp.close();
@@ -80,7 +54,7 @@ describe("auth with Redis down", () => {
     expect(smtp.received).toEqual([]);
   });
 
-  it("still switches the session's company when the cache bust fails", async () => {
+  it("still switches the session's company", async () => {
     const authSession: AuthSession = {
       accessToken: "access",
       refreshToken: "refresh",

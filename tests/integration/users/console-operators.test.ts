@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // A console operator pins in at MES consoles with a 4-digit PIN, stored only as
-// a hash. A PIN write is made to fail with `withRefusedWrites` on a connection
-// of its own, so `set_employee_pin` is first planned with the refusing view in
-// place.
+// a hash. An admin may choose the PIN, but not an easy one. A PIN write is made
+// to fail with `withRefusedWrites` on a connection of its own, so
+// `set_employee_pin` is first planned with the refusing view in place.
 
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import type { TwoCompanies } from "@tests/helpers/callers";
@@ -135,15 +135,61 @@ describe("adding a console operator", () => {
   });
 });
 
+describe("adding a console operator with a chosen PIN", () => {
+  test("pins them in with that PIN", async ({ as, company }) => {
+    await operatorType(company);
+
+    const result = await users.addConsoleOperator(as.employee(OPERATORS), {
+      ...operator(company),
+      pin: "4821"
+    });
+
+    expect(result).toBeOk({
+      userId: expect.any(String),
+      name: "Otto Operator",
+      pin: "4821"
+    });
+    expect(
+      await verifyEmployeePin(company.db, {
+        employeeId: result.unwrap()!.userId,
+        companyId: company.companyId,
+        pin: "4821"
+      })
+    ).toEqual({ hasPin: true, valid: true });
+  });
+
+  test("refuses an easy PIN, and adds no operator", async ({ as, company }) => {
+    const typeId = await operatorType(company);
+
+    const result = await users.addConsoleOperator(as.employee(OPERATORS), {
+      ...operator(company),
+      pin: "1234"
+    });
+
+    expect(result).toBeRefused({ category: "validation" });
+    expect(await operatorsOf(company, typeId)).toEqual([]);
+  });
+});
+
 /** An operator added through the operation, and the PIN it answered. */
-async function added(company: Company, as: TwoCompanies["as"]) {
+async function added(company: Company, as: TwoCompanies["as"], pin?: string) {
   await operatorType(company);
-  const result = await users.addConsoleOperator(
-    as.employee(OPERATORS),
-    operator(company)
-  );
+  const result = await users.addConsoleOperator(as.employee(OPERATORS), {
+    ...operator(company),
+    pin
+  });
   return result.unwrap()!;
 }
+
+/** Whether `pin` pins the person in. */
+const pinsIn = async (company: Company, employeeId: string, pin: string) =>
+  (
+    await verifyEmployeePin(company.db, {
+      employeeId,
+      companyId: company.companyId,
+      pin
+    })
+  ).valid;
 
 describe("resetting a console operator's PIN", () => {
   test("replaces the old PIN with a new one that signs them in", async ({
@@ -193,5 +239,40 @@ describe("resetting a console operator's PIN", () => {
         pin
       })
     ).toEqual({ hasPin: true, valid: true });
+  });
+});
+
+describe("resetting a PIN to a chosen one", () => {
+  test("signs them in with it, and the old PIN stops working", async ({
+    as,
+    company
+  }) => {
+    const { userId } = await added(company, as, "3907");
+
+    const result = await users.resetConsoleOperatorPin(as.employee(OPERATORS), {
+      operatorId: userId,
+      pin: "4821"
+    });
+
+    expect(result).toBeOk({ pin: "4821" });
+    expect({
+      chosen: await pinsIn(company, userId, "4821"),
+      old: await pinsIn(company, userId, "3907")
+    }).toEqual({ chosen: true, old: false });
+  });
+
+  test("refuses an easy PIN, and the old PIN still works", async ({
+    as,
+    company
+  }) => {
+    const { userId } = await added(company, as, "3907");
+
+    const result = await users.resetConsoleOperatorPin(as.employee(OPERATORS), {
+      operatorId: userId,
+      pin: "1234"
+    });
+
+    expect(result).toBeRefused({ category: "validation" });
+    expect(await pinsIn(company, userId, "3907")).toBe(true);
   });
 });

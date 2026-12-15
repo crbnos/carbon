@@ -2,18 +2,16 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { JournalEntrySyncError } from "../../../../core/posting";
-import { jsonResponse } from "../../../provider-test-fixture";
+import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Xero } from "../../models";
+import { toXeroTaxRateOptions } from "../../provider";
+import { hasXeroMappedTax, type XeroTaxContext } from "../../tax";
 import {
   buildXeroCreditNoteLineItems,
-  CreditMemoSyncer,
-  type XeroCreditNoteWrite,
   type XeroMemoSource
 } from "../credit-memo";
-import { VendorCreditSyncer } from "../vendor-credit";
-import { taxMapping, xeroPush } from "./xero-push-test-fixture";
 
 /**
  * Xero represents a Carbon memo as a credit note: an AccountCode-coded single
@@ -43,13 +41,6 @@ const memo = (overrides: Partial<XeroMemoSource> = {}): XeroMemoSource => ({
   ...overrides
 });
 
-/** "UK Standard 20%", mapped both ways. */
-const TAX_MAPPINGS = [
-  taxMapping("tc_uk20:sales", "OUTPUT2", 0.2),
-  taxMapping("tc_uk20:purchase", "INPUT2", 0.2),
-  taxMapping("tc_uk0:purchase", "ZERORATEDINPUT", 0)
-];
-
 const XERO_TAX_RATES: Xero.TaxRate[] = [
   {
     TaxType: "OUTPUT2",
@@ -74,47 +65,47 @@ const XERO_TAX_RATES: Xero.TaxRate[] = [
   }
 ];
 
-/** A memo's tax-ledger row: £200 of tax, `recoverableAmount` of it to Tax Paid. */
-const memoTaxRow = (recoverableAmount: number, row = {}) => ({
-  companyId: "company-1",
-  documentId: "memo_1",
-  documentType: "Memo",
-  source: "Purchase",
-  taxAmount: 200,
-  recoverableAmount,
-  ...row
-});
+/** "UK Standard 20%" mapped both ways, "UK Zero Rated" for purchases. */
+const TAX_CONTEXT: XeroTaxContext = {
+  mappings: buildTaxCodeMappingLookup(
+    (
+      [
+        ["tc_uk20", "sales", "OUTPUT2", 0.2],
+        ["tc_uk20", "purchase", "INPUT2", 0.2],
+        ["tc_uk0", "purchase", "ZERORATEDINPUT", 0]
+      ] as const
+    ).map(([taxCodeId, direction, externalId, externalRate]) => ({
+      taxCodeId,
+      direction,
+      externalId,
+      externalName: externalId,
+      externalRate
+    }))
+  ),
+  options: toXeroTaxRateOptions(XERO_TAX_RATES),
+  catalogLoaded: true,
+  reverseChargeCodeIds: new Set(),
+  noTaxCodeFallback: new Set(),
+  accountClassByCode: new Map()
+};
 
-function memoPush(
-  Syncer: typeof CreditMemoSyncer | typeof VendorCreditSyncer,
-  taxLedger: ReturnType<typeof memoTaxRow>[] = [],
-  options: Parameters<typeof xeroPush>[2] = {}
-) {
-  return xeroPush<XeroMemoSource, XeroCreditNoteWrite>(
-    Syncer,
-    Syncer === CreditMemoSyncer ? "creditMemo" : "supplierCredit",
-    {
-      accounts: { acct_reason: "4400" },
-      taxMappings: TAX_MAPPINGS,
-      linked: { "customer:cus_1": "contact-1", "vendor:sup_1": "contact-1" },
-      taxRates: XERO_TAX_RATES,
-      ...options,
-      rows: {
-        currency: [
-          { code: "USD", companyGroupId: "group-2", decimalPlaces: null },
-          { code: "USD", companyGroupId: "group-1", decimalPlaces: 2 }
-        ],
-        taxLedger: [
-          ...taxLedger,
-          memoTaxRow(7, { companyId: "company-2" }),
-          memoTaxRow(7, { documentId: "memo_2" }),
-          memoTaxRow(7, { documentType: "Purchase Invoice" }),
-          memoTaxRow(7, { source: "Sales" })
-        ]
-      }
+/** The lines a memo goes out with, as the syncer builds them once it has read
+ *  the memo's recoverable share (`loadMemoRecoverableShare`, tested in
+ *  tests/integration/integrations/accounting-sync/xero-documents.ee.test.ts). */
+const creditNoteLines = (
+  local: XeroMemoSource,
+  recoverableShare: number | null = null
+) =>
+  buildXeroCreditNoteLineItems({
+    memo: local,
+    accountCodesById: new Map([["acct_reason", "4400"]]),
+    tax: {
+      context: TAX_CONTEXT,
+      direction: local.customerId ? "sales" : "purchase",
+      decimalPlaces: 2,
+      recoverableShare
     }
-  );
-}
+  });
 
 describe("buildXeroCreditNoteLineItems (AccountCode-coded, no item)", () => {
   it("warns (UNMAPPED_ACCOUNTS) when the reason account has no Xero mapping", () => {
@@ -132,74 +123,8 @@ describe("buildXeroCreditNoteLineItems (AccountCode-coded, no item)", () => {
   });
 });
 
-const fetchMock = vi.fn<typeof fetch>();
-
-beforeEach(() => {
-  vi.stubGlobal("fetch", fetchMock);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  fetchMock.mockReset();
-});
-
-const requestOf = (index: number) => ({
-  url: String(fetchMock.mock.calls[index]?.[0]),
-  method: fetchMock.mock.calls[index]?.[1]?.method,
-  body: JSON.parse(String(fetchMock.mock.calls[index]?.[1]?.body ?? "null")),
-  headers: (fetchMock.mock.calls[index]?.[1]?.headers ?? {}) as Record<
-    string,
-    string
-  >
-});
-
-describe("VendorCreditSyncer.upsertRemote (create once, never duplicate)", () => {
-  const payload = (): XeroCreditNoteWrite =>
-    ({
-      Type: "ACCPAYCREDIT",
-      CreditNoteNumber: "CM000001",
-      Contact: { ContactID: "contact-1" },
-      Date: "2026-09-21",
-      Status: "AUTHORISED",
-      CurrencyCode: "USD",
-      LineItems: [
-        {
-          Description: "Returned goods",
-          Quantity: 1,
-          UnitAmount: 250,
-          AccountCode: "4400",
-          TaxType: "NONE"
-        }
-      ]
-    }) as XeroCreditNoteWrite;
-
-  function makeUnmappedSyncer() {
-    const { syncer } = memoPush(VendorCreditSyncer);
-    vi.stubGlobal("fetch", fetchMock);
-    const patched = syncer as unknown as Record<string, any>;
-    // No applications: this drives the create path only, so no allocation and
-    // no mapping write is reached.
-    patched.fetchLocal = async () => memo();
-    return patched;
-  }
-
-  it("reads by CreditNoteNumber BEFORE creating — the create-succeeded-mapping-failed recovery", async () => {
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse({ CreditNotes: [] }))
-      .mockResolvedValueOnce(
-        jsonResponse({ CreditNotes: [{ CreditNoteID: "cn-1" }] })
-      );
-
-    expect(await makeUnmappedSyncer().upsertRemote(payload(), "memo_1")).toBe(
-      "cn-1"
-    );
-
-    expect(requestOf(0).method).toBe("GET");
-    expect(requestOf(0).url).toContain("/CreditNotes?where=");
-    expect(requestOf(0).url).toContain("CreditNoteNumber");
-    expect(requestOf(1).method).toBe("POST");
-  });
-});
+// Recovering a credit note an earlier attempt created is tested in
+// tests/integration/integrations/accounting-sync/xero-documents.ee.test.ts.
 
 /**
  * Memo tax (grill 5): `amount` is the gross; the line sends the net
@@ -211,12 +136,12 @@ describe("Xero credit notes with tax", () => {
   const taxed = (overrides: Partial<XeroMemoSource> = {}) =>
     memo({ amount: 1200, taxAmount: 200, taxCodeId: "tc_uk20", ...overrides });
 
-  it("sends a taxed customer credit note's net, tax and mapped sales rate", async () => {
-    const payload = await memoPush(CreditMemoSyncer).map(
+  it("sends a taxed customer credit note's net, tax and mapped sales rate", () => {
+    const lineItems = creditNoteLines(
       taxed({ direction: "Credit", customerId: "cus_1", supplierId: null })
     );
-    expect(payload.LineAmountTypes).toBe("Exclusive");
-    expect(payload.LineItems).toEqual([
+    expect(hasXeroMappedTax(lineItems)).toBe(true);
+    expect(lineItems).toEqual([
       {
         Description: "Returned goods",
         Quantity: 1,
@@ -228,61 +153,57 @@ describe("Xero credit notes with tax", () => {
     ]);
   });
 
-  const lines = (payload: XeroCreditNoteWrite) =>
-    payload.LineItems.map((line) => [
+  const lines = (lineItems: Xero.CreditNoteLineItem[]) =>
+    lineItems.map((line) => [
       line.AccountCode,
       line.UnitAmount,
       line.TaxType,
       line.TaxAmount
     ]);
 
-  it("splits a 50% recoverable supplier credit into the recoverable part and the rest at NONE", async () => {
+  it("splits a 50% recoverable supplier credit into the recoverable part and the rest at NONE", () => {
     // £1,000 net + £200 tax, half of it through Tax Paid: £500 at INPUT2
     // with £100, then £500 net + the £100 kept in cost at NONE.
-    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(100)]).map(
-      taxed()
-    );
-    expect(lines(payload)).toEqual([
+    expect(lines(creditNoteLines(taxed(), 0.5))).toEqual([
       ["4400", 500, "INPUT2", 100],
       ["4400", 600, "NONE", undefined]
     ]);
   });
 
-  it("sends a supplier credit with nothing recoverable as NONE for the gross", async () => {
-    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(0)]).map(
-      taxed()
-    );
-    expect(payload.LineAmountTypes).toBeUndefined();
-    expect(lines(payload)).toEqual([["4400", 1200, "NONE", undefined]]);
+  it("sends a supplier credit with nothing recoverable as NONE for the gross", () => {
+    const lineItems = creditNoteLines(taxed(), 0);
+    expect(hasXeroMappedTax(lineItems)).toBe(false);
+    expect(lines(lineItems)).toEqual([["4400", 1200, "NONE", undefined]]);
   });
 
-  it("sends a codeless taxed supplier credit as NONE for the gross, without percent-matching", async () => {
-    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(0)]).map(
-      taxed({ taxCodeId: null })
-    );
-    expect(payload.LineAmountTypes).toBeUndefined();
-    expect(lines(payload)).toEqual([["4400", 1200, "NONE", undefined]]);
+  it("sends a codeless taxed supplier credit as NONE for the gross, without percent-matching", () => {
+    const lineItems = creditNoteLines(taxed({ taxCodeId: null }), 0);
+    expect(hasXeroMappedTax(lineItems)).toBe(false);
+    expect(lines(lineItems)).toEqual([["4400", 1200, "NONE", undefined]]);
   });
 
-  it("sends a zero-rated supplier credit at its mapped rate with TaxAmount 0", async () => {
-    const payload = await memoPush(VendorCreditSyncer).map(
+  it("sends a zero-rated supplier credit at its mapped rate with TaxAmount 0", () => {
+    const lineItems = creditNoteLines(
       memo({ taxCodeId: "tc_uk0", taxAmount: 0 })
     );
-    expect(payload.LineAmountTypes).toBe("Exclusive");
-    expect(payload.LineItems[0]).toMatchObject({
+    expect(hasXeroMappedTax(lineItems)).toBe(true);
+    expect(lineItems[0]).toMatchObject({
       UnitAmount: 250,
       TaxType: "ZERORATEDINPUT",
       TaxAmount: 0
     });
   });
 
-  it("stops an unmapped code with the UNMAPPED_TAX_CODES Warning", async () => {
-    await expect(
-      memoPush(VendorCreditSyncer, [memoTaxRow(200)]).map(
-        taxed({ taxCodeId: "tc_unmapped" })
-      )
-    ).rejects.toMatchObject({
-      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
-    });
+  it("stops an unmapped code with the UNMAPPED_TAX_CODES Warning", () => {
+    expect(() =>
+      creditNoteLines(taxed({ taxCodeId: "tc_unmapped" }), 1)
+    ).toThrow(
+      expect.objectContaining({
+        failure: expect.objectContaining({
+          errorCode: "UNMAPPED_TAX_CODES",
+          warning: true
+        })
+      })
+    );
   });
 });

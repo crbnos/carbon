@@ -4,7 +4,7 @@
 
 import { Result, toDatabaseError } from "@carbon/database/postgrest";
 import { describe, expect, it } from "vitest";
-import { ERROR_STATUS } from "./error-status";
+import { ERROR_STATUS, isErrorCategory } from "./error-status";
 import {
   InternalFailure,
   isServiceError,
@@ -88,6 +88,14 @@ describe("isServiceError", () => {
   });
 });
 
+describe("isErrorCategory", () => {
+  it("names a category by the table's own keys, not an object's", () => {
+    expect(isErrorCategory("notFound")).toBe(true);
+    expect(isErrorCategory("toString")).toBe(false);
+    expect(isErrorCategory(404)).toBe(false);
+  });
+});
+
 describe("a named refusal", () => {
   class PeriodClosed extends Refusal("PeriodClosed", "rule")<{
     periodId: string;
@@ -111,6 +119,17 @@ describe("a named refusal", () => {
       periodId: "p-1",
       message: "Close the period first"
     });
+  });
+
+  it("gives its class's own fields, none every refusal has", () => {
+    const error = new PeriodClosed({
+      periodId: "p-1",
+      message: "Close the period first",
+      title: "Failed to post",
+      cause: new Error("secret schema text")
+    });
+    expect(error.fields()).toEqual({ periodId: "p-1" });
+    expect(new RuleRefusal({ message: "x" }).fields()).toEqual({});
   });
 
   it("is matched by its tag", () => {

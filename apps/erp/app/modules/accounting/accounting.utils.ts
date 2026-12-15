@@ -34,6 +34,7 @@ import {
 } from "@carbon/database/tax-components";
 import { parseCsv, parseCsvLines, type CsvLine } from "@carbon/files/csv";
 import {
+  defaultReportRange,
   type PeriodPostingSource,
   toStoredAmount,
   fiscalYearAndPeriodFor
@@ -3100,4 +3101,24 @@ export function reversalDateRefusal(
     return `The reversal date cannot be after ${latest}.`;
   }
   return null;
+}
+
+/**
+ * The dates an account's ledger drawer reads, from its statement's parsed URL
+ * params, so it shows the window the statement does. The income statement's
+ * is the report's default range ending on the end date; the balance sheet is
+ * as of the end date, from inception. The end date defaults to the company's
+ * today, read only then.
+ */
+export async function ledgerDrawerDates(
+  statement: "incomeStatement" | "balanceSheet",
+  report: { startDate?: string; endDate?: string } | null,
+  companyToday: () => Promise<string>
+): Promise<{ startDate: string | null; endDate: string }> {
+  const endDate = report?.endDate ?? (await companyToday());
+  if (statement === "balanceSheet") return { startDate: null, endDate };
+  return {
+    startDate: report?.startDate ?? defaultReportRange(endDate).startDate,
+    endDate
+  };
 }

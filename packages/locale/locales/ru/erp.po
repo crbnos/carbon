@@ -1801,6 +1801,9 @@ msgstr "3D модель"
 msgid "3h"
 msgstr "3ч"
 
+msgid "4 digits"
+msgstr "4 цифры"
+
 msgid "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 msgstr "4 цифры для CLIN; на 2 буквы или цифры больше для SubCLIN"
 
@@ -1885,9 +1888,6 @@ msgstr "Правило «должны совпадать» на этом про�
 msgid "A 3D model the operator can turn around"
 msgstr "3D-модель, которую оператор может вращать"
 
-msgid "A 4-digit PIN is generated when the operator is created."
-msgstr "4-значный PIN создается при создании оператора."
-
 msgid "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 msgstr "Этикетка 4\" x 2\" или 3\" x 2\" печатает одну карточку на этикетку, для термопринтера, например Zebra."
 
@@ -1950,6 +1950,9 @@ msgstr "Организация может подключаться к одном
 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Организация может подключаться к одному Onshape одновременно. Удалите Onshape, затем подключите Onshape Government."
+
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Организация для тестирования перед настоящей работой. Её письма доходят только до вашей команды и выбранных вами получателей."
 
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Организация, которая проектирует и производит свои готовые продукты полностью (здесь — цех, производящий гуманоидных роботов), а не производит детали по спецификации другой организации."
@@ -7096,6 +7099,12 @@ msgstr "Carbon не смог прочитать сохранённый клие�
 
 msgid "Carbon field"
 msgstr "Поле Carbon"
+
+msgid "Carbon generates a new 4-digit PIN unless you choose one."
+msgstr "Carbon генерирует новый PIN из 4 цифр, если вы не выберете его сами."
+
+msgid "Carbon generates a PIN unless you choose one."
+msgstr "Carbon генерирует PIN, если вы не выберете его сами."
 
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon настроена так, как работает ваша организация, данные загружены, и ваша команда уверенно ею пользуется. Когда это так, вы готовы к запуску."
@@ -12988,6 +12997,9 @@ msgstr "Адрес электронной почты для установки �
 msgid "Email Domains"
 msgstr "Домены электронной почты"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Email не настроен. Счет-фактуры проводятся, но не отправляются по электронной почте, и у каждой отображается статус «Не отправлено»."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Уведомления по электронной почте не включены в текущий план вашей организации; настройки электронной почты будут применяться, если они включены."
 
@@ -13005,6 +13017,12 @@ msgstr "Отправлено по электронной почте"
 
 msgid "Emails"
 msgstr "Письма"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "В теме писем добавляется [Sandbox]. Отправка через Stripe отключена."
+
+msgid "Emails go only to your team"
+msgstr "Письма отправляются только вашей команде"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Адреса электронной почты участников (гостей)"
@@ -13144,6 +13162,9 @@ msgstr "Включите, чтобы маршрутизировать все с�
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Включите, чтобы маршрутизировать все счета-фактуры покупателей на один адрес выставления счета."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Включите, чтобы отправлять письма только вашей команде и выбранным вами получателям."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Включите, чтобы отображать читаемый идентификатор покупателя в списках, формах и раскрывающихся списках."
@@ -13289,6 +13310,9 @@ msgstr "Введите веб-адрес, например https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Введите ссылку видео YouTube"
+
+msgid "Enter an email address or an @domain"
+msgstr "Введите адрес электронной почты или @домен"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Введите номенклатуру и количество самостоятельно."
@@ -15239,9 +15263,6 @@ msgstr "Главная книга и закрытие месяца"
 msgid "Generate"
 msgstr "Генерировать"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Создайте новый 4-значный PIN. Текущий PIN оператора перестанет работать немедленно."
-
 msgid "Generate and send customer invoices"
 msgstr "Создавать и отправлять счета-фактуры покупателей"
 
@@ -15263,8 +15284,14 @@ msgstr "Генерируйте идентификаторы материалов
 msgid "Generate Picking List"
 msgstr "Создать лист отбора"
 
+msgid "Generate the PIN"
+msgstr "Генерировать PIN"
+
 msgid "Generated {created} steps from the motion plan"
 msgstr "Сгенерировано {created} шагов из плана движения"
+
+msgid "Generated by Carbon"
+msgstr "Сгенерировано Carbon"
 
 msgid "Generated from a rental agreement. Change the agreement to change this line."
 msgstr "Создано из соглашения аренды. Измените соглашение, чтобы изменить эту строку."
@@ -20034,6 +20061,9 @@ msgstr "Назначьте внутреннего ответственного �
 msgid "Name the new element, then press Enter"
 msgstr "Назовите новый элемент и нажмите Enter"
 
+msgid "name@company.com or @company.com"
+msgstr "name@company.com или @company.com"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Имена заполняются везде, где эти роли упоминаются в хабе."
 
@@ -22635,6 +22665,9 @@ msgstr "Там только {quantity} с серийным номером"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "В заказе для выставления счета-фактуры осталось только {remaining}"
 
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Только сотрудники Carbon могут включить режим sandbox."
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Редактировать можно только процедуры в статусе «Черновик». Создайте новую версию, чтобы изменить активную или архивную процедуру."
 
@@ -24255,6 +24288,9 @@ msgstr "Деталей/Минуту"
 
 msgid "Pin"
 msgstr "Закрепить"
+
+msgid "PIN"
+msgstr "PIN"
 
 #. placeholder {0}: report.name
 #. placeholder {0}: view.name
@@ -26319,6 +26355,9 @@ msgstr "Недавно используемые"
 msgid "Recertify Every (Days)"
 msgstr "Пересертификация каждые (дни)"
 
+msgid "Recipients"
+msgstr "Получатели"
+
 msgid "Recognition"
 msgstr "Признание"
 
@@ -26805,6 +26844,9 @@ msgstr "Убрать {deletingName} из плана?"
 
 msgid "Remove {email}"
 msgstr "Убрать {email}"
+
+msgid "Remove {entry}"
+msgstr "Убрать {entry}"
 
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
@@ -28517,9 +28559,15 @@ msgstr "Стандарт выборочного контроля"
 msgid "Sampling standard updated"
 msgstr "Нормальный выборочный контроль обновлен"
 
+msgid "Sandbox"
+msgstr "Sandbox"
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Тестовая среда"
+
+msgid "Sandbox Recipients"
+msgstr "Получатели sandbox"
 
 msgid "Satisfied by"
 msgstr "Удовлетворяется"
@@ -29828,6 +29876,12 @@ msgstr "Настройте бухгалтерию для использован�
 
 msgid "Set up authenticator app"
 msgstr "Установить приложение аутентификации"
+
+msgid "Set up Email"
+msgstr "Настроить Email"
+
+msgid "Set up Email in Integrations first"
+msgstr "Сначала настройте Email в разделе Интеграции"
 
 msgid "Set up the right way"
 msgstr "Правильная настройка"
@@ -32740,6 +32794,9 @@ msgstr "Валюты, в которых вы торгуете, и их курс�
 msgid "The current account could not be loaded."
 msgstr "Не удалось загрузить текущий счет."
 
+msgid "The current PIN will stop working immediately."
+msgstr "Текущий PIN перестанет работать сразу."
+
 msgid "The current plan changed under this change request"
 msgstr "Текущий план изменился в соответствии с этим запросом на изменение"
 
@@ -34197,6 +34254,18 @@ msgstr "Это извещение об изменении ожидает утв�
 
 msgid "This company already synced with another Ramp environment"
 msgstr "Эта организация уже синхронизировалась с другой средой Ramp"
+
+msgid "This company is a sandbox"
+msgstr "Эта организация — sandbox"
+
+msgid "This company is live"
+msgstr "Эта организация работает в боевом режиме"
+
+msgid "This company is now a sandbox"
+msgstr "Эта организация теперь — sandbox"
+
+msgid "This company is now live"
+msgstr "Эта организация теперь работает в боевом режиме"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Данные этой Организации заменяются содержимым этой резервной копии. Данные сегодня сохраняются первыми, поэтому вы можете вернуться."
@@ -36043,6 +36112,9 @@ msgstr "Обновлен статус производственного зак�
 msgid "Updated posting sync settings"
 msgstr "Обновлены параметры синхронизации проведений"
 
+msgid "Updated sandbox recipients"
+msgstr "Обновлены получатели sandbox"
+
 msgid "Updated successfully"
 msgstr "Успешно обновлено"
 
@@ -37511,6 +37583,9 @@ msgstr "Кто может делать что"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Кто что делает во всех шести шагах. Ваша сторона выделена вверху. Выполняйте это хорошо, и проект движется."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Кто ещё может получать письма sandbox. Ваша команда получает их всегда."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Кто получает обучение, по каким темам и в каком формате. Ваша задача: зарезервируйте время практических занятий в календарях ваших ключевых сотрудников заранее. Это то, что чаще всего откладывается, когда компании становятся загруженными."

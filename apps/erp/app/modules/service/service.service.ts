@@ -3318,6 +3318,7 @@ export async function emailServiceJobEstimate(
   ]);
 
   await trigger("send-email", {
+    document: true,
     to: [user.data.email, recipient.email],
     cc: args.cc?.length ? args.cc : undefined,
     from: user.data.email,

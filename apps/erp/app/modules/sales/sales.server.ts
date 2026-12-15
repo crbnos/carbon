@@ -97,6 +97,7 @@ import {
   getCompanyTimeZone,
   getLocationTimeZone,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   sendSalesOrderEmail,
   upsertExternalLink
 } from "~/modules/shared/shared.service";
@@ -1285,6 +1286,10 @@ export const finalizeAndSendQuote = defineServiceFn({
 
   async run(ctx, input) {
     const { quoteId, notification, customerContact, cc, locale } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1464,6 +1469,10 @@ export const convertQuote = defineServiceFn({
 
   async run(ctx, input) {
     const { quoteId, selectedLines, notification, customerContact } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -2434,6 +2443,10 @@ export const confirmSalesOrder = defineServiceFn({
 
   async run(ctx, input) {
     const { salesOrderId, notification, customerContact } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
@@ -6008,8 +6021,9 @@ export const activateRentalAgreement = defineServiceFn({
  *
  * @remarks
  * Close needs every unit back and every period and charge invoiced, and no
- * open rental shipment or receipt. Cancel needs nothing on rent, sold,
- * invoiced or recognized, and deletes the Pending lines. The
+ * open rental shipment or receipt. Cancel needs an Active agreement with
+ * nothing on rent, sold, invoiced or recognized, and deletes the Pending
+ * lines; a Draft is deleted instead (sales_deleteRentalAgreement). The
  * `post-rental-agreement` server function owns the checks; its refusal is
  * the message.
  *
@@ -11610,11 +11624,12 @@ export const getRentalAgreement = defineServiceFn({
 });
 
 /**
- * Delete a Draft rental agreement.
+ * Delete a Draft rental agreement, or a cancelled one that never booked anything.
  *
  * @remarks
- * Only a Draft agreement can be deleted. An activated one has billing
- * periods and possibly invoices, so cancel or close it instead
+ * Refused for an activated agreement (it has billing periods and possibly
+ * invoices) and for one holding a deposit that is not voided (deleting would
+ * unlink the payment). A Draft with a deposit is cancelled instead
  * (sales_setRentalAgreementStatus).
  *
  * @mcp destructive
@@ -11623,14 +11638,19 @@ export const deleteRentalAgreement = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
   permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteRentalAgreement(
-        ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
-        ctx.company.id
-      )
-    );
+    const id = input.rentalAgreementId as string;
+    const settled = await ctx.transaction(async (tx) => {
+      const refusal = await service.deleteRentalAgreement(
+        tx.asSystem.pg,
+        ctx.company.id,
+        id
+      );
+      if (!refusal) return { id };
+      return refusal.category === "notFound"
+        ? new NotFoundRefusal({ message: refusal.message })
+        : new RuleRefusal({ message: refusal.message });
+    });
+    return settled.isErr() ? settled.error : settled.value;
   }
 });
 

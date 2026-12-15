@@ -245,6 +245,7 @@ import {
   lockOrderLines,
   quoteOrderLocationId,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   resolveInventoryAccount,
   sendSalesOrderEmail,
   getModelByItemId,
@@ -360,6 +361,7 @@ import type { CategoryMarkups, QuoteLinePriceSource } from "./sales.utils";
 import {
   applyPriceRules,
   asConfiguration,
+  canDeleteRentalAgreement,
   type ContractInvoiceTotal,
   type CustomerPortalRefusal,
   configuredQuoteBasePrice,
@@ -373,6 +375,7 @@ import {
   draftInvoiceTotals,
   getDefaultRentalRates,
   getEffectiveDefaultMarkups,
+  holdsDeposit,
   nextDeliveryDateRecord,
   plannedContractInvoices,
   priceListOverrideScopes,
@@ -10279,22 +10282,70 @@ export async function saveRentalAgreementContacts(
   });
 }
 
-/** Only a Draft agreement can be deleted — an activated one has billing
- *  periods and possibly invoices; it is cancelled or closed instead.
+/**
+ * Delete a Draft agreement, or a cancelled one that never booked anything
+ * (see `canDeleteRentalAgreement`), that holds no deposit; otherwise the
+ * refusal, and nothing is deleted.
+ *
+ * @remarks
+ * Run it in a transaction: the agreement row is locked first, so a deposit
+ * recorded at the same time (its foreign key locks the row too) either lands
+ * before the check and refuses the delete, or waits and then fails on the
+ * deleted agreement. Without the lock the delete would unlink it
+ * (`payment.rentalAgreementId` is ON DELETE SET NULL).
  */
 export async function deleteRentalAgreement(
-  client: SupabaseClient<Database>,
-  rentalAgreementId: string,
-  companyId: string
-) {
-  return client
-    .from("rentalAgreement")
-    .delete()
-    .eq("id", rentalAgreementId)
-    .eq("companyId", companyId)
-    .eq("status", "Draft")
-    .select("id")
-    .single();
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  rentalAgreementId: string
+): Promise<{ category: "notFound" | "rule"; message: string } | null> {
+  const agreement = await db
+    .selectFrom("rentalAgreement")
+    .select(["status", "activatedAt"])
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!agreement) {
+    return { category: "notFound", message: "Rental agreement not found" };
+  }
+  // Units are only added in Draft, and the lock above holds the status.
+  const lines = await db
+    .selectFrom("rentalAgreementLine")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (
+    !canDeleteRentalAgreement({ ...agreement, lineCount: Number(lines.count) })
+  ) {
+    return {
+      category: "rule",
+      message:
+        "Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted"
+    };
+  }
+
+  const payments = await db
+    .selectFrom("payment")
+    .select("status")
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (holdsDeposit(payments)) {
+    return {
+      category: "rule",
+      message:
+        "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
+    };
+  }
+
+  await db
+    .deleteFrom("rentalAgreement")
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return null;
 }
 
 export async function getRentalAgreementLines(
@@ -16097,8 +16148,23 @@ export async function emailDigitalQuoteOrder(
     return;
   }
   try {
-    const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
+    const [order, noEmail] = await Promise.all([
+      getSalesOrder(ctx.asSystem.supabase, args.salesOrderId),
+      refuseWithoutEmailDelivery(ctx)
+    ]);
     if (order.error) throw order.error;
+    // Nobody is there to refuse: the customer accepted online. Tell the sales
+    // person (else the digital quote group) so they send the order themselves.
+    if (noEmail instanceof RuleRefusal) {
+      await notifyOrderNotEmailed(ctx, {
+        salesOrderId: args.salesOrderId,
+        readableId: order.data.salesOrderId,
+        salesPersonId: order.data.salesPersonId,
+        acceptedBy: args.acceptedBy,
+        email
+      });
+      return;
+    }
     const sent = await sendSalesOrderEmail({
       salesOrderId: args.salesOrderId,
       companyId,
@@ -16118,6 +16184,54 @@ export async function emailDigitalQuoteOrder(
       error
     });
   }
+}
+
+/**
+ * Tells the sales person, else the digital quote group, that an order from a
+ * quote accepted online was not emailed to the customer because the company
+ * has no Email delivery.
+ *
+ * @throws When the company settings cannot be read or the event not sent.
+ */
+async function notifyOrderNotEmailed(
+  ctx: ServiceContext,
+  args: {
+    salesOrderId: string;
+    readableId: string;
+    salesPersonId: string | null;
+    acceptedBy: string;
+    email: string;
+  }
+) {
+  let recipient:
+    | { type: "users"; userIds: string[] }
+    | { type: "group"; groupIds: string[] };
+  if (args.salesPersonId) {
+    recipient = { type: "users", userIds: [args.salesPersonId] };
+  } else {
+    const settings = await getCompanySettings(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (settings.error) throw settings.error;
+    const groupIds = settings.data?.digitalQuoteNotificationGroup ?? [];
+    if (groupIds.length === 0) {
+      logger.warning(
+        "An order from a quote accepted online was not emailed, and nobody owns it",
+        { companyId: ctx.company.id, salesOrderId: args.salesOrderId }
+      );
+      return;
+    }
+    recipient = { type: "group", groupIds };
+  }
+  await trigger("notify", {
+    companyId: ctx.company.id,
+    documentId: args.salesOrderId,
+    event: NotificationEvent.SalesOrderNotEmailed,
+    recipient,
+    title: `Order ${args.readableId} was not emailed`,
+    body: `${args.acceptedBy} (${args.email}) accepted the quote online, but Email isn't set up, so the order was not emailed to them. Send it yourself, or set up Email in Settings → Integrations.`
+  });
 }
 
 export async function advancingStatusRefusal(
@@ -20168,8 +20282,16 @@ export function cancelBlocker(args: {
   recognizedRows: number;
   /** Sales-type lines whose commencement was booked at activation. */
   commencedSalesTypeLines: number;
+  /** Payments against the agreement that are not Voided (`holdsDeposit`). */
+  liveDeposits: number;
 }): string | null {
-  if (args.status === "Draft") return null;
+  // A Draft holding a deposit is cancelled so the deposit keeps its
+  // agreement; without one there is nothing to keep, so it is deleted.
+  if (args.status === "Draft") {
+    return args.liveDeposits > 0
+      ? null
+      : "A Draft agreement with no deposit is deleted, not cancelled";
+  }
   if (args.status !== "Active") {
     return `The agreement is ${args.status}`;
   }
@@ -21249,8 +21371,17 @@ async function cancel(
             .where("companyId", "=", companyId)
             .executeTakeFirstOrThrow();
 
+    const deposits = await trx
+      .selectFrom("payment")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("rentalAgreementId", "=", agreement.id)
+      .where("companyId", "=", companyId)
+      .where("status", "!=", "Voided")
+      .executeTakeFirstOrThrow();
+
     const blocker = cancelBlocker({
       status: agreement.status,
+      liveDeposits: Number(deposits.count),
       lineStatuses: state.lines.map((line) => line.status),
       invoicedPeriods: state.invoicedPeriods,
       billedCharges: state.billedCharges,

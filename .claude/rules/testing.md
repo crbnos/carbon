@@ -49,9 +49,9 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 ## Mocks
 
 - Never mock a first-party module (`vi.mock("./x")`, `vi.mock("~/...")`). Extract the decision into a pure function and test it by value.
-- Stub only what a test process cannot reach: the network (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
-- If the code needs the database, a job runner and Redis faked, extract the decision, or let an integration test cover it.
-- A stateful in-memory fake at a data boundary is fine when it keeps rows, applies filters, and the test reads the resulting state.
+- Stub only what a test process cannot reach: a third-party API (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
+- Never fake the database in a unit test: it proves only that the code agrees with the fake. Extract the decision, or use an integration test.
+- If the code needs a job runner or Redis faked, extract the decision, or use an integration test.
 - A mock that exists only so a module can be imported (`@lingui/core/macro`, `@carbon/env`, `@carbon/logger`) is an import-graph problem. Import the smaller module, or fix the side effect at import time.
 
 ## Integration tests
@@ -109,7 +109,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `database-tests-home`: a test that needs a database lives in `tests/integration`.
 - `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
 - `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
-- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
+- `unit-test-no-database`: a test or `*-test-fixture.ts` beside the code builds no database client, real or faked, nor reads `DATABASE_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from
@@ -119,7 +119,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `it.each` over one branch: `parseVerifiedRampMinorAmount` in `packages/ee/src/ramp/lib/__tests__/money.test.ts`.
 - Worked money example: `apps/erp/app/modules/accounting/lease-liabilities.test.ts`.
 - Stubbed `fetch`: `packages/ee/src/accounting/core/oauth-refresh.test.ts`.
-- Stateful fake: `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
+- Split from a query: `salesOrderShipTo` in `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
 
 ## See also
 

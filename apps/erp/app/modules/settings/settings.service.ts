@@ -987,9 +987,21 @@ export async function isIntegrationInstallWithheld(
       integrationId,
       error: existing.error
     });
-    return true;
   }
-  return existing.data?.active !== true;
+  return isWithheldByInstall(existing);
+}
+
+/**
+ * Whether the company's install of a withheld integration still withholds it:
+ * where it was installed, its own admins can still reconnect it. A failed
+ * read withholds.
+ */
+export function isWithheldByInstall(install: {
+  data: { active: boolean | null } | null;
+  error: unknown;
+}): boolean {
+  if (install.error) return true;
+  return install.data?.active !== true;
 }
 
 export async function getIntegrations(
@@ -4248,6 +4260,74 @@ export function nothingSent(
   return Object.keys(sentFields(input)).length === 0
     ? new ValidationRefusal({ message: "Send at least one setting to change" })
     : null;
+}
+
+const sandboxLog = getLogger("erp", "settings", "sandbox");
+
+/** Why a person who is not Carbon staff cannot change the sandbox flag. */
+const SANDBOX_STAFF_ONLY =
+  "Only Carbon staff can change whether a company is a sandbox";
+
+/**
+ * Refuses anyone but Carbon staff: a signed-in user with an internal email.
+ * An API key or a job is never staff.
+ */
+export async function refuseUnlessCarbonStaff(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  if (ctx.actor.type !== "user") {
+    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+  }
+  const user = await ctx.asSystem.supabase
+    .from("user")
+    .select("email")
+    .eq("id", ctx.actor.userId)
+    .single();
+  if (user.error) {
+    return new InternalFailure({
+      message: "Failed to read the user",
+      cause: user.error
+    });
+  }
+  return isInternalEmail(user.data.email)
+    ? null
+    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+}
+
+/**
+ * Records who changed whether the company is a sandbox. The audit log has no
+ * company entity, so the server log keeps the record.
+ */
+export function recordSandboxChange(
+  ctx: ServiceContext,
+  change: { old: boolean; new: boolean }
+) {
+  sandboxLog.info("Company sandbox flag changed", {
+    companyId: ctx.company.id,
+    actorId: ctx.auditUserId,
+    from: change.old,
+    to: change.new
+  });
+}
+
+/**
+ * Writes the company row's sandbox columns. Bypasses row-level security, and
+ * the service role passes the `guard_company_sandbox_flag` trigger: the
+ * operation's gate is the only check, so call it only after that gate.
+ */
+export async function saveCompanySandbox(
+  ctx: ServiceContext,
+  fields: { isSandbox?: boolean; sandboxRecipients?: string[] },
+  failure: string
+): Promise<ServiceError | null> {
+  const { error } = await requireAffected(
+    ctx.asSystem.supabase
+      .from("company")
+      .update(fields)
+      .eq("id", ctx.company.id)
+      .select("id")
+  );
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**

@@ -164,30 +164,13 @@ export function payload<T>(ctx: ServiceContext, value: T) {
   return builder;
 }
 
-/**
- * What the service returned, as the tool's result: its `data` (with the
- * `count` of a paged list), or the refusal it reported. A service does not
- * throw: its failure is an `error` in what it returns, a failed element of a
- * list of results, or `{ ok: false }`.
- */
-function read(result: unknown, paginates = false): unknown {
-  if (!isRecord(result)) return result;
-
+/** The `error` a building block or posting reported, as the service
+ *  function's refusal: `if (posted.error) return refusalOf(posted.error)`. */
+export function refusalOf(error: unknown): ServiceError {
   // A posting's failure of ours comes with no message (`engineRefusal`).
-  if (isServiceError(result.error) && !result.error.message) {
-    return withFailureMessage(
-      result.error,
-      "The operation could not be completed."
-    );
-  }
-  if (result.error) return refusal(result.error);
-
-  if ("data" in result) {
-    return paginates
-      ? { rows: result.data, count: (result.count as number | null) ?? null }
-      : result.data;
-  }
-  return result;
+  return isServiceError(error) && !error.message
+    ? withFailureMessage(error, "The operation could not be completed.")
+    : refusal(error);
 }
 
 type Envelope = { data?: unknown; error?: unknown; count?: number | null };
@@ -217,21 +200,40 @@ export function unwrap<R extends Envelope[]>(
 export function unwrap(_ctx: ServiceContext, ...results: Envelope[]): unknown {
   const values: unknown[] = [];
   for (const result of results) {
-    const value = read(result);
-    if (isServiceError(value)) return value;
-    values.push(value);
+    if (!isRecord(result)) {
+      values.push(result);
+      continue;
+    }
+    if (result.error) return refusalOf(result.error);
+    values.push("data" in result ? result.data : result);
   }
   return results.length === 1 ? values[0] : values;
 }
 
 /** A paged list's `{ data, count, error }`: its rows and total, or its refusal. */
 export function paged<R extends Envelope>(
-  _ctx: ServiceContext,
+  ctx: ServiceContext,
   result: R
-): { rows: DataOf<R>; count: number | null } | ServiceError {
-  return read(result, true) as
-    | { rows: DataOf<R>; count: number | null }
-    | ServiceError;
+): Page<DataOf<R>> | ServiceError;
+export function paged(
+  _ctx: ServiceContext,
+  result: Envelope
+): Page<unknown> | ServiceError {
+  if (result.error) return refusalOf(result.error);
+  return { rows: result.data, count: result.count ?? null };
+}
+
+/** What `paged` gives: the rows, and how many there are in all. */
+export type Page<T> = { rows: T; count: number | null };
+
+/** Whether a service function's value is a `paged` one: for a caller that
+ *  only knows the function from the manifest. */
+export function isPage(value: unknown): value is Page<unknown> {
+  return (
+    isRecord(value) &&
+    "rows" in value &&
+    (value.count === null || typeof value.count === "number")
+  );
 }
 
 /**
@@ -248,7 +250,7 @@ export async function run<R>(
   defaultStatus = 500
 ): Promise<R | ServiceError> {
   const out = await attempt(ctx, name, body, defaultStatus);
-  return out.error ? (read(out) as ServiceError) : out.data;
+  return out.error ? refusalOf(out.error) : out.data;
 }
 
 /**

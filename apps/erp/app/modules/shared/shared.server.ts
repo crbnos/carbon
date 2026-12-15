@@ -54,6 +54,7 @@ import {
 import {
   createConnectAccountLink,
   getOrCreateConnectAccount,
+  isPlatformAccountRequiredError,
   isStaleConnectAccountError
 } from "@carbon/stripe/connect.server";
 import { datetime } from "@carbon/utils/datetime";
@@ -699,19 +700,11 @@ export const startStripeConnectOnboarding = defineServiceFn({
       catch: (error) => error
     });
     if (onboarding.isErr()) {
-      const stripeError = onboarding.error as {
-        message?: string;
-        code?: string;
-        raw?: { code?: string };
-      };
+      const { error } = onboarding;
       const message =
-        stripeError.message || "Failed to initiate Stripe Connect onboarding";
-      // Stripe's code for "your own account is not a Connect platform": an
-      // administrator has to fix the platform, so a retry never helps.
-      if (
-        (stripeError.code ?? stripeError.raw?.code) ===
-        "platform_account_required"
-      ) {
+        (error instanceof Error && error.message) ||
+        "Failed to initiate Stripe Connect onboarding";
+      if (isPlatformAccountRequiredError(error)) {
         return new UnavailableRefusal({
           message: message,
           cause: onboarding.error

@@ -2,14 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import {
   type ActionOutcome,
   isNull,
   primitiveValue,
   type RuntimeValue
 } from "@carbon/ee/workflows";
-import type { SupabaseClient } from "@supabase/supabase-js";
 // undici's own fetch, not the global one: the global is whatever undici Node bundled,
 // and a dispatcher from a different major is rejected at request time.
 import { fetch, type Response } from "undici";
@@ -73,7 +71,6 @@ function headersFrom(value: RuntimeValue | undefined): Record<string, string> {
 }
 
 export async function runWebhookAction(params: {
-  client: SupabaseClient<Database>;
   companyId: string;
   workflowId: string;
   inputs: Record<string, RuntimeValue>;

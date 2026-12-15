@@ -10,11 +10,15 @@ import {
   NotFoundRefusal,
   refusal,
   RuleRefusal,
-  type ServiceError,
   ValidationRefusal
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import {
+  paged,
+  payload,
+  refusalOf,
+  unwrap
+} from "@carbon/api/service-tools.server";
 import type { Database, Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
@@ -1469,7 +1473,7 @@ export const issueMaintenancePart = defineServiceFn({
           },
       inventoryPostings.issueMaterial
     );
-    if (issued.error) return unwrap(ctx, issued) as ServiceError;
+    if (issued.error) return refusalOf(issued.error);
     const id = issued.data.maintenanceDispatchItemId;
     // The stock has moved: a refusal here would have a retry issue it twice.
     if (typeof id !== "string") {
@@ -1529,7 +1533,7 @@ export const unissueMaintenancePart = defineServiceFn({
       },
       inventoryPostings.issueMaterial
     );
-    if (returned.error) return unwrap(ctx, returned) as ServiceError;
+    if (returned.error) return refusalOf(returned.error);
     return { id: maintenanceDispatchItemId };
   }
 });

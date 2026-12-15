@@ -8,9 +8,11 @@ import {
   deactivateCustomer,
   deactivateEmployee,
   deactivateSupplier,
-  deactivateUser
+  deactivateUser,
+  getPermissionCacheKey
 } from "@carbon/auth/users.server";
 import { setEmployeePin, verifyEmployeePin } from "@carbon/ee/console.server";
+import { redis } from "@carbon/kv";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed as write, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -457,4 +459,26 @@ test("a person of two companies with no invite is deactivated in the one that as
   expect(result.success).toBe(true);
   expect((await held(company, id)).membership).toEqual([]);
   expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
+});
+
+// requirePermissions reads this cache before the database for an hour.
+test("deactivating an employee clears their cached claims, in every company", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  const bystander = `${id}-2`;
+  for (const companyId of [company.companyId, otherCompany.companyId])
+    await redis.hset(getPermissionCacheKey(id), companyId, "{}");
+  await redis.hset(getPermissionCacheKey(bystander), company.companyId, "{}");
+
+  const result = await deactivateEmployee(client, id, company.companyId);
+
+  expect(result.success).toBe(true);
+  expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);
+  expect(
+    await redis.hget(getPermissionCacheKey(bystander), company.companyId)
+  ).toBe("{}");
 });
