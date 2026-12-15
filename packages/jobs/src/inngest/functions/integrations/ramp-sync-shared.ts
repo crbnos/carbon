@@ -15,7 +15,6 @@ import {
   buildRampIdempotencyKey,
   confirmSyncs,
   parseVerifiedRampMinorAmount,
-  RAMP_PAYMENT_REQUEST_OVER_BALANCE,
   type RampInboundFamily,
   type RampIntegrationMetadata,
   rampMinorAmountToMajor,
@@ -72,6 +71,12 @@ export type RampSyncContext = {
   trigger: SyncOperationTrigger;
 };
 
+/** What the Sync Activity helpers below read of a sync's context. */
+export type RampSyncLedgerContext = Pick<
+  RampSyncContext,
+  "client" | "companyId" | "createdBy" | "trigger"
+>;
+
 const RAMP_INTEGRATION_ID = "ramp";
 
 /**
@@ -87,7 +92,7 @@ const RAMP_INTEGRATION_ID = "ramp";
  * keeps any existing row, so it would otherwise hide the current reason.
  */
 export async function recordRampSyncFailures(
-  ctx: RampSyncContext,
+  ctx: RampSyncLedgerContext,
   args: {
     entityType: string;
     direction: SyncOperationDirection;
@@ -159,7 +164,7 @@ export async function recordRampSyncFailures(
  * change made after this push.
  */
 export async function resolveRampSyncOperations(
-  ctx: RampSyncContext,
+  ctx: RampSyncLedgerContext,
   args: {
     entityType: string;
     direction: SyncOperationDirection;
@@ -176,7 +181,7 @@ export async function resolveRampSyncOperations(
 
 /** Best-effort: clearing a ledger row must never fail the sync. */
 async function clearRampSyncOperations(
-  ctx: RampSyncContext,
+  ctx: RampSyncLedgerContext,
   args: {
     entityType: string;
     direction: SyncOperationDirection;
@@ -210,40 +215,59 @@ async function clearRampSyncOperations(
 }
 
 /**
- * Clear the payment request push rows this run has nothing to say about: a
- * row someone retried (Pending, or Failed by an older drain), and an
- * over-balance warning whose request is no longer over its invoice's balance,
- * Paid or Cancelled. Any other Warning stays until its request is sent or a
- * person skips it: it may name a draft to discard in Ramp.
- * `reportedIds` are the requests this run recorded a row for. Never throws.
+ * Clear the push rows of a family that this run has nothing to say about: a
+ * row someone retried (Pending, or Failed by an older drain), and a Warning
+ * with `staleWarningCode`. Any other Warning stays until its record is sent or
+ * a person skips it: it may name a draft to discard in Ramp.
+ * `reportedIds` are the records this run recorded a row for. `before` is when
+ * the run chose its records: a row retried after that waits for the next run.
+ * Never throws.
  */
-export async function clearUnreportedPaymentRequestOperations(
-  ctx: RampSyncContext,
-  reportedIds: string[]
+export async function clearUnreportedRampPushOperations(
+  ctx: Pick<RampSyncContext, "db" | "companyId">,
+  args: {
+    entityType: string;
+    reportedIds: string[];
+    staleWarningCode?: string;
+    before?: string;
+  }
 ): Promise<void> {
+  const { entityType, reportedIds, staleWarningCode, before } = args;
   try {
     await ctx.db
       .deleteFrom("accountingSyncOperation")
       .where("companyId", "=", ctx.companyId)
       .where("integration", "=", RAMP_INTEGRATION_ID)
-      .where("entityType", "=", "paymentRequest")
+      .where("entityType", "=", entityType)
       .where("direction", "=", "push-to-accounting")
       .where((eb) =>
         eb.or([
           eb("status", "in", ["Pending", "Failed"]),
-          eb.and([
-            eb("status", "=", "Warning"),
-            eb("errorCode", "=", RAMP_PAYMENT_REQUEST_OVER_BALANCE)
-          ])
+          ...(staleWarningCode
+            ? [
+                eb.and([
+                  eb("status", "=", "Warning"),
+                  eb("errorCode", "=", staleWarningCode)
+                ])
+              ]
+            : [])
         ])
+      )
+      .$if(before !== undefined, (query) =>
+        query.where(
+          (eb) => eb.fn.coalesce("updatedAt", "createdAt"),
+          "<",
+          before!
+        )
       )
       .$if(reportedIds.length > 0, (query) =>
         query.where("entityId", "not in", reportedIds)
       )
       .execute();
   } catch (error) {
-    logger.error("Clearing resolved Ramp payment request operations threw", {
+    logger.error("Clearing unreported Ramp push operations threw", {
       companyId: ctx.companyId,
+      entityType,
       error
     });
   }

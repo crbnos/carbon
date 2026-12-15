@@ -3,7 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RampClient, type RampCredentials, RampRateLimitError } from "../index";
+import {
+  RampApiError,
+  RampAttachmentRefusedError,
+  RampClient,
+  type RampCredentials,
+  RampRateLimitError
+} from "../index";
 
 const credentials: RampCredentials = {
   type: "client_credentials",
@@ -84,6 +90,126 @@ describe("RampClient token cache", () => {
     await drain(client.listTransactions());
 
     expect(tokenCalls).toBe(1);
+  });
+});
+
+describe("RampClient bill attachments", () => {
+  /** Ramp with the given bills and drafts; returns every API request made. */
+  function stubRamp(bills: unknown[], drafts: unknown[]) {
+    const requests: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown, init: RequestInit) => {
+        if (isTokenRequest(url)) {
+          return mockResponse({ access_token: "tok", expires_in: 3600 });
+        }
+        requests.push({ url: String(url), init });
+        if (init.method === "POST") return mockResponse({ id: "file-1" });
+        return mockResponse({
+          data: String(url).includes("/bills/drafts") ? drafts : bills
+        });
+      })
+    );
+    return requests;
+  }
+
+  it("attaches to the submitted bill, not the draft it came from", async () => {
+    stubRamp(
+      [{ id: "bill-1", attachments: [{ attachment_type: "INVOICE" }] }],
+      [{ id: "draft-1" }]
+    );
+    expect(
+      await new RampClient(credentials).findBillForAttachment("preq_1", {
+        hasInvoice: false,
+        files: 0
+      })
+    ).toEqual({ id: "bill-1", isDraft: false, hasInvoice: true });
+  });
+
+  it("does not count a supporting file as the bill's invoice", async () => {
+    stubRamp(
+      [{ id: "bill-1", attachments: [{ attachment_type: "FILE" }] }],
+      []
+    );
+    expect(
+      await new RampClient(credentials).findBillForAttachment("preq_1", {
+        hasInvoice: false,
+        files: 0
+      })
+    ).toEqual({ id: "bill-1", isDraft: false, hasInvoice: false });
+  });
+
+  it.each([
+    { urls: 1, sent: { hasInvoice: false, files: 1 }, hasInvoice: false },
+    // Someone attached the invoice in Ramp.
+    { urls: 2, sent: { hasInvoice: false, files: 1 }, hasInvoice: true },
+    { urls: 1, sent: { hasInvoice: true, files: 1 }, hasInvoice: true }
+  ])(
+    "reads a draft with $urls files, $sent.files of them Carbon's supporting ones",
+    async ({ urls, sent, hasInvoice }) => {
+      stubRamp([], [{ id: "draft-1", invoice_urls: Array(urls).fill("url") }]);
+      expect(
+        await new RampClient(credentials).findBillForAttachment("preq_1", sent)
+      ).toEqual({ id: "draft-1", isDraft: true, hasInvoice });
+    }
+  );
+
+  it("finds no bill when Ramp holds neither", async () => {
+    stubRamp([], []);
+    expect(
+      await new RampClient(credentials).findBillForAttachment("preq_1", {
+        hasInvoice: false,
+        files: 0
+      })
+    ).toBeNull();
+  });
+
+  it("tells a refused file from an unavailable Ramp", async () => {
+    const upload = (status: number) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: unknown) =>
+          isTokenRequest(url)
+            ? mockResponse({ access_token: "tok", expires_in: 3600 })
+            : Response.json({}, { status })
+        )
+      );
+      return new RampClient(credentials).uploadBillAttachment(
+        { id: "draft-1", isDraft: true },
+        {
+          file: new Blob(["%PDF"]),
+          name: "invoice.pdf",
+          type: "FILE",
+          idempotencyKey: "key-1"
+        }
+      );
+    };
+    await expect(upload(413)).rejects.toBeInstanceOf(
+      RampAttachmentRefusedError
+    );
+    await expect(upload(503)).rejects.toBeInstanceOf(RampApiError);
+  });
+
+  // A JSON content type, or a multipart one with no boundary, is a 400.
+  it("sends the file as a form whose content type is left to fetch", async () => {
+    const requests = stubRamp([], []);
+    await new RampClient(credentials).uploadBillAttachment(
+      { id: "draft-1", isDraft: true },
+      {
+        file: new Blob(["%PDF"], { type: "application/pdf" }),
+        name: "invoice.pdf",
+        type: "INVOICE",
+        idempotencyKey: "key-1"
+      }
+    );
+    const { url, init } = requests[0]!;
+    const form = init.body as FormData;
+    expect(new URL(url).pathname).toBe(
+      "/developer/v1/bills/drafts/draft-1/attachments"
+    );
+    expect(Object.keys(init.headers as object)).not.toContain("Content-Type");
+    expect(form.get("attachment_type")).toBe("INVOICE");
+    expect((form.get("file") as File).name).toBe("invoice.pdf");
   });
 });
 

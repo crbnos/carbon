@@ -65,13 +65,22 @@ type SyncConfirmation = {
   failed_syncs?: { id: string; error: { message: string } }[];
 };
 
+/** A file Ramp took on a bill or a draft, by the bill's id. */
+type UploadedAttachment = { billId: string; type: string; name: string };
+
 /** Ramp's API: lists what it holds and records every request. */
 export function rampApi() {
   const requests: RampRequest[] = [];
   const api = {
     bills: [] as RampBill[],
     /** Draft bills, as Carbon created them (`POST /bills/drafts`) or a test put them. */
-    drafts: [] as { id: string; remote_id?: string }[],
+    drafts: [] as {
+      id: string;
+      remote_id?: string;
+      invoice_urls?: string[];
+    }[],
+    /** The files Carbon attached, in order. */
+    attachments: [] as UploadedAttachment[],
     transactions: [] as RampTransaction[],
     /** Purchase orders by id, as Ramp returns them. */
     purchaseOrders: new Map<string, unknown>(),
@@ -87,11 +96,44 @@ export function rampApi() {
       if (url.pathname === "/developer/v1/token") {
         return Response.json({ access_token: "test", expires_in: 3600 });
       }
+      const form = init?.body instanceof FormData ? init.body : null;
       requests.push({
         method: init?.method ?? "GET",
         path: url.pathname,
-        body: init?.body ? JSON.parse(String(init.body)) : undefined
+        body: form ?? (init?.body ? JSON.parse(String(init.body)) : undefined)
       });
+      const billId = url.pathname.match(
+        /\/bills\/(?:drafts\/)?([^/]+)\/attachments$/
+      )?.[1];
+      if (form && billId) {
+        const type = String(form.get("attachment_type"));
+        const taken = api.attachments.some(
+          (file) => file.billId === billId && file.type === "INVOICE"
+        );
+        if (type === "INVOICE" && taken) {
+          return Response.json(
+            { error_v2: { message: "The bill already has an invoice" } },
+            { status: 400 }
+          );
+        }
+        const draft = api.drafts.find((row) => row.id === billId);
+        if (draft) {
+          // Every file of a draft, supporting ones too, with no type.
+          draft.invoice_urls = [
+            ...(draft.invoice_urls ?? []),
+            `https://ramp.test/${billId}/${api.attachments.length}`
+          ];
+        }
+        api.attachments.push({
+          billId,
+          type,
+          name: (form.get("file") as File).name
+        });
+        return Response.json(
+          { id: `${billId}-file-${api.attachments.length}` },
+          { status: 201 }
+        );
+      }
       const purchaseOrder = api.purchaseOrders.get(
         url.pathname.split("/").at(-1)!
       );

@@ -476,13 +476,19 @@ export const createDocument = defineServiceFn({
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
-    return unwrap(
+    const document = unwrap(
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
         payload(ctx, input).forCreate() as never
       )
     );
+    await service.queueRampAttachmentPush(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      input.sourceDocument
+    );
+    return document;
   }
 });
 
@@ -633,13 +639,19 @@ export const insertUploadedDocument = defineServiceFn({
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
-    return unwrap(
+    const document = unwrap(
       ctx,
       await service.insertUploadedDocument(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpsert() as never
       )
     );
+    await service.queueRampAttachmentPush(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      input.sourceDocument
+    );
+    return document;
   }
 });
 

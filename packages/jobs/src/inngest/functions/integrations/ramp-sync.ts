@@ -304,6 +304,14 @@ export const rampSyncFunction = inngest.createFunction(
       }
     );
 
+    // After the request pushes, so a new bill gets its files now.
+    if (!("skipped" in paymentRequestResult)) {
+      await step.sendEvent("ramp-attachments", {
+        name: "carbon/ramp-attachments",
+        data: { companyId }
+      });
+    }
+
     // Bill payments run before charges: a card-paid bill's payment claims its
     // card transactions, so the charge sync does not book them again.
     const billResult = await step.run("ramp-bills", () =>
