@@ -11952,6 +11952,9 @@ msgstr "न रोकें"
 msgid "Don't see a serial number?"
 msgstr "सीरियल नंबर नहीं दिख रहा?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "दोबारा न दिखाएं"
 
@@ -24665,6 +24668,9 @@ msgstr "एक बार पोस्ट किया गया, 1 बार स
 msgid "Posted once, no corrections."
 msgstr "एक बार पोस्ट किया गया, कोई सुधार नहीं।"
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "पोस्टिंग"
 
@@ -29537,6 +29543,9 @@ msgstr "खरीद अनुरोध भेजें"
 
 msgid "Send RFQ to Suppliers"
 msgstr "आपूर्तिकर्ताओं को RFQ भेजें"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"

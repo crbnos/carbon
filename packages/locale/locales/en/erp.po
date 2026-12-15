@@ -11952,6 +11952,9 @@ msgstr "Don't Pause"
 msgid "Don't see a serial number?"
 msgstr "Don't see a serial number?"
 
+msgid "Don't send"
+msgstr "Don't send"
+
 msgid "Don't show this again"
 msgstr "Don't show this again"
 
@@ -24665,6 +24668,9 @@ msgstr "Posted once, corrected 1 time."
 msgid "Posted once, no corrections."
 msgstr "Posted once, no corrections."
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr "Posted without sending. You can send it from the invoice later."
+
 msgid "Posting"
 msgstr "Posting"
 
@@ -29537,6 +29543,9 @@ msgstr "Send Requisition"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Send RFQ to Suppliers"
+
+msgid "Send the invoice"
+msgstr "Send the invoice"
 
 msgid "Send to Carbon"
 msgstr "Send to Carbon"

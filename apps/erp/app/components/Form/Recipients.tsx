@@ -10,7 +10,9 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState
 } from "react";
 import { RecipientsInput } from "./EmailRecipients";
@@ -20,16 +22,27 @@ import { RecipientsInput } from "./EmailRecipients";
  * line (To, CC, BCC) with its label on the left, and the rarer lines behind
  * a button at the end of the first.
  *
+ * A collapsed row is not rendered, so its addresses are not posted: open it
+ * with `defaultShown` when it starts with some.
+ *
  * ```tsx
- * <Recipients.Root>
- *   <Recipients.Row label="To" end={<Recipients.Reveal row="bcc">BCC</Recipients.Reveal>}>
+ * <Recipients.Root defaultShown={defaultCc.length ? ["cc"] : []}>
+ *   <Recipients.Row
+ *     label="To"
+ *     end={
+ *       <>
+ *         <Recipients.Reveal row="cc">CC</Recipients.Reveal>
+ *         <Recipients.Reveal row="bcc">BCC</Recipients.Reveal>
+ *       </>
+ *     }
+ *   >
  *     <CustomerContact name="customerContact" label="" aria-label="To" />
  *   </Recipients.Row>
- *   <Recipients.Row label="CC" htmlFor="cc">
+ *   <Recipients.Row id="cc" label="CC" htmlFor="cc" collapsed>
  *     <Recipients.Input name="cc" />
  *   </Recipients.Row>
  *   <Recipients.Row id="bcc" label="BCC" htmlFor="bcc" collapsed>
- *     <Recipients.Input name="bcc" autoFocus />
+ *     <Recipients.Input name="bcc" />
  *   </Recipients.Row>
  * </Recipients.Root>
  * ```
@@ -38,6 +51,10 @@ import { RecipientsInput } from "./EmailRecipients";
 type RecipientsState = {
   shown: ReadonlySet<string>;
   show: (row: string) => void;
+  /** The row a Reveal just opened: it takes the focus as it mounts. */
+  revealed: string | null;
+  /** That row has the focus: a later remount must not take it again. */
+  settle: () => void;
 };
 
 const RecipientsContext = createContext<RecipientsState | null>(null);
@@ -50,24 +67,36 @@ function useRecipients(): RecipientsState {
 
 function Root({
   children,
-  className
+  className,
+  defaultShown = []
 }: {
   children: ReactNode;
   className?: string;
+  /** Collapsed rows open from the start. */
+  defaultShown?: string[];
 }) {
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const [shown, setShown] = useState<ReadonlySet<string>>(
+    () => new Set(defaultShown)
+  );
+  const [revealed, setRevealed] = useState<string | null>(null);
   const state = useMemo<RecipientsState>(
     () => ({
       shown,
-      show: (row) => setShown((prev) => new Set(prev).add(row))
+      revealed,
+      show: (row) => {
+        setShown((prev) => new Set(prev).add(row));
+        setRevealed(row);
+      },
+      settle: () => setRevealed(null)
     }),
-    [shown]
+    [shown, revealed]
   );
   return (
     <RecipientsContext.Provider value={state}>
       <div
         className={cn(
-          "w-full divide-y divide-input rounded-md border border-input",
+          // A line under every row that follows a shown one: hidden rows draw none.
+          "w-full overflow-hidden rounded-md border border-input [&>*]:border-input [&>:not([hidden])~*]:border-t",
           className
         )}
       >
@@ -79,7 +108,8 @@ function Root({
 
 /**
  * One line of the box. A `collapsed` row stays hidden until a `Reveal` for
- * its `id` is pressed; it then stays.
+ * its `id` is pressed; it then stays. A `hidden` row keeps what was typed in
+ * it, for when it shows again.
  */
 function Row({
   id,
@@ -87,6 +117,7 @@ function Row({
   htmlFor,
   end,
   collapsed = false,
+  hidden = false,
   children
 }: {
   id?: string;
@@ -96,14 +127,27 @@ function Row({
   /** At the end of the line: `Reveal` buttons. */
   end?: ReactNode;
   collapsed?: boolean;
+  hidden?: boolean;
   children: ReactNode;
 }) {
-  const { shown } = useRecipients();
-  if (collapsed && !(id && shown.has(id))) return null;
+  const { shown, revealed, settle } = useRecipients();
+  const isShown = !collapsed || (!!id && shown.has(id));
+  const content = useRef<HTMLDivElement>(null);
+  // Focus once, as a Reveal mounts the row: not when it starts open.
+  const takesFocus = isShown && collapsed && revealed === id;
+  useEffect(() => {
+    if (!takesFocus) return;
+    content.current
+      ?.querySelector<HTMLElement>("input:not([type=hidden])")
+      ?.focus();
+    settle();
+  }, [takesFocus, settle]);
+  if (!isShown) return null;
   return (
     <div
+      hidden={hidden}
       className={cn(
-        "flex items-start gap-3 px-3 transition-colors duration-150 first:rounded-t-md last:rounded-b-md focus-within:bg-muted/40",
+        "flex items-start gap-3 px-3 transition-colors duration-150 focus-within:bg-muted/40",
         // A combobox in the row loses its own box: the row is the field.
         "[&_[role=combobox]]:border-0 [&_[role=combobox]]:bg-transparent [&_[role=combobox]]:px-0 [&_[role=combobox]]:shadow-none [&_[role=combobox]]:focus:ring-0",
         collapsed &&
@@ -116,7 +160,9 @@ function Row({
       >
         {label}
       </label>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div ref={content} className="min-w-0 flex-1">
+        {children}
+      </div>
       {end && (
         <div className="flex h-10 shrink-0 items-center gap-1 max-md:h-11">
           {end}

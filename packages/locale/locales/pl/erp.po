@@ -11952,6 +11952,9 @@ msgstr "Nie wstrzymuj"
 msgid "Don't see a serial number?"
 msgstr "Nie widzisz numeru seryjnego?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Nie pokazuj tego ponownie"
 
@@ -24665,6 +24668,9 @@ msgstr "Opublikowane raz, poprawione 1 raz."
 msgid "Posted once, no corrections."
 msgstr "Opublikowane raz, bez korekt."
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "Księgowanie"
 
@@ -29537,6 +29543,9 @@ msgstr "Wyślij zapotrzebowanie"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Wyślij zapytanie ofertowe do dostawców"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"

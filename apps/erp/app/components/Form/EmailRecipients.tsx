@@ -55,7 +55,6 @@ type RecipientsInputProps = Omit<
   EmailRecipientsProps,
   "label" | "helperText"
 > & {
-  autoFocus?: boolean;
   placeholder?: string;
   /** No border of its own: a row of `Recipients` draws it. */
   bare?: boolean;
@@ -190,7 +189,6 @@ export function RecipientsInput({
   name,
   type = "employee",
   customerId,
-  autoFocus,
   placeholder,
   bare = false,
   "aria-label": ariaLabel
@@ -347,7 +345,6 @@ export function RecipientsInput({
               id={name}
               aria-label={ariaLabel}
               ref={inputRef}
-              autoFocus={autoFocus}
               value={inputValue}
               onChange={(e) => {
                 setInputValue(e.target.value);

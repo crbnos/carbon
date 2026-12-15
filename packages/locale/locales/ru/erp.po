@@ -11952,6 +11952,9 @@ msgstr "Не приостанавливать"
 msgid "Don't see a serial number?"
 msgstr "Не видите серийный номер?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Не показывать снова"
 
@@ -24665,6 +24668,9 @@ msgstr "Опубликовано один раз, исправлено 1 раз.
 msgid "Posted once, no corrections."
 msgstr "Опубликовано один раз, без исправлений."
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "Проведение"
 
@@ -29537,6 +29543,9 @@ msgstr "Отправить заявку на закупку"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Отправить РФП поставщикам"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Отправить в Carbon"

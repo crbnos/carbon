@@ -11952,6 +11952,9 @@ msgstr "일시 중지 안 함"
 msgid "Don't see a serial number?"
 msgstr "시리얼 번호가 보이지 않으세요?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "다시 표시하지 않기"
 
@@ -24665,6 +24668,9 @@ msgstr "한 번 게시되었으며 1번 수정되었습니다."
 msgid "Posted once, no corrections."
 msgstr "한 번 게시되었으며 수정되지 않았습니다."
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "전기"
 
@@ -29537,6 +29543,9 @@ msgstr "구매요청 발송"
 
 msgid "Send RFQ to Suppliers"
 msgstr "공급업체에 RFQ 전송"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon에 보내기"

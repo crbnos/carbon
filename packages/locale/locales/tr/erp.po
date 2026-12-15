@@ -11952,6 +11952,9 @@ msgstr "Duraklatma"
 msgid "Don't see a serial number?"
 msgstr "Seri numarası göremiyorsunuz?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Bunu bir daha gösterme"
 
@@ -24665,6 +24668,9 @@ msgstr "Bir kez deftere kaydedildi, 1 kez düzeltildi."
 msgid "Posted once, no corrections."
 msgstr "Bir kez deftere kaydedildi, düzeltme yok."
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "Muhasebeleştirme"
 
@@ -29537,6 +29543,9 @@ msgstr "Satın Alma Talebini Gönder"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Tedarikçilere RFQ Gönder"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"

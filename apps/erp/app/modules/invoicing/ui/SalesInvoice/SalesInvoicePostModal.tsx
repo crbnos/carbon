@@ -23,6 +23,8 @@ import {
   Td,
   Th,
   Thead,
+  ToggleGroup,
+  ToggleGroupItem,
   Tr,
   toast,
   VStack
@@ -47,8 +49,7 @@ import {
   CustomerContact,
   DatePicker,
   Hidden,
-  Recipients,
-  SelectControlled
+  Recipients
 } from "~/components/Form";
 import Money from "~/components/Money";
 import {
@@ -481,6 +482,8 @@ const SalesInvoicePostSummary = ({
   );
 };
 
+type SendVia = "Email" | "Stripe" | "None";
+
 const SalesInvoicePostBody = ({
   fetcher,
   onClose,
@@ -551,9 +554,14 @@ const SalesInvoicePostBody = ({
     parsedDateDue.compare(companyToday) <= 0 ||
     parsedDateDue.compare(maxStripeDueDate) > 0;
 
-  const [notificationType, setNotificationType] = useState<
-    "Email" | "Stripe" | "None"
-  >(canStripe ? "Stripe" : canEmail ? "Email" : "None");
+  const [notificationType, setNotificationType] = useState<SendVia>(
+    canStripe ? "Stripe" : canEmail ? "Email" : "None"
+  );
+  const sendOptions: { value: SendVia; label: string }[] = [
+    ...(canEmail ? [{ value: "Email" as const, label: t`Email` }] : []),
+    ...(canStripe ? [{ value: "Stripe" as const, label: t`Stripe` }] : []),
+    { value: "None", label: t`Don't send` }
+  ];
 
   const [contactId, setContactId] = useState<string | null>(customerContactId);
   const [contactMissingEmail, setContactMissingEmail] = useState(false);
@@ -606,20 +614,6 @@ const SalesInvoicePostBody = ({
       !resolution ||
       resolution.state === "unavailable" ||
       resolution.state === "missing-email");
-
-  const contactField = {
-    name: "customerContact",
-    customer: customerId ?? undefined,
-    warnIfNoEmail: notificationType === "Email",
-    onMissingEmailChange: setContactMissingEmail,
-    onChange: (contact: { id: string } | null) => {
-      setContactId(contact?.id ?? null);
-      // A different contact may have an email of its own, so
-      // drop anything typed for the previous one.
-      setStripeEmail("");
-      setCommittedEmail(undefined);
-    }
-  };
 
   return (
     <ValidatedForm
@@ -729,68 +723,100 @@ const SalesInvoicePostBody = ({
           )}
 
           {(canEmail || canStripe) && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                {
-                  label: "None",
-                  value: "None"
-                },
-                ...(canEmail
-                  ? [
-                      {
-                        label: "Email",
-                        value: "Email"
-                      }
-                    ]
-                  : []),
-                ...(canStripe
-                  ? [
-                      {
-                        label: "Stripe",
-                        value: "Stripe"
-                      }
-                    ]
-                  : [])
-              ]}
-              value={notificationType}
-              onChange={(t) => {
-                if (t)
-                  setNotificationType(t.value as "Email" | "Stripe" | "None");
-              }}
-            />
-          )}
-
-          {notificationType === "Email" && (
-            <Recipients.Root>
-              <Recipients.Row
-                label={t`To`}
-                end={<Recipients.Reveal row="bcc">{t`BCC`}</Recipients.Reveal>}
+            <>
+              <Hidden name="notification" value={notificationType} />
+              <Recipients.Root
+                defaultShown={defaultCc.length > 0 ? ["cc"] : []}
               >
-                <CustomerContact
-                  {...contactField}
-                  label=""
-                  aria-label={t`To`}
-                />
-              </Recipients.Row>
-              <Recipients.Row label={t`CC`} htmlFor="cc">
-                <Recipients.Input
-                  name="cc"
-                  customerId={customerId ?? undefined}
-                />
-              </Recipients.Row>
-              <Recipients.Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed>
-                <Recipients.Input
-                  name="bcc"
-                  customerId={customerId ?? undefined}
-                  placeholder={t`Hidden from the other recipients`}
-                  autoFocus
-                />
-              </Recipients.Row>
-            </Recipients.Root>
+                <Recipients.Row label={t`Send`}>
+                  <div className="flex h-10 items-center max-md:h-11">
+                    <ToggleGroup
+                      type="single"
+                      aria-label={t`Send the invoice`}
+                      value={notificationType}
+                      onValueChange={(value) => {
+                        if (value) setNotificationType(value as SendVia);
+                      }}
+                      className="gap-0 rounded-full border border-border bg-muted p-0.5"
+                    >
+                      {sendOptions.map((option) => (
+                        <ToggleGroupItem
+                          key={option.value}
+                          value={option.value}
+                          className="h-7 rounded-full bg-transparent px-3 text-xs font-medium text-muted-foreground transition-[color,background-color,box-shadow,transform] duration-150 ease-out hover:bg-active hover:text-active-foreground active:scale-[0.97] data-[state=on]:bg-active data-[state=on]:text-active-foreground data-[state=on]:shadow-sm"
+                        >
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                </Recipients.Row>
+                {notificationType === "None" && (
+                  <p className="px-3 py-2.5 text-sm text-muted-foreground">
+                    <Trans>
+                      Posted without sending. You can send it from the invoice
+                      later.
+                    </Trans>
+                  </p>
+                )}
+                {/* Hidden, not removed, while they don't apply, so what was
+                    typed stays. The server reads cc and bcc for Email only. */}
+                <Recipients.Row
+                  label={t`To`}
+                  hidden={notificationType === "None"}
+                  end={
+                    notificationType === "Email" && (
+                      <>
+                        <Recipients.Reveal row="cc">{t`CC`}</Recipients.Reveal>
+                        <Recipients.Reveal row="bcc">{t`BCC`}</Recipients.Reveal>
+                      </>
+                    )
+                  }
+                >
+                  <CustomerContact
+                    name="customerContact"
+                    label=""
+                    aria-label={t`To`}
+                    customer={customerId ?? undefined}
+                    warnIfNoEmail={notificationType === "Email"}
+                    onMissingEmailChange={setContactMissingEmail}
+                    onChange={(contact) => {
+                      setContactId(contact?.id ?? null);
+                      // A different contact may have an email of its own, so
+                      // drop anything typed for the previous one.
+                      setStripeEmail("");
+                      setCommittedEmail(undefined);
+                    }}
+                  />
+                </Recipients.Row>
+                <Recipients.Row
+                  id="cc"
+                  label={t`CC`}
+                  htmlFor="cc"
+                  collapsed
+                  hidden={notificationType !== "Email"}
+                >
+                  <Recipients.Input
+                    name="cc"
+                    customerId={customerId ?? undefined}
+                  />
+                </Recipients.Row>
+                <Recipients.Row
+                  id="bcc"
+                  label={t`BCC`}
+                  htmlFor="bcc"
+                  collapsed
+                  hidden={notificationType !== "Email"}
+                >
+                  <Recipients.Input
+                    name="bcc"
+                    customerId={customerId ?? undefined}
+                    placeholder={t`Hidden from the other recipients`}
+                  />
+                </Recipients.Row>
+              </Recipients.Root>
+            </>
           )}
-          {isStripe && <CustomerContact {...contactField} />}
           {isStripe && contactId && (
             <StripeCustomerPanel
               resolution={resolution}

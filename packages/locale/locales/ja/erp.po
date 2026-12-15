@@ -11952,6 +11952,9 @@ msgstr "一時停止しない"
 msgid "Don't see a serial number?"
 msgstr "シリアル番号が見つかりませんか?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "今後表示しない"
 
@@ -24665,6 +24668,9 @@ msgstr "1回投稿され、1回訂正されました。"
 msgid "Posted once, no corrections."
 msgstr "1回投稿され、訂正はありません。"
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "転記"
 
@@ -29537,6 +29543,9 @@ msgstr "購買依頼を送信"
 
 msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "Carbon に送信"

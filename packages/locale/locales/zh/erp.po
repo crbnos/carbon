@@ -11952,6 +11952,9 @@ msgstr "不暂停"
 msgid "Don't see a serial number?"
 msgstr "看不到序列号？"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "不再显示"
 
@@ -24665,6 +24668,9 @@ msgstr "过账一次，已更正1次。"
 msgid "Posted once, no corrections."
 msgstr "过账一次，无更正。"
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
+
 msgid "Posting"
 msgstr "过账"
 
@@ -29537,6 +29543,9 @@ msgstr "发送请购单"
 
 msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
+
+msgid "Send the invoice"
+msgstr ""
 
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
