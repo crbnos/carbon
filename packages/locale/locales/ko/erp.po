@@ -23923,6 +23923,9 @@ msgstr "지불 시기"
 msgid "Payment to Supplier"
 msgstr "공급업체 지불"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "지불"
 
@@ -36834,9 +36837,11 @@ msgid "Void"
 msgstr "무효 처리"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "{0} 무효 처리"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "청구 무효 처리"

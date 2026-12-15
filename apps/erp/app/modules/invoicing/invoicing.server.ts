@@ -1952,15 +1952,27 @@ export const postPayment = defineServiceFn({
  *
  * @remarks
  * The `post-payment` server function reverses the payment's journal and its
- * applications; its refusal is returned as it is.
+ * applications; its refusal is returned as it is. The reversal posts today,
+ * or on `postingDate`: not after today, not before the accounting cutover or
+ * the day the payment posted, in an Open period, and a past date needs Edit
+ * on Journal Entries. Before accounting is enabled a void reverses the
+ * payment on its own date and refuses a past date. `voidedAt` is always the
+ * moment of the void.
+ *
+ * @param paymentId - The payment id.
+ * @param postingDate - The day the reversal posts on, YYYY-MM-DD. Defaults
+ *   to today.
  *
  * @mcp destructive
  */
 export const voidPayment = defineServiceFn({
-  input: z.object({ paymentId: z.string() }),
+  input: z.object({
+    paymentId: z.string(),
+    postingDate: z.iso.date().optional()
+  }),
   permission: { "invoicing.payments": "Edit" },
 
-  async run(ctx, { paymentId }) {
+  async run(ctx, { paymentId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
     if (refused) return refused;
     const voided = await invokePosting(
@@ -1968,7 +1980,8 @@ export const voidPayment = defineServiceFn({
       "post-payment",
       {
         type: "void",
-        paymentId
+        paymentId,
+        postingDate
       },
       service.postPayment
     );

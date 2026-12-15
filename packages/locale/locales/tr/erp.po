@@ -23923,6 +23923,9 @@ msgstr "Ödeme Zamanlaması"
 msgid "Payment to Supplier"
 msgstr "Tedarikçiye Ödeme"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "Ödemeler"
 
@@ -36834,9 +36837,11 @@ msgid "Void"
 msgstr "Hükümsüz kıl"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Hükümsüz Kıl {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "Harcamayı hükümsüz kıl"

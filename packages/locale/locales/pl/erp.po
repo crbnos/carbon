@@ -23923,6 +23923,9 @@ msgstr "Harmonogram płatności"
 msgid "Payment to Supplier"
 msgstr "Płatność dla Dostawcy"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "Płatności"
 
@@ -36834,9 +36837,11 @@ msgid "Void"
 msgstr "Unieważnij"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Unieważnij {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "Unieważnij obciążenie"
