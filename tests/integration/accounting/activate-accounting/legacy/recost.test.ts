@@ -17,7 +17,7 @@ import {
   shipFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -127,7 +127,7 @@ test("a legacy purchase return carried at no cost gets its pair, and the re-cost
   // After it: 1 part returned to the supplier at no cost, with no
   // journal.
   const shipmentId = `${company.prefix}-return`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("shipment")
       .values({

@@ -17,6 +17,7 @@ cd packages/lib && pnpm exec vitest list
 - `sendEmail` does nothing when no mail server is configured, and builds its transport on first send, never at import.
 - Slack sends are skipped when the app runs on localhost (`src/slack.server.ts`).
 - `trigger` and `batchTrigger`: a task id maps to its event name (`taskToEvent`). The compiler checks the payload, no test the mapping.
+- The shop-floor gates fail open on a failed read: a Start goes ahead when the company's settings cannot be read, and a Pause ends without a reason when the setting, the reasons or the named reason cannot be read (`loadStartGates`, `pauseReasonRefusal` in `src/production/timer.ts`). The required-scan check is the exception: a failed read refuses the completion (`getRequiredScanShortfall`).
 
 ## Where to start reading
 
@@ -27,7 +28,6 @@ cd packages/lib && pnpm exec vitest list
 - Who holds a work center's machine time: `src/production/occupancy.ts`; the one-job guard is `startMachineProductionEvent` (`src/production/event-writes.ts`).
 - Tracked materials before output, for the MES and the ERP's `completeOperation`: the read is `getRequiredScanShortfall` in `src/production/required-scans-read.ts`, the rule `unissuedTrackedMaterials` in `src/production/required-scans.ts`.
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
-- How a drafted invoice is posted and sent (its contract's or rental agreement's mode), and whether a person's Send goes through Stripe: `resolveInvoiceAutomation` and `salesInvoiceSendsViaStripe` in `src/invoice-automation.server.ts`, shared by the ERP and the jobs.
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 

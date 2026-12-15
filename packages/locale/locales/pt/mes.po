@@ -281,9 +281,6 @@ msgstr "{station} pediu. Nada é entregue, e a solicitação sai do quadro."
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} em estoque, sem compartimento"
 
-msgid "{workTypeLabel} timer started"
-msgstr "Cronômetro de {workTypeLabel} iniciado"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
@@ -430,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Adicionar estoque a um compartimento"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr "Adicione o estoque disponível a um compartimento e, em seguida, entregue-o a partir dele. Se não houver nenhum, solicite-o ao setor de Compras."
+msgstr "Adicione o estoque disponível a um compartimento e depois entregue-o a partir dele. Se não houver nenhum, peça-o às Compras."
 
 msgid "Add to bin"
 msgstr "Adicionar ao compartimento"
@@ -850,7 +847,7 @@ msgid "Click or drop to replace"
 msgstr "Clique ou arraste para substituir"
 
 msgid "Click to issue, scrap or request"
-msgstr "Clique para requisitar, registrar refugo ou solicitar"
+msgstr "Clique para requisitar, refugar ou solicitar"
 
 msgid "Click to request"
 msgstr "Clique para solicitar"
@@ -2369,6 +2366,9 @@ msgstr "Sem stock"
 msgid "No stock at this location"
 msgstr "Sem estoque neste local"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Enquanto não for retomada, não é possível registrar tempo nela."
+
 msgid "No time entries for this week"
 msgstr "Nenhum registro de horas nesta semana"
 
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "Compras"
 
 msgid "Purchasing has been asked for this part."
-msgstr "O setor de Compras foi acionado para esta peça."
+msgstr "A área de Compras foi acionada para esta peça."
 
 msgid "Quality"
 msgstr "Qualidade"
@@ -3097,6 +3097,9 @@ msgstr "Assinatura removida"
 
 msgid "Rename"
 msgstr "Renomear"
+
+msgid "Rental"
+msgstr "Locação"
 
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reabrir o subconjunto e criar uma unidade de substituição"
@@ -3946,6 +3949,9 @@ msgstr "O lote será marcado como Aprovado e {remaining} unidade(s) restante(s) 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "O lote ainda será disposicionado, mas um NCR não pode ser criado até que pelo menos um Tipo de Problema seja configurado."
 
+msgid "The serial lookup failed. Try again."
+msgstr "A consulta de número de série falhou. Tente novamente."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "O temporizador e a conclusão são compartilhados por todas as {0} ordens de produção. Etapas, materiais e arquivos aqui são próprios desta ordem de produção."
@@ -4027,6 +4033,9 @@ msgstr "Esta ordem de produção não tem taxa de faturamento. Peça ao escritó
 
 msgid "This job has no operations"
 msgstr "Esta ordem de produção não tem operações"
+
+msgid "This job is paused"
+msgstr "Esta ordem de produção está pausada"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Esta etiqueta não pertence a uma unidade desta empresa"
@@ -4480,7 +4489,7 @@ msgid "Your profile could not be loaded."
 msgstr "Seu perfil não pôde ser carregado."
 
 msgid "Your session has ended. Sign in again."
-msgstr "Sua sessão foi encerrada. Entre novamente."
+msgstr "Sua sessão expirou. Entre novamente."
 
 msgid "Your session was locked after inactivity."
 msgstr "Sua sessão foi bloqueada após inatividade."

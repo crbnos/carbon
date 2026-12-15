@@ -318,6 +318,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         workCenterId: op.workCenterId,
         jobOperationBatchId: scopedOperation.data.jobOperationBatchId
       },
+      jobStatus: op.jobStatus ?? null,
       hasTime: !!events.error || (events.data ?? []).length > 0,
       permitted: (gate) => holdsGate(permissions, gate, companyId)
     })

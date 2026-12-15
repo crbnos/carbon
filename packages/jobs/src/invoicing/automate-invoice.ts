@@ -12,6 +12,11 @@
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import {
+  getInvoiceContractId,
+  getInvoiceRentalAgreementId,
+  resolveInvoiceAutomation
+} from "@carbon/database/invoice-automation";
 import { salesInvoiceStatus } from "@carbon/database/lifecycle";
 import {
   endSalesInvoiceSendQueue,
@@ -28,11 +33,6 @@ import {
   evaluateSalesRulesForSalesDocument
 } from "@carbon/ee/rules.server";
 import { getDocumentType, isStoredDocumentPdf, storage } from "@carbon/files";
-import {
-  getInvoiceContractId,
-  getInvoiceRentalAgreementId,
-  resolveInvoiceAutomation
-} from "@carbon/lib/invoice-automation.server";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import {
   loadSalesInvoiceDocument,
@@ -48,6 +48,10 @@ import {
   sendPostedSalesInvoiceViaStripe
 } from "@carbon/stripe/send-sales-invoice.server";
 import { datetime } from "@carbon/utils/datetime";
+import {
+  INVOICE_SEND_NOT_CONFIGURED,
+  STRIPE_SEND_SANDBOX_BLOCKED
+} from "@carbon/utils/invoice-send";
 import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { stripSpecialCharacters } from "@carbon/utils/string";
@@ -55,6 +59,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { render } from "react-email";
 import { sendCompanyEmail } from "../email/company-email";
+import { sandboxSendRecord } from "../email/outbound";
 
 const logger = getLogger("jobs", "invoice-automation");
 
@@ -62,7 +67,7 @@ type Client = SupabaseClient<Database>;
 type SalesInvoiceStatus = Database["public"]["Enums"]["salesInvoiceStatus"];
 
 export const INVOICE_SEND_NO_EMAIL = "The invoice contact has no email";
-export const INVOICE_SEND_NOT_CONFIGURED = "Email sending is not configured";
+export { INVOICE_SEND_NOT_CONFIGURED, resolveInvoiceAutomation };
 export const INVOICE_SEND_NO_STRIPE = "No Stripe customer is linked";
 export const INVOICE_SEND_STRIPE_NOT_CONNECTED = "Stripe is not connected";
 export const INVOICE_POST_INTERRUPTED =
@@ -941,6 +946,12 @@ async function emailLockedInvoice(args: {
       error: error instanceof Error ? error : new Error(String(error))
     }));
     if (sent.error) return fail(sendErrorText(sent.error));
+    // A sandbox delivers only to its own people: record who got it.
+    const sandbox = "sandbox" in sent ? sent.sandbox : undefined;
+    const sandboxRecord = sandbox ? sandboxSendRecord(sandbox) : null;
+    if (sandboxRecord && "sendError" in sandboxRecord) {
+      return fail(sandboxRecord.sendError);
+    }
     // No transport: nothing left the building, so it is not "sent".
     if (!sent.data) return fail(INVOICE_SEND_NOT_CONFIGURED);
 
@@ -948,7 +959,12 @@ async function emailLockedInvoice(args: {
       client,
       companyId,
       invoiceId,
-      { sentTo: [recipient.email, ...cc].join(", "), sendVia: "Email" },
+      {
+        sentTo: sandboxRecord
+          ? sandboxRecord.sentTo
+          : [recipient.email, ...cc].join(", "),
+        sendVia: "Email"
+      },
       args.queuedAt
     );
   } catch (error) {
@@ -1069,11 +1085,22 @@ async function sendLockedInvoiceViaStripe(args: {
     });
     return sentViaStripe();
   } catch (error) {
-    logger.error("Sending a posted invoice via Stripe failed", {
-      companyId,
-      invoiceId,
-      error
-    });
+    // A sandbox's block is the intended outcome, not a failure to look into.
+    if (
+      error instanceof Error &&
+      error.message === STRIPE_SEND_SANDBOX_BLOCKED
+    ) {
+      logger.info("A sandbox invoice was not sent through Stripe", {
+        companyId,
+        invoiceId
+      });
+    } else {
+      logger.error("Sending a posted invoice via Stripe failed", {
+        companyId,
+        invoiceId,
+        error
+      });
+    }
     return fail(sendErrorText(error));
   }
 }

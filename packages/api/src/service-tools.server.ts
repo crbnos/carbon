@@ -8,14 +8,18 @@
 // engine's throw into a refusal (`run`).
 
 import { classify } from "@carbon/database/database-error";
+import { getLogger } from "@carbon/logger";
 import { failSpan, withSpan } from "@carbon/logger/span";
-import { failedOnServer, ServerFnError, toServerFnError } from "./errors";
+import { engineRefusal, failedOnServer } from "./errors";
 import {
-  CarbonError,
-  type ErrorCategory,
-  type ServiceContext,
-  serviceRefusal
-} from "./service-fn.server";
+  isServiceError,
+  refusal,
+  type ServiceError,
+  withFailureMessage
+} from "./refusal";
+import type { ServiceContext } from "./service-fn.server";
+
+const logger = getLogger("api");
 
 type StampField =
   | "companyId"
@@ -160,60 +164,13 @@ export function payload<T>(ctx: ServiceContext, value: T) {
   return builder;
 }
 
-const STATUS_CATEGORIES: Record<number, ErrorCategory> = {
-  400: "validation",
-  401: "unauthenticated",
-  402: "entitlement",
-  403: "forbidden",
-  404: "notFound",
-  409: "conflict",
-  422: "rule",
-  429: "rateLimited",
-  503: "unavailable"
-};
-
-/**
- * A server function's refusal as a `CarbonError`: its status picks the
- * category. A message at 500 is a body's authored refusal (a plain throw,
- * which `toServerFnError` keeps): the caller's to fix. Our own failures (a
- * programming error, a thrown 5xx, the data layer, a server failure) arrive
- * with none and are `internal`, with `fallback` as the message.
- */
-export function serverFnRefusal(
-  ctx: ServiceContext,
-  error: { status: number; message: string },
-  fallback = "The operation could not be completed."
-): CarbonError {
-  const { status, message } = error;
-  const category =
-    STATUS_CATEGORIES[status] ?? (message ? "validation" : "internal");
-  return ctx.error(category, message || fallback, error);
-}
-
-/**
- * What the service returned, as the tool's result: its `data` (with the
- * `count` of a paged list), or the refusal it reported. A service does not
- * throw: its failure is an `error` in what it returns, a failed element of a
- * list of results, or `{ ok: false }`.
- */
-function read(
-  ctx: ServiceContext,
-  result: unknown,
-  paginates = false
-): unknown {
-  if (!isRecord(result)) return result;
-
-  if (result.error instanceof ServerFnError) {
-    return serverFnRefusal(ctx, result.error);
-  }
-  if (result.error) return serviceRefusal(ctx, result.error);
-
-  if ("data" in result) {
-    return paginates
-      ? { rows: result.data, count: (result.count as number | null) ?? null }
-      : result.data;
-  }
-  return result;
+/** The `error` a building block or posting reported, as the service
+ *  function's refusal: `if (posted.error) return refusalOf(posted.error)`. */
+export function refusalOf(error: unknown): ServiceError {
+  // A posting's failure of ours comes with no message (`engineRefusal`).
+  return isServiceError(error) && !error.message
+    ? withFailureMessage(error, "The operation could not be completed.")
+    : refusal(error);
 }
 
 type Envelope = { data?: unknown; error?: unknown; count?: number | null };
@@ -235,17 +192,20 @@ type DataOf<R> = R extends { data: infer D }
 export function unwrap<R extends Envelope>(
   ctx: ServiceContext,
   result: R
-): DataOf<R> | CarbonError;
+): DataOf<R> | ServiceError;
 export function unwrap<R extends Envelope[]>(
   ctx: ServiceContext,
   ...results: R
-): { [K in keyof R]: DataOf<R[K]> } | CarbonError;
-export function unwrap(ctx: ServiceContext, ...results: Envelope[]): unknown {
+): { [K in keyof R]: DataOf<R[K]> } | ServiceError;
+export function unwrap(_ctx: ServiceContext, ...results: Envelope[]): unknown {
   const values: unknown[] = [];
   for (const result of results) {
-    const value = read(ctx, result);
-    if (value instanceof CarbonError) return value;
-    values.push(value);
+    if (!isRecord(result)) {
+      values.push(result);
+      continue;
+    }
+    if (result.error) return refusalOf(result.error);
+    values.push("data" in result ? result.data : result);
   }
   return results.length === 1 ? values[0] : values;
 }
@@ -254,34 +214,49 @@ export function unwrap(ctx: ServiceContext, ...results: Envelope[]): unknown {
 export function paged<R extends Envelope>(
   ctx: ServiceContext,
   result: R
-): { rows: DataOf<R>; count: number | null } | CarbonError {
-  return read(ctx, result, true) as
-    | { rows: DataOf<R>; count: number | null }
-    | CarbonError;
+): Page<DataOf<R>> | ServiceError;
+export function paged(
+  _ctx: ServiceContext,
+  result: Envelope
+): Page<unknown> | ServiceError {
+  if (result.error) return refusalOf(result.error);
+  return { rows: result.data, count: result.count ?? null };
+}
+
+/** What `paged` gives: the rows, and how many there are in all. */
+export type Page<T> = { rows: T; count: number | null };
+
+/** Whether a service function's value is a `paged` one: for a caller that
+ *  only knows the function from the manifest. */
+export function isPage(value: unknown): value is Page<unknown> {
+  return (
+    isRecord(value) &&
+    "rows" in value &&
+    (value.count === null || typeof value.count === "number")
+  );
 }
 
 /**
  * Run a posting engine's body (a server function ported from
- * `@carbon/server-functions`): its value, or what it threw as the refusal
- * `defineServerFn` made of it. A thrown message is shown to the caller unless
- * it came from the data layer, so the engines keep their own wording; the
- * status decides the category (`NotFoundError` → `notFound`). One span per
- * call, named `function <name>` as before.
+ * `@carbon/server-functions`): its value, or the refusal it threw or stands
+ * for (`engineRefusal`). A thrown message is shown to the caller unless it
+ * came from the data layer, so the engines keep their own wording. One span
+ * per call, named `function <name>` as before.
  */
 export async function run<R>(
   ctx: ServiceContext,
   name: string,
   body: () => Promise<R>,
   defaultStatus = 500
-): Promise<R | CarbonError> {
+): Promise<R | ServiceError> {
   const out = await attempt(ctx, name, body, defaultStatus);
-  return out.error ? (read(ctx, out) as CarbonError) : out.data;
+  return out.error ? refusalOf(out.error) : out.data;
 }
 
 /**
- * {@link run}, but the refusal is the `ServerFnError` itself, as
- * `serverFns.invoke` returned it: for a caller that reads its status or body.
- * `body` gets the span, to name the actor when only it knows who the caller is.
+ * {@link run}, as `{ data, error }`: for a caller that reads the refusal
+ * before deciding. `body` gets the span, to name the actor when only it knows
+ * who the caller is.
  */
 export function attempt<R>(
   ctx: Pick<ServiceContext, "actor">,
@@ -290,7 +265,7 @@ export function attempt<R>(
     setAttribute(key: string, value: string): unknown;
   }) => Promise<R>,
   defaultStatus = 500
-): Promise<{ data: R; error: null } | { data: null; error: ServerFnError }> {
+): Promise<{ data: R; error: null } | { data: null; error: ServiceError }> {
   return withSpan(
     `function ${name}`,
     { "carbon.function": name, "carbon.function.actor": ctx.actor.type },
@@ -298,15 +273,21 @@ export function attempt<R>(
       try {
         return { data: await body(span), error: null };
       } catch (err) {
-        const error = toServerFnError(name, err, defaultStatus);
-        span.setAttribute("carbon.function.status", error.status);
+        const { error, status } = engineRefusal(err, defaultStatus);
         const kind = classify(err)?.kind;
-        if (kind) span.setAttribute("carbon.db.kind", kind);
-        // The span keeps the detail a 5xx withholds from the caller, and
+        // A refusal the caller caused (bad input, a missing record, no
+        // permission) is expected traffic; only a server failure is an error.
+        // Its span keeps the detail a 5xx withholds from the caller, and
         // marks contention failed too: its rate is the server's to watch.
-        if (failedOnServer(error, err)) {
+        const failed = failedOnServer({ status }, err);
+        if (failed) {
+          logger.error("{name} failed", { name, kind, error: err });
           failSpan(span, err);
+        } else {
+          logger.warning("{name} refused", { name, status, kind, error: err });
         }
+        span.setAttribute("carbon.function.status", status);
+        if (kind) span.setAttribute("carbon.db.kind", kind);
         return { data: null, error };
       }
     }

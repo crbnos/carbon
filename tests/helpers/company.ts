@@ -13,7 +13,7 @@ import { datetime } from "@carbon/utils/datetime";
 import { endOfMonth } from "@internationalized/date";
 import { type Insertable, sql, type Transaction } from "kysely";
 import { expect } from "vitest";
-import { type Db, testId } from "./database";
+import { batchedTransaction, type Db, testId } from "./database";
 import { systemServiceOf } from "./handles";
 
 export const USER = "system";
@@ -180,16 +180,17 @@ export async function insertAccountDefaults(
 ) {
   // The record is a FROM item, built once. Written `(record).*` in the SELECT
   // list, Postgres builds it again for each of its 76 columns.
-  await sql`
-    INSERT INTO "accountDefault"
-    SELECT defaults.*
-    FROM jsonb_populate_record(NULL::"accountDefault",
-      (SELECT jsonb_object_agg(attname, ${otherwise}::text) FROM pg_attribute
-        WHERE attrelid = '"accountDefault"'::regclass AND attnum > 0
-          AND NOT attisdropped AND attnotnull)
-      || ${JSON.stringify({ ...named, companyId })}::jsonb) AS defaults`.execute(
-    db
-  );
+  await db
+    .insertInto("accountDefault")
+    .expression(
+      sql`SELECT defaults.*
+      FROM jsonb_populate_record(NULL::"accountDefault",
+        (SELECT jsonb_object_agg(attname, ${otherwise}::text) FROM pg_attribute
+          WHERE attrelid = '"accountDefault"'::regclass AND attnum > 0
+            AND NOT attisdropped AND attnotnull)
+        || ${JSON.stringify({ ...named, companyId })}::jsonb) AS defaults`
+    )
+    .execute();
 }
 
 /** A location's row. */
@@ -208,17 +209,50 @@ export const locationOf = (
   createdBy: USER
 });
 
-/** Writes rows as a company's setup: the interceptors that keep the rows of a
- *  company made by onboarding, which a test's is not, stay off. */
+// The interceptors that keep the rows of a company made by onboarding, which a
+// test's is not, stay off.
+const AS_SETUP = `SET LOCAL "app.sync_in_progress" = 'true'`;
+
+/** Writes rows as a company's setup, each when it is awaited: for a test that
+ *  holds a write's locks or expects its error. */
 export function seed<T>(
   { db }: { db: Db },
   fn: (trx: Trx) => Promise<T>
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await sql.raw(AS_SETUP).execute(trx);
     return fn(trx);
   });
 }
+
+/** Writes rows as a company's setup in one round trip (`batchedTransaction`):
+ *  for a builder, whose rows only need to be there when it returns. */
+export function seedBatch<T>(
+  { db }: { db: Db },
+  fn: (trx: Trx) => Promise<T>
+): Promise<T> {
+  return batchedTransaction(db, [AS_SETUP], fn);
+}
+
+/**
+ * An active Email integration, so the company can email documents: without
+ * one, an operation that emails a document is refused.
+ */
+export const withEmail = (company: { db: Db; companyId: string }) =>
+  seedBatch(company, (trx) =>
+    trx
+      .insertInto("companyIntegration")
+      .values({
+        id: "email",
+        companyId: company.companyId,
+        active: true,
+        metadata: JSON.stringify({
+          provider: "resend",
+          fromEmail: "billing@example.com"
+        })
+      })
+      .execute()
+  );
 
 export const ACCOUNTS = {
   filler: "Asset",
@@ -256,7 +290,7 @@ export async function createCompany(db: Db) {
   const customerId = `${prefix}-customer`;
   const supplierId = `${prefix}-supplier`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       defaults: {
@@ -339,7 +373,7 @@ export async function createCompany(db: Db) {
       .execute();
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const service = systemServiceOf(ctx, groupId);
   const today = datetime.today(TIME_ZONE);
   // The first day of the current month: on or before today, so a document
@@ -371,9 +405,20 @@ export async function createCompany(db: Db) {
   };
 }
 
-export function unwrap<T>(result: { data: T | null; error: Error | null }): T {
+/** The data of a building block's `{ data, error }`, or a service function's
+ *  value: throws its error, or fails naming the refusal. */
+export function unwrap<R extends { unwrap(): unknown }>(
+  result: R
+): ReturnType<R["unwrap"]>;
+export function unwrap<T>(result: { data: T | null; error: Error | null }): T;
+export function unwrap(
+  result: { unwrap(): unknown } | { data: unknown; error: Error | null }
+): unknown {
+  // A service function's Result: better-result's own unwrap, which names the
+  // refusal when it fails.
+  if ("unwrap" in result) return result.unwrap();
   if (result.error) throw result.error;
-  return result.data as T;
+  return result.data;
 }
 
 /** Gives the company a cutover on the first day of the current month and an
@@ -391,7 +436,7 @@ export async function stampCutover(
   >
 ): Promise<string> {
   const periodId = `${f.prefix}-period`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: f.cutoverDate })
@@ -533,7 +578,7 @@ export async function journalLinesOf(f: Company, journals: JournalRow[]) {
 export async function createJob(f: Company, key = "1", quantity = 1) {
   const jobId = `${f.prefix}-job-${key}`;
   const processId = `${f.prefix}-process-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("job")
       .values({
@@ -613,6 +658,37 @@ export async function createWorkCenter(f: Company): Promise<string> {
     .returning("id")
     .executeTakeFirstOrThrow();
   return workCenter.id;
+}
+
+/** An employee of the company, active unless `active` is false. `employee`
+ *  and `employeeType` carry interceptors that need a company made by
+ *  onboarding, which a test's is not, so the rows go in with triggers off. */
+export async function createEmployee(
+  f: Company,
+  { active = true }: { active?: boolean } = {}
+): Promise<string> {
+  const id = `${f.prefix}-${testId()}`;
+  await f.db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values({
+        id,
+        email: `${id}@example.com`,
+        firstName: "Test",
+        lastName: "Employee"
+      })
+      .execute();
+    await trx
+      .insertInto("employeeType")
+      .values({ id, name: "Employee", companyId: f.companyId })
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({ id, employeeTypeId: id, companyId: f.companyId, active })
+      .execute();
+  });
+  return id;
 }
 
 export type Company = Awaited<ReturnType<typeof createCompany>>;

@@ -281,9 +281,6 @@ msgstr "{station} ने इसका अनुरोध किया था। 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
 
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} टाइमर शुरू हुआ"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} घंटे"
@@ -430,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr "जो स्टॉक आपके पास है उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। कोई स्टॉक न हो तो उसके लिए क्रय विभाग से अनुरोध करें।"
+msgstr "जो स्टॉक आपके पास है, उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। स्टॉक न हो तो उसके लिए क्रय से अनुरोध करें।"
 
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
@@ -498,7 +495,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr "उसी समय एक और बदलाव सहेजा गया। कृपया फिर से प्रयास करें।"
+msgstr "उसी समय एक अन्य बदलाव सहेजा गया। फिर से प्रयास करें।"
 
 msgid "another job"
 msgstr "कोई दूसरा जॉब"
@@ -1422,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "घंटे सहेजने में विफल रहा"
 
 msgid "Failed to send to purchasing"
-msgstr "क्रय विभाग को भेजने में विफल"
+msgstr "क्रय को भेजने में विफल"
 
 msgid "Failed to submit the week"
 msgstr "सप्ताह सबमिट करने में विफल रहा"
@@ -1729,7 +1726,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "यह अभी भी एक «{table}» रिकॉर्ड द्वारा उपयोग किया जा रहा है; पहले वह निकालें।"
 
 msgid "It is still used by another record; remove that first."
-msgstr "यह अभी किसी दूसरे रिकॉर्ड में उपयोग हो रहा है; पहले उसे हटाएँ।"
+msgstr "इसका उपयोग अभी भी किसी अन्य रिकॉर्ड द्वारा किया जा रहा है; पहले उसे निकालें।"
 
 msgid "Italic"
 msgstr "इटैलिक"
@@ -2369,6 +2366,9 @@ msgstr "कोई स्टॉक नहीं"
 msgid "No stock at this location"
 msgstr "इस स्थान पर कोई स्टॉक नहीं"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "जब तक इसे फिर से शुरू नहीं किया जाता, तब तक इस जॉब पर समय दर्ज नहीं किया जा सकता।"
+
 msgid "No time entries for this week"
 msgstr "इस सप्ताह के लिए कोई समय प्रविष्टि नहीं"
 
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "क्रय"
 
 msgid "Purchasing has been asked for this part."
-msgstr "इस पार्ट के लिए क्रय विभाग से अनुरोध किया गया है।"
+msgstr "इस पार्ट के लिए क्रय से अनुरोध किया गया है।"
 
 msgid "Quality"
 msgstr "गुणवत्ता"
@@ -3098,6 +3098,9 @@ msgstr "हस्ताक्षर हटाया गया"
 msgid "Rename"
 msgstr "नाम बदलें"
 
+msgid "Rental"
+msgstr "किराया"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "सब-असेंबली को फिर से खोलें और एक रिप्लेसमेंट इकाई बनाएँ"
 
@@ -3123,7 +3126,7 @@ msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"
 
 msgid "Request purchase"
-msgstr "क्रय का अनुरोध करें"
+msgstr "क्रय अनुरोध करें"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय प्रमाणकर्ता ऐप्लिकेशन से 6-अंकीय कोड की आवश्यकता है।"
@@ -3473,7 +3476,7 @@ msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
 
 msgid "Sent to purchasing"
-msgstr "क्रय विभाग को भेजा गया"
+msgstr "क्रय को भेजा गया"
 
 msgid "Separate lots"
 msgstr "अलग-अलग लॉट"
@@ -3894,7 +3897,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "इस ऑपरेशन के लिए पूर्ण मात्रा आवश्यक मात्रा {targetQuantity} से कम है।"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr "डेटाबेस अभी उपलब्ध नहीं है। थोड़ी देर बाद फिर से प्रयास करें।"
+msgstr "डेटाबेस अभी उपलब्ध नहीं है। कुछ देर बाद फिर से प्रयास करें।"
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "तारीख प्रविष्टि विंडो से पहले है। कारण प्रविष्टि के साथ रखा जाता है।"
@@ -3945,6 +3948,9 @@ msgstr "लॉट को उत्तीर्ण के रूप में च
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "लॉट को अभी भी डिस्पोज़ किया जाएगा, लेकिन कम से कम एक Issue Type कॉन्फ़िगर होने तक NCR नहीं बनाया जा सकता।"
+
+msgid "The serial lookup failed. Try again."
+msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4027,6 +4033,9 @@ msgstr "इस जॉब की कोई बिलिंग दर नहीं
 
 msgid "This job has no operations"
 msgstr "इस जॉब में कोई ऑपरेशन नहीं है"
+
+msgid "This job is paused"
+msgstr "यह जॉब रोका गया है।"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "यह लेबल इस कंपनी की किसी इकाई का नहीं है"
@@ -4480,7 +4489,7 @@ msgid "Your profile could not be loaded."
 msgstr "आपकी प्रोफाइल को लोड नहीं किया जा सका।"
 
 msgid "Your session has ended. Sign in again."
-msgstr "आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।"
+msgstr "आपका सत्र समाप्त हो गया है। फिर से साइन इन करें।"
 
 msgid "Your session was locked after inactivity."
 msgstr "आपका सत्र निष्क्रियता के बाद लॉक किया गया था।"

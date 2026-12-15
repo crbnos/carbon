@@ -19,8 +19,8 @@ import {
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { type PlanningWeek, seedPlanningWeeks } from "@tests/helpers/planning";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -61,7 +61,7 @@ const row = (
 const firm = { status: "Firm", firmedBy: USER } as const;
 
 const seedRows = (...rows: PlannedOrderRow[]) =>
-  seed(f, (trx) => trx.insertInto("plannedOrder").values(rows).execute());
+  seedBatch(f, (trx) => trx.insertInto("plannedOrder").values(rows).execute());
 
 /** What the run planned for `splitIndex` of the week: `quantity` pieces. */
 function generated(
@@ -229,7 +229,7 @@ describe("writePlannedOrderDiff", () => {
 
   test("never touches a Firm or Converted row, even on the natural key it plans", async () => {
     const jobId = `${f.prefix}-job`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("job")
         .values({

@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261214083414",
+  "schemaVersion": "20261215132728",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-14T08:42:28.841Z",
+  "exportedAt": "2026-12-15T14:25:16.363Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -4251,6 +4251,18 @@
         "createdBy",
         "createdAt",
         "updatedBy"
+      ]
+    },
+    {
+      "name": "jobPause",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "pausedAt",
+        "resumedAt",
+        "createdAt"
       ]
     },
     {
@@ -8546,7 +8558,8 @@
         "updatedBy",
         "updatedAt",
         "customFields",
-        "laborBillRate"
+        "laborBillRate",
+        "rentalAgreementLineId"
       ]
     },
     {

@@ -497,8 +497,11 @@ const SalesInvoicePostBody = ({
   const { t } = useLingui();
   const hasLinesToShip = linesToShip.length > 0;
   const integrations = useIntegrations();
+  const { company } = useUser();
   const canEmail = integrations.has("email");
-  const canStripe = integrations.has("stripe-connect");
+  // Stripe emails the customer itself, so a sandbox never sends through it
+  // (`refuseStripeSendInSandbox`).
+  const canStripe = integrations.has("stripe-connect") && !company.isSandbox;
 
   const today = useCompanyToday();
   const companyToday = parseDate(today);

@@ -25,6 +25,7 @@ import {
 } from "react-icons/lu";
 import { exportOnlyColumn, MethodItemTypeIcon } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { inventoryItemTypes } from "~/modules/inventory/inventory.models";
 import { itemReorderingPolicies } from "~/modules/items/items.models";
 import {
@@ -339,23 +340,21 @@ export function planningColumns<T extends PlanningRow>(ctx: {
         row.original.type && (
           <HStack>
             <MethodItemTypeIcon type={row.original.type} />
-            <span>{row.original.type}</span>
+            <span>{i18n._(itemTypeLabel(row.original.type))}</span>
           </HStack>
         ),
       meta: {
         filter: {
           type: "static",
-          options: inventoryItemTypes
-            .filter((type) => ["Part", "Tool"].includes(type))
-            .map((type) => ({
-              label: (
-                <HStack spacing={2}>
-                  <MethodItemTypeIcon type={type} />
-                  <span>{type}</span>
-                </HStack>
-              ),
-              value: type
-            }))
+          options: inventoryItemTypes.map((type) => ({
+            label: (
+              <HStack spacing={2}>
+                <MethodItemTypeIcon type={type} />
+                <span>{i18n._(itemTypeLabel(type))}</span>
+              </HStack>
+            ),
+            value: type
+          }))
         },
         icon: <LuBox />
       }

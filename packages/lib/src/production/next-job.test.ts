@@ -8,11 +8,11 @@ import { describe, expect, it } from "vitest";
 import {
   type NextUp,
   nextJobAllows,
-  nextJobRefusal,
+  nextJobBlockOf,
+  nextJobExempt,
   nextUpByWorkCenter,
   type QueueOperation
 } from "./next-job";
-import { fakeClient } from "./work-unit-test-fixture";
 
 const PCB_LAB = "wc_pcb";
 const PAINT_BOOTH = "wc_paint";
@@ -170,126 +170,83 @@ describe("nextJobAllows", () => {
   });
 });
 
-describe("nextJobRefusal", () => {
-  function setup({
-    requireNextJob = true,
-    operation = {},
-    events = []
-  }: {
-    requireNextJob?: boolean;
-    operation?: Record<string, unknown>;
-    events?: Record<string, unknown>[];
-  } = {}) {
-    const fake = fakeClient(
-      {
-        companySettings: [{ id: "co", requireNextJob }],
-        jobOperation: [
-          {
-            id: "op_14",
-            companyId: "co",
-            status: "Ready",
-            workCenterId: PCB_LAB,
-            jobOperationBatchId: null
-          },
-          {
-            id: "op_15",
-            companyId: "co",
-            status: "Ready",
-            workCenterId: PCB_LAB,
-            jobOperationBatchId: null,
-            ...operation
-          }
-        ],
-        workCenter: [
-          { id: PCB_LAB, companyId: "co", name: "PCB Lab", locationId: "loc" }
-        ],
-        productionEvent: events
-      },
-      {
-        get_active_job_operations_by_location: [
-          queued({ id: "op_14", priority: 1 }),
-          queued({ id: "op_15", priority: 2, jobReadableId: "J000015" })
-        ]
-      }
-    );
-    return fake.client;
-  }
-  const denied = () => false;
+// The gate's reads, the setting and a user who may set priorities are in the
+// database tests (tests/integration/mes/next-job-gate.test.ts).
 
-  it("allows any operation while the setting is off", async () => {
-    expect(
-      await nextJobRefusal(setup({ requireNextJob: false }), denied, {
-        companyId: "co",
-        jobOperationId: "op_15"
-      })
-    ).toBeNull();
+describe("nextJobExempt", () => {
+  const ready = { status: "Ready" };
+
+  it.each(["Done", "Canceled"])("never holds a %s operation", (status) => {
+    expect(nextJobExempt({ operation: { status }, hasTime: false })).toBe(true);
   });
 
-  it("refuses an operation that is not its work center's next job, naming it and the work center", async () => {
-    expect(
-      await nextJobRefusal(setup(), denied, {
-        companyId: "co",
-        jobOperationId: "op_15"
-      })
-    ).toBe("J000014 is next on PCB Lab");
+  it("never holds an operation with time on it", () => {
+    expect(nextJobExempt({ operation: ready, hasTime: true })).toBe(true);
   });
 
-  it("allows the work center's next job", async () => {
+  it("never holds a batch member once its batch has time on it", () => {
     expect(
-      await nextJobRefusal(setup(), denied, {
-        companyId: "co",
-        jobOperationId: "op_14"
-      })
-    ).toBeNull();
+      nextJobExempt({ operation: ready, hasTime: false, batchHasTime: true })
+    ).toBe(true);
   });
 
-  it("allows an operation that already has time on it", async () => {
-    const client = setup({
-      events: [{ id: "evt_1", companyId: "co", jobOperationId: "op_15" }]
+  it("holds a Ready operation with no time to the queue", () => {
+    expect(nextJobExempt({ operation: ready, hasTime: false })).toBe(false);
+  });
+});
+
+describe("nextJobBlockOf", () => {
+  const block = (queue: QueueOperation[], jobOperationId = "op_15") =>
+    nextJobBlockOf({
+      queue,
+      started: NONE,
+      workCenterId: PCB_LAB,
+      workCenterName: "PCB Lab",
+      jobOperationId
     });
-    expect(
-      await nextJobRefusal(client, denied, {
-        companyId: "co",
-        jobOperationId: "op_15"
-      })
-    ).toBeNull();
-  });
+  const queue = [
+    queued({ id: "op_14", priority: 1 }),
+    queued({
+      id: "op_15",
+      jobId: "job_15",
+      priority: 2,
+      jobReadableId: "J000015"
+    })
+  ];
 
-  it("allows a batch member once its batch has time on it", async () => {
-    const client = setup({
-      operation: { jobOperationBatchId: "bat_3" },
-      events: [
-        {
-          id: "evt_1",
-          companyId: "co",
-          jobOperationId: "op_16",
-          jobOperationBatchId: "bat_3"
-        }
-      ]
+  it("blocks an operation that is not its work center's next job, naming it and the work center", () => {
+    expect(block(queue)).toEqual({
+      nextJob: "J000014",
+      workCenterName: "PCB Lab",
+      jobIds: ["job_14"],
+      batchIds: []
     });
-    expect(
-      await nextJobRefusal(client, denied, {
-        companyId: "co",
-        jobOperationId: "op_15"
-      })
-    ).toBeNull();
   });
 
-  it("allows a user who may set priorities", async () => {
-    expect(
-      await nextJobRefusal(setup(), () => true, {
-        companyId: "co",
-        jobOperationId: "op_15"
-      })
-    ).toBeNull();
+  it("allows the work center's next job", () => {
+    expect(block(queue, "op_14")).toBeNull();
   });
 
-  it("allows a Done operation", async () => {
+  it("names every job and the batch when the next card is a batch", () => {
+    const member = (id: string, jobId: string) =>
+      queued({
+        id,
+        jobId,
+        priority: 1,
+        jobOperationBatchId: "bat_7",
+        batchReadableId: "B000007"
+      });
     expect(
-      await nextJobRefusal(setup({ operation: { status: "Done" } }), denied, {
-        companyId: "co",
-        jobOperationId: "op_15"
-      })
-    ).toBeNull();
+      block([
+        member("op_12", "job_12"),
+        member("op_13", "job_13"),
+        queued({ id: "op_15", jobId: "job_15", priority: 2 })
+      ])
+    ).toEqual({
+      nextJob: "B000007",
+      workCenterName: "PCB Lab",
+      jobIds: ["job_12", "job_13"],
+      batchIds: ["bat_7"]
+    });
   });
 });

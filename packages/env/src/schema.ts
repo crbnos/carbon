@@ -516,13 +516,14 @@ export const schema = define({
   // ── ramp ──────────────────────────────────────────────────────────────────
   RAMP_CLIENT_ID: {
     group: "ramp",
-    description: "Carbon's Ramp OAuth app client id",
+    description:
+      "Client id of the deployment's Ramp OAuth app, in Ramp production; optional, as a company can connect its own app",
     browser: true,
     needed: true
   },
   RAMP_CLIENT_SECRET: {
     group: "ramp",
-    description: "Carbon's Ramp OAuth app client secret",
+    description: "Client secret of the deployment's Ramp OAuth app",
     secret: true,
     needed: true
   },

@@ -125,7 +125,7 @@ describe("operation guards", () => {
       }),
       { userIds: ["usr_1", "usr_admin"] }
     );
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
   });
 
   // An API key authenticates as the key, not a person: there is no signer.
@@ -151,7 +151,7 @@ describe("operation guards", () => {
       title: "CEO",
       complianceContact: "export@example.com"
     });
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -204,7 +204,7 @@ describe("API key scopes beyond the gate", () => {
         locationId: "loc_1"
       }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   // A read-only key must not write.
@@ -213,7 +213,7 @@ describe("API key scopes beyond the gate", () => {
       keyContext(usersScopes({ view: [COMPANY] })),
       { id: "grp_x", name: "Welders", selections: ["user_usr_1"] }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -250,26 +250,24 @@ describe("checks on a user's ties to the company", () => {
           }
         })
       ];
-      expect(revocableInvites(ties, ["usr_1", "usr_2"])).toEqual({
-        data: [
-          { userId: "usr_1", inviteId: "inv_1", revokedAt: null },
-          { userId: "usr_2", inviteId: "inv_2", revokedAt: REVOKED }
-        ],
-        error: null
-      });
+      expect(revocableInvites(ties, ["usr_1", "usr_2"])).toBeOk([
+        { userId: "usr_1", inviteId: "inv_1", revokedAt: null },
+        { userId: "usr_2", inviteId: "inv_2", revokedAt: REVOKED }
+      ]);
     });
 
     it.each([
       ["an id that names no one", [tie()], ["usr_1", "usr_9"]],
       ["a user with no tie here", [tie({ invite: null })], ["usr_1"]]
     ])("does not find %s", (_label, ties, ids) => {
-      const { error } = revocableInvites(ties, ids);
-      expect(error?.category).toBe("notFound");
-      expect(error?.message).toBe("User not found");
+      expect(revocableInvites(ties, ids)).toBeRefused({
+        category: "notFound",
+        message: "User not found"
+      });
     });
 
     it("names every user it refuses", () => {
-      const { error } = revocableInvites(
+      const refused = revocableInvites(
         [
           tie({ isMember: true }),
           tie({
@@ -295,9 +293,11 @@ describe("checks on a user's ties to the company", () => {
         ],
         ["usr_1", "usr_2", "usr_3"]
       );
-      expect(error?.category).toBe("rule");
+      expect(refused).toBeRefused({ category: "rule" });
       for (const id of ["usr_1", "usr_2", "usr_3"]) {
-        expect(error?.message).toContain(`${id}@example.com`);
+        expect(refused).toBeRefused({
+          message: expect.stringContaining(`${id}@example.com`)
+        });
       }
     });
   });
@@ -316,7 +316,7 @@ describe("checks on a user's ties to the company", () => {
         tie({ userId: "usr_2" })
       ];
       expect([
-        ...(reinviteRevocations(ties, ["usr_1", "usr_2"]).data ?? [])
+        ...reinviteRevocations(ties, ["usr_1", "usr_2"]).unwrap()
       ]).toEqual([
         ["usr_1", REVOKED],
         ["usr_2", null]
@@ -337,37 +337,41 @@ describe("checks on a user's ties to the company", () => {
         "No invite record found for user"
       ]
     ])("does not find %s", (_label, ties, ids, message) => {
-      const { error } = reinviteRevocations(ties, ids);
-      expect(error?.category).toBe("notFound");
-      expect(error?.message).toBe(message);
+      expect(reinviteRevocations(ties, ids)).toBeRefused({
+        category: "notFound",
+        message: message
+      });
     });
 
     it("refuses an active account", () => {
-      const { error } = reinviteRevocations(
-        [tie({ isMember: true })],
-        ["usr_1"]
-      );
-      expect(error?.category).toBe("rule");
-      expect(error?.message).toContain("usr_1@example.com");
+      expect(
+        reinviteRevocations([tie({ isMember: true })], ["usr_1"])
+      ).toBeRefused({
+        category: "rule",
+        message: expect.stringContaining("usr_1@example.com")
+      });
     });
 
     it("refuses a contact whose customer account was deactivated", () => {
-      const { error } = reinviteRevocations(
-        [
-          tie({
-            accounts: NO_ACCOUNTS,
-            invite: {
-              id: "inv_1",
-              role: "customer",
-              acceptedAt: ACCEPTED,
-              revokedAt: REVOKED
-            }
-          })
-        ],
-        ["usr_1"]
-      );
-      expect(error?.category).toBe("rule");
-      expect(error?.message).toContain("usr_1@example.com");
+      expect(
+        reinviteRevocations(
+          [
+            tie({
+              accounts: NO_ACCOUNTS,
+              invite: {
+                id: "inv_1",
+                role: "customer",
+                acceptedAt: ACCEPTED,
+                revokedAt: REVOKED
+              }
+            })
+          ],
+          ["usr_1"]
+        )
+      ).toBeRefused({
+        category: "rule",
+        message: expect.stringContaining("usr_1@example.com")
+      });
     });
   });
 
@@ -419,7 +423,7 @@ describe("portal invites from an API key", () => {
     "refuses a %s invite from a key with Create on Accounts alone",
     async (_label, invite) => {
       const result = await invite();
-      expect(result.error?.category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 });

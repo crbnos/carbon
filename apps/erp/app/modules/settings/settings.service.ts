@@ -4,23 +4,32 @@
 
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
-import { NotFoundError } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  Actor,
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
+  getAppUrl,
   SUPABASE_INTERNAL_URL,
   SUPABASE_URL,
   VERCEL_URL
 } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
-import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import {
+  consumeOAuthState,
+  type OAuthStateExtras,
+  type OAuthStatePayload
+} from "@carbon/auth/oauth-state.server";
 import type { Database, Json, WeekStartDay } from "@carbon/database";
 import {
   activeJobStatuses,
@@ -124,6 +133,9 @@ import {
   type IntegrationID,
   getIntegrationConfigById,
   getIntegrationIdsByRole,
+  type OAuthConfig,
+  type OAuthConnectStep,
+  type OAuthConnectTarget,
   picksCredentialFreeEmail,
   resolveIntegrationSecrets,
   splitSecrets
@@ -159,6 +171,10 @@ import {
   needsReconnect,
   readConnections
 } from "@carbon/ee/integrations/connections";
+import {
+  discardPendingOAuthApp,
+  stagePendingOAuthApp
+} from "@carbon/ee/integrations/pending-app";
 import type { OeeDevice } from "@carbon/ee/oee";
 import { getOeeProvider } from "@carbon/ee/oee.server";
 import type {
@@ -371,6 +387,7 @@ import type {
 import {
   integrationErrorSearch,
   OAUTH_POPUP_MESSAGE,
+  OWN_APP_FIELD_MAX_LENGTH,
   DOCUMENT_EDIT_RECORDS,
   partNumberLinesRefusal
 } from "./settings.utils";
@@ -969,9 +986,21 @@ export async function isIntegrationInstallWithheld(
       integrationId,
       error: existing.error
     });
-    return true;
   }
-  return existing.data?.active !== true;
+  return isWithheldByInstall(existing);
+}
+
+/**
+ * Whether the company's install of a withheld integration still withholds it:
+ * where it was installed, its own admins can still reconnect it. A failed
+ * read withholds.
+ */
+export function isWithheldByInstall(install: {
+  data: { active: boolean | null } | null;
+  error: unknown;
+}): boolean {
+  if (install.error) return true;
+  return install.data?.active !== true;
 }
 
 export async function getIntegrations(
@@ -1746,7 +1775,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundError("Company not found");
+  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -4226,10 +4255,78 @@ export function sentFields<T extends object>(fields: T): Partial<T> {
 export function nothingSent(
   ctx: ServiceContext,
   input: object
-): CarbonError | null {
+): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? ctx.error("validation", "Send at least one setting to change")
+    ? new ValidationRefusal({ message: "Send at least one setting to change" })
     : null;
+}
+
+const sandboxLog = getLogger("erp", "settings", "sandbox");
+
+/** Why a person who is not Carbon staff cannot change the sandbox flag. */
+const SANDBOX_STAFF_ONLY =
+  "Only Carbon staff can change whether a company is a sandbox";
+
+/**
+ * Refuses anyone but Carbon staff: a signed-in user with an internal email.
+ * An API key or a job is never staff.
+ */
+export async function refuseUnlessCarbonStaff(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  if (ctx.actor.type !== "user") {
+    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+  }
+  const user = await ctx.asSystem.supabase
+    .from("user")
+    .select("email")
+    .eq("id", ctx.actor.userId)
+    .single();
+  if (user.error) {
+    return new InternalFailure({
+      message: "Failed to read the user",
+      cause: user.error
+    });
+  }
+  return isInternalEmail(user.data.email)
+    ? null
+    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+}
+
+/**
+ * Records who changed whether the company is a sandbox. The audit log has no
+ * company entity, so the server log keeps the record.
+ */
+export function recordSandboxChange(
+  ctx: ServiceContext,
+  change: { old: boolean; new: boolean }
+) {
+  sandboxLog.info("Company sandbox flag changed", {
+    companyId: ctx.company.id,
+    actorId: ctx.auditUserId,
+    from: change.old,
+    to: change.new
+  });
+}
+
+/**
+ * Writes the company row's sandbox columns. Bypasses row-level security, and
+ * the service role passes the `guard_company_sandbox_flag` trigger: the
+ * operation's gate is the only check, so call it only after that gate.
+ */
+export async function saveCompanySandbox(
+  ctx: ServiceContext,
+  fields: { isSandbox?: boolean; sandboxRecipients?: string[] },
+  failure: string
+): Promise<ServiceError | null> {
+  const { error } = await requireAffected(
+    ctx.asSystem.supabase
+      .from("company")
+      .update(fields)
+      .eq("id", ctx.company.id)
+      .select("id")
+  );
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4242,7 +4339,7 @@ export async function saveCompanySettings(
   ctx: ServiceContext,
   fields: CompanySettingsUpdate,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const changes = sentFields(fields);
   if (Object.keys(changes).length === 0) return null;
   const { error } = await requireAffected(
@@ -4252,7 +4349,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? ctx.error("internal", failure, error) : null;
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4544,7 +4641,7 @@ export async function dcaaTimekeepingRefusal(
     certificationTextExempt?: string | null;
     certificationTextNonExempt?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asCaller.supabase;
   const companyId = ctx.company.id;
   const current = await client
@@ -4559,11 +4656,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to read the timekeeping settings",
-      current.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the timekeeping settings",
+      cause: current.error
+    });
   }
 
   const exempt =
@@ -4571,20 +4667,18 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return ctx.error(
-      "validation",
-      "DCAA mode needs the certification text for exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for exempt staff"
+    });
   }
   const nonExempt =
     sent.certificationTextNonExempt !== undefined
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return ctx.error(
-      "validation",
-      "DCAA mode needs the certification text for non-exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for non-exempt staff"
+    });
   }
 
   if (current.data?.timekeepingControls === "DCAA") return null;
@@ -4601,11 +4695,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to check the projects' cost objectives",
-      missing.error
-    );
+    return new InternalFailure({
+      message: "Failed to check the projects' cost objectives",
+      cause: missing.error
+    });
   }
   const count = missing.count ?? 0;
   if (count > 0) {
@@ -4616,12 +4709,11 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return ctx.error(
-      "rule",
-      `Set a cost objective on ${count} ${
+    return new RuleRefusal({
+      message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
-    );
+    });
   }
   return null;
 }
@@ -4646,28 +4738,26 @@ const BASE_CURRENCY_BLOCKER_MESSAGES: Record<
 export async function refuseBaseCurrencyChange(
   ctx: ServiceContext,
   companyId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const blockers = await getBaseCurrencyChangeBlockers(
     ctx.asSystem.pg,
     companyId
   );
   if (blockers.length === 0) return null;
-  return ctx.error(
-    "rule",
-    `The base currency can't change: ${blockers
+  return new RuleRefusal({
+    message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
-  );
+  });
 }
 
 /** Multi-company management: Carbon staff, and the companies the `multi-company-management` flag turns it on for. */
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
-): Promise<CarbonError | null> {
-  const refused = ctx.error(
-    "forbidden",
-    "Managing companies is not available to this account"
-  );
+): Promise<ServiceError | null> {
+  const refused = new ForbiddenRefusal({
+    message: "Managing companies is not available to this account"
+  });
   if (ctx.actor.type !== "user") return refused;
   const { data } = await ctx.asSystem.supabase
     .from("user")
@@ -4690,7 +4780,7 @@ export async function createHeadquarters(
   ctx: ServiceContext,
   companyId: string,
   location: Omit<z.output<typeof companyValidator>, "baseCurrencyCode">
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asSystem.supabase;
 
   // Controlled environments (ITAR/CUI, NIST 800-171 3.3.1) capture audit from
@@ -4712,11 +4802,10 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return ctx.error(
-      "internal",
-      "Failed to create headquarters location",
-      headquarters.error
-    );
+    return new InternalFailure({
+      message: "Failed to create headquarters location",
+      cause: headquarters.error
+    });
   }
 
   // No claims clear: the cache holds one field per company, and a company
@@ -4727,11 +4816,10 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create employee job record",
-      job.error
-    );
+    return new InternalFailure({
+      message: "Failed to create employee job record",
+      cause: job.error
+    });
   }
   return null;
 }
@@ -4775,7 +4863,7 @@ export async function saveIntegrationMetadata(
   active: boolean,
   metadata: Record<string, unknown>,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const update = await upsertCompanyIntegration(ctx.asCaller.supabase, {
     id: integrationId,
     active,
@@ -4783,7 +4871,8 @@ export async function saveIntegrationMetadata(
     companyId: ctx.company.id,
     updatedBy: ctx.auditUserId
   });
-  if (update.error) return ctx.error("internal", failure, update.error);
+  if (update.error)
+    return new InternalFailure({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }
@@ -4873,7 +4962,8 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data) throw new NotFoundError("Company not found");
+  if (!company.data)
+    throw new NotFoundRefusal({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller
@@ -11359,6 +11449,367 @@ export function planIntegrationConnect(args: {
   const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
   if (!chosen) return { error: "invalid-mode" };
   return { mode: chosen.id, scopes: chosen.scopes };
+}
+
+/**
+ * An OAuth integration whose connect asks for a mode or an environment is
+ * installed only by its consent (`api+/integrations.$id.connect`): saving its
+ * settings first would show it installed with no connection.
+ */
+export function installsOnlyThroughConsent(
+  integration: object,
+  active: boolean
+): boolean {
+  if (active || !("oauth" in integration) || !integration.oauth) return false;
+  const { modes, connectStep } = integration as {
+    modes?: readonly unknown[];
+    connectStep?: unknown;
+  };
+  return (modes?.length ?? 0) > 0 || !!connectStep;
+}
+
+/** The connect step's choices as the connect form posts them. */
+export type IntegrationConnectAppRequest = {
+  environment?: string;
+  /** `carbon` for the deployment's app, `own` for the company's. */
+  app?: string;
+  clientId?: string;
+  clientSecret?: string;
+  /** The person confirmed the company is a test company. */
+  testCompany?: boolean;
+};
+
+/**
+ * The environment and OAuth app of a connect, or why it is refused before
+ * consent. `authorize` is all the consent URL needs; the own app's secret is
+ * kept apart from it so it can only be staged in the vault.
+ */
+export function planIntegrationConnectApp(
+  args: {
+    step: {
+      environments: readonly {
+        id: string;
+        authUrl: string;
+        testData?: boolean;
+      }[];
+      carbonAppEnvironment: string;
+    };
+    /** The deployment's app, empty when it has none. */
+    carbonClientId: string;
+    /**
+     * The company's install. `synced`: documents synced in its environment,
+     * read only when the connect names another.
+     */
+    installed?: { active: boolean; environment: string; synced?: boolean };
+  } & IntegrationConnectAppRequest
+):
+  | {
+      error:
+        | "invalid-environment"
+        | "environment-locked"
+        | "environment-synced"
+        | "test-company-required"
+        | "invalid-app"
+        | "app-required";
+    }
+  | {
+      environment: string;
+      authorize: { authUrl: string; clientId: string };
+      ownApp?: { clientId: string; clientSecret: string };
+    } {
+  const environment = args.step.environments.find(
+    (e) => e.id === args.environment
+  );
+  if (!environment) return { error: "invalid-environment" };
+  if (args.installed && args.installed.environment !== environment.id) {
+    // A live install moves to another environment only through an uninstall,
+    // which takes its connection down at the provider first.
+    if (args.installed.active) return { error: "environment-locked" };
+    // After documents synced, a move would leave one environment's data in
+    // the books beside the other's.
+    if (args.installed.synced) return { error: "environment-synced" };
+  }
+  // Demo data posts to the company's books like real data.
+  if (environment.testData && !args.testCompany) {
+    return { error: "test-company-required" };
+  }
+
+  if (args.app === "carbon") {
+    // The deployment's app is registered in one environment; its client id is
+    // refused everywhere else, after the customer has already been sent there.
+    if (
+      environment.id !== args.step.carbonAppEnvironment ||
+      !args.carbonClientId
+    ) {
+      return { error: "invalid-app" };
+    }
+    return {
+      environment: environment.id,
+      authorize: {
+        authUrl: environment.authUrl,
+        clientId: args.carbonClientId
+      }
+    };
+  }
+
+  if (args.app !== "own") return { error: "invalid-app" };
+  const clientId = args.clientId?.trim() ?? "";
+  const clientSecret = args.clientSecret?.trim() ?? "";
+  if (
+    !clientId ||
+    !clientSecret ||
+    clientId.length > OWN_APP_FIELD_MAX_LENGTH ||
+    clientSecret.length > OWN_APP_FIELD_MAX_LENGTH
+  ) {
+    return { error: "app-required" };
+  }
+  return {
+    environment: environment.id,
+    authorize: { authUrl: environment.authUrl, clientId },
+    ownApp: { clientId, clientSecret }
+  };
+}
+
+/** Why a connect is refused before consent: a code the integrations page explains. */
+export type IntegrationConnectRefusal = {
+  integrationId?: string;
+  error: string;
+  conflictsWith?: string;
+};
+
+/**
+ * Start an OAuth connect: everything checked before consent, the company's
+ * own app staged in the vault when the connect step names one, the signed
+ * state issued, and the provider's consent URL built.
+ *
+ * `step` is the connect step's posted choice. Without it the connect starts
+ * from a link, which an integration with a connect step refuses: its choice
+ * may carry a client secret.
+ *
+ * A staged app the connect then cannot use is removed before the refusal.
+ *
+ * @param issueState - Signs the state and sets its cookie, keeping the other
+ * integrations' pending states in the request's cookie.
+ */
+export async function startIntegrationConnect(
+  db: Kysely<KyselyDatabase>,
+  serviceRole: SupabaseClient<Database>,
+  caller: {
+    client: SupabaseClient<Database>;
+    companyId: string;
+    userId: string;
+    email: string;
+  },
+  request: {
+    integrationId: string | undefined;
+    mode: string | undefined;
+    step?: IntegrationConnectAppRequest;
+  },
+  issueState: (
+    payload: OAuthStatePayload & OAuthStateExtras
+  ) => Promise<{ state: string; cookie: string }>
+): Promise<
+  | { refused: IntegrationConnectRefusal }
+  | { authorizeUrl: string; cookie: string }
+> {
+  const { companyId, userId } = caller;
+  const integration = availableIntegrations.find(
+    (i) => i.id === request.integrationId
+  );
+  if (!integration) return { refused: { error: "not-found" } };
+  const integrationId = integration.id;
+  const refused = (error: string, conflictsWith?: string) => ({
+    refused: { integrationId, error, conflictsWith }
+  });
+
+  const oauth: OAuthConfig | undefined =
+    "oauth" in integration ? integration.oauth : undefined;
+  if (!oauth) return refused("not-oauth");
+
+  if (
+    await isIntegrationInstallWithheld(caller.client, {
+      companyId,
+      integrationId,
+      email: caller.email,
+      userId
+    })
+  ) {
+    return refused("coming-soon");
+  }
+
+  const { connectStep, resolveConnectTarget, providerRole, modes } =
+    integration as {
+      connectStep?: OAuthConnectStep;
+      resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
+      providerRole?: IntegrationRole;
+      modes?: Array<{ id: string; scopes: readonly string[] }>;
+    };
+
+  // The active rows, for the role slot, and this integration's own row, for
+  // its install, in one read. A failed read must not pass as a free slot.
+  let rows: { id: string; active: boolean | null; metadata: unknown }[];
+  try {
+    rows = await db
+      .selectFrom("companyIntegration")
+      .select(["id", "active", "metadata"])
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([eb("active", "=", true), eb("id", "=", integrationId)])
+      )
+      .execute();
+  } catch (error) {
+    integrationInstallLogger.error(
+      "Failed to read the company's integrations before a connect",
+      { companyId, integrationId, error }
+    );
+    return refused("connect-failed");
+  }
+
+  // Refuse before consent when the role slot is taken. The database enforces
+  // it too (`companyIntegration_single_active_role`), but refusing AFTER the
+  // customer authorized at the provider leaves a live grant and no install.
+  const plan = planIntegrationConnect({
+    integrationId,
+    scopes: oauth.scopes,
+    modes: modes ?? [],
+    requestedMode: request.mode ?? null,
+    roleIds: takesRoleSlot(providerRole)
+      ? getIntegrationIdsByRole(providerRole)
+      : [],
+    activeIds: rows.filter((row) => row.active).map((row) => row.id)
+  });
+  if ("error" in plan) return refused(plan.error, plan.conflictsWith);
+
+  const hasStep = !!(connectStep && resolveConnectTarget);
+  if (hasStep !== !!request.step) {
+    return refused(hasStep ? "install-required" : "not-oauth");
+  }
+
+  let app:
+    | Exclude<ReturnType<typeof planIntegrationConnectApp>, { error: string }>
+    | undefined;
+  if (connectStep && resolveConnectTarget && request.step) {
+    const row = rows.find((r) => r.id === integrationId);
+    const installedEnvironment = row
+      ? resolveConnectTarget(row.metadata).environment
+      : undefined;
+    let synced = false;
+    if (
+      row &&
+      !row.active &&
+      request.step.environment !== installedEnvironment
+    ) {
+      try {
+        synced = await hasSyncedDocuments(
+          db,
+          companyId,
+          integrationId,
+          connectStep.setupEntityTypes
+        );
+      } catch (error) {
+        integrationInstallLogger.error(
+          "Failed to read what synced before a connect",
+          { companyId, integrationId, error }
+        );
+        return refused("connect-failed");
+      }
+    }
+    const planned = planIntegrationConnectApp({
+      step: connectStep,
+      carbonClientId: oauth.clientId,
+      installed:
+        row && installedEnvironment
+          ? {
+              active: row.active === true,
+              environment: installedEnvironment,
+              synced
+            }
+          : undefined,
+      ...request.step
+    });
+    if ("error" in planned) return refused(planned.error);
+    app = planned;
+  }
+
+  let pendingAppId: string | undefined;
+  if (app?.ownApp) {
+    pendingAppId = crypto.randomUUID();
+    try {
+      await stagePendingOAuthApp(
+        serviceRole,
+        companyId,
+        integrationId,
+        { id: pendingAppId, environment: app.environment, ...app.ownApp },
+        userId
+      );
+    } catch (error) {
+      integrationInstallLogger.error(
+        "Failed to stage the company's OAuth app before consent",
+        { companyId, integrationId, error }
+      );
+      return refused("connect-failed");
+    }
+  }
+
+  try {
+    const { state, cookie } = await issueState({
+      integrationId,
+      userId,
+      companyId,
+      mode: plan.mode,
+      environment: app?.environment,
+      clientId: app?.ownApp?.clientId,
+      pendingAppId
+    });
+    const authorizeUrl = buildIntegrationOAuthUrl(
+      { ...oauth, ...app?.authorize, scopes: [...plan.scopes] },
+      state,
+      getAppUrl()
+    );
+    if (authorizeUrl) return { authorizeUrl, cookie };
+    integrationInstallLogger.error("No consent URL for a connect", {
+      companyId,
+      integrationId
+    });
+  } catch (error) {
+    integrationInstallLogger.error("Failed to issue a connect's state", {
+      companyId,
+      integrationId,
+      error
+    });
+  }
+  if (pendingAppId) {
+    try {
+      await discardPendingOAuthApp(db, companyId, integrationId, pendingAppId);
+    } catch (error) {
+      integrationInstallLogger.error(
+        "Could not discard the OAuth app of a connect that did not start",
+        { companyId, integrationId, error }
+      );
+    }
+  }
+  return refused("connect-failed");
+}
+
+/**
+ * Whether a document synced with the integration for the company: any of its
+ * mappings that is not setup (`setupEntityTypes`).
+ */
+async function hasSyncedDocuments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  integrationId: string,
+  setupEntityTypes: readonly string[]
+): Promise<boolean> {
+  let query = db
+    .selectFrom("externalIntegrationMapping")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", integrationId);
+  if (setupEntityTypes.length > 0) {
+    query = query.where("entityType", "not in", [...setupEntityTypes]);
+  }
+  return (await query.limit(1).executeTakeFirst()) !== undefined;
 }
 
 export type XeroConnection = {

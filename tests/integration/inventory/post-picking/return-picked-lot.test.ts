@@ -6,7 +6,7 @@
 // was split from, so a pick and its return leave no fragments behind.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { lotsOf, seedLot, trackedActivities } from "@tests/helpers/lot-stock";
 import {
   addNextOperation,
@@ -103,7 +103,7 @@ const finishes = {
     job: Picked
   ) => {
     await addNextOperation(company, job);
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("companySettings")
         .set({ returnPickedMaterialTiming: "operation" })

@@ -924,6 +924,8 @@ export const manifest = {
     update: exists("jobOperationTool", "jobOperationToolId", "update"),
     delete: exists("jobOperationTool", "jobOperationToolId", "delete")
   }),
+  // Written only by the job pause interceptor: read-only through the API.
+  jobPause: policies({ select: inCompany("companyId", "employee") }),
   // Provisional and Superseded are the accounting cutover's automatic statuses
   // (.ai/specs/implemented/2026-10-08-accounting-cutover.md): only the posting
   // server functions and the enable write them, as the service connection. A

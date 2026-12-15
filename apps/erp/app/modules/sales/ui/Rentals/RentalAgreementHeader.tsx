@@ -47,7 +47,11 @@ import { useCompanyToday, usePermissions } from "~/hooks";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { path } from "~/utils/path";
-import { rentalEquipmentStatus } from "../../sales.utils";
+import {
+  canDeleteRentalAgreement,
+  holdsDeposit,
+  rentalEquipmentStatus
+} from "../../sales.utils";
 import RentalInvoiceModal from "./RentalInvoiceModal";
 import { RentalCommencementPreview } from "./RentalLeaseClassification";
 import RentalStatus, { RentalEquipmentStatusBadge } from "./RentalStatus";
@@ -62,6 +66,8 @@ type RentalAgreementHeaderProps = Pick<
   | "leaseInputs"
   | "shipments"
   | "receipts"
+  | "deposits"
+  | "depositsFailed"
 >;
 
 type PendingAction = "activate" | "close" | "cancel";
@@ -73,7 +79,9 @@ const RentalAgreementHeader = ({
   leasePolicy,
   leaseInputs,
   shipments,
-  receipts
+  receipts,
+  deposits,
+  depositsFailed
 }: RentalAgreementHeaderProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -97,6 +105,10 @@ const RentalAgreementHeader = ({
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";
+  // A deposit keeps the agreement: a Draft holding one is cancelled, not deleted.
+  const hasDeposit = holdsDeposit(deposits);
+  // Unread deposits leave a Draft's choice unknown: offer Cancel, disabled, not Delete.
+  const draftChoiceUnknown = isDraft && depositsFailed;
   const hasLines = lines.length > 0;
   // Activation refuses a unit at no rate.
   const hasUnpricedUnit = lines.some((line) => Number(line.rate) <= 0);
@@ -235,7 +247,9 @@ const RentalAgreementHeader = ({
                 <DropdownMenuItem
                   destructive
                   disabled={
-                    !isDraft ||
+                    !canDeleteRentalAgreement(rentalAgreement) ||
+                    hasDeposit ||
+                    depositsFailed ||
                     !permissions.has({ "sales.rentalAgreements": "Full" })
                   }
                   onClick={deleteDisclosure.onOpen}
@@ -360,7 +374,7 @@ const RentalAgreementHeader = ({
                 <Trans>Invoice</Trans>
               </Button>
             )}
-            {(isDraft || isActive) &&
+            {(isActive || (isDraft && hasDeposit) || draftChoiceUnknown) &&
               (hasCommencedSalesTypeLine ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -387,7 +401,12 @@ const RentalAgreementHeader = ({
                 <Button
                   variant="secondary"
                   leftIcon={<LuCircleStop />}
-                  isDisabled={!canUpdate || hasUnitOnRent || hasInvoicedPeriod}
+                  isDisabled={
+                    !canUpdate ||
+                    hasUnitOnRent ||
+                    hasInvoicedPeriod ||
+                    draftChoiceUnknown
+                  }
                   onClick={() => open("cancel")}
                 >
                   <Trans>Cancel</Trans>

@@ -9,7 +9,13 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import { createClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  seedBatch,
+  USER,
+  withEmail
+} from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
@@ -95,7 +101,7 @@ async function salesInvoice(
   } = {}
 ) {
   const invoiceId = `${company.prefix}-sales-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -161,7 +167,7 @@ async function purchaseInvoice(
   status: "Draft" | "Open" = "Draft"
 ) {
   const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -222,9 +228,9 @@ test("a sales invoice whose post fails goes back to Draft with the posting's ref
 
   const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.message).toBe(
-    new MissingAccountDefaultError("deferredRevenueAccount").message
-  );
+  expect(result).toBeRefused({
+    message: new MissingAccountDefaultError("deferredRevenueAccount").message
+  });
   expect((await salesInvoiceRow(company, invoiceId)).status).toBe("Draft");
 });
 
@@ -237,7 +243,7 @@ test("a sales invoice that is no longer a Draft is refused and left as it is", a
 
   const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(result).toBeRefused({ category: "conflict" });
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Pending",
     postingDate: null
@@ -248,10 +254,11 @@ test("an Email post whose contact has no email is refused before anything posts"
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   // A real contact of the invoice's customer, saved with a name only.
   const customerContactId = `${company.prefix}-contact-no-email`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const contact = await trx
       .insertInto("contact")
       .values({
@@ -279,7 +286,7 @@ test("an Email post whose contact has no email is refused before anything posts"
     customerContact: customerContactId
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Draft",
     postingDate: null,
@@ -294,19 +301,21 @@ test("a send that fails after the post keeps the invoice posted, stamps the erro
 }) => {
   const invoiceId = await salesInvoice(company, "1");
   const posted = await postSalesInvoice(contextOf(company), { invoiceId });
-  expect(posted.error).toBeNull();
+  expect(posted).toBeOk();
 
-  // The test stack runs no storage: without the filing client the PDF's
-  // upload fails, after the post.
-  const warning = await sendPostedSalesInvoice(contextOf(company), {
-    invoiceId,
-    notification: "Email",
-    customerContact: `${company.prefix}-no-contact`,
-    stripeSend: null,
-    locale: "en-US"
-  });
+  // Post checks the contact before posting, so a send fails after the post
+  // only past that: here, when the job runner refuses the email.
+  const warning = await refusingEvents({ invoiceId }, () =>
+    sendPostedSalesInvoice(contextOf(company), {
+      invoiceId,
+      notification: "Email",
+      customerContact: `${company.prefix}-no-contact`,
+      stripeSend: null,
+      locale: "en-US"
+    })
+  );
 
-  expect(warning).toEqual(expect.any(String));
+  expect(warning).toBe("Failed to send email");
   const row = await salesInvoiceRow(company, invoiceId);
   expect(row.status).toBe("Submitted");
   expect(row.postingDate).toBe(company.today);
@@ -351,6 +360,7 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   const customerContact = await emailableContact(company);
 
@@ -362,7 +372,7 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
     locale: "de-DE"
   });
 
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Submitted",
     sentAt: null,
@@ -386,6 +396,7 @@ test("a send the job runner refuses reads Not sent", async ({
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   const customerContact = await emailableContact(company);
 
@@ -409,13 +420,14 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   const customerContact = await emailableContact(company);
   const posted = await postSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
 
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
@@ -424,7 +436,7 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
     locale: "fr-FR"
   });
 
-  expect(sent.error).toBeNull();
+  expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     sentAt: null,
     sendError: null,
@@ -452,7 +464,7 @@ test("an invoice already emailed is refused a second send", async ({
   const posted = await postSalesInvoice(contextOf(company, filingClient), {
     invoiceId
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   await seed(company, (trx) =>
     trx
       .updateTable("salesInvoice")
@@ -468,7 +480,7 @@ test("an invoice already emailed is refused a second send", async ({
     cc: []
   });
 
-  expect(sent.error?.category).toBe("rule");
+  expect(sent.isErr() ? sent.error.category : undefined).toBe("rule");
   expect(emailEvents(company, invoiceId)).toEqual([]);
 });
 
@@ -478,12 +490,13 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   const posted = await postSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   const customerContactId = await emailableContact(company);
   await seed(company, (trx) =>
     trx
@@ -499,7 +512,7 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
     locale: "de-DE"
   });
 
-  expect(sent.error).toBeNull();
+  expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     {
       companyId: company.companyId,
@@ -524,18 +537,19 @@ test("a send with no contact, of an invoice that has none, is refused", async ({
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   const posted = await postSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
 
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId
   });
 
-  expect(sent.error?.category).toBe("rule");
+  expect(sent.isErr() ? sent.error.category : undefined).toBe("rule");
   expect(receivedEvents({ invoiceId, companyId: company.companyId })).toEqual(
     []
   );
@@ -555,7 +569,7 @@ test("a send with no contact after a person's failed Stripe send retries through
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   await seed(company, (trx) =>
     trx
       .updateTable("salesInvoice")
@@ -569,7 +583,7 @@ test("a send with no contact after a person's failed Stripe send retries through
     invoiceId
   });
 
-  expect(sent.error).toBeNull();
+  expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(
     receivedEvents({ invoiceId, companyId: company.companyId })
       .filter((event) => event.name === "carbon/invoice.automate")
@@ -593,7 +607,7 @@ async function failedStripeInvoice(company: Company) {
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   await seed(company, (trx) =>
     trx
       .updateTable("salesInvoice")
@@ -624,8 +638,10 @@ test("a contact for an invoice sent via Stripe is refused, and nothing is sent",
     customerContact
   });
 
-  expect(sent.error?.category).toBe("rule");
-  expect(sent.error?.message).toContain('via "Email"');
+  expect(sent.isErr() ? sent.error.category : undefined).toBe("rule");
+  expect(sent.isErr() ? sent.error.message : undefined).toContain(
+    'via "Email"'
+  );
   expect(receivedEvents({ invoiceId, companyId: company.companyId })).toEqual(
     []
   );
@@ -641,6 +657,7 @@ test("a send via Email of an invoice sent via Stripe emails the contact", async 
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await failedStripeInvoice(company);
   const customerContact = await emailableContact(company);
 
@@ -651,7 +668,7 @@ test("a send via Email of an invoice sent via Stripe emails the contact", async 
     cc: ["cc@buyer.com"]
   });
 
-  expect(sent.error).toBeNull();
+  expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     expect.objectContaining({
       customerContactId: customerContact,
@@ -674,7 +691,7 @@ test("a send via Stripe takes no contact or CC", async ({
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
 
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
@@ -682,7 +699,7 @@ test("a send via Stripe takes no contact or CC", async ({
     cc: ["cc@buyer.com"]
   });
 
-  expect(sent.error?.category).toBe("validation");
+  expect(sent.isErr() ? sent.error.category : undefined).toBe("validation");
   expect(receivedEvents({ invoiceId, companyId: company.companyId })).toEqual(
     []
   );
@@ -697,14 +714,14 @@ test("a send via Stripe of an emailed invoice goes through Stripe", async ({
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
 
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     via: "Stripe"
   });
 
-  expect(sent.error).toBeNull();
+  expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(emailEvents(company, invoiceId)).toEqual([]);
   expect(automateEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     expect.objectContaining({ mode: "Post and Send via Stripe" })
@@ -753,6 +770,7 @@ test("an invoice is neither posted nor sent to another customer's contact", asyn
   client,
   company
 }) => {
+  await withEmail(company);
   const invoiceId = await salesInvoice(company, "1");
   const otherContact = await otherCustomersContact(company);
 
@@ -761,19 +779,23 @@ test("an invoice is neither posted nor sent to another customer's contact", asyn
     notification: "Email",
     customerContact: otherContact
   });
-  expect(refusedPost.error?.category).toBe("rule");
+  expect(refusedPost.isErr() ? refusedPost.error.category : undefined).toBe(
+    "rule"
+  );
   expect((await salesInvoiceRow(company, invoiceId)).status).toBe("Draft");
 
   const posted = await postSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   const refusedSend = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     customerContact: otherContact
   });
-  expect(refusedSend.error?.category).toBe("rule");
+  expect(refusedSend.isErr() ? refusedSend.error.category : undefined).toBe(
+    "rule"
+  );
   expect(emailEvents(company, invoiceId)).toEqual([]);
 });
 
@@ -788,7 +810,7 @@ test("a send queued more than 15 minutes ago needs review, as its badge reads No
     invoiceId,
     notification: "None"
   });
-  expect(posted.error).toBeNull();
+  expect(posted.isErr() ? posted.error : null).toBeNull();
   const queuedAgo = (minutes: number) =>
     seed(company, (trx) =>
       trx
@@ -837,7 +859,7 @@ test("a purchase invoice whose post fails goes back to Draft with the posting's 
   company
 }) => {
   const groupAccountId = `${company.prefix}-group-account`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({
@@ -855,7 +877,7 @@ test("a purchase invoice whose post fails goes back to Draft with the posting's 
 
   const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.message).toBe("Cannot post to a group account");
+  expect(result).toBeRefused({ message: "Cannot post to a group account" });
   expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Draft");
 });
 
@@ -872,7 +894,7 @@ test("a posted purchase invoice is refused and left posted", async ({
 
   const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(result).toBeRefused({ category: "conflict" });
   expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Open");
 });
 
@@ -901,12 +923,12 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
     bankAccount: reimbursement.account("expense")
   });
 
-  expect(result.error).toBeNull();
-  expect(result.data?.warning).toEqual(expect.any(String));
+  expect(result).toBeOk();
+  expect(result.unwrap().warning).toEqual(expect.any(String));
   const payment = await reimbursement.db
     .selectFrom("payment")
     .select(["status", "employeeId"])
-    .where("id", "=", result.data!.paymentId)
+    .where("id", "=", result.unwrap()!.paymentId)
     .executeTakeFirstOrThrow();
   expect(payment).toEqual({
     status: "Draft",
@@ -915,7 +937,7 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
   const applied = await reimbursement.db
     .selectFrom("invoiceSettlement")
     .select(["targetReimbursementId", "sourceAmount"])
-    .where("paymentId", "=", result.data!.paymentId)
+    .where("paymentId", "=", result.unwrap()!.paymentId)
     .execute();
   expect(
     applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
@@ -925,7 +947,7 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
 /** A second supplier for the company. */
 async function otherSupplier(company: Company) {
   const id = `${company.prefix}-other-supplier`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("supplier")
       .values({
@@ -966,7 +988,7 @@ test("a posted purchase invoice refuses a new supplier and keeps its own", async
     supplierId: other
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
     supplierId: company.supplierId,
     supplierReference: null
@@ -989,7 +1011,7 @@ test("a posted purchase invoice still takes its other fields with the same suppl
     supplierReference: "REF-2"
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
     supplierId: company.supplierId,
     supplierReference: "REF-2"
@@ -1009,7 +1031,7 @@ test("a draft purchase invoice changes supplier", async ({ company }) => {
     supplierId: other
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await purchaseInvoiceRow(company, invoiceId)).supplierId).toBe(other);
 });
 
@@ -1021,8 +1043,8 @@ test("the sales void operation refuses a settled invoice before the posting runs
 
   const result = await voidSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("rule");
-  expect(result.error?.message).toBe(SALES_INVOICE_SETTLED_VOID_ERROR);
+  expect(result).toBeRefused({ category: "rule" });
+  expect(result).toBeRefused({ message: SALES_INVOICE_SETTLED_VOID_ERROR });
   expect((await salesInvoiceRow(company, invoiceId)).status).not.toBe("Voided");
 });
 
@@ -1032,7 +1054,7 @@ test("the purchase void operation refuses a settled invoice before the posting r
   const invoiceId = await postSuppliesInvoice(company);
   // A posted disbursement that only writes the invoice off.
   const paymentId = `${company.prefix}-disbursement`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -1070,7 +1092,7 @@ test("the purchase void operation refuses a settled invoice before the posting r
 
   const result = await voidPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("rule");
-  expect(result.error?.message).toBe(PURCHASE_INVOICE_SETTLED_VOID_ERROR);
+  expect(result).toBeRefused({ category: "rule" });
+  expect(result).toBeRefused({ message: PURCHASE_INVOICE_SETTLED_VOID_ERROR });
   expect(await purchaseInvoiceStatus(company, invoiceId)).not.toBe("Voided");
 });

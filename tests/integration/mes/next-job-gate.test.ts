@@ -14,8 +14,8 @@ import {
   type Company,
   createJob,
   createWorkCenter,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
@@ -23,7 +23,7 @@ import { expect, test } from "@tests/helpers/test";
 async function queue(company: Company) {
   const workCenterId = await createWorkCenter(company);
   const jobs = [await createJob(company, "1"), await createJob(company, "2")];
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ requireNextJob: true })
@@ -86,7 +86,7 @@ test("another company's job on this location never becomes the next job", async 
 }) => {
   const { workCenterId, first } = await queue(company);
   const stray = await createJob(otherCompany, "9");
-  await seed(otherCompany, async (trx) => {
+  await seedBatch(otherCompany, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready", locationId: company.locationId })
@@ -125,7 +125,7 @@ test("allows an operation that already has time on it", async ({
   company
 }) => {
   const { second } = await queue(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("productionEvent")
       .values({

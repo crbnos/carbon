@@ -86,6 +86,35 @@ describe("OAuth state session", () => {
 
     expect(second.state).toBe(first.state);
   });
+
+  // The callback stores the environment and app it reads here, so a state
+  // issued for production must never serve a sandbox connect.
+  it("issues a new state for another environment or app and returns it to the callback", async () => {
+    const production = { ...expected, environment: "production" };
+    const first = await issueOAuthState(production);
+    const sandbox = {
+      ...expected,
+      environment: "sandbox",
+      clientId: "own-app",
+      pendingAppId: "pending-1"
+    };
+    const second = await issueOAuthState(
+      sandbox,
+      requestWithCookie(cookieHeader(first.cookie))
+    );
+
+    expect(second.state).not.toBe(first.state);
+    const consumed = await consumeOAuthState(
+      requestWithCookie(cookieHeader(second.cookie)),
+      second.state,
+      expected
+    );
+    expect(consumed.payload).toEqual({
+      environment: "sandbox",
+      clientId: "own-app",
+      pendingAppId: "pending-1"
+    });
+  });
 });
 
 // One redirect URI serves every workflow piece, so their callback finds the

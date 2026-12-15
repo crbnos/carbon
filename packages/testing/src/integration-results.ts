@@ -5,8 +5,8 @@
 // node integration-results.ts [--summary] <report dir> <tests root>
 // Prints an integration run's report (with --summary, its counts and failures
 // alone, for a comment) from what `crbn test --integration`
-// wrote in the directory: `vitest.json` (Vitest's json reporter) and
-// `sql.json`. CI runs it with Node alone.
+// wrote in the directory: `vitest.json` (Vitest's json reporter). CI runs it
+// with Node alone.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,14 +23,11 @@ const read = (name: string) => {
 };
 const sourceRoot = process.env.CARBON_TEST_SOURCE_URL;
 process.stdout.write(
-  renderResultsTable(
-    integrationReport(read("vitest.json"), read("sql.json") ?? [], testsRoot),
-    {
-      suite: "Integration tests",
-      list: !summary,
-      sourceUrl: sourceRoot
-        ? (file, line) => `${sourceRoot}/${file}#L${line}`
-        : undefined
-    }
-  )
+  renderResultsTable(integrationReport(read("vitest.json"), testsRoot), {
+    suite: "Integration tests",
+    list: !summary,
+    sourceUrl: sourceRoot
+      ? (file, line) => `${sourceRoot}/${file}#L${line}`
+      : undefined
+  })
 );

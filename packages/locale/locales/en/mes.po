@@ -281,9 +281,6 @@ msgstr "{station} asked for it. Nothing is delivered, and the request leaves the
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
 
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} timer started"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
@@ -2369,6 +2366,9 @@ msgstr "No stock"
 msgid "No stock at this location"
 msgstr "No stock at this location"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "No time can be logged on it until it's resumed."
+
 msgid "No time entries for this week"
 msgstr "No time entries for this week"
 
@@ -3097,6 +3097,9 @@ msgstr "Removed signature"
 
 msgid "Rename"
 msgstr "Rename"
+
+msgid "Rental"
+msgstr "Rental"
 
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reopen the subassembly and create a replacement unit"
@@ -3946,6 +3949,9 @@ msgstr "The lot will be marked Passed and {remaining} remaining unit(s) will be 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 
+msgid "The serial lookup failed. Try again."
+msgstr "The serial lookup failed. Try again."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4027,6 +4033,9 @@ msgstr "This job has no bill rate. Ask the office to set it before the time is b
 
 msgid "This job has no operations"
 msgstr "This job has no operations"
+
+msgid "This job is paused"
+msgstr "This job is paused"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "This label does not belong to a unit in this company"

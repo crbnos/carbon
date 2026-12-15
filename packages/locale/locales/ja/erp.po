@@ -272,7 +272,7 @@ msgstr "{0, plural, one {一致する行を約#件選択しました} other {一
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr "{0, plural, one {発注書を#件承認しました。} other {発注書を#件承認しました。}}"
+msgstr "{0, plural, one {# 件の発注書を承認しました。} other {# 件の発注書を承認しました。}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -284,7 +284,7 @@ msgstr "{0, plural, one {# 件の割当を複製しました} other {# 件の割
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr "{0, plural, one {発注書#件を承認できませんでした:} other {発注書#件を承認できませんでした:}}"
+msgstr "{0, plural, one {# 件の発注書を承認できませんでした:} other {# 件の発注書を承認できませんでした:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -320,7 +320,7 @@ msgstr "{0, plural, one {このパスを削除すると、#件の接続も切断
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr "{0, plural, one {承認できない、または承認が不要になった発注書#件をスキップしました。} other {承認できない、または承認が不要になった発注書#件をスキップしました。}}"
+msgstr "{0, plural, one {承認できない、または承認が不要になった # 件をスキップしました。} other {承認できない、または承認が不要になった # 件をスキップしました。}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -881,8 +881,14 @@ msgstr "{lotSize} 中 {acceptedQuantity} を承諾。残りは NCR がクロー�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} は転記済の履歴があるため、削除できません。"
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {下書きにシリアル番号を # 件追加しました。} other {下書きにシリアル番号を # 件追加しました。}}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "入力済み {already} + 新規 {added} = 入荷待ち {toReceive}"
+
+msgid "{already} previously entered · {added} new"
+msgstr "入力済み {already} 件 · 新規 {added} 件"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}個の部品はスキップ済 — 既に進行中の製造指図があります"
@@ -1007,7 +1013,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {一致する#行をすべて選択しました} other {一致する#行をすべて選択しました}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr "{count, plural, one {発注書#件を承認} other {発注書#件を承認}}"
+msgstr "{count, plural, one {# 件の発注書を承認} other {# 件の発注書を承認}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {# バッチを解散} other {# バッチを解散}}"
@@ -1187,8 +1193,8 @@ msgstr "{inserted, plural, one {# 部品を作成} other {# 部品を作成}}"
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} 件が挿入されました、{updated} 件が更新されました、{0} 件の修正が必要です、{1} 件がスキップされました。"
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {ファイルに # 件の問題があります。ファイルを修正して差し替えてください。すべての行が問題ない状態になるまで、何も適用されません。} other {ファイルに # 件の問題があります。ファイルを修正して差し替えてください。すべての行が問題ない状態になるまで、何も適用されません。}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {以下の問題を修正し、ファイル全体をもう一度アップロードしてください。} other {以下の # 件の問題を修正し、ファイル全体をもう一度アップロードしてください。}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
@@ -1505,6 +1511,9 @@ msgstr "{statusTotal, plural, other {合計 # 件の不適合}}"
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} はオープンのままになります"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {稼働中のタイマー#件が停止します} other {稼働中のタイマー#件が停止します}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# 仕入先は税率を持っていますが、税コードがありません。それを選択してから「税コードを割り当て」を選択してください。} other {# 仕入先は税率を持っていますが、税コードがありません。それらを選択してから「税コードを割り当て」を選択してください。}}"
 
@@ -1516,6 +1525,9 @@ msgstr "{termMonths, plural, one {# ヶ月} other {# ヶ月}}"
 
 msgid "{toReceive} to receive"
 msgstr "入荷待ち {toReceive}"
+
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {シリアル番号を # 件入力済み} other {シリアル番号を # 件入力済み}}"
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, other {# 件の値を結合しました。}}"
@@ -1651,9 +1663,6 @@ msgstr "≥ 以上"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 お知らせ：{0}にアカウントが erp.try.carbon.ms に移行されます"
-
-msgid "0 applied"
-msgstr "0 件適用済み"
 
 msgid "0 operations"
 msgstr "0 件の工程"
@@ -1793,6 +1802,9 @@ msgstr "3Dモデル"
 msgid "3h"
 msgstr "3時間"
 
+msgid "4 digits"
+msgstr "4桁"
+
 msgid "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 msgstr "CLINは4桁、SubCLINはさらに2文字または数字"
 
@@ -1877,9 +1889,6 @@ msgstr "このプロセスの\"一致必須\"ルールにより、これらは�
 msgid "A 3D model the operator can turn around"
 msgstr "作業者が回転させることができる3Dモデル"
 
-msgid "A 4-digit PIN is generated when the operator is created."
-msgstr "4 桁の PIN は、作業者が作成されるときに生成されます。"
-
 msgid "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 msgstr "4\" x 2\" または 3\" x 2\" ラベルは、Zebra などのサーマルプリンター向けに 1 ラベルに 1 枚のカードを印刷します。"
 
@@ -1942,6 +1951,9 @@ msgstr "1つの会社は一度に1つのOnshapeにしか接続できません。
 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "1つの会社は一度に1つのOnshapeにしか接続できません。Onshapeをアンインストールしてから、Onshape Governmentを接続してください。"
+
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "本番の前に操作を試すための会社です。メールはチームと許可した宛先にのみ届きます。"
 
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "自社で最初から最後まで完成製品を設計・製造する会社です（ここでは、ヒューマノイドロボットを製造するショップ）。別の会社の仕様に従って部品を製造するのではなく。"
@@ -3388,6 +3400,9 @@ msgstr "少なくとも1つの資産を追加してください。"
 msgid "Add at least one line."
 msgstr "少なくとも1つの明細を追加してください。"
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "列見出しの下に少なくとも 1 行追加して、もう一度お試しください。"
+
 msgid "Add at least one service."
 msgstr "少なくとも1つの外注サービスを追加してください。"
 
@@ -3501,6 +3516,9 @@ msgstr "ヘッダーを追加"
 
 msgid "Add Invoice"
 msgstr "請求書を追加"
+
+msgid "Add it to your app's redirect URLs."
+msgstr "アプリのリダイレクトURLに追加してください。"
 
 msgid "Add Item"
 msgstr "アイテムを追加"
@@ -4151,9 +4169,6 @@ msgstr "{otherStationNames}でも実施中"
 msgid "Also notify"
 msgstr "また通知する"
 
-msgid "Also on this receipt, posting with it"
-msgstr "この入荷の他の明細も、転記に含める"
-
 msgid "Always"
 msgstr "常に"
 
@@ -4519,7 +4534,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "年間。会社の増分借入金利から開始します"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr "ほかの変更が同時に保存されました。もう一度お試しください。"
+msgstr "同時に別の変更が保存されました。もう一度お試しください。"
 
 msgid "Another company in the group has transactions"
 msgstr "グループ内の別の会社に取引があります"
@@ -4735,6 +4750,9 @@ msgstr "適用中"
 
 msgid "Applying demo data"
 msgstr "デモデータを適用中"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "適用すると、これらのシリアル番号と入荷数量が下書きに保存されます。入荷を転記すると在庫が更新されます。"
 
 msgid "Apportioned"
 msgstr "按分"
@@ -5694,6 +5712,9 @@ msgstr "製造指図を添付"
 msgid "Attach Part Files Automatically"
 msgstr "部品ファイルを自動で添付"
 
+msgid "Attach supporting documents"
+msgstr "関連ドキュメントを添付"
+
 msgid "Attach to line"
 msgstr "明細に添付"
 
@@ -6118,6 +6139,9 @@ msgstr "バッチ数量"
 
 msgid "Batch Size"
 msgstr "バッチサイズ"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "バッチのタイマーは稼働を続けます。バッチには他の製造指図も含まれるためです。"
 
 msgid "Batch tracking"
 msgstr "バッチ追跡"
@@ -7071,6 +7095,18 @@ msgstr "Carbonクライアントが見つかりません"
 msgid "Carbon column"
 msgstr "Carbonカラム"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "保存したクライアントシークレットを Carbon が読み取れませんでした。Ramp をもう一度接続してください。"
+
+msgid "Carbon field"
+msgstr "Carbon の項目"
+
+msgid "Carbon generates a new 4-digit PIN unless you choose one."
+msgstr "選択しない場合、Carbonが新しい4桁のPINを生成します。"
+
+msgid "Carbon generates a PIN unless you choose one."
+msgstr "選択しない場合、CarbonがPINを生成します。"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbonが会社の運用方法に従って構成されており、データがロードされ、チームがそれを自信を持って使用できるようになります。その場合、本番環境へのリリースの準備ができています。"
 
@@ -7097,6 +7133,9 @@ msgstr "Carbonの部品番号、次に仕入先の部品番号"
 
 msgid "Carbon Posted"
 msgstr "カーボン転記済み"
+
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon は {integrationName} のデモデータをこの会社の元帳に転記し、そのデータは残ります。サンドボックスはテスト用の会社にのみ接続してください。"
 
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbonはこの日付以降のすべての文書を転記します。現在の期間または前の3つの期間のいずれかの最初の日を選択してください。"
@@ -7132,6 +7171,9 @@ msgstr "Carbon専用 · この得意先の実際の目標を記入します。�
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon専用 · 得意先がこのテキストを確認します。ロックされます。"
 
+msgid "Carbon's {integrationName} app"
+msgstr "Carbon の {integrationName} アプリ"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Carbonのデフォルトのパスワードレスサインイン：メール送信された一度限りのリンクをクリックするだけでサインイン。パスワードを覚えたり漏らしたりする心配がありません。"
 
@@ -7143,6 +7185,9 @@ msgstr "Carbonの計画実行は供給を所要量に対してネット化し、
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Carbonの生産指示 — 1つの製造指図は、自身のコピーされた製法と工順から1つの品目の数量を製造します。"
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "このサイトでは Carbon の Ramp アプリは利用できません"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Carbonの生産現場アプリ：作業者が工程を実行し、数量を報告し、材料を出庫し、リリース済の製造指図に対してリアルタイムで時間を記録します。"
@@ -7579,6 +7624,9 @@ msgstr "列を選択"
 msgid "Choose a CSV file"
 msgstr "CSV ファイルを選択"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "5 MB 以下の CSV ファイルを選択してください。"
+
 msgid "Choose a customer"
 msgstr "得意先を選択"
 
@@ -7640,6 +7688,12 @@ msgstr "この返品に明細を追加する方法を選択してください。
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "別の場所へ送る在庫では「移動」を、在庫が必要な保管ユニットでは「補充」を選択してください。"
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "CSV ファイルを 1 つ選択してください。スプレッドシートは .csv 形式で保存してからアップロードしてください。"
+
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "本番環境またはサンドボックスを選択してから、もう一度接続してください。"
+
 msgid "Choose Return To for {unitName}"
 msgstr "{unitName}の返却先を選択"
 
@@ -7694,6 +7748,9 @@ msgstr "移動先を選択"
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "品目、見積、製造指図上の部品表エクスプローラーが各明細を説明またはアイテムIDのどちらでラベル付けするかを選択します。"
 
+msgid "Choose which column Carbon should read for each field."
+msgstr "各項目について、Carbon が読み込む列を選択してください。"
+
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "新規の発注書明細に印刷する部品番号を選択します。仕入先ごとにこの設定を上書きでき、各明細でも変更できます。"
 
@@ -7705,6 +7762,9 @@ msgstr "あなたのスタイルを選択"
 
 msgid "Chosen"
 msgstr "選択済み"
+
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "接続時に選択され、このインストールで固定されます。ドキュメントが同期されると、この会社では環境が固定されます。"
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "接続時に選択され、このインストール用に固定されています。変更するには、アンインストールして別のモードで再接続してください。"
@@ -7808,6 +7868,12 @@ msgstr "クリックまたはドラッグして置き換え"
 msgid "Click to rename"
 msgstr "クリックして名前を変更"
 
+msgid "Client ID"
+msgstr "クライアント ID"
+
+msgid "Client secret"
+msgstr "クライアントシークレット"
+
 msgid "CLIN"
 msgstr "CLIN"
 
@@ -7874,6 +7940,9 @@ msgstr "レポートを閉じる"
 
 msgid "Close Status"
 msgstr "閉鎖ステータス"
+
+msgid "Close the dialog and connect again."
+msgstr "ダイアログを閉じて、もう一度接続してください。"
 
 msgid "Closed"
 msgstr "クローズ"
@@ -7980,6 +8049,9 @@ msgstr "列ディメンション"
 
 msgid "Column field"
 msgstr "列フィールド"
+
+msgid "Column headings only"
+msgstr "列見出しのみ"
 
 msgid "Column visibility and order"
 msgstr "列の表示と順序"
@@ -8455,6 +8527,9 @@ msgstr "マッピングを確認"
 msgid "Confirm Skip"
 msgstr "スキップを確認"
 
+msgid "Confirm this is a test company"
+msgstr "テスト用の会社であることを確認"
+
 msgid "Confirm version {version}"
 msgstr "バージョン {version} を確定"
 
@@ -8497,6 +8572,9 @@ msgstr "接続"
 msgid "Connect {appName}"
 msgstr "{appName} に接続"
 
+msgid "Connect {integrationName}"
+msgstr "{integrationName} に接続"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Carbonを会計、プロジェクト管理、CADツールなど、さまざまなツールに接続できます。"
 
@@ -8509,6 +8587,9 @@ msgstr "Linear イシューを接続"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "機械監視デバイスを作業区に接続して、読み込まれた工程に対して機械時間を記録します。"
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "その環境で Ramp に接続するか、この会社には別の会社を使用してください。"
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "まず設定→連携の下でSlackに接続します。"
 
@@ -8520,6 +8601,12 @@ msgstr "条件に一致しないときに実行するノードにOtherwiseハン
 
 msgid "Connect the outside tools your company already runs on"
 msgstr "会社がすでに実行している外部ツールに接続"
+
+msgid "Connect this integration first"
+msgstr "先にこの連携を接続してください"
+
+msgid "Connect this integration from Install"
+msgstr "インストールから、この連携に接続"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "IDプロバイダーのメタデータURLまたは生のメタデータXMLを貼り付けて接続します。どちらか一つだけを入力してください。"
@@ -8560,6 +8647,9 @@ msgstr "コンソールオペレーター"
 
 msgid "Console Operator Created"
 msgstr "コンソールオペレーターが作成されました"
+
+msgid "Console terminals start the timer"
+msgstr "コンソール端末がタイマーを開始"
 
 msgid "Construction in Progress"
 msgstr "建設中資産"
@@ -9032,6 +9122,9 @@ msgstr "見積番号をコピー"
 msgid "Copy quote unique identifier"
 msgstr "見積の一意識別子をコピー"
 
+msgid "Copy redirect URL"
+msgstr "リダイレクト URL をコピー"
+
 msgid "Copy return number"
 msgstr "返品番号をコピー"
 
@@ -9335,6 +9428,9 @@ msgstr "文書が読み込めません: {0}"
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "計画オーダーを読み込めませんでした。代わりに計画提案から数量を決定しました。"
 
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "ファイルを読み取れませんでした。CSV 形式で保存し、もう一度お試しください。"
+
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
 #. placeholder {1}: data.failed .map((f) => `${f.readableId} (${f.message})`) .join(", ")
@@ -9396,6 +9492,12 @@ msgstr "プロバイダーのディメンションターゲットを読み込め
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "プロバイダーの税率を読み込めませんでした。接続を確認してリロードしてください。"
 
+msgid "Couldn't read the connect form"
+msgstr "接続フォームを読み込めませんでした"
+
+msgid "Couldn't read your Ramp app"
+msgstr "Ramp アプリを読み取れませんでした"
+
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "ジョブを再スケジュールできませんでした。もう一度お試しください。"
 
@@ -9419,6 +9521,9 @@ msgstr "{name} の接続を開始できませんでした"
 
 msgid "Couldn't start the authorization."
 msgstr "認可を開始できませんでした。"
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Ramp の接続を開始できませんでした"
 
 msgid "Count"
 msgstr "数"
@@ -11842,6 +11947,9 @@ msgstr "キャンセルしない"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "能力を持つまで、このプロセスで作業させない。"
 
+msgid "Don't Pause"
+msgstr "一時停止しない"
+
 msgid "Don't see a serial number?"
 msgstr "シリアル番号が見つかりませんか?"
 
@@ -11983,6 +12091,9 @@ msgstr "図面が置き換えられました。バルーン配置は削除され
 
 msgid "drawings"
 msgstr "図面"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "CSV をここにドロップするか、クリックして選択"
 
 msgid "Drop a drawing or model"
 msgstr "図面またはモデルをドロップ"
@@ -12251,7 +12362,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "各操作の未使用材料は操作が完了するとすぐに戻されます。"
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr "承認できる発注書はそれぞれ発行され、PDFが保存されます。残りはスキップされます。仕入先へのメール送信はありません。"
+msgstr "承認できる発注書は、リリース済になり、PDFが保存されます。残りはスキップされます。仕入先にメールは送信されません。"
 
 msgid "Each payment is due on the first day of its period."
 msgstr "各支払は期間の初日に支払期日になります。"
@@ -12890,6 +13001,9 @@ msgstr "「返信先」ヘッダーとして設定するメールアドレス"
 msgid "Email Domains"
 msgstr "メールドメイン"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Emailが設定されていません。請求書は転記されますが、メールは送信されず、各請求書には「未送信」と表示されます。"
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "メール通知はあなたの会社の現在のプランに含まれていません。メール設定が有効になっている場合は適用されます。"
 
@@ -12907,6 +13021,12 @@ msgstr "メール送信済"
 
 msgid "Emails"
 msgstr "メール"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "メールの件名には [Sandbox] が付きます。Stripe の送信は無効です。"
+
+msgid "Emails go only to your team"
+msgstr "メールはチームにのみ送信されます"
 
 msgid "Emails of the attendees (guests)"
 msgstr "参加者（ゲスト）のメールアドレス"
@@ -13046,6 +13166,9 @@ msgstr "すべての買掛金請求書を単一の請求先住所にルーティ
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "すべての売掛金請求書を単一の請求先住所にルーティングするために有効にします。"
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "有効にすると、メールはチームと許可した宛先にのみ送信されます。"
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "リスト、フォーム、ドロップダウンに読みやすい得意先IDを表示するために有効にします。"
@@ -13192,6 +13315,9 @@ msgstr "Webアドレスを入力してください（例: https://example.com）
 msgid "Enter a YouTube video link"
 msgstr "YouTube動画リンクを入力"
 
+msgid "Enter an email address or an @domain"
+msgstr "メールアドレスまたは @ドメインを入力してください"
+
 msgid "Enter an item and quantity yourself."
 msgstr "品目と数量を手動で入力してください。"
 
@@ -13209,6 +13335,9 @@ msgstr "借方を正の数で、貸方を負の数で入力してください。
 
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "{lotSize} のロットのうち合格した数量を入力してください。承諾数量は格納できます。残りは NCR がクローズされるまで保留されます。"
+
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Ramp に表示されているとおりにクライアント ID とクライアントシークレットを入力し、もう一度接続してください。"
 
 msgid "Enter number…"
 msgstr "数字を入力..."
@@ -13309,6 +13438,9 @@ msgstr "エントリーを更新しました"
 
 msgid "Entry window (days)"
 msgstr "エントリウィンドウ（日）"
+
+msgid "Environment"
+msgstr "環境"
 
 msgid "Environmental"
 msgstr "エントリを更新"
@@ -13813,9 +13945,6 @@ msgstr "有効期限"
 
 msgid "Expiration Date"
 msgstr "有効期限"
-
-msgid "Expiration Date (optional)"
-msgstr "有効期限（任意）"
 
 msgid "Expiration date for new serials"
 msgstr "新規シリアル番号の有効期限"
@@ -14700,6 +14829,9 @@ msgstr "固定資産が存在する"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "バッチサイズが標準と異なる場合の固定原価配賦差異"
 
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "このインストールで固定されます。ドキュメントが同期されると、この会社では環境が固定されます。"
+
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "会計期間に転記またはクローズされた後は固定されます。変更するにはすべてのオープン期間を削除してください。"
 
@@ -14786,6 +14918,9 @@ msgstr "フォーム6765セクションE用"
 
 msgid "For job {jobReadableId}"
 msgstr "製造指図 {jobReadableId} 向け"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "保存期間が「{mode}」に設定された部品を新たに追加する場合は、有効期限を YYYY-MM-DD 形式で入力してください。その他の部品では空欄にしてください。"
 
 msgid "Force delete"
 msgstr "強制削除"
@@ -15132,9 +15267,6 @@ msgstr "総勘定元帳と月末決算"
 msgid "Generate"
 msgstr "生成"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "新しい 4 桁の PIN を生成します。作業者の現在の PIN は直ちに使用できなくなります。"
-
 msgid "Generate and send customer invoices"
 msgstr "得意先請求書を生成して送信する"
 
@@ -15156,8 +15288,14 @@ msgstr "材料のプロパティに基づいて材料IDと説明を生成しま�
 msgid "Generate Picking List"
 msgstr "ピッキングリストを生成"
 
+msgid "Generate the PIN"
+msgstr "PINを生成"
+
 msgid "Generated {created} steps from the motion plan"
 msgstr "モーションプランから {created} ステップを生成"
+
+msgid "Generated by Carbon"
+msgstr "Carbonで生成"
 
 msgid "Generated from a rental agreement. Change the agreement to change this line."
 msgstr "レンタル契約から生成されています。この明細を変更するには、契約を変更してください。"
@@ -16146,6 +16284,12 @@ msgstr "インポート結果"
 msgid "Import serial numbers"
 msgstr "シリアル番号をインポート"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "仕入先の CSV からシリアル番号をインポートします。Carbon が入荷数量を計算し、保存前に確認できます。"
+
+msgid "Import supplier serial numbers"
+msgstr "仕入先のシリアル番号をインポート"
+
 msgid "Import WBS"
 msgstr "WBSをインポート"
 
@@ -17124,6 +17268,9 @@ msgstr "問題：ユニットの保留"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "また、入荷 {receipts} も取り消します。入荷した在庫は除去され、それらの転記は反対仕訳されます。その後にその在庫が使用されている場合は拒否されます。"
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "Ramp の本番環境にのみ接続します。お使いの Ramp アプリを使用してください。"
+
 msgid "It could not start. Try again."
 msgstr "開始できませんでした。もう一度試してください。"
 
@@ -17146,7 +17293,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "「{table}」レコードで引き続き使用されています。先にそれを除去。"
 
 msgid "It is still used by another record; remove that first."
-msgstr "ほかのレコードでまだ使用中です。先に削除してください。"
+msgstr "別のレコードで引き続き使用されています。先にそれを除去してください。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "仕入先側の帳簿には一切影響しません。先に注文の出荷と前払金を取消し、仕入先請求書から明細を除去してください。それまでは拒否されます。"
@@ -17298,6 +17445,9 @@ msgstr "その金額は各明細が請求待ちしている金額に戻ります
 msgid "Its design may change before the change notice is released."
 msgstr "変更通知のリリース前に、そのデザインが変わる可能性があります。"
 
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "その Ramp アプリは置き換えられたか、保存されていません。Ramp にもう一度接続してください。"
+
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "その売上高は各明細が計上待ちしている金額に戻ります。"
 
@@ -17373,6 +17523,9 @@ msgstr "製造指図工程"
 
 msgid "Job Operations"
 msgstr "指図工程"
+
+msgid "Job paused"
+msgstr "製造指図は一時停止中"
 
 msgid "Job Priority"
 msgstr "ジョブ優先度"
@@ -17500,6 +17653,9 @@ msgstr "元の解像度を維持"
 
 msgid "Keep Job"
 msgstr "製造指図を保持"
+
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "先頭のゼロは残してください。数量列は不要です。"
 
 msgid "Keep Line"
 msgstr "明細を維持"
@@ -19036,6 +19192,9 @@ msgstr "マスターレコード"
 msgid "Match"
 msgstr "マッチ"
 
+msgid "Match {missingField} to preview."
+msgstr "プレビューするには「{missingField}」を対応付けてください。"
+
 msgid "Match all"
 msgstr "すべてに一致"
 
@@ -19057,14 +19216,23 @@ msgstr "名前で一致"
 msgid "Match by rate"
 msgstr "レートで一致"
 
+msgid "Match columns"
+msgstr "列の対応付け"
+
 msgid "Match found: {matchedId}"
 msgstr "一致が見つかりました: {matchedId}"
 
 msgid "Match none"
 msgstr "いずれにも一致しない"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "プレビューするには、部品番号とシリアル番号に対応する列を選択してください。"
+
 msgid "Matched"
 msgstr "照合済み"
+
+msgid "Matched columns"
+msgstr "対応付けた列"
 
 msgid "matches"
 msgstr "一致する"
@@ -19902,6 +20070,9 @@ msgstr "意思決定権を持つ社内プロジェクト責任者を指定する
 
 msgid "Name the new element, then press Enter"
 msgstr "新しい要素に名前を付けてEnterキーを押してください"
+
+msgid "name@company.com or @company.com"
+msgstr "name@company.com または @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名前はハブ全体でそれらのロールが参照されている場所に入力されます。"
@@ -20790,6 +20961,9 @@ msgstr "変更なし"
 msgid "No changes recorded"
 msgstr "変更が記録されていません"
 
+msgid "No changes were made"
+msgstr "変更はありません"
+
 msgid "No changes yet."
 msgstr "まだ変更がありません。"
 
@@ -21451,7 +21625,7 @@ msgid "No projects yet"
 msgstr "プロジェクトがまだありません"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr "発注書は承認されませんでした。承認待ちのものがありませんでした。"
+msgstr "発注書は承認されませんでした。いずれもあなたの承認待ちではありません。"
 
 msgid "No purchases in this period"
 msgstr "この期間に購入がありません"
@@ -21467,6 +21641,9 @@ msgstr "見積辞退理由"
 
 msgid "No Quote Reasons"
 msgstr "見積辞退理由"
+
+msgid "No Ramp environment chosen"
+msgstr "Ramp の環境が選択されていません"
 
 msgid "No rate"
 msgstr "レートなし"
@@ -21901,6 +22078,9 @@ msgstr "個データが不足しています"
 
 msgid "Not feasible"
 msgstr "実現不可能"
+
+msgid "Not for a company with real books"
+msgstr "実際の帳簿を持つ会社には使用しないでください"
 
 msgid "Not funded"
 msgstr "未資金化"
@@ -22495,6 +22675,9 @@ msgstr "そこにはシリアル番号付きの{quantity}のみ"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "受注の請求可能残高は{remaining}のみです"
 
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "サンドボックスモードを有効にできるのは Carbon のスタッフのみです。"
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "下書きの手順書のみが編集可能です。有効またはアーカイブ済の手順書を変更するには、新しいバージョンを作成してください。"
 
@@ -22845,9 +23028,6 @@ msgstr "開いている"
 
 msgid "Opening"
 msgstr "開始残高"
-
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "操作を開くとそのタイマーが開始され、作業開始時点から時間が追跡されます。"
 
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "このアセットがCarbonに追加される前に既に予約されていた減価償却の期首残高（新規取得の場合は0を使用してください）。"
@@ -23625,6 +23805,9 @@ msgstr "パス"
 msgid "Pause"
 msgstr "一時停止"
 
+msgid "Pause Job"
+msgstr "製造指図を一時停止"
+
 msgid "Pause Reason"
 msgstr "一時停止理由"
 
@@ -24116,6 +24299,9 @@ msgstr "個/分"
 msgid "Pin"
 msgstr "ピン"
 
+msgid "PIN"
+msgstr "PIN"
+
 #. placeholder {0}: report.name
 #. placeholder {0}: view.name
 msgid "Pin {0}"
@@ -24546,6 +24732,9 @@ msgstr "優先仕入先"
 msgid "Prefix"
 msgstr "プレフィックス"
 
+msgid "Preparing preview…"
+msgstr "プレビューを準備中…"
+
 msgid "Preparing the backup for restore…"
 msgstr "バックアップを復元用に準備しています…"
 
@@ -24594,6 +24783,9 @@ msgstr "コマンドを実行するには「/」を押してください"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "'/' でコマンド、{mentionChar} で部品をメンション"
 
+msgid "Press Install on its card to connect it."
+msgstr "接続するには、そのカードの「インストール」を押してください。"
+
 msgid "Prev"
 msgstr "前へ"
 
@@ -24608,6 +24800,9 @@ msgstr "設備の予防保全スケジュール"
 
 msgid "Preview"
 msgstr "プレビュー"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "プレビューやキャンセルをしても、下書きは変更されません。"
 
 msgid "Preview failed: {error}"
 msgstr "プレビューに失敗しました: {error}"
@@ -24883,6 +25078,10 @@ msgstr "製品サポート"
 
 msgid "Production"
 msgstr "生産"
+
+msgctxt "provider environment"
+msgid "Production"
+msgstr "本番環境"
 
 msgid "Production Dashboard"
 msgstr "生産ダッシュボード"
@@ -25797,8 +25996,14 @@ msgstr "Ramp が接続を拒否しました"
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp が認可コードを返しませんでした"
 
+msgid "Ramp is connected to another environment"
+msgstr "Ramp は別の環境に接続されています"
+
 msgid "Ramp rejected the authorization"
 msgstr "Ramp が認可を拒否しました"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Ramp サンドボックスのデータはこの会社の元帳に転記されます。サンドボックスはテスト用の会社にのみ接続してください。"
 
 msgid "Ran at the time"
 msgstr "その時間に稼働"
@@ -26022,6 +26227,9 @@ msgstr "受取ID"
 msgid "Receipt Line"
 msgstr "領収書行"
 
+msgid "Receipt line {lineNumber}"
+msgstr "入荷明細 {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "領収書行"
 
@@ -26162,6 +26370,9 @@ msgstr "最近使用した"
 
 msgid "Recertify Every (Days)"
 msgstr "再認定 (日)"
+
+msgid "Recipients"
+msgstr "受信者"
 
 msgid "Recognition"
 msgstr "計上"
@@ -26332,6 +26543,9 @@ msgstr "赤"
 
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "赤は人手不足、緑は充足、琥珀色は必要人数以上の人員です。"
+
+msgid "Redirect URL"
+msgstr "リダイレクト URL"
 
 msgid "Redirecting to verification page..."
 msgstr "検証ページにリダイレクト中..."
@@ -26647,6 +26861,9 @@ msgstr "計画から {deletingName} を除去しますか？"
 msgid "Remove {email}"
 msgstr "{email} を削除"
 
+msgid "Remove {entry}"
+msgstr "{entry} を削除"
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} を削除"
@@ -26832,6 +27049,9 @@ msgstr "レンタル請求書"
 
 msgid "Rental"
 msgstr "レンタル"
+
+msgid "Rental {agreement}"
+msgstr "レンタル契約 {agreement}"
 
 msgid "Rental agreement"
 msgstr "レンタル契約"
@@ -27235,6 +27455,9 @@ msgstr "所要日"
 
 msgid "Required Date"
 msgstr "所要日"
+
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "「{mode}」に設定された部品では必須です。YYYY-MM-DD 形式で入力してください（例：2027-06-30）。"
 
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "管理された環境では必須です。監査ログはオフにできません。"
@@ -27804,6 +28027,9 @@ msgstr "製造指図が完了すると、レビューが再び開き、次のバ
 msgid "Review opens when the Job is completed."
 msgstr "レビューは、製造指図が完了すると開始されます。"
 
+msgid "Review receipt"
+msgstr "入荷内容の確認"
+
 msgid "Review Status"
 msgstr "レビューステータス"
 
@@ -27812,6 +28038,9 @@ msgstr "タイムシートの変更をまず確認してください"
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "期間の貸借対照表と損益計算書をレビューして、数字が正しいことを確認してください。これは手動の承認です。レビュー後、完了にマークしてください。"
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "入荷内容を確認し、在庫への受け入れ準備完了後に「転記」を選択してください。"
 
 msgid "Review the record to make a correction as the next version."
 msgstr "レコードをレビューし、修正を次のバージョンとして加えます。"
@@ -28331,6 +28560,9 @@ msgstr "サンプルサイズ"
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "サンプルサイズ {0} · 不合格 {1} 件まで合格 · {2} 件で不合格"
 
+msgid "Sample values"
+msgstr "値の例"
+
 msgid "Sampling"
 msgstr "抜取検査"
 
@@ -28345,6 +28577,16 @@ msgstr "抜取検査基準"
 
 msgid "Sampling standard updated"
 msgstr "抜取検査水準が更新されました"
+
+msgid "Sandbox"
+msgstr "サンドボックス"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "サンドボックス"
+
+msgid "Sandbox Recipients"
+msgstr "サンドボックスの受信者"
 
 msgid "Satisfied by"
 msgstr "～により満たされる"
@@ -29193,6 +29435,12 @@ msgstr "仕入先タイプを選択"
 msgid "Select surfaces"
 msgstr "サーフェスを選択"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "1 個ごとに固有のシリアル番号が入っている列を選択してください。先頭のゼロは残してください。"
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "発注書に記載されている Carbon の部品番号が入っている列を選択してください。"
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "保証に基づいてサービスまたは交換する得意先のユニットを選択します。"
 
@@ -29342,6 +29590,9 @@ msgstr "送信中…"
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"
 
+msgid "Sensor"
+msgstr "センサー"
+
 msgid "Sent"
 msgstr "送信済"
 
@@ -29421,9 +29672,6 @@ msgstr "シリアル番号:"
 msgid "Serial Numbers"
 msgstr "シリアル番号"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "入荷に適用されたシリアル番号。"
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "シリアル番号は個が生産されるときに割り当てられます"
 
@@ -29469,9 +29717,8 @@ msgstr "部品をシリアル化して販売する"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "この仕入先から受け取った在庫のシリアルとバッチ"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "{0} のシリアル番号"
+msgid "Serials for {partNumber}"
+msgstr "{partNumber} のシリアル番号"
 
 msgid "Series"
 msgstr "シリーズ"
@@ -29660,6 +29907,12 @@ msgstr "レポート、仕訳、会計期間、減価償却実行などを使用
 
 msgid "Set up authenticator app"
 msgstr "認証アプリをセットアップ"
+
+msgid "Set up Email"
+msgstr "Email を設定"
+
+msgid "Set up Email in Integrations first"
+msgstr "まず連携で Email を設定してください"
 
 msgid "Set up the right way"
 msgstr "正しい方法でセットアップ"
@@ -30727,8 +30980,8 @@ msgstr "税年度の開始"
 msgid "Start Receipt Quantities at Zero"
 msgstr "入荷数量をゼロから開始"
 
-msgid "Start the timer automatically"
-msgstr "タイマーを自動的に開始"
+msgid "Start the timer on a console terminal"
+msgstr "コンソール端末でタイマーを開始"
 
 msgid "Start Time"
 msgstr "開始時刻"
@@ -31055,6 +31308,9 @@ msgstr "このアイテムの使用期限を固定日数で管理します。各
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "このアイテムの使用期限を固定日数で管理します。各バッチまたはシリアルの使用期限開始日は、受け取られたときに設定されます。"
 
+msgid "Stored encrypted."
+msgstr "暗号化して保存されています。"
+
 msgid "Straight line"
 msgstr "定額法"
 
@@ -31299,7 +31555,7 @@ msgstr "照合を提案"
 msgid "Suggest with AI"
 msgstr "AIで提案"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "資産の保証期間から提案: {0}"
 
@@ -32554,9 +32810,6 @@ msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効�
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "固定資産として表示される原価処理方法で、固定資産を建設するプロジェクトに適用されます。その原価は、供用開始まで、プロジェクト用に1つと最終資産要素ごとに1つの建設中の資産に転記されます。"
 
-msgid "The CSV file has no rows."
-msgstr "CSV ファイルに行がありません。"
-
 msgid "The CSV file is empty."
 msgstr "CSV ファイルが空です。"
 
@@ -32571,6 +32824,9 @@ msgstr "あなたが取引する通貨とそのレート"
 
 msgid "The current account could not be loaded."
 msgstr "現在の勘定科目を読み込めませんでした。"
+
+msgid "The current PIN will stop working immediately."
+msgstr "現在のPINは直ちに使用できなくなります。"
 
 msgid "The current plan changed under this change request"
 msgstr "この変更要求の下で現在の計画が変更されました"
@@ -32628,7 +32884,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "在庫が下回らないようにしたいダッシュ付きの閾値。"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr "現在データベースを利用できません。しばらくしてから再度お試しください。"
+msgstr "データベースは現在利用可能ではありません。しばらくしてからもう一度お試しください。"
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "製造指図の数量が必要な日付です — これは遅刻が測定される基準であり、（デッドラインタイプで）製造指図が容量を要求する順序です。配置アンカーではなく、期日がない製造指図もスケジュールされます。"
@@ -32788,6 +33044,9 @@ msgstr "税コンポーネントが適用される最初の日。空欄の場合
 
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "最後に転記済のリース実行の後の、支払期間が開始されるリース月の初日（{commencementDay}日）"
+
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr "作業者が初めてコンソール端末で工程を開くと、その工程のタイマーが開始され、作業の開始時点から時間が記録されます。"
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "ロットサイズに関係なく、各ロットの前面から検査する固定単位数。"
@@ -33548,9 +33807,6 @@ msgstr "販売ではなくレンタルアウトするために構築または資
 msgid "the selected class"
 msgstr "選択されたクラス"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "そのシリアル番号は既に入荷に登録されています。"
-
 msgid "The serial numbers were applied"
 msgstr "シリアル番号を適用しました"
 
@@ -33709,9 +33965,6 @@ msgstr "メッセージのテキスト。Block Kit ブロックを使用する�
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "販売見積依頼、その見積、および結果の受注をリンクするスレッド — 独自ステータスを持つ文書ではなく、結合です。"
-
-msgid "The timer starts automatically"
-msgstr "タイマーが自動的に開始されます"
 
 msgid "The timer starts manually"
 msgstr "タイマーが手動で開始されます"
@@ -33944,6 +34197,9 @@ msgstr "これらの製造指図には、この作業区に割り当てられた
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "これらの仕訳はまだ下書きであるため、それらの借方と貸方は当期の元帳に含まれていません。各仕訳を転記するか、後の開いている期間に再度日付を付け直してください。"
 
+msgid "These lines will also post with this receipt"
+msgstr "以下の明細もこの入荷と一緒に転記されます"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "これらの工程は複数の仕入先に対応可能な工法を使用しています。各工程について仕入先を選択してください。"
 
@@ -33961,6 +34217,9 @@ msgstr "これらの行はこの会社外のデータにリンクしているた
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "これらの行は会社外のデータにリンクしているため、復元することはできません。その他すべてがバックアップされました。"
+
+msgid "These serial numbers are already on your draft."
+msgstr "これらのシリアル番号はすでに下書きにあります。"
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "これらの出荷の原価はこの期間に記録されていますが、一部の数量は期末までに請求されていませんでした。新しい売上請求書は本日の日付で転記されるため、期末後に請求してもこの警告は解消されません。計上時期の差異と必要な会計調整を確認し、警告が残る場合は処理内容を説明する理由を記入してタスクをスキップしてください。"
@@ -34026,6 +34285,21 @@ msgstr "この変更通知は閉じられているため、変更は読み取り
 
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "この変更通知は承認を待機中です。その変更は承認されるか却下されるまでロック中です。"
+
+msgid "This company already synced with another Ramp environment"
+msgstr "この会社は、すでに別の Ramp 環境と同期されています"
+
+msgid "This company is a sandbox"
+msgstr "この会社はサンドボックスです"
+
+msgid "This company is live"
+msgstr "この会社は本番環境です"
+
+msgid "This company is now a sandbox"
+msgstr "この会社はサンドボックスになりました"
+
+msgid "This company is now live"
+msgstr "この会社は本番環境になりました"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "この会社のデータはこのバックアップの内容に置き換えられます。今日のデータが最初に保存されるため、元に戻すことができます。"
@@ -34121,6 +34395,9 @@ msgstr "この検査計画には作業手順書がありません。"
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "この連携はこのCarbonインスタンスでは接続できません。"
 
+msgid "This integration can't be connected this way"
+msgstr "この連携はこの方法では接続できません"
+
 msgid "This integration isn't available yet"
 msgstr "この連携はまだご利用いただけません"
 
@@ -34157,6 +34434,9 @@ msgstr "これは合否判定の項目です。P または F を押してくだ�
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "これは購買品目です。BOM/BoPはありません。属性とドキュメントのみが変更できます。"
+
+msgid "This is a test company"
+msgstr "これはテスト用の会社です"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "これはWebhookの一意識別子です"
@@ -34588,6 +34868,9 @@ msgstr "工数と材料"
 
 msgid "Time entered after the entry window, with the reason given"
 msgstr "入力期限後に入力された時間（理由付き）"
+
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "これまでの作業時間は保存されます。再開されるまで、作業者はこの製造指図にこれ以上作業時間を記録できません。"
 
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "チャージコード間で移動された時間（理由と承認者付き）"
@@ -35206,6 +35489,9 @@ msgstr "別の名前を試してください。"
 msgid "Try again"
 msgstr "もう一度お試しください"
 
+msgid "Try connecting again."
+msgstr "もう一度接続してみてください。"
+
 msgid "Try this first"
 msgstr "まずこちらをお試しください"
 
@@ -35456,6 +35742,9 @@ msgstr "{0}をアンインストールしてください"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "まず{conflictsWith}をアンインストールしてください"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Ramp をアンインストールしてから、使用する環境で接続してください。"
 
 msgid "Uninvoiced Shipments"
 msgstr "未請求の出荷"
@@ -35854,6 +36143,9 @@ msgstr "製造指図ステータスが更新されました"
 msgid "Updated posting sync settings"
 msgstr "転記同期設定が更新されました"
 
+msgid "Updated sandbox recipients"
+msgstr "サンドボックスの受信者を更新しました"
+
 msgid "Updated successfully"
 msgstr "正常に更新されました"
 
@@ -36024,6 +36316,12 @@ msgstr "DCAA制御を使用する"
 
 msgid "Use metric system for default material dimensions."
 msgstr "デフォルト材料ディメンションにメートル法を使用してください。"
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "1個につき1行に、発注書の部品番号とシリアル番号を入力してください。"
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "部品番号とシリアル番号は別々の列に入力してください。"
 
 msgid "Use Sub-Assembly"
 msgstr "サブアセンブリを使用"
@@ -37296,6 +37594,9 @@ msgstr "どの製造イベントが保存期間時計を開始するか — た�
 msgid "Which operation was this?"
 msgstr "これはどの工程でしたか?"
 
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "製造指図が一時停止中は、機械の加工時間は未割り当て時間になります。"
+
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "このディスパッチがオープンの間、作業区はスケジュールに対して利用できません（計画終了時刻まで、またはディスパッチが完了するまで）。"
 
@@ -37313,6 +37614,9 @@ msgstr "誰が何ができるか"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "6つのステップ全体で誰が何をするかを示します。あなたの側は上部でハイライトされています。うまく対応すればプロジェクトが進みます。"
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "サンドボックスのメールを受け取れるその他の宛先です。チームは常に受け取ります。"
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "誰が何をどのような形式で訓練を受けるか。あなたの役割：チャンピオンのカレンダーで実践的なセッション時間を早期に確保する。企業が忙しくなると、これが最も遅れやすい。"
@@ -37839,6 +38143,12 @@ msgstr "お名前"
 msgid "Your organization requires an authenticator app."
 msgstr "組織が認証アプリを要求しています。"
 
+msgid "Your own {integrationName} app"
+msgstr "お使いの {integrationName} アプリ"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "お使いの {integrationName} アプリ ({ownClientId})"
+
 msgid "Your own answer"
 msgstr "独自の回答"
 
@@ -37857,6 +38167,9 @@ msgstr "プロジェクト全体：計画、ゲート、本番稼働"
 msgid "Your Project Team"
 msgstr "あなたのプロジェクトチーム"
 
+msgid "Your Ramp app is missing"
+msgstr "Ramp アプリが見つかりません"
+
 msgid "Your rate"
 msgstr "カスタムレート"
 
@@ -37867,7 +38180,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "理由と決定内容は監査ログに保存されます。"
 
 msgid "Your session has ended. Sign in again."
-msgstr "セッションが終了しました。再度ログインしてください。"
+msgstr "セッションが終了しました。もう一度サインインしてください。"
 
 msgid "Your session was locked after inactivity."
 msgstr "非アクティブのためセッションがロック中になりました。"

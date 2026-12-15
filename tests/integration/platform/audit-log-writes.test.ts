@@ -15,6 +15,7 @@ import {
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { createCompany } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
+import { fastForwarding } from "@tests/helpers/time";
 import { type Kysely, sql } from "kysely";
 
 const entry = {
@@ -227,11 +228,14 @@ test("a direct audit write is tried again when nothing was written, and only the
   db
 }) => {
   const path = "/rpc/insert_audit_log_batch";
+  // A retry waits 200 ms, then 400 ms.
   const insert = (code: string, times: number) =>
-    insertAuditLogEntries(
-      failing(client, path, { code, message: "refused" }, times),
-      company.companyId,
-      [entry]
+    fastForwarding(() =>
+      insertAuditLogEntries(
+        failing(client, path, { code, message: "refused" }, times),
+        company.companyId,
+        [entry]
+      )
     );
   expect(await insert("40P01", 2)).toBe(1);
   await expect(insert("40P01", 3)).rejects.toThrow("refused");

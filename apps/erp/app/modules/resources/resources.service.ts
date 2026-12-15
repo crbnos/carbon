@@ -2,9 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import { postMaintenanceEventInput } from "@carbon/api/postings";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
@@ -2760,6 +2765,7 @@ export async function postMaintenanceLabor(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-maintenance-event",
@@ -2929,7 +2935,8 @@ export async function saveEmployeeAbility(
     lastTrainingDate,
     expiresAt
   });
-  if (upsert.error) return ctx.error("internal", failure, upsert.error);
+  if (upsert.error)
+    return new InternalFailure({ message: failure, cause: upsert.error });
 
   await notifyScheduleInputsChanged(
     ctx.company.id,
@@ -2959,11 +2966,15 @@ export async function editableDispatch(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (dispatch.error) {
-    return ctx.error("internal", "Failed to load the dispatch", dispatch.error);
+    return new InternalFailure({
+      message: "Failed to load the dispatch",
+      cause: dispatch.error
+    });
   }
-  if (!dispatch.data) return ctx.error("notFound", "Dispatch not found");
+  if (!dispatch.data)
+    return new NotFoundRefusal({ message: "Dispatch not found" });
   if (isMaintenanceDispatchLocked(dispatch.data.status)) {
-    return ctx.error("rule", DISPATCH_LOCKED);
+    return new RuleRefusal({ message: DISPATCH_LOCKED });
   }
   return dispatch.data;
 }
@@ -3154,7 +3165,7 @@ export async function postMaintenanceEvent(
       .forUpdate()
       .execute();
     if (dispatches.length !== dispatchIds.length) {
-      throw new NotFoundError("Maintenance dispatch not found");
+      throw new NotFoundRefusal({ message: "Maintenance dispatch not found" });
     }
 
     const [events, priorLines, supersededLines, accountDefaults, dimensions] =
@@ -3350,7 +3361,9 @@ export async function postMaintenanceEvent(
         new Set([accountDefaults.maintenanceAccount])
       );
       if (desired.changed.length > 0) {
-        throw new InvalidInputError(TIME_ENTRY_BEFORE_CUTOVER_ERROR);
+        throw new ValidationRefusal({
+          message: TIME_ENTRY_BEFORE_CUTOVER_ERROR
+        });
       }
       const delta = diffLaborGroups(desired.desired, prior);
       if (delta.length === 0) continue;
@@ -3445,7 +3458,7 @@ export async function refuseForeignTimecard(
       timecard.employeeId
     ))
   ) {
-    return ctx.error("rule", "Choose an employee of this company");
+    return new RuleRefusal({ message: "Choose an employee of this company" });
   }
   return refuseUnlessOwned(ctx, "workCenter", { id: timecard.workCenterId });
 }

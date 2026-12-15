@@ -5,7 +5,7 @@
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
 // A published workflow runs as its owner, so only its owner publishes it.
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   OWNER_ONLY_PUBLISH_MESSAGE,
@@ -17,7 +17,7 @@ async function workflow(company: Company, key: string) {
   const workflowId = `${company.prefix}-wf-${key}`;
   const versionId = `${company.prefix}-wfv-${key}`;
   const row = { companyId: company.companyId, createdBy: USER };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("workflow")
       .values({ ...row, id: workflowId, name: key, ownerId: USER })
@@ -108,7 +108,7 @@ test("only the owner publishes a workflow, and only its own version in its own c
     { workflowId: own.workflowId, workflowVersionId: own.versionId }
   ]);
 
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("workflowVersion")
       .set({ nodes: JSON.stringify([]) })

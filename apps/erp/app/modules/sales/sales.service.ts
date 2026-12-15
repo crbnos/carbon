@@ -3,12 +3,19 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { openai } from "@ai-sdk/openai";
-import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  Refusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json, Tables } from "@carbon/database";
 import { fetchAllFromTable, getCompanyTimeZone } from "@carbon/database";
@@ -239,6 +246,7 @@ import {
   lockOrderLines,
   quoteOrderLocationId,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   resolveInventoryAccount,
   sendSalesOrderEmail,
   getModelByItemId,
@@ -354,6 +362,7 @@ import type { CategoryMarkups, QuoteLinePriceSource } from "./sales.utils";
 import {
   applyPriceRules,
   asConfiguration,
+  canDeleteRentalAgreement,
   type ContractInvoiceTotal,
   type CustomerPortalRefusal,
   configuredQuoteBasePrice,
@@ -367,6 +376,7 @@ import {
   draftInvoiceTotals,
   getDefaultRentalRates,
   getEffectiveDefaultMarkups,
+  holdsDeposit,
   nextDeliveryDateRecord,
   plannedContractInvoices,
   priceListOverrideScopes,
@@ -9298,11 +9308,12 @@ export async function insertSalesReturnOrderLinesFromAssets(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!order) throw new NotFoundError("Return order not found");
+    if (!order)
+      throw new NotFoundRefusal({ message: "Return order not found" });
     if (order.status !== "Draft") {
-      throw new InvalidInputError(
-        "Lines can only be added while the return order is Draft"
-      );
+      throw new ValidationRefusal({
+        message: "Lines can only be added while the return order is Draft"
+      });
     }
 
     const [assets, existing] = await Promise.all([
@@ -9332,13 +9343,15 @@ export async function insertSalesReturnOrderLinesFromAssets(
         .execute()
     ]);
     if (assets.length !== assetIds.length) {
-      throw new InvalidInputError(
-        "Each asset must belong to the return order's customer"
-      );
+      throw new ValidationRefusal({
+        message: "Each asset must belong to the return order's customer"
+      });
     }
     const onReturn = new Set(existing.map((line) => line.customerAssetId));
     if (assets.some((asset) => onReturn.has(asset.id))) {
-      throw new InvalidInputError("An asset is already on this return order");
+      throw new ValidationRefusal({
+        message: "An asset is already on this return order"
+      });
     }
 
     const lastLineNumber = existing.reduce(
@@ -9417,9 +9430,9 @@ export async function refuseReturnLine(
       customerAssetId?: string;
     };
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (isServiceReturnLine(line.returnType) && line.quantity !== 1) {
-    return ctx.error("rule", SERVICE_RETURN_LINE_QUANTITY_MESSAGE);
+    return new RuleRefusal({ message: SERVICE_RETURN_LINE_QUANTITY_MESSAGE });
   }
   if (
     line.customerAssetId &&
@@ -9431,10 +9444,10 @@ export async function refuseReturnLine(
         companyId: ctx.company.id
       })))
   ) {
-    return ctx.error(
-      "rule",
-      "The asset must be a unit of the line's item that belongs to the return order's customer"
-    );
+    return new RuleRefusal({
+      message:
+        "The asset must be a unit of the line's item that belongs to the return order's customer"
+    });
   }
   return null;
 }
@@ -9452,9 +9465,9 @@ async function lockServiceReturnLine(
     .where("companyId", "=", args.companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!order) throw new NotFoundError("Return order not found");
+  if (!order) throw new NotFoundRefusal({ message: "Return order not found" });
   if (order.status === "Cancelled") {
-    throw new InvalidInputError("The return order is cancelled");
+    throw new ValidationRefusal({ message: "The return order is cancelled" });
   }
   const line = await trx
     .selectFrom("salesReturnOrderLine")
@@ -9472,15 +9485,18 @@ async function lockServiceReturnLine(
     .forUpdate()
     .executeTakeFirst();
   if (!line) {
-    throw new NotFoundError("This line does not belong to this return order");
+    throw new NotFoundRefusal({
+      message: "This line does not belong to this return order"
+    });
   }
   if (
     line.returnType !== "Return for Service" &&
     line.returnType !== "Return for Warranty"
   ) {
-    throw new InvalidInputError(
-      "Only a Return for Service or Return for Warranty line has a service job"
-    );
+    throw new ValidationRefusal({
+      message:
+        "Only a Return for Service or Return for Warranty line has a service job"
+    });
   }
   const job = await trx
     .selectFrom("serviceJob")
@@ -9521,18 +9537,22 @@ export async function scrapServiceReturnLine(
   return db.transaction().execute(async (trx) => {
     const { line, job } = await lockServiceReturnLine(trx, args);
     if (Number(line.quantityReceived) <= 0) {
-      throw new InvalidInputError("The unit has not been received");
+      throw new ValidationRefusal({
+        message: "The unit has not been received"
+      });
     }
     if (Number(line.quantityShipped) > 0) {
-      throw new InvalidInputError("The unit has already shipped back");
+      throw new ValidationRefusal({
+        message: "The unit has already shipped back"
+      });
     }
     if (line.disposition === "Scrap") {
-      throw new InvalidInputError("The unit is already scrapped");
+      throw new ValidationRefusal({ message: "The unit is already scrapped" });
     }
     if (job && !serviceJobStatus.is("locked", job.status)) {
-      throw new InvalidInputError(
-        `Complete service job ${job.serviceJobId} before scrapping the unit`
-      );
+      throw new ValidationRefusal({
+        message: `Complete service job ${job.serviceJobId} before scrapping the unit`
+      });
     }
 
     const now = datetime.timestamp();
@@ -9623,22 +9643,25 @@ export async function warrantyReturnLineJob(
   return db.transaction().execute(async (trx) => {
     const { line, job } = await lockServiceReturnLine(trx, args);
     if (line.returnType !== "Return for Warranty") {
-      throw new InvalidInputError("Only a Return for Warranty line can change");
+      throw new ValidationRefusal({
+        message: "Only a Return for Warranty line can change"
+      });
     }
     if (!job) {
-      throw new InvalidInputError(
-        "The line has no service job yet: change its return type instead"
-      );
+      throw new ValidationRefusal({
+        message:
+          "The line has no service job yet: change its return type instead"
+      });
     }
     if (job.status === "Cancelled") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is Cancelled: there is no open job to change`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is Cancelled: there is no open job to change`
+      });
     }
     if (["Completed", "Invoiced"].includes(job.status)) {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is ${job.status}: reopen it first`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is ${job.status}: reopen it first`
+      });
     }
     return { serviceJobId: job.id };
   });
@@ -10054,14 +10077,17 @@ export function rentalContactError(
   context: Record<string, unknown>
 ) {
   if (error.code?.startsWith("RENTAL_")) {
-    return ctx.error("rule", error.message ?? "", error);
+    return new RuleRefusal({ message: error.message ?? "", cause: error });
   }
   logger.error("rental agreement contact write failed", {
     companyId: ctx.company.id,
     ...context,
     error
   });
-  return ctx.error("internal", "Failed to update contacts", error);
+  return new InternalFailure({
+    message: "Failed to update contacts",
+    cause: error
+  });
 }
 
 /** The agreement's other contacts (the primary contact is
@@ -10258,22 +10284,70 @@ export async function saveRentalAgreementContacts(
   });
 }
 
-/** Only a Draft agreement can be deleted — an activated one has billing
- *  periods and possibly invoices; it is cancelled or closed instead.
+/**
+ * Delete a Draft agreement, or a cancelled one that never booked anything
+ * (see `canDeleteRentalAgreement`), that holds no deposit; otherwise the
+ * refusal, and nothing is deleted.
+ *
+ * @remarks
+ * Run it in a transaction: the agreement row is locked first, so a deposit
+ * recorded at the same time (its foreign key locks the row too) either lands
+ * before the check and refuses the delete, or waits and then fails on the
+ * deleted agreement. Without the lock the delete would unlink it
+ * (`payment.rentalAgreementId` is ON DELETE SET NULL).
  */
 export async function deleteRentalAgreement(
-  client: SupabaseClient<Database>,
-  rentalAgreementId: string,
-  companyId: string
-) {
-  return client
-    .from("rentalAgreement")
-    .delete()
-    .eq("id", rentalAgreementId)
-    .eq("companyId", companyId)
-    .eq("status", "Draft")
-    .select("id")
-    .single();
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  rentalAgreementId: string
+): Promise<{ category: "notFound" | "rule"; message: string } | null> {
+  const agreement = await db
+    .selectFrom("rentalAgreement")
+    .select(["status", "activatedAt"])
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!agreement) {
+    return { category: "notFound", message: "Rental agreement not found" };
+  }
+  // Units are only added in Draft, and the lock above holds the status.
+  const lines = await db
+    .selectFrom("rentalAgreementLine")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (
+    !canDeleteRentalAgreement({ ...agreement, lineCount: Number(lines.count) })
+  ) {
+    return {
+      category: "rule",
+      message:
+        "Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted"
+    };
+  }
+
+  const payments = await db
+    .selectFrom("payment")
+    .select("status")
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (holdsDeposit(payments)) {
+    return {
+      category: "rule",
+      message:
+        "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
+    };
+  }
+
+  await db
+    .deleteFrom("rentalAgreement")
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return null;
 }
 
 export async function getRentalAgreementLines(
@@ -11743,10 +11817,10 @@ export function contractLineWriteResult<
   S extends { data: unknown; error: { code: string; message: string } | null }
 >(ctx: ServiceContext, saved: S) {
   if (saved.error?.code === CONTRACT_LINE_CHANGED) {
-    return ctx.error("conflict", saved.error.message);
+    return new ConflictRefusal({ message: saved.error.message });
   }
   if (saved.error?.code.startsWith("CONTRACT_")) {
-    return ctx.error("rule", saved.error.message);
+    return new RuleRefusal({ message: saved.error.message });
   }
   return unwrap(ctx, saved);
 }
@@ -11950,7 +12024,8 @@ async function lockBillingLine(
     .where("customerContractLine.companyId", "=", args.companyId)
     .forUpdate("customerContractLine")
     .executeTakeFirst();
-  if (!line) throw new NotFoundError("The contract line does not exist");
+  if (!line)
+    throw new NotFoundRefusal({ message: "The contract line does not exist" });
   if (!isProjectBillingMethod(line.billingMethod)) {
     throw new Error(CONTRACT_FUNDING_NOT_BILLING);
   }
@@ -12002,7 +12077,9 @@ export async function upsertContractFunding(
         .returning("id")
         .executeTakeFirst();
       if (!updated)
-        throw new NotFoundError("The funding action does not exist");
+        throw new NotFoundRefusal({
+          message: "The funding action does not exist"
+        });
       id = updated.id;
     } else {
       const inserted = await trx
@@ -12043,7 +12120,10 @@ export async function deleteContractFunding(
       .where("id", "=", args.id)
       .where("companyId", "=", args.companyId)
       .executeTakeFirst();
-    if (!funding) throw new NotFoundError("The funding action does not exist");
+    if (!funding)
+      throw new NotFoundRefusal({
+        message: "The funding action does not exist"
+      });
     await lockBillingLine(trx, {
       lineId: funding.customerContractLineId,
       companyId: args.companyId
@@ -14734,6 +14814,7 @@ export function runContractAction(
     client: SupabaseClient<Database>;
     db: Kysely<KyselyDatabase>;
     companyId: string;
+    companyGroupId?: string;
     userId: string;
   },
   input: z.input<typeof postCustomerContractInput>
@@ -15282,21 +15363,22 @@ export function updatedDocuments(
   { field, documents }: { field: string; documents: string }
 ) {
   if (field === "customerId" && classify(update.error)?.kind === "noMatch") {
-    return ctx.error(
-      "notFound",
-      "The customer could not be found. It may have been deleted, or it belongs to another company.",
-      update.error
-    );
+    return new NotFoundRefusal({
+      message:
+        "The customer could not be found. It may have been deleted, or it belongs to another company.",
+      cause: update.error
+    });
   }
   if (update.error) {
-    return ctx.error(
-      "internal",
-      `Failed to update the ${documents}`,
-      update.error
-    );
+    return new InternalFailure({
+      message: `Failed to update the ${documents}`,
+      cause: update.error
+    });
   }
   if (!update.data || update.data.length === 0) {
-    return ctx.error("notFound", `None of the ${documents} was found`);
+    return new NotFoundRefusal({
+      message: `None of the ${documents} was found`
+    });
   }
   return { ids: update.data.map((row) => row.id) };
 }
@@ -15398,7 +15480,7 @@ export async function placeDroppedFile(
     ) => PromiseLike<{ error: { message: string } | null }>;
     lineName: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asCaller.supabase;
   const companyId = ctx.company.id;
   const fileName = args.documentPath.split("/").pop();
@@ -15411,7 +15493,10 @@ export async function placeDroppedFile(
         `${companyId}/${args.documentFolder}/${fileName}`
       );
     return move.error
-      ? ctx.error("internal", "Failed to move file", move.error)
+      ? new InternalFailure({
+          message: "Failed to move file",
+          cause: move.error
+        })
       : null;
   }
 
@@ -15426,13 +15511,19 @@ export async function placeDroppedFile(
     .company(companyId)
     .download(args.documentPath);
   if (!raw.data) {
-    return ctx.error("internal", "Failed to read model file", raw.error);
+    return new InternalFailure({
+      message: "Failed to read model file",
+      cause: raw.error
+    });
   }
   const staged = await client.storage
     .from(TEMP_STAGING_BUCKET)
     .upload(newPath, raw.data, { upsert: true });
   if (staged.error) {
-    return ctx.error("internal", "Failed to stage model file", staged.error);
+    return new InternalFailure({
+      message: "Failed to stage model file",
+      cause: staged.error
+    });
   }
 
   const recordCreate = await client.from("modelUpload").insert({
@@ -15444,19 +15535,17 @@ export async function placeDroppedFile(
     createdBy: ctx.auditUserId
   });
   if (recordCreate.error) {
-    return ctx.error(
-      "internal",
-      "Failed to insert model record",
-      recordCreate.error
-    );
+    return new InternalFailure({
+      message: "Failed to insert model record",
+      cause: recordCreate.error
+    });
   }
   const recordUpdate = await args.setModel(modelId);
   if (recordUpdate.error) {
-    return ctx.error(
-      "internal",
-      `Failed to update ${args.lineName} with model`,
-      recordUpdate.error
-    );
+    return new InternalFailure({
+      message: `Failed to update ${args.lineName} with model`,
+      cause: recordUpdate.error
+    });
   }
 
   await storage(client).company(companyId).remove([args.documentPath]);
@@ -15481,10 +15570,10 @@ export async function attachDocumentPdf(
   }
 ): Promise<
   | { file: ArrayBuffer; fileName: string; documentFilePath: string }
-  | CarbonError
+  | ServiceError
 > {
   if (args.pdf.headers.get("content-type") !== "application/pdf") {
-    return ctx.error("internal", "Failed to generate PDF");
+    return new InternalFailure({ message: "Failed to generate PDF" });
   }
   const companyId = ctx.company.id;
   const file = await args.pdf.arrayBuffer();
@@ -15499,11 +15588,10 @@ export async function attachDocumentPdf(
       upsert: true
     });
   if (upload.error) {
-    return ctx.error(
-      "internal",
-      "Failed to upload PDF to storage",
-      upload.error
-    );
+    return new InternalFailure({
+      message: "Failed to upload PDF to storage",
+      cause: upload.error
+    });
   }
 
   const document = await upsertDocument(ctx.asSystem.supabase, {
@@ -15518,11 +15606,10 @@ export async function attachDocumentPdf(
     companyId
   });
   if (document.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create document record",
-      document.error
-    );
+    return new InternalFailure({
+      message: "Failed to create document record",
+      cause: document.error
+    });
   }
   return { file, fileName, documentFilePath };
 }
@@ -15595,7 +15682,10 @@ export async function attachSalesOrderPdf(
 ) {
   const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
   if (!order.data?.salesOrderId || !order.data.opportunityId) {
-    return ctx.error("internal", "Failed to get sales order", order.error);
+    return new InternalFailure({
+      message: "Failed to get sales order",
+      cause: order.error
+    });
   }
   return attachDocumentPdf(ctx, {
     pdf: await renderSalesOrderPdf(ctx.asCaller.supabase, {
@@ -15709,9 +15799,13 @@ export async function unlockedQuote(ctx: ServiceContext, quoteId: string) {
   // RLS needs to read the quote; an unread status would pass as unlocked.
   const quote = await getQuote(ctx.asSystem.supabase, quoteId);
   if (quote.error || !quote.data) {
-    return ctx.error("internal", "Failed to load quote", quote.error);
+    return new InternalFailure({
+      message: "Failed to load quote",
+      cause: quote.error
+    });
   }
-  if (isQuoteLocked(quote.data.status)) return ctx.error("rule", quoteLocked);
+  if (isQuoteLocked(quote.data.status))
+    return new RuleRefusal({ message: quoteLocked });
   return quote.data;
 }
 
@@ -15865,7 +15959,7 @@ export function convertingLineIds(
 export async function createQuoteLineForFile(
   ctx: ServiceContext,
   { quoteId, fileName }: { quoteId: string; fileName: string }
-): Promise<{ lineId: string; partId: string } | CarbonError> {
+): Promise<{ lineId: string; partId: string } | ServiceError> {
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -15920,7 +16014,10 @@ export async function createQuoteLineForFile(
     createdBy: userId
   });
   if (part.error || !part.data?.id) {
-    return ctx.error("internal", "Failed to create part", part.error);
+    return new InternalFailure({
+      message: "Failed to create part",
+      cause: part.error
+    });
   }
   const partId = part.data.id;
 
@@ -15940,7 +16037,10 @@ export async function createQuoteLineForFile(
     createdBy: userId
   });
   if (line.error || !line.data) {
-    return ctx.error("internal", "Failed to create quote line.", line.error);
+    return new InternalFailure({
+      message: "Failed to create quote line.",
+      cause: line.error
+    });
   }
 
   const method = await upsertQuoteLineMethod(serviceRole, ctx.asSystem.pg, {
@@ -15952,11 +16052,10 @@ export async function createQuoteLineForFile(
     userId
   });
   if (method.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create quote line method.",
-      method.error
-    );
+    return new InternalFailure({
+      message: "Failed to create quote line method.",
+      cause: method.error
+    });
   }
   return { lineId: line.data.id, partId };
 }
@@ -15973,11 +16072,15 @@ export async function sentQuote(ctx: ServiceContext, quoteId: string) {
     .eq("id", quoteId)
     .eq("companyId", ctx.company.id)
     .single();
-  if (quote.error) return ctx.error("notFound", "Quote not found", quote.error);
+  if (quote.error)
+    return new NotFoundRefusal({
+      message: "Quote not found",
+      cause: quote.error
+    });
   // Without this a replayed link creates duplicate orders, or flips an
   // ordered quote back to Lost.
   if (quote.data.status !== "Sent")
-    return ctx.error("rule", digitalQuoteClosed);
+    return new RuleRefusal({ message: digitalQuoteClosed });
   return quote.data;
 }
 
@@ -16047,8 +16150,23 @@ export async function emailDigitalQuoteOrder(
     return;
   }
   try {
-    const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
+    const [order, noEmail] = await Promise.all([
+      getSalesOrder(ctx.asSystem.supabase, args.salesOrderId),
+      refuseWithoutEmailDelivery(ctx)
+    ]);
     if (order.error) throw order.error;
+    // Nobody is there to refuse: the customer accepted online. Tell the sales
+    // person (else the digital quote group) so they send the order themselves.
+    if (noEmail instanceof RuleRefusal) {
+      await notifyOrderNotEmailed(ctx, {
+        salesOrderId: args.salesOrderId,
+        readableId: order.data.salesOrderId,
+        salesPersonId: order.data.salesPersonId,
+        acceptedBy: args.acceptedBy,
+        email
+      });
+      return;
+    }
     const sent = await sendSalesOrderEmail({
       salesOrderId: args.salesOrderId,
       companyId,
@@ -16070,11 +16188,59 @@ export async function emailDigitalQuoteOrder(
   }
 }
 
+/**
+ * Tells the sales person, else the digital quote group, that an order from a
+ * quote accepted online was not emailed to the customer because the company
+ * has no Email delivery.
+ *
+ * @throws When the company settings cannot be read or the event not sent.
+ */
+async function notifyOrderNotEmailed(
+  ctx: ServiceContext,
+  args: {
+    salesOrderId: string;
+    readableId: string;
+    salesPersonId: string | null;
+    acceptedBy: string;
+    email: string;
+  }
+) {
+  let recipient:
+    | { type: "users"; userIds: string[] }
+    | { type: "group"; groupIds: string[] };
+  if (args.salesPersonId) {
+    recipient = { type: "users", userIds: [args.salesPersonId] };
+  } else {
+    const settings = await getCompanySettings(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (settings.error) throw settings.error;
+    const groupIds = settings.data?.digitalQuoteNotificationGroup ?? [];
+    if (groupIds.length === 0) {
+      logger.warning(
+        "An order from a quote accepted online was not emailed, and nobody owns it",
+        { companyId: ctx.company.id, salesOrderId: args.salesOrderId }
+      );
+      return;
+    }
+    recipient = { type: "group", groupIds };
+  }
+  await trigger("notify", {
+    companyId: ctx.company.id,
+    documentId: args.salesOrderId,
+    event: NotificationEvent.SalesOrderNotEmailed,
+    recipient,
+    title: `Order ${args.readableId} was not emailed`,
+    body: `${args.acceptedBy} (${args.email}) accepted the quote online, but Email isn't set up, so the order was not emailed to them. Send it yourself, or set up Email in Settings → Integrations.`
+  });
+}
+
 export async function advancingStatusRefusal(
   ctx: ServiceContext,
   documentType: "quote" | "salesOrder",
   documentId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const gate = await salesDocumentGate(ctx, {
     documentType,
     documentId,
@@ -16082,10 +16248,11 @@ export async function advancingStatusRefusal(
   });
   if (!gate.blocked) return null;
   const errors = gate.blocked.violations.filter((v) => v.severity === "error");
-  return ctx.error(
-    "rule",
-    errors.map((v) => v.message).join("; ") || "A sales rule blocks this status"
-  );
+  return new RuleRefusal({
+    message:
+      errors.map((v) => v.message).join("; ") ||
+      "A sales rule blocks this status"
+  });
 }
 
 /** A sales order line keeps only the target its type uses. */
@@ -16124,9 +16291,13 @@ export async function unlockedSalesOrder(
   // Read as the system: an unread status would pass as unlocked.
   const order = await getSalesOrder(ctx.asSystem.supabase, salesOrderId);
   if (order.error || !order.data) {
-    return ctx.error("internal", "Failed to load sales order", order.error);
+    return new InternalFailure({
+      message: "Failed to load sales order",
+      cause: order.error
+    });
   }
-  if (isSalesOrderLocked(order.data.status)) return ctx.error("rule", message);
+  if (isSalesOrderLocked(order.data.status))
+    return new RuleRefusal({ message: message });
   return null;
 }
 
@@ -16970,7 +17141,7 @@ export async function linkIssueToReturnLine(
     quantityReceived: number;
     disposition: "Scrap" | "Rework";
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -16987,11 +17158,10 @@ export async function linkIssueToReturnLine(
       createdBy: userId
     });
   if (lineLink.error) {
-    return ctx.error(
-      "internal",
-      "Failed to link the Issue to the RMA",
-      lineLink.error
-    );
+    return new InternalFailure({
+      message: "Failed to link the Issue to the RMA",
+      cause: lineLink.error
+    });
   }
 
   let entityRows: { id: string; quantity: number }[] = [];
@@ -17007,11 +17177,10 @@ export async function linkIssueToReturnLine(
         }))
       );
     if (entityLinks.error) {
-      return ctx.error(
-        "internal",
-        "Failed to link the returned entities to the Issue",
-        entityLinks.error
-      );
+      return new InternalFailure({
+        message: "Failed to link the returned entities to the Issue",
+        cause: entityLinks.error
+      });
     }
     const quantities = await serviceRole
       .from("trackedEntity")
@@ -17019,11 +17188,10 @@ export async function linkIssueToReturnLine(
       .in("id", args.entityIds)
       .eq("companyId", companyId);
     if (quantities.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the returned entities for the Issue",
-        quantities.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the returned entities for the Issue",
+        cause: quantities.error
+      });
     }
     entityRows = quantities.data.map((entity) => ({
       id: entity.id,
@@ -17069,7 +17237,10 @@ export async function linkIssueToReturnLine(
     });
     return null;
   } catch (err) {
-    return ctx.error("internal", "Failed to set the Issue's item", err);
+    return new InternalFailure({
+      message: "Failed to set the Issue's item",
+      cause: err
+    });
   }
 }
 
@@ -17109,7 +17280,7 @@ export async function refuseUnlessQuoteMethodRows(
     quoteMakeMethodId?: string;
     quoteOperationId?: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const { quoteLineId } = args;
   const refusals = await Promise.all([
     refuseUnlessOwned(ctx, "quoteLine", {
@@ -17135,7 +17306,7 @@ export async function refuseUnlessQuoteMethodRows(
 // --- Contracts --------------------------------------------------------------
 
 export const forbidden = (ctx: ServiceContext) =>
-  ctx.error("forbidden", "You do not have permission to do this");
+  new ForbiddenRefusal({ message: "You do not have permission to do this" });
 
 /** Today in the company's timezone: the date a contract or rental acts on. */
 export async function companyToday(ctx: ServiceContext) {
@@ -17156,6 +17327,7 @@ export function postContract(
       client: ctx.asCaller.supabase,
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     input
@@ -17172,7 +17344,10 @@ export async function ownRentalAgreement(ctx: ServiceContext, id: string) {
     ctx.company.id
   );
   if (agreement.error || agreement.data?.companyId !== ctx.company.id) {
-    return ctx.error("notFound", "Rental agreement not found", agreement.error);
+    return new NotFoundRefusal({
+      message: "Rental agreement not found",
+      cause: agreement.error
+    });
   }
   return agreement.data;
 }
@@ -18267,12 +18442,15 @@ export async function earlyRentalInvoice<T>(
     });
   } catch (err) {
     if (err instanceof RentalEarlyInvoiceRefusal) {
-      return ctx.error("rule", err.message);
+      return new RuleRefusal({ message: err.message });
     }
     if (err instanceof RentalCreditMemoForbidden) {
-      return ctx.error("forbidden", err.message);
+      return new ForbiddenRefusal({ message: err.message });
     }
-    return ctx.error("internal", "Failed to invoice the rental agreement", err);
+    return new InternalFailure({
+      message: "Failed to invoice the rental agreement",
+      cause: err
+    });
   }
 }
 
@@ -18717,7 +18895,8 @@ export async function lockAgreement(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!agreement) throw new NotFoundError("Rental agreement not found");
+  if (!agreement)
+    throw new NotFoundRefusal({ message: "Rental agreement not found" });
   return {
     ...agreement,
     discountRate: Number(agreement.discountRate),
@@ -18815,7 +18994,7 @@ export async function loadLeaseAccounting(
       !leaseRevenueAccount ||
       !leaseInterestIncomeAccount)
   ) {
-    throw new InvalidInputError(LEASE_ACCOUNTS_REQUIRED);
+    throw new ValidationRefusal({ message: LEASE_ACCOUNTS_REQUIRED });
   }
   const netInvestment = resolveDefaultAccount(
     defaults,
@@ -19427,22 +19606,23 @@ export async function returnRentalUnit(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!line) throw new NotFoundError("Rental agreement line not found");
+  if (!line)
+    throw new NotFoundRefusal({ message: "Rental agreement line not found" });
   if (!RETURNABLE_LINE_STATUSES.has(line.status)) {
-    throw new InvalidInputError(
-      `The unit is ${line.status}; only a Pending or On Rent unit can be returned`
-    );
+    throw new ValidationRefusal({
+      message: `The unit is ${line.status}; only a Pending or On Rent unit can be returned`
+    });
   }
   // `YYYY-MM-DD` compares chronologically as text.
   if (returnedAt < agreement.startDate) {
-    throw new InvalidInputError(
-      `The return date is before the agreement starts (${agreement.startDate})`
-    );
+    throw new ValidationRefusal({
+      message: `The return date is before the agreement starts (${agreement.startDate})`
+    });
   }
   if (line.deliveredAt && returnedAt < line.deliveredAt) {
-    throw new InvalidInputError(
-      `The return date is before the unit was delivered (${line.deliveredAt})`
-    );
+    throw new ValidationRefusal({
+      message: `The return date is before the unit was delivered (${line.deliveredAt})`
+    });
   }
   // A sales-type unit is off the books until it comes back: where it goes
   // (fleet or stock) is the caller's choice and has to be made. An
@@ -19454,12 +19634,14 @@ export async function returnRentalUnit(
     endDate: agreement.endDate,
     takeOutOfService: !!unit.takeOutOfService
   });
-  if (salesTypeProblem) throw new InvalidInputError(salesTypeProblem);
+  if (salesTypeProblem)
+    throw new ValidationRefusal({ message: salesTypeProblem });
   const salesType = line.lessorClassification === "Sale";
   if (salesType && line.initialNetInvestment === null) {
-    throw new InvalidInputError(
-      "This line is treated as a sale but has no commencement booked; it cannot be returned"
-    );
+    throw new ValidationRefusal({
+      message:
+        "This line is treated as a sale but has no commencement booked; it cannot be returned"
+    });
   }
 
   const now = datetime.timestamp();
@@ -19667,9 +19849,10 @@ async function returnResidual(
     .where("runLineId", "is not", null)
     .executeTakeFirstOrThrow();
   if (Number(claimed.count) > 0) {
-    throw new InvalidInputError(
-      "A draft lease run includes this lease's interest; post or delete the run before returning the unit"
-    );
+    throw new ValidationRefusal({
+      message:
+        "A draft lease run includes this lease's interest; post or delete the run before returning the unit"
+    });
   }
 
   const schedule = await trx
@@ -19690,9 +19873,9 @@ async function returnResidual(
     asOf: returnedAt
   });
   if (closing < 0) {
-    throw new InvalidInputError(
-      `The lease's closing net investment is negative (${closing})`
-    );
+    throw new ValidationRefusal({
+      message: `The lease's closing net investment is negative (${closing})`
+    });
   }
 
   // Sequential on purpose: one transaction is one connection.
@@ -19741,7 +19924,7 @@ async function returnResidual(
         .where("companyId", "=", companyId)
         .executeTakeFirst()
     : undefined;
-  if (!item) throw new NotFoundError("Item not found");
+  if (!item) throw new NotFoundRefusal({ message: "Item not found" });
   const serial = entity?.readableId ?? item.readableId;
   const accounting = await loadLeaseAccounting(trx, {
     companyId,
@@ -19795,9 +19978,10 @@ async function returnResidual(
             .executeTakeFirst();
     const assetClass = byName ?? original;
     if (!assetClass) {
-      throw new InvalidInputError(
-        "No Rental Fleet asset class to return the unit into; create one or return the unit to inventory"
-      );
+      throw new ValidationRefusal({
+        message:
+          "No Rental Fleet asset class to return the unit into; create one or return the unit to inventory"
+      });
     }
 
     let journalId: string | null = null;
@@ -19902,7 +20086,8 @@ async function returnResidual(
       });
     }
   } else {
-    if (!itemCost) throw new NotFoundError("Item cost not found");
+    if (!itemCost)
+      throw new NotFoundRefusal({ message: "Item cost not found" });
     // Into stock at the closing net investment: a cost layer at that amount,
     // so the unit is later sold like any other stock. accounting: null keeps
     // the core from posting a variance journal; the lease journal is below.
@@ -20222,8 +20407,16 @@ export function cancelBlocker(args: {
   recognizedRows: number;
   /** Sales-type lines whose commencement was booked at activation. */
   commencedSalesTypeLines: number;
+  /** Payments against the agreement that are not Voided (`holdsDeposit`). */
+  liveDeposits: number;
 }): string | null {
-  if (args.status === "Draft") return null;
+  // A Draft holding a deposit is cancelled so the deposit keeps its
+  // agreement; without one there is nothing to keep, so it is deleted.
+  if (args.status === "Draft") {
+    return args.liveDeposits > 0
+      ? null
+      : "A Draft agreement with no deposit is deleted, not cancelled";
+  }
   if (args.status !== "Active") {
     return `The agreement is ${args.status}`;
   }
@@ -20358,9 +20551,9 @@ export function releaseBlocker(args: {
 //             commenced → Cancelled; the Pending lines are deleted so their
 //             units are free.
 
-// Business-validation failures are 400s (InvalidInputError) with the exact
+// Business-validation failures are 400s (ValidationRefusal) with the exact
 // message the app shows; a referenced record the caller's company does not own
-// is a 404 (NotFoundError); everything else is a 500 so real outages surface in
+// is a 404 (NotFoundRefusal); everything else is a 500 so real outages surface in
 // monitoring.
 
 type ActivationPlan = {
@@ -20391,9 +20584,9 @@ async function activate(
       payload.rentalAgreementId
     );
     if (agreement.status !== "Draft") {
-      throw new InvalidInputError(
-        `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; only a Draft agreement can be activated`
-      );
+      throw new ValidationRefusal({
+        message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; only a Draft agreement can be activated`
+      });
     }
 
     // Accrual and deferral amounts are posted in base currency (Task 40), so
@@ -20405,11 +20598,11 @@ async function activate(
       .select(["baseCurrencyCode", "companyGroupId"])
       .where("id", "=", companyId)
       .executeTakeFirst();
-    if (!company) throw new NotFoundError("Company not found");
+    if (!company) throw new NotFoundRefusal({ message: "Company not found" });
     if (agreement.currencyCode !== company.baseCurrencyCode) {
-      throw new InvalidInputError(
-        "Rental agreements in a foreign currency are not supported yet"
-      );
+      throw new ValidationRefusal({
+        message: "Rental agreements in a foreign currency are not supported yet"
+      });
     }
     const decimals = await currencyDecimals(
       trx,
@@ -20426,7 +20619,8 @@ async function activate(
       ])
       .where("id", "=", companyId)
       .executeTakeFirst();
-    if (!settings) throw new NotFoundError("Company settings not found");
+    if (!settings)
+      throw new NotFoundRefusal({ message: "Company settings not found" });
     const thresholds = {
       majorPartPercent: Number(settings.leaseMajorPartThresholdPercent),
       substantiallyAllPercent: Number(
@@ -20458,16 +20652,16 @@ async function activate(
       .forUpdate()
       .execute();
     if (lines.length === 0) {
-      throw new InvalidInputError(
-        "Add at least one fleet unit before activating the agreement"
-      );
+      throw new ValidationRefusal({
+        message: "Add at least one fleet unit before activating the agreement"
+      });
     }
     // Every line rents a fleet unit (spec §3). A sales-type lease straight
     // out of stock — a line with a tracked entity and no asset — has no
     // entry point in v1, so it is refused here with every other asset-less
     // line rather than half-supported.
     if (lines.some((line) => !line.fixedAssetId)) {
-      throw new InvalidInputError("Every line needs a fleet unit");
+      throw new ValidationRefusal({ message: "Every line needs a fleet unit" });
     }
     const assetIds = [
       ...new Set(lines.map((line) => line.fixedAssetId as string))
@@ -20632,7 +20826,8 @@ async function activate(
         })
       });
     }
-    if (problems.length > 0) throw new InvalidInputError(problems.join("; "));
+    if (problems.length > 0)
+      throw new ValidationRefusal({ message: problems.join("; ") });
 
     const now = datetime.timestamp();
 
@@ -20804,9 +20999,10 @@ async function commenceSalesTypeLines(
 
   for (const plan of plans) {
     const asset = assetById.get(plan.fixedAssetId);
-    if (!asset) throw new NotFoundError("Fixed asset not found");
+    if (!asset) throw new NotFoundRefusal({ message: "Fixed asset not found" });
     const assetClass = classById.get(asset.fixedAssetClassId);
-    if (!assetClass) throw new NotFoundError("Fixed asset class not found");
+    if (!assetClass)
+      throw new NotFoundRefusal({ message: "Fixed asset class not found" });
     const { pv } = plan.classificationInputs;
     const acquisitionCost = Number(asset.acquisitionCost);
     const accumulatedDepreciation = Number(asset.accumulatedDepreciation);
@@ -20820,7 +21016,9 @@ async function commenceSalesTypeLines(
         accumulatedDepreciation
       });
     } catch (err) {
-      throw new InvalidInputError(`${plan.name}: ${(err as Error).message}`);
+      throw new ValidationRefusal({
+        message: `${plan.name}: ${(err as Error).message}`
+      });
     }
     const serial = asset.serialNumber ?? asset.fixedAssetId;
     const tags = {
@@ -20878,9 +21076,9 @@ async function commenceSalesTypeLines(
       )
       .executeTakeFirst();
     if (!disposed.numUpdatedRows) {
-      throw new InvalidInputError(
-        `${plan.name} changed status while the agreement was being activated`
-      );
+      throw new ValidationRefusal({
+        message: `${plan.name} changed status while the agreement was being activated`
+      });
     }
     await trx
       .insertInto("fixedAssetDisposal")
@@ -20996,7 +21194,7 @@ async function commenceSalesTypeLines(
     // the real accounts or the activation is refused.
     const { interestAccounts } = accounting;
     if (!interestAccounts) {
-      throw new InvalidInputError(LEASE_ACCOUNTS_REQUIRED);
+      throw new ValidationRefusal({ message: LEASE_ACCOUNTS_REQUIRED });
     }
     await trx
       .insertInto("revenueRecognitionSchedule")
@@ -21036,7 +21234,7 @@ async function releaseUnit(
   today: string
 ): Promise<{ id: string }> {
   const future = futureReleaseError(payload.returnedAt, today);
-  if (future) throw new InvalidInputError(future);
+  if (future) throw new ValidationRefusal({ message: future });
   return db.transaction().execute(async (trx) => {
     const agreement = await lockAgreement(
       trx,
@@ -21044,9 +21242,9 @@ async function releaseUnit(
       payload.rentalAgreementId
     );
     if (agreement.status !== "Active") {
-      throw new InvalidInputError(
-        `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are released from an Active agreement`
-      );
+      throw new ValidationRefusal({
+        message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are released from an Active agreement`
+      });
     }
 
     const line = await trx
@@ -21057,7 +21255,8 @@ async function releaseUnit(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!line) throw new NotFoundError("Rental agreement line not found");
+    if (!line)
+      throw new NotFoundRefusal({ message: "Rental agreement line not found" });
 
     const asset = line.fixedAssetId
       ? await trx
@@ -21112,7 +21311,7 @@ async function releaseUnit(
       classification: line.lessorClassification,
       openDocument
     });
-    if (blocker) throw new InvalidInputError(blocker);
+    if (blocker) throw new ValidationRefusal({ message: blocker });
 
     await returnRentalUnit(trx, {
       agreement,
@@ -21207,9 +21406,9 @@ async function close(
       payload.rentalAgreementId
     );
     if (agreement.status !== "Active") {
-      throw new InvalidInputError(
-        `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; only an Active agreement can be closed`
-      );
+      throw new ValidationRefusal({
+        message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; only an Active agreement can be closed`
+      });
     }
 
     // A rental document still open holds units the close would strand.
@@ -21245,7 +21444,7 @@ async function close(
       shipmentId: openShipment?.shipmentId ?? null,
       receiptId: openReceipt?.receiptId ?? null
     });
-    if (openDocument) throw new InvalidInputError(openDocument);
+    if (openDocument) throw new ValidationRefusal({ message: openDocument });
 
     const state = await loadSettlementState(trx, companyId, agreement.id);
     const blocker = closeBlocker({
@@ -21253,7 +21452,7 @@ async function close(
       pendingPeriods: state.pendingPeriods,
       unbilledCharges: state.unbilledCharges
     });
-    if (blocker) throw new InvalidInputError(blocker);
+    if (blocker) throw new ValidationRefusal({ message: blocker });
 
     const now = datetime.timestamp();
     await trx
@@ -21297,8 +21496,17 @@ async function cancel(
             .where("companyId", "=", companyId)
             .executeTakeFirstOrThrow();
 
+    const deposits = await trx
+      .selectFrom("payment")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("rentalAgreementId", "=", agreement.id)
+      .where("companyId", "=", companyId)
+      .where("status", "!=", "Voided")
+      .executeTakeFirstOrThrow();
+
     const blocker = cancelBlocker({
       status: agreement.status,
+      liveDeposits: Number(deposits.count),
       lineStatuses: state.lines.map((line) => line.status),
       invoicedPeriods: state.invoicedPeriods,
       billedCharges: state.billedCharges,
@@ -21312,7 +21520,7 @@ async function cancel(
             line.initialNetInvestment !== null)
       ).length
     });
-    if (blocker) throw new InvalidInputError(blocker);
+    if (blocker) throw new ValidationRefusal({ message: blocker });
 
     if (state.lineIds.length > 0) {
       // Nothing is invoiced (the blocker above), so every period left is
@@ -22030,7 +22238,7 @@ export async function loadSchedule(
 /** Locks the contract header (`FOR UPDATE`) under `companyId` and loads its
  *  lines and every schedule row joined to its invoice. The lock serializes
  *  every action on one contract: a double-clicked Confirm, an amendment racing
- *  the daily invoicing job. Throws `NotFoundError` when the id is not a
+ *  the daily invoicing job. Throws `NotFoundRefusal` when the id is not a
  *  contract of the company. */
 export async function loadContractForUpdate(
   trx: KyselyTx,
@@ -22044,7 +22252,7 @@ export async function loadContractForUpdate(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!contract) throw new NotFoundError("Contract not found");
+  if (!contract) throw new NotFoundRefusal({ message: "Contract not found" });
 
   const lines = await loadLines(trx, companyId, contract.id);
   const { existing, invoices } = await loadSchedule(
@@ -22777,11 +22985,11 @@ function refuseUnless(
   action: string
 ) {
   if (contract.status !== status) {
-    throw new InvalidInputError(
-      `Contract ${contract.customerContractId} is ${contract.status}; only ${
+    throw new ValidationRefusal({
+      message: `Contract ${contract.customerContractId} is ${contract.status}; only ${
         status === "Active" ? "an" : "a"
       } ${status} contract can be ${action}`
-    );
+    });
   }
 }
 
@@ -23005,7 +23213,9 @@ async function confirm(
     );
     refuseUnless(contract, "Draft", "confirmed");
     if (lines.length === 0) {
-      throw new InvalidInputError("Add at least one line before confirming");
+      throw new ValidationRefusal({
+        message: "Add at least one line before confirming"
+      });
     }
     const items = await trx
       .selectFrom("item")
@@ -23045,7 +23255,8 @@ async function confirm(
         }))
       }))
     );
-    if (problems.length > 0) throw new InvalidInputError(problems.join("; "));
+    if (problems.length > 0)
+      throw new ValidationRefusal({ message: problems.join("; ") });
 
     const terms = toTerms(contract);
     const through = horizon(terms, payload.asOf);
@@ -23059,11 +23270,11 @@ async function confirm(
     ) {
       const periodEnd = periodEndContaining(terms, contract.billedThrough);
       if (periodEnd !== contract.billedThrough) {
-        throw new InvalidInputError(
-          periodEnd
+        throw new ValidationRefusal({
+          message: periodEnd
             ? `Billed through (${contract.billedThrough}) must fall on the end of a billing period; that period ends on ${periodEnd}`
             : `Billed through (${contract.billedThrough}) is before the contract starts`
-        );
+        });
       }
     }
 
@@ -23096,14 +23307,14 @@ async function confirm(
         const detail = [...residuals]
           .filter(([, residual]) => !equals(residual, 0))
           .map(([lineId, residual]) => `${lineLabel(lineId)}: ${residual}`);
-        throw new InvalidInputError(
-          `The edited invoice schedule no longer bills each line's total${
+        throw new ScheduleResiduals({
+          message: `The edited invoice schedule no longer bills each line's total${
             detail.length > 0
               ? ` (${detail.join("; ")} not on any invoice)`
               : ""
           }. Fix the edits or reset the schedule.`,
-          { residuals: Object.fromEntries(residuals) }
-        );
+          residuals: Object.fromEntries(residuals)
+        });
       }
     }
 
@@ -23124,7 +23335,8 @@ async function confirm(
       .select("invoiceAutomation")
       .where("id", "=", companyId)
       .executeTakeFirst();
-    if (!settings) throw new NotFoundError("Company settings not found");
+    if (!settings)
+      throw new NotFoundRefusal({ message: "Company settings not found" });
     const mode = effectiveInvoiceAutomation(
       contract.invoiceAutomation,
       settings.invoiceAutomation
@@ -23142,9 +23354,10 @@ async function confirm(
         .where("externalId", "is not", null)
         .executeTakeFirst();
       if (!link) {
-        throw new InvalidInputError(
-          "The billing customer is not linked to a Stripe customer. Link them before confirming a contract that sends its invoices via Stripe."
-        );
+        throw new ValidationRefusal({
+          message:
+            "The billing customer is not linked to a Stripe customer. Link them before confirming a contract that sends its invoices via Stripe."
+        });
       }
     }
 
@@ -23226,6 +23439,16 @@ async function confirm(
   });
 }
 
+/** A Confirm the edited invoice schedule refuses: what each line has left to bill. */
+class ScheduleResiduals extends Refusal("ScheduleResiduals", "validation")<{
+  residuals: Record<string, number>;
+}> {}
+
+/** A Confirm the revenue plan refuses: billed less recognized, per line. */
+class RevenueResiduals extends Refusal("RevenueResiduals", "validation")<{
+  revenueResiduals: Record<string, number>;
+}> {}
+
 /** Refuses when a line's stored revenue no longer totals what its invoice
  *  schedule bills — the same shape as the invoice residual refusal, with
  *  `revenueResiduals` (billed − Σ revenue, per line). */
@@ -23261,12 +23484,12 @@ async function refuseRevenueResiduals(
   const detail = [...residuals].map(
     ([lineId, residual]) => `${lineLabel(lineId)}: ${residual}`
   );
-  throw new InvalidInputError(
-    `The revenue plan no longer recognizes each line's billed total (${detail.join(
+  throw new RevenueResiduals({
+    message: `The revenue plan no longer recognizes each line's billed total (${detail.join(
       "; "
     )} not in any month). Fix the edits or reset the revenue plan.`,
-    { revenueResiduals: Object.fromEntries(residuals) }
-  );
+    revenueResiduals: Object.fromEntries(residuals)
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -23330,20 +23553,24 @@ async function editSchedule(
     const plannedInvoice = (ref: string) => {
       const id = resolveInvoiceId(ref);
       const invoice = invoices.find((i) => i.id === id);
-      if (!invoice) throw new NotFoundError("Planned invoice not found");
+      if (!invoice)
+        throw new NotFoundRefusal({ message: "Planned invoice not found" });
       if (invoice.status !== "Planned") {
-        throw new InvalidInputError(
-          `The ${invoice.invoiceDate} invoice is ${invoice.status}; only a Planned invoice can be edited`
-        );
+        throw new ValidationRefusal({
+          message: `The ${invoice.invoiceDate} invoice is ${invoice.status}; only a Planned invoice can be edited`
+        });
       }
       return invoice;
     };
     const plannedRow = (ref: string) => {
       const id = resolveRowId(ref);
       const row = existing.find((r) => r.id === id);
-      if (!row) throw new NotFoundError("Invoice line not found");
+      if (!row)
+        throw new NotFoundRefusal({ message: "Invoice line not found" });
       if (!row.invoiceId) {
-        throw new InvalidInputError("A credited row cannot be edited");
+        throw new ValidationRefusal({
+          message: "A credited row cannot be edited"
+        });
       }
       plannedInvoice(row.invoiceId);
       return row;
@@ -23378,7 +23605,8 @@ async function editSchedule(
     const lineById = new Map(loaded.lines.map((line) => [line.id, line]));
     const contractLine = (lineId: string) => {
       const line = lineById.get(lineId);
-      if (!line) throw new NotFoundError("Contract line not found");
+      if (!line)
+        throw new NotFoundRefusal({ message: "Contract line not found" });
       return line;
     };
     /** The line's row on another invoice nearest to `invoiceDate` (an
@@ -23537,9 +23765,9 @@ async function editSchedule(
           edit.installments.reduce((sum, i) => sum + i.amount, 0)
         );
         if (!equals(total, round(row.amount))) {
-          throw new InvalidInputError(
-            `Installments total ${total}; the line must still total ${round(row.amount)}`
-          );
+          throw new ValidationRefusal({
+            message: `Installments total ${total}; the line must still total ${round(row.amount)}`
+          });
         }
         const ids = await plannedInvoicesOn(
           edit.installments.map((i) => i.invoiceDate)
@@ -23582,9 +23810,9 @@ async function editSchedule(
       }
       case "merge": {
         if (edit.sourceInvoiceId === edit.targetInvoiceId) {
-          throw new InvalidInputError(
-            "Choose a different invoice to merge into"
-          );
+          throw new ValidationRefusal({
+            message: "Choose a different invoice to merge into"
+          });
         }
         const source = plannedInvoice(edit.sourceInvoiceId);
         const target = plannedInvoice(edit.targetInvoiceId);
@@ -23687,9 +23915,10 @@ async function editSchedule(
       .limit(1)
       .executeTakeFirst();
     if (!kept) {
-      throw new InvalidInputError(
-        "The schedule must keep at least one invoice. Reset the schedule to plan it from the lines again."
-      );
+      throw new ValidationRefusal({
+        message:
+          "The schedule must keep at least one invoice. Reset the schedule to plan it from the lines again."
+      });
     }
 
     return { customerContractId: contract.id };
@@ -23763,19 +23992,19 @@ async function editRevenue(
           ? edit.amounts.map((a) => a.customerContractLineId)
           : [];
     if (named.some((lineId) => !lineIds.has(lineId))) {
-      throw new NotFoundError("Contract line not found");
+      throw new NotFoundRefusal({ message: "Contract line not found" });
     }
     const { periodStart } = edit;
     let periodEnd: string;
     try {
       periodEnd = monthEnd(periodStart);
     } catch {
-      throw new InvalidInputError(`${periodStart} is not a date`);
+      throw new ValidationRefusal({ message: `${periodStart} is not a date` });
     }
     if (monthStart(periodStart) !== periodStart) {
-      throw new InvalidInputError(
-        `${periodStart} is not the first day of a month`
-      );
+      throw new ValidationRefusal({
+        message: `${periodStart} is not the first day of a month`
+      });
     }
 
     // The first edit writes the live plan.
@@ -23990,15 +24219,18 @@ async function amend(
       const touchedLines = new Set<string>();
       const openLine = (lineId: string, op: "change" | "end") => {
         const line = lineById.get(lineId);
-        if (!line) throw new NotFoundError("Contract line not found");
+        if (!line)
+          throw new NotFoundRefusal({ message: "Contract line not found" });
         if (touchedLines.has(lineId)) {
-          throw new InvalidInputError(`${label(line)} is changed twice`);
+          throw new ValidationRefusal({
+            message: `${label(line)} is changed twice`
+          });
         }
         touchedLines.add(lineId);
         if (line.endDate !== null && line.endDate < effective) {
-          throw new InvalidInputError(
-            `${label(line)} already ended on ${line.endDate}`
-          );
+          throw new ValidationRefusal({
+            message: `${label(line)} already ended on ${line.endDate}`
+          });
         }
         // A changed One-time line's copy bills only what is left (its price
         // checked below); ending one would leave the rest unbilled.
@@ -24007,9 +24239,9 @@ async function amend(
           line.revenueType === "One-time" &&
           invoicedLineIds.has(line.id)
         ) {
-          throw new InvalidInputError(
-            `${label(line)} is a one-time line that has been invoiced; it cannot be ended`
-          );
+          throw new ValidationRefusal({
+            message: `${label(line)} is a one-time line that has been invoiced; it cannot be ended`
+          });
         }
         return line;
       };
@@ -24029,11 +24261,11 @@ async function amend(
         const typeById = new Map(items.map((item) => [item.id, item.type]));
         for (const line of added) {
           const type = typeById.get(line.itemId);
-          if (!type) throw new NotFoundError("Item not found");
+          if (!type) throw new NotFoundRefusal({ message: "Item not found" });
           if (!contractLineItemTypeAllowed(contract.billingBasis, type)) {
-            throw new InvalidInputError(
-              contractLineItemTypeMessage(contract.billingBasis)
-            );
+            throw new ValidationRefusal({
+              message: contractLineItemTypeMessage(contract.billingBasis)
+            });
           }
           // Added lines only: a change copies a stored line, and a contract
           // that mixed both kinds before the billing basis keeps its lines.
@@ -24042,9 +24274,9 @@ async function amend(
             revenueType: line.revenueType
           });
           if (mismatch) {
-            throw new InvalidInputError(
-              `${line.description || "The added line"}: ${billingBasisMismatchMessages[mismatch]}`
-            );
+            throw new ValidationRefusal({
+              message: `${line.description || "The added line"}: ${billingBasisMismatchMessages[mismatch]}`
+            });
           }
         }
       }
@@ -24071,9 +24303,9 @@ async function amend(
           .where("sl.companyId", "=", companyId)
           .executeTakeFirst();
         if (delivered?.lineId) {
-          throw new InvalidInputError(
-            `${label(openLine(delivered.lineId, "change"))} has deliveries, so it cannot be changed. End it and add a line for what is left.`
-          );
+          throw new ValidationRefusal({
+            message: `${label(openLine(delivered.lineId, "change"))} has deliveries, so it cannot be changed. End it and add a line for what is left.`
+          });
         }
       }
 
@@ -24091,17 +24323,18 @@ async function amend(
           // A change replaces the line with a new id; billable items point at
           // the old one (plan decision P9).
           if (line.billingMethod !== "Fixed") {
-            throw new InvalidInputError(
-              "Edit a project billing line's rates and funding on the line itself"
-            );
+            throw new ValidationRefusal({
+              message:
+                "Edit a project billing line's rates and funding on the line itself"
+            });
           }
           if (
             line.revenueType === "One-time" &&
             change.rateUnit !== undefined
           ) {
-            throw new InvalidInputError(
-              `${label(line)} is a one-time line; it has no rate unit`
-            );
+            throw new ValidationRefusal({
+              message: `${label(line)} is a one-time line; it has no rate unit`
+            });
           }
           const { oldEnd, newStart } = lineCutover(line, effective);
           if (line.revenueType === "One-time") {
@@ -24121,9 +24354,9 @@ async function amend(
               1
             ).amount;
             if (billed > price && !equals(billed, price)) {
-              throw new InvalidInputError(
-                `${label(line)} has billed ${billed}; a change cannot price it below that`
-              );
+              throw new ValidationRefusal({
+                message: `${label(line)} has billed ${billed}; a change cannot price it below that`
+              });
             }
             // The old line still earns what it billed, over the service it
             // covers — the window its copy keeps — not on a day before it
@@ -24193,17 +24426,17 @@ async function amend(
           const startDate = maxDate(line.startDate, effective);
           const name = line.description || "The added line";
           if (line.endDate !== undefined && line.endDate < startDate) {
-            throw new InvalidInputError(
-              `${name} ends on ${line.endDate}, before it starts on ${startDate}`
-            );
+            throw new ValidationRefusal({
+              message: `${name} ends on ${line.endDate}, before it starts on ${startDate}`
+            });
           }
           if (
             line.discountEndsOn !== undefined &&
             line.discountEndsOn < startDate
           ) {
-            throw new InvalidInputError(
-              `${name}'s discount ends on ${line.discountEndsOn}, before the line starts on ${startDate}`
-            );
+            throw new ValidationRefusal({
+              message: `${name}'s discount ends on ${line.discountEndsOn}, before the line starts on ${startDate}`
+            });
           }
           inserts.push({
             fields: {
@@ -24309,7 +24542,7 @@ async function amend(
         })
       });
       if (billingProblems.length > 0) {
-        throw new InvalidInputError(billingProblems.join("; "));
+        throw new ValidationRefusal({ message: billingProblems.join("; ") });
       }
       if (inserts.length > 0) {
         const added = await trx
@@ -24474,14 +24707,14 @@ async function cancelContractWrites(
       );
       refuseUnless(contract, "Active", "cancelled");
       if (contract.endDate !== null && endDate >= contract.endDate) {
-        throw new InvalidInputError(
-          `The contract already ends on ${contract.endDate}; choose an earlier end date`
-        );
+        throw new ValidationRefusal({
+          message: `The contract already ends on ${contract.endDate}; choose an earlier end date`
+        });
       }
       if (endDate < addDays(contract.startDate, -1)) {
-        throw new InvalidInputError(
-          `The end date can be at most one day before the contract starts (${contract.startDate})`
-        );
+        throw new ValidationRefusal({
+          message: `The end date can be at most one day before the contract starts (${contract.startDate})`
+        });
       }
       if (endDate < contract.startDate) {
         const invoiced = existing
@@ -24489,9 +24722,9 @@ async function cancelContractWrites(
           .map((row) => row.periodStart)
           .sort();
         if (invoiced.length > 0) {
-          throw new InvalidInputError(
-            `Invoices exist — cancel on or after ${invoiced[0]}`
-          );
+          throw new ValidationRefusal({
+            message: `Invoices exist — cancel on or after ${invoiced[0]}`
+          });
         }
       }
 
@@ -24706,9 +24939,9 @@ async function planCancellationCredit(
     .where("currency.code", "=", args.currencyCode)
     .executeTakeFirst();
   if (!currency || currency.decimalPlaces === null) {
-    throw new InvalidInputError(
-      `Currency ${args.currencyCode} is not set up for this company`
-    );
+    throw new ValidationRefusal({
+      message: `Currency ${args.currencyCode} is not set up for this company`
+    });
   }
   const decimals = currency.decimalPlaces;
 
@@ -24781,16 +25014,17 @@ async function revertCancellation(
       payload.customerContractId
     );
     if (!contract.cancelledAt) {
-      throw new InvalidInputError(
-        `Contract ${contract.customerContractId} is not cancelled`
-      );
+      throw new ValidationRefusal({
+        message: `Contract ${contract.customerContractId} is not cancelled`
+      });
     }
     refuseUnless(contract, "Active", "reverted");
     const cancelledEndDate = contract.endDate;
     if (cancelledEndDate === null || payload.asOf > cancelledEndDate) {
-      throw new InvalidInputError(
-        "The cancellation has taken effect; it can no longer be reverted"
-      );
+      throw new ValidationRefusal({
+        message:
+          "The cancellation has taken effect; it can no longer be reverted"
+      });
     }
 
     const memoIds = [
@@ -24808,7 +25042,9 @@ async function revertCancellation(
         .where("companyId", "=", companyId)
         .execute();
       if (memos.some((memo) => memo.status !== "Draft")) {
-        throw new InvalidInputError("The credit memo has been posted");
+        throw new ValidationRefusal({
+          message: "The credit memo has been posted"
+        });
       }
     }
 
@@ -24825,9 +25061,10 @@ async function revertCancellation(
       .executeTakeFirst();
     const parsed = previousStateSchema.safeParse(amendment?.previousState);
     if (!amendment || !parsed.success) {
-      throw new InvalidInputError(
-        "The cancellation has no record of what it changed; it cannot be reverted"
-      );
+      throw new ValidationRefusal({
+        message:
+          "The cancellation has no record of what it changed; it cannot be reverted"
+      });
     }
     const previous = parsed.data;
 
@@ -24854,15 +25091,17 @@ async function revertCancellation(
       )
       .executeTakeFirst();
     if (newer) {
-      throw new InvalidInputError(
-        "The contract was amended after it was cancelled; the cancellation can no longer be reverted"
-      );
+      throw new ValidationRefusal({
+        message:
+          "The contract was amended after it was cancelled; the cancellation can no longer be reverted"
+      });
     }
     const lineIds = new Set(lines.map((line) => line.id));
     if (Object.keys(previous.lineEndDates).some((id) => !lineIds.has(id))) {
-      throw new InvalidInputError(
-        "A line the cancellation ended no longer exists; the cancellation can no longer be reverted"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A line the cancellation ended no longer exists; the cancellation can no longer be reverted"
+      });
     }
 
     // A contract confirmed before revenue was stored gets its plan first.
@@ -26481,16 +26720,17 @@ export async function generateContractBillableItems(
       .where("id", "=", customerContractLineId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!line) throw new NotFoundError("Contract line not found");
+    if (!line)
+      throw new NotFoundRefusal({ message: "Contract line not found" });
     if (line.billingMethod === "Cost Plus") {
-      throw new InvalidInputError(
-        "Cost Plus items come from the Project Revenue feature"
-      );
+      throw new ValidationRefusal({
+        message: "Cost Plus items come from the Project Revenue feature"
+      });
     }
     if (line.billingMethod !== "Time & Materials") {
-      throw new InvalidInputError(
-        "Only a Time & Materials line has billable items"
-      );
+      throw new ValidationRefusal({
+        message: "Only a Time & Materials line has billable items"
+      });
     }
     const generated = await generateTimeAndMaterialsItems(trx, {
       companyId,
@@ -26532,10 +26772,11 @@ export function salesRulesEntitlementRefusal(
   err: unknown
 ) {
   if (!(err instanceof EntitlementError)) throw err;
-  return ctx.error(
-    "entitlement",
-    defaultUpgradeMessage(resolveRequirement({ feature: "SALES_RULES" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(
+      resolveRequirement({ feature: "SALES_RULES" })
+    )
+  });
 }
 
 // --- Contract invoice schedule ------------------------------------------------
@@ -26962,7 +27203,9 @@ export async function restoreBillingRowAfterVoid(
   // The row is gone (deleted with its line): nothing to put back.
   if (!delivered) return;
   if (delivered.status !== "Planned") {
-    throw new InvalidInputError("The delivery is invoiced. Credit it first.");
+    throw new ValidationRefusal({
+      message: "The delivery is invoiced. Credit it first."
+    });
   }
 
   if (row.previousInvoiceDate) {

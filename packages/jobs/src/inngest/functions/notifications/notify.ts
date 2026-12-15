@@ -241,6 +241,11 @@ const defaultDestinations: Partial<
     NotificationDestination.InApp,
     NotificationDestination.Email
   ],
+  // One per quote accepted online while Email isn't set up.
+  [NotificationEvent.SalesOrderNotEmailed]: [
+    NotificationDestination.InApp,
+    NotificationDestination.Email
+  ],
   // At most one per employee and one per manager per daily check.
   [NotificationEvent.TimesheetMissing]: [
     NotificationDestination.InApp,
@@ -270,9 +275,9 @@ const defaultDestinations: Partial<
 export const notifyFunction = inngest.createFunction(
   {
     id: "notify",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/notify" }
   },
-  { event: "carbon/notify" },
   async ({ event, step }) => {
     const payload = event.data as Events["carbon/notify"]["data"];
 

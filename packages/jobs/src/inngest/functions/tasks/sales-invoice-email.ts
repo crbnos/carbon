@@ -34,9 +34,9 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
           error
         });
       }
-    }
+    },
+    triggers: { event: "carbon/sales-invoice.email" }
   },
-  { event: "carbon/sales-invoice.email" },
   async ({ event, step }) => {
     const {
       companyId,

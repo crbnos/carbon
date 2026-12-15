@@ -272,7 +272,7 @@ msgstr "{0, plural, one {Выбраны все подходящие строки
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr "{0, plural, one {Утверждён # заказ поставщику.} few {Утверждены # заказа поставщику.} many {Утверждены # заказов поставщику.} other {Утверждены # заказа поставщику.}}"
+msgstr "{0, plural, one {Утверждён # заказ поставщику.} other {Утверждено # заказов поставщику.}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -284,7 +284,7 @@ msgstr "{0, plural, one {Скопировано # назначение} other {�
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr "{0, plural, one {Не удалось утвердить # заказ поставщику:} few {Не удалось утвердить # заказа поставщику:} many {Не удалось утвердить # заказов поставщику:} other {Не удалось утвердить # заказа поставщику:}}"
+msgstr "{0, plural, one {Не удалось утвердить # заказ поставщику:} other {Не удалось утвердить # заказов поставщику:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -320,7 +320,7 @@ msgstr "{0, plural, one {Удаление этого пути также раз�
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr "{0, plural, one {Пропущен # заказ, который вы не можете утвердить или который уже не требует утверждения.} few {Пропущено # заказа, которые вы не можете утвердить или которые уже не требуют утверждения.} many {Пропущено # заказов, которые вы не можете утвердить или которые уже не требуют утверждения.} other {Пропущено # заказа, которые вы не можете утвердить или которые уже не требуют утверждения.}}"
+msgstr "{0, plural, one {Пропущено: # заказ, который вы не можете утвердить или который больше не требует утверждения.} other {Пропущено: # заказов, которые вы не можете утвердить или которые больше не требуют утверждения.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -881,8 +881,14 @@ msgstr "Принято {acceptedQuantity} из {lotSize}. Остальное з�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} имеет проведенную историю, поэтому его нельзя удалить."
 
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {В черновик добавлен # серийный номер.} other {Добавлено серийных номеров в черновик: #.}}"
+
 msgid "{already} already entered + {added} new = {toReceive} to receive"
 msgstr "{already} уже введено + {added} новых = {toReceive} ожидает приемки"
+
+msgid "{already} previously entered · {added} new"
+msgstr "Введено ранее: {already} · Новых: {added}"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} деталей пропущено — у них уже есть открытые производственные заказы"
@@ -1007,7 +1013,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {Выбрана # подходящая строка} few {Выбраны все # подходящие строки} many {Выбраны все # подходящих строк} other {Выбраны все # подходящей строки}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr "{count, plural, one {Утвердить # заказ поставщику} few {Утвердить # заказа поставщику} many {Утвердить # заказов поставщику} other {Утвердить # заказа поставщику}}"
+msgstr "{count, plural, one {Утвердить # заказ поставщику} other {Утвердить # заказов поставщику}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {Расформировать # серию} few {Расформировать # серии} many {Расформировать # серий} other {Расформировать # серий}}"
@@ -1187,8 +1193,8 @@ msgstr "{inserted, plural, one {# деталь создана} other {# дета
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} вставлено, {updated} обновлено, {0} требуют исправления, {1} пропущено."
 
-msgid "{issueCount, plural, one {The file has # problem. Fix the file and replace it: nothing is applied until every row passes.} other {The file has # problems. Fix the file and replace it: nothing is applied until every row passes.}}"
-msgstr "{issueCount, plural, one {В файле # ошибка. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} few {В файле # ошибки. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} many {В файле # ошибок. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.} other {В файле # ошибки. Исправьте файл и замените его: ничего не применяется, пока каждая строка не пройдет проверку.}}"
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {Исправьте # ошибку из списка ниже и повторно загрузите весь файл.} other {Исправьте указанные ниже ошибки (#) и повторно загрузите весь файл.}}"
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# изменение} few {# изменения} other {# изменений}}"
@@ -1505,6 +1511,9 @@ msgstr "{statusTotal, plural, one {# несоответствие всего} fe
 msgid "{stayOpen} will stay open"
 msgstr "Открытыми останутся: {stayOpen}"
 
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# запущенный таймер остановится} few {# запущенных таймера остановятся} many {# запущенных таймеров остановятся} other {# запущенных таймеров остановятся}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# поставщик имеет налоговый процент без кода налога. Выберите его и нажмите Назначить код налога.} other {# поставщиков имеют налоговые проценты без кодов налога. Выберите их и нажмите Назначить код налога.}}"
 
@@ -1516,6 +1525,9 @@ msgstr "{termMonths, plural, one {# месяц} few {# месяца} many {# м�
 
 msgid "{toReceive} to receive"
 msgstr "{toReceive} ожидает приемки"
+
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {Введён # серийный номер} other {Введено серийных номеров: #}}"
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {Объединено # значение.} few {Объединено # значения.} many {Объединено # значений.} other {Объединено # значения.}}"
@@ -1651,9 +1663,6 @@ msgstr "≥ не менее"
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
 msgstr "🚨 Внимание: {0} ваша учётная запись будет перенесена на erp.try.carbon.ms"
-
-msgid "0 applied"
-msgstr "Применено: 0"
 
 msgid "0 operations"
 msgstr "0 операций"
@@ -1793,6 +1802,9 @@ msgstr "3D модель"
 msgid "3h"
 msgstr "3ч"
 
+msgid "4 digits"
+msgstr "4 цифры"
+
 msgid "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 msgstr "4 цифры для CLIN; на 2 буквы или цифры больше для SubCLIN"
 
@@ -1877,9 +1889,6 @@ msgstr "Правило «должны совпадать» на этом про�
 msgid "A 3D model the operator can turn around"
 msgstr "3D-модель, которую оператор может вращать"
 
-msgid "A 4-digit PIN is generated when the operator is created."
-msgstr "4-значный PIN создается при создании оператора."
-
 msgid "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 msgstr "Этикетка 4\" x 2\" или 3\" x 2\" печатает одну карточку на этикетку, для термопринтера, например Zebra."
 
@@ -1942,6 +1951,9 @@ msgstr "Организация может подключаться к одном
 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Организация может подключаться к одному Onshape одновременно. Удалите Onshape, затем подключите Onshape Government."
+
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Организация для тестирования перед настоящей работой. Её письма доходят только до вашей команды и выбранных вами получателей."
 
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Организация, которая проектирует и производит свои готовые продукты полностью (здесь — цех, производящий гуманоидных роботов), а не производит детали по спецификации другой организации."
@@ -3388,6 +3400,9 @@ msgstr "Добавьте по крайней мере один актив."
 msgid "Add at least one line."
 msgstr "Добавьте по крайней мере одну строку."
 
+msgid "Add at least one row below the column headings and try again."
+msgstr "Добавьте хотя бы одну строку под заголовками столбцов и повторите попытку."
+
 msgid "Add at least one service."
 msgstr "Добавьте хотя бы одну услугу."
 
@@ -3501,6 +3516,9 @@ msgstr "Добавить заголовок"
 
 msgid "Add Invoice"
 msgstr "Добавить счет-фактуру"
+
+msgid "Add it to your app's redirect URLs."
+msgstr "Добавьте его в URL-адреса перенаправления вашего приложения."
 
 msgid "Add Item"
 msgstr "Добавить элемент"
@@ -4151,9 +4169,6 @@ msgstr "также на {otherStationNames}"
 msgid "Also notify"
 msgstr "Также уведомить"
 
-msgid "Also on this receipt, posting with it"
-msgstr "Также в этом поступлении — проводится вместе с ним"
-
 msgid "Always"
 msgstr "Всегда"
 
@@ -4735,6 +4750,9 @@ msgstr "Применение"
 
 msgid "Applying demo data"
 msgstr "Применение демо-данных"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "При применении серийные номера и принятое количество сохранятся в черновике. Запасы обновятся после проведения поступления."
 
 msgid "Apportioned"
 msgstr "Распределено"
@@ -5694,6 +5712,9 @@ msgstr "Прикрепить производственный заказ"
 msgid "Attach Part Files Automatically"
 msgstr "Автоматически прикреплять файлы деталей"
 
+msgid "Attach supporting documents"
+msgstr "Прикрепить сопроводительные документы"
+
 msgid "Attach to line"
 msgstr "Прикрепить к строке"
 
@@ -6118,6 +6139,9 @@ msgstr "Количество по партиям"
 
 msgid "Batch Size"
 msgstr "Размер партии"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Таймеры серии продолжат работать: серия охватывает и другие производственные заказы."
 
 msgid "Batch tracking"
 msgstr "Отслеживание партии"
@@ -7071,6 +7095,18 @@ msgstr "Клиент Carbon не найден"
 msgid "Carbon column"
 msgstr "Столбец Carbon"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon не смог прочитать сохранённый клиентский секрет. Подключите Ramp снова."
+
+msgid "Carbon field"
+msgstr "Поле Carbon"
+
+msgid "Carbon generates a new 4-digit PIN unless you choose one."
+msgstr "Carbon генерирует новый PIN из 4 цифр, если вы не выберете его сами."
+
+msgid "Carbon generates a PIN unless you choose one."
+msgstr "Carbon генерирует PIN, если вы не выберете его сами."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon настроена так, как работает ваша организация, данные загружены, и ваша команда уверенно ею пользуется. Когда это так, вы готовы к запуску."
 
@@ -7097,6 +7133,9 @@ msgstr "Номер детали Carbon, затем номер детали по�
 
 msgid "Carbon Posted"
 msgstr "Carbon проведен"
+
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon проводит демо-данные {integrationName} в главной книге этой организации, и они там останутся. Подключайте песочницу только к тестовой организации."
 
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon проводит каждый документ, датированный в этот день или позже. Выберите первый день текущего периода или одного из 3 периодов перед ним."
@@ -7132,6 +7171,9 @@ msgstr "Carbon-only · заполните реальные цели для эт�
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Carbon-only · покупатель видит этот текст, заблокировано."
 
+msgid "Carbon's {integrationName} app"
+msgstr "Приложение {integrationName} от Carbon"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Встроенный вход без пароля Carbon: ссылка однократного использования, отправляемая по электронной почте, которая подписывает вас при открытии без необходимости помнить или подвергать риску утечки пароль."
 
@@ -7143,6 +7185,9 @@ msgstr "Цикл планирования Carbon сопоставляет обе
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Производственный заказ Carbon — одна работа строит количество одного товара из его скопированного метода и маршрутизации."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "Приложение Ramp от Carbon здесь недоступно"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Приложение Carbon для цеха, где операторы выполняют операции, сообщают количества, выдают материалы и регистрируют время по запущенным производственным заказам в реальном времени."
@@ -7579,6 +7624,9 @@ msgstr "Выберите столбец"
 msgid "Choose a CSV file"
 msgstr "Выберите файл CSV"
 
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "Выберите файл CSV размером не более 5 МБ."
+
 msgid "Choose a customer"
 msgstr "Выберите покупателя"
 
@@ -7640,6 +7688,12 @@ msgstr "Выберите, как добавить строки в этот во�
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Выберите «Переместить» для запаса, который нужно отправить в другое место, или «Заполнить» для единицы хранения, которой нужен запас."
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "Выберите один файл CSV. Перед загрузкой сохраните таблицу в формате .csv."
+
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "Выберите «Производство» или «Тестовая среда», затем подключитесь снова."
+
 msgid "Choose Return To for {unitName}"
 msgstr "Выберите место возврата для {unitName}"
 
@@ -7694,6 +7748,9 @@ msgstr "Выберите, куда отправить"
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Выберите, будут ли подписаны каждая строка спецификации на номенклатуре, коммерческих предложениях и производственных заказах с описанием или кодом номенклатуры."
 
+msgid "Choose which column Carbon should read for each field."
+msgstr "Выберите, из какого столбца Carbon должен брать данные для каждого поля."
+
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Выберите, какие номера деталей будут печататься в новых строках заказов поставщику. Поставщик может переопределить этот выбор, а каждая строка может его изменить."
 
@@ -7705,6 +7762,9 @@ msgstr "Выберите свой стиль"
 
 msgid "Chosen"
 msgstr "Выбрано"
+
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Выбирается при подключении и фиксируется для этой установки. Как только документы синхронизируются, среда фиксируется для этой организации."
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Выбрано при подключении и зафиксировано для этой установки. Чтобы изменить это, удалите и переподключитесь в другом режиме."
@@ -7808,6 +7868,12 @@ msgstr "Щелкните или перетащите, чтобы заменит�
 msgid "Click to rename"
 msgstr "Нажмите, чтобы переименовать"
 
+msgid "Client ID"
+msgstr "Client ID"
+
+msgid "Client secret"
+msgstr "Клиентский секрет"
+
 msgid "CLIN"
 msgstr "CLIN"
 
@@ -7874,6 +7940,9 @@ msgstr "Закрыть отчеты"
 
 msgid "Close Status"
 msgstr "Статус закрытия"
+
+msgid "Close the dialog and connect again."
+msgstr "Закройте диалог и подключитесь снова."
 
 msgid "Closed"
 msgstr "Закрыто"
@@ -7980,6 +8049,9 @@ msgstr "Измерение столбца"
 
 msgid "Column field"
 msgstr "Поле столбца"
+
+msgid "Column headings only"
+msgstr "Только заголовки столбцов"
 
 msgid "Column visibility and order"
 msgstr "Видимость и порядок столбцов"
@@ -8455,6 +8527,9 @@ msgstr "Подтвердить сопоставление"
 msgid "Confirm Skip"
 msgstr "Подтвердить пропуск"
 
+msgid "Confirm this is a test company"
+msgstr "Подтвердите, что это тестовая организация"
+
 msgid "Confirm version {version}"
 msgstr "Подтвердить версию {version}"
 
@@ -8497,6 +8572,9 @@ msgstr "Подключиться"
 msgid "Connect {appName}"
 msgstr "Подключить {appName}"
 
+msgid "Connect {integrationName}"
+msgstr "Подключить {integrationName}"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Подключите Carbon к своим инструментам бухгалтерского учета, управления проектами, CAD и многому другому."
 
@@ -8509,6 +8587,9 @@ msgstr "Подключить Linear issue"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Подключите устройства мониторинга станков к рабочим центрам, чтобы машинное время записывалось против загруженной операции."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Подключите Ramp в этой среде или используйте для этого другую организацию."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Сначала подключите Slack в разделе Настройки → Интеграции."
 
@@ -8520,6 +8601,12 @@ msgstr "Подключите обработчик Otherwise к узлу для �
 
 msgid "Connect the outside tools your company already runs on"
 msgstr "Подключить внешние инструменты, которые уже использует ваша организация"
+
+msgid "Connect this integration first"
+msgstr "Сначала подключите эту интеграцию"
+
+msgid "Connect this integration from Install"
+msgstr "Подключите эту интеграцию в разделе «Установка»"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Подключите вашего поставщика удостоверений, вставив либо URL его метаданных, либо его необработанный XML-файл метаданных — ровно один из двух."
@@ -8560,6 +8647,9 @@ msgstr "Оператор консоли"
 
 msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
+
+msgid "Console terminals start the timer"
+msgstr "Консольные терминалы запускают таймер"
 
 msgid "Construction in Progress"
 msgstr "Активы в процессе строительства"
@@ -9032,6 +9122,9 @@ msgstr "Копировать номер предложения"
 msgid "Copy quote unique identifier"
 msgstr "Скопировать уникальный идентификатор коммерческого предложения"
 
+msgid "Copy redirect URL"
+msgstr "Копировать URL перенаправления"
+
 msgid "Copy return number"
 msgstr "Скопировать номер возврата"
 
@@ -9335,6 +9428,9 @@ msgstr "Не удалось прочитать документ: {0}"
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "Не удалось прочитать плановые заказы. Вместо этого заказы рассчитаны по действиям планирования."
 
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "Не удалось прочитать файл. Сохраните его в формате CSV и повторите попытку."
+
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
 #. placeholder {1}: data.failed .map((f) => `${f.readableId} (${f.message})`) .join(", ")
@@ -9396,6 +9492,12 @@ msgstr "Не удалось загрузить целевые значения �
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Не удалось загрузить налоговые ставки поставщика — проверьте соединение и перезагрузите."
 
+msgid "Couldn't read the connect form"
+msgstr "Не удалось прочитать форму подключения"
+
+msgid "Couldn't read your Ramp app"
+msgstr "Не удалось прочитать ваше приложение Ramp"
+
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "Не удалось перепланировать задание. Пожалуйста, попробуйте еще раз."
 
@@ -9419,6 +9521,9 @@ msgstr "Не удалось начать подключение к {name}"
 
 msgid "Couldn't start the authorization."
 msgstr "Не удалось начать авторизацию."
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Не удалось запустить подключение к Ramp"
 
 msgid "Count"
 msgstr "Количество"
@@ -11842,6 +11947,9 @@ msgstr "Не отменять"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Не позволяйте им работать над этим процессом, пока у них нет навыка."
 
+msgid "Don't Pause"
+msgstr "Не приостанавливать"
+
 msgid "Don't see a serial number?"
 msgstr "Не видите серийный номер?"
 
@@ -11983,6 +12091,9 @@ msgstr "Чертеж заменен. Размещения выносок был�
 
 msgid "drawings"
 msgstr "чертежи"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "Перетащите CSV сюда или нажмите для выбора"
 
 msgid "Drop a drawing or model"
 msgstr "Перетащите чертеж или модель"
@@ -12890,6 +13001,9 @@ msgstr "Адрес электронной почты для установки �
 msgid "Email Domains"
 msgstr "Домены электронной почты"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Email не настроен. Счет-фактуры проводятся, но не отправляются по электронной почте, и у каждой отображается статус «Не отправлено»."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Уведомления по электронной почте не включены в текущий план вашей организации; настройки электронной почты будут применяться, если они включены."
 
@@ -12907,6 +13021,12 @@ msgstr "Отправлено по электронной почте"
 
 msgid "Emails"
 msgstr "Письма"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "В теме писем добавляется [Sandbox]. Отправка через Stripe отключена."
+
+msgid "Emails go only to your team"
+msgstr "Письма отправляются только вашей команде"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Адреса электронной почты участников (гостей)"
@@ -13046,6 +13166,9 @@ msgstr "Включите, чтобы маршрутизировать все с�
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Включите, чтобы маршрутизировать все счета-фактуры покупателей на один адрес выставления счета."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Включите, чтобы отправлять письма только вашей команде и выбранным вами получателям."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Включите, чтобы отображать читаемый идентификатор покупателя в списках, формах и раскрывающихся списках."
@@ -13192,6 +13315,9 @@ msgstr "Введите веб-адрес, например https://example.com"
 msgid "Enter a YouTube video link"
 msgstr "Введите ссылку видео YouTube"
 
+msgid "Enter an email address or an @domain"
+msgstr "Введите адрес электронной почты или @домен"
+
 msgid "Enter an item and quantity yourself."
 msgstr "Введите номенклатуру и количество самостоятельно."
 
@@ -13209,6 +13335,9 @@ msgstr "Введите дебеты как положительные значе
 
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Укажите, сколько из партии {lotSize} прошло контроль. Принятое количество готово к размещению. Остальное задержано до закрытия NCR."
+
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Введите Client ID и клиентский секрет так, как их показывает Ramp, затем подключитесь снова."
 
 msgid "Enter number…"
 msgstr "Введите число…"
@@ -13309,6 +13438,9 @@ msgstr "Запись обновлена"
 
 msgid "Entry window (days)"
 msgstr "Окно ввода (дни)"
+
+msgid "Environment"
+msgstr "Среда"
 
 msgid "Environmental"
 msgstr "Экологический"
@@ -13813,9 +13945,6 @@ msgstr "Дата истечения срока"
 
 msgid "Expiration Date"
 msgstr "Дата истечения срока"
-
-msgid "Expiration Date (optional)"
-msgstr "Дата истечения срока (необязательно)"
 
 msgid "Expiration date for new serials"
 msgstr "Дата истечения срока для новых серийных номеров"
@@ -14700,6 +14829,9 @@ msgstr "Есть основные средства"
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Отклонение амортизации постоянных затрат при отличии размера серии от стандартного"
 
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Фиксируется для этой установки. Как только документы синхронизируются, среда фиксируется для этой организации."
+
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Зафиксирован после размещения или закрытия учетных периодов. Удалите все открытые периоды, чтобы его изменить."
 
@@ -14786,6 +14918,9 @@ msgstr "Для формы 6765 раздел E"
 
 msgid "For job {jobReadableId}"
 msgstr "Для производственного заказа {jobReadableId}"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "Для новых единиц со сроком хранения «{mode}» заполните поле «Дата истечения срока» в формате YYYY-MM-DD. Для других деталей оставьте его пустым."
 
 msgid "Force delete"
 msgstr "Принудительное удаление"
@@ -15132,9 +15267,6 @@ msgstr "Главная книга и закрытие месяца"
 msgid "Generate"
 msgstr "Генерировать"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Создайте новый 4-значный PIN. Текущий PIN оператора перестанет работать немедленно."
-
 msgid "Generate and send customer invoices"
 msgstr "Создавать и отправлять счета-фактуры покупателей"
 
@@ -15156,8 +15288,14 @@ msgstr "Генерируйте идентификаторы материалов
 msgid "Generate Picking List"
 msgstr "Создать лист отбора"
 
+msgid "Generate the PIN"
+msgstr "Генерировать PIN"
+
 msgid "Generated {created} steps from the motion plan"
 msgstr "Сгенерировано {created} шагов из плана движения"
+
+msgid "Generated by Carbon"
+msgstr "Сгенерировано Carbon"
 
 msgid "Generated from a rental agreement. Change the agreement to change this line."
 msgstr "Создано из соглашения аренды. Измените соглашение, чтобы изменить эту строку."
@@ -16146,6 +16284,12 @@ msgstr "Импортировать результаты"
 msgid "Import serial numbers"
 msgstr "Импортировать серийные номера"
 
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "Импортируйте серийные номера из файла CSV поставщика. Carbon рассчитает количество к приёмке и позволит проверить его перед сохранением."
+
+msgid "Import supplier serial numbers"
+msgstr "Импортировать серийные номера поставщика"
+
 msgid "Import WBS"
 msgstr "Импортировать WBS"
 
@@ -17124,6 +17268,9 @@ msgstr "Проблемы: приостановка единиц"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "Также сторнирует его поступления {receipts}: запас, поступивший по ним, будет убран, а их проведения сторнированы. Операция будет отклонена, если этот запас с тех пор был использован."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "Подключается только к производственной среде Ramp. Используйте собственное приложение Ramp."
+
 msgid "It could not start. Try again."
 msgstr "Не удалось начать. Попробуйте еще раз."
 
@@ -17146,7 +17293,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Оно все еще используется записью «{table}»; сначала уберите эту запись."
 
 msgid "It is still used by another record; remove that first."
-msgstr "Она ещё используется в другой записи; сначала удалите её оттуда."
+msgstr "Оно всё ещё используется другой записью; сначала уберите эту запись."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Оно никогда не затрагивает учёт поставщика. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из полученных счетов-фактур. Пока вы этого не сделаете, операция отклоняется."
@@ -17298,6 +17445,9 @@ msgstr "Суммы возвращаются к остатку счета по к
 msgid "Its design may change before the change notice is released."
 msgstr "Его конструкция может измениться до выпуска Извещения об изменении."
 
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "Его приложение Ramp было заменено или не сохранено. Подключите Ramp заново."
+
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "Её выручка распределяется на оставшиеся к признанию суммы по каждой строке."
 
@@ -17373,6 +17523,9 @@ msgstr "операции производственного заказа"
 
 msgid "Job Operations"
 msgstr "Операции заказа"
+
+msgid "Job paused"
+msgstr "Производственный заказ приостановлен"
 
 msgid "Job Priority"
 msgstr "Приоритет работы"
@@ -17500,6 +17653,9 @@ msgstr "Сохранять полное разрешение"
 
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
+
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Сохраните начальные нули. Столбец количества не нужен."
 
 msgid "Keep Line"
 msgstr "Оставить строку"
@@ -19036,6 +19192,9 @@ msgstr "Основные записи"
 msgid "Match"
 msgstr "Совпадение"
 
+msgid "Match {missingField} to preview."
+msgstr "Для предпросмотра сопоставьте поле «{missingField}»."
+
 msgid "Match all"
 msgstr "Совпадают все"
 
@@ -19057,14 +19216,23 @@ msgstr "Совпадение по имени"
 msgid "Match by rate"
 msgstr "Сопоставить по ставке"
 
+msgid "Match columns"
+msgstr "Сопоставить столбцы"
+
 msgid "Match found: {matchedId}"
 msgstr "Найдено совпадение: {matchedId}"
 
 msgid "Match none"
 msgstr "Не совпадает ни одно"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "Для предпросмотра сопоставьте столбцы «Номер детали» и «Серийный номер»."
+
 msgid "Matched"
 msgstr "Сопоставлено"
+
+msgid "Matched columns"
+msgstr "Сопоставленные столбцы"
 
 msgid "matches"
 msgstr "совпадает"
@@ -19902,6 +20070,9 @@ msgstr "Назначьте внутреннего ответственного �
 
 msgid "Name the new element, then press Enter"
 msgstr "Назовите новый элемент и нажмите Enter"
+
+msgid "name@company.com or @company.com"
+msgstr "name@company.com или @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Имена заполняются везде, где эти роли упоминаются в хабе."
@@ -20790,6 +20961,9 @@ msgstr "Нет изменений"
 msgid "No changes recorded"
 msgstr "Изменений не записано"
 
+msgid "No changes were made"
+msgstr "Изменения не внесены"
+
 msgid "No changes yet."
 msgstr "Пока нет изменений."
 
@@ -21451,7 +21625,7 @@ msgid "No projects yet"
 msgstr "Нет проектов"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr "Ни один заказ поставщику не был утверждён: ни один из них не ждёт вашего утверждения."
+msgstr "Заказы поставщику не утверждены: ни один из них не ожидает вашего утверждения."
 
 msgid "No purchases in this period"
 msgstr "Нет покупок в этом периоде"
@@ -21467,6 +21641,9 @@ msgstr "Причина отказа от предложения"
 
 msgid "No Quote Reasons"
 msgstr "Причины отказа от предложения"
+
+msgid "No Ramp environment chosen"
+msgstr "Среда Ramp не выбрана"
 
 msgid "No rate"
 msgstr "Курс отсутствует"
@@ -21901,6 +22078,9 @@ msgstr "Недостаточно данных единицы"
 
 msgid "Not feasible"
 msgstr "Невозможно выполнить"
+
+msgid "Not for a company with real books"
+msgstr "Не для организации с реальным учётом"
 
 msgid "Not funded"
 msgstr "Не финансировано"
@@ -22495,6 +22675,9 @@ msgstr "Там только {quantity} с серийным номером"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "В заказе для выставления счета-фактуры осталось только {remaining}"
 
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Только сотрудники Carbon могут включить режим sandbox."
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Редактировать можно только процедуры в статусе «Черновик». Создайте новую версию, чтобы изменить активную или архивную процедуру."
 
@@ -22845,9 +23028,6 @@ msgstr "Открыт"
 
 msgid "Opening"
 msgstr "Открытие"
-
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Открытие операции запускает её таймер, поэтому время отсчитывается с момента начала работы."
 
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Начальный остаток амортизации, уже учтенный до добавления этого актива в Carbon (используйте 0 для новых приобретений)."
@@ -23625,6 +23805,9 @@ msgstr "Путь"
 msgid "Pause"
 msgstr "Приостановить"
 
+msgid "Pause Job"
+msgstr "Приостановить производственный заказ"
+
 msgid "Pause Reason"
 msgstr "Причина приостановки"
 
@@ -24116,6 +24299,9 @@ msgstr "Деталей/Минуту"
 msgid "Pin"
 msgstr "Закрепить"
 
+msgid "PIN"
+msgstr "PIN"
+
 #. placeholder {0}: report.name
 #. placeholder {0}: view.name
 msgid "Pin {0}"
@@ -24546,6 +24732,9 @@ msgstr "Основной поставщик"
 msgid "Prefix"
 msgstr "Префикс"
 
+msgid "Preparing preview…"
+msgstr "Подготовка предпросмотра…"
+
 msgid "Preparing the backup for restore…"
 msgstr "Подготовка резервной копии для восстановления…"
 
@@ -24594,6 +24783,9 @@ msgstr "Нажмите '/' для команд"
 msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr "Нажмите «/» для команд или {mentionChar}, чтобы упомянуть деталь"
 
+msgid "Press Install on its card to connect it."
+msgstr "Нажмите «Установить» на её карточке, чтобы подключить её."
+
 msgid "Prev"
 msgstr "Пред"
 
@@ -24608,6 +24800,9 @@ msgstr "Графики предупреждающего техобслужива
 
 msgid "Preview"
 msgstr "Предпросмотр"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "Действия «Предпросмотр» и «Отмена» не изменяют черновик."
 
 msgid "Preview failed: {error}"
 msgstr "Ошибка предпросмотра: {error}"
@@ -24881,6 +25076,10 @@ msgstr "Проблемы с продуктом во время гиперпом�
 msgid "Product support"
 msgstr "Поддержка продукта"
 
+msgid "Production"
+msgstr "Производство"
+
+msgctxt "provider environment"
 msgid "Production"
 msgstr "Производство"
 
@@ -25797,8 +25996,14 @@ msgstr "Ramp отклонил подключение"
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp не вернул код авторизации"
 
+msgid "Ramp is connected to another environment"
+msgstr "Ramp подключён к другой среде"
+
 msgid "Ramp rejected the authorization"
 msgstr "Ramp отклонил авторизацию"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Данные песочницы Ramp проводятся в главной книге этой организации. Подключайте песочницу только к тестовой организации."
 
 msgid "Ran at the time"
 msgstr "Работало в это время"
@@ -26022,6 +26227,9 @@ msgstr "ID квитанции"
 msgid "Receipt Line"
 msgstr "Строка квитанции"
 
+msgid "Receipt line {lineNumber}"
+msgstr "Строка поступления {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "Строки квитанции"
 
@@ -26162,6 +26370,9 @@ msgstr "Недавно используемые"
 
 msgid "Recertify Every (Days)"
 msgstr "Пересертификация каждые (дни)"
+
+msgid "Recipients"
+msgstr "Получатели"
 
 msgid "Recognition"
 msgstr "Признание"
@@ -26332,6 +26543,9 @@ msgstr "Красный"
 
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "Красный означает недостаток персонала, зелёный означает адекватный персонал, жёлтый означает избыток персонала для объёма работы."
+
+msgid "Redirect URL"
+msgstr "URL перенаправления"
 
 msgid "Redirecting to verification page..."
 msgstr "Перенаправление на страницу проверки..."
@@ -26647,6 +26861,9 @@ msgstr "Убрать {deletingName} из плана?"
 msgid "Remove {email}"
 msgstr "Убрать {email}"
 
+msgid "Remove {entry}"
+msgstr "Убрать {entry}"
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "Убрать {itemLabel} {0}"
@@ -26832,6 +27049,9 @@ msgstr "Счет-фактура за аренду"
 
 msgid "Rental"
 msgstr "Аренда"
+
+msgid "Rental {agreement}"
+msgstr "Аренда {agreement}"
 
 msgid "Rental agreement"
 msgstr "Договор аренды"
@@ -27235,6 +27455,9 @@ msgstr "Дата потребности"
 
 msgid "Required Date"
 msgstr "Дата потребности"
+
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "Обязательно для деталей с настройкой «{mode}». Используйте формат YYYY-MM-DD, например 2027-06-30."
 
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "Требуется в контролируемой среде — ведение журнала аудита невозможно отключить."
@@ -27804,6 +28027,9 @@ msgstr "Рассмотрение снова открывается, когда �
 msgid "Review opens when the Job is completed."
 msgstr "Проверка открывается, когда производственный заказ завершён."
 
+msgid "Review receipt"
+msgstr "Проверить поступление"
+
 msgid "Review Status"
 msgstr "Статус рассмотрения"
 
@@ -27812,6 +28038,9 @@ msgstr "Сначала проверьте изменения в вашей та�
 
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Рассмотреть бухгалтерский баланс и отчет о прибылях и убытках периода и подтвердить, что цифры выглядят правильно. Это ручное утверждение — отметьте как готово как только вы их рассмотрели."
+
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "Проверьте поступление. Когда будете готовы принять эти единицы в запасы, выберите «Опубликовать», чтобы провести поступление."
 
 msgid "Review the record to make a correction as the next version."
 msgstr "Проверьте запись, чтобы внести исправление как следующую версию."
@@ -28331,6 +28560,9 @@ msgstr "Объем выборки"
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "Объём выборки {0} · принять до {1} не прошедших · отклонить при {2}"
 
+msgid "Sample values"
+msgstr "Примеры значений"
+
 msgid "Sampling"
 msgstr "Выборочный контроль"
 
@@ -28345,6 +28577,16 @@ msgstr "Стандарт выборочного контроля"
 
 msgid "Sampling standard updated"
 msgstr "Нормальный выборочный контроль обновлен"
+
+msgid "Sandbox"
+msgstr "Sandbox"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "Тестовая среда"
+
+msgid "Sandbox Recipients"
+msgstr "Получатели sandbox"
 
 msgid "Satisfied by"
 msgstr "Удовлетворяется"
@@ -29193,6 +29435,12 @@ msgstr "Выберите тип поставщика"
 msgid "Select surfaces"
 msgstr "Выберите поверхности"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "Выберите столбец с уникальным серийным номером каждой единицы. Сохраните начальные нули."
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "Выберите столбец с номером детали Carbon из заказа поставщику."
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "Выберите единицы покупателя для обслуживания или замены по гарантии."
 
@@ -29342,6 +29590,9 @@ msgstr "Отправка…"
 msgid "Sends this document for approval before it can go active."
 msgstr "Отправляет этот документ на утверждение перед тем, как он сможет стать активным."
 
+msgid "Sensor"
+msgstr "Датчик"
+
 msgid "Sent"
 msgstr "Отправлено"
 
@@ -29421,9 +29672,6 @@ msgstr "Серийный номер:"
 msgid "Serial Numbers"
 msgstr "Серийные номера"
 
-msgid "Serial numbers applied to the receipt."
-msgstr "Серийные номера, привязанные к поступлению."
-
 msgid "Serial numbers are drawn when a unit is produced"
 msgstr "Серийные номера назначаются при производстве единицы"
 
@@ -29469,9 +29717,8 @@ msgstr "Сериализуйте и продавайте свои детали"
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "Серийные номера и партии на складе, полученные от этого поставщика"
 
-#. placeholder {0}: line.partNumber
-msgid "Serials for {0}"
-msgstr "Серийные номера для {0}"
+msgid "Serials for {partNumber}"
+msgstr "Серийные номера для {partNumber}"
 
 msgid "Series"
 msgstr "Серия"
@@ -29660,6 +29907,12 @@ msgstr "Настройте бухгалтерию для использован�
 
 msgid "Set up authenticator app"
 msgstr "Установить приложение аутентификации"
+
+msgid "Set up Email"
+msgstr "Настроить Email"
+
+msgid "Set up Email in Integrations first"
+msgstr "Сначала настройте Email в разделе Интеграции"
 
 msgid "Set up the right way"
 msgstr "Правильная настройка"
@@ -30727,8 +30980,8 @@ msgstr "Начало налогового года"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Начинать полученные количества с нуля"
 
-msgid "Start the timer automatically"
-msgstr "Автоматически запустить таймер"
+msgid "Start the timer on a console terminal"
+msgstr "Запустить таймер на консольном терминале"
 
 msgid "Start Time"
 msgstr "Время начала"
@@ -31055,6 +31308,9 @@ msgstr "Хранить фиксированное количество дней 
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "Хранить фиксированное количество дней для этой номенклатуры. Дата начала срока годности устанавливается для каждой серии или серийного номера при его получении."
 
+msgid "Stored encrypted."
+msgstr "Хранится в зашифрованном виде."
+
 msgid "Straight line"
 msgstr "Линейный метод"
 
@@ -31299,7 +31555,7 @@ msgstr "Предложить совпадение"
 msgid "Suggest with AI"
 msgstr "Предложить с помощью ИИ"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "Рекомендовано на основе гарантии актива: {0}"
 
@@ -32554,9 +32810,6 @@ msgstr "Класс себестоимости часа проекта, тако�
 msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 msgstr "Режим учета себестоимости, отображаемый как «Основное средство», для проекта, который создает основные средства. Его начисления проводятся на активы в стадии строительства: один на проект и по одному на каждый элемент конечного актива, до «Ввод в эксплуатацию»."
 
-msgid "The CSV file has no rows."
-msgstr "В CSV-файле нет строк."
-
 msgid "The CSV file is empty."
 msgstr "Файл CSV пуст."
 
@@ -32571,6 +32824,9 @@ msgstr "Валюты, в которых вы торгуете, и их курс�
 
 msgid "The current account could not be loaded."
 msgstr "Не удалось загрузить текущий счет."
+
+msgid "The current PIN will stop working immediately."
+msgstr "Текущий PIN перестанет работать сразу."
 
 msgid "The current plan changed under this change request"
 msgstr "Текущий план изменился в соответствии с этим запросом на изменение"
@@ -32788,6 +33044,9 @@ msgstr "Первый день, с которого действует компо
 
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Первый день месяца аренды (день {commencementDay}), когда начинается период платежей, после последнего проведенного запуска аренды"
+
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr "При первом открытии оператором операции на консольном терминале запускается её таймер, поэтому время учитывается с момента начала работы."
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Фиксированное количество единиц для проверки с передней части каждой партии, независимо от размера партии."
@@ -33548,9 +33807,6 @@ msgstr "Класс основных средств, заранее создан�
 msgid "the selected class"
 msgstr "выбранный класс"
 
-msgid "The serial numbers were already on the receipt."
-msgstr "Серийные номера уже есть в поступлении."
-
 msgid "The serial numbers were applied"
 msgstr "Серийные номера присвоены"
 
@@ -33709,9 +33965,6 @@ msgstr "Текст вашего сообщения. При использова�
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Цепь, связывающая запрос цен продаж, его коммерческое предложение и результирующий заказ покупателя — соединение, а не документ со своим собственным статусом."
-
-msgid "The timer starts automatically"
-msgstr "Таймер запускается автоматически"
 
 msgid "The timer starts manually"
 msgstr "Таймер запускается вручную"
@@ -33944,6 +34197,9 @@ msgstr "Эти производственные заказы имеют опер
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "Эти операции по-прежнему находятся в режиме Черновик, поэтому их дебеты и кредиты не включены в главную книгу для этого периода. Проведите каждый из них или переведите его в более поздний открытый период."
 
+msgid "These lines will also post with this receipt"
+msgstr "Эти строки также будут проведены вместе с поступлением"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "Эти операции выполняются по процессу с несколькими поставщиками. Выберите поставщика для каждой операции."
 
@@ -33961,6 +34217,9 @@ msgstr "Эти строки связаны с данными вне этой о�
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "Эти строки ссылаются на данные вне этой организации, поэтому они не могут быть восстановлены. Всё остальное было сохранено в резервной копии."
+
+msgid "These serial numbers are already on your draft."
+msgstr "Эти серийные номера уже есть в черновике."
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "Себестоимость этих отгрузок отражена в этом периоде, но к его концу счета были выставлены не на все количество. Новые выданные счета-фактуры проводятся текущей датой, поэтому выставление счета после окончания периода не устранит это предупреждение. Проверьте разницу в датах признания и необходимые бухгалтерские корректировки. Если предупреждение останется, пропустите задачу, указав причину, которая описывает принятое решение."
@@ -34026,6 +34285,21 @@ msgstr "Это извещение об изменении закрыто, поэ
 
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "Это извещение об изменении ожидает утверждения. Его изменения заблокированы, пока оно не будет утверждено или отклонено."
+
+msgid "This company already synced with another Ramp environment"
+msgstr "Эта организация уже синхронизировалась с другой средой Ramp"
+
+msgid "This company is a sandbox"
+msgstr "Эта организация — sandbox"
+
+msgid "This company is live"
+msgstr "Эта организация работает в боевом режиме"
+
+msgid "This company is now a sandbox"
+msgstr "Эта организация теперь — sandbox"
+
+msgid "This company is now live"
+msgstr "Эта организация теперь работает в боевом режиме"
 
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Данные этой Организации заменяются содержимым этой резервной копии. Данные сегодня сохраняются первыми, поэтому вы можете вернуться."
@@ -34121,6 +34395,9 @@ msgstr "У этого плана контроля нет рабочих инст
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Эту интеграцию нельзя подключить в этом экземпляре Carbon."
 
+msgid "This integration can't be connected this way"
+msgstr "Эту интеграцию нельзя подключить таким способом"
+
 msgid "This integration isn't available yet"
 msgstr "Эта интеграция пока недоступна"
 
@@ -34157,6 +34434,9 @@ msgstr "Это проверка «годен / не годен». Нажмите
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "Это купленный элемент — у него нет BoM/BoP; могут изменяться только его атрибуты и документы."
+
+msgid "This is a test company"
+msgstr "Это тестовая организация"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "Это уникальный идентификатор для вебхука"
@@ -34588,6 +34868,9 @@ msgstr "Время и материалы"
 
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Время, введенное после окна ввода, с указанной причиной"
+
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Учтенное время будет сохранено. Операторы не смогут фиксировать время по этому производственному заказу, пока его не возобновят."
 
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Время переведено между номерами счета с причиной и утверждающим"
@@ -35206,6 +35489,9 @@ msgstr "Попробуйте другое имя."
 msgid "Try again"
 msgstr "Повторить попытку"
 
+msgid "Try connecting again."
+msgstr "Попробуйте подключиться снова."
+
 msgid "Try this first"
 msgstr "Сначала попробуйте это"
 
@@ -35456,6 +35742,9 @@ msgstr "Сначала удалите {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Сначала удалите {conflictsWith}"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Удалите Ramp, затем подключите его в нужной среде."
 
 msgid "Uninvoiced Shipments"
 msgstr "Неотфактурованные отгрузки"
@@ -35854,6 +36143,9 @@ msgstr "Обновлен статус производственного зак�
 msgid "Updated posting sync settings"
 msgstr "Обновлены параметры синхронизации проведений"
 
+msgid "Updated sandbox recipients"
+msgstr "Обновлены получатели sandbox"
+
 msgid "Updated successfully"
 msgstr "Успешно обновлено"
 
@@ -36024,6 +36316,12 @@ msgstr "Использовать элементы управления DCAA"
 
 msgid "Use metric system for default material dimensions."
 msgstr "Используйте метрическую систему для измерений материала по умолчанию."
+
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "Для каждой единицы укажите в отдельной строке номер детали из заказа поставщику и серийный номер."
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "Используйте отдельные столбцы для номеров деталей и серийных номеров."
 
 msgid "Use Sub-Assembly"
 msgstr "Использовать под-сборку"
@@ -37296,6 +37594,9 @@ msgstr "Какое производственное событие запуск�
 msgid "Which operation was this?"
 msgstr "Какая это была операция?"
 
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Пока производственный заказ приостановлен, время обработки станка будет записано в Неучтённое время."
+
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Пока это отправление открыто, рабочий центр недоступен для расписания (до запланированного времени окончания или до завершения отправления)."
 
@@ -37313,6 +37614,9 @@ msgstr "Кто может делать что"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Кто что делает во всех шести шагах. Ваша сторона выделена вверху. Выполняйте это хорошо, и проект движется."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Кто ещё может получать письма sandbox. Ваша команда получает их всегда."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Кто получает обучение, по каким темам и в каком формате. Ваша задача: зарезервируйте время практических занятий в календарях ваших ключевых сотрудников заранее. Это то, что чаще всего откладывается, когда компании становятся загруженными."
@@ -37839,6 +38143,12 @@ msgstr "Ваше имя"
 msgid "Your organization requires an authenticator app."
 msgstr "Ваша организация требует приложения аутентификации."
 
+msgid "Your own {integrationName} app"
+msgstr "Ваше собственное приложение {integrationName}"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "Ваше собственное приложение {integrationName} ({ownClientId})"
+
 msgid "Your own answer"
 msgstr "Ваш вариант ответа"
 
@@ -37857,6 +38167,9 @@ msgstr "Ваш проект от начала до конца: план, эта�
 msgid "Your Project Team"
 msgstr "Ваша команда проекта"
 
+msgid "Your Ramp app is missing"
+msgstr "Ваше приложение Ramp отсутствует"
+
 msgid "Your rate"
 msgstr "Ваш курс"
 
@@ -37867,7 +38180,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Ваша причина и решение сохраняются в журнале аудита."
 
 msgid "Your session has ended. Sign in again."
-msgstr "Сеанс завершён. Войдите снова."
+msgstr "Ваш сеанс завершён. Войдите снова."
 
 msgid "Your session was locked after inactivity."
 msgstr "Ваш сеанс был заблокирован из-за неактивности."

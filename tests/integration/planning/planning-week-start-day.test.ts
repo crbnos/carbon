@@ -10,7 +10,7 @@ import { getDayOfWeek, parseDate } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { PlanningWeekChangedError } from "@packages/planning/src/mrp/planned-order-write";
 import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import {
   seedJob,
   seedPlannedOrder,
@@ -315,7 +315,7 @@ test("a change of the planning week start drops the company's actuals on the old
 }) => {
   const weeks = await seedPlanningWeeks(company, 2, "2296-08-02");
   const actuals = (f: Company) =>
-    seed(f, async (trx) => {
+    seedBatch(f, async (trx) => {
       const rows = weeks.map((week) => ({
         itemId: f.partId,
         locationId: f.locationId,

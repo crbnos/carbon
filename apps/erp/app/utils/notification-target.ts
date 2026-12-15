@@ -194,6 +194,7 @@ export function notificationTarget(
     case NotificationEvent.SalesRfqReady:
       return page(path.to.salesRfq(documentId));
     case NotificationEvent.SalesOrderAssignment:
+    case NotificationEvent.SalesOrderNotEmailed:
       return page(path.to.salesOrderDetails(documentId));
     case NotificationEvent.StockTransferAssignment:
       return page(path.to.stockTransfer(documentId));

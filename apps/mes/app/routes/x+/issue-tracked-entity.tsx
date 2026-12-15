@@ -110,7 +110,8 @@ export async function action({ request }: ActionFunctionArgs) {
     log.error("Failed to issue material", { error: issued.error });
     const message = issued.error.message || "Failed to issue material";
     // The requirement is already filled: the dialog asks before issuing more.
-    const overIssue = issued.error.body.overIssue === true;
+    const overIssue =
+      "overIssue" in issued.error && issued.error.overIssue === true;
     return data({ success: false, message, overIssue }, { status: 400 });
   }
 

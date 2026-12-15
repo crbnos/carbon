@@ -11,7 +11,7 @@ import {
   type UnbookedCompany,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
@@ -115,7 +115,7 @@ test("enabling accounting writes the tax ledger of legacy invoices beside their 
 
   const salesInvoiceId = `${company.prefix}-taxed-sale`;
   const purchaseInvoiceId = `${company.prefix}-taxed-bill`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({

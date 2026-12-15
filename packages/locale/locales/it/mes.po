@@ -281,9 +281,6 @@ msgstr "{station} l'ha richiesto. Nulla viene consegnato, e la richiesta esce da
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in giacenza, senza contenitore"
 
-msgid "{workTypeLabel} timer started"
-msgstr "Timer {workTypeLabel} avviato"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
@@ -430,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Aggiungi giacenza a un contenitore"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr "Aggiungi la giacenza disponibile in un contenitore, poi consegnala da lì. Se non ne hai, chiedila ad Acquisti."
+msgstr "Aggiungi la giacenza disponibile a un contenitore, poi scaricala da lì. Se non ce n'è, richiedila agli acquisti."
 
 msgid "Add to bin"
 msgstr "Aggiungi al contenitore"
@@ -1422,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "Impossibile salvare le ore"
 
 msgid "Failed to send to purchasing"
-msgstr "Invio ad Acquisti non riuscito"
+msgstr "Invio agli acquisti non riuscito"
 
 msgid "Failed to submit the week"
 msgstr "Impossibile inviare la settimana"
@@ -1729,7 +1726,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "È ancora utilizzato da un record \"{table}\"; rimuovi prima quello."
 
 msgid "It is still used by another record; remove that first."
-msgstr "È ancora usato da un altro record; eliminalo prima."
+msgstr "È ancora utilizzato da un altro record; rimuovi prima quello."
 
 msgid "Italic"
 msgstr "Corsivo"
@@ -2369,6 +2366,9 @@ msgstr "Nessun stock"
 msgid "No stock at this location"
 msgstr "Nessuna giacenza in questa ubicazione"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Non è possibile registrare tempi su questo ordine di produzione finché non viene ripreso."
+
 msgid "No time entries for this week"
 msgstr "Nessuna registrazione oraria per questa settimana"
 
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "Acquisti"
 
 msgid "Purchasing has been asked for this part."
-msgstr "Acquisti è stato interpellato per questo componente."
+msgstr "Gli acquisti sono stati interpellati per questo componente."
 
 msgid "Quality"
 msgstr "Qualità"
@@ -3098,6 +3098,9 @@ msgstr "Firma rimossa"
 msgid "Rename"
 msgstr "Rinomina"
 
+msgid "Rental"
+msgstr "Noleggio"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Riaprire il sottoassieme e creare un'unità di ricambio"
 
@@ -3108,7 +3111,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Sostituzione richiesta: {requested}"
 
 msgid "Request"
-msgstr "Richiedi"
+msgstr "Richiesta"
 
 msgid "Request cancelled"
 msgstr "Richiesta annullata"
@@ -3473,7 +3476,7 @@ msgid "Send to Carbon"
 msgstr "Invia a Carbon"
 
 msgid "Sent to purchasing"
-msgstr "Inviato ad Acquisti"
+msgstr "Inviato agli acquisti"
 
 msgid "Separate lots"
 msgstr "Lotti separati"
@@ -3946,6 +3949,9 @@ msgstr "Il lotto sarà contrassegnato come Superato e {remaining} unità/unità 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Il lotto sarà comunque disposizionato, ma non è possibile creare un NCR finché non è configurato almeno un tipo di problema."
 
+msgid "The serial lookup failed. Try again."
+msgstr "La ricerca del numero di serie non è riuscita. Riprova."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Il timer e il completamento sono condivisi da tutti gli {0} ordini di produzione. I passi, i materiali e i file qui sono di questo ordine di produzione."
@@ -4027,6 +4033,9 @@ msgstr "Questo ordine di produzione non ha una tariffa di fatturazione. Chiedi a
 
 msgid "This job has no operations"
 msgstr "Questo ordine di produzione non ha operazioni"
+
+msgid "This job is paused"
+msgstr "Questo ordine di produzione è in pausa"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Questa etichetta non appartiene a un'unità di questa azienda"
@@ -4480,7 +4489,7 @@ msgid "Your profile could not be loaded."
 msgstr "Il tuo profilo non ha potuto essere caricato."
 
 msgid "Your session has ended. Sign in again."
-msgstr "La sessione è terminata. Accedi di nuovo."
+msgstr "La sessione è scaduta. Accedi di nuovo."
 
 msgid "Your session was locked after inactivity."
 msgstr "La tua sessione è stata bloccata a causa dell'inattività."

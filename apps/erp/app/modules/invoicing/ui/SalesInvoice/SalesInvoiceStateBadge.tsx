@@ -4,11 +4,14 @@
 
 import { Status } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
+import { isInvoiceSendNotConfigured } from "@carbon/utils/invoice-send";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { Link } from "react-router";
 import type {
   SalesInvoiceSendFields,
   SalesInvoiceState
 } from "~/modules/invoicing/invoicing.utils";
+import { path } from "~/utils/path";
 
 /**
  * An invoice's state (`salesInvoiceState`, or `salesInvoiceStateBesideStatus`)
@@ -86,9 +89,9 @@ export default function SalesInvoiceStateBadge({
           <Trans>Sent via Stripe</Trans>
         </Status>
       );
-    case "Not sent":
+    case "Not sent": {
       // A send that timed out, or failed with no message, has no error to show.
-      return (
+      const notSent = (
         <Status
           color="red"
           tooltip={invoice.sendError || t`The email did not go out`}
@@ -96,6 +99,15 @@ export default function SalesInvoiceStateBadge({
           <Trans>Not sent</Trans>
         </Status>
       );
+      // The fix is in Settings → Integrations: the badge links there.
+      return isInvoiceSendNotConfigured(invoice.sendError) ? (
+        <Link to={path.to.integrations} className="no-underline">
+          {notSent}
+        </Link>
+      ) : (
+        notSent
+      );
+    }
     case "Voided":
       return (
         <Status color="red" tooltip={tooltip}>

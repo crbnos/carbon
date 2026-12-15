@@ -38,16 +38,24 @@ export const invoiceAutomateFunction = inngest.createFunction(
           error
         });
       }
-    }
+    },
+    triggers: { event: "carbon/invoice.automate" }
   },
-  { event: "carbon/invoice.automate" },
-  async ({ event, step }) =>
-    automateInvoice(
+  async ({ event, step }) => {
+    const { companyId, invoiceId, mode, locale, senderUserId, queuedAt } =
+      event.data;
+    return automateInvoice(
       {
-        ...event.data,
         client: getCarbonServiceRole(),
-        db: getJobDatabaseClient()
+        db: getJobDatabaseClient(),
+        companyId,
+        invoiceId,
+        mode,
+        locale,
+        senderUserId,
+        queuedAt
       },
       step
-    )
+    );
+  }
 );

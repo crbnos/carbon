@@ -6,7 +6,7 @@
 // is no file storage here: each delete sent to it is recorded.
 
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -23,7 +23,7 @@ const MEMBER = { documents: ["view"] } as const;
 
 async function person(company: Company, avatarUrl?: string) {
   const id = crypto.randomUUID();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("user")
       .values({
@@ -99,7 +99,7 @@ describe("changing one's own avatar", () => {
         }
       );
 
-      expect(result.error === null).toBe(removed !== null);
+      expect(result.isOk()).toBe(removed !== null);
       expect(deleted).toEqual((removed ?? []).map(own));
       expect(await avatar()).toEqual({
         avatarUrl: own(removed === null ? previous : next)
@@ -113,7 +113,7 @@ describe("changing one's own avatar", () => {
 describe("an attribute's value", () => {
   async function attribute(company: Company, canSelfManage: boolean) {
     const id = `${company.prefix}-attribute`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("userAttributeCategory")
         .values({
@@ -168,7 +168,7 @@ describe("an attribute's value", () => {
         as.employee(held, { userId }),
         value(id, other)
       );
-      expect(refused.error?.category).toBe("forbidden");
+      expect(refused).toBeRefused({ category: "forbidden" });
     }
     expect(await valuesOf(company, id)).toEqual([]);
 
@@ -176,7 +176,7 @@ describe("an attribute's value", () => {
       as.employee({ "people.attributes": ["update"] }, { userId }),
       value(id, other)
     );
-    expect(changed.error).toBeNull();
+    expect(changed).toBeOk();
     expect(await valuesOf(company, id)).toEqual([
       { userId: other, valueText: "Blue" }
     ]);
@@ -193,13 +193,13 @@ describe("an attribute's value", () => {
     const managed = await attribute(otherCompany, false);
 
     const own = await upsertAttributeValue(ctx, value(selfManaged, userId));
-    expect(own.error).toBeNull();
+    expect(own).toBeOk();
     expect(await valuesOf(company, selfManaged)).toEqual([
       { userId, valueText: "Blue" }
     ]);
 
     const userAttributeValueId = `${company.prefix}-value`;
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("userAttributeValue")
         .values({
@@ -220,7 +220,7 @@ describe("an attribute's value", () => {
       })
     ];
     for (const result of results) {
-      expect(result.error?.category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
     expect(await valuesOf(company, managed)).toEqual([
       { userId, valueText: "Kept" }

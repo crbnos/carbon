@@ -5,10 +5,10 @@
 import { parseDate } from "@internationalized/date";
 import {
   type Company,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   type Connect,
@@ -62,7 +62,7 @@ async function draftExpenseInvoice(
 
 /** Turns the invoice's line into one that receives a part into stock. */
 const receiveStock = (company: Company, invoiceId: string) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -184,7 +184,7 @@ test("a future date, a date before the cutover and a caller without Edit on Jour
       invoiceId,
       postingDate
     });
-    expect(result.error?.message).toMatch(reason);
+    expect(result).toBeRefused({ message: expect.stringMatching(reason) });
     expect(await posted(company, invoiceId)).toEqual(before);
   }
 });
@@ -199,9 +199,9 @@ test("the date check and the post refuse a past date for a line that receives st
   const input = { invoiceId, postingDate: issued };
   const before = await posted(company, invoiceId);
   for (const refuse of [checkPurchaseInvoicePostingDate, postPurchaseInvoice]) {
-    expect((await refuse(caller, input)).error?.message).toMatch(
-      /receives stock posts today/
-    );
+    expect(await refuse(caller, input)).toBeRefused({
+      message: expect.stringMatching(/receives stock posts today/)
+    });
     expect(await posted(company, invoiceId)).toEqual(before);
   }
 });
@@ -211,7 +211,7 @@ test("a locked period refuses the date before claiming the draft", async ({
   as
 }) => {
   const { invoiceId, periodId } = await draftExpenseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")
       .set({ closeStatus: "Locked" })
@@ -224,7 +224,7 @@ test("a locked period refuses the date before claiming the draft", async ({
     invoiceId,
     postingDate: issued
   });
-  expect(result.error?.message).toMatch(/is locked/);
+  expect(result).toBeRefused({ message: expect.stringMatching(/is locked/) });
   expect(await posted(company, invoiceId)).toEqual(before);
 });
 
@@ -347,7 +347,7 @@ async function billOrderLine(
     .select(["id", "purchaseOrderId"])
     .where("companyId", "=", companyId)
     .executeTakeFirstOrThrow();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -384,7 +384,7 @@ async function draftReceivedInvoice(
   const { invoiceId, periodId } = await draftExpenseInvoice(company);
   const receiptId = await receiveFromPurchaseOrder(company);
   if (receivedOn !== company.today) {
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .updateTable("receipt")
         .set({ postingDate: receivedOn })
@@ -519,9 +519,10 @@ test("an invoice priced apart from its receipt is refused a past date, and posts
   const input = { invoiceId, postingDate: issued };
   const before = await posted(company, invoiceId);
   for (const refuse of [checkPurchaseInvoicePostingDate, postPurchaseInvoice]) {
-    expect((await refuse(caller, input)).error?.message).toBe(
-      "An invoice whose price differs from its receipt changes inventory cost, so it posts today."
-    );
+    expect(await refuse(caller, input)).toBeRefused({
+      message:
+        "An invoice whose price differs from its receipt changes inventory cost, so it posts today."
+    });
     expect(await posted(company, invoiceId)).toEqual(before);
   }
 
@@ -704,7 +705,7 @@ test("a move is refused for the day the invoice is already on, a date before the
       invoiceId,
       postingDate
     });
-    expect(result.error?.message).toMatch(reason);
+    expect(result).toBeRefused({ message: expect.stringMatching(reason) });
     expect(await ledgerByDay(company, invoiceId)).toEqual(before);
   };
   await refused(caller, company.today, /already posted on/);
@@ -717,7 +718,7 @@ test("a move is refused for the day the invoice is already on, a date before the
   await receiveStock(company, invoiceId);
   await refused(caller, issued, /receives stock posts today/);
   // The period is checked before the lines.
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")
       .set({ closeStatus: "Locked" })
@@ -731,7 +732,7 @@ test("a move is refused for the day the invoice is already on, a date before the
 /** Pays 30 of the invoice's 60 with a disbursement posted on `date`. */
 async function payPart(company: Company, invoiceId: string, date: string) {
   const paymentId = `${company.prefix}-disbursement`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -800,9 +801,9 @@ test("a part-paid invoice moves to a day on or before its payment and keeps its 
   unwrap(await move("2026-11-20"));
   // 60 invoiced, 30 paid.
   expect(await balanceOf(company, invoiceId)).toBe(30);
-  expect((await move("2026-11-21")).error?.message).toMatch(
-    /first paid on 2026-11-20/
-  );
+  expect(await move("2026-11-21")).toBeRefused({
+    message: expect.stringMatching(/first paid on 2026-11-20/)
+  });
   expect((await posted(company, invoiceId)).invoice.postingDate).toBe(
     "2026-11-20"
   );
@@ -828,7 +829,7 @@ test("a line of a moved invoice still changes account, on the day the invoice mo
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const to = `${company.prefix}-moved-to`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({
@@ -862,7 +863,7 @@ const setPeriod = (
   date: string,
   closeStatus: "Open" | "Locked" | "Closed"
 ) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")
       .set({ closeStatus })
@@ -888,13 +889,17 @@ test("a move is refused while the period it arrives in is closed, or the period 
     });
 
   await setPeriod(company, issued, "Closed");
-  expect((await move()).error?.message).toMatch(/is closed/);
+  expect(await move()).toBeRefused({
+    message: expect.stringMatching(/is closed/)
+  });
   await setPeriod(company, issued, "Open");
 
   await setPeriod(company, company.today, "Locked");
-  expect((await move()).error?.message).toMatch(
-    /is locked\. Unlock it before changing the posting date/
-  );
+  expect(await move()).toBeRefused({
+    message: expect.stringMatching(
+      /is locked\. Unlock it before changing the posting date/
+    )
+  });
   expect(await ledgerByDay(company, invoiceId)).toEqual(before);
   expect((await posted(company, invoiceId)).invoice.postingDate).toBe(
     company.today
@@ -1005,7 +1010,7 @@ for (const [what, reason, add] of [
       postingDate: issued
     });
 
-    expect(result.error?.message).toMatch(reason);
+    expect(result).toBeRefused({ message: expect.stringMatching(reason) });
     expect(await ledgerByDay(company, invoiceId)).toEqual(before);
   });
 }

@@ -42,7 +42,7 @@ const vitest: VitestJson = {
 
 describe("integrationReport", () => {
   it("names a Vitest test by its file under tests/, and leaves a skipped one out", () => {
-    const { run } = integrationReport(vitest, [], root);
+    const { run } = integrationReport(vitest, root);
     expect(run.results.map((result) => [result.file, result.status])).toEqual([
       ["integration/invoicing/overdue.test.ts", "failed"],
       ["integration/invoicing/overdue.test.ts", "passed"]
@@ -51,39 +51,15 @@ describe("integrationReport", () => {
   });
 
   it("gives a failure its first line, and its place in its own file", () => {
-    const [failed] = integrationReport(vitest, [], root).run.results;
+    const [failed] = integrationReport(vitest, root).run.results;
     expect(failed?.attempts[0]?.error).toEqual({
       message: "AssertionError: expected '2026-12-02' to be '2026-12-03'",
       source: { file: "integration/invoicing/overdue.test.ts", line: 31 }
     });
   });
 
-  it("makes each SQL file a file with one test, failed by psql's last line", () => {
-    const { run } = integrationReport(
-      undefined,
-      [
-        { file: "a.test.sql", passed: true, ms: 300, output: "" },
-        {
-          file: "b.test.sql",
-          passed: false,
-          ms: 200,
-          output: "NOTICE: x\npsql:b.test.sql:9: ERROR:  expected 1, got 2\n\n"
-        }
-      ],
-      root
-    );
-    expect(run.durationMs).toBe(500);
-    expect(run.results[1]).toMatchObject({
-      status: "failed",
-      file: "integration/sql/b.test.sql",
-      attempts: [
-        { error: { message: "psql:b.test.sql:9: ERROR:  expected 1, got 2" } }
-      ]
-    });
-  });
-
   it("is laid out as the browser tests' report, under its own name", () => {
-    const report = renderResultsTable(integrationReport(vitest, [], root), {
+    const report = renderResultsTable(integrationReport(vitest, root), {
       suite: "Integration tests",
       sourceUrl: (path, line) => `https://example.test/${path}#L${line}`
     });
@@ -111,7 +87,6 @@ describe("integrationReport", () => {
           }
         ]
       },
-      [],
       root
     );
     expect(run.results).toEqual([
