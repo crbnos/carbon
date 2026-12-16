@@ -84,7 +84,7 @@ test("the rule refuses an approval when the date was cleared", async ({
 
   expect(result).toBeRefused({
     message: expect.stringMatching(
-      /^Add a promised date to .+ before you finalize/
+      /^Add a promised date to .+ before you approve this purchase order\.$/
     )
   });
   expect((await f.order())?.status).toBe("Needs Approval");

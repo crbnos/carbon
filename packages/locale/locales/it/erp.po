@@ -1288,6 +1288,9 @@ msgstr "{missingCount} prima nota mancanti e {mismatchCount} mesi non corrispond
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# componente selezionato richiede un fornitore. Scegline uno o deselezionalo.} other {# componenti selezionati richiedono un fornitore. Scegline uno o deselezionali.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} presso {station}"
 
@@ -3329,6 +3332,12 @@ msgstr "Aggiungi un parametro (solo procedure)"
 
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Aggiungi una stampante nelle impostazioni di stampa per stampare le etichette direttamente."
+
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Aggiungi un requisito"

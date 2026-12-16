@@ -1288,6 +1288,9 @@ msgstr "{missingCount} fehlende Buchungssätze und {mismatchCount} nicht überei
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# markiertes Teil benötigt einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.} other {# markierte Teile benötigen einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} an {station}"
 
@@ -3329,6 +3332,12 @@ msgstr "Einen Parameter hinzufügen (nur Verfahrensanweisungen)"
 
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Drucker in den Druckeinstellungen hinzufügen, um Etiketten direkt zu drucken."
+
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Anforderung hinzufügen"

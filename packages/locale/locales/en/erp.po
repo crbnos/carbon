@@ -1288,6 +1288,9 @@ msgstr "{missingCount} missing journals and {mismatchCount} mismatched months"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 
+msgid "{more} more"
+msgstr "{more} more"
+
 msgid "{name} at {station}"
 msgstr "{name} at {station}"
 
@@ -3329,6 +3332,12 @@ msgstr "Add a parameter (procedures only)"
 
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Add a printer in the printing settings to print labels directly."
+
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr "Add a promised date to {list} before you approve this purchase order."
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr "Add a promised date to {list} before you finalize this purchase order."
 
 msgid "Add a requirement"
 msgstr "Add a requirement"

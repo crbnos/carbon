@@ -315,6 +315,212 @@ test("a sales invoice dated before the cutover refuses its void when its receiva
   expect(await glBalance(company, "receivables")).toBeCloseTo(100, 6);
 });
 
+test("a sales invoice dated before the cutover voids when its receivable moved away and back", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const invoiceId = await postServiceInvoice(company);
+  await moveBeforeCutover(company);
+  await enable(company, [
+    { account: "receivables", debit: 100, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 100 }
+  ]);
+  // After the cutover, a manual journal moves the invoice's receivable to
+  // another account and back: that account nets to nothing.
+  await seedBatch(company, async (trx) => {
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId: `${company.prefix}-JE-reclass`,
+        companyId: company.companyId,
+        description: "Reclass and back",
+        postingDate: company.today,
+        sourceType: "Manual",
+        status: "Posted",
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("journalLine")
+      .values(
+        (
+          [
+            ["receivables", -100],
+            ["filler", 100],
+            ["filler", -100],
+            ["receivables", 100]
+          ] as const
+        ).map(([account, amount], index) => ({
+          journalId: journal.id,
+          accountId: company.account(account),
+          description: "Reclass",
+          amount,
+          documentType: "Invoice" as const,
+          documentId: invoiceId,
+          journalLineReference: `${company.prefix}-reclass-${index}`,
+          companyId: company.companyId
+        }))
+      )
+      .execute();
+  });
+
+  unwrap(await voidSalesInvoice(company, invoiceId));
+
+  expect(await invoiceStatus(company, invoiceId)).toBe("Voided");
+  expect(await glBalance(company, "receivables")).toBeCloseTo(0, 6);
+  expect(await glBalance(company, "filler")).toBeCloseTo(0, 6);
+});
+
+for (const taxRows of ["kept", "gone"] as const) {
+  test(`a taxed sales invoice dated before the cutover voids its tax and keeps its dimensions (tax rows ${taxRows})`, async ({
+    db
+  }) => {
+    const company = await createUnbookedCompany(db);
+    await db
+      .insertInto("dimension")
+      .values({
+        name: "Customer",
+        entityType: "Customer",
+        companyGroupId: company.groupId,
+        createdBy: USER
+      })
+      .execute();
+    await db
+      .updateTable("accountDefault")
+      .set({ taxReceivedAccount: company.account("deferred-revenue") })
+      .where("companyId", "=", company.companyId)
+      .execute();
+    const taxCodeId = `${company.prefix}-tax`;
+    await db
+      .insertInto("taxCode")
+      .values({
+        id: taxCodeId,
+        name: taxCodeId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await db
+      .insertInto("taxCodeComponent")
+      .values({
+        id: `${taxCodeId}-0`,
+        taxCodeId,
+        name: "Sales Tax",
+        taxPercent: 0.1,
+        recoverablePercent: 0,
+        sequence: 1,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    // A service invoice of 100, taxed at 10%.
+    const invoiceId = `${company.prefix}-invoice`;
+    await seedBatch(company, async (trx) => {
+      await trx
+        .insertInto("salesInvoice")
+        .values({
+          id: invoiceId,
+          invoiceId: "INV-1",
+          customerId: company.customerId,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          status: "Draft",
+          postingDate: company.today,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("salesInvoiceShipment")
+        .values({
+          id: invoiceId,
+          shippingCost: 0,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("salesInvoiceLine")
+        .values({
+          invoiceId,
+          invoiceLineType: "Service",
+          itemId: company.serviceId,
+          quantity: 1,
+          unitPrice: 100,
+          taxPercent: 0.1,
+          taxCodeId,
+          exchangeRate: 1,
+          unitOfMeasureCode: "EA",
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-sales-invoice",
+        { type: "post", invoiceId },
+        postSalesInvoice
+      )
+    );
+    await moveBeforeCutover(company);
+    await enable(company, [
+      { account: "receivables", debit: 110, credit: 0 },
+      { account: "deferred-revenue", debit: 0, credit: 10 },
+      { account: "retained-earnings", debit: 0, credit: 100 }
+    ]);
+    if (taxRows === "gone") {
+      await db
+        .deleteFrom("taxLedger")
+        .where("companyId", "=", company.companyId)
+        .where("documentId", "=", invoiceId)
+        .execute();
+    }
+
+    unwrap(await voidSalesInvoice(company, invoiceId));
+
+    expect(await invoiceStatus(company, invoiceId)).toBe("Voided");
+    expect(await glBalance(company, "receivables")).toBeCloseTo(0, 6);
+    expect(await glBalance(company, "deferred-revenue")).toBeCloseTo(0, 6);
+    expect(await glBalance(company, "sales")).toBeCloseTo(-100, 6);
+
+    // The tax ledger nets to nothing: the void negates the rows the
+    // invoice kept, or writes its rebuilt tax negated when none are left.
+    const tax = await db
+      .selectFrom("taxLedger")
+      .select(sql<number>`coalesce(sum("taxAmount"), 0)`.as("total"))
+      .where("companyId", "=", company.companyId)
+      .where("documentType", "=", "Sales Invoice")
+      .where("documentId", "=", invoiceId)
+      .executeTakeFirstOrThrow();
+    expect(Number(tax.total)).toBeCloseTo(taxRows === "kept" ? 0 : -10, 6);
+
+    // Every line of the void carries the invoice's customer.
+    const voidLines = await db
+      .selectFrom("journalLine as line")
+      .innerJoin("journal", (join) =>
+        join
+          .onRef("journal.id", "=", "line.journalId")
+          .onRef("journal.companyId", "=", "line.companyId")
+      )
+      .leftJoin("journalLineDimension as d", (join) =>
+        join
+          .onRef("d.journalLineId", "=", "line.id")
+          .onRef("d.companyId", "=", "line.companyId")
+      )
+      .select(["line.description", "d.valueId"])
+      .where("line.companyId", "=", company.companyId)
+      .where("journal.description", "=", "VOID Sales Invoice INV-1")
+      .execute();
+    expect(voidLines.length).toBeGreaterThanOrEqual(3);
+    for (const line of voidLines) {
+      expect(line.valueId).toBe(company.customerId);
+    }
+  });
+}
+
 test("a sales invoice dated before the cutover that shipped stock refuses its void", async ({
   db
 }) => {
@@ -331,7 +537,7 @@ test("a sales invoice dated before the cutover that shipped stock refuses its vo
 
   const result = await voidSalesInvoice(company, invoiceId);
   expect(result.error?.message).toBe(
-    "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead."
+    "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a rental, a service job, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead."
   );
   expect(await invoiceStatus(company, invoiceId)).toBe(before);
   expect(await glBalance(company, "receivables")).toBeCloseTo(125, 6);

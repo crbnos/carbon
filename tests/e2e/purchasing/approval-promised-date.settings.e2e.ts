@@ -63,7 +63,7 @@ test.describe("purchasing.approval-promised-date", () => {
       const dialog = page.getByRole("dialog");
       await expect(
         dialog.getByText(
-          `Add a promised date to ${part.readableId} before you finalize this purchase order.`
+          `Add a promised date to ${part.readableId} before you approve this purchase order.`
         )
       ).toBeVisible();
       await expect(

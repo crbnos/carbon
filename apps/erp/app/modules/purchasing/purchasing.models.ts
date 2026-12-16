@@ -1402,18 +1402,24 @@ export function linesMissingPromisedDate(
     itemReadableId: string | null;
     description: string | null;
   }[],
-  receiptPromisedDate: string | null | undefined
+  receiptPromisedDate: string | null | undefined,
+  /** A line with neither, by its place (from 1): the UI passes a translation. */
+  lineAt: (position: number) => string = (position) => `line ${position}`
 ): string[] {
   return lines.flatMap((line, index) =>
     line.purchaseOrderLineType !== "Comment" &&
     !promisedDateOf({ promisedDate: line.promisedDate, receiptPromisedDate })
-      ? [line.itemReadableId || line.description || `line ${index + 1}`]
+      ? [line.itemReadableId || line.description || lineAt(index + 1)]
       : []
   );
 }
 
-/** Why the promised date rule refuses these lines, naming up to three, or null. */
-export function missingPromisedDateRefusal(names: string[]): string | null {
+/** Why the promised date rule refuses these lines, naming up to three, or
+ *  null: the server's refusal, in English (the UI words its own). */
+export function missingPromisedDateRefusal(
+  names: string[],
+  action: "finalize" | "approve" = "finalize"
+): string | null {
   if (names.length === 0) return null;
   const shown =
     names.length > 3
@@ -1423,7 +1429,7 @@ export function missingPromisedDateRefusal(names: string[]): string | null {
     shown.length === 1
       ? shown[0]
       : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
-  return `Add a promised date to ${list} before you finalize this purchase order.`;
+  return `Add a promised date to ${list} before you ${action} this purchase order.`;
 }
 
 /** A line's own dates. `receivedDate` is its delivery date. */

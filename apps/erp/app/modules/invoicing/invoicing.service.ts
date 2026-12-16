@@ -10804,6 +10804,9 @@ async function rebuildPreCutoverSalesInvoice(
       const key = row.accountId ?? "";
       sums.set(key, (sums.get(key) ?? 0) + Number(row.amount ?? 0));
     }
+    // An account whose lines net to nothing holds nothing open: a reclass
+    // moved there and back since the cutover.
+    for (const [key, sum] of sums) if (equals(sum, 0)) sums.delete(key);
     return sums;
   };
   const rebuilt = byAccount(
@@ -10811,7 +10814,7 @@ async function rebuildPreCutoverSalesInvoice(
   );
   // Every line the ledger holds for the invoice, whatever its description:
   // the opening line, and a payment voided since that netted its own. A
-  // line on any other account (a reclass since the cutover) refuses.
+  // balance left on any other account (a reclass since the cutover) refuses.
   const held = byAccount(open);
   const matches =
     rebuilt.size === held.size &&
@@ -12626,9 +12629,10 @@ export async function postSalesInvoice(
         const originalItemLedgerEntries = originalItemLedger.data;
         // The rebuild books plain revenue, shipping, tax and the receivable,
         // as the enable's legacy journals do. An invoice that posted anything
-        // else before the cutover (stock, a schedule, a contract position, an
-        // asset disposal, an intercompany receivable, project billing) is
-        // refused: its other legs came from rows the enable has moved on.
+        // else before the cutover (stock, a rental or service-job line, a
+        // schedule, a contract position, an asset disposal, an intercompany
+        // receivable, project billing) is refused: its other legs came from
+        // rows the enable has moved on.
         if (beforeCutover) {
           const customerId = invoiceHeader.customerId;
           const postedMore =

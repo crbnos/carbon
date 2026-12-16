@@ -736,6 +736,12 @@ describe("missingPromisedDateRefusal", () => {
       "Add a promised date to P-1, P-2, P-3 and 2 more before you finalize this purchase order."
     );
   });
+
+  it("names the action it blocks", () => {
+    expect(missingPromisedDateRefusal(["P-1"], "approve")).toBe(
+      "Add a promised date to P-1 before you approve this purchase order."
+    );
+  });
 });
 
 describe("purchase order force delete", () => {

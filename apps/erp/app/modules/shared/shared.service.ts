@@ -17101,7 +17101,7 @@ export const INVENTORY_VOID_BEFORE_CUTOVER_ERROR =
   "This document is from before your accounting cutover. Record a return or an inventory adjustment instead.";
 
 export const SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
-  "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead.";
+  "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a rental, a service job, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead.";
 
 export const PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
   "This invoice is from before your accounting cutover. Record a debit memo instead.";

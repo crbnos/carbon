@@ -5816,7 +5816,8 @@ export async function upsertPurchasingRFQSuppliers(
  */
 export async function requiredPromisedDateRefusal(
   ctx: ServiceContext,
-  purchaseOrderId: string
+  purchaseOrderId: string,
+  action: "finalize" | "approve" = "finalize"
 ): Promise<string | null> {
   const companyId = ctx.company.id;
   const settings = await getCompanySettings(ctx.asSystem.supabase, companyId);
@@ -5855,7 +5856,8 @@ export async function requiredPromisedDateRefusal(
       .executeTakeFirst()
   ]);
   return missingPromisedDateRefusal(
-    linesMissingPromisedDate(lines, delivery?.receiptPromisedDate)
+    linesMissingPromisedDate(lines, delivery?.receiptPromisedDate),
+    action
   );
 }
 
@@ -10894,7 +10896,8 @@ export async function decidePendingPurchaseOrderRequest(
   if (decision === "Approved") {
     const promisedDateRule = await requiredPromisedDateRefusal(
       ctx,
-      purchaseOrderId
+      purchaseOrderId,
+      "approve"
     );
     if (promisedDateRule) {
       return new RuleRefusal({ message: promisedDateRule });
