@@ -102,7 +102,7 @@ import {
   OperationChat,
   useOperationNotes
 } from "#/components/JobOperation/components/Chat";
-import { InspectionResultChips } from "#/components/JobOperation/components/InspectionResults";
+import { InspectionResultPanel } from "#/components/JobOperation/components/InspectionResults";
 import { IssueMaterialModal } from "#/components/JobOperation/components/IssueMaterialModal";
 import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import {
@@ -2611,14 +2611,6 @@ export function AssemblyView({
                           {step.type}
                         </Badge>
                       ) : null}
-                      {/* A result step: each position's state, as the
-                          operation view's row shows it. */}
-                      {recordsResults(step.inspectionSpec) ? (
-                        <InspectionResultChips
-                          step={step as unknown as JobOperationStep}
-                          activeStep={shownIndex ?? activeIndex}
-                        />
-                      ) : null}
                       {/* The recorded value is shown here, where it has room
                           to wrap: a touch screen has no hover to reveal a
                           truncated one. */}
@@ -2653,6 +2645,14 @@ export function AssemblyView({
                           content={stepDescription}
                         />
                       </PartMentions>
+                    ) : null}
+                    {/* A result step: the position in focus, before and
+                        after the station fires it. */}
+                    {recordsResults(step.inspectionSpec) ? (
+                      <InspectionResultPanel
+                        step={step as unknown as JobOperationStep}
+                        activeStep={shownIndex ?? activeIndex}
+                      />
                     ) : null}
                   </>
                 ) : (

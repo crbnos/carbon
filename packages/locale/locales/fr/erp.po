@@ -1293,7 +1293,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# pièce cochée nécessite un fournisseur. Choisissez-en un ou décochez-la.} other {# pièces cochées nécessitent un fournisseur. Choisissez-en un ou décochez-les.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} de plus"
 
 msgid "{name} at {station}"
 msgstr "{name} à {station}"
@@ -3341,10 +3341,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Ajoutez une imprimante dans les paramètres d'impression pour imprimer les étiquettes directement."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Ajoutez une date promise à {list} avant d'approuver ce bon de commande."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Ajoutez une date promise à {list} avant de finaliser ce bon de commande."
 
 msgid "Add a requirement"
 msgstr "Ajouter une exigence"
@@ -3500,7 +3500,7 @@ msgid "Add expiration date"
 msgstr "Ajouter une date d'expiration"
 
 msgid "Add file"
-msgstr ""
+msgstr "Ajouter un fichier"
 
 msgid "Add filter"
 msgstr "Ajouter un filtre"
@@ -3590,7 +3590,7 @@ msgid "Add Member"
 msgstr "Ajouter un membre"
 
 msgid "Add metric"
-msgstr ""
+msgstr "Ajouter une mesure"
 
 msgid "Add Model"
 msgstr "Ajouter un modèle"
@@ -5752,7 +5752,7 @@ msgid "Attachments could not be loaded"
 msgstr "Les pièces jointes n'ont pas pu être chargées"
 
 msgid "Attempt"
-msgstr ""
+msgstr "Tentative"
 
 msgid "Attempts"
 msgstr "Tentatives"
@@ -6189,7 +6189,7 @@ msgid "Batching"
 msgstr "Regroupement en lots"
 
 msgid "BCC"
-msgstr ""
+msgstr "Cci"
 
 msgid "BCC Email"
 msgstr "BCC E-mail"
@@ -8131,7 +8131,7 @@ msgid "Coming up"
 msgstr "À venir"
 
 msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
-msgstr ""
+msgstr "Séparés par des virgules ; un libellé après « = » (A1=Avant gauche). Vide : un résultat par unité."
 
 msgid "comma-separated values"
 msgstr "valeurs séparées par des virgules"
@@ -12029,7 +12029,7 @@ msgid "Don't see a serial number?"
 msgstr "Vous ne voyez pas de numéro de série ?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Ne pas envoyer"
 
 msgid "Don't show this again"
 msgstr "Ne plus afficher"
@@ -12389,7 +12389,7 @@ msgid "Each asset's payment rows below are cut from these terms at its own payme
 msgstr "Les lignes de paiement de chaque actif ci-dessous sont générées à partir de ces conditions à son propre paiement. Modifier une condition les régénère."
 
 msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
-msgstr ""
+msgstr "Chaque tentative enregistre des mesures, des fichiers et une position. L'étape est faite une fois que chaque position a un résultat."
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Chaque cellule affiche les personnes assignées par rapport aux personnes que le travail du jour nécessite."
@@ -14841,7 +14841,7 @@ msgid "First Operation"
 msgstr "Première opération"
 
 msgid "First page"
-msgstr ""
+msgstr "Première page"
 
 msgid "First week the projected stock goes below zero"
 msgstr "Première semaine où le stock projeté devient négatif"
@@ -15803,7 +15803,7 @@ msgid "Hidden"
 msgstr "Masqué"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Masqué des autres destinataires"
 
 msgid "Hidden on this step"
 msgstr "Masqué à cette étape"
@@ -16237,7 +16237,7 @@ msgid "Icon Emoji"
 msgstr "Emoji d'icône"
 
 msgid "id"
-msgstr ""
+msgstr "ID"
 
 msgid "Id"
 msgstr "Id"
@@ -16798,7 +16798,7 @@ msgid "Inspection required"
 msgstr "Contrôle requis"
 
 msgid "Inspection Results"
-msgstr ""
+msgstr "Résultats de contrôle"
 
 msgid "Inspection status"
 msgstr "Statut de contrôle"
@@ -17820,7 +17820,7 @@ msgid "Kept as entered and read in {toCode}:"
 msgstr "Conservé en l'état et lu en {toCode} :"
 
 msgid "key"
-msgstr ""
+msgstr "clé"
 
 msgid "Key"
 msgstr "Clé"
@@ -17829,7 +17829,7 @@ msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
 msgid "Kind"
-msgstr ""
+msgstr "Type"
 
 msgid "Kind of record"
 msgstr "Type d'enregistrement"
@@ -19696,7 +19696,7 @@ msgid "Metric units are enabled"
 msgstr "Les unités métriques sont activées"
 
 msgid "Metrics"
-msgstr ""
+msgstr "Mesures"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Convention de mi-mois / mi-trimestre / mi-année qui détermine la déduction de première année."
@@ -21838,7 +21838,7 @@ msgid "No results found"
 msgstr "Aucun résultat trouvé"
 
 msgid "No results yet"
-msgstr ""
+msgstr "Aucun résultat pour l'instant"
 
 msgid "No returnable lines for this customer"
 msgstr "Aucune ligne retournable pour ce client"
@@ -22456,7 +22456,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Rien n'a été importé. Corriger ces lignes :"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Rien ne sera envoyé."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Rien pour le moment. Une étape n'offre des valeurs qu'une fois configurée."
@@ -22537,7 +22537,7 @@ msgid "Numbers issued after you save count weeks this way. Numbers already issue
 msgstr "Les numéros générés après l'enregistrement comptent les semaines de cette façon. Les numéros déjà générés conservent leur semaine."
 
 msgid "Occurred"
-msgstr ""
+msgstr "Survenu le"
 
 msgid "OEE Impact"
 msgstr "Impact OEE"
@@ -23325,7 +23325,7 @@ msgid "Operator must record this step"
 msgstr "L'opérateur doit enregistrer cette étape"
 
 msgid "Operator or device"
-msgstr ""
+msgstr "Opérateur ou appareil"
 
 msgid "Operator Pool"
 msgstr "Pool d'opérateurs"
@@ -24120,7 +24120,7 @@ msgid "Payment to Supplier"
 msgstr "Paiement au fournisseur"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Paiement invalidé"
 
 msgid "Payments"
 msgstr "Paiements"
@@ -24783,13 +24783,13 @@ msgid "Portals"
 msgstr "Portails"
 
 msgid "Position"
-msgstr ""
+msgstr "Position"
 
 msgid "Position changed"
 msgstr "Position modifiée"
 
 msgid "Positions"
-msgstr ""
+msgstr "Positions"
 
 msgid "Positive Adjustment"
 msgstr "Ajustement positif"
@@ -24868,7 +24868,7 @@ msgid "Posted once, no corrections."
 msgstr "Posté une fois, aucune correction."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Comptabilisée sans envoi. Vous pourrez l'envoyer plus tard depuis la facture."
 
 msgid "Posting"
 msgstr "Comptabilisation"
@@ -26669,7 +26669,7 @@ msgid "Record Payment"
 msgstr "Enregistrer le paiement"
 
 msgid "Record results"
-msgstr ""
+msgstr "Enregistrer les résultats"
 
 msgid "Record scan"
 msgstr "Enregistrer la lecture"
@@ -27130,7 +27130,7 @@ msgid "Remove Employee"
 msgstr "Supprimer l'employé"
 
 msgid "Remove file"
-msgstr ""
+msgstr "Retirer le fichier"
 
 msgid "Remove filter"
 msgstr "Retirer le filtre"
@@ -27166,7 +27166,7 @@ msgid "Remove Line"
 msgstr "Supprimer la ligne"
 
 msgid "Remove metric"
-msgstr ""
+msgstr "Retirer la mesure"
 
 msgid "Remove order"
 msgstr "Retirer la commande"
@@ -27909,7 +27909,7 @@ msgid "Results"
 msgstr "Résultats"
 
 msgid "Results from"
-msgstr ""
+msgstr "Résultats de"
 
 msgid "Results recorded: {done}"
 msgstr "Résultats enregistrés : {done}"
@@ -29291,7 +29291,7 @@ msgid "Search or create..."
 msgstr "Rechercher ou créer..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Rechercher ou saisir un e-mail..."
 
 msgid "Search parts..."
 msgstr "Rechercher des pièces..."
@@ -29807,22 +29807,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Envoyer l'appel d'offres aux fournisseurs"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Envoyer l'estimation"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Envoyer la facture"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Envoyer le bon de commande"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Envoyer le devis"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Envoyer la commande client"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Envoyer le devis fournisseur"
 
 msgid "Send to Carbon"
 msgstr "Envoyer à Carbon"
@@ -30664,7 +30664,7 @@ msgid "Show more"
 msgstr "Afficher plus"
 
 msgid "Show on the shop floor"
-msgstr ""
+msgstr "Afficher à l'atelier"
 
 msgid "Show on this document"
 msgstr "Afficher sur ce document"
@@ -31352,7 +31352,7 @@ msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Les détails de l'étape sont conservés pendant 30 jours. Les étapes de cette exécution ont été supprimées."
 
 msgid "Step key"
-msgstr ""
+msgstr "Clé de l'étape"
 
 msgid "Step name"
 msgstr "Nom de l'étape"
@@ -37145,7 +37145,7 @@ msgid "Void {0}"
 msgstr "Invalider {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "Invalider {readableId}"
 
 msgid "Void Charge"
 msgstr "Invalider le débit"
@@ -37423,7 +37423,7 @@ msgid "What a backup contains"
 msgstr "Ce que contient une sauvegarde"
 
 msgid "What a device or script names this step by. Optional."
-msgstr ""
+msgstr "Nom par lequel un appareil ou un script désigne cette étape. Facultatif."
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "La période selon laquelle le tarif d'une unité locative est facturé : par jour, par semaine ou par mois. Chaque période de facturation facture les jours, semaines ou mois entiers qu'elle couvre, sauf un tarif mensuel sur un accord de mois calendaire, qui est calculé au prorata pour un mois partiel."

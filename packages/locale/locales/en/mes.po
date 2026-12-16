@@ -160,6 +160,9 @@ msgstr "{0} Scrapped"
 msgid "{activeCount} Active"
 msgstr "{activeCount} Active"
 
+msgid "{attempts} attempts"
+msgstr "{attempts} attempts"
+
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, sample {sample}"
 
@@ -265,6 +268,9 @@ msgstr "{open} open"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} parts · {total} to scrap"
+
+msgid "{passed} of {total} passed"
+msgstr "{passed} of {total} passed"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} on this operation"
@@ -579,6 +585,10 @@ msgstr "Assignee"
 
 msgid "Attach file"
 msgstr "Attach file"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "Attempt {0}"
 
 msgid "Attempt limit reached"
 msgstr "Attempt limit reached"
@@ -2148,6 +2158,10 @@ msgstr "Next up at your station"
 msgid "Next week"
 msgstr "Next week"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "Next: {0}"
+
 msgid "No"
 msgstr "No"
 
@@ -2322,6 +2336,9 @@ msgstr "No resolution"
 
 msgid "No resolved material requests"
 msgstr "No resolved material requests"
+
+msgid "No result yet"
+msgstr "No result yet"
 
 msgid "No results"
 msgstr "No results"
@@ -2643,6 +2660,9 @@ msgstr "Out of stock"
 
 msgid "Output lot"
 msgstr "Output lot"
+
+msgid "Outside limits"
+msgstr "Outside limits"
 
 msgid "Overall result"
 msgstr "Overall result"
@@ -3969,6 +3989,9 @@ msgstr "The lot will be marked Passed and {remaining} remaining unit(s) will be 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "The result shows here as soon as it is recorded."
+
 msgid "The serial lookup failed. Try again."
 msgstr "The serial lookup failed. Try again."
 
@@ -4411,6 +4434,12 @@ msgstr "Wait for the photo to upload"
 
 msgid "Waiting"
 msgstr "Waiting"
+
+msgid "Waiting for a result"
+msgstr "Waiting for a result"
+
+msgid "Waiting for the device"
+msgstr "Waiting for the device"
 
 msgid "Waiting on"
 msgstr "Waiting on"

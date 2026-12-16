@@ -1293,7 +1293,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretini kaldırın.} other {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretlerini kaldırın.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} daha"
 
 msgid "{name} at {station}"
 msgstr "{name} adlı {station}"
@@ -3341,10 +3341,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Etiketleri doğrudan yazdırmak için yazdırma ayarlarında bir yazıcı ekleyin."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Bu satın alma siparişini onaylamadan önce {list} için taahhüt tarihi ekleyin."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Bu satın alma siparişini kesinleştirmeden önce {list} için taahhüt tarihi ekleyin."
 
 msgid "Add a requirement"
 msgstr "Gereklilik ekle"
@@ -3500,7 +3500,7 @@ msgid "Add expiration date"
 msgstr "Son kullanma tarihi ekle"
 
 msgid "Add file"
-msgstr ""
+msgstr "Dosya ekle"
 
 msgid "Add filter"
 msgstr "Filtre ekle"
@@ -3590,7 +3590,7 @@ msgid "Add Member"
 msgstr "Üye Ekle"
 
 msgid "Add metric"
-msgstr ""
+msgstr "Ölçüt ekle"
 
 msgid "Add Model"
 msgstr "Model Ekle"
@@ -5752,7 +5752,7 @@ msgid "Attachments could not be loaded"
 msgstr "Ekler yüklenemedi"
 
 msgid "Attempt"
-msgstr ""
+msgstr "Deneme"
 
 msgid "Attempts"
 msgstr "Denemeler"
@@ -6189,7 +6189,7 @@ msgid "Batching"
 msgstr "Partileme"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "BCC E-posta"
@@ -8131,7 +8131,7 @@ msgid "Coming up"
 msgstr "Yaklaşan"
 
 msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
-msgstr ""
+msgstr "Virgülle ayrılmış; '=' işaretinden sonra bir etiket (A1=Ön sol). Boş bırakılırsa her adet için bir sonuç."
 
 msgid "comma-separated values"
 msgstr "virgülle ayrılmış değerler"
@@ -12029,7 +12029,7 @@ msgid "Don't see a serial number?"
 msgstr "Seri numarası göremiyorsunuz?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Gönderme"
 
 msgid "Don't show this again"
 msgstr "Bunu bir daha gösterme"
@@ -12389,7 +12389,7 @@ msgid "Each asset's payment rows below are cut from these terms at its own payme
 msgstr "Her varlığın aşağıdaki ödeme satırları, bu koşullardan kendi ödemesi temelinde kesilir. Bir koşulu değiştirmek bunları yeniden keser."
 
 msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
-msgstr ""
+msgstr "Her deneme ölçütleri, dosyaları ve bir konumu kaydeder. Her konumun bir sonucu olduğunda adım bitti olarak işaretlenir."
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Her hücre, atanmış personeli ile günün işinin gerektirdiği personeli gösterir."
@@ -14841,7 +14841,7 @@ msgid "First Operation"
 msgstr "İlk İşlem"
 
 msgid "First page"
-msgstr ""
+msgstr "İlk sayfa"
 
 msgid "First week the projected stock goes below zero"
 msgstr "Projekte edilen stoğun sıfırın altına düştüğü ilk hafta"
@@ -15803,7 +15803,7 @@ msgid "Hidden"
 msgstr "Gizli"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Diğer alıcılardan gizli"
 
 msgid "Hidden on this step"
 msgstr "Bu adımda gizli"
@@ -16237,7 +16237,7 @@ msgid "Icon Emoji"
 msgstr "Simge Emojisi"
 
 msgid "id"
-msgstr ""
+msgstr "id"
 
 msgid "Id"
 msgstr "Id"
@@ -16798,7 +16798,7 @@ msgid "Inspection required"
 msgstr "Muayene gerekli"
 
 msgid "Inspection Results"
-msgstr ""
+msgstr "Muayene sonuçları"
 
 msgid "Inspection status"
 msgstr "Muayene durumu"
@@ -17820,7 +17820,7 @@ msgid "Kept as entered and read in {toCode}:"
 msgstr "Girildiği gibi tutulur ve {toCode} içinde okunur:"
 
 msgid "key"
-msgstr ""
+msgstr "anahtar"
 
 msgid "Key"
 msgstr "Anahtar"
@@ -17829,7 +17829,7 @@ msgid "Keyboard shortcuts"
 msgstr "Klavye kısayolları"
 
 msgid "Kind"
-msgstr ""
+msgstr "Tür"
 
 msgid "Kind of record"
 msgstr "Kayıt türü"
@@ -19696,7 +19696,7 @@ msgid "Metric units are enabled"
 msgstr "Metrik birimler etkinleştirilmiş"
 
 msgid "Metrics"
-msgstr ""
+msgstr "Ölçütler"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Ay ortası / çeyrek ortası / yarı yıl kuralı, ilk yıl kesintisini belirler."
@@ -21838,7 +21838,7 @@ msgid "No results found"
 msgstr "Sonuç bulunamadı"
 
 msgid "No results yet"
-msgstr ""
+msgstr "Henüz sonuç yok"
 
 msgid "No returnable lines for this customer"
 msgstr "Bu müşteri için iade edilebilir satır yok"
@@ -22456,7 +22456,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Hiçbir şey içe aktarılmadı. Bu satırları düzeltin:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Hiçbir şey gönderilmeyecek."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Henüz hiçbir şey yok. Bir adım yalnızca yapılandırıldıktan sonra değerleri sunar."
@@ -22537,7 +22537,7 @@ msgid "Numbers issued after you save count weeks this way. Numbers already issue
 msgstr "Kaydettikten sonra verilen numaralar haftayı bu şekilde sayar. Daha önce verilmiş numaralar kendi haftasını korur."
 
 msgid "Occurred"
-msgstr ""
+msgstr "Gerçekleşti"
 
 msgid "OEE Impact"
 msgstr "OEE Etkisi"
@@ -23325,7 +23325,7 @@ msgid "Operator must record this step"
 msgstr "Operatör bu adımı kaydetmelidir"
 
 msgid "Operator or device"
-msgstr ""
+msgstr "Operatör veya cihaz"
 
 msgid "Operator Pool"
 msgstr "Operatör Havuzu"
@@ -24120,7 +24120,7 @@ msgid "Payment to Supplier"
 msgstr "Tedarikçiye Ödeme"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Ödeme hükümsüz kılındı"
 
 msgid "Payments"
 msgstr "Ödemeler"
@@ -24783,13 +24783,13 @@ msgid "Portals"
 msgstr "Portal'lar"
 
 msgid "Position"
-msgstr ""
+msgstr "Konum"
 
 msgid "Position changed"
 msgstr "Pozisyon değişti"
 
 msgid "Positions"
-msgstr ""
+msgstr "Konumlar"
 
 msgid "Positive Adjustment"
 msgstr "Pozitif Düzeltme"
@@ -24868,7 +24868,7 @@ msgid "Posted once, no corrections."
 msgstr "Bir kez deftere kaydedildi, düzeltme yok."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Gönderilmeden muhasebeleştirildi. Daha sonra faturadan gönderebilirsiniz."
 
 msgid "Posting"
 msgstr "Muhasebeleştirme"
@@ -26669,7 +26669,7 @@ msgid "Record Payment"
 msgstr "Ödemeyi Kaydet"
 
 msgid "Record results"
-msgstr ""
+msgstr "Sonuçları kaydet"
 
 msgid "Record scan"
 msgstr "Tarama kaydı"
@@ -27130,7 +27130,7 @@ msgid "Remove Employee"
 msgstr "Çalışanı Kaldır"
 
 msgid "Remove file"
-msgstr ""
+msgstr "Dosyayı kaldır"
 
 msgid "Remove filter"
 msgstr "Filtreyi kaldır"
@@ -27166,7 +27166,7 @@ msgid "Remove Line"
 msgstr "Satırı kaldır"
 
 msgid "Remove metric"
-msgstr ""
+msgstr "Ölçütü kaldır"
 
 msgid "Remove order"
 msgstr "Siparişi kaldır"
@@ -27909,7 +27909,7 @@ msgid "Results"
 msgstr "Sonuçlar"
 
 msgid "Results from"
-msgstr ""
+msgstr "Şuradan gelen sonuçlar"
 
 msgid "Results recorded: {done}"
 msgstr "Kaydedilen sonuçlar: {done}"
@@ -29291,7 +29291,7 @@ msgid "Search or create..."
 msgstr "Ara veya Oluştur..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Ara veya e-posta girin..."
 
 msgid "Search parts..."
 msgstr "Parça ara..."
@@ -29807,22 +29807,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Tedarikçilere RFQ Gönder"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Tahmini gönder"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Faturayı gönder"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Satın alma siparişini gönder"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Teklifi gönder"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Satış siparişini gönder"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Tedarikçi teklifini gönder"
 
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
@@ -30664,7 +30664,7 @@ msgid "Show more"
 msgstr "Daha fazla göster"
 
 msgid "Show on the shop floor"
-msgstr ""
+msgstr "Atölyede göster"
 
 msgid "Show on this document"
 msgstr "Bu belgede göster"
@@ -31352,7 +31352,7 @@ msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Adım ayrıntıları 30 gün boyunca saklanır. Bu çalıştırmanın adımları kaldırılmıştır."
 
 msgid "Step key"
-msgstr ""
+msgstr "Adım anahtarı"
 
 msgid "Step name"
 msgstr "Adım adı"
@@ -37145,7 +37145,7 @@ msgid "Void {0}"
 msgstr "Hükümsüz Kıl {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} belgesini hükümsüz kıl"
 
 msgid "Void Charge"
 msgstr "Harcamayı hükümsüz kıl"
@@ -37423,7 +37423,7 @@ msgid "What a backup contains"
 msgstr "Bir yedek neler içerir"
 
 msgid "What a device or script names this step by. Optional."
-msgstr ""
+msgstr "Bir cihaz veya betiğin bu adımı adlandırdığı ad. İsteğe bağlı."
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "Kiralık bir birimin oranının hangi temelde tahsil edildiği: bir gün, bir hafta veya bir ay. Her faturalama dönemi kapladığı tüm günleri, haftaları veya ayları faturalar; aylık oran takvim ayı anlaşmasında kısmi bir ay için orantılandırılır."

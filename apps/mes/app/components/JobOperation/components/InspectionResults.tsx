@@ -12,6 +12,8 @@ import { storage } from "@carbon/files";
 import type { UnitInspectionResult } from "@carbon/lib/production/inspection-results";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
+  Alert,
+  AlertDescription,
   Button,
   cn,
   Input,
@@ -22,6 +24,7 @@ import {
   ModalTitle,
   NumberField,
   NumberInput,
+  Subheading,
   toastError,
   VStack
 } from "@carbon/react";
@@ -43,11 +46,21 @@ import { nanoid } from "nanoid";
 import {
   type Dispatch,
   type SetStateAction,
+  useEffect,
   useMemo,
   useRef,
   useState
 } from "react";
-import { LuCircleCheck, LuFile } from "react-icons/lu";
+import {
+  LuArrowRight,
+  LuCircleCheck,
+  LuCircleDashed,
+  LuCircleX,
+  LuFile,
+  LuImage,
+  LuTriangleAlert
+} from "react-icons/lu";
+import { DateTime } from "#/components";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import { useUser } from "#/hooks";
 import type { JobOperationStep } from "#/services/types";
@@ -113,6 +126,329 @@ export function InspectionResultChips({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * A result step's working view, for any station: one tile per position, then
+ * the position in focus. Before its result arrives it shows the limits the
+ * result is held to; after, the verdict, the step's shown images and metrics
+ * and every stored file. Focus follows the newest result; tapping a tile or
+ * Next looks at another. Every word and number comes from the step's spec.
+ */
+export function InspectionResultPanel({
+  step,
+  activeStep
+}: {
+  step: JobOperationStep;
+  activeStep: number;
+}) {
+  const { t } = useLingui();
+  const { spec, outcome: listed } = useUnitOutcome(step, activeStep);
+  const { results, latest } = useUnitResultDetails(step.id, activeStep);
+  const outcome = spec && results ? inspectionOutcome(spec, results) : listed;
+
+  // The position the station fired last. The read is ordered for the window
+  // (newest attempt first), not by time.
+  const newest = (results ?? []).reduce<UnitInspectionResult | null>(
+    (best, r) => (!best || r.occurredAt > best.occurredAt ? r : best),
+    null
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  // A new result, or another unit, hands focus back to the station.
+  useEffect(() => setPicked(null), [newest?.id, activeStep]);
+
+  if (!spec || !outcome || outcome.positions.length === 0) return null;
+  const positions = outcome.positions;
+  const focusKey =
+    picked ??
+    newest?.position ??
+    positions.find((p) => p.state !== "Pass")?.key ??
+    positions[0]!.key;
+  const index = Math.max(
+    0,
+    positions.findIndex((p) => p.key === focusKey)
+  );
+  const position = positions[index]!;
+  const next = positions[index + 1];
+  const result = latest.get(position.key);
+  const hasPositions = spec.positions.length > 0;
+  const passed = positions.filter((p) => p.state === "Pass").length;
+  const total = positions.length;
+  const shownMetrics = spec.metrics.filter((m) => m.display);
+  const shownImages = new Set(
+    spec.files.filter((f) => f.display && f.accept === "image").map((f) => f.id)
+  );
+  const images = (result?.files ?? []).filter((f) =>
+    shownImages.has(f.captureId)
+  );
+
+  return (
+    <section className="@container flex w-full flex-col rounded-lg border bg-card">
+      {hasPositions && (
+        <div className="flex flex-col gap-3 border-b p-4">
+          <div className="flex items-center justify-between gap-2">
+            <Subheading variant="light" as="h3">
+              <Trans>Results</Trans>
+            </Subheading>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              <Trans>
+                {passed} of {total} passed
+              </Trans>
+            </span>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {positions.map((p) => (
+              <li key={p.key ?? ""}>
+                <PositionTile
+                  label={p.label}
+                  state={p.state}
+                  attempts={p.attempts}
+                  selected={p.key === position.key}
+                  onSelect={() => setPicked(p.key)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-4 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-medium">
+              {hasPositions ? position.label : step.name}
+            </p>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {result ? (
+                <>
+                  {t`Attempt ${result.attempt}`} ·{" "}
+                  <DateTime value={result.occurredAt} variant="time" /> ·{" "}
+                  {result.source}
+                </>
+              ) : (
+                <Trans>No result yet</Trans>
+              )}
+            </p>
+          </div>
+          {result && <VerdictBadge verdict={result.verdict} />}
+        </div>
+
+        {result?.verdict === "Fail" && result.failureReason && (
+          <Alert variant="destructive">
+            <LuTriangleAlert />
+            <AlertDescription>{result.failureReason}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {result ? (
+              images.map((f) => (
+                <a
+                  key={f.id}
+                  href={getPrivateUrl(f.path)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block overflow-hidden rounded-lg border bg-muted/40"
+                >
+                  <img
+                    src={getPrivateUrl(f.path)}
+                    alt={f.label}
+                    className="mx-auto max-h-[22rem] w-full object-contain"
+                  />
+                </a>
+              ))
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center">
+                <span className="flex items-center gap-2 text-base font-medium">
+                  <span
+                    className="size-2 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  {spec.source === "operator" ? (
+                    <Trans>Waiting for a result</Trans>
+                  ) : (
+                    <Trans>Waiting for the device</Trans>
+                  )}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  <Trans>
+                    The result shows here as soon as it is recorded.
+                  </Trans>
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {shownMetrics.length > 0 && (
+              <dl className="grid grid-cols-2 gap-2 @md:grid-cols-3 @3xl:grid-cols-1">
+                {shownMetrics.map((m) => {
+                  const reading = result?.metrics[m.key];
+                  // The limits the result was judged by; before one, today's.
+                  const min = reading ? reading.min : m.min;
+                  const max = reading ? reading.max : m.max;
+                  const out = reading ? !inLimits(reading) : false;
+                  return (
+                    <div
+                      key={m.key}
+                      className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/40 p-3"
+                    >
+                      <dt className="truncate text-xs font-medium text-muted-foreground">
+                        {m.label}
+                      </dt>
+                      <dd className="flex items-baseline gap-1 tabular-nums">
+                        <span
+                          className={cn(
+                            "text-xl font-semibold",
+                            !reading && "text-muted-foreground",
+                            out && "text-red-500"
+                          )}
+                        >
+                          {reading ? metricText(reading.value) : "–"}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {reading?.unit ?? m.unit}
+                        </span>
+                        {out && (
+                          <LuTriangleAlert
+                            className="size-4 shrink-0 self-center text-red-500"
+                            aria-label={t`Outside limits`}
+                          />
+                        )}
+                      </dd>
+                      {(min !== null || max !== null) && (
+                        <dd className="text-xs text-muted-foreground tabular-nums">
+                          {limitText(min, max)}
+                        </dd>
+                      )}
+                    </div>
+                  );
+                })}
+              </dl>
+            )}
+
+            {result && result.files.length > 0 && (
+              <div className="flex flex-wrap gap-2 @3xl:flex-col @3xl:items-stretch">
+                {result.files.map((f) => (
+                  <Button
+                    key={f.id}
+                    asChild
+                    variant="secondary"
+                    size="lg"
+                    leftIcon={
+                      shownImages.has(f.captureId) ? <LuImage /> : <LuFile />
+                    }
+                  >
+                    <a
+                      href={getPrivateUrl(f.path)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {f.label}
+                    </a>
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {next && (
+          <div className="flex justify-end">
+            <Button
+              size="lg"
+              variant="secondary"
+              rightIcon={<LuArrowRight />}
+              onClick={() => setPicked(next.key)}
+            >
+              {t`Next: ${next.label}`}
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A limit pair as a reader says it: a range, or the one bound there is. */
+function limitText(min: number | null, max: number | null) {
+  if (min !== null && max !== null)
+    return `${metricText(min)} – ${metricText(max)}`;
+  if (min !== null) return `≥ ${metricText(min)}`;
+  return `≤ ${metricText(max!)}`;
+}
+
+const STATE_ICON: Record<PositionState, typeof LuCircleCheck> = {
+  Pass: LuCircleCheck,
+  Fail: LuCircleX,
+  Waiting: LuCircleDashed
+};
+
+const STATE_ICON_CLASS: Record<PositionState, string> = {
+  Pass: "text-emerald-500",
+  Fail: "text-red-500",
+  Waiting: "text-muted-foreground"
+};
+
+function PositionTile({
+  label,
+  state,
+  attempts,
+  selected,
+  onSelect
+}: {
+  label: string;
+  state: PositionState;
+  attempts: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { t } = useLingui();
+  const Icon = STATE_ICON[state];
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        "flex h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted/50",
+        selected && "border-primary bg-accent/60 ring-2 ring-primary/20"
+      )}
+    >
+      <Icon
+        className={cn("size-4 shrink-0", STATE_ICON_CLASS[state])}
+        aria-hidden="true"
+      />
+      <span className="whitespace-nowrap">{label}</span>
+      {attempts > 1 && (
+        <span
+          className="text-xs text-muted-foreground tabular-nums"
+          aria-label={t`${attempts} attempts`}
+        >
+          ×{attempts}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function VerdictBadge({ verdict }: { verdict: InspectionVerdict }) {
+  const { t } = useLingui();
+  const pass = verdict === "Pass";
+  const Icon = pass ? LuCircleCheck : LuCircleX;
+  return (
+    <span
+      className={cn(
+        "inline-flex h-10 shrink-0 items-center gap-2 rounded-md border px-3 text-base font-medium",
+        pass
+          ? "border-emerald-500/20 bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400"
+          : "border-red-500/20 bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-400"
+      )}
+    >
+      <Icon className="size-5" aria-hidden="true" />
+      {pass ? t`Pass` : t`Fail`}
+    </span>
   );
 }
 
