@@ -2,11 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type {
-  Actor,
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import { refusal, type ServiceError } from "@carbon/api/refusal";
+import type { Actor } from "@carbon/api/service-fn.server";
 import type { Result } from "@carbon/auth";
 import { error, getClaims, success } from "@carbon/auth";
 import {
@@ -33,7 +30,7 @@ import {
   replaceGrants
 } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { isForeignKeyViolation } from "@carbon/utils/errors";
+import { classify } from "@carbon/database/database-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EntitlementError, requireEntitlement } from "./entitlements.server";
 import {
@@ -78,7 +75,7 @@ export async function deleteEmployeeType(
   if (deleted.error) {
     // The members are read only once the foreign key refuses, so a person
     // added between a read and the delete cannot slip past the message.
-    if (isForeignKeyViolation(deleted.error)) {
+    if (classify(deleted.error)?.kind === "stillUsed") {
       return { error: await employeeTypeInUse(client, companyId, id) };
     }
     return {
@@ -158,19 +155,18 @@ export type AccessWriteError = {
  * read) — a refusal in hand always maps to an error.
  */
 export function grantWriteRefusal(
-  ctx: Pick<ServiceContext, "error">,
   write: AccessWriteError
-): Promise<CarbonError>;
+): Promise<ServiceError>;
 export function grantWriteRefusal(
-  ctx: Pick<ServiceContext, "error">,
   write: Promise<{ error: AccessWriteError | null }> | AccessWriteError | null
-): Promise<CarbonError | null>;
+): Promise<ServiceError | null>;
 export async function grantWriteRefusal(
-  ctx: Pick<ServiceContext, "error">,
   write: Promise<{ error: AccessWriteError | null }> | AccessWriteError | null
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const error = write instanceof Promise ? (await write).error : write;
-  return error ? ctx.error(error.code, error.message, error.cause) : null;
+  return error
+    ? refusal(error.code, { message: error.message, cause: error.cause })
+    : null;
 }
 
 /**

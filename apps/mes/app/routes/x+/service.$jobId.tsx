@@ -9,6 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import type { Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import { getDocumentType, storage } from "@carbon/files";
+import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -100,6 +101,7 @@ import { useImageUpload, useUser } from "#/hooks";
 import { erpPosting } from "#/services/erp";
 import {
   getRunningServiceClock,
+  getRentalAgreementNumber,
   getServiceJob,
   getServiceJobFiles,
   getServiceJobItems,
@@ -111,6 +113,8 @@ import {
 import { useItems } from "#/stores";
 import type { Handle } from "#/utils/handle";
 import { getPrivateUrl, path } from "#/utils/path";
+
+const log = getLogger("mes", "service-job");
 
 export const handle: Handle = {
   erpLink: ({ params }) =>
@@ -141,8 +145,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  const rental = job.data.rentalAgreementLineId
+    ? await getRentalAgreementNumber(
+        getCarbonServiceRole(),
+        companyId,
+        job.data.rentalAgreementLineId
+      )
+    : null;
+  if (rental?.error) {
+    log.error("Failed to load the job's rental agreement", {
+      companyId,
+      jobId,
+      error: rental.error
+    });
+    throw new Response("Failed to load the service job", { status: 500 });
+  }
+
   return {
     job: job.data,
+    rentalAgreementNumber:
+      rental?.data?.rentalAgreement?.rentalAgreementId ?? null,
     time: time.data ?? [],
     items: items.data ?? [],
     // A signature captured before signatures were removed is not a photo.
@@ -499,6 +521,7 @@ function PhotosSection({
 export default function ServiceJobRoute() {
   const {
     job,
+    rentalAgreementNumber,
     time,
     items,
     files,
@@ -803,6 +826,10 @@ export default function ServiceJobRoute() {
                     </span>
                   )}
                 </VStack>
+              ) : job.rentalAgreementLineId ? (
+                <span className="text-muted-foreground text-sm">
+                  <Trans>Rental</Trans> {rentalAgreementNumber}
+                </span>
               ) : (
                 <span className="text-muted-foreground text-sm">
                   <Trans>No registered asset</Trans>

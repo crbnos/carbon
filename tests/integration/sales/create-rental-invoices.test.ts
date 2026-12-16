@@ -9,7 +9,7 @@
 // is invoiced separately, which drafts it on its own held invoice.
 
 import { RENTAL_HOLD_CHARGES } from "@carbon/utils/rental-invoice-plan";
-import { insertCompany, locationOf, seed } from "@tests/helpers/company";
+import { insertCompany, locationOf, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { createRental } from "@tests/helpers/rental";
 import { expect, test } from "@tests/helpers/test";
@@ -47,7 +47,7 @@ async function createClosedAgreement(
   const septemberCreditId = `${prefix}-credit-sep`;
   const octoberCreditId = `${prefix}-credit-oct`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId,

@@ -115,8 +115,10 @@ export function ChoiceCardGroup<V extends string = string>({
               : "flex flex-col"
         )}
       >
-        {options.map((opt) => {
-          const inputId = `${groupId}-${opt.value}`;
+        {options.map((opt, index) => {
+          // By position: a value may hold spaces ("Set on Receipt"), and an
+          // id with spaces cannot be named in `aria-labelledby`.
+          const inputId = `${groupId}-${index}`;
           return (
             <label
               key={opt.value}

@@ -410,9 +410,9 @@ export const onshapeBackfillFunction = inngest.createFunction(
     // One backfill per company at a time — stops a double-click (or a full run
     // overlapping an incremental reconcile) from racing on the "already synced"
     // check and double-exporting.
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/onshape-backfill" }
   },
-  { event: "carbon/onshape-backfill" },
   async ({ event, step }) => {
     const payload = OnshapeBackfillPayloadSchema.parse(event.data);
     const carbon = getCarbonServiceRole();

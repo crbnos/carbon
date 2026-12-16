@@ -6,14 +6,19 @@
 // run) refuses anything else by name. Reporting success for a record it kept
 // tells an API caller the entry is gone when it still posts.
 
-import { type Company, seed, stampCutover, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  stampCutover,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { deleteJournalEntry } from "~/modules/accounting/accounting.service";
 
 async function journal(company: Company, status: "Draft" | "Posted") {
   const periodId = await stampCutover(company);
   const id = `${company.prefix}-je-${status}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("journal")
       .values({

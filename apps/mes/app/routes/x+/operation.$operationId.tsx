@@ -343,6 +343,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           workCenterId: row?.workCenterId ?? null,
           jobOperationBatchId: batchId ?? null
         },
+        jobStatus: row?.jobStatus ?? null,
         hasTime: !!events.error || (events.data ?? []).length > 0,
         batchHasTime: batchEvents
           ? !!batchEvents.error || (batchEvents.data ?? []).length > 0

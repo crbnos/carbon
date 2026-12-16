@@ -169,6 +169,7 @@ import {
   type WorkType
 } from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -189,7 +190,10 @@ import {
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
-import { NeedMaterialModal } from "./components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
@@ -418,15 +422,17 @@ export const JobOperation = ({
     )
   );
   const serialIndex = recordIndex ?? 0;
+  const listedUnits = bySerialNumber(trackedEntities);
   const shownSteps = (steps: JobOperationStep[]) =>
     recordIndex === null
       ? steps.map((step) => ({ ...step, jobOperationStepRecord: [] }))
       : steps;
   // `serialIndex` keys the step records, so it counts every unit of the job.
   // The "N of M" heading counts only the units this operation works: a
-  // correction or rework operation works the units sent into it.
+  // correction or rework operation works the units sent into it. It counts them
+  // as listed, by serial number.
   const unitPosition = Math.max(
-    units.findIndex((entity) => entity.id === shownUnitId),
+    bySerialNumber(units).findIndex((entity) => entity.id === shownUnitId),
     0
   );
 
@@ -453,6 +459,12 @@ export const JobOperation = ({
   const maintenanceModal = useDisclosure();
   const qualityIssueModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a work instruction's mention asked for; none from the menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const [activeStep, setActiveStep] = useState(
     parentIsSerial ? serialIndex : 0
   );
@@ -2420,7 +2432,7 @@ export const JobOperation = ({
                                   </Td>
                                 </Tr>
                               ) : (
-                                trackedEntities?.map((entity) => (
+                                listedUnits.map((entity) => (
                                   <Tr
                                     key={`serial-${entity.id}`}
                                     className={cn(
@@ -2707,7 +2719,7 @@ export const JobOperation = ({
                                               <Trans>No unit selected</Trans>
                                             ) : (
                                               <Trans>
-                                                {serialIndex + 1} of{" "}
+                                                {unitPosition + 1} of{" "}
                                                 {operation.operationQuantity}
                                               </Trans>
                                             )}
@@ -2840,6 +2852,7 @@ export const JobOperation = ({
                   onScrap={(material) =>
                     scrapParts.open(material.id ?? undefined)
                   }
+                  onRequest={requestMaterial}
                   disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
                 />
               </ScrollArea>
@@ -3183,7 +3196,7 @@ export const JobOperation = ({
                 className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               >
                 <LuPackageSearch className="size-4 shrink-0 stroke-muted-foreground" />
@@ -3346,6 +3359,7 @@ export const JobOperation = ({
       <NeedMaterialModal
         operationId={operation.id}
         unitId={trackedEntityId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />

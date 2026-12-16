@@ -4,33 +4,46 @@
 
 import { DEFAULT_HANDLE } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import { startDecision } from "./execute";
+import { runSettlement, startDecision } from "./execute";
+import { INTERRUPTED } from "./ledger";
 import type { RunContext } from "./log";
-import { definition } from "./walk-test-fixture";
 
-// The run row itself, and a second delivery of it, are in the ERP's database
-// tests (workflows/run-log.test.ts).
+// The run row itself, and a second delivery of it, are in the database tests
+// (tests/integration/workflows/run-log.test.ts).
 
 const EVENT = "purchaseOrder.status.changed";
 
-const version = definition(
-  [
-    ["t1", "trigger", { events: [EVENT], origin: "Both" }],
-    [
-      "act",
-      "action",
-      {
+const version = {
+  formatVersion: 2,
+  nodes: [
+    {
+      id: "t1",
+      type: "trigger",
+      position: { x: 0, y: 0 },
+      data: { events: [EVENT], origin: "Both" }
+    },
+    {
+      id: "act",
+      type: "action",
+      position: { x: 0, y: 1 },
+      data: {
         action: "purchaseOrder.update",
         inputs: {
           purchaseOrder: { kind: "ref", nodeId: "t1", output: "record" }
         }
       }
-    ]
+    }
   ],
-  [["t1", DEFAULT_HANDLE, "act"]]
-);
-
-/** Every page, with only `levels` on Purchase Orders. */
+  edges: [
+    {
+      id: "e1",
+      source: "t1",
+      sourceHandle: DEFAULT_HANDLE,
+      target: "act",
+      targetHandle: "in"
+    }
+  ]
+};
 
 describe("startDecision", () => {
   const context = (overrides: Partial<RunContext> = {}): RunContext => ({
@@ -90,6 +103,43 @@ describe("startDecision", () => {
       start: false,
       status: "Failed",
       error: expect.any(String)
+    });
+  });
+});
+
+describe("runSettlement", () => {
+  const clean = {
+    failed: false,
+    capped: false,
+    interrupted: 0,
+    firstError: null
+  };
+
+  it("succeeds when nothing failed", () => {
+    expect(runSettlement(clean)).toEqual({ status: "Succeeded", error: null });
+  });
+
+  // A batch whose node succeeded with a failed item still fails the run.
+  it("fails in the first failure's words", () => {
+    expect(
+      runSettlement({
+        ...clean,
+        failed: true,
+        firstError: "Ran 3 of 3; 1 failed."
+      })
+    ).toEqual({ status: "Failed", error: "Ran 3 of 3; 1 failed." });
+  });
+
+  it("says the step cap over any one step's failure", () => {
+    expect(
+      runSettlement({ ...clean, failed: true, capped: true, firstError: "x" })
+    ).toEqual({ status: "Failed", error: "This workflow ran too many steps." });
+  });
+
+  it("fails a run that left a step open", () => {
+    expect(runSettlement({ ...clean, interrupted: 1 })).toEqual({
+      status: "Failed",
+      error: INTERRUPTED
     });
   });
 });

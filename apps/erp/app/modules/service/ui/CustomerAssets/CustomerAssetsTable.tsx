@@ -219,10 +219,23 @@ const CustomerAssetsTable = memo(
     const renderContextMenu = useMemo(() => {
       return (row: CustomerAsset) =>
         row.assetType === "Rental" ? (
-          <MenuItem onClick={() => navigate(assetPath(row))}>
-            <MenuIcon icon={<LuBookMarked />} />
-            <Trans>View Rental Agreement</Trans>
-          </MenuItem>
+          <>
+            <MenuItem onClick={() => navigate(assetPath(row))}>
+              <MenuIcon icon={<LuBookMarked />} />
+              <Trans>View Rental Agreement</Trans>
+            </MenuItem>
+            <MenuItem
+              disabled={!permissions.has({ "service.jobs": "Create" })}
+              onClick={() =>
+                navigate(
+                  `${path.to.newServiceJob}?customerId=${row.customerId}&rentalAgreementLineId=${row.id}`
+                )
+              }
+            >
+              <MenuIcon icon={<LuWrench />} />
+              <Trans>New Service Job</Trans>
+            </MenuItem>
+          </>
         ) : (
           <>
             <MenuItem onClick={() => navigate(assetPath(row))}>

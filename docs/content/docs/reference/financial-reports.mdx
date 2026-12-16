@@ -1,6 +1,6 @@
 ---
 title: Financial statement reports
-description: "The Balance Sheet, Income Statement, and Trial Balance built from posted journals by account class."
+description: "The Balance Sheet, Income Statement and Trial Balance, and the ledger, sales and tax reports for a close."
 ---
 
 Three reports read the posted [general ledger](/docs/reference/accounting). The **Balance Sheet** shows cumulative assets, liabilities, and equity at each selected period end. The **Income Statement** shows revenue and expense activity by period. The **Trial Balance** shows each account's beginning and ending balances plus its debits and credits for one date range. All three use the same balance engine.
@@ -75,6 +75,30 @@ The **General Ledger** report lists every posted journal line in a date range, o
 - Filter the table by account, source or document type, search by journal entry number or description, and sort by date, journal entry, account, description, source or document type. Lines sort by posting date, then journal entry, by default.
 - **Download** exports every line in the range with the current filters, not only the page on screen.
 
+## Sales Detail
+
+The **Sales Detail** report lists every sales invoice line and customer memo posted in a date range. Open it from **Accounting → Reporting → Sales Detail**. The range goes by posting date and includes both ends.
+
+- Amounts are in the company's base currency, as the posting booked them. **Document Total** is in the document's own currency.
+- A credit memo is negative. A void is its own row with the opposite sign, on the day the void posted, so a month that is already reported does not change.
+- **Ship Date** is the invoice's own shipment when it has one. Otherwise it is the latest posted shipment of that order line on or before the invoice's posting date. The download lists every shipment behind it.
+- The totals above the table follow the search and the filters. Filter by type, customer, sales order, ship date, item, location or currency.
+
+**By Customer** adds up the whole range per customer. Click an amount to open the lines behind it.
+
+**Tie-Out** compares the report with the ledger: net sales with add-ons and freight, tax, and Accounts Receivable, then each revenue account against the Trial Balance. **Other Sources** shows what else posted to an account, such as a manual journal. A document that does not agree is named with its difference. So is an invoice force deleted in a later month: the ledger still has it, the report does not. An invoice or memo whose journal entry was reversed by hand differs too, because the document still stands: void the document instead.
+
+<Screenshot label="Sales Detail report with invoice, credit memo and void rows, the totals above the table and the Ties to Trial Balance status" ratio="wide" />
+
+## Downloads and saved views
+
+Sales Detail has **Export** and saved views:
+
+- **Export** gives a CSV or an Excel file of every row that matches, with the columns on screen. Excel has a totals row. A download holds up to 100,000 rows; past that it is refused, not cut short.
+- **Save view** keeps the tab, filters, sort order and columns, for you (**Private**) or for everyone (**Company**). It does not keep the dates.
+
+Both need View on the Reporting page. Before a company sets up [accounting](/docs/reference/accounting#setting-up-accounting), the report works without its tie-out.
+
 ## Tax Liability
 
 The **Tax Liability** report shows what each tax authority is owed for a date range. Open it from the Reports page, or from **Accounting → Tax → Tax Liability**. It needs `accounting` view permission and opens on the current quarter to date. Filter it by dates and by authority.
@@ -125,6 +149,9 @@ There isn't one. The core statements aggregate every posting on an account regar
 
 ### "Why does the Balance Sheet show multiple columns"
 Each column is an as-of snapshot that is cumulative through that period's end. The report uses the selected start and end dates to choose which monthly, quarterly, or yearly period ends to display.
+
+### "Why does Sales Detail say Does not tie"
+Open the report's Tie-Out tab. It shows each figure beside the ledger's and names the documents that differ. *Tie-Out unavailable* means the check could not be read; the rows of the report still stand.
 
 ### Preconditions to check first
 - Accounting must be set up (the company has a cutover date), or every balance is zero.

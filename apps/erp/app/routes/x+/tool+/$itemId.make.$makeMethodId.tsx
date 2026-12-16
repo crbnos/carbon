@@ -192,7 +192,7 @@ export default function ToolMakeMethodPage() {
         key={`corrections:${makeMethod.id}`}
         makeMethod={makeMethod}
         {...loaderData.corrections}
-        routingOperations={methodOperations as never}
+        routingOperations={methodOperations}
         tags={tags}
         revisionStatus={revisionStatus}
         releaseControl={releaseControl}

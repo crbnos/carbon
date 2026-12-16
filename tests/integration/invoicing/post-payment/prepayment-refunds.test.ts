@@ -974,7 +974,7 @@ test("deleting an order with a busy draft payment refuses promptly and can be re
           .where("companyId", "=", prepayment.companyId)
           .execute();
       })
-    ).rejects.toThrow(/could not obtain lock/i);
+    ).rejects.toMatchObject({ code: "55P03" }); // lock_not_available
   });
   await guarded(prepayment, (db) =>
     db

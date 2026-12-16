@@ -15881,6 +15881,150 @@ export default {
         tags: ["supplierInteraction"]
       }
     },
+    "/jobPause": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobPause.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.pausedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.resumedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.createdAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobPause"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobPause"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobPause"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobPause"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobPause.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.pausedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.resumedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.createdAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobPause"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobPause.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.pausedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.resumedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.createdAt"
+          },
+          {
+            $ref: "#/parameters/body.jobPause"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobPause"]
+      }
+    },
     "/receipt": {
       get: {
         parameters: [
@@ -33913,6 +34057,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companies.timezone"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companies.dimensions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companies.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companies.sandboxRecipients"
           },
           {
             $ref: "#/parameters/rowFilter.companies.userId"
@@ -60411,6 +60564,9 @@ export default {
             $ref: "#/parameters/rowFilter.serviceJob.laborBillRate"
           },
           {
+            $ref: "#/parameters/rowFilter.serviceJob.rentalAgreementLineId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -60581,6 +60737,9 @@ export default {
             $ref: "#/parameters/rowFilter.serviceJob.laborBillRate"
           },
           {
+            $ref: "#/parameters/rowFilter.serviceJob.rentalAgreementLineId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -60703,6 +60862,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.serviceJob.laborBillRate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.serviceJob.rentalAgreementLineId"
           },
           {
             $ref: "#/parameters/body.serviceJob"
@@ -72933,6 +73095,9 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -73040,6 +73205,9 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -73099,6 +73267,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
           },
           {
             $ref: "#/parameters/body.purchaseRequisition"
@@ -97020,6 +97191,12 @@ export default {
             $ref: "#/parameters/rowFilter.company.dimensions"
           },
           {
+            $ref: "#/parameters/rowFilter.company.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.sandboxRecipients"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -97190,6 +97367,12 @@ export default {
             $ref: "#/parameters/rowFilter.company.dimensions"
           },
           {
+            $ref: "#/parameters/rowFilter.company.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.sandboxRecipients"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -97312,6 +97495,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.company.dimensions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.sandboxRecipients"
           },
           {
             $ref: "#/parameters/body.company"
@@ -127500,6 +127689,51 @@ export default {
         tags: ["(rpc) set_shelf_life_for_operation"]
       }
     },
+    "/rpc/sync_job_pause_history": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sync_job_pause_history"]
+      }
+    },
     "/rpc/save_inspection_document_atomic": {
       post: {
         parameters: [
@@ -153824,6 +154058,43 @@ export default {
       },
       type: "object"
     },
+    jobPause: {
+      required: ["id", "companyId", "jobId", "pausedAt", "createdAt"],
+      properties: {
+        id: {
+          default: "public.id('jp'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        pausedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        resumedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     receipt: {
       required: [
         "id",
@@ -162782,6 +163053,20 @@ export default {
         timezone: {
           format: "text",
           type: "string"
+        },
+        dimensions: {
+          format: "jsonb"
+        },
+        isSandbox: {
+          format: "boolean",
+          type: "boolean"
+        },
+        sandboxRecipients: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         },
         userId: {
           description:
@@ -175351,6 +175636,10 @@ export default {
         laborBillRate: {
           format: "numeric",
           type: "number"
+        },
+        rentalAgreementLineId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -181135,6 +181424,10 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        materialRequestId: {
+          format: "text",
           type: "string"
         }
       },
@@ -192428,7 +192721,9 @@ export default {
         "isEliminationEntity",
         "active",
         "timezone",
-        "dimensions"
+        "dimensions",
+        "isSandbox",
+        "sandboxRecipients"
       ],
       properties: {
         id: {
@@ -192600,6 +192895,18 @@ export default {
         },
         dimensions: {
           format: "jsonb"
+        },
+        isSandbox: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        sandboxRecipients: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -214965,6 +215272,51 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.jobPause": {
+      name: "jobPause",
+      description: "jobPause",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobPause"
+      }
+    },
+    "rowFilter.jobPause.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.pausedAt": {
+      name: "pausedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.resumedAt": {
+      name: "resumedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.receipt": {
       name: "receipt",
       description: "receipt",
@@ -225079,6 +225431,24 @@ export default {
     },
     "rowFilter.companies.timezone": {
       name: "timezone",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companies.dimensions": {
+      name: "dimensions",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companies.isSandbox": {
+      name: "isSandbox",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companies.sandboxRecipients": {
+      name: "sandboxRecipients",
       required: false,
       in: "query",
       type: "string"
@@ -238937,6 +239307,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.serviceJob.rentalAgreementLineId": {
+      name: "rentalAgreementLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.leaseScheduleLine": {
       name: "leaseScheduleLine",
       description: "leaseScheduleLine",
@@ -245464,6 +245840,12 @@ export default {
     },
     "rowFilter.purchaseRequisition.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.materialRequestId": {
+      name: "materialRequestId",
       required: false,
       in: "query",
       type: "string"
@@ -258195,6 +258577,18 @@ export default {
     },
     "rowFilter.company.dimensions": {
       name: "dimensions",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.company.isSandbox": {
+      name: "isSandbox",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.company.sandboxRecipients": {
+      name: "sandboxRecipients",
       required: false,
       in: "query",
       type: "string"

@@ -89,7 +89,7 @@ What happens next follows the contract's **"Invoicing"** property, or the compan
 
 - **Draft only**: the invoice waits for a person to post it.
 - **Post**: posted automatically.
-- **Post and email**: posted and emailed to the **"Invoice Contact"** with the PDF attached.
+- **Post and email**: posted and emailed to the **"Invoice Contact"** with the PDF attached. It needs the Email integration; without it the invoice is posted and marked **"Not sent"**. In a [sandbox company](/docs/reference/company-settings#sandbox-companies) the email goes only to your team and the sandbox allowlist.
 - **Post and send via Stripe**: posted and sent through your connected Stripe account with a payment link. The billing customer must be linked to a Stripe customer; when it is not, **"Confirm"** offers an existing Stripe customer with the same email or a new one, and needs permission to create invoices.
 
 An invoice that credits a contract change or re-bills a voided invoice is held for review instead, and so is one with a sales-rule violation or a posting error. Held invoices carry a yellow **Needs Review** badge in the **Sales Invoices** list, which can be filtered on **Needs Review**, and the contract's salesperson (or its creator) gets a daily summary.

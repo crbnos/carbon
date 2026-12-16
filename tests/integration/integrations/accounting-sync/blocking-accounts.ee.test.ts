@@ -7,7 +7,7 @@
 // offering one only led to a save that refused it.
 
 import { getAccountsBlockingSync } from "@carbon/ee/accounting";
-import { insertCompany, newCompany, seed } from "@tests/helpers/company";
+import { insertCompany, newCompany, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
 test("an account another company's group owns is never listed as blocking sync", async ({
@@ -16,7 +16,7 @@ test("an account another company's group owns is never listed as blocking sync",
 }) => {
   const mine = newCompany<"Sales">();
   const theirs = newCompany<"Sales">();
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, mine, { accounts: { Sales: "Revenue" } });
     await insertCompany(trx, theirs, { accounts: { Sales: "Revenue" } });
   });

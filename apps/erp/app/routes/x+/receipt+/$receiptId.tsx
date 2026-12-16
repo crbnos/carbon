@@ -96,6 +96,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw redirect(path.to.receipts);
   }
 
+  // An empty list would show the receipt ready for input with its lines or
+  // units missing.
+  if (receiptLines.error) {
+    throw redirect(
+      path.to.receipts,
+      await flash(
+        request,
+        error(receiptLines.error, "Failed to load the receipt's lines")
+      )
+    );
+  }
+  if (receiptLineTracking.error) {
+    throw redirect(
+      path.to.receipts,
+      await flash(
+        request,
+        error(
+          receiptLineTracking.error,
+          "Failed to load the receipt's serial and batch numbers"
+        )
+      )
+    );
+  }
+
   let receiptLineIds: string[] = [];
   let trackedItemIds: string[] = [];
 

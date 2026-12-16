@@ -6,7 +6,7 @@
 
 //
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -19,7 +19,7 @@ import { setPlanningWeekStartDay } from "~/modules/settings/settings.service";
 
 /** A forecast of 10 a week for the fixture's part. */
 const forecast = (company: Company, locationId: string, periodIds: string[]) =>
-  seed(company, (trx) =>
+  seedBatch(company, (trx) =>
     trx
       .insertInto("demandProjection")
       .values(

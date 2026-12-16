@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { InvalidInputError } from "./errors";
+import { ValidationRefusal } from "./refusal";
 import {
   assertEntitiesAtLocation,
   drawFromStripes,
@@ -86,7 +86,7 @@ describe("assertEntitiesAtLocation", () => {
   it("refuses a lot whose stock is at another location", () => {
     expect(() =>
       assertEntitiesAtLocation([row("cdmx", 40)], [lot], "ccb1")
-    ).toThrow(InvalidInputError);
+    ).toThrow(ValidationRefusal);
   });
 
   it("refuses a lot that was moved out to another location", () => {
@@ -96,7 +96,7 @@ describe("assertEntitiesAtLocation", () => {
         [lot],
         "ccb1"
       )
-    ).toThrow(InvalidInputError);
+    ).toThrow(ValidationRefusal);
   });
 
   it("refuses a draw the stock here does not cover when the rest is elsewhere", () => {
@@ -106,7 +106,7 @@ describe("assertEntitiesAtLocation", () => {
         [{ ...lot, quantity: 5 }],
         "ccb1"
       )
-    ).toThrow(InvalidInputError);
+    ).toThrow(ValidationRefusal);
   });
 
   it("allows a draw the stock here covers", () => {

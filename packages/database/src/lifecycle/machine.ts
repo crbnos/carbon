@@ -71,7 +71,7 @@ export type Machine<S extends string, K extends string = never> = Omit<
 
 /**
  * A write the machine refused, thrown with `refusal(current, to)` as its
- * message. `status` 422: the caller can fix it, so `toServerFnError` reports a
+ * message. `status` 422: the caller can fix it, so `engineRefusal` reports a
  * rule refusal with the sentence, not a server failure.
  */
 export class MoveRefusedError extends Error {

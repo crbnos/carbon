@@ -44,9 +44,9 @@ export const eventQueueFunction = inngest.createFunction(
     id: "event-queue",
     retries: 2,
     concurrency: 1,
-    singleton: { mode: "skip" }
+    singleton: { mode: "skip" },
+    triggers: { event: "carbon/event-queue.process" }
   },
-  { event: "carbon/event-queue.process" },
   async ({ step }) => {
     let routed = 0;
     let poisonedTotal = 0;

@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261211153805",
+  "schemaVersion": "20261215132728",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-11T15:43:55.013Z",
+  "exportedAt": "2026-12-15T14:25:16.363Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -529,11 +529,11 @@
         "lastMrpRunStartedAt",
         "pickMadePartsOnRelease",
         "planReorderPointItemsFromStock",
+        "operationIdleTimeoutMinutes",
+        "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob",
-        "operationIdleTimeoutMinutes",
-        "planningWeekStartDay"
+        "requireNextJob"
       ]
     },
     {
@@ -4254,6 +4254,18 @@
       ]
     },
     {
+      "name": "jobPause",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "pausedAt",
+        "resumedAt",
+        "createdAt"
+      ]
+    },
+    {
       "name": "location",
       "rows": 0,
       "columns": [
@@ -7948,7 +7960,8 @@
         "createdBy",
         "createdAt",
         "updatedBy",
-        "updatedAt"
+        "updatedAt",
+        "materialRequestId"
       ]
     },
     {
@@ -8542,7 +8555,8 @@
         "updatedBy",
         "updatedAt",
         "customFields",
-        "laborBillRate"
+        "laborBillRate",
+        "rentalAgreementLineId"
       ]
     },
     {

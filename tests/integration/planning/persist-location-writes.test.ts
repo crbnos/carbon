@@ -13,9 +13,9 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import type { Insertable } from "kysely";
@@ -310,7 +310,7 @@ describe("persistLocationWrites", () => {
 
   for (const status of ["Done", "Canceled", "In Progress", "Paused"] as const) {
     test(`never re-opens a ${status} operation`, async () => {
-      await seed(f, (trx) =>
+      await seedBatch(f, (trx) =>
         trx
           .updateTable("jobOperation")
           .set({ status })

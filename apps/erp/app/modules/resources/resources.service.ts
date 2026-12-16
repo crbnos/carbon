@@ -2,18 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import { postMaintenanceEventInput } from "@carbon/api/postings";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   journalPostingStatus,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
+import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
@@ -27,12 +34,13 @@ import {
   resolveBatchRules
 } from "@carbon/utils/batch-compatibility";
 import { datetime } from "@carbon/utils/datetime";
+import { patchOf } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
-import type { z } from "zod";
+import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
 import {
   createAdjustmentJournal,
@@ -50,14 +58,22 @@ import type {
   locationValidator,
   maintenanceDispatchCommentValidator,
   maintenanceDispatchEventValidator,
-  maintenanceDispatchPriority,
-  maintenanceDispatchStatuses,
   maintenanceScheduleValidator,
   partnerValidator,
   processValidator,
   trainingQuestionValidator,
   trainingValidator,
   workCenterValidator
+} from "./resources.models";
+import {
+  maintenanceDispatchPriority,
+  maintenanceDispatchStatuses,
+  maintenanceSeverity,
+  maintenanceSource,
+  oeeImpact,
+  trainingFrequency,
+  trainingStatus,
+  trainingType
 } from "./resources.models";
 import {
   type employeeAbilityCellValidator,
@@ -613,7 +629,7 @@ export const ABILITIES_PAGING: Paging = {
 export async function getAbilities(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   // The "employees" filter narrows abilities to those a selected employee is
   // assigned to. It targets employeeAbility (a related table), not a column on
@@ -783,7 +799,7 @@ export const CONTRACTORS_PAGING: Paging = {
 export async function getContractors(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("contractors")
@@ -843,7 +859,7 @@ export const FAILURE_MODES_PAGING: Paging = {
 export async function getFailureModes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("maintenanceFailureMode")
@@ -886,7 +902,7 @@ export const LOCATIONS_PAGING: Paging = {
 export async function getLocations(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("location")
@@ -994,7 +1010,7 @@ export async function getMaintenanceDispatches(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     status?: (typeof maintenanceDispatchStatuses)[number];
   }
 ) {
@@ -1027,7 +1043,7 @@ export async function getMaintenanceDispatchesByLocation(
   companyId: string,
   locationId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     status?: (typeof maintenanceDispatchStatuses)[number];
   }
 ) {
@@ -1150,7 +1166,7 @@ export async function getMaintenanceScheduleItems(
 export async function getMaintenanceSchedules(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; active?: boolean }
+  args?: GenericQueryFilters & { search?: string | null; active?: boolean }
 ) {
   let query = client
     .from("maintenanceSchedules")
@@ -1182,7 +1198,7 @@ export async function getMaintenanceSchedulesByLocation(
   client: SupabaseClient<Database>,
   companyId: string,
   locationId: string,
-  args?: GenericQueryFilters & { search: string | null; active?: boolean }
+  args?: GenericQueryFilters & { search?: string | null; active?: boolean }
 ) {
   let query = client.rpc(
     "get_maintenance_schedules_by_location",
@@ -1295,7 +1311,7 @@ export async function getPartnerBySupplierId(
 export async function getPartners(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("partners")
@@ -1330,7 +1346,7 @@ export const PROCESSES_PAGING: Paging = {
 export async function getProcesses(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("processes")
@@ -1375,7 +1391,7 @@ export const SUGGESTIONS_PAGING: Paging = {
 export async function getSuggestions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("suggestions")
@@ -1545,7 +1561,7 @@ export const TRAININGS_PAGING: Paging = {
 export async function getTrainings(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("trainings")
@@ -1621,7 +1637,7 @@ export const WORK_CENTERS_PAGING: Paging = {
 export async function getWorkCenters(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("workCenters")
@@ -2404,7 +2420,7 @@ export async function insertProcess(
         data: null,
         error: {
           name: "PostgrestError",
-          code: "P0002",
+          code: "",
           message: "Work center not found",
           details: "",
           hint: ""
@@ -2759,6 +2775,7 @@ export async function postMaintenanceLabor(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-maintenance-event",
@@ -2857,7 +2874,7 @@ export async function recordTrainingCompletion(
   if (completion.error) {
     // The unique indexes allow one completion per employee and period: a
     // second submit means it is already recorded, which is what was asked.
-    const alreadyRecorded = completion.error.code === "23505";
+    const alreadyRecorded = classify(completion.error)?.kind === "duplicate";
     if (!alreadyRecorded) {
       trainingLogger.error("Failed to record training completion", {
         companyId,
@@ -2928,7 +2945,8 @@ export async function saveEmployeeAbility(
     lastTrainingDate,
     expiresAt
   });
-  if (upsert.error) return ctx.error("internal", failure, upsert.error);
+  if (upsert.error)
+    return new InternalFailure({ message: failure, cause: upsert.error });
 
   await notifyScheduleInputsChanged(
     ctx.company.id,
@@ -2958,11 +2976,15 @@ export async function editableDispatch(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (dispatch.error) {
-    return ctx.error("internal", "Failed to load the dispatch", dispatch.error);
+    return new InternalFailure({
+      message: "Failed to load the dispatch",
+      cause: dispatch.error
+    });
   }
-  if (!dispatch.data) return ctx.error("notFound", "Dispatch not found");
+  if (!dispatch.data)
+    return new NotFoundRefusal({ message: "Dispatch not found" });
   if (isMaintenanceDispatchLocked(dispatch.data.status)) {
-    return ctx.error("rule", DISPATCH_LOCKED);
+    return new RuleRefusal({ message: DISPATCH_LOCKED });
   }
   return dispatch.data;
 }
@@ -3153,7 +3175,7 @@ export async function postMaintenanceEvent(
       .forUpdate()
       .execute();
     if (dispatches.length !== dispatchIds.length) {
-      throw new NotFoundError("Maintenance dispatch not found");
+      throw new NotFoundRefusal({ message: "Maintenance dispatch not found" });
     }
 
     const [events, priorLines, supersededLines, accountDefaults, dimensions] =
@@ -3349,7 +3371,9 @@ export async function postMaintenanceEvent(
         new Set([accountDefaults.maintenanceAccount])
       );
       if (desired.changed.length > 0) {
-        throw new InvalidInputError(TIME_ENTRY_BEFORE_CUTOVER_ERROR);
+        throw new ValidationRefusal({
+          message: TIME_ENTRY_BEFORE_CUTOVER_ERROR
+        });
       }
       const delta = diffLaborGroups(desired.desired, prior);
       if (delta.length === 0) continue;
@@ -3444,7 +3468,126 @@ export async function refuseForeignTimecard(
       timecard.employeeId
     ))
   ) {
-    return ctx.error("rule", "Choose an employee of this company");
+    return new RuleRefusal({ message: "Choose an employee of this company" });
   }
   return refuseUnlessOwned(ctx, "workCenter", { id: timecard.workCenterId });
+}
+
+export const dispatchValueFields = [
+  "priority",
+  "severity",
+  "source",
+  "status",
+  "oeeImpact",
+  "suspectedFailureModeId",
+  "actualFailureModeId",
+  "procedureId",
+  "workCenterId"
+] as const;
+
+export const dispatchTimeFields = [
+  "plannedStartTime",
+  "plannedEndTime",
+  "actualStartTime",
+  "actualEndTime"
+] as const;
+
+export type DispatchUpdate =
+  Database["public"]["Tables"]["maintenanceDispatch"]["Update"];
+
+/**
+ * The column one dispatch field write sets, or why the value is refused: a
+ * priority, severity, source, status or OEE impact must be one of its own.
+ */
+export function dispatchPatch(
+  field:
+    | (typeof dispatchValueFields)[number]
+    | (typeof dispatchTimeFields)[number],
+  value: string | null
+): DispatchUpdate | ValidationRefusal {
+  const invalid = (name: string) =>
+    new ValidationRefusal({ message: `Invalid ${name}` });
+  switch (field) {
+    case "priority": {
+      const parsed = z.enum(maintenanceDispatchPriority).safeParse(value);
+      return parsed.success ? { priority: parsed.data } : invalid("priority");
+    }
+    case "severity": {
+      const parsed = z.enum(maintenanceSeverity).safeParse(value);
+      return parsed.success ? { severity: parsed.data } : invalid("severity");
+    }
+    case "source": {
+      const parsed = z.enum(maintenanceSource).safeParse(value);
+      return parsed.success ? { source: parsed.data } : invalid("source");
+    }
+    case "status": {
+      const parsed = z.enum(maintenanceDispatchStatuses).safeParse(value);
+      return parsed.success ? { status: parsed.data } : invalid("status");
+    }
+    case "oeeImpact": {
+      const parsed = z.enum(oeeImpact).safeParse(value);
+      return parsed.success
+        ? { oeeImpact: parsed.data }
+        : invalid("OEE impact");
+    }
+    default: {
+      const patch: DispatchUpdate = patchOf(field, value);
+      return patch;
+    }
+  }
+}
+
+export const trainingFields = [
+  "content",
+  "name",
+  "status",
+  "type",
+  "frequency",
+  "estimatedDuration",
+  "description",
+  "grantsAbilityId",
+  "guidePath",
+  "videoUrl"
+] as const;
+
+export type TrainingUpdate = Database["public"]["Tables"]["training"]["Update"];
+
+/**
+ * The column one training field write sets, or why the value is refused:
+ * `content` is the editor's JSON document, a status, type or frequency must
+ * be one of its own, and an empty `grantsAbilityId` clears it.
+ */
+export function trainingPatch(
+  field: Exclude<(typeof trainingFields)[number], "guidePath" | "videoUrl">,
+  value: string
+): TrainingUpdate | ValidationRefusal {
+  const invalid = (name: string) =>
+    new ValidationRefusal({ message: `Invalid training ${name}` });
+  switch (field) {
+    case "content": {
+      const parsed = Result.try({
+        try: (): Json => JSON.parse(value),
+        catch: (error) => error
+      });
+      return parsed.isErr() ? invalid("content") : { content: parsed.value };
+    }
+    case "status": {
+      const parsed = z.enum(trainingStatus).safeParse(value);
+      return parsed.success ? { status: parsed.data } : invalid("status");
+    }
+    case "type": {
+      const parsed = z.enum(trainingType).safeParse(value);
+      return parsed.success ? { type: parsed.data } : invalid("type");
+    }
+    case "frequency": {
+      const parsed = z.enum(trainingFrequency).safeParse(value);
+      return parsed.success ? { frequency: parsed.data } : invalid("frequency");
+    }
+    case "grantsAbilityId":
+      return { grantsAbilityId: value || null };
+    default: {
+      const patch: TrainingUpdate = patchOf(field, value);
+      return patch;
+    }
+  }
 }

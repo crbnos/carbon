@@ -133,9 +133,10 @@ import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
-  ProductionEvent as ProductionEventType
+  ProductionEvent as ProductionEventType,
+  TrackedEntity
 } from "#/services/types";
-import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
+import { ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
@@ -151,7 +152,7 @@ import {
   startBlocked
 } from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
-import { deriveUnits } from "#/utils/units";
+import { bySerialNumber, deriveUnits } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -356,14 +357,7 @@ type Props = {
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
-  trackedEntities: {
-    id: string;
-    readableId?: string | null;
-    status?: string | null;
-    attributes?: unknown;
-    /** False when this rework or correction copy does not work the unit. */
-    inOperationScope?: boolean;
-  }[];
+  trackedEntities: TrackedEntity[];
   /** The units on hold for an open quality issue (`readUnitHolds`). */
   unitHolds?: UnitHolds;
   trackedEntityId: string | null;
@@ -390,7 +384,6 @@ type Props = {
   events: ProductionEvent[];
   nonConformanceActions: ContainmentAction[];
   expiredEntityPolicy?: "Warn" | "Block" | "BlockWithOverride";
-  autoStartOperationTimer?: boolean;
   productionQuantities?: { scrap: number; production: number; rework: number };
   workCenter?: {
     id: string;
@@ -530,21 +523,6 @@ function SlidePins({
   );
 }
 
-// The view's `trackedEntities` prop is a hand-written subset of the DB row that widens
-// `status`/`attributes`, so bridge to the shared helper's Row-derived shape here rather
-// than duplicating the "done for this operation" rule.
-function isUnitIncompleteForOperation(
-  entity: { attributes?: unknown; status?: string | null },
-  operationId: string
-): boolean {
-  return isSerialEntityIncompleteForOperation(
-    entity as unknown as Parameters<
-      typeof isSerialEntityIncompleteForOperation
-    >[0],
-    operationId
-  );
-}
-
 export function AssemblyView({
   gates,
   operationId,
@@ -569,7 +547,6 @@ export function AssemblyView({
   events,
   nonConformanceActions,
   expiredEntityPolicy = "Block",
-  autoStartOperationTimer = false,
   workCenter,
   kanban,
   jobId,
@@ -897,18 +874,18 @@ export function AssemblyView({
     unitCount,
     navigatesByEntity ? { operationId, holds: unitHolds } : undefined
   );
+  // Listed and paged by serial number. The next unit to work stays in axis order
+  // (`useWorkUnit` below), as the server picks it.
+  const pagedEntities = navigatesByEntity
+    ? bySerialNumber(navigableEntities)
+    : navigableEntities;
   const axisIndexOf = (position: number) => {
-    const entity = navigableEntities[position];
+    const entity = pagedEntities[position];
     return entity ? axisEntities.indexOf(entity) : position;
   };
   const units = deriveUnits(
-    Math.max(unitCount, navigableEntities.length),
-    navigableEntities
-  );
-  // The tracked entities within the navigable set (for the serial picker; empty when
-  // the parent is untracked).
-  const unitEntities = units.flatMap((unit) =>
-    unit.entity ? [unit.entity] : []
+    Math.max(unitCount, pagedEntities.length),
+    pagedEntities
   );
 
   // Units already built. Drives the quantity progress indicator and, for untracked
@@ -926,8 +903,9 @@ export function AssemblyView({
   const workUnit = useWorkUnit({
     serial: navigatesByEntity,
     isFirstOperation,
-    units: unitEntities,
-    isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId),
+    units: navigableEntities,
+    isOpen: (entity) =>
+      isSerialEntityIncompleteForOperation(entity, operationId),
     isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
   });
   // The open issues that hold the unit on screen.
@@ -1602,7 +1580,7 @@ export function AssemblyView({
     // (its completion marker); batch/untracked build strictly in order by index.
     const currentAlreadyBuilt =
       navigatesByEntity && currentEntity
-        ? !isUnitIncompleteForOperation(currentEntity, operationId)
+        ? !isSerialEntityIncompleteForOperation(currentEntity, operationId)
         : currentUnitIndex < quantityComplete;
     if (currentAlreadyBuilt) return;
     if (!allStepsRecorded) {
@@ -1729,7 +1707,7 @@ export function AssemblyView({
     ? units.reduce((max, u) => (u.entity ? Math.max(max, u.index) : max), 0)
     : unitCount - 1;
 
-  // Navigate to a unit by its axis position (the prev/next pager). Serial units key
+  // Navigate to a unit by its place in `units` (the prev/next pager). Serial units key
   // off their entity so the loader refetches that entity's materials; batch + untracked
   // units key off ?unit (batch shares one lot, untracked has no entity to scan —
   // FIX-3/FIX-4). The unit-change effect above then moves the step cursor to that unit's
@@ -3012,7 +2990,7 @@ export function AssemblyView({
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
           unitHolds={unitHolds}
-          trackedEntities={trackedEntities as never}
+          trackedEntities={trackedEntities}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
         />
@@ -3028,8 +3006,8 @@ export function AssemblyView({
 
       <SerialSelectorModal
         open={workUnit.pickerOpen}
-        availableEntities={workUnit.openUnits as never}
-        onHoldEntities={workUnit.onHoldUnits as never}
+        availableEntities={workUnit.openUnits}
+        onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
         onCancel={workUnit.closePicker}
@@ -3187,74 +3165,8 @@ export function AssemblyView({
         toolNameById={toolNameById}
         onClose={imageViewer.onClose}
       />
-
-      {/* Only auto-start when the operation actually has a timer to track (a configured
-          Setup/Labor/Machine duration). With no work types there's nothing to time, so we
-          don't start a stray Labor event. Mounted whatever the blocks, so a block that
-          clears later never starts a timer. */}
-      {operation && workTypes.length > 0 && (
-        <AutoTimer
-          operationId={operationId}
-          enabled={autoStartOperationTimer && autoStartAllowed(gates)}
-          workType={headerWorkTypes[0]}
-          workCenterId={operation.workCenterId ?? undefined}
-          openEvent={
-            clockedInEvent(events, headerWorkTypes[0], user.id) ??
-            openEventForWorkType(headerWorkTypes[0])
-          }
-          trackedEntityId={isTracked ? workEntity?.id : undefined}
-          unitIndex={activeIndex}
-        />
-      )}
     </div>
   );
-}
-
-// Passive operation timer (opt-in). Auto-starts the operator's production event when the
-// assembly view opens (so it isn't forgotten). It never auto-ends ("clocks out") a timer —
-// stopping is always a manual action via the header pause button. Drives off the loader's
-// `openEvent`, which the assembly realtime channel keeps fresh after each Start.
-function AutoTimer({
-  operationId,
-  enabled,
-  workType,
-  workCenterId,
-  openEvent,
-  trackedEntityId,
-  unitIndex
-}: {
-  operationId: string;
-  enabled: boolean;
-  workType: "Setup" | "Labor" | "Machine";
-  workCenterId?: string;
-  openEvent: { id: string; startTime: string } | null;
-  trackedEntityId?: string;
-  unitIndex?: number;
-}) {
-  const fetcher = useFetcher();
-  const startedRef = useRef(false);
-
-  const busy = fetcher.state !== "idle";
-  const running = !!openEvent;
-
-  // Decided once, when the view opens: a later change of `enabled` never starts it.
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    if (!enabled || running || busy) return;
-    const fd = new FormData();
-    fd.set("jobOperationId", operationId);
-    fd.set("type", workType);
-    fd.set("action", "Start");
-    fd.set("exclusive", "true");
-    if (workCenterId) fd.set("workCenterId", workCenterId);
-    if (trackedEntityId) fd.set("trackedEntityId", trackedEntityId);
-    if (typeof unitIndex === "number") fd.set("unitIndex", String(unitIndex));
-    fetcher.submit(fd, { method: "post", action: path.to.productionEvent });
-    // oxlint-disable-next-line react/exhaustive-deps -- one-shot on open
-  }, []);
-
-  return null;
 }
 
 function ActionSheetButton({

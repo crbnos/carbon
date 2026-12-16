@@ -8,13 +8,13 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { classify, NO_ROW_CODE } from "@carbon/database/database-error";
 import { toJson } from "@carbon/database/json";
 import {
   lockMachinePress,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import type { WorkSource } from "../telemetry/capture";
@@ -27,6 +27,7 @@ import {
   occupantFromRow,
   otherOccupants
 } from "./occupancy";
+import { JOB_PAUSED_REFUSAL } from "./shop-floor";
 
 const log = getLogger("lib", "production-timer");
 
@@ -34,6 +35,17 @@ type Client = SupabaseClient<Database>;
 
 export type ProductionEventType =
   Database["public"]["Enums"]["productionEventType"];
+
+/** The code of a write refused because another one holds what it needs. */
+export const CONFLICT_CODE = "CARBON_CONFLICT";
+
+/** The code of a Start refused because the operation's job is Paused. */
+export const JOB_PAUSED_CODE = "CARBON_JOB_PAUSED";
+
+/** Whether a Start write was refused because the operation's job is Paused. */
+export function refusedAsPaused(error: unknown) {
+  return (error as { code?: string } | null)?.code === JOB_PAUSED_CODE;
+}
 
 /**
  * A `{ data, error }` failure shaped like a PostgREST response, for when a
@@ -49,7 +61,7 @@ export function notFoundResponse(message: string) {
       message,
       details: "",
       hint: "",
-      code: "PGRST116"
+      code: NO_ROW_CODE
     } as PostgrestError,
     count: null,
     status: 404,
@@ -65,12 +77,82 @@ function conflictResponse(message: string) {
       message,
       details: "",
       hint: "",
-      code: "PGRST409"
+      code: CONFLICT_CODE
     } as PostgrestError,
     count: null,
     status: 409,
     statusText: "Conflict"
   };
+}
+
+function pausedResponse() {
+  return {
+    data: null,
+    error: {
+      name: "PostgrestError",
+      message: JOB_PAUSED_REFUSAL,
+      details: "",
+      hint: "",
+      code: JOB_PAUSED_CODE
+    } as PostgrestError,
+    count: null,
+    status: 422,
+    statusText: "Unprocessable Entity"
+  };
+}
+
+/**
+ * The jobs of these operations, each job row locked until the transaction
+ * ends. A pause writes the job's status, so it waits for time written in the
+ * same transaction to commit, and its sweep then stops that time. A write
+ * that comes second waits for the pause, then reads Paused here. Take it after
+ * `lockMachinePress`: the sensor sync locks the work center's device first,
+ * then its insert moves a Ready job In Progress.
+ */
+export async function lockOperationJobs(
+  trx: KyselyTx,
+  args: { companyId: string; jobOperationIds: string[] }
+) {
+  return trx
+    .selectFrom("jobOperation")
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "jobOperation.jobId")
+        .onRef("job.companyId", "=", "jobOperation.companyId")
+    )
+    .select([
+      "jobOperation.id as jobOperationId",
+      "jobOperation.jobOperationBatchId",
+      "job.status as jobStatus"
+    ])
+    .where("jobOperation.id", "in", args.jobOperationIds)
+    .where("jobOperation.companyId", "=", args.companyId)
+    .orderBy("job.id")
+    .forNoKeyUpdate("job")
+    .execute();
+}
+
+/** A Start on a Paused job, other than the batch timer of its operation. */
+class JobPaused extends Error {}
+
+/**
+ * Locks the operation's job (`lockOperationJobs`) and throws `JobPaused` when
+ * its job is Paused, as `StartGates.jobPaused` decides. A batched operation
+ * follows its batch: only the timer of the batch it is in now may start. A
+ * Start that read the operation before a batch took it in, or after it left
+ * one, carries another batch and is refused.
+ */
+async function refuseOnPausedJob(trx: KyselyTx, data: StartData) {
+  const [job] = await lockOperationJobs(trx, {
+    companyId: data.companyId,
+    jobOperationIds: [data.jobOperationId]
+  });
+  const batchTimer =
+    !!job?.jobOperationBatchId &&
+    data.jobOperationBatchId === job.jobOperationBatchId;
+  if (job && job.jobStatus === "Paused" && !batchTimer) {
+    throw new JobPaused();
+  }
 }
 
 /** Whether a production event already records this serial (its tracked activity output). */
@@ -303,11 +385,11 @@ async function verifyProductionEventRefs(
 
 /** The clients a timer write takes (`TimerDeps` has the same three). */
 export type EventWriteDeps = {
-  /** Reads, and the insert of a Start with no unit: the caller's client or the service role. */
+  /** Reads: the caller's client or the service role. */
   client: Client;
   /** Marks a batch member's unreleased job In Progress after a Start. */
   serviceRole: Client;
-  /** A Machine press, and a Start on a unit, in one transaction. Skips RLS. */
+  /** Every Start's insert, in one transaction; a Machine press with it. Skips RLS. */
   db: () => Kysely<KyselyDatabase>;
 };
 
@@ -394,10 +476,12 @@ async function afterStart(
 }
 
 /**
- * Starts a Setup, Labor or Machine event with no press. On a unit, the event,
- * its tracked activity and the activity's output commit in one transaction
- * over `deps.db`, which skips RLS: the caller checks that the user may create
- * production events first.
+ * Starts a Setup, Labor or Machine event with no press. The event, and on a
+ * unit its tracked activity and the activity's output, commit in one
+ * transaction over `deps.db`, which skips RLS: the caller checks that the user
+ * may create production events first. Refused (`refusedAsPaused`) on a
+ * Paused job, read under the job's row lock (`lockOperationJobs`), unless it
+ * is the timer of the batch its operation is in now.
  */
 export async function startProductionEvent(
   deps: EventWriteDeps,
@@ -450,25 +534,30 @@ export async function startProductionEvent(
           `A ${data.type.toLowerCase()} timer is already running on this operation for another unit. Stop it before starting this one.`
         );
   };
-  const raced = (error: unknown) => isTimer && isUniqueViolation(error);
+  const raced = (error: unknown) =>
+    isTimer && classify(error)?.kind === "duplicate";
 
   if (isTimer) {
     const running = await runningTimer();
     if (running) return running;
   }
 
-  if (trackedEntityId) {
-    let eventId: string;
-    try {
-      eventId = await deps
-        .db()
-        .transaction()
-        .execute(async (trx) => {
-          const inserted = await trx
-            .insertInto("productionEvent")
-            .values(data)
-            .returning("id")
-            .executeTakeFirstOrThrow();
+  // The insert and the paused check commit together under the job's lock:
+  // a Start that read Ready before a pause either commits first, and the
+  // pause's sweep stops it, or reads Paused here.
+  let eventId: string;
+  try {
+    eventId = await deps
+      .db()
+      .transaction()
+      .execute(async (trx) => {
+        await refuseOnPausedJob(trx, data);
+        const inserted = await trx
+          .insertInto("productionEvent")
+          .values(data)
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        if (trackedEntityId) {
           await insertEventActivity(
             trx,
             data,
@@ -476,37 +565,24 @@ export async function startProductionEvent(
             trackedEntityId,
             unitIndex
           );
-          return inserted.id;
-        });
-    } catch (error) {
-      if (raced(error)) {
-        return (await runningTimer()) ?? { data: null, error };
-      }
-      log.error("Failed to start the event on a unit", {
-        companyId: data.companyId,
-        jobOperationId: data.jobOperationId,
-        trackedEntityId,
-        error
+        }
+        return inserted.id;
       });
-      return { data: null, error };
+  } catch (error) {
+    if (error instanceof JobPaused) return pausedResponse();
+    if (raced(error)) {
+      return (await runningTimer()) ?? { data: null, error };
     }
-    await afterStart(deps, data, eventId, source);
-    return { data: { id: eventId }, error: null };
+    log.error("Failed to start the event", {
+      companyId: data.companyId,
+      jobOperationId: data.jobOperationId,
+      trackedEntityId,
+      error
+    });
+    return { data: null, error };
   }
-
-  const eventInsert = await client
-    .from("productionEvent")
-    .insert(data)
-    .select("*");
-
-  if (raced(eventInsert.error)) return (await runningTimer()) ?? eventInsert;
-
-  const inserted = eventInsert.data?.[0];
-  if (!eventInsert.error && inserted) {
-    await afterStart(deps, data, inserted.id, source);
-  }
-
-  return eventInsert;
+  await afterStart(deps, data, eventId, source);
+  return { data: { id: eventId }, error: null };
 }
 
 /** A one-job work center held by another occupant refused the Start. */
@@ -556,8 +632,10 @@ export async function readMachineOccupancy(
  * transaction, at the press time read under the press locks. If any of it
  * fails, nothing was ended. On a work center set to one job at a time, open
  * machine time of another occupant refuses the Start (`busy`) before the
- * press ends anything. Skips RLS: the caller checks that the user may create
- * production events first.
+ * press ends anything. A Paused job, read under the job's row lock
+ * (`lockOperationJobs`), refuses it too (`refusedAsPaused`), unless it is the
+ * timer of the batch its operation is in now. Skips RLS: the caller checks
+ * that the user may create production events first.
  */
 export async function startMachineProductionEvent(
   deps: EventWriteDeps,
@@ -596,6 +674,7 @@ export async function startMachineProductionEvent(
           companyId: data.companyId
         };
         await lockMachinePress(trx, workCenter);
+        await refuseOnPausedJob(trx, data);
         const occupancy = await readMachineOccupancy(trx, workCenter);
         const starter = {
           jobOperationId: data.jobOperationId,
@@ -641,6 +720,7 @@ export async function startMachineProductionEvent(
     await afterStart(deps, data, started.id, source);
     return { data: started, error: null };
   } catch (error) {
+    if (error instanceof JobPaused) return pausedResponse();
     if (error instanceof MachineBusy) {
       return {
         data: null,

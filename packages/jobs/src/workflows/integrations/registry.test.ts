@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { allowlistEntry } from "./allowlist";
+import { allowlistEntry, PIECE_ALLOWLIST } from "./allowlist";
 import {
   getPieceAction,
   getPieceActions,
@@ -63,4 +63,37 @@ describe("allowlistEntry", () => {
       expect(allowlistEntry(piece)).toBeUndefined();
     }
   );
+});
+
+// A sandbox filters only the recipient props an allowlist entry names: a list
+// of email addresses left out would email live customers from a sandbox.
+describe("recipientProps", () => {
+  const NOT_RECIPIENTS = new Set(["gmail_send_email.reply_to"]);
+
+  it("names every email list prop of an allowlisted action", async () => {
+    const missed: string[] = [];
+    for (const piece of Object.keys(PIECE_ALLOWLIST)) {
+      const named = allowlistEntry(piece)?.recipientProps ?? {};
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const actions = await getPieceActions(piece);
+      for (const [actionName, action] of Object.entries(actions)) {
+        const recipients = named[actionName];
+        const covered = new Set(
+          [recipients?.to, recipients?.cc, recipients?.bcc].filter(Boolean)
+        );
+        for (const [propName, prop] of Object.entries(action.props)) {
+          const text = `${prop.displayName} ${prop.description ?? ""}`;
+          if (
+            prop.type === "ARRAY" &&
+            /e-?mail/i.test(text) &&
+            !covered.has(propName) &&
+            !NOT_RECIPIENTS.has(`${actionName}.${propName}`)
+          ) {
+            missed.push(`${piece} ${actionName}.${propName}`);
+          }
+        }
+      }
+    }
+    expect(missed).toEqual([]);
+  });
 });

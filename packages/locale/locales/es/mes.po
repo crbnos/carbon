@@ -281,9 +281,6 @@ msgstr "{station} lo solicitó. No se entrega nada y la solicitud sale del table
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} en existencias, en ningún contenedor"
 
-msgid "{workTypeLabel} timer started"
-msgstr "Cronómetro de {workTypeLabel} iniciado"
-
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
@@ -429,8 +426,8 @@ msgstr "Agregar repuesto"
 msgid "Add stock to a bin"
 msgstr "Agregar existencias a un contenedor"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Agregue las existencias que tiene a un contenedor y, después, entréguelas desde allí."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "Agregue las existencias que tiene a un contenedor y entréguelas desde allí. Si no hay existencias, solicítelas a Compras."
 
 msgid "Add to bin"
 msgstr "Agregar al contenedor"
@@ -496,6 +493,9 @@ msgstr "Asignar unidades"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Otra aplicación está usando la cámara. Ciérrela e inténtelo de nuevo, o elija un archivo en su lugar."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "Se guardó otro cambio al mismo tiempo. Inténtelo de nuevo."
 
 msgid "another job"
 msgstr "otra orden de trabajo"
@@ -846,8 +846,11 @@ msgstr "Borrar estación predeterminada"
 msgid "Click or drop to replace"
 msgstr "Haga clic o suelte para reemplazar"
 
-msgid "Click to issue or scrap"
-msgstr "Haga clic para registrar una salida de material o un desperdicio"
+msgid "Click to issue, scrap or request"
+msgstr "Haga clic para dar salida de material, registrar desperdicio o solicitar"
+
+msgid "Click to request"
+msgstr "Haga clic para solicitar"
 
 msgid "Clock In"
 msgstr "Fichar entrada"
@@ -1415,6 +1418,9 @@ msgstr "Error al guardar el resultado"
 msgid "Failed to save the hours"
 msgstr "Error al guardar las horas"
 
+msgid "Failed to send to purchasing"
+msgstr "No se pudo enviar a Compras"
+
 msgid "Failed to submit the week"
 msgstr "Error al enviar la semana"
 
@@ -1718,6 +1724,9 @@ msgstr "Salida de material en curso. {waiting} más escaneadas."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Aún lo usa un registro de «{table}»; quítelo primero."
+
+msgid "It is still used by another record; remove that first."
+msgstr "Todavía lo usa otro registro; quite ese primero."
 
 msgid "Italic"
 msgstr "Cursiva"
@@ -2357,6 +2366,9 @@ msgstr "Sin stock"
 msgid "No stock at this location"
 msgstr "No hay existencias en esta ubicación"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "No se puede registrar tiempo en esta orden de trabajo hasta que se reanude."
+
 msgid "No time entries for this week"
 msgstr "No hay registros de tiempo para esta semana"
 
@@ -2898,6 +2910,9 @@ msgstr "PTO"
 msgid "Purchasing"
 msgstr "Compras"
 
+msgid "Purchasing has been asked for this part."
+msgstr "Se ha solicitado a Compras esta pieza."
+
 msgid "Quality"
 msgstr "Calidad"
 
@@ -3083,6 +3098,9 @@ msgstr "Firma eliminada"
 msgid "Rename"
 msgstr "Renombrar"
 
+msgid "Rental"
+msgstr "Alquiler"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reabrir el subensamble y crear una unidad de reemplazo"
 
@@ -3091,6 +3109,9 @@ msgstr "Reparable"
 
 msgid "Replacement requested: {requested}"
 msgstr "Reposición solicitada: {requested}"
+
+msgid "Request"
+msgstr "Solicitud"
 
 msgid "Request cancelled"
 msgstr "Solicitud cancelada"
@@ -3103,6 +3124,9 @@ msgstr "Solicitud descartada"
 
 msgid "Request material"
 msgstr "Solicitar material"
+
+msgid "Request purchase"
+msgstr "Solicitar compra"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Requiere un código de 6 dígitos de una aplicación autenticadora al iniciar sesión."
@@ -3450,6 +3474,9 @@ msgstr "Enviar"
 
 msgid "Send to Carbon"
 msgstr "Enviar a Carbon"
+
+msgid "Sent to purchasing"
+msgstr "Enviado a Compras"
 
 msgid "Separate lots"
 msgstr "Lotes separados"
@@ -3869,6 +3896,9 @@ msgstr "El cambio y su razón se mantienen en el historial de la hoja de asisten
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "La cantidad completada para esta operación es menor que la cantidad requerida de {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "La base de datos no está disponible en este momento. Inténtelo de nuevo en un momento."
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "La fecha es anterior a la ventana de entrada. La razón se mantiene con la entrada."
 
@@ -3918,6 +3948,9 @@ msgstr "El lote será marcado como Superado y {remaining} unidades restantes se 
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "El lote seguirá siendo disposicionado, pero no se puede crear un NCR hasta que se configure al menos un tipo de problema."
+
+msgid "The serial lookup failed. Try again."
+msgstr "No se pudo completar la búsqueda del número de serie. Inténtelo de nuevo."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4000,6 +4033,9 @@ msgstr "Esta orden de trabajo no tiene una tarifa de facturación. Pida a la ofi
 
 msgid "This job has no operations"
 msgstr "Esta orden de trabajo no tiene operaciones"
+
+msgid "This job is paused"
+msgstr "Esta orden de trabajo está en pausa"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Esta etiqueta no pertenece a una unidad de esta empresa"
@@ -4451,6 +4487,9 @@ msgstr "Su foto"
 
 msgid "Your profile could not be loaded."
 msgstr "Tu perfil no se pudo cargar."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Su sesión ha finalizado. Inicie sesión de nuevo."
 
 msgid "Your session was locked after inactivity."
 msgstr "Su sesión fue bloqueada después de la inactividad."

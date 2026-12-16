@@ -8,7 +8,7 @@
 // either writes. The line's counter must still count both documents.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
   copyDraftReceipt,
@@ -145,7 +145,7 @@ async function twoInvoicesOnOneOrderLine(company: Company) {
     `${company.prefix}-invoice-a`,
     `${company.prefix}-invoice-b`
   ];
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     for (const [index, invoiceId] of invoiceIds.entries()) {
       await trx
         .insertInto("salesInvoice")
@@ -429,7 +429,7 @@ async function draftPurchaseOrderInvoice(
   quantity: number
 ) {
   const invoiceId = `${company.prefix}-purchase-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })

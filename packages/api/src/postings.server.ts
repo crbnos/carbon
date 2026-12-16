@@ -5,13 +5,12 @@
 // The postings a caller that cannot import the ERP calls: `@carbon/jobs` and
 // `@carbon/ee` in the ERP's process, MES over a signed HTTP call. The ERP
 // registers them once at start (`registerPostings`). Each answers
-// `{ data, error }`, with the `ServerFnError` it refused with.
+// `{ data, error }`, with the refusal it gave (`@carbon/api/refusal`).
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
-import type { ServerFnError } from "./errors";
 import type {
   batchOperationsInput,
   CreateInput,
@@ -36,6 +35,7 @@ import type {
   triggerCorrectionInput,
   triggerReworkInput
 } from "./postings";
+import type { ServiceError } from "./refusal";
 
 /**
  * What the caller holds. With a `client`, the caller behind it must hold the
@@ -53,7 +53,7 @@ export type PostingHandles = {
 
 export type PostingOutcome<T> =
   | { data: T; error: null }
-  | { data: null; error: ServerFnError };
+  | { data: null; error: ServiceError };
 
 type InvoiceAutomation = Database["public"]["Enums"]["invoiceAutomation"];
 
@@ -127,7 +127,15 @@ export type PostingContract = {
     };
     output: unknown;
   };
-  "post-purchase-invoice": { input: { invoiceId: string }; output: unknown };
+  "post-purchase-invoice": {
+    input: {
+      invoiceId: string;
+      postingDate?: string;
+      /** today: when the requested date cannot be used, post today instead of refusing. */
+      ifDateRefused?: "today";
+    };
+    output: unknown;
+  };
   "post-receipt": { input: { receiptId: string }; output: unknown };
   "post-shipment": {
     input: { type: "post" | "void"; shipmentId: string; postingDate?: string };

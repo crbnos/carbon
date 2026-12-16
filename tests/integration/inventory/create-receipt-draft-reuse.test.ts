@@ -128,7 +128,7 @@ describe("Receive on a purchase order", () => {
       sourceDocumentId: ids.purchaseOrder
     });
 
-    expect(result.data).toEqual({ id: ids.olderDraft });
+    expect(result.unwrap()).toEqual({ id: ids.olderDraft });
     expect(await receiptCount()).toBe(before);
   });
 });

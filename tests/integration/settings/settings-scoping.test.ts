@@ -180,7 +180,7 @@ describe("a settings operation", () => {
       }
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect((await theirLocation()).requiresStaffing).toBe(false);
   });
 
@@ -189,7 +189,7 @@ describe("a settings operation", () => {
       defaultResponsibleEmployee: ids.user
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "rule",
       message: "Choose an employee of this company"
     });
@@ -204,7 +204,7 @@ describe("a settings operation", () => {
     });
 
     // Written as the system, for this company's locations only.
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect((await theirLocation()).responsibleEmployee).toBe(ids.user);
   });
 
@@ -220,7 +220,7 @@ describe("a settings operation", () => {
       parentCompanyId: ids.theirs
     });
 
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "notFound",
       message: "Parent company not found"
     });
@@ -234,7 +234,7 @@ describe("a caller with one settings page only", () => {
       { kanbanOutput: "label" }
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const row = await db
       .selectFrom("companySettings")
       .select("kanbanOutput")
@@ -249,7 +249,7 @@ describe("a caller with one settings page only", () => {
       { accountsPayableBillingAddress: { name: "Acme" } }
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const row = await db
       .selectFrom("companyAccountsPayableBillingAddress")
       .select(["name", "updatedBy"])
@@ -264,7 +264,7 @@ describe("a caller with one settings page only", () => {
       { suggestionNotificationGroup: [ids.user] }
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const row = await db
       .selectFrom("company")
       .select("suggestionNotificationGroup")
@@ -281,7 +281,7 @@ describe("a caller with one settings page only", () => {
       }
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await locationOf(ids.ourLocation)).responsibleEmployee).toBeNull();
   });
 });

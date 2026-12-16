@@ -65,6 +65,16 @@ export const purchasePriceUpdateTimingTypes = [
   "Purchase Order Finalize"
 ] as const;
 
+/** The connect step's form, posted to `api+/integrations.$id.connect`. */
+export const integrationConnectValidator = zfd.formData({
+  mode: zfd.text(z.string().optional()),
+  environment: zfd.text(z.string().optional()),
+  app: zfd.text(z.string().optional()),
+  clientId: zfd.text(z.string().optional()),
+  clientSecret: zfd.text(z.string().optional()),
+  testCompany: zfd.checkbox()
+});
+
 export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
@@ -566,6 +576,22 @@ export {
 
 export const sequenceWeekNumberingValidator = z.object({
   sequenceWeekNumbering: z.enum(weekNumberings).default("iso")
+});
+
+/** One sandbox allowlist entry: an exact address or `@domain`. */
+const sandboxRecipient = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine(
+    (entry) =>
+      /^@[^@\s]+\.[^@\s]+$/.test(entry) ||
+      z.string().email().safeParse(entry).success,
+    { message: "Enter an email address or an @domain" }
+  );
+
+export const sandboxRecipientsValidator = z.object({
+  sandboxRecipients: z.array(sandboxRecipient).max(50).optional()
 });
 
 export const updateLeadTimesOnReceiptValidator = z.object({
@@ -1113,3 +1139,23 @@ export const documentSectionValidator = zfd.formData({
   content: jsonField(z.any(), "Invalid section content"),
   config: jsonField(sectionConfigSchema, "Invalid section config").optional()
 });
+
+/** The tables whose records take tags from a properties panel. A
+ *  suggestion has no audit columns. */
+export const taggableTables = [
+  "consumable",
+  "customer",
+  "job",
+  "jobOperation",
+  "material",
+  "methodOperation",
+  "nonConformance",
+  "part",
+  "procedure",
+  "qualityDocument",
+  "service",
+  "suggestion",
+  "supplier",
+  "tool",
+  "training"
+] as const;

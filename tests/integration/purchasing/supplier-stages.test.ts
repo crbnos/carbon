@@ -118,7 +118,10 @@ test("a supplier cannot take another company's stage", async ({ db }) => {
     sql`
         UPDATE "supplier" SET "supplierStageId" = ${stage} WHERE id = ${buyer.ids.supplier}
       `.execute(db)
-  ).rejects.toThrow(/supplier_supplierStageId_fkey/);
+  ).rejects.toMatchObject({
+    code: "23503",
+    cause: { constraint: "supplier_supplierStageId_fkey" }
+  });
 });
 
 test("renaming a stage keeps its color, and null clears it", async ({ db }) => {
@@ -144,7 +147,7 @@ test("renaming a stage keeps its color, and null clears it", async ({ db }) => {
       name: "Trial"
     }
   );
-  expect(renamed.error).toBeNull();
+  expect(renamed).toBeOk();
   expect(await colorOf()).toBe("green");
 
   const cleared = await purchasing.updateSupplierStage(
@@ -155,6 +158,6 @@ test("renaming a stage keeps its color, and null clears it", async ({ db }) => {
       color: null
     }
   );
-  expect(cleared.error).toBeNull();
+  expect(cleared).toBeOk();
   expect(await colorOf()).toBeNull();
 });

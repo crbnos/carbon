@@ -663,10 +663,13 @@ async function sweepCompanyProvider(args: {
 }
 
 export const accountingOutboundSweepFunction = inngest.createFunction(
-  { id: "accounting-outbound-sweep", retries: 2 },
-  // Offset from the inbound pull sweep (*/30) so the two never contend
-  // for the same company's ledger claims
-  { cron: "15,45 * * * *" },
+  {
+    id: "accounting-outbound-sweep",
+    retries: 2,
+    // Offset from the inbound pull sweep (*/30) so the two never contend
+    // for the same company's ledger claims
+    triggers: { cron: "15,45 * * * *" }
+  },
   async ({ event, step, runId }) => {
     const client = getCarbonServiceRole();
 

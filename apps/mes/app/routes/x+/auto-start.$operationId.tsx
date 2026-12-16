@@ -7,12 +7,13 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { holdsGate } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
+import { userContext } from "#/context";
 import { getDatabaseClient } from "#/services/database.server";
 import { autoStartTimerAction } from "#/services/production-event.server";
 import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
 
 /** POSTed once when an operation screen opens (`useAutoStartTimer`). */
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request, params, context }: ActionFunctionArgs) {
   assertIsPost(request);
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
@@ -20,6 +21,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     request,
     {}
   );
+  // `userMiddleware` resolved the pin-in only for a console session.
+  const consoleOperator =
+    context.get(userContext)?.pinnedInUser?.userId === userId;
   return autoStartTimerAction(
     {
       client,
@@ -28,6 +32,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       permitted: async (gate) => holdsGate(permissions, gate, companyId),
       numberUnit: assignSerialNumberOnFirstTouch
     },
-    { request, companyId, userId, jobOperationId: operationId }
+    { request, companyId, userId, consoleOperator, jobOperationId: operationId }
   );
 }

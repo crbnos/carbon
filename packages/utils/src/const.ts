@@ -15,6 +15,21 @@ export function isInternalEmail(email: string | null | undefined): boolean {
   return INTERNAL_EMAIL_DOMAINS.some((domain) => normalized.endsWith(domain));
 }
 
+/** The domain of a Console Operator account's synthetic email
+ *  (`{userId}@console.internal`): a shop-floor account that signs in to the
+ *  MES with a PIN and never to the ERP. */
+export const CONSOLE_OPERATOR_EMAIL_DOMAIN = "@console.internal";
+
+/** True for a Console Operator account's synthetic email. */
+export function isConsoleOperatorEmail(
+  email: string | null | undefined
+): boolean {
+  return (email ?? "")
+    .toLowerCase()
+    .trim()
+    .endsWith(CONSOLE_OPERATOR_EMAIL_DOMAIN);
+}
+
 /**
  * Whether this account is subject to the ITAR **entity** gate — the Carbon
  * GovCloud Rider, which binds a customer's own organization.
