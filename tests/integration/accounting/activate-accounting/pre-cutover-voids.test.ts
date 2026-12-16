@@ -8,6 +8,7 @@
 // negates it today, so the void nets the opening journal's lines for that
 // document to zero.
 
+import { createServiceContext } from "@carbon/api/service-fn.server";
 import {
   getCutoverInventory,
   saveOpeningTrialBalance
@@ -25,12 +26,14 @@ import {
 } from "@tests/helpers/accounting-activation";
 import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {
   postCharge,
   activateAccounting
 } from "~/modules/accounting/accounting.service";
+import * as inventory from "~/modules/inventory/inventory.server";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   postMemo,
@@ -541,6 +544,39 @@ test("a sales invoice dated before the cutover that shipped stock refuses its vo
   );
   expect(await invoiceStatus(company, invoiceId)).toBe(before);
   expect(await glBalance(company, "receivables")).toBeCloseTo(125, 6);
+
+  // Its shipment refuses too, and the person reads why, not "Failed to
+  // void shipment".
+  const shipment = await db
+    .selectFrom("shipment")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceDocumentId", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("shipment")
+    .set({ postingDate: company.beforeCutover })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", shipment.id)
+    .execute();
+  const client = getTestServiceRoleClient();
+  const voided = await inventory.voidShipment(
+    createServiceContext({
+      actor: { type: "system", onBehalfOf: USER },
+      company: { id: company.companyId, groupId: company.groupId },
+      caller: client,
+      system: () => client,
+      pg: () => db,
+      kv: () => {
+        throw new Error("No operation here reads the cache");
+      }
+    }),
+    { shipmentId: shipment.id }
+  );
+  expect(voided).toBeRefused({
+    message:
+      "This document is from before your accounting cutover. Record a return or an inventory adjustment instead."
+  });
 });
 
 /** A posted sales invoice with no sales order, which ships its 5 parts at 25. */

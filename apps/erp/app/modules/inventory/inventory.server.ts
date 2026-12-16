@@ -2538,10 +2538,14 @@ export const voidShipment = defineServiceFn({
       service.postShipment
     );
     if (voided.error) {
-      return refusal(voided.error.category, {
-        message: "Failed to void shipment",
-        cause: voided.error
-      });
+      // Below 500 the posting refused the void, in words for the person
+      // (a shipment from before the accounting cutover, say).
+      return voided.error.status < 500
+        ? voided.error
+        : new InternalFailure({
+            message: "Failed to void shipment",
+            cause: voided.error
+          });
     }
     return { shipmentId };
   }
