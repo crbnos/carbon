@@ -80,6 +80,7 @@ import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -207,7 +208,7 @@ import {
   StepsListItem
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
-import { WorkInstruction } from "./components/WorkInstruction";
+import { PartMentions, WorkInstruction } from "./components/WorkInstruction";
 import { useFiles } from "./hooks/useFiles";
 import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
@@ -867,6 +868,27 @@ export const JobOperation = ({
         )
       )
   });
+
+  // Part mentions in steps and instructions offer issue, scrap and request
+  // once the job's materials arrive; until then they show as plain chips.
+  const withPartMentions = (children: ReactNode) => (
+    <Suspense fallback={children}>
+      <Await resolve={materials}>
+        {(resolved) => (
+          <PartMentions
+            operationId={operation.id}
+            materials={resolved.materials}
+            onIssue={openIssueModal}
+            onScrap={(material) => scrapParts.open(material.id ?? undefined)}
+            onRequest={requestMaterial}
+            disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
+          >
+            {children}
+          </PartMentions>
+        )}
+      </Await>
+    </Suspense>
+  );
 
   // Mounted by BOTH the per-job materials table and the batch overview —
   // the batch scope's Pick opens the same shared-pick modal.
@@ -2052,34 +2074,36 @@ export const JobOperation = ({
                                         })()}
                                     </div>
                                   </HStack>
-                                  <div className="border rounded-lg">
-                                    {attributes
-                                      .sort(
-                                        (a, b) =>
-                                          (a.sortOrder ?? 0) -
-                                          (b.sortOrder ?? 0)
-                                      )
-                                      .map((step, index) => (
-                                        <StepsListItem
-                                          key={`step-${step.id}`}
-                                          stepNumber={index + 1}
-                                          activeStep={activeStep}
-                                          unitId={stepUnitId}
-                                          step={step}
-                                          onRecord={onRecordStepRecord}
-                                          onDelete={onDeleteStepRecord}
-                                          operationId={operationId}
-                                          disabled={
-                                            abilityBlocked || writesBlocked
-                                          }
-                                          className={
-                                            index === attributes.length - 1
-                                              ? "border-none"
-                                              : ""
-                                          }
-                                        />
-                                      ))}
-                                  </div>
+                                  {withPartMentions(
+                                    <div className="border rounded-lg">
+                                      {attributes
+                                        .sort(
+                                          (a, b) =>
+                                            (a.sortOrder ?? 0) -
+                                            (b.sortOrder ?? 0)
+                                        )
+                                        .map((step, index) => (
+                                          <StepsListItem
+                                            key={`step-${step.id}`}
+                                            stepNumber={index + 1}
+                                            activeStep={activeStep}
+                                            unitId={stepUnitId}
+                                            step={step}
+                                            onRecord={onRecordStepRecord}
+                                            onDelete={onDeleteStepRecord}
+                                            operationId={operationId}
+                                            disabled={
+                                              abilityBlocked || writesBlocked
+                                            }
+                                            className={
+                                              index === attributes.length - 1
+                                                ? "border-none"
+                                                : ""
+                                            }
+                                          />
+                                        ))}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </>
@@ -2761,35 +2785,39 @@ export const JobOperation = ({
                                 <>
                                   <div className="flex flex-col items-start justify-between w-full">
                                     <div className="flex flex-col w-full">
-                                      <div>
-                                        {attributes
-                                          .sort(
-                                            (a, b) =>
-                                              (a.sortOrder ?? 0) -
-                                              (b.sortOrder ?? 0)
-                                          )
-                                          .map((step, index) => (
-                                            <StepsListItem
-                                              key={`step-${step.id}`}
-                                              stepNumber={index + 1}
-                                              activeStep={activeStep}
-                                              unitId={stepUnitId}
-                                              step={step}
-                                              compact={true}
-                                              onRecord={onRecordStepRecord}
-                                              onDelete={onDeleteStepRecord}
-                                              operationId={operationId}
-                                              disabled={
-                                                abilityBlocked || writesBlocked
-                                              }
-                                              className={
-                                                index === attributes.length - 1
-                                                  ? "border-none"
-                                                  : ""
-                                              }
-                                            />
-                                          ))}
-                                      </div>
+                                      {withPartMentions(
+                                        <div>
+                                          {attributes
+                                            .sort(
+                                              (a, b) =>
+                                                (a.sortOrder ?? 0) -
+                                                (b.sortOrder ?? 0)
+                                            )
+                                            .map((step, index) => (
+                                              <StepsListItem
+                                                key={`step-${step.id}`}
+                                                stepNumber={index + 1}
+                                                activeStep={activeStep}
+                                                unitId={stepUnitId}
+                                                step={step}
+                                                compact={true}
+                                                onRecord={onRecordStepRecord}
+                                                onDelete={onDeleteStepRecord}
+                                                operationId={operationId}
+                                                disabled={
+                                                  abilityBlocked ||
+                                                  writesBlocked
+                                                }
+                                                className={
+                                                  index ===
+                                                  attributes.length - 1
+                                                    ? "border-none"
+                                                    : ""
+                                                }
+                                              />
+                                            ))}
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
                                 </>
@@ -2843,18 +2871,12 @@ export const JobOperation = ({
               </Suspense>
 
               <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <WorkInstruction
-                  className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  content={operation.workInstruction as JSONContent | null}
-                  operationId={operation.id}
-                  materials={materials}
-                  onIssue={openIssueModal}
-                  onScrap={(material) =>
-                    scrapParts.open(material.id ?? undefined)
-                  }
-                  onRequest={requestMaterial}
-                  disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
-                />
+                {withPartMentions(
+                  <WorkInstruction
+                    className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+                    content={operation.workInstruction as JSONContent | null}
+                  />
+                )}
               </ScrollArea>
               {/* The Issue dialog lives with the materials table, which
                   this tab does not show. */}

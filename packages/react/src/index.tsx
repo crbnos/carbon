@@ -328,6 +328,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup
 } from "./Resizable";
+import { type MentionAttrs, RichText } from "./RichText";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
 import {
   Select,
@@ -620,6 +621,8 @@ export {
   HoverCardTrigger,
   HStack,
   HTML,
+  type MentionAttrs,
+  RichText,
   hasOpenDialog,
   hasWorkInstruction,
   IconButton,
