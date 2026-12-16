@@ -133,7 +133,8 @@ import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
-  ProductionEvent as ProductionEventType
+  ProductionEvent as ProductionEventType,
+  TrackedEntity
 } from "#/services/types";
 import { ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
@@ -356,14 +357,7 @@ type Props = {
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
-  trackedEntities: {
-    id: string;
-    readableId?: string | null;
-    status?: string | null;
-    attributes?: unknown;
-    /** False when this rework or correction copy does not work the unit. */
-    inOperationScope?: boolean;
-  }[];
+  trackedEntities: TrackedEntity[];
   /** The units on hold for an open quality issue (`readUnitHolds`). */
   unitHolds?: UnitHolds;
   trackedEntityId: string | null;
@@ -526,21 +520,6 @@ function SlidePins({
         </div>
       )}
     </>
-  );
-}
-
-// The view's `trackedEntities` prop is a hand-written subset of the DB row that widens
-// `status`/`attributes`, so bridge to the shared helper's Row-derived shape here rather
-// than duplicating the "done for this operation" rule.
-function isUnitIncompleteForOperation(
-  entity: { attributes?: unknown; status?: string | null },
-  operationId: string
-): boolean {
-  return isSerialEntityIncompleteForOperation(
-    entity as unknown as Parameters<
-      typeof isSerialEntityIncompleteForOperation
-    >[0],
-    operationId
   );
 }
 
@@ -925,7 +904,8 @@ export function AssemblyView({
     serial: navigatesByEntity,
     isFirstOperation,
     units: navigableEntities,
-    isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId),
+    isOpen: (entity) =>
+      isSerialEntityIncompleteForOperation(entity, operationId),
     isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
   });
   // The open issues that hold the unit on screen.
@@ -1600,7 +1580,7 @@ export function AssemblyView({
     // (its completion marker); batch/untracked build strictly in order by index.
     const currentAlreadyBuilt =
       navigatesByEntity && currentEntity
-        ? !isUnitIncompleteForOperation(currentEntity, operationId)
+        ? !isSerialEntityIncompleteForOperation(currentEntity, operationId)
         : currentUnitIndex < quantityComplete;
     if (currentAlreadyBuilt) return;
     if (!allStepsRecorded) {
@@ -3010,7 +2990,7 @@ export function AssemblyView({
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
           unitHolds={unitHolds}
-          trackedEntities={trackedEntities as never}
+          trackedEntities={trackedEntities}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
         />
@@ -3026,8 +3006,8 @@ export function AssemblyView({
 
       <SerialSelectorModal
         open={workUnit.pickerOpen}
-        availableEntities={workUnit.openUnits as never}
-        onHoldEntities={workUnit.onHoldUnits as never}
+        availableEntities={workUnit.openUnits}
+        onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
         onCancel={workUnit.closePicker}

@@ -41,7 +41,7 @@ type SalesRuleRowView = {
   updatedAt?: string | null;
   customFields: Json;
   assignmentCount?: number;
-  surfaces?: SalesRuleSurface[];
+  surfaces?: readonly SalesRuleSurface[];
 };
 
 export const SALES_RULE_SURFACE_LABELS: Record<

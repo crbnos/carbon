@@ -266,7 +266,7 @@ async function writePublishRecord(
 ) {
   try {
     await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
-      metadata: { [`lastPublish.${entityType}`]: record as never }
+      metadata: { [`lastPublish.${entityType}`]: record }
     });
   } catch (error) {
     // Throw rather than carry on: a lost write drops the deferred ids and

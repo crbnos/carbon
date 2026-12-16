@@ -11,6 +11,7 @@ import {
   isServiceError,
   NotFoundRefusal,
   RuleRefusal,
+  type ServiceError,
   ValidationRefusal
 } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
@@ -214,7 +215,7 @@ import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { classifyIntercompanyPostingLines } from "@carbon/utils/intercompany-capture";
 import { isBillableLeaseStatus } from "@carbon/utils/lease-math";
-import { unchecked } from "@carbon/utils/object";
+import { patchOf } from "@carbon/utils/object";
 import {
   allocateDepositRefund,
   allocatePaymentFunding,
@@ -774,8 +775,8 @@ export async function getPurchaseInvoices(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -873,8 +874,8 @@ export async function getSalesInvoices(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    customerId: string | null;
+    search?: string | null;
+    customerId?: string | null;
   }
 ) {
   let query = client
@@ -2187,7 +2188,11 @@ export async function upsertSalesInvoice(
  */
 export async function upsertSalesInvoiceShipment(
   client: SupabaseClient<Database>,
-  salesInvoiceShipment: z.infer<typeof salesInvoiceShipmentValidator> & {
+  salesInvoiceShipment: Omit<
+    z.infer<typeof salesInvoiceShipmentValidator>,
+    "shippingCost"
+  > & {
+    shippingCost?: number;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -2313,11 +2318,11 @@ export async function getPayments(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    paymentType: "Receipt" | "Disbursement" | null;
-    status: PaymentStatusType | null;
-    customerId: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    paymentType?: "Receipt" | "Disbursement" | null;
+    status?: PaymentStatusType | null;
+    customerId?: string | null;
+    supplierId?: string | null;
     // Combined counterparty filter (customer OR supplier ids) from the table's
     // "Counterparty" filter, which sources options from both stores.
     counterpartyIds?: string[] | null;
@@ -2379,9 +2384,9 @@ export async function getCharges(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    type: ChargeType | null;
-    status: ChargeStatusType | null;
+    search?: string | null;
+    type?: ChargeType | null;
+    status?: ChargeStatusType | null;
   }
 ) {
   let query = client
@@ -2430,9 +2435,9 @@ export async function getReimbursements(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: ReimbursementStatusType | null;
-    employeeId: string | null;
+    search?: string | null;
+    status?: ReimbursementStatusType | null;
+    employeeId?: string | null;
   }
 ) {
   let query = client
@@ -4293,7 +4298,8 @@ export async function upsertPayment(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof paymentValidator>, "id"> & {
+    | (Omit<z.infer<typeof paymentValidator>, "id" | "exchangeRate"> & {
+        exchangeRate?: number;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -5397,14 +5403,14 @@ export async function getMemos(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    direction: "Credit" | "Debit" | null;
-    status: "Draft" | "Posted" | "Voided" | null;
-    counterpartyIds: string[] | null;
+    search?: string | null;
+    direction?: "Credit" | "Debit" | null;
+    status?: "Draft" | "Posted" | "Voided" | null;
+    counterpartyIds?: string[] | null;
     // Restrict to one party. A memo carries exactly one of customerId /
     // supplierId, so the two invoicing submodules pass "customer" (Credit Memos,
     // AR) or "supplier" (Supplier Credits, AP); null returns both parties.
-    party: "customer" | "supplier" | null;
+    party?: "customer" | "supplier" | null;
   }
 ) {
   let query = client
@@ -5447,7 +5453,8 @@ export async function upsertMemo(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof memoValidator>, "id"> & {
+    | (Omit<z.infer<typeof memoValidator>, "id" | "exchangeRate"> & {
+        exchangeRate?: number;
         id: string;
         companyId: string;
         companyGroupId: string;
@@ -6632,6 +6639,17 @@ export async function unlockedSalesInvoice(
 // to one of them only names a table for supabase-js and Kysely.
 type InvoiceTable = "salesInvoice" | "purchaseInvoice";
 
+/** The columns a field write sets, on the kind of invoice that holds them. */
+type InvoiceWrite =
+  | { table: "salesInvoice"; changes: Tables["salesInvoice"]["Update"] }
+  | { table: "purchaseInvoice"; changes: Tables["purchaseInvoice"]["Update"] };
+
+/** The columns both kinds of invoice hold, with one type. */
+type SharedInvoiceChanges = Pick<
+  Tables["salesInvoice"]["Update"] & Tables["purchaseInvoice"]["Update"],
+  "dateIssued" | "paymentTermId" | "dateDue" | "currencyCode" | "exchangeRate"
+>;
+
 /** The dates a posted invoice still takes; every other field needs a Draft. */
 const POSTED_INVOICE_FIELDS = ["dateIssued", "dateDue", "datePaid"];
 
@@ -6641,32 +6659,31 @@ const LOCKED_INVOICE_MESSAGES: Record<InvoiceTable, string> = {
   purchaseInvoice: "Cannot modify a confirmed purchase invoice."
 };
 
-/** The party field of each kind of invoice, which brings its currency. */
-const INVOICE_PARTIES: Record<
-  InvoiceTable,
-  {
-    partyField: string;
-    partyTable: "customer" | "supplier";
-    partyChange: (
-      partyId: string,
-      currency: Parameters<typeof salesInvoiceCustomerChange>[1]
-    ) => Record<string, unknown>;
-    message: string;
-  }
-> = {
-  salesInvoice: {
-    partyField: "invoiceCustomerId",
-    partyTable: "customer",
-    partyChange: salesInvoiceCustomerChange,
-    message: "Invoice customer is required"
-  },
-  purchaseInvoice: {
-    partyField: "invoiceSupplierId",
-    partyTable: "supplier",
-    partyChange: purchaseInvoiceSupplierChange,
-    message: "Invoice supplier is required"
-  }
-};
+/** The text fields of each kind of invoice: an empty value clears one. */
+const SALES_INVOICE_TEXT_FIELDS = [
+  "invoiceCustomerContactId",
+  "invoiceCustomerLocationId",
+  "locationId",
+  "customerReference",
+  "dateDue",
+  "datePaid"
+] as const;
+const PURCHASE_INVOICE_TEXT_FIELDS = [
+  "supplierId",
+  "invoiceSupplierContactId",
+  "invoiceSupplierLocationId",
+  "locationId",
+  "supplierReference",
+  "dateDue",
+  "datePaid"
+] as const;
+
+function isOneOf<T extends string>(
+  list: readonly T[],
+  value: string
+): value is T {
+  return list.some((item) => item === value);
+}
 
 /**
  * The id fields an invoice field write takes, and the table each names. Their
@@ -6687,7 +6704,7 @@ const INVOICE_FIELD_REFERENCES: Partial<
 /**
  * Set one field on invoices of either kind. The party field (invoice customer
  * or supplier) cannot be cleared, must be the company's and brings its
- * currency; any other field takes the columns `invoiceFieldChanges` gives.
+ * currency; any other field takes the columns `invoiceWrite` gives.
  * The issue, due and paid dates are written on posted invoices too; every
  * other field only on Drafts (`writeDraftInvoices`). A sales invoice's
  * customer is `changeSalesInvoiceCustomer`'s.
@@ -6697,32 +6714,64 @@ export async function updateInvoiceField(
   table: InvoiceTable,
   { ids, field, value }: { ids: string[]; field: string; value?: string | null }
 ) {
-  const party = INVOICE_PARTIES[table];
-  if (field === party.partyField) {
-    if (!value) return new ValidationRefusal({ message: party.message });
-    const currency = await partyCurrency(ctx, party.partyTable, value);
+  const write = await invoiceWrite(ctx, table, ids, field, value);
+  if (write instanceof Error) return write;
+  if (POSTED_INVOICE_FIELDS.includes(field)) {
+    return writeInvoiceDates(ctx, ids, write);
+  }
+  return writeDraftInvoices(ctx, ids, write);
+}
+
+/** The columns one field write sets on `table`'s invoices, or why not. */
+async function invoiceWrite(
+  ctx: ServiceContext,
+  table: InvoiceTable,
+  ids: string[],
+  field: string,
+  value?: string | null
+): Promise<InvoiceWrite | ServiceError> {
+  if (table === "salesInvoice" && field === "invoiceCustomerId") {
+    if (!value) {
+      return new ValidationRefusal({ message: "Invoice customer is required" });
+    }
+    const currency = await partyCurrency(ctx, "customer", value);
     if (currency instanceof Error) return currency;
-    return writeDraftInvoices(
-      ctx,
-      table,
-      ids,
-      party.partyChange(value, currency)
-    );
+    return { table, changes: salesInvoiceCustomerChange(value, currency) };
+  }
+  if (table === "purchaseInvoice" && field === "invoiceSupplierId") {
+    if (!value) {
+      return new ValidationRefusal({ message: "Invoice supplier is required" });
+    }
+    const currency = await partyCurrency(ctx, "supplier", value);
+    if (currency instanceof Error) return currency;
+    return { table, changes: purchaseInvoiceSupplierChange(value, currency) };
   }
 
-  const changes = await invoiceFieldChanges(ctx, table, ids, field, value);
-  if (changes instanceof Error) return changes;
-  if (POSTED_INVOICE_FIELDS.includes(field)) {
-    return writeInvoiceDates(ctx, table, ids, changes);
+  const shared = await invoiceFieldChanges(ctx, table, ids, field, value);
+  if (shared instanceof Error) return shared;
+  if (shared) return { table, changes: shared };
+
+  const text = value || null;
+  if (table === "salesInvoice" && isOneOf(SALES_INVOICE_TEXT_FIELDS, field)) {
+    const changes: Tables["salesInvoice"]["Update"] = patchOf(field, text);
+    return { table, changes };
   }
-  return writeDraftInvoices(ctx, table, ids, changes);
+  if (
+    table === "purchaseInvoice" &&
+    isOneOf(PURCHASE_INVOICE_TEXT_FIELDS, field)
+  ) {
+    const changes: Tables["purchaseInvoice"]["Update"] = patchOf(field, text);
+    return { table, changes };
+  }
+  return new ValidationRefusal({ message: `An invoice has no ${field}` });
 }
 
 /**
- * The columns one field write sets, or why it is refused. A new issue date
- * or payment term recomputes the due date, so it takes one invoice; a new
- * currency brings today's exchange rate; an empty value clears the field,
- * except the issue date. An id must name a row of this company.
+ * The columns both kinds of invoice hold that one field write sets, null for
+ * a field of one kind only, or why it is refused. A new issue date or payment
+ * term recomputes the due date, so it takes one invoice; a new currency
+ * brings today's exchange rate; the issue date, currency and exchange rate
+ * cannot be cleared. An id must name a row of this company.
  */
 async function invoiceFieldChanges(
   ctx: ServiceContext,
@@ -6730,7 +6779,7 @@ async function invoiceFieldChanges(
   ids: string[],
   field: string,
   value?: string | null
-) {
+): Promise<SharedInvoiceChanges | ServiceError | null> {
   // The panels' issue date is required: a cleared one would keep the due
   // date it set.
   if (field === "dateIssued" && !value) {
@@ -6752,7 +6801,10 @@ async function invoiceFieldChanges(
   if (invoiceId && (field === "dateIssued" || field === "paymentTermId")) {
     return dueDateChanges(ctx, table, invoiceId, field, value);
   }
-  if (field === "currencyCode" && value) {
+  if (field === "currencyCode") {
+    if (!value) {
+      return new ValidationRefusal({ message: "Currency is required" });
+    }
     const rate = await getExchangeRate(
       ctx.asCaller.supabase,
       ctx.company.id,
@@ -6766,7 +6818,16 @@ async function invoiceFieldChanges(
     }
     return { currencyCode: value, exchangeRate: rate.data };
   }
-  return { [field]: value || null };
+  if (field === "exchangeRate") {
+    const exchangeRate = value?.trim() ? Number(value) : Number.NaN;
+    if (!Number.isFinite(exchangeRate)) {
+      return new ValidationRefusal({
+        message: "Exchange rate must be a number"
+      });
+    }
+    return { exchangeRate };
+  }
+  return null;
 }
 
 /** A new issue date or payment term, with the due date they give. */
@@ -6793,7 +6854,7 @@ async function dueDateChanges(
   if (!invoice.data) {
     return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
-  const changes = { [field]: value || null };
+  const changes: SharedInvoiceChanges = patchOf(field, value || null);
   // Read the term as the system: the write is gated on invoicing, and the
   // term table needs accounting, sales or purchasing view, without which
   // the term would read as missing and the due date fall back to Net 30.
@@ -6814,19 +6875,19 @@ async function dueDateChanges(
  */
 async function writeInvoiceDates(
   ctx: ServiceContext,
-  table: InvoiceTable,
   ids: string[],
-  changes: Record<string, unknown>
+  write: InvoiceWrite
 ) {
-  const update = await ctx.asCaller.supabase
-    .from(table as "salesInvoice")
-    .update(
-      unchecked({
-        ...changes,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-    )
+  const client = ctx.asCaller.supabase;
+  const audit = {
+    updatedBy: ctx.auditUserId,
+    updatedAt: datetime.timestamp()
+  };
+  const update = await (
+    write.table === "salesInvoice"
+      ? client.from("salesInvoice").update({ ...write.changes, ...audit })
+      : client.from("purchaseInvoice").update({ ...write.changes, ...audit })
+  )
     .in("id", ids)
     .eq("companyId", ctx.company.id)
     .select("id");
@@ -6876,28 +6937,35 @@ async function lockDraftInvoices(
  */
 async function writeDraftInvoices(
   ctx: ServiceContext,
-  table: InvoiceTable,
   ids: string[],
-  changes: Record<string, unknown>
+  write: InvoiceWrite
 ) {
   if (ids.length === 0) {
     return new NotFoundRefusal({ message: "None of the invoices was found" });
   }
+  const audit = {
+    updatedBy: ctx.auditUserId,
+    updatedAt: datetime.timestamp()
+  };
   const settled = await ctx.transaction(async (tx) => {
-    const reached = await lockDraftInvoices(tx, table, ids);
+    const reached = await lockDraftInvoices(tx, write.table, ids);
     if (reached instanceof Error) return reached;
-    await tx.asSystem.pg
-      .updateTable(table as "salesInvoice")
-      .set(
-        unchecked({
-          ...changes,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
-      .where("id", "in", reached)
-      .where("companyId", "=", ctx.company.id)
-      .execute();
+    const db = tx.asSystem.pg;
+    if (write.table === "salesInvoice") {
+      await db
+        .updateTable("salesInvoice")
+        .set({ ...write.changes, ...audit })
+        .where("id", "in", reached)
+        .where("companyId", "=", ctx.company.id)
+        .execute();
+    } else {
+      await db
+        .updateTable("purchaseInvoice")
+        .set({ ...write.changes, ...audit })
+        .where("id", "in", reached)
+        .where("companyId", "=", ctx.company.id)
+        .execute();
+    }
     return { ids: reached };
   });
   if (settled.isErr()) return settled.error;
@@ -24094,7 +24162,7 @@ async function restorePurchaseOrderInvoiced(
     return {
       ...line,
       quantityInvoiced,
-      invoicedComplete: quantityInvoiced >= getBillableQuantity(line as never)
+      invoicedComplete: quantityInvoiced >= getBillableQuantity(line)
     };
   });
   const changes = updated.filter((line) => invoicedByLine.has(line.id));

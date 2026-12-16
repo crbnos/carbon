@@ -1749,7 +1749,7 @@ export function selectReportCompanyIds(
 /** A Superseded journal is a Provisional one the opening journal replaced at
  *  the cutover. The journal list hides it unless a status filter asks for it. */
 export function hidesSupersededJournals(args: {
-  status: string | null;
+  status?: string | null;
   filters?: { column: string; value?: unknown }[];
 }): boolean {
   return !(
