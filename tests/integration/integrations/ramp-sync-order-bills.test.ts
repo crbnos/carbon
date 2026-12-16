@@ -59,6 +59,23 @@ describe("A bill matched to a Carbon purchase order", () => {
     expect(api.confirmations()).toEqual([]);
   });
 
+  // An order for a supplier with no currency stores none.
+  test("posts for an order in the company's own currency that names none", async ({
+    db,
+    client
+  }) => {
+    const t = await createReceivedOrder(db, client, api);
+    await t.db
+      .updateTable("purchaseOrder")
+      .set({ currencyCode: null })
+      .where("id", "=", t.orderId)
+      .where("companyId", "=", t.companyId)
+      .execute();
+    api.bills = [t.bill()];
+
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+  });
+
   test("a second run changes nothing", async ({ db, client }) => {
     const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
