@@ -139,6 +139,7 @@ import {
 } from "@carbon/files";
 import { parseCsv } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -15905,6 +15906,8 @@ export async function priceNewQuoteLine(
   return null;
 }
 
+type QuoteEmailProps = Parameters<typeof QuoteEmail>[0];
+
 /** Email a finalized quote's PDF to its customer contact. Throws on failure. */
 export async function emailQuote(
   ctx: ServiceContext,
@@ -15919,14 +15922,25 @@ export async function emailQuote(
 ) {
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
-  const [company, companySettings, customer, customerContact, user] =
-    await Promise.all([
-      getCompany(serviceRole, companyId),
-      getCompanySettings(serviceRole, companyId),
-      getCustomer(serviceRole, args.quote.customerId!),
-      getCustomerContact(serviceRole, args.customerContactId, companyId),
-      getUser(serviceRole, ctx.auditUserId)
-    ]);
+  const [
+    company,
+    companySettings,
+    customer,
+    customerContact,
+    user,
+    { formats }
+  ] = await Promise.all([
+    getCompany(serviceRole, companyId),
+    getCompanySettings(serviceRole, companyId),
+    getCustomer(serviceRole, args.quote.customerId!),
+    getCustomerContact(serviceRole, args.customerContactId, companyId),
+    getUser(serviceRole, ctx.auditUserId),
+    getPrintedDocument(serviceRole, {
+      companyId,
+      documentType: "quote",
+      documentId: args.quote.id!
+    })
+  ]);
   if (!company.data) throw new Error("Failed to get company");
   if (!companySettings.data) throw new Error("Failed to get company settings");
   if (!customer.data) throw new Error("Failed to get customer");
@@ -15934,11 +15948,10 @@ export async function emailQuote(
   if (!user.data) throw new Error("Failed to get user");
 
   const emailTemplate = QuoteEmail({
-    // @ts-expect-error TS2739 - TODO: fix type
-    company: company.data,
+    company: company.data as QuoteEmailProps["company"],
     companySettings: companySettings.data,
-    // @ts-expect-error
-    quote: args.quote,
+    formats,
+    quote: args.quote as unknown as QuoteEmailProps["quote"],
     recipient: {
       email: customerContact.data.contact!.email!,
       firstName: customerContact.data.contact!.firstName!,

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { type DocumentFormats } from "./utils/formats";
+import type { DocumentFormats } from "./utils/formats";
 
 export interface Email {
   company: Company;

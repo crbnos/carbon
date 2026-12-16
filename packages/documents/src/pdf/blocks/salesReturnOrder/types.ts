@@ -12,7 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company, CompanySettings } from "../../../types";
-import { type DocumentFormats } from "../../../utils/formats";
+import type { DocumentFormats } from "../../../utils/formats";
 import type { ReturnOrderAddress } from "../returnOrder/vars";
 
 /**

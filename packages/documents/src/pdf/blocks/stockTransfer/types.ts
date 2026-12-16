@@ -11,7 +11,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
-import { type DocumentFormats } from "../../../utils/formats";
+import type { DocumentFormats } from "../../../utils/formats";
 
 /** Everything a Stock Transfer block renderer might need. */
 export interface StockTransferData {

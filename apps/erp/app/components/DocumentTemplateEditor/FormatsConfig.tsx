@@ -104,7 +104,7 @@ function FormatSelect<T extends string>({
           onChange(options.find((option) => option.value === next)?.value)
         }
       >
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

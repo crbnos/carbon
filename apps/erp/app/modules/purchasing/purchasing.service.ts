@@ -10754,8 +10754,9 @@ export async function purchaseOrderEmail(
       )
     : null;
   const template = PurchaseOrderEmail({
-    // @ts-expect-error TS2739 - TODO: fix type
-    company: company.data,
+    company: company.data as Parameters<
+      typeof PurchaseOrderEmail
+    >[0]["company"],
     currencyDecimals: currency?.data?.decimalPlaces ?? null,
     formats,
     purchaseOrder: purchaseOrder.data,

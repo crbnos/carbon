@@ -12,7 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
-import { type DocumentFormats } from "../../../utils/formats";
+import type { DocumentFormats } from "../../../utils/formats";
 import type { PartNumberDisplay } from "../../../utils/part-number";
 
 /** One rental unit on a Delivery Ticket, or one delivered contract line on a

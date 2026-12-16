@@ -16,7 +16,7 @@ import type {
   Company,
   CompanySettings
 } from "../../../types";
-import { type DocumentFormats } from "../../../utils/formats";
+import type { DocumentFormats } from "../../../utils/formats";
 import type { PartNumberDisplay } from "../../../utils/part-number";
 
 /** Who approved the order, for the `order.approved*` merge fields. */

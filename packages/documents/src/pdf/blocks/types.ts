@@ -16,7 +16,7 @@ import type {
   Company,
   CompanySettings
 } from "../../types";
-import { type DocumentFormats } from "../../utils/formats";
+import type { DocumentFormats } from "../../utils/formats";
 import type { PartNumberDisplay } from "../../utils/part-number";
 import type { TaxSummaryEntry } from "../../utils/tax-summary";
 

@@ -10,7 +10,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
-import { type DocumentFormats } from "../../../utils/formats";
+import type { DocumentFormats } from "../../../utils/formats";
 import type { ProductionRecordPdfColumn } from "./layout";
 
 export type ProductionRecordTableKey =

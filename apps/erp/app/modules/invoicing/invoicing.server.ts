@@ -99,11 +99,11 @@ import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   FORCE_DELETE_NO_APPROVER_MESSAGE,
   FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
   forceDeleteDocumentLabel,
-  forceDeleteDocumentTypes,
-  forceDeleteNotifiedApproverIds,
   forceDeleteStatusRefusal,
+  forceDeleteDocumentTypes,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
 } from "~/modules/shared/shared.models";
