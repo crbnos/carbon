@@ -18,7 +18,12 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Hidden, Input, Select, Submit } from "~/components/Form";
 import { useUser } from "~/hooks";
-import type { AnalyticsReportKey, PivotState } from "../../accounting.models";
+import type {
+  AnalyticsReportKey,
+  CloseReportKey,
+  CloseReportView,
+  PivotState
+} from "../../accounting.models";
 import {
   reportViewValidator,
   reportViewVisibilities
@@ -26,9 +31,9 @@ import {
 import type { ReportView } from "../../types";
 
 type SaveViewModalProps = {
-  reportKey: AnalyticsReportKey;
-  /** The current pivot state — saved as the view's config */
-  state: PivotState;
+  reportKey: AnalyticsReportKey | CloseReportKey;
+  /** The report's current state — saved as the view's config */
+  state: PivotState | CloseReportView;
   /** The active saved view, if any. Editable only when owned by the current user. */
   view?: ReportView;
   open?: boolean;

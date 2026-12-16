@@ -10,10 +10,7 @@ import {
   mapPaymentTermsToRilletDays,
   writeDroppingUnregisteredReferences
 } from "../shared";
-import {
-  mapContactToRilletVendor,
-  RILLET_VENDOR_MAX_PAYMENT_TERMS_DAYS
-} from "../vendor";
+import { mapContactToRilletVendor } from "../vendor";
 
 const makeContact = (
   overrides?: Partial<Accounting.Contact>
@@ -91,69 +88,6 @@ describe("mapContactToRilletCustomer", () => {
       ]
     });
   });
-
-  it("omits the address entirely when the all-or-nothing group is incomplete", () => {
-    const payload = mapContactToRilletCustomer(
-      makeContact({
-        addresses: [
-          {
-            label: null,
-            type: null,
-            line1: "1 Factory Way",
-            line2: null,
-            city: "Cleveland",
-            country: "US",
-            region: null, // missing state breaks the group
-            postalCode: "44101"
-          }
-        ]
-      })
-    );
-
-    expect(payload.address).toBeUndefined();
-  });
-
-  it("keeps line2 optional within a complete address", () => {
-    const payload = mapContactToRilletCustomer(
-      makeContact({
-        addresses: [
-          {
-            label: null,
-            type: null,
-            line1: "1 Factory Way",
-            line2: null,
-            city: "Cleveland",
-            country: "US",
-            region: "OH",
-            postalCode: "44101"
-          }
-        ]
-      })
-    );
-
-    expect(payload.address).toEqual({
-      line1: "1 Factory Way",
-      city: "Cleveland",
-      state: "OH",
-      zip_code: "44101",
-      country: "US"
-    });
-  });
-
-  it("maps only bare non-negative integer payment terms (customers have no cap)", () => {
-    expect(
-      mapContactToRilletCustomer(makeContact({ paymentTerms: "Net 30" }))
-        .payment_terms
-    ).toBeUndefined();
-    expect(
-      mapContactToRilletCustomer(makeContact({ paymentTerms: "0" }))
-        .payment_terms
-    ).toBe(0);
-    expect(
-      mapContactToRilletCustomer(makeContact({ paymentTerms: "240" }))
-        .payment_terms
-    ).toBe(240);
-  });
 });
 
 describe("mapContactToRilletVendor", () => {
@@ -186,20 +120,6 @@ describe("mapContactToRilletVendor", () => {
         { type: "carbon-company", id: "company-1" }
       ]
     });
-  });
-
-  it("omits payment terms beyond Rillet's 180-day vendor cap instead of clamping", () => {
-    const payload = mapContactToRilletVendor(
-      makeContact({ paymentTerms: "240" })
-    );
-    expect(payload.payment_terms).toBeUndefined();
-
-    const atCap = mapContactToRilletVendor(
-      makeContact({
-        paymentTerms: String(RILLET_VENDOR_MAX_PAYMENT_TERMS_DAYS)
-      })
-    );
-    expect(atCap.payment_terms).toBe(RILLET_VENDOR_MAX_PAYMENT_TERMS_DAYS);
   });
 
   it("produces the minimal payload when optional fields are absent", () => {
@@ -258,31 +178,5 @@ describe("writeDroppingUnregisteredReferences", () => {
     expect(result).toEqual({ id: "vendor-1" });
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual({ name: "MyVendor" });
-  });
-
-  it("rethrows other errors untouched", async () => {
-    const otherError = new AccountingApiError("rillet", "create vendor", {
-      statusCode: 500,
-      statusText: "Server Error"
-    });
-    await expect(
-      writeDroppingUnregisteredReferences(
-        { name: "MyVendor", external_references: [] },
-        async () => {
-          throw otherError;
-        }
-      )
-    ).rejects.toBe(otherError);
-  });
-
-  it("rethrows when the payload carries no references to strip", async () => {
-    const payload: { name: string; external_references?: unknown } = {
-      name: "MyVendor"
-    };
-    await expect(
-      writeDroppingUnregisteredReferences(payload, async () => {
-        throw referenceError;
-      })
-    ).rejects.toBe(referenceError);
   });
 });

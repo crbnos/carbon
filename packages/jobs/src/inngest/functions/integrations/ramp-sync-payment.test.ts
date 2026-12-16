@@ -2,30 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { KyselyDatabase } from "@carbon/database/client";
 import type { PaymentRequestRow } from "@carbon/database/payment-requests";
-import {
-  type CompiledQuery,
-  type DatabaseConnection,
-  type Driver,
-  Kysely,
-  PostgresAdapter,
-  PostgresIntrospector,
-  PostgresQueryCompiler
-} from "kysely";
 import { describe, expect, it } from "vitest";
 import {
   assertNoLegacyUntrackedPayment,
   ensureRampPaymentPosted,
   finishedRampBillPayment,
   groupRampBillsByPayment,
-  loadRampBillPaymentPageState,
   preserveStagedPaymentExchangeRate,
-  type RampBillPaymentDependencies,
+  rampBatchPaymentRefusal,
   rampPaymentDate,
-  splitRampBatchPayment,
-  syncRampBatchPayment,
-  syncRampBillPayment
+  resolvePaymentSource,
+  sortRampPaymentMappings,
+  splitRampBatchPayment
 } from "./ramp-sync-payment";
 
 describe("resumable Ramp payments", () => {
@@ -106,63 +95,72 @@ describe("resumable Ramp payments", () => {
   });
 });
 
-describe("card-paid Ramp bills", () => {
-  // Every case here returns before the database or Ramp is read.
-  const deps = (
-    overrides: Partial<RampBillPaymentDependencies> = {}
-  ): RampBillPaymentDependencies =>
-    ({
-      companyId: "co",
-      baseCurrency: "USD",
-      statementBankAccountId: "bank",
-      card: { accountId: "card" },
-      ...overrides
-    }) as RampBillPaymentDependencies;
-  const bill = { id: "bill-1" };
-  const cardPayment = (transactionIds: string[] | null) => ({
-    id: "bp-1",
-    payment_method: "CARD",
-    details: { transaction_ids: transactionIds }
-  });
+describe("the account a Ramp bill payment comes out of", () => {
+  const accounts = {
+    statementBankAccountId: "bank",
+    card: { accountId: "card" }
+  };
 
-  it("reports a card account that cannot pay a bill", async () => {
-    await expect(
-      syncRampBillPayment(
-        deps({ card: { error: "Not a Credit Card account" } }),
-        bill,
-        cardPayment(["tx-1"])
-      )
-    ).resolves.toEqual({
-      fail: { id: "bp-1", message: "Not a Credit Card account" }
-    });
+  it("pays a card payment from the card account, with its transactions once each", () => {
+    expect(
+      resolvePaymentSource(accounts, {
+        id: "bp-1",
+        payment_method: "CARD",
+        details: { transaction_ids: ["t1", "t2", "t1"] }
+      })
+    ).toEqual({ bankAccount: "card", cardTransactionIds: ["t1", "t2"] });
   });
 
   it.each([[null], [[]]])(
     "fails a card payment with no matched transaction (%j)",
-    async (transactionIds) => {
-      await expect(
-        syncRampBillPayment(deps(), bill, cardPayment(transactionIds))
-      ).resolves.toEqual({
-        fail: {
+    (transactionIds) => {
+      expect(
+        resolvePaymentSource(accounts, {
           id: "bp-1",
-          message: "Ramp has matched no card transaction to this bill payment"
-        }
+          payment_method: "CARD",
+          details: { transaction_ids: transactionIds }
+        })
+      ).toEqual({
+        error: "Ramp has matched no card transaction to this bill payment"
       });
     }
   );
 
-  it("needs the statement bank account only for a bank rail", async () => {
-    await expect(
-      syncRampBillPayment(deps({ statementBankAccountId: null }), bill, {
-        id: "bp-2",
-        payment_method: "ACH"
-      })
-    ).resolves.toEqual({
-      fail: {
-        id: "bp-2",
-        message: "Set the Ramp statement bank account to sync bank-paid bills"
-      }
+  it("fails a card payment when the card has no account", () => {
+    expect(
+      resolvePaymentSource(
+        { ...accounts, card: { error: "No card account" } },
+        {
+          id: "bp-1",
+          payment_method: "CARD",
+          details: { transaction_ids: ["t1"] }
+        }
+      )
+    ).toEqual({ error: "No card account" });
+  });
+
+  it("pays a bank rail from the statement bank account", () => {
+    expect(
+      resolvePaymentSource(accounts, { id: "bp-1", payment_method: "ACH" })
+    ).toEqual({ bankAccount: "bank", cardTransactionIds: [] });
+  });
+
+  it("fails a bank rail without a statement bank account", () => {
+    expect(
+      resolvePaymentSource(
+        { ...accounts, statementBankAccountId: null },
+        { id: "bp-1", payment_method: "ACH" }
+      )
+    ).toEqual({
+      error: "Set the Ramp statement bank account to sync bank-paid bills"
     });
+  });
+
+  // Guessing an offset account would post the payment from the wrong place.
+  it("fails a method it does not know", () => {
+    expect(
+      resolvePaymentSource(accounts, { id: "bp-1", payment_method: "CRYPTO" })
+    ).toEqual({ error: "Unsupported Ramp bill payment method: CRYPTO" });
   });
 });
 
@@ -182,89 +180,50 @@ describe("rampPaymentDate", () => {
   });
 });
 
-/** A Kysely handle that records each query and answers with canned rows. */
-function recordingDb(answers: unknown[][]) {
-  const queries: CompiledQuery[] = [];
-  const connection: DatabaseConnection = {
-    executeQuery: async (query) => {
-      queries.push(query);
-      return { rows: (answers.shift() ?? []) as never[] };
-    },
-    streamQuery: () => {
-      throw new Error("not used");
-    }
-  };
-  const done = async () => undefined;
-  const driver: Driver = {
-    init: done,
-    acquireConnection: async () => connection,
-    beginTransaction: done,
-    commitTransaction: done,
-    rollbackTransaction: done,
-    releaseConnection: done,
-    destroy: done
-  };
-  const db = new Kysely<KyselyDatabase>({
-    dialect: {
-      createAdapter: () => new PostgresAdapter(),
-      createDriver: () => driver,
-      createIntrospector: (kysely) => new PostgresIntrospector(kysely),
-      createQueryCompiler: () => new PostgresQueryCompiler()
-    }
-  });
-  return { db, queries };
-}
-
-describe("loadRampBillPaymentPageState", () => {
-  it("reads a page in two company-scoped queries and keeps only Posted payments", async () => {
-    const { db, queries } = recordingDb([
-      [
-        { entityType: "bill", entityId: "inv-1", externalId: "bill-1" },
-        { entityType: "payment", entityId: "pay-1", externalId: "rp-1" },
-        { entityType: "payment", entityId: "pay-2:x", externalId: "rp-2" }
-      ],
-      [{ id: "pay-1" }]
-    ]);
-    const state = await loadRampBillPaymentPageState(db, "c1", {
-      billIds: ["bill-1", "bill-1", "bill-2"],
-      paymentIds: ["rp-1", "rp-2"]
+describe("sortRampPaymentMappings", () => {
+  it("sorts a page's mappings into invoices, unconfirmed bills and payment rows", () => {
+    expect(
+      sortRampPaymentMappings([
+        {
+          entityType: "bill",
+          entityId: "inv-1",
+          externalId: "bill-1",
+          metadata: {}
+        },
+        {
+          entityType: "bill",
+          entityId: "inv-2",
+          externalId: "bill-2",
+          metadata: { linkedByHand: true }
+        },
+        {
+          entityType: "payment",
+          entityId: "pay-1",
+          externalId: "rp-1",
+          metadata: null
+        },
+        // A staged payment's entity id carries a suffix after its row id.
+        {
+          entityType: "payment",
+          entityId: "pay-2:x",
+          externalId: "rp-2",
+          metadata: null
+        },
+        {
+          entityType: "bill",
+          entityId: "inv-3",
+          externalId: null,
+          metadata: null
+        }
+      ])
+    ).toEqual({
+      invoiceIds: new Map([["bill-1", "inv-1"]]),
+      unconfirmedBillIds: new Set(["bill-2"]),
+      paymentRowByRampId: new Map([
+        ["rp-1", "pay-1"],
+        ["rp-2", "pay-2"]
+      ])
     });
-
-    expect(state.invoiceIds).toEqual(new Map([["bill-1", "inv-1"]]));
-    // pay-2 is mapped but not Posted, so it still goes through staging.
-    expect(state.postedPaymentIds).toEqual(new Map([["rp-1", "pay-1"]]));
-    expect(queries).toHaveLength(2);
-    expect(queries[0]!.parameters).toEqual([
-      "ramp",
-      "c1",
-      "payment",
-      "rp-1",
-      "rp-2",
-      "bill",
-      "bill-1",
-      "bill-2"
-    ]);
-    expect(queries[1]!.sql).toContain('"status" = $');
-    expect(queries[1]!.parameters).toEqual(["pay-1", "pay-2", "c1", "Posted"]);
-  });
-
-  it("skips the payment read when nothing on the page is mapped", async () => {
-    const { db, queries } = recordingDb([[]]);
-    const state = await loadRampBillPaymentPageState(db, "c1", {
-      billIds: ["bill-1"],
-      paymentIds: ["rp-1"]
-    });
-    expect(state.postedPaymentIds.size).toBe(0);
-    expect(queries).toHaveLength(1);
-  });
-
-  it("queries nothing for an empty page", async () => {
-    const { db, queries } = recordingDb([]);
-    await loadRampBillPaymentPageState(db, "c1", {
-      billIds: [],
-      paymentIds: []
-    });
-    expect(queries).toHaveLength(0);
   });
 });
 
@@ -419,65 +378,45 @@ describe("Ramp payments that pay several bills", () => {
     ).toEqual({ error: expect.stringContaining("matches neither") });
   });
 
-  const deps = (
-    overrides: Partial<RampBillPaymentDependencies> = {}
-  ): RampBillPaymentDependencies =>
-    ({
-      companyId: "co",
-      baseCurrency: "USD",
-      statementBankAccountId: "bank",
-      card: { accountId: "card" },
-      getMappedInvoiceId: async (id: string) => `inv-${id}`,
-      ...overrides
-    }) as RampBillPaymentDependencies;
   const ach = { id: "ach-1", payment_method: "ACH" };
-
-  // These cases return before the database is read.
-  it("fails the whole payment, once, when one of its bills is unmapped", async () => {
-    const result = await syncRampBatchPayment(
-      deps({
-        getMappedInvoiceId: async (id) => (id === "b2" ? null : `inv-${id}`)
-      }),
-      [
-        { bill: { id: "b1", payment: ach } },
-        { bill: { id: "b2", invoice_number: "12739962", payment: ach } }
-      ]
-    );
-    expect(result).toEqual({
-      fail: {
-        id: "ach-1",
-        message:
-          "Bill 12739962 was never synced to Carbon — sync the bill first"
-      }
-    });
+  const mapped = (billId: string, invoiceId: string | null) => ({
+    bill: { id: billId, payment: ach },
+    invoiceId
   });
 
-  it("refuses a deposit request paid together with other bills", async () => {
-    const result = await syncRampBatchPayment(deps(), [
-      { bill: { id: "b1", payment: ach } },
-      {
-        bill: { id: "b2", payment: ach },
-        request: { id: "req", purchaseOrderId: "po" } as PaymentRequestRow
-      }
-    ]);
-    expect(result).toEqual({
-      fail: { id: "ach-1", message: expect.stringContaining("deposit request") }
-    });
+  it("refuses a payment one of whose bills is unmapped", () => {
+    expect(
+      rampBatchPaymentRefusal([
+        mapped("b1", "inv-b1"),
+        {
+          bill: { id: "b2", invoice_number: "12739962", payment: ach },
+          invoiceId: null
+        }
+      ])
+    ).toBe("Bill 12739962 was never synced to Carbon — sync the bill first");
   });
 
-  it("refuses two bills that map to one invoice", async () => {
-    const result = await syncRampBatchPayment(
-      deps({ getMappedInvoiceId: async () => "inv-1" }),
-      [
-        { bill: { id: "b1", payment: ach } },
-        { bill: { id: "b2", payment: ach } }
-      ]
-    );
-    expect(result).toEqual({
-      fail: {
-        id: "ach-1",
-        message: expect.stringContaining("one Carbon invoice")
-      }
-    });
+  it("refuses a deposit request paid together with other bills", () => {
+    expect(
+      rampBatchPaymentRefusal([
+        mapped("b1", "inv-b1"),
+        {
+          ...mapped("b2", "inv-b2"),
+          request: { id: "req", purchaseOrderId: "po" } as PaymentRequestRow
+        }
+      ])
+    ).toContain("deposit request");
+  });
+
+  it("refuses two bills that map to one invoice", () => {
+    expect(
+      rampBatchPaymentRefusal([mapped("b1", "inv-1"), mapped("b2", "inv-1")])
+    ).toBe("Two bills in this Ramp payment map to one Carbon invoice");
+  });
+
+  it("accepts bills that each map to their own invoice", () => {
+    expect(
+      rampBatchPaymentRefusal([mapped("b1", "inv-1"), mapped("b2", "inv-2")])
+    ).toBeNull();
   });
 });

@@ -19,6 +19,7 @@ import FixedAssetForm from "./FixedAssetForm";
 import FixedAssetHeader from "./FixedAssetHeader";
 import FixedAssetNotes from "./FixedAssetNotes";
 import FixedAssetOutOfServiceForm from "./FixedAssetOutOfServiceForm";
+import FixedAssetPlaceInServiceForm from "./FixedAssetPlaceInServiceForm";
 import FixedAssetRegisterForm from "./FixedAssetRegisterForm";
 import FixedAssetReturnToInventoryForm from "./FixedAssetReturnToInventoryForm";
 import FixedAssetsTable from "./FixedAssetsTable";
@@ -44,6 +45,7 @@ export {
   FixedAssetHeader,
   FixedAssetNotes,
   FixedAssetOutOfServiceForm,
+  FixedAssetPlaceInServiceForm,
   FixedAssetRegisterForm,
   FixedAssetReturnToInventoryForm,
   FixedAssetStatus,

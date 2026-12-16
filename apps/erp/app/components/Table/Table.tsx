@@ -177,6 +177,13 @@ interface TableProps<T extends object> {
   forceEditMode?: boolean;
   withPagination?: boolean;
   withSavedView?: boolean;
+  // The page keeps its own saved views (a report's private and company
+  // views), in place of the Table's: the columns of the one that is open, and
+  // the menu, which gets the columns on screen to save.
+  pageViews?: {
+    current: (TableColumnsState & { id: string; name: string }) | null;
+    renderMenu: (columns: TableColumnsState) => ReactNode;
+  };
   withSearch?: boolean;
   withSelectableRows?: boolean;
   // Forwarded to TableHeader — hide the app-sidebar toggle when this Table is
@@ -428,6 +435,7 @@ const Table = <T extends object>({
   forceEditMode = false,
   withPagination = true,
   withSavedView = false,
+  pageViews,
   withSearch = true,
   withSelectableRows = false,
   withSidebarTrigger = true,
@@ -492,7 +500,9 @@ const Table = <T extends object>({
     return () => observer.disconnect();
   }, [measureContainer]);
 
-  const { currentView, view } = useSavedViews();
+  const shellViews = useSavedViews();
+  const currentView = pageViews ? pageViews.current : shellViews.currentView;
+  const view = pageViews ? (pageViews.current?.id ?? null) : shellViews.view;
 
   /* Expandable Rows (keyed by row id): the rows the user toggled, over
      `expandRowsFor` */
@@ -1625,6 +1635,12 @@ const Table = <T extends object>({
       })
     : undefined;
 
+  const viewMenu = pageViews?.renderMenu({
+    columnOrder,
+    columnPinning,
+    columnVisibility
+  });
+
   if (isPhoneList) {
     return (
       <CompactList
@@ -1644,7 +1660,16 @@ const Table = <T extends object>({
         isTruncated={isTruncated && !isInfinite}
         rowLimitNote={rowLimitNote}
         withSelectableRows={withSelectableRows}
-        headerActions={headerActions}
+        headerActions={
+          viewMenu ? (
+            <>
+              {headerActions}
+              {viewMenu}
+            </>
+          ) : (
+            headerActions
+          )
+        }
         primaryAction={primaryAction}
         mobileMenuItems={mobileMenuItems}
         emptyState={emptyState}
@@ -1758,6 +1783,7 @@ const Table = <T extends object>({
             <>
               {headerPrimaryAction}
               {headerActions}
+              {viewMenu}
             </>
           }
           csvExport={csvExport}
@@ -1805,6 +1831,7 @@ const Table = <T extends object>({
           forceEditMode={forceEditMode}
           withPagination={withPagination}
           withSavedView={withSavedView}
+          viewMenu={viewMenu}
           withSearch={withSearch}
           withSelectableRows={withSelectableRows}
           withSidebarTrigger={withSidebarTrigger}

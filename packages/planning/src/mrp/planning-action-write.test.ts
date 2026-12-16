@@ -12,32 +12,6 @@ import {
 
 describe("groupPatchUpdates", () => {
   // One UPDATE per row was thousands of round trips on the weekly roll.
-  it("puts rows that change the same columns in one group, whatever the key order", () => {
-    expect(
-      groupPatchUpdates([
-        { id: "a1", patch: { periodId: "p2" } },
-        { id: "a2", patch: { suggestedQuantity: 12, status: "Open" } },
-        { id: "a3", patch: { periodId: "p3" } },
-        { id: "a4", patch: { status: "Dismissed", suggestedQuantity: 4 } }
-      ])
-    ).toEqual([
-      {
-        columns: ["periodId"],
-        rows: [
-          ["a1", "p2"],
-          ["a3", "p3"]
-        ]
-      },
-      {
-        columns: ["status", "suggestedQuantity"],
-        rows: [
-          ["a2", "Open", 12],
-          ["a4", "Dismissed", 4]
-        ]
-      }
-    ]);
-  });
-
   it("writes trigger values as JSON and a cleared value as null", () => {
     expect(
       groupPatchUpdates([

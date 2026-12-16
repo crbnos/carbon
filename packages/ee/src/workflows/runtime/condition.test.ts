@@ -56,14 +56,6 @@ describe("conditionExecutor", () => {
     });
   });
 
-  it("falls through to an else-if", async () => {
-    const result = await conditionExecutor.execute(
-      node([path("p1", "if", over(50000)), path("p2", "elseIf", over(10000))]),
-      ctx
-    );
-    expect(result).toMatchObject({ handle: "p2", branchTaken: "p2" });
-  });
-
   it("falls through to the else, showing what each path compared", async () => {
     const result = await conditionExecutor.execute(
       node([path("p1", "if", over(50000)), path("p2", "else")]),

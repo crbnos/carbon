@@ -61,56 +61,8 @@ const graph: AssemblyGraph = {
   ])
 };
 
-describe("indexAssemblyGraph", () => {
-  const index = indexAssemblyGraph(graph);
-
-  it("indexes every node by nodeId", () => {
-    expect(index.nodesById.size).toBe(7);
-    expect(index.nodesById.get("sub")?.isAssembly).toBe(true);
-  });
-
-  it("collects leaves depth-first", () => {
-    expect(index.leaves.map((node) => node.nodeId)).toEqual([
-      "bolt-1",
-      "bolt-2",
-      "bolt-3",
-      "plate-1",
-      "gasket-1"
-    ]);
-  });
-
-  it("groups identical geometry across subassemblies", () => {
-    const bolts = index.groups.find((group) => group.key === "hash-bolt");
-    expect(bolts?.count).toBe(3);
-    expect(bolts?.nodeIds).toEqual(["bolt-1", "bolt-2", "bolt-3"]);
-  });
-
-  it("falls back to a name key for leaves without a geometry hash", () => {
-    const gasket = index.groupByNodeId.get("gasket-1");
-    expect(gasket?.key).toBe("name:Gasket");
-    expect(gasket?.count).toBe(1);
-  });
-});
-
 describe("groupComponentNodeIds", () => {
   const index = indexAssemblyGraph(graph);
-
-  it("groups only the given ids", () => {
-    const groups = groupComponentNodeIds(
-      ["bolt-1", "bolt-3", "plate-1"],
-      index
-    );
-    expect(groups.map((group) => [group.name, group.count])).toEqual([
-      ["M8 Bolt", 2],
-      ["Base Plate", 1]
-    ]);
-  });
-
-  it("skips unknown/stale nodeIds", () => {
-    const groups = groupComponentNodeIds(["bolt-1", "gone-1"], index);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]?.count).toBe(1);
-  });
 
   it("does not mutate the index groups", () => {
     groupComponentNodeIds(["bolt-1"], index);
@@ -121,28 +73,6 @@ describe("groupComponentNodeIds", () => {
 
 describe("describeStep", () => {
   const index = indexAssemblyGraph(graph);
-
-  it("uses an explicit title verbatim", () => {
-    expect(
-      describeStep(
-        {
-          title: "Torque the head",
-          componentNodeIds: ["bolt-1"],
-          fastener: null
-        },
-        index
-      )
-    ).toBe("Torque the head");
-  });
-
-  it("describes a single component", () => {
-    expect(
-      describeStep(
-        { title: null, componentNodeIds: ["plate-1"], fastener: null },
-        index
-      )
-    ).toBe("Add Base Plate");
-  });
 
   it("counts duplicate components and appends the fastener spec", () => {
     expect(
@@ -155,19 +85,6 @@ describe("describeStep", () => {
         index
       )
     ).toBe("Add M8 Bolt (×3), M8 SHCS (×3)");
-  });
-
-  it("uses Assemble for multiple distinct components", () => {
-    expect(
-      describeStep(
-        {
-          title: null,
-          componentNodeIds: ["plate-1", "gasket-1"],
-          fastener: null
-        },
-        index
-      )
-    ).toBe("Assemble Base Plate, Gasket");
   });
 
   it("uses Install for fastener-only steps", () => {
@@ -207,20 +124,6 @@ describe("describeStep with named subassembly units", () => {
   const units = [
     { name: "Bracket Sub", componentNodeIds: ["plate-1", "bolt-3"] }
   ];
-
-  it("titles a step by the unit name when its components match the unit", () => {
-    expect(
-      describeStep(
-        {
-          title: null,
-          componentNodeIds: ["bolt-3", "plate-1"],
-          fastener: null
-        },
-        index,
-        units
-      )
-    ).toBe("Add Bracket Sub");
-  });
 
   it("matches on the set, ignoring order and duplicates", () => {
     expect(

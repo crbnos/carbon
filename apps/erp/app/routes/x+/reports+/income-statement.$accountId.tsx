@@ -5,13 +5,13 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { defaultReportRange } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
+import { ledgerDrawerDates } from "~/modules/accounting/accounting.utils";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
@@ -32,14 +32,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const report = parsed.success ? parsed.data : null;
   const companiesParam = report?.companies ?? null;
-  // The report's own default range, so a row opened with no dates in the URL
-  // shows the same window.
-  const range = defaultReportRange(
-    report?.endDate ??
+  const { startDate, endDate } = await ledgerDrawerDates(
+    "incomeStatement",
+    report,
+    async () =>
       datetime.today(await getCompanyTimeZone(client, companyId)).toString()
   );
-  const startDate = report?.startDate ?? range.startDate;
-  const endDate = range.endDate;
   const isConsolidated = companiesParam === "all";
   const selectedCompanyId = isConsolidated
     ? null

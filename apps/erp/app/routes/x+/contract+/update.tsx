@@ -7,7 +7,12 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { customerContractResearchFields } from "~/modules/sales/sales.models";
+import {
+  contractTermFields,
+  customerContractResearchFields,
+  customerContractTypes
+} from "~/modules/sales/sales.models";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
 
 // The properties panel: one term, or the type or invoicing intent, by id.
 const propertyForm = z.object({
@@ -26,17 +31,27 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const { id, intent, field, value } = input.data;
   const { api } = await authorize(args.request);
-  // Each operation checks the value it is given against its own choices.
 
   if (intent === "invoiceAutomation") {
+    // Empty is the company's setting.
+    const invoiceAutomation = z
+      .enum(inheritableInvoiceAutomations)
+      .nullable()
+      .safeParse(value || null);
+    if (!invoiceAutomation.success) {
+      return { error: { message: "Invalid invoice automation" }, data: null };
+    }
     return api.sales.setContractInvoiceAutomation({
       id,
-      // Empty is the company's setting.
-      invoiceAutomation: (value || null) as never
+      invoiceAutomation: invoiceAutomation.data
     });
   }
   if (intent === "contractType") {
-    return api.sales.setContractType({ id, contractType: value as never });
+    const contractType = z.enum(customerContractTypes).safeParse(value);
+    if (!contractType.success) {
+      return { error: { message: "Invalid contract type" }, data: null };
+    }
+    return api.sales.setContractType({ id, contractType: contractType.data });
   }
   // R&D tax (Government Contracting 5d): tax facts, not terms, so they
   // change in any status. Funded research "" is the default (null).
@@ -54,5 +69,9 @@ export async function action(args: ActionFunctionArgs) {
       [flag]: value === "" ? null : value === "true"
     });
   }
-  return api.sales.setContractTerm({ id, field: field as never, value });
+  const term = contractTermFields.find((name) => name === field);
+  if (!term) {
+    return { error: { message: "Invalid contract term" }, data: null };
+  }
+  return api.sales.setContractTerm({ id, field: term, value });
 }

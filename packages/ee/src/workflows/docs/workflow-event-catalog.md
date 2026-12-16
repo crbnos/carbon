@@ -11,7 +11,7 @@ cd packages/ee && pnpm exec vitest list src/workflows/catalog
 cd packages/jobs && pnpm exec vitest list src/workflows/event-ids
 ```
 
-- `pnpm run check:workflow-catalog` (the `catalog` job in `.github/workflows/check.yml`, `scripts/check-workflow-catalog.ts`) fails when: a declared moment has no raise site, a raise site names an undeclared moment, a registry table or column is gone, the committed catalog differs from a fresh build, a label is missing, or an action has no implementation route.
+- `pnpm run check:workflow-catalog` (the `Catalog` step in `.github/workflows/check.yml`, `scripts/check-workflow-catalog.ts`) fails when: a declared moment has no raise site, a raise site names an undeclared moment, a registry table or column is gone, the committed catalog differs from a fresh build, a label is missing, or an action has no implementation route.
 
 ## Rules no test proves yet
 

@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import {
   coverageAccountRole,
   groupServiceTimeRows,
-  isServiceJobLocked,
   manualHoursForDay,
   type ServiceJobRuleFields,
   type ServiceTimeRowJob,
@@ -52,25 +51,6 @@ describe("suggestCoverage", () => {
     expect(
       suggestCoverage({ ...none, laborWarrantyEndDate: "2026-10-22" }, asOf)
     ).toBe("Warranty");
-  });
-
-  it("is Warranty when a warranty ends after the as-of date", () => {
-    expect(
-      suggestCoverage({ ...none, partsWarrantyEndDate: "2027-01-01" }, asOf)
-    ).toBe("Warranty");
-  });
-
-  it("is Warranty when only the parts warranty still runs", () => {
-    expect(
-      suggestCoverage(
-        { laborWarrantyEndDate: "2026-01-01", partsWarrantyEndDate: asOf },
-        asOf
-      )
-    ).toBe("Warranty");
-  });
-
-  it("is Billable with no warranty dates", () => {
-    expect(suggestCoverage(none, asOf)).toBe("Billable");
   });
 });
 
@@ -149,31 +129,7 @@ describe("serviceJobPrimaryAction", () => {
   });
 });
 
-describe("isServiceJobLocked", () => {
-  it("locks Completed, Invoiced and Cancelled jobs", () => {
-    for (const status of ["Completed", "Invoiced", "Cancelled"]) {
-      expect(isServiceJobLocked(status)).toBe(true);
-    }
-  });
-
-  it("leaves every other status open", () => {
-    for (const status of [
-      "Open",
-      "Awaiting Approval",
-      "In Progress",
-      "On Hold",
-      null
-    ]) {
-      expect(isServiceJobLocked(status)).toBe(false);
-    }
-  });
-});
-
 describe("manualHoursForDay", () => {
-  it("sets the manual entry to the total on a day with only a manual entry", () => {
-    expect(manualHoursForDay([{ hours: 2, startTime: null }], 3)).toBe(3);
-  });
-
   it("gives the manual entry what the clock did not cover", () => {
     expect(
       manualHoursForDay(

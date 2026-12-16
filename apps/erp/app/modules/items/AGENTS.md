@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/items
 cd apps/erp && pnpm exec vitest list app/modules/items
 ```
 
-- Browser flows: `tests/e2e/items/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/items/`; what a test can make and do: `tests/e2e/records/items/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - What a test can make and do (`part.setCost()`): `tests/e2e/records/items/`. These are the module's verbs.
 - A tracking type change is tested in `tests/integration/sql/item-tracking-type-change.test.sql`; who may write an item's child rows in `tests/integration/sql/item-child-write-policies.test.sql`.
 
@@ -80,7 +80,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Revisions and method versions: `apps/erp/app/modules/items/docs/revision-system.md`
 - Supersession: `apps/erp/app/modules/items/docs/supersession-system.md`
 - Onshape sync: `packages/ee/src/onshape/AGENTS.md`
-- Change notices: `.ai/specs/2026-07-19-change-order-new-part-and-consolidation.md`, `.ai/specs/2026-10-08-change-notice-history-download-and-approvals.md`
+- Change notices: `.ai/specs/implemented/2026-07-19-change-order-new-part-and-consolidation.md`, `.ai/specs/implemented/2026-10-08-change-notice-history-download-and-approvals.md`
 
 ## Feature guides
 

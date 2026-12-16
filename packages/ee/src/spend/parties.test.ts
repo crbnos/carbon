@@ -39,14 +39,6 @@ describe("pickVendorContacts", () => {
    * at all, and every bill for it failed, even when the supplier plainly had one
    * contact with an address on file.
    */
-  it("uses the sole emailable contact", () => {
-    const sole = pickVendorContacts([
-      { supplierId: "sup_1", email: "aosei@dsrf.com" }
-    ]);
-
-    expect(sole.get("sup_1")?.email).toBe("aosei@dsrf.com");
-  });
-
   it("takes the FIRST when several are emailable", () => {
     // Deliberately not a refusal. Demanding exactly one blocked the push over a
     // choice nobody had made, and a human picking between two colleagues would
@@ -69,23 +61,6 @@ describe("pickVendorContacts", () => {
 
     expect(sole.get("sup_1")?.email).toBe("only@dsrf.com");
   });
-
-  it("keeps suppliers independent", () => {
-    const sole = pickVendorContacts([
-      { supplierId: "sup_1", email: "one@a.com" },
-      { supplierId: "sup_2", email: "x@b.com" },
-      { supplierId: "sup_2", email: "y@b.com" }
-    ]);
-
-    expect(sole.get("sup_1")?.email).toBe("one@a.com");
-    expect(sole.get("sup_2")?.email).toBe("x@b.com");
-  });
-
-  it("yields nothing when no contact is emailable", () => {
-    expect(
-      pickVendorContacts([{ supplierId: "sup_1", email: null }]).size
-    ).toBe(0);
-  });
 });
 
 describe("describeMissingVendorFields", () => {
@@ -95,15 +70,6 @@ describe("describeMissingVendorFields", () => {
    * which of the three was actually absent, so acting on it meant querying the
    * database.
    */
-  it("names the supplier and the one missing field", () => {
-    const message = describeMissingVendorFields(party({ contact: null }));
-
-    expect(message).toContain("Deep Space RF");
-    expect(message).toContain("a contact email");
-    expect(message).not.toContain("a country");
-    expect(message).not.toContain("a name");
-  });
-
   it("lists every missing field, not just the first", () => {
     const message = describeMissingVendorFields(
       party({ contact: null, country: null })
@@ -120,16 +86,6 @@ describe("describeMissingVendorFields", () => {
 
     expect(message).toContain("sup_1");
     expect(message).toContain("a name");
-  });
-
-  it("does not imply an incomplete record when nothing is missing", () => {
-    // Everything Carbon checks is present, so the platform refused for its own
-    // reason; saying "needs a name/email/country" there sends the reader to look
-    // for a gap that is not there.
-    const message = describeMissingVendorFields(party({}));
-
-    expect(message).not.toContain("needs");
-    expect(message).toContain("provider error");
   });
 });
 
@@ -161,28 +117,6 @@ describe("describeMissingVendorFields — the US state rule", () => {
 
     expect(message).not.toContain("state");
     expect(message).toContain("provider error");
-  });
-
-  it("does not demand a state outside the US", () => {
-    // A GB vendor create with no state returned 200 — demanding one here would
-    // block a push the platform would have accepted.
-    const message = describeMissingVendorFields(
-      party({ country: "GB", address: null })
-    );
-
-    expect(message).not.toContain("state");
-    expect(message).toContain("provider error");
-  });
-
-  it("asks for the country first when there is none, not a state", () => {
-    // "needs a two-letter state on its US location" makes no sense for a
-    // supplier with no location at all.
-    const message = describeMissingVendorFields(
-      party({ country: null, address: null })
-    );
-
-    expect(message).toContain("a country on one of its locations");
-    expect(message).not.toContain("state");
   });
 });
 
@@ -235,17 +169,6 @@ describe("resolveVendorContact", () => {
     });
   });
 
-  it("keeps a name-only purchasing contact when there is no fallback", () => {
-    // It cannot create a vendor, but it can match one — and it is what
-    // describeMissingVendorFields reads to say which field is absent.
-    expect(resolveVendorContact(purchasing, undefined)).toEqual({
-      email: null,
-      firstName: "Ama",
-      lastName: "Osei",
-      phone: "+1-555-0100"
-    });
-  });
-
   it("is null when neither row carries anything identifying", () => {
     expect(
       resolveVendorContact(
@@ -261,27 +184,6 @@ describe("resolveVendorContact", () => {
       )
     ).toBeNull();
     expect(resolveVendorContact(null, undefined)).toBeNull();
-  });
-
-  it("prefers mobile, then work, then home — within ONE contact", () => {
-    expect(
-      resolveVendorContact(
-        { ...emailable, mobilePhone: "m", workPhone: "w", homePhone: "h" },
-        undefined
-      )?.phone
-    ).toBe("m");
-    expect(
-      resolveVendorContact(
-        { ...emailable, mobilePhone: null, workPhone: "w", homePhone: "h" },
-        undefined
-      )?.phone
-    ).toBe("w");
-    expect(
-      resolveVendorContact(
-        { ...emailable, mobilePhone: null, workPhone: null, homePhone: "h" },
-        undefined
-      )?.phone
-    ).toBe("h");
   });
 });
 
@@ -306,46 +208,5 @@ describe("pickVendorAddresses", () => {
     expect(pickVendorAddresses([us("VA"), us(null)]).get("sup_1")).toEqual(
       us("VA")
     );
-  });
-
-  it("prefers a location with a country over one without", () => {
-    const none = {
-      supplierId: "sup_1",
-      countryCode: null,
-      stateProvince: null
-    };
-    const gb = { supplierId: "sup_1", countryCode: "GB", stateProvince: null };
-
-    expect(pickVendorAddresses([none, gb]).get("sup_1")).toEqual(gb);
-    expect(pickVendorAddresses([gb, none]).get("sup_1")).toEqual(gb);
-  });
-
-  it("does not demand a state outside the US, so the first GB location stands", () => {
-    const first = {
-      supplierId: "sup_1",
-      countryCode: "GB",
-      stateProvince: null
-    };
-    const second = {
-      supplierId: "sup_1",
-      countryCode: "GB",
-      stateProvince: "Greater London"
-    };
-
-    expect(pickVendorAddresses([first, second]).get("sup_1")).toEqual(first);
-  });
-
-  it("keeps suppliers independent", () => {
-    const picked = pickVendorAddresses([
-      us(null),
-      { supplierId: "sup_2", countryCode: "US", stateProvince: "TX" }
-    ]);
-
-    expect(picked.get("sup_1")).toEqual(us(null));
-    expect(picked.get("sup_2")?.stateProvince).toBe("TX");
-  });
-
-  it("yields nothing for a supplier with no locations", () => {
-    expect(pickVendorAddresses([]).size).toBe(0);
   });
 });

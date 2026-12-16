@@ -25,6 +25,8 @@ const LISTENER_FUNCTIONS = [
 ];
 const SEARCH_INDEX_TRIGGER = "company_search_index_trigger";
 
+type Trigger = { disable: string; name: string; fn: string };
+
 /** Turns off what the ERP's database tests do not need. Fails on a name the
  *  schema no longer has, and on a database that holds a company: it is someone's. */
 export async function prepareTestDatabase(
@@ -38,6 +40,48 @@ export async function prepareTestDatabase(
     `SELECT (SELECT count(*) FROM supabase_migrations.schema_migrations) AS migrations,
             EXISTS (SELECT 1 FROM public.company) AS companies`
   );
+  const events = await one<{ evtname: string }>(
+    "SELECT evtname FROM pg_event_trigger WHERE evtname = ANY($1)",
+    [RELOAD_TRIGGERS]
+  );
+  const triggers = allTriggers
+    ? []
+    : await one<Trigger>(
+        `SELECT format('ALTER TABLE %s DISABLE TRIGGER %I', tg.tgrelid::regclass, tg.tgname) AS disable,
+                tg.tgname AS name, p.proname AS fn
+           FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.tgfoid
+          WHERE NOT tg.tgisinternal
+            AND (p.proname = ANY($1)
+              OR (tg.tgrelid = 'public.company'::regclass AND tg.tgname = $2))`,
+        [LISTENER_FUNCTIONS, SEARCH_INDEX_TRIGGER]
+      );
+
+  const statements = planTestDatabasePrep({
+    state,
+    events: events.map((event) => event.evtname),
+    triggers,
+    allTriggers
+  });
+  // One simple query is one transaction.
+  await c.query(statements.join(";\n"));
+  const off = statements.filter((sql) => sql.startsWith("ALTER")).length;
+  return `${state?.migrations} migrations applied; ${off} triggers off`;
+}
+
+/** The statements that prepare a database in `state`, or why it cannot be:
+ *  `events` are the reload triggers it has, `triggers` the listener and search
+ *  triggers (read only without `allTriggers`). */
+export function planTestDatabasePrep({
+  state,
+  events,
+  triggers,
+  allTriggers
+}: {
+  state: { migrations: string; companies: boolean } | undefined;
+  events: string[];
+  triggers: Trigger[];
+  allTriggers: boolean;
+}): string[] {
   if (!state || Number(state.migrations) === 0) {
     throw new Error("the database has no migrations applied");
   }
@@ -51,14 +95,8 @@ export async function prepareTestDatabase(
     new Error(
       `no ${kind} is named ${name}: update packages/dev/src/services/test-database.ts`
     );
-  const events = await one<{ evtname: string }>(
-    "SELECT evtname FROM pg_event_trigger WHERE evtname = ANY($1)",
-    [RELOAD_TRIGGERS]
-  );
   for (const name of RELOAD_TRIGGERS) {
-    if (!events.some((event) => event.evtname === name)) {
-      throw missing("event trigger", name);
-    }
+    if (!events.includes(name)) throw missing("event trigger", name);
   }
   const statements = RELOAD_TRIGGERS.map(
     (name) => `ALTER EVENT TRIGGER ${name} DISABLE`
@@ -70,28 +108,16 @@ export async function prepareTestDatabase(
     statements.push(
       "CREATE TABLE realtime.messages_e2e PARTITION OF realtime.messages DEFAULT"
     );
-  } else {
-    const triggers = await one<{ disable: string; name: string; fn: string }>(
-      `SELECT format('ALTER TABLE %s DISABLE TRIGGER %I', tg.tgrelid::regclass, tg.tgname) AS disable,
-              tg.tgname AS name, p.proname AS fn
-         FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.tgfoid
-        WHERE NOT tg.tgisinternal
-          AND (p.proname = ANY($1)
-            OR (tg.tgrelid = 'public.company'::regclass AND tg.tgname = $2))`,
-      [LISTENER_FUNCTIONS, SEARCH_INDEX_TRIGGER]
-    );
-    for (const fn of LISTENER_FUNCTIONS) {
-      if (!triggers.some((trigger) => trigger.fn === fn)) {
-        throw missing("trigger function in use", fn);
-      }
-    }
-    if (!triggers.some((trigger) => trigger.name === SEARCH_INDEX_TRIGGER)) {
-      throw missing("trigger on company", SEARCH_INDEX_TRIGGER);
-    }
-    statements.push(...triggers.map((trigger) => trigger.disable));
+    return statements;
   }
-  // One simple query is one transaction.
-  await c.query(statements.join(";\n"));
-  const off = statements.filter((sql) => sql.startsWith("ALTER")).length;
-  return `${state.migrations} migrations applied; ${off} triggers off`;
+  for (const fn of LISTENER_FUNCTIONS) {
+    if (!triggers.some((trigger) => trigger.fn === fn)) {
+      throw missing("trigger function in use", fn);
+    }
+  }
+  if (!triggers.some((trigger) => trigger.name === SEARCH_INDEX_TRIGGER)) {
+    throw missing("trigger on company", SEARCH_INDEX_TRIGGER);
+  }
+  statements.push(...triggers.map((trigger) => trigger.disable));
+  return statements;
 }

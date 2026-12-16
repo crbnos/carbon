@@ -9,7 +9,7 @@ import {
   type Company,
   createJob,
   createWorkCenter,
-  seed,
+  seedBatch,
   USER
 } from "./company";
 import { handlesOf } from "./handles";
@@ -25,7 +25,7 @@ export async function createActiveBatch(company: Company) {
   const shelf = await createBin(company, "shelf");
   const workCenterId = await createWorkCenter(company);
   const batchId = `${company.prefix}-batch`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("item")
       .set({ itemTrackingType: "Batch" })
@@ -39,7 +39,7 @@ export async function createActiveBatch(company: Company) {
   };
   const first = await memberJob("1", 4);
   const second = await memberJob("2", 2);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const processId = `${company.prefix}-process-1`;
     await trx
       .insertInto("jobOperationBatch")

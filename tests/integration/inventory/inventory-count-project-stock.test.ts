@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -144,7 +144,7 @@ test("a serial of project stock counted in another bin moves within its owner's 
   const { inventoryCountId, binA, binB } = await countOf(
     f,
     async ({ locationId, binA }) => {
-      await seed(f, async (trx) => {
+      await seedBatch(f, async (trx) => {
         await trx
           .insertInto("trackedEntity")
           .values({

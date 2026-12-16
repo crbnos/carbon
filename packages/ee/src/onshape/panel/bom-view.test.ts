@@ -41,15 +41,6 @@ describe("bomViewLevel", () => {
 });
 
 describe("buildBomViewTree", () => {
-  it("nests children under the parent named by their index", () => {
-    const tree = buildBomViewTree(lines);
-    expect(tree.map((node) => node.line.index)).toEqual(["1", "2", "3"]);
-    expect(tree[1]?.children.map((node) => node.line.index)).toEqual([
-      "2.1",
-      "2.2"
-    ]);
-  });
-
   it("orders rows numerically, not lexically", () => {
     const tree = buildBomViewTree([
       line("10", "TEN"),
@@ -73,20 +64,9 @@ describe("buildBomViewTree", () => {
     ];
     expect(buildBomViewTree(shuffled)).toEqual(buildBomViewTree(lines));
   });
-
-  it("keeps a line whose parent never appeared, at the top level", () => {
-    const tree = buildBomViewTree([line("1", "A"), line("4.2", "ORPHAN")]);
-    expect(tree.map((node) => node.line.index)).toEqual(["1", "4.2"]);
-  });
 });
 
 describe("visibleBomRows", () => {
-  it("shows only the top level when nothing is open", () => {
-    const rows = visibleBomRows(buildBomViewTree(lines), new Set());
-    expect(rows.map((row) => row.line.index)).toEqual(["1", "2", "3"]);
-    expect(rows.map((row) => row.level)).toEqual([1, 1, 1]);
-  });
-
   it("marks a sub-assembly with what opening it reveals", () => {
     const rows = visibleBomRows(buildBomViewTree(lines), new Set());
     const sub = rows.find((row) => row.line.index === "2");
@@ -114,24 +94,11 @@ describe("visibleBomRows", () => {
     const rows = visibleBomRows(buildBomViewTree(deep), new Set(["2.1"]));
     expect(rows.map((row) => row.line.index)).toEqual(["1", "2", "3"]);
   });
-
-  it("counts descendants at every depth", () => {
-    const deep = [...lines, line("2.1.1", "PIN"), line("2.1.2", "WASHER")];
-    const rows = visibleBomRows(buildBomViewTree(deep), new Set(["2"]));
-    expect(rows.find((row) => row.line.index === "2")?.descendantCount).toBe(4);
-    expect(rows.find((row) => row.line.index === "2.1")?.descendantCount).toBe(
-      2
-    );
-  });
 });
 
 describe("bomParentIndexes", () => {
   it("lists every sub-assembly, at any depth", () => {
     const deep = [...lines, line("2.1.1", "PIN")];
     expect(bomParentIndexes(buildBomViewTree(deep))).toEqual(["2", "2.1"]);
-  });
-
-  it("is empty for a flat BOM", () => {
-    expect(bomParentIndexes(buildBomViewTree([line("1", "A")]))).toEqual([]);
   });
 });

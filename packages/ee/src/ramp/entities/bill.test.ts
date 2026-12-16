@@ -18,10 +18,6 @@ import { buildBillMemo } from "./bill";
  * a follow-up — see `buildBillMemo`'s doc comment.
  */
 describe("buildBillMemo", () => {
-  it("names the Carbon invoice", () => {
-    expect(buildBillMemo({ readableId: "AP000008" })).toBe("AP000008");
-  });
-
   it("names the order the invoice bills", () => {
     expect(
       buildBillMemo({

@@ -14,6 +14,7 @@ import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { endOperatorIdleTime } from "@carbon/database/idle-time";
 import { validationError, validator } from "@carbon/form";
+import { endedMachineTimeNotice } from "@carbon/lib/production/occupancy";
 import {
   autoStartOperationTimer,
   endOperationTimer,
@@ -23,7 +24,10 @@ import {
 } from "@carbon/lib/production/timer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import { productionEventValidator } from "#/services/models";
+import {
+  type OutOfOrderRefusal,
+  productionEventValidator
+} from "#/services/models";
 import { postEndedProductionEvents } from "#/services/operations.service";
 import type { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
 
@@ -50,8 +54,9 @@ function timerDeps(
 }
 
 /**
- * The first open of an operation starts the operator's timer
- * (`autoStartOperationTimer`). Quiet when nothing starts, or a Start check
+ * The first open of an operation by an operator pinned in at a console
+ * terminal starts their timer (`autoStartOperationTimer`); the terminal's own
+ * account never clocks time. Quiet when nothing starts, or a Start check
  * refuses: the operator can still press Start and see why.
  */
 export async function autoStartTimerAction(
@@ -60,14 +65,18 @@ export async function autoStartTimerAction(
     request,
     companyId,
     userId,
+    consoleOperator,
     jobOperationId
   }: {
     request: Request;
     companyId: string;
     userId: string;
+    /** `userId` is an operator pinned in at a console terminal. */
+    consoleOperator: boolean;
     jobOperationId: string;
   }
 ) {
+  if (!consoleOperator) return data({ started: false });
   const started = await autoStartOperationTimer(
     timerDeps(deps, { companyId, userId }),
     { companyId, employeeId: userId, jobOperationId }
@@ -145,6 +154,9 @@ export async function productionEventAction(
     trackedEntityId,
     unitIndex,
     exclusive,
+    allowOutOfOrder,
+    pauseReasonId,
+    notes,
     ...d
   } = validation.data;
 
@@ -170,23 +182,33 @@ export async function productionEventAction(
       workCenterId: d.workCenterId,
       trackedEntityId,
       unitIndex,
-      exclusive: exclusive === "true"
+      exclusive: exclusive === "true",
+      allowOutOfOrder: allowOutOfOrder === "true"
     });
-    if (!started.ok) return refused(started);
+    if (!started.ok) {
+      // Step order Warn: the screen asks the operator to confirm, then resubmits.
+      if (started.outOfOrder) {
+        return data(
+          {
+            outOfOrder: started.outOfOrder,
+            message: started.message
+          } satisfies OutOfOrderRefusal,
+          { status: 400 }
+        );
+      }
+      return refused(started);
+    }
 
     const label = `Started ${d.type.toLowerCase()}`;
+    const text = !started.dropped
+      ? label
+      : started.unitId
+        ? `${label} on the next open unit: the unit shown is not open here`
+        : `${label} with no unit: the unit shown is not open here`;
+    const stopped = endedMachineTimeNotice(started.endedMachineTime);
     return data(
       started.event,
-      await flash(
-        request,
-        success(
-          !started.dropped
-            ? label
-            : started.unitId
-              ? `${label} on the next open unit: the unit shown is not open here`
-              : `${label} with no unit: the unit shown is not open here`
-        )
-      )
+      await flash(request, success(stopped ? `${text}. ${stopped}.` : text))
     );
   }
 
@@ -197,7 +219,9 @@ export async function productionEventAction(
   const ended = await endOperationTimer(timer, {
     companyId,
     userId,
-    eventId: id
+    eventId: id,
+    pauseReasonId,
+    notes
   });
   if (!ended.ok) return refused(ended);
   const typeLabel = (ended.type ?? d.type).toLowerCase();

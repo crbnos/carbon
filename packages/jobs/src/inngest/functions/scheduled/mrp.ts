@@ -64,9 +64,9 @@ export const mrpRequestedFunction = inngest.createFunction(
     id: "mrp-requested",
     retries: 2,
     debounce: { key: "event.data.companyId", period: "10s", timeout: "2m" },
-    concurrency: { limit: 1, key: "event.data.companyId" }
+    concurrency: { limit: 1, key: "event.data.companyId" },
+    triggers: { event: "carbon/mrp.requested" }
   },
-  { event: "carbon/mrp.requested" },
   async ({ event, step, logger }) => {
     const { companyId, userId } = event.data;
     return step.run("mrp", () => runCompanyMrp(companyId, userId, logger));
@@ -74,11 +74,14 @@ export const mrpRequestedFunction = inngest.createFunction(
 );
 
 export const mrpFunction = inngest.createFunction(
-  { id: "mrp", retries: 2 },
-  // Every MRP_TICK_MINUTES (mrp-companies.ts). Most ticks plan for nobody: a
-  // company is due every 3 hours, or once a day at the time it set in
-  // Settings → Planning (`companySettings.mrpRunTime`) — see `isMrpDue`.
-  { cron: "*/15 * * * *" },
+  {
+    id: "mrp",
+    retries: 2,
+    // Every MRP_TICK_MINUTES (mrp-companies.ts). Most ticks plan for nobody: a
+    // company is due every 3 hours, or once a day at the time it set in
+    // Settings → Planning (`companySettings.mrpRunTime`) — see `isMrpDue`.
+    triggers: { cron: "*/15 * * * *" }
+  },
   async ({ event, step, logger }) => {
     const serviceRole = getCarbonServiceRole();
     const scheduled = await step.run("find-companies", async () => {

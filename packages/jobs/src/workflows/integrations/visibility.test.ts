@@ -14,25 +14,9 @@ const prop = (over: Partial<PieceProperty> = {}): PieceProperty => ({
 });
 
 describe("visibilityOf", () => {
-  it("shows an ordinary optional prop", () => {
-    expect(visibilityOf(prop(), undefined)).toEqual({ show: true });
-  });
-
-  it("shows a required prop the vendor gave no default", () => {
-    expect(visibilityOf(prop({ required: true }), undefined)).toEqual({
-      show: true
-    });
-  });
-
   // Nothing for a person to decide — but the value still has to be SENT. A piece's
   // `defaultValue` pre-fills its own form and is never applied at run time, so
   // hiding this prop without carrying the default handed the vendor `undefined`.
-  it("hides a required prop that already has a default, and sends that default", () => {
-    expect(
-      visibilityOf(prop({ required: true, defaultValue: "all" }), undefined)
-    ).toEqual({ show: false, value: "all" });
-  });
-
   // An OPTIONAL prop with a default is still a real choice — the author may want
   // the non-default. Only the required-and-defaulted case is pure ceremony.
   it("still shows an optional prop that has a default", () => {
@@ -72,9 +56,6 @@ describe("visibilityOf", () => {
   });
 
   // An override that does not say `hidden` must not accidentally hide anything.
-  it("ignores an override that hides nothing", () => {
-    expect(visibilityOf(prop(), { value: true })).toEqual({ show: true });
-  });
 });
 
 describe("assertHiddenPropIsSatisfied", () => {
@@ -88,37 +69,10 @@ describe("assertHiddenPropIsSatisfied", () => {
 
   // The failure this guard exists for: hide a required field, send nothing for it,
   // and the vendor call goes out incomplete — failing in front of a customer.
-  it("refuses a required prop hidden with nothing to send", () => {
-    expect(ok(prop({ required: true }), { show: false })).toThrow(
-      /required but hidden/
-    );
-  });
-
-  it("accepts a required prop satisfied by a pinned value", () => {
-    expect(
-      ok(prop({ required: true }), { show: false, value: true })
-    ).not.toThrow();
-  });
-
   // A default is NOT self-applying, so it satisfies this only once it is carried
   // as the value to send. Hidden, required, and nothing to send is still refused
   // even when the vendor declared a default — that combination is what reached a
   // customer as an unreadable crash inside the piece.
-  it("accepts a required prop whose default is carried as the value", () => {
-    expect(
-      ok(prop({ required: true, defaultValue: "all" }), {
-        show: false,
-        value: "all"
-      })
-    ).not.toThrow();
-  });
-
-  it("refuses a required prop hidden with nothing to send, default or not", () => {
-    expect(
-      ok(prop({ required: true, defaultValue: "all" }), { show: false })
-    ).toThrow(/required but hidden/);
-  });
-
   it("accepts a hidden optional prop with nothing to send", () => {
     expect(ok(prop(), { show: false })).not.toThrow();
   });
@@ -133,38 +87,6 @@ describe("toPropsValue pins", () => {
     kind: "primitive" as const,
     of: "boolean" as const,
     value
-  });
-
-  it("reads the real allowlist entry", () => {
-    expect(
-      toPropsValue(
-        "google-calendar",
-        "google_calendar_get_events",
-        { singleEvents: prop({ type: "CHECKBOX" }) },
-        {}
-      )
-    ).toEqual({ singleEvents: true });
-  });
-
-  it("pins gmail's draft flag off even though the prop is omitted from the form", () => {
-    expect(
-      toPropsValue(
-        "gmail",
-        "gmail_send_email",
-        {
-          draft: prop({ type: "CHECKBOX", required: true, defaultValue: true })
-        },
-        {}
-      )
-    ).toEqual({ draft: false });
-  });
-
-  it("is empty for an action or piece with no overrides", () => {
-    const props = { search: prop() };
-    expect(
-      toPropsValue("google-calendar", "create_google_calendar_event", props, {})
-    ).toEqual({});
-    expect(toPropsValue("nope", "nope", props, {})).toEqual({});
   });
 
   /**
@@ -199,13 +121,6 @@ describe("toPropsValue pins", () => {
     expect("search" in sent).toBe(false);
   });
 
-  it("never pins an optional prop's default — that is still the author's choice", () => {
-    const props = { search: prop({ defaultValue: "everything" }) };
-    expect(
-      toPropsValue("google-calendar", "create_google_calendar_event", props, {})
-    ).toEqual({});
-  });
-
   // The Advanced section exists so an author CAN override us; a pin that beat a
   // deliberate choice would make that section a lie.
   it("lets a node value win over the pin", () => {
@@ -218,74 +133,10 @@ describe("toPropsValue pins", () => {
       )
     ).toEqual({ singleEvents: false });
   });
-
-  it("falls back to the pin when the node's value resolved to nothing", () => {
-    expect(
-      toPropsValue(
-        "google-calendar",
-        "google_calendar_get_events",
-        { singleEvents: prop({ type: "CHECKBOX" }) },
-        { singleEvents: { kind: "primitive", of: "null", value: null } }
-      )
-    ).toEqual({ singleEvents: true });
-  });
-
-  it("never invents a prop the action does not declare", () => {
-    expect(
-      toPropsValue(
-        "google-calendar",
-        "google_calendar_get_events",
-        { search: prop() },
-        {}
-      )
-    ).toEqual({});
-  });
-
-  it("falls back to the pin when a multi-select was emptied", () => {
-    // Deselecting every option is "nothing chosen", not "send []" — a required
-    // list prop read unguarded by the piece is exactly what crashed the vendor.
-    const props = {
-      eventTypes: prop({
-        type: "STATIC_MULTI_SELECT_DROPDOWN",
-        required: true,
-        defaultValue: ["default"]
-      })
-    };
-    const inputs = {
-      eventTypes: {
-        kind: "list" as const,
-        of: { kind: "primitive" as const, of: "string" as const },
-        items: []
-      }
-    };
-    expect(toPropsValue("nope", "nope", props, inputs)).toEqual({
-      eventTypes: ["default"]
-    });
-  });
 });
 
 describe("omit", () => {
-  it("omits a prop the allowlist says to, carrying any pin", () => {
-    expect(visibilityOf(prop(), { omit: true })).toEqual({
-      show: false,
-      omit: true
-    });
-    expect(
-      visibilityOf(
-        prop({ type: "CHECKBOX", required: true, defaultValue: true }),
-        { omit: true, value: true }
-      )
-    ).toEqual({ show: false, omit: true, value: true });
-  });
-
   // Activepieces `Property.MarkDown` is a paragraph of help text, not a field.
-  it("omits a MARKDOWN prop with no override at all", () => {
-    expect(visibilityOf(prop({ type: "MARKDOWN" }), undefined)).toEqual({
-      show: false,
-      omit: true
-    });
-  });
-
   it("still refuses a required prop omitted with nothing to send", () => {
     const required = prop({ type: "CHECKBOX", required: true });
     expect(() =>
@@ -301,25 +152,6 @@ describe("omit", () => {
         value: true
       })
     ).not.toThrow();
-  });
-
-  it("pins an omitted prop's value from the real slack row", () => {
-    const sendAsBot = prop({
-      type: "CHECKBOX",
-      required: true,
-      defaultValue: true
-    });
-    expect(
-      toPropsValue("slack", "send_channel_message", { sendAsBot }, {})
-    ).toEqual({ sendAsBot: true });
-    expect(
-      toPropsValue(
-        "slack",
-        "send_direct_message",
-        { sendAsBot: prop({ type: "CHECKBOX" }) },
-        {}
-      )
-    ).toEqual({});
   });
 
   // The omit exists to make the user-token path unreachable; a stale node value

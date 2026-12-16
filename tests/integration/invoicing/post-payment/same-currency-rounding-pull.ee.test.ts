@@ -8,7 +8,7 @@
 // books to the Rounding Account, as it does for a payment entered in Carbon.
 
 import { upsertLocalPaymentDraft } from "@carbon/ee/accounting";
-import { seed, stampCutover, unwrap, USER } from "@tests/helpers/company";
+import { stampCutover, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -26,7 +26,7 @@ test("a pulled same-currency payment of a sub-cent bill books its residual to th
   const gain = `${prefix}-fx-gain`;
   const loss = `${prefix}-fx-loss`;
   const billId = `${prefix}-bill`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     // Accounts of their own class, as the seeded chart has.
     await trx
       .insertInto("account")

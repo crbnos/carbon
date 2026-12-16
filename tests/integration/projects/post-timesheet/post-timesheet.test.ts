@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { locationOf, seed } from "@tests/helpers/company";
+import { locationOf, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -682,7 +682,7 @@ test("DCAA: a correction after a re-dilution reverses the entry's own row and wr
   const customerId = `${f.prefix}-customer`;
   const itemId = `${f.prefix}-item`;
   const contractId = `${f.prefix}-contract`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("laborCategoryRate")
       .set({ billRate: 150 })

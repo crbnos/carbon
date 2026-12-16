@@ -73,9 +73,9 @@ export const purgeInactiveCompaniesFunction = inngest.createFunction(
   {
     id: "purge-inactive-companies",
     retries: 0,
-    concurrency: { limit: 1 }
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/purge-inactive-companies" }
   },
-  { event: "carbon/purge-inactive-companies" },
   async ({ event, step, logger }) => {
     const refused = purgeRefusal(event.name, process.env.CARBON_EDITION);
     if (refused) {

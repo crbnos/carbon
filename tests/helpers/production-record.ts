@@ -13,7 +13,7 @@ import {
   postReceipt
 } from "~/modules/inventory/inventory.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { type Company, createJob, seed, unwrap, USER } from "./company";
+import { type Company, createJob, seedBatch, unwrap, USER } from "./company";
 import { testId } from "./database";
 import { handlesOf } from "./handles";
 
@@ -38,7 +38,7 @@ export async function createItem(
 ) {
   const id = `${f.prefix}-${key}`;
   const readableId = `${f.prefix}-${key.toUpperCase()}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -71,7 +71,7 @@ export async function createUnitOfMeasure(
   code: string,
   name: string
 ) {
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("unitOfMeasure")
       .values({ code, name, companyId: f.companyId, createdBy: USER })
@@ -87,7 +87,7 @@ export const retrackItem = (
   itemId: string,
   itemTrackingType: "Inventory" | "Batch"
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .updateTable("item")
       .set({ itemTrackingType })
@@ -138,7 +138,7 @@ export async function addMaterialLine(
 
 /** `quantity` of an untracked item on hand at the company's location. */
 export const stockItem = (f: Company, itemId: string, quantity: number) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .insertInto("itemLedger")
       .values({
@@ -184,7 +184,7 @@ export const seedConsumption = (
   quantity: number,
   operationId: string | null
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .insertInto("itemLedger")
       .values({
@@ -209,7 +209,7 @@ export const seedTrackedEntity = (
   itemId: string,
   quantity: number
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .insertInto("trackedEntity")
       .values({
@@ -235,7 +235,7 @@ export async function seedActivity(
   { quantity = 1, createdAt }: { quantity?: number; createdAt?: string } = {}
 ) {
   const id = testId();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("trackedActivity")
       .values({
@@ -271,7 +271,7 @@ export async function seedActivity(
 /** A scrap reason of the company. */
 export async function createScrapReason(f: Company, name: string) {
   const id = `${f.prefix}-sr-${name.toLowerCase()}`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("scrapReason")
       .values({ id, name, companyId: f.companyId, createdBy: USER })
@@ -287,7 +287,7 @@ export async function receiveLot(
   { key, batch, quantity }: { key: string; batch: string; quantity: number }
 ) {
   const purchaseOrderId = `${f.prefix}-po-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -408,7 +408,7 @@ export async function createJobWithLotLine(
     .returning("id")
     .executeTakeFirstOrThrow();
   const unitId = `${f.prefix}-unit-${key}`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("trackedEntity")
       .values({

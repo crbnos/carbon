@@ -22,28 +22,22 @@ export const apiKeysList = {
   key: "api-keys",
   gate: { "settings.apiKeys": "Edit" },
   ...API_KEYS_PAGING,
-  // The key hash never leaves the server: not to the page, not to an export.
-  query: async (
+  query: (
     client,
     companyId,
     { params, limit, cursor, exactCount, sorts, filters }
-  ) => {
-    const result = await getApiKeys(client, companyId, {
+  ) =>
+    getApiKeys(client, companyId, {
       search: params.get("search"),
       limit,
       cursor,
       exactCount,
       sorts,
       filters
-    });
-    return {
-      ...result,
-      data: result.data?.map(({ keyHash: _keyHash, ...rest }) => rest) ?? null
-    };
-  },
+    }),
   // The column counts the grants; the table's own `scopes` column is unused.
   exportValues: {
-    scopes: (row: Omit<ApiKey, "keyHash">) => {
+    scopes: (row: ApiKey) => {
       const grants = (row.permission ?? []).filter(
         (grant) => grant.level !== "None"
       ).length;

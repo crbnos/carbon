@@ -1,5 +1,5 @@
 -- Lessee leases: what the API may write, and the constraints the lease tables
--- were missing. Spec: .ai/specs/2026-10-11-lessee-leases.md.
+-- were missing. Spec: .ai/specs/implemented/2026-10-11-lessee-leases.md.
 -- Plan: .ai/plans/2026-10-12-lessee-leases-review-fixes.md (C, decision D1).
 --
 -- 1) The API writes a lease only while it is Draft. The `purchasing_*` policies

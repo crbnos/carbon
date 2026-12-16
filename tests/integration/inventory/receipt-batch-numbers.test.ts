@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -16,7 +16,7 @@ async function purchaseOrder(company: Company) {
   const purchaseOrderId = `${company.prefix}-po-batches`;
   const batchItemId = `${company.prefix}-batch`;
   const serialItemId = `${company.prefix}-serial`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values(
@@ -186,7 +186,7 @@ test("a generated batch follows its line's received quantity while the receipt i
     field: "receivedQuantity",
     value: "3"
   });
-  expect(updated.error).toBeFalsy();
+  expect(updated).toBeOk();
 
   const [received] = await batchesOf(company, receiptId);
   expect(received).toMatchObject({ status: "On Hold" });

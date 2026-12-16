@@ -18,6 +18,7 @@
     "license-headers": "oxnode src/scripts/license-headers.ts",
     "migration-order": "oxnode src/scripts/migration-order.ts",
     "test": "vitest run --exclude src/run.test.ts",
+    "test-weight": "oxnode src/scripts/test-weight.ts",
     "typecheck": "tsc --noEmit",
     "workflow-events": "oxnode src/scripts/check-workflow-events.ts"
   },

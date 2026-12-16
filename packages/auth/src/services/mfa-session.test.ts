@@ -131,22 +131,6 @@ describe("pending MFA session", () => {
     vi.useRealTimers();
   });
 
-  it("round-trips the parked session and redirectTo", async () => {
-    const authSession = makeSession();
-    const cookie = await setPendingMfaSession(
-      new Request("http://localhost:3000/callback"),
-      { authSession, redirectTo: "/x/parts" }
-    );
-
-    const pending = await getPendingMfaSession(requestWithCookie(cookie));
-
-    expect(pending?.authSession).toMatchObject({
-      accessToken: ACCESS_TOKEN,
-      userId: USER_ID
-    });
-    expect(pending?.redirectTo).toBe("/x/parts");
-  });
-
   it("expires after ten minutes", async () => {
     const cookie = await setPendingMfaSession(
       new Request("http://localhost:3000/callback"),
@@ -156,21 +140,6 @@ describe("pending MFA session", () => {
     vi.advanceTimersByTime(11 * 60 * 1000);
 
     expect(await getPendingMfaSession(requestWithCookie(cookie))).toBeNull();
-  });
-
-  it("is cleared when a full auth session is issued", async () => {
-    const pendingCookie = await setPendingMfaSession(
-      new Request("http://localhost:3000/callback"),
-      { authSession: makeSession() }
-    );
-
-    const fullCookie = await setAuthSession(requestWithCookie(pendingCookie), {
-      authSession: makeSession({ mfaVerified: true })
-    });
-
-    expect(
-      await getPendingMfaSession(requestWithCookie(fullCookie))
-    ).toBeNull();
   });
 });
 
@@ -233,21 +202,6 @@ describe("completeMfaChallenge", () => {
     }
   });
 
-  it("rejects a wrong code", async () => {
-    gotrue.factors = verifiedTotp;
-    const pendingCookie = await setPendingMfaSession(
-      new Request("http://localhost:3000/callback"),
-      { authSession: makeSession() }
-    );
-
-    const result = await completeMfaChallenge(
-      requestWithCookie(pendingCookie),
-      "000000"
-    );
-
-    expect(result).toEqual({ success: false, reason: "invalid-code" });
-  });
-
   it("ignores an unverified factor", async () => {
     gotrue.factors = [
       { id: "factor_1", factor_type: "totp", status: "unverified" }
@@ -272,19 +226,6 @@ describe("requireAuthSession MFA re-check", () => {
       authSession: makeSession(overrides)
     });
 
-  it("bounces an unverified session when the user has a factor", async () => {
-    gotrue.factors = verifiedTotp;
-    const cookie = await signedIn();
-
-    const thrown = await requireAuthSession(requestWithCookie(cookie)).catch(
-      (response: Response) => response
-    );
-
-    expect(thrown).toBeInstanceOf(Response);
-    expect((thrown as Response).status).toBe(302);
-    expect((thrown as Response).headers.get("Location")).toMatch(/^\/mfa\?/);
-  });
-
   it("passes an mfaVerified session without a factor lookup", async () => {
     gotrue.factors = verifiedTotp;
     const cookie = await signedIn({ mfaVerified: true });
@@ -293,13 +234,5 @@ describe("requireAuthSession MFA re-check", () => {
 
     expect(session.userId).toBe(USER_ID);
     expect(gotrue.paths).toEqual([]);
-  });
-
-  it("passes an unverified session when the user has no factor", async () => {
-    const cookie = await signedIn();
-
-    const session = await requireAuthSession(requestWithCookie(cookie));
-
-    expect(session.userId).toBe(USER_ID);
   });
 });

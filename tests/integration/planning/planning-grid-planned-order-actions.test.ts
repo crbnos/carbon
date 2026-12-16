@@ -7,7 +7,7 @@
 // targets a planned order, when the planned order is of the grid's own type:
 // Make on the production grid, Buy on the purchasing grid.
 
-import { createCompany, type Company, seed } from "@tests/helpers/company";
+import { createCompany, type Company, seedBatch } from "@tests/helpers/company";
 import {
   type PlanningWeek,
   seedPlannedOrder,
@@ -62,7 +62,7 @@ describe("the planning grids' Actions filter over planned orders", () => {
     const seeded = await seedPlanningWeeks(f, 1, "2295-01-01");
     [week] = seeded;
     // a reorder point gives each item a grid row with no demand
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("itemPlanning")
         .set({

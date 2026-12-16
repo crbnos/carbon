@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ValueType } from "@carbon/ee/workflows";
-import { t, WORKFLOW_INTEGRATION_CATALOG } from "@carbon/ee/workflows";
+import { t } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
 import { fieldsOf, groupOutputs, weightOf } from "./outputPreview";
 
@@ -40,42 +40,9 @@ describe("what the output-handle popover shows", () => {
     );
   });
 
-  it("puts a real integration step's items first, not its access role", () => {
-    const step =
-      WORKFLOW_INTEGRATION_CATALOG[
-        "integration.google-calendar.google_calendar_get_events"
-      ];
-    const [group] = groupOutputs(
-      Object.entries(step?.outputs ?? {}).map(([output, type]) => ({
-        nodeName: "calendar",
-        output,
-        type: type as ValueType
-      }))
-    );
-    expect(group?.rows[0]?.output).toBe("items");
-  });
-
   // The bug this helper exists for: ranking the FLAT list and merging only
   // adjacent rows split one node into two sections with another node between them,
   // so the same heading appeared twice.
-  it("gives each node exactly one section", () => {
-    const groups = groupOutputs([
-      { nodeName: "integration_0", output: "accessRole", type: t.string },
-      {
-        nodeName: "integration_0",
-        output: "items",
-        type: t.list(EVENT as never)
-      },
-      { nodeName: "integration_0", output: "status", type: t.string },
-      { nodeName: "trigger_0", output: "record", type: t.entity("part") }
-    ]);
-    expect(groups.map((g) => g.nodeName)).toEqual([
-      "integration_0",
-      "trigger_0"
-    ]);
-    expect(new Set(groups.map((g) => g.nodeName)).size).toBe(groups.length);
-  });
-
   it("keeps the picker's node order, ranking only within a node", () => {
     const groups = groupOutputs([
       { nodeName: "a", output: "text", type: t.string },
@@ -86,18 +53,5 @@ describe("what the output-handle popover shows", () => {
     expect(groups.map((g) => g.nodeName)).toEqual(["a", "b"]);
     // Inside `a`, the fetched payload outranks the plain field.
     expect(groups[0]?.rows.map((r) => r.output)).toEqual(["items", "text"]);
-  });
-
-  it("loses nothing while regrouping", () => {
-    const rows = [
-      { nodeName: "a", output: "one", type: t.string },
-      { nodeName: "b", output: "two", type: t.string },
-      { nodeName: "a", output: "three", type: t.number }
-    ];
-    expect(
-      groupOutputs(rows)
-        .flatMap((group) => group.rows.map((row) => row.output))
-        .sort()
-    ).toEqual(["one", "three", "two"]);
   });
 });

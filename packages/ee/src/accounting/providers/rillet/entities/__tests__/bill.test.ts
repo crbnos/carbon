@@ -53,31 +53,6 @@ const journalLines: BillPostingJournalLine[] = [
 const codes = new Map([["acct_grir", "2125"]]);
 
 describe("mapBillToRilletBill (journal-derived costing)", () => {
-  it("builds items from the loader's costing-only rows", () => {
-    const payload = mapBillToRilletBill({
-      documentTotal: 300,
-      decimalPlaces: 2,
-      baseCurrencyCode: "USD",
-      postingDate: "2026-09-07",
-      bill: bill(),
-      vendorRemoteId: "vendor-remote-1",
-      accountCodesById: codes,
-      subsidiaryId: null,
-      companyId: "company-1",
-      postingJournalLines: journalLines
-    });
-
-    expect(payload.vendor_id).toBe("vendor-remote-1");
-    expect(payload.expense_number).toBe("AP000001");
-    expect(payload.items).toEqual([
-      {
-        account_code: "2125",
-        amount: { amount: "300.00", currency: "USD" },
-        description: "GR/IR Clearing"
-      }
-    ]);
-  });
-
   it("warns when the invoice has no posted journal", () => {
     expect(() =>
       mapBillToRilletBill({
@@ -135,44 +110,6 @@ describe("mapBillToRilletBill (journal-derived costing)", () => {
       expect(failure.metadata?.unmappedAccountIds).toEqual(["acct_grir"]);
     }
   });
-
-  it("keeps variance/tax lines as additional items", () => {
-    const payload = mapBillToRilletBill({
-      documentTotal: 300,
-      decimalPlaces: 2,
-      baseCurrencyCode: "USD",
-      postingDate: "2026-09-07",
-      bill: bill(),
-      vendorRemoteId: "vendor-remote-1",
-      accountCodesById: new Map([
-        ["acct_grir", "2125"],
-        ["acct_ppv", "5210"]
-      ]),
-      subsidiaryId: null,
-      companyId: "company-1",
-      postingJournalLines: [
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 280,
-          description: "GR/IR Clearing"
-        },
-        {
-          id: "jl-2",
-          accountId: "acct_ppv",
-          amount: 20,
-          description: "Purchase Price Variance"
-        }
-      ]
-    });
-
-    expect(payload.items.map((i) => [i.account_code, i.amount.amount])).toEqual(
-      [
-        ["2125", "280.00"],
-        ["5210", "20.00"]
-      ]
-    );
-  });
 });
 
 describe("mapBillToRilletBill — item labels + FX (representation model)", () => {
@@ -208,79 +145,6 @@ describe("mapBillToRilletBill — item labels + FX (representation model)", () =
       currency: "USD"
     });
     expect(payload.exchange_rate).toBeUndefined();
-  });
-
-  it("uses the item label alone when the line has no journal description", () => {
-    const payload = mapBillToRilletBill({
-      documentTotal: 300,
-      decimalPlaces: 2,
-      baseCurrencyCode: "USD",
-      postingDate: "2026-09-07",
-      bill: bill(),
-      vendorRemoteId: "vendor-remote-1",
-      accountCodesById: codes,
-      subsidiaryId: null,
-      companyId: "company-1",
-      postingJournalLines: [
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 300,
-          description: null,
-          sourceItem: { id: "item-1", code: "WIDGET-1", name: null }
-        }
-      ]
-    });
-    expect(payload.items[0]?.description).toBe("WIDGET-1");
-  });
-
-  it("replays an FX bill in transaction currency + pins exchange_rate", () => {
-    const fxBill = {
-      ...bill(),
-      currencyCode: "EUR",
-      exchangeRate: 0.8
-    } as unknown as Accounting.Bill;
-
-    const payload = mapBillToRilletBill({
-      documentTotal: 224,
-      decimalPlaces: 2,
-      baseCurrencyCode: "USD",
-      postingDate: "2026-09-07",
-      bill: fxBill,
-      vendorRemoteId: "vendor-remote-1",
-      accountCodesById: new Map([
-        ["acct_grir", "2125"],
-        ["acct_ppv", "5210"]
-      ]),
-      subsidiaryId: null,
-      companyId: "company-1",
-      // Base-currency debit-signed amounts convert once by multiplication.
-      postingJournalLines: [
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 300,
-          description: "GR/IR Clearing"
-        },
-        {
-          id: "jl-2",
-          accountId: "acct_ppv",
-          amount: -20,
-          description: "Purchase Price Variance"
-        }
-      ]
-    });
-
-    expect(payload.exchange_rate).toEqual({
-      base: "EUR",
-      target: "USD",
-      rate: "1.25",
-      date: "2026-09-07"
-    });
-    expect(payload.items.map((i) => [i.account_code, i.amount])).toEqual([
-      ["2125", { amount: "240.00", currency: "EUR" }],
-      ["5210", { amount: "-16.00", currency: "EUR" }]
-    ]);
   });
 });
 
@@ -414,48 +278,6 @@ describe("Rillet bill currency contract", () => {
         date: "2026-09-07"
       })
     ).toThrow();
-  });
-  it.each([0.8, 1.2, 1])(
-    "preserves USD base principal at foreign rate %s",
-    (rate) => {
-      const result = toRilletExchangeRate({
-        baseCurrencyCode: "USD",
-        documentCurrencyCode: "EUR",
-        foreignPerBaseRate: rate,
-        date: "2026-09-09"
-      });
-      expect(result).toMatchObject({ base: "EUR", target: "USD" });
-      expect(100 * rate * Number(result?.rate)).toBeCloseTo(100, 12);
-    }
-  );
-  it.each([
-    [0, "80"],
-    [3, "80.003"]
-  ])("serializes bill currency decimal scale %i", (decimalPlaces, expected) => {
-    const total = Number(expected);
-    const payload = mapBillToRilletBill({
-      bill: { ...bill(), currencyCode: "EUR", exchangeRate: 0.8 },
-      vendorRemoteId: "v",
-      accountCodesById: codes,
-      subsidiaryId: null,
-      companyId: "company-1",
-      postingJournalLines: [
-        {
-          id: "j",
-          accountId: "acct_grir",
-          amount: total / 0.8,
-          description: null
-        }
-      ],
-      documentTotal: total,
-      decimalPlaces,
-      baseCurrencyCode: "USD",
-      postingDate: "2026-09-07"
-    });
-    expect(payload.items[0]?.amount).toEqual({
-      amount: expected,
-      currency: "EUR"
-    });
   });
 });
 

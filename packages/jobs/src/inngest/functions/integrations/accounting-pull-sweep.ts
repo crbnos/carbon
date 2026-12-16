@@ -443,8 +443,12 @@ async function storePullCursor(
 }
 
 export const accountingPullSweepFunction = inngest.createFunction(
-  { id: "accounting-pull-sweep", retries: 2 },
-  { cron: "*/30 * * * *" }, // every 30 minutes
+  {
+    id: "accounting-pull-sweep",
+    retries: 2,
+    // every 30 minutes
+    triggers: { cron: "*/30 * * * *" }
+  },
   async ({ step }) => {
     const client = getCarbonServiceRole();
 

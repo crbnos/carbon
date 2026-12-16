@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { HStack, IconButton, useViewport } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Badge, HStack, IconButton, useViewport } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { LuSquarePen } from "react-icons/lu";
 import { useUser } from "~/hooks";
 import AvatarMenu from "../../AvatarMenu";
@@ -35,6 +35,11 @@ const Topbar = () => {
             `ml-0` lines it up with the board button in this slot. */}
         <CollapsibleSidebarTrigger className="ml-0" />
         <Breadcrumbs />
+        {user.company.isSandbox ? (
+          <Badge variant="yellow" title={t`Emails go only to your team`}>
+            <Trans>Sandbox</Trans>
+          </Badge>
+        ) : null}
       </div>
       <HStack spacing={1} className="flex-1 justify-end py-2">
         <div className="hidden sm:block">

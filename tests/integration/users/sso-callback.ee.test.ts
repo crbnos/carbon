@@ -12,7 +12,7 @@
 // session the SAML sign-in made, and keeps its users in its own tables.
 
 import { getAuthSession } from "@carbon/auth/session.server";
-import { insertCompany, seed, USER } from "@tests/helpers/company";
+import { insertCompany, USER, seedBatch } from "@tests/helpers/company";
 import { connectLocalTestDatabase, testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -120,7 +120,7 @@ async function authUser(id: string) {
 /** A company with a SAML connection whose proven domain is `domain`. */
 async function connected(domain: string) {
   const companyId = `${prefix}-company-${next++}`;
-  await seed({ db }, (trx) =>
+  await seedBatch({ db }, (trx) =>
     insertCompany(trx, { prefix: companyId, companyId, groupId: companyId })
   );
   const providerId = crypto.randomUUID();

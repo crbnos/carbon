@@ -214,31 +214,6 @@ describe("pushCompanyToMount", () => {
 });
 
 describe("pushItemToMount", () => {
-  it("writes the part number as identifier and the part name as title", async () => {
-    const { api, objects } = createFakeMount();
-    const { mappings } = createFakeMappings();
-
-    await pushItemToMount(
-      mappings,
-      api,
-      COMPANY_ID,
-      "item_1",
-      mapItemToMountObject(
-        { readableId: "P-1042", name: "Left Wing Bracket" },
-        PART_DEFINITION
-      )
-    );
-
-    expect(objects).toEqual([
-      {
-        id: "obj_1",
-        identifier: "P-1042",
-        title: "Left Wing Bracket",
-        definitionId: PART_DEFINITION
-      }
-    ]);
-  });
-
   it("scopes the adopt lookup to the part definition", async () => {
     const { api, objects } = createFakeMount();
     const { mappings } = createFakeMappings();

@@ -224,7 +224,7 @@ export const insertPurchaseOrder = defineServiceFn({
       await service.insertPurchaseOrder(ctx.asCaller.supabase, {
         ...(payload(ctx, input).withGroup().forUpsert() as object),
         defaultSupplierParty: true,
-      } as never)
+      })
     );
   },
 });

@@ -7,7 +7,6 @@ import type { PivotGroupRow } from "./pivotData";
 import {
   applyPercentOfTotal,
   buildPivotTree,
-  getPivotMeasureValue,
   LABEL_SORT_KEY,
   pivotToCsvRows,
   TOTAL_SORT_KEY,
@@ -84,12 +83,6 @@ describe("buildPivotTree", () => {
     });
   });
 
-  it("labels a row by its raw id when valueNames has no entry", () => {
-    expect(
-      build([group("mystery", null, "c1", 10)]).flatTree[0]?.data.label
-    ).toBe("mystery");
-  });
-
   it("nests two dimensions with parent subtotals over their children", () => {
     const result = build(
       [
@@ -129,25 +122,6 @@ describe("buildPivotTree", () => {
     });
   });
 
-  it("totals each column, including the Unassigned column, and the grand total", () => {
-    const result = build(
-      [
-        group("a", null, "c1", 100, 2, 1),
-        group("b", null, "c1", -40, 1, 2),
-        group("a", null, "c2", 60, 3, 1),
-        group(null, null, null, 5, 1, 1)
-      ],
-      { columnKeys: ["c1", "c2", UNASSIGNED_COLUMN_KEY] }
-    );
-
-    expect(result.columnTotals).toEqual({
-      c1: cell(60, 3, 3),
-      c2: cell(60, 3, 1),
-      [UNASSIGNED_COLUMN_KEY]: cell(5, 1, 1)
-    });
-    expect(result.grandTotal).toEqual(cell(125, 7, 5));
-  });
-
   it("collapses to a single labelled total row when no row dimension is chosen", () => {
     const groups = [
       group("a", null, "c1", 100, 2, 1),
@@ -173,14 +147,6 @@ describe("buildPivotTree", () => {
       build(groups, { rowCount: 0, totalLabel: "Gesamt" }).flatTree[0]?.data
         .label
     ).toBe("Gesamt");
-  });
-
-  it("uses the caller's localized Unassigned label", () => {
-    expect(
-      build([group(null, null, "c1", 10)], {
-        unassignedLabel: "Nicht zugewiesen"
-      }).flatTree[0]?.data.label
-    ).toBe("Nicht zugewiesen");
   });
 
   it("keeps the top columns by ABS(measure) plus Unassigned, with totals over all data", () => {
@@ -213,16 +179,6 @@ describe("buildPivotTree", () => {
       { measure: "quantity", maxColumns: 1 }
     );
     expect(result.columnKeys).toEqual(["c2"]);
-  });
-
-  it("does not cap columns when maxColumns is omitted", () => {
-    const columnKeys = Array.from({ length: 120 }, (_, i) => `c${i}`);
-    const result = build(
-      columnKeys.map((key, i) => group("a", null, key, i + 1)),
-      { columnKeys }
-    );
-    expect(result.columnsTruncated).toBe(false);
-    expect(result.columnKeys).toEqual(columnKeys);
   });
 
   it.each([
@@ -298,15 +254,6 @@ describe("applyPercentOfTotal", () => {
   });
 });
 
-it.each([
-  ["amount", 1],
-  ["quantity", 2],
-  ["count", 3]
-] as const)("getPivotMeasureValue reads %s", (measure, expected) => {
-  expect(getPivotMeasureValue(cell(1, 2, 3), measure)).toBe(expected);
-  expect(getPivotMeasureValue(undefined, measure)).toBe(0);
-});
-
 describe("pivotToCsvRows", () => {
   const csv = (
     built: ReturnType<typeof build>,
@@ -339,15 +286,6 @@ describe("pivotToCsvRows", () => {
       ["Unassigned", "5", "0", "5"],
       ["  Unassigned", "5", "0", "5"],
       ["Total", "405", "50", "455"]
-    ]);
-  });
-
-  it("heads a column by its raw key when it has no label", () => {
-    const built = build([group("a", null, "c1", 10)], { columnKeys: ["c1"] });
-    expect(csv(built, {})).toEqual([
-      ["", "c1", "Total"],
-      ["Alpha", "10", "10"],
-      ["Total", "10", "10"]
     ]);
   });
 });

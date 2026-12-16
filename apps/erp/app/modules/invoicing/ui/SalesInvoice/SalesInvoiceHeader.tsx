@@ -21,7 +21,9 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
+import type { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
 import { formatDate } from "@carbon/utils/date";
+import { isInvoiceSendNotConfigured } from "@carbon/utils/invoice-send";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -134,6 +136,7 @@ const SalesInvoiceHeader = () => {
   const routeData = useRouteData<
     {
       salesInvoice: SalesInvoice;
+      paymentTerm: typeof DEFAULT_PAYMENT_TERM | null;
       salesInvoiceLines: SalesInvoiceLine[];
       defaultCc: string[];
       orgHasCredits: boolean;
@@ -358,11 +361,20 @@ const SalesInvoiceHeader = () => {
             <Trans>Emailed</Trans>
           </Status>
         ))}
-      {showNotSent && (
-        <Status color="red" tooltip={salesInvoice.sendError}>
-          <Trans>Not sent</Trans>
-        </Status>
-      )}
+      {showNotSent &&
+        (isInvoiceSendNotConfigured(salesInvoice.sendError) ? (
+          // The fix is in Settings → Integrations: the badge links there, as
+          // the Stripe badge links to the Stripe invoice.
+          <Link to={path.to.integrations} className="no-underline">
+            <Status color="red" tooltip={salesInvoice.sendError}>
+              <Trans>Not sent</Trans>
+            </Status>
+          </Link>
+        ) : (
+          <Status color="red" tooltip={salesInvoice.sendError}>
+            <Trans>Not sent</Trans>
+          </Status>
+        ))}
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a
           href={routeData.stripeInvoiceUrl}
@@ -581,7 +593,8 @@ const SalesInvoiceHeader = () => {
         invoiceId={invoiceId}
         customerId={salesInvoice.invoiceCustomerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
-        dateDue={salesInvoice.dateDue}
+        dateIssued={salesInvoice.dateIssued}
+        paymentTerm={routeData.paymentTerm}
         isOpen={postingModal.isOpen}
         onClose={postingModal.onClose}
         linesToShip={linesNotAssociatedWithSO}

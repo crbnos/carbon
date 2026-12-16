@@ -6,7 +6,7 @@
  * Pure rules behind the inspection entry grids (ERP `InspectionMeasurementGrid`,
  * MES `InspectionMeasurementMatrix`): the layout default, the limits label,
  * and how a pasted block or a "Pass all" maps onto cells. No React, no I/O.
- * Spec: `.ai/specs/2026-11-05-inspection-entry-ergonomics.md`.
+ * Spec: `.ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md`.
  */
 
 import type { ToleranceLimits } from "@carbon/database/inspection-verdict";

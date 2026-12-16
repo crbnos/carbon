@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { database } from "@carbon/database/postgrest";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -75,8 +76,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // Re-checked: the code may have been put on a document while the modal was open.
-  const usage = await getUnitOfMeasureUsage(client, uomId);
-  if (usage.error) {
+  const db = database(client);
+  const usage = await getUnitOfMeasureUsage(db, uomId);
+  if (usage.isErr()) {
     throw redirect(
       path.to.uoms,
       await flash(
@@ -86,7 +88,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const inUse = usage.data ?? [];
+  const inUse = usage.value;
   if (inUse.length > 0) {
     throw redirect(
       path.to.uoms,
@@ -100,14 +102,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const { error: deleteTypeError } = await deleteUnitOfMeasure(client, uomId);
-  if (deleteTypeError) {
+  const deleted = await deleteUnitOfMeasure(db, uomId);
+  if (deleted.isErr()) {
     throw redirect(
       path.to.uoms,
       await flash(
         request,
         // The trigger's refusal names the referencing tables — show it.
-        error(deleteTypeError, "Failed to delete unit of measure")
+        error(deleted.error, "Failed to delete unit of measure")
       )
     );
   }

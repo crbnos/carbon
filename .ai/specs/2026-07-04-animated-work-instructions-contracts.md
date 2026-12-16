@@ -1,7 +1,9 @@
 # Animated Work Instructions — Shared Contracts (Phase 0)
 
-These contracts bind three components: the geometry service (`services/geometry`,
-Python), the viewer (`packages/viewer`, TypeScript), and the ERP/Inngest layer.
+> Status: implemented (on main)
+
+These contracts bind three components: the geometry service (`apps/assembler`,
+Rust), the viewer (`packages/viewer`, TypeScript), and the ERP/Inngest layer.
 Change them only by updating all three.
 
 ## 1. Stable node IDs

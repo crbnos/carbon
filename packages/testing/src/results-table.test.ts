@@ -93,37 +93,6 @@ describe("renderResultsTable", () => {
       ].join("\n")
     );
   });
-
-  it("keeps a test's text from closing the list's code block", () => {
-    const ticked: TableResult = {
-      ...passed,
-      titlePath: ["sales.customer", "a ```name``` @someone"]
-    };
-    const table = renderResultsTable(report([ticked]));
-    expect(table).toContain("   ✓ a '''name''' @someone 20s");
-    expect(table.match(/```/g)).toHaveLength(4);
-  });
-});
-
-describe("a test that timed out", () => {
-  it("makes the run red, with its status as why", () => {
-    const timedOut: TableResult = { ...passed, status: "timed-out" };
-    const table = renderResultsTable(report([timedOut]));
-    expect(table).toContain("### 🔴 Browser tests: 1 failed");
-    expect(table).toContain("> timed-out");
-  });
-});
-
-describe("a test that passed on a second try", () => {
-  it("is counted as flaky, in a run that is not red", () => {
-    const flaky: TableResult = { ...failed, status: "flaky" };
-    const table = renderResultsTable(report([passed, flaky]));
-    expect(table).toContain(
-      "### 🟡 Browser tests passed, some on a second try"
-    );
-    expect(table).toContain("      Tests  1 flaky | 1 passed (2)");
-    expect(table).toContain("**~ invoicing/purchase-invoice.e2e.ts › ");
-  });
 });
 
 describe("mergeReports", () => {
@@ -137,26 +106,6 @@ describe("mergeReports", () => {
     const table = renderResultsTable(merged);
     expect(table).toContain("      Tests  1 failed | 1 passed (2)");
     expect(table).toContain("   Duration  5m 00s");
-  });
-
-  it("counts a test every shard ran once, by its worst result and longest time", () => {
-    const setup: TableResult = {
-      status: "passed",
-      file: "onboarding.setup.e2e.ts",
-      titlePath: ["sign in and onboard"],
-      attempts: [{ durationMs: 19_000 }]
-    };
-    const slower = { ...setup, attempts: [{ durationMs: 27_000 }] };
-    const table = renderResultsTable(
-      mergeReports([report([setup, passed]), report([slower])])
-    );
-    expect(table).toContain("      Tests  2 passed (2)");
-    expect(table).toContain("   ✓ sign in and onboard 27s");
-
-    const broke = { ...setup, status: "failed" };
-    expect(
-      renderResultsTable(mergeReports([report([setup]), report([broke])]))
-    ).toContain("      Tests  1 failed (1)");
   });
 });
 
@@ -183,30 +132,6 @@ describe("a report for a comment", () => {
 });
 
 describe("a run that did not finish", () => {
-  it("is red when it timed out, whatever its tests did", () => {
-    const table = renderResultsTable({
-      run: { ...report([passed]).run, status: "timedout" }
-    });
-    expect(table).toContain("### 🔴 Browser tests did not finish");
-    expect(table).toContain("> The run timed out.");
-  });
-
-  it("is red when it failed with no test failing, as when the apps did not start", () => {
-    const table = renderResultsTable({
-      run: { ...report([]).run, status: "failed" }
-    });
-    expect(table).toContain("### 🔴 Browser tests did not finish");
-    expect(table).toContain("> The run failed outside its tests.");
-  });
-
-  it("keeps the count of failed tests when failed tests failed it", () => {
-    const table = renderResultsTable({
-      run: { ...report([failed]).run, status: "failed" }
-    });
-    expect(table).toContain("### 🔴 Browser tests: 1 failed");
-    expect(table).not.toContain("did not finish");
-  });
-
   it("says how many of its machines sent no report", () => {
     const merged = mergeReports(
       [

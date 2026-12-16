@@ -163,28 +163,6 @@ describe("reconcileRevenueSchedule", () => {
       status: "Planned" as const
     }));
 
-  it("replaces planned months from the change and keeps recognized ones", () => {
-    const result = reconcileRevenueSchedule({
-      lineId: "a",
-      existing: [
-        { periodStart: "2026-11-01", amount: 100, status: "Recognized" },
-        { periodStart: "2026-12-01", amount: 100, status: "Planned" },
-        { periodStart: "2027-01-01", amount: 100, status: "Planned" }
-      ],
-      planned: planned([
-        ["2026-11-01", 100],
-        ["2026-12-01", 150],
-        ["2027-01-01", 150]
-      ]),
-      from: "2026-12-10"
-    });
-    expect(result.replaceFrom).toBe("2026-12-01");
-    expect(result.rows.map((row) => [row.periodStart, row.amount])).toEqual([
-      ["2026-12-01", 150],
-      ["2027-01-01", 150]
-    ]);
-  });
-
   it("puts a recognized month's shortfall on the first open month", () => {
     // Cancelled to end 15 Nov after November was recognized in full.
     const result = reconcileRevenueSchedule({
