@@ -7,6 +7,7 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RampApiError, type RampClient } from "./client";
 import { getRampIntegration, RAMP } from "./connection";
+import { rampOwnsCodingSurface } from "./modes";
 
 const logger = getLogger("ee", "ramp");
 
@@ -209,7 +210,11 @@ export async function pushChartOfAccounts(
   companyId: string
 ): Promise<{ created: number; updated: number; pushed: number }> {
   const integration = await getRampIntegration(serviceRole, companyId);
-  if (!integration) return { created: 0, updated: 0, pushed: 0 };
+  // The accounts Ramp offers are published by the system that holds its
+  // accounting connection.
+  if (!integration || !rampOwnsCodingSurface(integration.metadata)) {
+    return { created: 0, updated: 0, pushed: 0 };
+  }
 
   const { client, metadata } = integration;
 

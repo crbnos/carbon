@@ -8,6 +8,7 @@ import { chunk } from "./chart-of-accounts";
 import { RampApiError, type RampClient } from "./client";
 import { RAMP_FIELD_OPTIONS_BATCH_SIZE } from "./coding";
 import { getRampIntegration, RAMP } from "./connection";
+import { rampOwnsCodingSurface } from "./modes";
 
 // /********************************************************\
 // *   Custom SINGLE_CHOICE field convergence (shared)     *
@@ -473,7 +474,11 @@ export async function pushCustomSingleChoiceField(
 }> {
   const zero = { created: 0, renamed: 0, hidden: 0, shown: 0, pushed: 0 };
   const integration = await getRampIntegration(serviceRole, companyId);
-  if (!integration) return zero;
+  // The fields Ramp offers are published by the system that holds its
+  // accounting connection.
+  if (!integration || !rampOwnsCodingSurface(integration.metadata)) {
+    return zero;
+  }
 
   const { client } = integration;
 

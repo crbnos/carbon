@@ -8,7 +8,12 @@
 
 import type { Database } from "@carbon/database";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
-import { getRampIntegration } from "@carbon/ee/ramp.server";
+import {
+  getRampIntegration,
+  pushChartOfAccounts,
+  pushCostCenters,
+  pushProjects
+} from "@carbon/ee/ramp.server";
 import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, describe, vi } from "vitest";
@@ -301,6 +306,29 @@ describe("rampOnUninstall", () => {
       expect(
         await uninstall(client, ours, [carbon("linked")], "push-only")
       ).toEqual([["carbon", "linked"]]);
+    }));
+});
+
+describe("the hourly push of Carbon's accounts, cost centers and projects", () => {
+  // The fake Ramp refuses any request it does not know, as Ramp refuses these
+  // without `accounting:write`.
+  test("sends nothing while another system holds Ramp's accounting connection", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      businesses.set(tokenOf(ours), { connections: [], webhooks: [] });
+      await connect(ours, "push-only");
+
+      expect(await pushChartOfAccounts(client, ours.companyId)).toMatchObject({
+        pushed: 0
+      });
+      expect(await pushCostCenters(client, ours.companyId)).toMatchObject({
+        pushed: 0
+      });
+      expect(await pushProjects(client, ours.companyId)).toMatchObject({
+        pushed: 0
+      });
     }));
 });
 
