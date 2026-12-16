@@ -114,6 +114,11 @@ export type ReconcileEntityInput = {
    */
   charge?: ChargePolicyInput | null;
   /**
+   * journalEntry only, "Purchase Invoice" source: the invoice stands for a
+   * bill another system posted, and Carbon sends what its posting differs by.
+   */
+  externalBill?: boolean;
+  /**
    * bill only: a posted "Purchase Invoice" journal exists for this bill —
    * the input the account-costed replay needs (the re-drive condition).
    */
@@ -286,7 +291,8 @@ function reconcileJournal(input: ReconcileEntityInput): ReconcileDecision {
       memoParty: input.context.memoParty ?? null,
       inventoryAdjustmentEntitySyncEnabled:
         input.context.inventoryAdjustmentEnabled,
-      charge: input.charge ?? null
+      charge: input.charge ?? null,
+      externalBill: input.externalBill ?? false
     });
     if (planned.action === "push") {
       actions.push({ kind: "enqueue", request: planned.request });

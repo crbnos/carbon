@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: LicenseRef-Carbon-Commercial
+// Carbon Enterprise file, licensed only under the Carbon Commercial License
+// (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
+
+// What QuickBooks is sent for an invoice whose bill Ramp posted there. Ramp's
+// and QuickBooks' HTTP APIs are the fakes; the receipt, the invoice, its void
+// and the plan for each journal are the app's own.
+
+import { ProviderID } from "@carbon/ee/accounting";
+import { linkRampBillToInvoice } from "@carbon/ee/ramp.server";
+import { qboProvider } from "@packages/ee/src/accounting/providers/provider-test-fixture";
+import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
+import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
+import { loadIntegrationTopology } from "@packages/jobs/src/inngest/functions/integrations/topology";
+import { USER } from "@tests/helpers/company";
+import { rampApi, storeRampSettings } from "@tests/helpers/ramp";
+import {
+  type BillLine,
+  codedTo,
+  createReceivedOrder,
+  usd
+} from "@tests/helpers/ramp-order";
+import { expect, test } from "@tests/helpers/test";
+import { afterEach, beforeEach, vi } from "vitest";
+
+type QboEntry = {
+  PrivateNote?: string;
+  Line: {
+    Amount: number;
+    Description?: string;
+    JournalEntryLineDetail: {
+      PostingType: "Debit" | "Credit";
+      AccountRef: { value: string };
+    };
+  }[];
+};
+
+let api: ReturnType<typeof rampApi>;
+/** Journal entries QuickBooks was sent. */
+let entries: QboEntry[];
+/** Everything else QuickBooks was asked to write. */
+let otherWrites: string[];
+/** QuickBooks' rate for a foreign bill, by currency. */
+let rates: Record<string, number>;
+
+beforeEach(() => {
+  api = rampApi();
+  entries = [];
+  otherWrites = [];
+  rates = {};
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (!url.host.endsWith("quickbooks.api.intuit.com"))
+      return api.fetch(input, init);
+    if (url.pathname.endsWith("/exchangerate")) {
+      const rate = rates[url.searchParams.get("sourcecurrencycode")!];
+      return Response.json(rate ? { ExchangeRate: { Rate: rate } } : {});
+    }
+    if ((init?.method ?? "GET") === "GET")
+      return Response.json({ QueryResponse: {} });
+    if (!url.pathname.endsWith("/journalentry")) {
+      otherWrites.push(url.pathname);
+      return Response.json({});
+    }
+    entries.push(JSON.parse(String(init!.body)) as QboEntry);
+    return Response.json({ JournalEntry: { Id: `je-${entries.length}` } });
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+/** The entry's lines as [account, amount], debits positive. */
+const booked = (entry: QboEntry | undefined) =>
+  entry?.Line.map((line) => [
+    line.JournalEntryLineDetail.AccountRef.value,
+    line.JournalEntryLineDetail.PostingType === "Debit"
+      ? line.Amount
+      : -line.Amount
+  ]);
+
+/** A received order in Ramp and Carbon, and QuickBooks connected to Carbon. */
+async function connected(
+  args: Parameters<typeof createReceivedOrder>,
+  { adjust = "true", provider = ProviderID.QUICKBOOKS as string } = {}
+) {
+  const t = await createReceivedOrder(...args);
+  const { db, companyId } = t;
+  const metadata = { settings: { syncEnabled: true } };
+  await db
+    .insertInto("companyIntegration")
+    .values({
+      id: provider,
+      companyId,
+      active: true,
+      metadata: metadata as never,
+      updatedBy: "system"
+    })
+    .execute();
+  if (adjust) await storeRampSettings(t, { pushBillAdjustments: adjust });
+  await t.mapping.link("account", t.account("inventory"), provider, "81");
+  await t.mapping.link("account", t.account("payables"), provider, "33");
+
+  let run = 0;
+  /** Plan every posted journal not yet planned, as the event path does. */
+  const plan = async () => {
+    const journals = await db
+      .selectFrom("journal")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("sourceType", "=", "Purchase Invoice")
+      .where("status", "=", "Posted")
+      .execute();
+    const client = args[1];
+    return reconcileEntities({
+      client,
+      database: db,
+      companyId,
+      providerId: provider,
+      integrationMetadata: metadata,
+      topology: await loadIntegrationTopology(client, companyId),
+      createdBy: USER,
+      scope: `run-${++run}`,
+      refs: journals.map(({ id }) => ({
+        entityType: "journalEntry" as const,
+        entityId: id
+      }))
+    });
+  };
+  const send = () =>
+    drainSyncOperations({
+      client: args[1],
+      database: db,
+      companyId,
+      integration: provider,
+      provider: qboProvider({ companyId }),
+      integrationMetadata: metadata
+    });
+  return {
+    ...t,
+    plan,
+    send,
+    syncBills: () => t.sync({ pushBillAdjustments: adjust === "true" }),
+    /** Ramp's bills come in, and what they posted goes to QuickBooks. */
+    run: async () => {
+      const bills = await t.sync({ pushBillAdjustments: adjust === "true" });
+      await plan();
+      await send();
+      return bills;
+    },
+    operations: () =>
+      db
+        .selectFrom("accountingSyncOperation")
+        .select(["status", "errorCode", "errorMessage"])
+        .where("companyId", "=", companyId)
+        .where("integration", "=", provider)
+        .where("entityType", "=", "journalEntry")
+        .orderBy("createdAt")
+        .execute()
+  };
+}
+
+test("a bill both sides book alike sends nothing, and says so", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [t.bill()];
+
+  expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
+
+  expect(entries).toEqual([]);
+  expect(otherWrites).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({
+      status: "Skipped",
+      errorMessage: expect.stringContaining("nothing to adjust")
+    })
+  ]);
+});
+
+test("a price above the order's moves from the coded account to stock", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [t.bill([t.orderLineOf(110)])];
+
+  expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
+
+  expect(entries).toHaveLength(1);
+  expect(booked(entries[0])).toEqual([
+    ["81", 10],
+    ["85", -10]
+  ]);
+  expect(otherWrites).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({ status: "Completed" })
+  ]);
+});
+
+test("a bill coded to the wrong account is moved to received-not-invoiced", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [
+    t.bill([
+      {
+        ...t.orderLineOf(100),
+        // Not an account Carbon is mapped to.
+        accounting_field_selections: codedTo("62", "Job materials")
+      } as BillLine
+    ])
+  ];
+
+  expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
+
+  expect(booked(entries[0])).toEqual([
+    ["85", 100],
+    ["62", -100]
+  ]);
+});
+
+test("freight coded to the account Carbon posts it to sends nothing", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [
+    t.bill([
+      t.orderLineOf(100),
+      {
+        amount: usd(15),
+        accounting_field_selections: codedTo("90", "Freight in")
+      } as BillLine
+    ])
+  ];
+
+  expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
+
+  expect(entries).toEqual([]);
+});
+
+test("a bill that changes is adjusted once for what it was, once back and once for what it is", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [t.bill([t.orderLineOf(110)])];
+  await t.run();
+  api.bills = [t.bill([t.orderLineOf(120)])];
+
+  await t.run();
+
+  expect(entries.map(booked)).toEqual([
+    [
+      ["81", 10],
+      ["85", -10]
+    ],
+    expect.arrayContaining([
+      ["81", -10],
+      ["85", 10]
+    ]),
+    [
+      ["81", 20],
+      ["85", -20]
+    ]
+  ]);
+});
+
+test("a bill deleted in Ramp takes its adjustment back", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [t.bill([t.orderLineOf(110)])];
+  await t.run();
+  api.bills = [];
+
+  await t.run();
+
+  expect(entries).toHaveLength(2);
+  const total = new Map<string, number>();
+  for (const [account, amount] of entries.flatMap((e) => booked(e) ?? []))
+    total.set(
+      String(account),
+      (total.get(String(account)) ?? 0) + Number(amount)
+    );
+  expect([...total.values()]).toEqual([0, 0]);
+});
+
+test("a second run sends nothing again", async ({ db, client }) => {
+  const t = await connected([db, client, api]);
+  api.bills = [t.bill([t.orderLineOf(110)])];
+  await t.run();
+
+  await t.run();
+
+  expect(entries).toHaveLength(1);
+});
+
+test("an invoice linked by hand after it was recorded as excluded is adjusted", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  const id = crypto.randomUUID();
+  api.bills = [t.bill([t.orderLineOf(110)], { id })];
+  await t.syncBills();
+  const [invoice] = await t.invoices();
+  // As if a person had entered it: no mapping.
+  await t.mapping.unlink("bill", invoice!.id, "ramp");
+  await t.plan();
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({ status: "Excluded", errorCode: "FAMILY_OFF" })
+  ]);
+
+  await linkRampBillToInvoice(t.db, {
+    companyId: t.companyId,
+    userId: USER,
+    invoiceId: invoice!.id,
+    rampBill: id
+  });
+  await t.run();
+
+  expect(entries.map(booked)).toEqual([
+    [
+      ["81", 10],
+      ["85", -10]
+    ]
+  ]);
+});
+
+test.for([
+  ["the switch was never saved", undefined],
+  ["the switch is off", "false"]
+] as const)("nothing is sent while %s", async ([, adjust], { db, client }) => {
+  const t = await connected([db, client, api], { adjust: adjust ?? "" });
+  api.bills = [t.bill([t.orderLineOf(110)])];
+
+  expect(await t.run()).toMatchObject({ created: 1 });
+
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({ status: "Excluded", errorCode: "FAMILY_OFF" })
+  ]);
+});
+
+test("a line the bill leaves uncoded parks the adjustment with the reason", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  const line = t.orderLineOf(110);
+  delete line.accounting_field_selections;
+  api.bills = [t.bill([line])];
+
+  await t.run();
+
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({
+      status: "Warning",
+      errorMessage: expect.stringContaining("had no account")
+    })
+  ]);
+});
+
+/** The order in euros, which Carbon converts at 1 and QuickBooks at `rate`. */
+async function connectedInEuros(
+  args: Parameters<typeof createReceivedOrder>,
+  rate: number | null
+) {
+  const t = await connected(args);
+  if (rate !== null) rates.EUR = rate;
+  await t.db
+    .updateTable("purchaseOrder")
+    .set({ currencyCode: "EUR" })
+    .where("id", "=", t.orderId)
+    .where("companyId", "=", t.companyId)
+    .execute();
+  await t.db
+    .insertInto("exchangeRateOverride")
+    .values({
+      companyId: t.companyId,
+      currencyCode: "EUR",
+      rate: 1,
+      createdBy: USER
+    })
+    .execute();
+  await t.db
+    .updateTable("accountDefault")
+    .set({
+      realizedExchangeGainAccount: t.account("sales-discount"),
+      realizedExchangeLossAccount: t.account("adjustment-variance")
+    })
+    .where("companyId", "=", t.companyId)
+    .execute();
+  await t.mapping.link(
+    "account",
+    t.account("sales-discount"),
+    "quickbooks",
+    "70"
+  );
+  await t.mapping.link(
+    "account",
+    t.account("adjustment-variance"),
+    "quickbooks",
+    "71"
+  );
+  const euros = (amount: number) => ({
+    amount: amount * 100,
+    currency_code: "EUR"
+  });
+  api.bills = [
+    t.bill([{ ...t.orderLineOf(100), amount: euros(100) } as BillLine], {
+      amount: euros(100)
+    })
+  ];
+  return t;
+}
+
+test.for([
+  ["a higher rate leaves a loss", 1.1, "71", 10],
+  ["a lower rate leaves a gain", 0.9, "70", -10]
+] as const)(
+  "a foreign bill QuickBooks converted at %s",
+  async ([, rate, account, amount], { db, client }) => {
+    const t = await connectedInEuros([db, client, api], rate);
+
+    expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
+
+    expect(entries).toHaveLength(1);
+    expect(booked(entries[0])).toEqual([
+      ["85", -amount],
+      [account, amount]
+    ]);
+  }
+);
+
+test("a foreign bill waits with the reason when QuickBooks has no rate", async ({
+  db,
+  client
+}) => {
+  const t = await connectedInEuros([db, client, api], null);
+
+  expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
+
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({
+      status: "Warning",
+      errorMessage: expect.stringContaining("no EUR exchange rate")
+    })
+  ]);
+});
+
+test("another accounting provider is not sent the adjustment", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api], { provider: ProviderID.XERO });
+  api.bills = [t.bill([t.orderLineOf(110)])];
+  await t.syncBills();
+
+  await t.plan();
+
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({ status: "Excluded", errorCode: "FAMILY_OFF" })
+  ]);
+});

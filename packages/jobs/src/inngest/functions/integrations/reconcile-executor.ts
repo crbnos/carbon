@@ -45,6 +45,7 @@ import {
   insertTerminalSyncOperations,
   isJournalEntryPostingEnabled,
   loadChargePolicyInputs,
+  loadExternalBillJournalIds,
   resolveMemoJournalParty,
   resolvePaymentJournalFamily,
   type SyncOperationRequest,
@@ -295,7 +296,16 @@ export async function reconcileEntities(args: {
     // VOID journal resolves to the same row as the posting journal (one
     // batch of queries, keyed by journal id).
     let chargeByJournalId = new Map<string, ChargePolicyInput>();
+    let externalBillJournalIds = new Set<string>();
     if (entityType === "journalEntry") {
+      externalBillJournalIds = await loadExternalBillJournalIds(args.client, {
+        companyId: args.companyId,
+        providerId: args.providerId,
+        settings,
+        journalIds: ids.filter(
+          (id) => snapshotById.get(id)?.sourceType === "Purchase Invoice"
+        )
+      });
       const cardJournalIds = ids.filter(
         (id) => snapshotById.get(id)?.sourceType === "Charge"
       );
@@ -513,7 +523,8 @@ export async function reconcileEntities(args: {
                 normalCovered: coveredEntityIds.has(entityId),
                 reversalCovered: coveredEntityIds.has(`${entityId}:reversal`)
               },
-              charge: chargeByJournalId.get(entityId) ?? null
+              charge: chargeByJournalId.get(entityId) ?? null,
+              externalBill: externalBillJournalIds.has(entityId)
             }
           : {}),
         ...(entityType === "bill"

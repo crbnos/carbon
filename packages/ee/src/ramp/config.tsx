@@ -20,7 +20,7 @@ import {
 import {
   rampOwnsCodingSurface,
   resolveRampMode,
-  resolveRampModeProfile
+  resolveRampCapabilities
 } from "./lib/modes";
 import { RAMP_OAUTH_SCOPES, RAMP_PUSH_ONLY_OAUTH_SCOPES } from "./scopes";
 
@@ -151,7 +151,7 @@ export const Ramp = defineIntegration({
   /**
    * Ramp's capabilities are a property of the INSTALL, not the integration: in
    * push-only mode another system holds the accounting seat, so Carbon owns
-   * neither the coding surface nor the AP ledger family. `resolveRampModeProfile`
+   * neither the coding surface nor the AP ledger family. `resolveRampCapabilities`
    * defaults an install with no stored mode to `provider` — today's behaviour.
    */
   /**
@@ -181,10 +181,7 @@ export const Ramp = defineIntegration({
         : stored.accountingConnectionProvider
     };
   },
-  resolveInstallCapabilities: (metadata: unknown) =>
-    resolveRampModeProfile(
-      (metadata ?? {}) as { syncMode?: "provider" | "push-only" }
-    ).capabilities,
+  resolveInstallCapabilities: resolveRampCapabilities,
   modes: [
     {
       id: "provider",

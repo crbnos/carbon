@@ -20,7 +20,7 @@ import {
   type SpendInstallMode
 } from "../../spend/types";
 import type { SpendCapabilities } from "../../sync/capabilities";
-import type { RampIntegrationMetadata } from "./models";
+import { type RampIntegrationMetadata, readRampSyncGate } from "./models";
 
 /** Ramp's own vocabulary for the things it sends Carbon. */
 export type RampInboundFamily =
@@ -125,6 +125,21 @@ export function resolveRampModeProfile(
   metadata: Pick<RampIntegrationMetadata, "syncMode">
 ): RampModeProfile {
   return RAMP_MODE_PROFILES[resolveRampMode(metadata)];
+}
+
+/**
+ * One install's capabilities, from its stored metadata: the mode's, and with
+ * the bill adjustment switch on, the `ap` family as one Carbon still adjusts.
+ */
+export function resolveRampCapabilities(stored: unknown): SpendCapabilities {
+  const gate = readRampSyncGate(stored);
+  const { capabilities } = resolveRampModeProfile(gate);
+  const adjusts =
+    capabilities.ownsLedgerFamilies.includes("ap") &&
+    gate.sync.pushBillAdjustments;
+  return adjusts
+    ? { ...capabilities, adjustedLedgerFamilies: ["ap"] }
+    : capabilities;
 }
 
 /**

@@ -20,9 +20,15 @@
 
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
-import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
+import {
+  accountingSyncOperationStatus,
+  purchaseInvoiceStatus
+} from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
-import { getAccountMappings } from "@carbon/ee/accounting";
+import {
+  BILL_ADJUSTMENT_PROVIDERS,
+  getAccountMappings
+} from "@carbon/ee/accounting";
 import {
   type ImportedRampBill,
   importedRampBillMetadata,
@@ -42,6 +48,7 @@ import {
   readImportedRampBill
 } from "@carbon/ee/ramp.server";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
 import {
@@ -229,6 +236,7 @@ type OrderBillRun = {
   ramp: RampClient;
   /** Null when no accounting integration is connected to Carbon. */
   accountsByRemoteId: ReadonlyMap<string, string> | null;
+  accountingIntegrationId: string | undefined;
 };
 
 async function buildOrderBillLines(
@@ -550,6 +558,49 @@ async function syncOrderBill(
   }
 }
 
+/**
+ * Send the adjustment of an invoice posted before it was linked to its bill.
+ * Its journal was recorded as excluded, because payables are Ramp's to post,
+ * and a journal with an outcome is not planned again.
+ */
+async function sendLinkedBillAdjustment(
+  run: OrderBillRun,
+  invoiceRowId: string
+): Promise<void> {
+  const { ctx, accountingIntegrationId } = run;
+  if (
+    !ctx.metadata.sync.pushBillAdjustments ||
+    !accountingIntegrationId ||
+    !BILL_ADJUSTMENT_PROVIDERS.has(accountingIntegrationId)
+  ) {
+    return;
+  }
+  await ctx.db
+    .updateTable("accountingSyncOperation")
+    .set({
+      status: "Pending",
+      errorCode: null,
+      errorMessage: null,
+      updatedBy: "system",
+      updatedAt: datetime.timestamp()
+    })
+    .where("companyId", "=", ctx.companyId)
+    .where("integration", "=", accountingIntegrationId)
+    .where("entityType", "=", "journalEntry")
+    .where("direction", "=", "push-to-accounting")
+    .where("status", "in", accountingSyncOperationStatus.from("Pending"))
+    .where("errorCode", "=", "FAMILY_OFF")
+    .where("entityId", "in", (eb) =>
+      eb
+        .selectFrom("journalLine")
+        .select("journalLine.journalId")
+        .where("journalLine.companyId", "=", ctx.companyId)
+        .where("journalLine.documentType", "=", "Invoice")
+        .where("journalLine.documentId", "=", invoiceRowId)
+    )
+    .execute();
+}
+
 /** The supplier a bill with no Carbon order belongs to, when that is certain. */
 async function findBillSupplier(
   ctx: RampSyncContext,
@@ -641,6 +692,7 @@ async function acceptHandLink(
   });
   const posted = await postRampInvoice(ctx, staged.invoiceRowId);
   if ("fail" in posted) throw new Error(posted.fail);
+  await sendLinkedBillAdjustment(run, staged.invoiceRowId);
   return {
     skip: {
       id: bill.id,
@@ -778,7 +830,12 @@ export async function syncRampOrderBills(
       }
       accountsByRemoteId = carbonAccountsByRemoteId(mappings.data ?? []);
     }
-    const run: OrderBillRun = { ctx, ramp, accountsByRemoteId };
+    const run: OrderBillRun = {
+      ctx,
+      ramp,
+      accountsByRemoteId,
+      accountingIntegrationId
+    };
 
     const syncPage = async (bills: RampBill[]) => {
       const [known, orders, requests] = await Promise.all([

@@ -36,12 +36,14 @@ import {
   AccountingAuthError,
   type AccountingEntityType,
   type BatchSyncResult,
+  BILL_ADJUSTMENT_PROVIDERS,
   CHARGE_CREDIT_PROVIDERS,
   type ChargePolicyInput,
   claimPendingOperations,
   completeOperation,
   countedAttempts,
   enqueueSyncOperation,
+  EXTERNAL_BILL_ENTITIES,
   failOperation,
   getAttemptedEntityIds,
   getJournalEntrySyncEntityId,
@@ -53,6 +55,7 @@ import {
   type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
   RatelimitError,
+  readExternalBillCoding,
   releaseOperations,
   resolveMemoJournalPartyFromClient,
   resolvePostingSyncSettings,
@@ -470,6 +473,70 @@ export async function loadChargePolicyInputs(
 }
 
 /**
+ * Which "Purchase Invoice" journals are of an invoice that stands for a bill
+ * another system posted (`readExternalBillCoding`), the void's journal too.
+ * Nothing is read unless Carbon adjusts that system's payables for a provider
+ * that can take it. One query per concern for the whole batch.
+ */
+export async function loadExternalBillJournalIds(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    providerId: string | undefined;
+    settings: EffectivePostingSyncSettings;
+    journalIds: string[];
+  }
+): Promise<Set<string>> {
+  const { companyId, journalIds } = args;
+  if (
+    journalIds.length === 0 ||
+    !args.settings.adjustedFamilies?.includes("ap") ||
+    !BILL_ADJUSTMENT_PROVIDERS.has(args.providerId ?? "")
+  ) {
+    return new Set();
+  }
+  const lines = await fetchAllFromTable<{
+    id: string;
+    journalId: string;
+    documentId: string | null;
+  }>(client, "journalLine", "id, journalId, documentId", (query) =>
+    query
+      .eq("companyId", companyId)
+      .eq("documentType", "Invoice")
+      .in("journalId", journalIds)
+      .not("documentId", "is", null)
+      .order("id")
+  );
+  if (lines.error) {
+    throw new Error(`Failed to load invoice journals: ${lines.error.message}`);
+  }
+  const invoiceByJournal = new Map(
+    (lines.data ?? []).map((line) => [line.journalId, line.documentId!])
+  );
+  if (invoiceByJournal.size === 0) return new Set();
+  // Bounded by the journals of one reconcile batch: one invoice each.
+  const mappings = await client
+    .from("externalIntegrationMapping")
+    .select("entityId, metadata")
+    .eq("companyId", companyId)
+    .in("entityType", [...EXTERNAL_BILL_ENTITIES])
+    .in("entityId", [...new Set(invoiceByJournal.values())]);
+  if (mappings.error) {
+    throw new Error(`Failed to load bill mappings: ${mappings.error.message}`);
+  }
+  const externalBills = new Set(
+    (mappings.data ?? []).flatMap((row) =>
+      readExternalBillCoding(row.metadata) ? [row.entityId] : []
+    )
+  );
+  return new Set(
+    [...invoiceByJournal].flatMap(([journalId, invoiceId]) =>
+      externalBills.has(invoiceId) ? [journalId] : []
+    )
+  );
+}
+
+/**
  * Compose the event-transition check with the posting-policy decision for
  * one `journal` table event. The Payment control-account lookup runs only
  * when the source type is Payment AND the AR/AP family modes diverge
@@ -528,6 +595,16 @@ export async function planJournalPostingOperation(args: {
     charge = byJournalId.get(args.event.recordId) ?? null;
   }
 
+  const externalBills =
+    sourceType === "Purchase Invoice"
+      ? await loadExternalBillJournalIds(args.client, {
+          companyId: args.companyId,
+          providerId: args.providerId,
+          settings,
+          journalIds: [args.event.recordId]
+        })
+      : null;
+
   return planJournalPostingFromState({
     journalId: args.event.recordId,
     sourceType,
@@ -548,7 +625,8 @@ export async function planJournalPostingOperation(args: {
     memoParty,
     inventoryAdjustmentEntitySyncEnabled:
       syncConfig.entities.inventoryAdjustment.enabled,
-    charge
+    charge,
+    externalBill: externalBills?.has(args.event.recordId) ?? false
   });
 }
 
@@ -624,6 +702,8 @@ export function planJournalPostingFromState(args: {
   inventoryAdjustmentEntitySyncEnabled: boolean;
   /** "Charge" journals only: the backing charge. */
   charge?: ChargePolicyInput | null;
+  /** "Purchase Invoice" journals only: see {@link loadExternalBillJournalIds}. */
+  externalBill?: boolean;
 }): JournalPostingOperationPlan {
   const entityId = getJournalEntrySyncEntityId(args.journalId, args.reversal);
 
@@ -635,7 +715,8 @@ export function planJournalPostingFromState(args: {
     memoParty: args.memoParty ?? null,
     inventoryAdjustmentEntitySyncEnabled:
       args.inventoryAdjustmentEntitySyncEnabled,
-    charge: args.charge ?? null
+    charge: args.charge ?? null,
+    externalBill: args.externalBill ?? false
   });
 
   const baseMetadata = {

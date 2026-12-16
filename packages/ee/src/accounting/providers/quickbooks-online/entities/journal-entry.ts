@@ -7,6 +7,13 @@ import type { KyselyTx } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import {
+  bookedAmounts,
+  buildBillAdjustmentLines,
+  type ExternalBill,
+  loadExternalBill,
+  remoteAccountKey
+} from "../../../core/bill-adjustment";
+import {
   buildDimensionValueMappingEntityId,
   buildDimensionValueMappingLookup,
   ensureDimensionValueExternalIds,
@@ -237,6 +244,13 @@ export function mapJournalEntryToQboJournalEntry(args: {
   };
 }
 
+type BillAdjustmentAccounts = {
+  payablesAccount: string;
+  intercompanyPayablesAccount: string | null;
+  realizedExchangeGainAccount: string;
+  realizedExchangeLossAccount: string;
+};
+
 export class QboJournalEntrySyncer extends BaseEntitySyncer<
   Accounting.JournalEntry,
   Qbo.JournalEntry,
@@ -249,6 +263,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
   private controlAccountIdsPromise?: Promise<Set<string>>;
   private dimensionValueMappingsPromise?: Promise<Map<string, string>>;
+  private accountDefaultsPromise?: Promise<BillAdjustmentAccounts>;
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
@@ -553,6 +568,17 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
       return `Journal must be Posted before syncing (current status: ${local.status})`;
     }
 
+    // The bill is in QuickBooks from another system: what goes out is the
+    // difference, so the family's mode, which is about bills, does not apply.
+    const bill = await this.getExternalBill(local);
+    if (bill) {
+      const adjusted = await this.toBillAdjustment(local, bill);
+      return (
+        adjusted.lines.length > 0 ||
+        `QuickBooks Online already has ${bill.readableId} as Carbon posted it; there is nothing to adjust`
+      );
+    }
+
     const settings = await this.getPostingSyncSettings();
     const sourceTypeSkipReason = getPostingSyncSourceTypeSkipReason(
       local.sourceType,
@@ -603,15 +629,119 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     });
   }
 
+  /** The bill another system posted for this journal's invoice, if any. */
+  private async getExternalBill(
+    journal: Accounting.JournalEntry
+  ): Promise<ExternalBill | null> {
+    if (journal.sourceType !== "Purchase Invoice") return null;
+    return loadExternalBill(this.database, {
+      companyId: this.companyId,
+      journalId: journal.id
+    });
+  }
+
+  private getBillAdjustmentAccounts(): Promise<BillAdjustmentAccounts> {
+    this.accountDefaultsPromise ??= this.database
+      .selectFrom("accountDefault")
+      .select([
+        "payablesAccount",
+        "intercompanyPayablesAccount",
+        "realizedExchangeGainAccount",
+        "realizedExchangeLossAccount"
+      ])
+      .where("companyId", "=", this.companyId)
+      .executeTakeFirstOrThrow();
+    return this.accountDefaultsPromise;
+  }
+
+  /**
+   * The journal that takes QuickBooks from the other system's booking of a bill
+   * to Carbon's: Carbon's lines, with the payables replaced by credits to the
+   * accounts that system coded the bill to (`core/bill-adjustment.ts`).
+   */
+  private async toBillAdjustment(
+    journal: Accounting.JournalEntry,
+    bill: ExternalBill
+  ): Promise<Accounting.JournalEntry> {
+    const uncoded = bill.coding.filter((line) => !line.accountId);
+    if (uncoded.length > 0) {
+      throw new JournalEntrySyncError({
+        errorCode: "UNMAPPED_ACCOUNTS",
+        message: `${uncoded.length} line(s) of the bill behind ${bill.readableId} had no account when Carbon read it, so the difference from Carbon's posting is not known. Enter the adjustment in QuickBooks Online.`,
+        warning: true,
+        metadata: { invoiceId: bill.readableId }
+      });
+    }
+    const defaults = await this.getBillAdjustmentAccounts();
+    const payablesAccountIds = new Set(
+      [defaults.payablesAccount, defaults.intercompanyPayablesAccount].filter(
+        (id): id is string => !!id
+      )
+    );
+    const payables = Math.abs(
+      journal.lines
+        .filter(
+          (line) => line.accountId && payablesAccountIds.has(line.accountId)
+        )
+        .reduce((sum, line) => sum + line.amount, 0)
+    );
+    const rate = await this.getBillRate(bill);
+    const refs = await this.getAccountRefsById();
+    const amounts = bookedAmounts(bill.coding, payables, rate);
+    return {
+      ...journal,
+      description: `${bill.readableId}: difference from the bill in QuickBooks Online`,
+      lines: buildBillAdjustmentLines({
+        lines: journal.lines,
+        payablesAccountIds,
+        remoteAccountOf: (accountId) => refs.get(accountId)?.value,
+        booked: bill.coding.map((line, index) => ({
+          accountId: line.accountId!,
+          amount: amounts[index]!,
+          description: `Bill ${bill.supplierReference || bill.readableId} as coded there${line.accountName ? `: ${line.accountName}` : ""}`
+        })),
+        exchange:
+          rate === null
+            ? null
+            : {
+                gainAccountId: defaults.realizedExchangeGainAccount,
+                lossAccountId: defaults.realizedExchangeLossAccount
+              }
+      })
+    };
+  }
+
+  /** The rate QuickBooks booked a foreign bill at; null in its own currency. */
+  private async getBillRate(bill: ExternalBill): Promise<number | null> {
+    if (bill.currencyCode === bill.baseCurrencyCode) return null;
+    const rate = bill.billDate
+      ? await this.qboProvider.getExchangeRate(bill.currencyCode, bill.billDate)
+      : null;
+    if (rate !== null) return rate;
+    throw new JournalEntrySyncError({
+      errorCode: "PROVIDER_SETTING",
+      message: `QuickBooks Online has no ${bill.currencyCode} exchange rate for ${bill.billDate ?? "the bill's date"}, so the difference from Carbon's posting of ${bill.readableId} is not known. Turn on multicurrency or add the rate there, then retry.`,
+      warning: true,
+      metadata: { currencyCode: bill.currencyCode, date: bill.billDate }
+    });
+  }
+
   // =================================================================
   // 6. TRANSFORMATION (Carbon -> QBO) with pre-flight
   // =================================================================
 
   protected async mapToRemote(
-    local: Accounting.JournalEntry
+    journal: Accounting.JournalEntry
   ): Promise<QboCreatePayload<Qbo.JournalEntry>> {
+    const bill = await this.getExternalBill(journal);
+    const local = bill ? await this.toBillAdjustment(journal, bill) : journal;
     const settings = await this.getPostingSyncSettings();
-    const accountRefsById = await this.getAccountRefsById();
+    const accountRefsById = new Map(await this.getAccountRefsById());
+    for (const { accountId } of bill?.coding ?? []) {
+      // An account only QuickBooks knows stands for itself.
+      if (accountId)
+        accountRefsById.set(remoteAccountKey(accountId), { value: accountId });
+    }
     const controlAccountIds = await this.getControlAccountIds();
     const lockDate = getQboLockDate(settings);
 

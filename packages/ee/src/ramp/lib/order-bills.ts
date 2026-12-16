@@ -13,6 +13,7 @@
  */
 
 import { z } from "zod";
+import { ExternalBillCodingSchema } from "../../accounting/core/bill-adjustment";
 import type { RampCodingSelection } from "./coding";
 import type { RampBill } from "./models";
 
@@ -26,18 +27,8 @@ export const RAMP_BILL_ENTITY = "bill";
  */
 export const RAMP_VOIDED_BILL_ENTITY = "voidedBill";
 
-const ImportedRampBillSchema = z.object({
-  fingerprint: z.string(),
-  currencyCode: z.string(),
-  coding: z.array(
-    z.object({
-      /** The account's id in the system that holds Ramp's connection. */
-      accountId: z.string().nullable(),
-      accountName: z.string().nullable(),
-      /** In the bill's currency. */
-      amount: z.number()
-    })
-  )
+const ImportedRampBillSchema = ExternalBillCodingSchema.extend({
+  fingerprint: z.string()
 });
 
 export type ImportedRampBill = z.infer<typeof ImportedRampBillSchema>;

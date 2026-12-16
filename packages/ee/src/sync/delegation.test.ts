@@ -64,6 +64,30 @@ describe("applyLedgerDelegation", () => {
     expect(result.syncConfig.entities.bill.enabled).toBe(true);
   });
 
+  it("names a delegated family Carbon still adjusts, and leaves it unset otherwise", () => {
+    const settings = resolvePostingSyncSettings(null);
+    const syncConfig = resolveSyncConfig(null);
+    const spend = ramp(["ap"]);
+    const adjusted = applyLedgerDelegation({
+      settings,
+      syncConfig,
+      topology: buildIntegrationTopology(ROWS, [
+        RILLET,
+        {
+          ...spend,
+          capabilities: {
+            ...spend.capabilities,
+            adjustedLedgerFamilies: ["ap"]
+          }
+        }
+      ])
+    });
+    // Still off for documents: only what the bill differs by goes out.
+    expect(adjusted.settings.families.ap).toBe("none");
+    expect(adjusted.settings.adjustedFamilies).toEqual(["ap"]);
+    expect(apply(["ap"]).settings).not.toHaveProperty("adjustedFamilies");
+  });
+
   it("marks the settings as delegation-applied", () => {
     expect(apply([]).settings.ledgerDelegationApplied).toBe(true);
   });

@@ -6,18 +6,15 @@
 // accounting connection. Ramp's API is the one fake; receipts, invoices and
 // voids post through the app.
 
-import type { Database } from "@carbon/database";
 import { linkRampBillToInvoice, type RampBill } from "@carbon/ee/ramp.server";
+import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
+import { rampApi } from "@tests/helpers/ramp";
 import {
-  syncRampBillPayments,
-  syncRampBills
-} from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
-import { syncRampOrderBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-order-bills";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { stampCutover } from "@tests/helpers/company";
-import type { Db } from "@tests/helpers/database";
-import { receiveFromPurchaseOrder } from "@tests/helpers/documents";
-import { createRamp, rampApi, storeRampSettings } from "@tests/helpers/ramp";
+  type BillLine,
+  codedTo,
+  createReceivedOrder,
+  usd
+} from "@tests/helpers/ramp-order";
 import { expect, test } from "@tests/helpers/test";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 
@@ -28,167 +25,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const usd = (amount: number) => ({
-  amount: Math.round(amount * 100),
-  currency_code: "USD"
-});
-
-/** An account as Ramp offers it: by the other system's id. */
-const codedTo = (id: string, name: string) => [
-  { external_id: id, name, category_info: { type: "GL_ACCOUNT" } }
-];
-const RECEIVED = codedTo("85", "Received not invoiced");
-
-type BillLine = NonNullable<RampBill["line_items"]>[number];
-
-/**
- * 10 parts ordered and received at 10 each, the order known to Ramp, and an
- * accounting integration whose account 85 is Carbon's received-not-invoiced
- * and 90 its supplies.
- */
-async function createReceivedOrder(db: Db, client: SupabaseClient<Database>) {
-  const f = await createRamp(db, client);
-  await stampCutover(f);
-  await storeRampSettings(f, {
-    syncMode: "push-only",
-    pullOrderBills: "true"
-  });
-  await receiveFromPurchaseOrder(f);
-  const orderId = `${f.prefix}-po-1`;
-  const orderLine = await f.db
-    .selectFrom("purchaseOrderLine")
-    .select("id")
-    .where("purchaseOrderId", "=", orderId)
-    .where("companyId", "=", f.companyId)
-    .executeTakeFirstOrThrow();
-  const remoteOrderId = `ramp-${orderId}`;
-  const vendorId = `vendor-${f.prefix}`;
-  await f.mapping.link("purchaseOrder", orderId, "ramp", remoteOrderId);
-  await f.mapping.link("vendor", f.supplierId, "ramp", vendorId);
-  await f.mapping.link("account", f.account("grni"), "quickbooks", "85");
-  await f.mapping.link("account", f.account("supplies"), "quickbooks", "90");
-  api.purchaseOrders.set(remoteOrderId, {
-    id: remoteOrderId,
-    line_items: [{ id: "remote-line", external_id: orderLine.id }]
-  });
-
-  const orderLineOf = (amount: number, quantity = 10): BillLine =>
-    ({
-      amount: usd(amount),
-      quantity,
-      memo: "Brackets",
-      purchase_order_line_item_id: "remote-line",
-      accounting_field_selections: RECEIVED
-    }) as BillLine;
-  const bill = (
-    lines: BillLine[] = [orderLineOf(100)],
-    overrides: Partial<RampBill> = {}
-  ): RampBill => ({
-    id: `bill-${f.prefix}`,
-    invoice_number: "INV-7",
-    approval_status: "APPROVED",
-    status: "OPEN",
-    issued_at: f.today,
-    due_at: f.today,
-    amount: {
-      amount: lines.reduce(
-        (sum, line) => sum + (line.amount as { amount: number }).amount,
-        0
-      ),
-      currency_code: "USD"
-    },
-    vendor: { id: vendorId, name: "As named in Ramp" },
-    purchase_order_id: remoteOrderId,
-    line_items: lines,
-    ...overrides
-  });
-
-  const ctx = (sync: Parameters<typeof f.pushOnly>[0] = {}) =>
-    f.contextOn(f.db, {
-      metadata: f.pushOnly(
-        { pullOrderBills: true, pullPaidBills: true, ...sync },
-        { billPaymentBankAccountId: f.account("bank") }
-      )
-    });
-  return {
-    ...f,
-    orderId,
-    remoteOrderId,
-    orderLineOf,
-    bill,
-    sync: (sync?: Parameters<typeof f.pushOnly>[0]) =>
-      syncRampOrderBills(ctx(sync), f.ramp, undefined, "quickbooks"),
-    syncPayments: () => syncRampBillPayments(ctx(), f.ramp, undefined),
-    providerContext: () => f.contextOn(f.db),
-    ctx,
-    invoices: () =>
-      f.db
-        .selectFrom("purchaseInvoice")
-        .select(["id", "invoiceId", "status", "supplierId", "postingDate"])
-        .where("companyId", "=", f.companyId)
-        .orderBy("invoiceId")
-        .execute(),
-    lines: (invoiceId: string) =>
-      f.db
-        .selectFrom("purchaseInvoiceLine")
-        .select([
-          "invoiceLineType",
-          "itemId",
-          "accountId",
-          "purchaseOrderId",
-          "quantity",
-          "supplierUnitPrice"
-        ])
-        .where("companyId", "=", f.companyId)
-        .where("invoiceId", "=", invoiceId)
-        .orderBy("sortOrder")
-        .execute(),
-    /** What Sync Activity says about bills. */
-    activity: async () =>
-      (
-        await f.db
-          .selectFrom("accountingSyncOperation")
-          .select("errorMessage")
-          .where("companyId", "=", f.companyId)
-          .where("integration", "=", "ramp")
-          .where("entityType", "=", "bill")
-          .execute()
-      ).map((row) => row.errorMessage),
-    /** An account's balance, credits positive. */
-    balance: async (name: Parameters<typeof f.account>[0]) => {
-      const rows = await f.db
-        .selectFrom("journalLine")
-        .select("amount")
-        .where("companyId", "=", f.companyId)
-        .where("accountId", "=", f.account(name))
-        .execute();
-      return rows.reduce((sum, row) => sum + Number(row.amount), 0);
-    },
-    orderStatus: async () =>
-      (
-        await f.db
-          .selectFrom("purchaseOrder")
-          .select("status")
-          .where("id", "=", orderId)
-          .where("companyId", "=", f.companyId)
-          .executeTakeFirstOrThrow()
-      ).status,
-    order: () =>
-      f.db
-        .selectFrom("purchaseOrderLine")
-        .select("quantityInvoiced")
-        .where("id", "=", orderLine.id)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow()
-  };
-}
-
 describe("A bill matched to a Carbon purchase order", () => {
   test("posts an invoice on the order's lines and clears what was received", async ({
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     expect(await t.balance("grni")).toBe(100);
     api.bills = [t.bill()];
 
@@ -218,7 +60,7 @@ describe("A bill matched to a Carbon purchase order", () => {
   });
 
   test("a second run changes nothing", async ({ db, client }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
     await t.sync();
 
@@ -236,7 +78,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [
       t.bill([t.orderLineOf(40, 4)], { id: "bill-a", invoice_number: "A" }),
       t.bill([t.orderLineOf(60, 6)], { id: "bill-b", invoice_number: "B" }),
@@ -255,7 +97,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [
       t.bill([
         t.orderLineOf(100),
@@ -283,7 +125,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [
       t.bill([
         t.orderLineOf(100),
@@ -309,7 +151,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     const line = t.orderLineOf(100);
     delete line.purchase_order_line_item_id;
     api.bills = [t.bill([line])];
@@ -325,7 +167,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [
       t.bill(undefined, { vendor: { id: "vendor-other", name: "Other Ltd" } })
     ];
@@ -341,7 +183,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     const id = crypto.randomUUID();
     api.bills = [t.bill(undefined, { id })];
     await t.sync();
@@ -369,7 +211,7 @@ describe("Bills that are not Carbon's", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [
       t.bill(undefined, { id: "rent", purchase_order_id: null }),
       t.bill(undefined, { id: "other", purchase_order_id: "made-in-ramp" })
@@ -386,7 +228,7 @@ describe("Bills that are not Carbon's", () => {
   });
 
   test("a bill still in approval is not brought in", async ({ db, client }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill(undefined, { approval_status: "PENDING" })];
 
     expect(await t.sync()).toMatchObject({ created: 0, failed: 0 });
@@ -395,7 +237,7 @@ describe("Bills that are not Carbon's", () => {
   });
 
   test("nothing is read until the switch is on", async ({ db, client }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
 
     expect(await t.sync({ pullOrderBills: false })).toMatchObject({
@@ -411,7 +253,7 @@ describe("Bills that are not Carbon's", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
 
     await syncRampBills(t.ctx(), t.ramp, undefined);
@@ -426,7 +268,7 @@ describe("A bill that changes after Carbon brought it in", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
     await t.sync();
 
@@ -444,7 +286,7 @@ describe("A bill that changes after Carbon brought it in", () => {
   });
 
   test("can change twice", async ({ db, client }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     for (const amount of [100, 90, 95]) {
       api.bills = [t.bill([t.orderLineOf(amount)])];
       expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
@@ -463,7 +305,7 @@ describe("A bill that changes after Carbon brought it in", () => {
   ] as const)(
     "is voided when it is %s in Ramp",
     async ([, change], { db, client }) => {
-      const t = await createReceivedOrder(db, client);
+      const t = await createReceivedOrder(db, client, api);
       api.bills = [t.bill()];
       await t.sync();
 
@@ -484,7 +326,7 @@ describe("A bill that changes after Carbon brought it in", () => {
   );
 
   test("is voided when it is deleted in Ramp", async ({ db, client }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
     await t.sync();
 
@@ -500,7 +342,7 @@ describe("A bill that changes after Carbon brought it in", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
     await t.sync();
 
@@ -516,7 +358,7 @@ describe("A bill that changes after Carbon brought it in", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     const paid = {
       status: "PAID",
       payment: {
@@ -546,7 +388,7 @@ describe("A bill that changes after Carbon brought it in", () => {
     db,
     client
   }) => {
-    const t = await createReceivedOrder(db, client);
+    const t = await createReceivedOrder(db, client, api);
     api.bills = [t.bill()];
     await t.sync();
     const [invoice] = await t.invoices();

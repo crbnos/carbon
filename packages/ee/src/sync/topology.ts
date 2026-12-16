@@ -50,7 +50,12 @@ export type ProviderDescriptor = {
 /** Who posts a GL family: Carbon, or an external system that owns it. */
 export type LedgerOwner =
   | { kind: "carbon" }
-  | { kind: "external"; integrationId: string };
+  | {
+      kind: "external";
+      integrationId: string;
+      /** Carbon still sends what its posting of a document differs by. */
+      adjusted?: true;
+    };
 
 /** Whose identifiers an outbound target expects on the wire. */
 export type IdentityScope =
@@ -140,11 +145,16 @@ export function buildIntegrationTopology(
   // integration in provider mode owns nothing. An install with no stored mode
   // resolves to provider, so existing installs are untouched.
   const owned = new Set(spend?.capabilities.ownsLedgerFamilies ?? []);
+  const adjusted = new Set(spend?.capabilities.adjustedLedgerFamilies ?? []);
   const ledgerOwnership = Object.fromEntries(
     LEDGER_FAMILY_KEYS.map((family) => [
       family,
       owned.has(family) && spend
-        ? ({ kind: "external", integrationId: spend.integrationId } as const)
+        ? ({
+            kind: "external",
+            integrationId: spend.integrationId,
+            ...(adjusted.has(family) ? { adjusted: true as const } : {})
+          } as const)
         : CARBON
     ])
   ) as Record<LedgerFamilyKey, LedgerOwner>;

@@ -38,6 +38,11 @@ import type { IntegrationTopology } from "./topology";
  */
 export type EffectivePostingSyncSettings = PostingSyncSettings & {
   readonly ledgerDelegationApplied: true;
+  /**
+   * Delegated families whose documents still send the accounting system the
+   * difference from the owner's booking (`accounting/core/bill-adjustment.ts`).
+   */
+  readonly adjustedFamilies?: readonly LedgerFamilyKey[];
 };
 
 /**
@@ -107,6 +112,7 @@ export function applyLedgerDelegation(args: {
   const families = { ...args.settings.families };
   const entities = { ...args.syncConfig.entities };
   const delegated: DelegationResult["delegated"] = [];
+  const adjustedFamilies: LedgerFamilyKey[] = [];
 
   for (const [family, owner] of Object.entries(args.topology.ledgerOwnership)) {
     if (owner.kind !== "external") continue;
@@ -117,6 +123,7 @@ export function applyLedgerDelegation(args: {
     }
     const key = family as LedgerFamilyKey;
     delegated.push({ family: key, integrationId: owner.integrationId });
+    if (owner.adjusted) adjustedFamilies.push(key);
 
     families[key] = "none";
 
@@ -130,6 +137,7 @@ export function applyLedgerDelegation(args: {
     settings: {
       ...args.settings,
       families,
+      ...(adjustedFamilies.length > 0 ? { adjustedFamilies } : {}),
       ledgerDelegationApplied: true
     } as EffectivePostingSyncSettings,
     syncConfig: { entities },

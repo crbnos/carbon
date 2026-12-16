@@ -163,6 +163,11 @@ export const CHARGE_CREDIT_PROVIDERS: ReadonlySet<string> = new Set([
   "rillet"
 ]);
 
+/** Providers whose journal syncer can send a bill adjustment. */
+export const BILL_ADJUSTMENT_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
 /** Native card-document deletion is implemented and checked by each adapter. */
 export const CHARGE_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
   "xero",
@@ -267,6 +272,11 @@ export function getJournalPostingPolicyDecision(args: {
    * treated as no charge backing, so the journal pushes.
    */
   charge?: ChargePolicyInput | null;
+  /**
+   * For "Purchase Invoice" journals: the invoice stands for a bill the owner
+   * of the `ap` family posted, and the provider can take the difference.
+   */
+  externalBill?: boolean;
 }): JournalPostingPolicyDecision {
   const { settings } = args;
 
@@ -395,6 +405,17 @@ export function getJournalPostingPolicyDecision(args: {
       code: "PAYMENT_FAMILY_UNRESOLVED",
       message: `Journal source type "Payment" could not be resolved to AR or AP from its control-account lines while the family modes diverge (ar: ${settings.families.ar}, ap: ${settings.families.ap}); resolve the payment's side or align the family modes, then retry.`
     };
+  }
+
+  // The owner's bill is in the ledger already; only what Carbon's posting
+  // differs by goes out, with no payables line. One journal per bill, so a
+  // void finds its own.
+  if (
+    sourceType === "Purchase Invoice" &&
+    args.externalBill &&
+    settings.adjustedFamilies?.includes(family)
+  ) {
+    return { kind: "push", granularity: "individual" };
   }
 
   return decideDocumentFamily({
