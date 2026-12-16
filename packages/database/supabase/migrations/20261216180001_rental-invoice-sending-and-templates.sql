@@ -160,7 +160,6 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   , si."sendQueuedAt"
   , si."sendVia"
   , si."automateOn"
-  -- It reads Scheduled only while its rental agreement still posts.
   , CASE WHEN si."automateOn" IS NOT NULL
       THEN sales_invoice_agreement_automation(si."id", si."companyId")
     END AS "agreementInvoiceAutomation"
@@ -255,21 +254,22 @@ ALTER TABLE "documentEdit" ADD CONSTRAINT "documentEdit_documentType_check" CHEC
   'rentalAgreementInvoice'
 ));
 
--- The edit goes with its agreement. Its own trigger name keeps
--- "delete_document_edit" to one trigger per printed record's table.
+-- The edit goes with its agreement. It prints on the agreement's invoices, not
+-- on the agreement's own document, so it has its own cleanup trigger.
 DROP TRIGGER IF EXISTS "delete_rental_agreement_invoice_document_edit" ON "rentalAgreement";
 CREATE TRIGGER "delete_rental_agreement_invoice_document_edit" AFTER DELETE ON "rentalAgreement"
   FOR EACH ROW EXECUTE FUNCTION public.delete_document_edit('rentalAgreementInvoice');
 
 RESET lock_timeout;
 
--- An agreement's invoice wording for a line is written for that line's unit, so
--- changing a line's unit, whatever its status, drops the line's row in the same
--- write: the new unit never prints the old one's wording. Nothing may write documentEdit
--- through the API, so the function runs as its owner.
+-- An agreement's invoice value edits for a line are written for that line's
+-- unit, so changing a line's unit ("fixedAssetId"), whatever its status, drops
+-- that line's value-edit row in the same write: the new unit never prints the
+-- old one's values. Nothing may write documentEdit through the API, so the
+-- function runs as its owner.
 SET lock_timeout = '5s';
 
-CREATE OR REPLACE FUNCTION public.drop_rental_line_invoice_wording() RETURNS trigger
+CREATE OR REPLACE FUNCTION public.drop_rental_line_value_edits() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   UPDATE "documentEdit"
@@ -284,10 +284,10 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS "drop_rental_line_invoice_wording" ON "rentalAgreementLine";
-CREATE TRIGGER "drop_rental_line_invoice_wording"
+DROP TRIGGER IF EXISTS "drop_rental_line_value_edits" ON "rentalAgreementLine";
+CREATE TRIGGER "drop_rental_line_value_edits"
   AFTER UPDATE OF "fixedAssetId" ON "rentalAgreementLine"
   FOR EACH ROW WHEN (OLD."fixedAssetId" IS DISTINCT FROM NEW."fixedAssetId")
-  EXECUTE FUNCTION public.drop_rental_line_invoice_wording();
+  EXECUTE FUNCTION public.drop_rental_line_value_edits();
 
 RESET lock_timeout;
