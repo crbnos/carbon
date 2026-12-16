@@ -1,4 +1,4 @@
--- Device results on Inspection steps (.ai/specs/2026-12-08-inspection-device-results.md).
+-- Device results on Inspection steps.
 --
 -- 1. "key" on the step tables: a stable name an outside system uses to find a
 --    job's step (e.g. 'seating-torque'). Copied with the step.

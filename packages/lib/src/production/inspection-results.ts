@@ -5,7 +5,6 @@
 // The one writer of inspection results: the API (a device or a station
 // script) and the MES (an operator entering a result) both record through
 // `recordInspectionResult`, so the rules cannot drift between them.
-// Spec: .ai/specs/2026-12-08-inspection-device-results.md
 
 import { createHash } from "node:crypto";
 import type { Database } from "@carbon/database";

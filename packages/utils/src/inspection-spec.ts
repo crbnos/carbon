@@ -13,7 +13,6 @@ type ProcedureStepType = Database["public"]["Enums"]["procedureStepType"];
  * limits, named files, and the positions of a unit (screw holes, planes). The
  * engineer sets it; the MES and the API read it. One spec drives the record
  * service, the MES and the ERP, so all three judge a result the same way.
- * Spec: .ai/specs/2026-12-08-inspection-device-results.md
  */
 
 /** Who may record a result: the operator in the MES, a device through the API, or both. */
