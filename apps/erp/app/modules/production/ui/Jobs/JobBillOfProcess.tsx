@@ -2876,6 +2876,7 @@ function OperationForm({
   if (!jobId) throw new Error("jobId not found");
 
   const isNew = !!temporaryItems[item.id];
+  const [procedureWasChanged, setProcedureWasChanged] = useState(false);
   const fetcher = useAction<
     typeof createOperationAction | typeof updateOperationAction
   >({
@@ -2886,8 +2887,10 @@ function OperationForm({
         return rest;
       });
       toast.success(isNew ? t`Operation created` : t`Operation updated`);
-      // A new operation stays open: its other tabs unlock only once it is saved.
-      if (!isNew) onSubmit();
+      // A new operation stays open: its other tabs unlock only once it is
+      // saved. Creating it already copied the chosen procedure onto it.
+      if (isNew) setProcedureWasChanged(false);
+      else onSubmit();
     }
   });
   const { carbon } = useCarbon();
@@ -2904,7 +2907,6 @@ function OperationForm({
   const setupDisclosure = useDisclosure();
   const costingDisclosure = useDisclosure();
   const procedureDisclosure = useDisclosure();
-  const [procedureWasChanged, setProcedureWasChanged] = useState(false);
   const procedureSyncDisclosure = useDisclosure();
 
   const [processData, setProcessData] = useState<{
