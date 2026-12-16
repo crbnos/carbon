@@ -64,4 +64,36 @@ test.describe("inventory.picking-policy", () => {
     await list.finishInMes();
     await list.assert.hasStatus("Partial");
   });
+
+  test("a pick beyond stock is refused in the ERP and the MES when the company blocks it, and goes through when it allows it", async ({
+    carbon
+  }) => {
+    const supplier = await carbon.approvedSupplier();
+    const board = await carbon.part.create({ unitCost: 4.5 });
+    const invoice = await carbon.purchaseInvoice.create({ supplier });
+    await invoice.addLine({ part: board, quantity: 2, supplierUnitPrice: 4.5 });
+    await invoice.post();
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.addMaterial({ part: board, quantity: 1 });
+    await job.release();
+    const list = await carbon.pickingList.create({ job });
+    const name = board.entered.name ?? "";
+    const refusal = (needed: number) =>
+      `Only 2 of ${board.readableId} is in stock to pick, and the pick needs ${needed}. Correct the stock count, or mark the line Short.`;
+
+    await carbon.settings.blockPicksBeyondStock(true);
+    await list.assert.cannotPick(refusal(5));
+    await list.assert.cannotPickInMes(name, refusal(5));
+    await list.assert.cannotMarkShortInMes(name, 3, refusal(3));
+    await list.assert.hasStatus("Draft");
+
+    await carbon.settings.blockPicksBeyondStock(false);
+    await list.pick();
+    await list.assert.hasStatus("Completed");
+  });
 });

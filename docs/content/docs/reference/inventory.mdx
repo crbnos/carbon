@@ -27,7 +27,7 @@ Read on-hand from the **ledger**, not the cached quantity table. The ledger is t
 </Callout>
 
 <Callout type="warn">
-On hand can go **negative**. Shipping, issuing to a job, and picking all post their movements without first checking availability. Carbon would rather let the work proceed and reconcile later than block the floor. Only manual negative adjustments are guarded against overdraw.
+On hand can go **negative**. Shipping, issuing to a job, and picking all post their movements without first checking availability. Carbon would rather let the work proceed and reconcile later than block the floor. Manual negative adjustments and stock transfer picks are guarded against overdraw, and a company can also [block picks beyond stock](/docs/reference/picking#block-picks-beyond-stock).
 </Callout>
 
 ## Movements

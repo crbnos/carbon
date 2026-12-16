@@ -2372,6 +2372,9 @@ msgstr "Brak sztuki"
 msgid "No unit selected"
 msgstr "Nie wybrano sztuki"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Brak zapasu w magazynie dla tego artykułu. Nie można go pobrać, dopóki stan nie zostanie skorygowany."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Brak zapasu w magazynie dla tego artykułu. Możesz go mimo tego pobrać — dostępna ilość będzie ujemna do czasu uzgodnienia stanu."
 

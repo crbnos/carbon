@@ -10714,6 +10714,9 @@ msgstr "Débitos"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Decida o que um operador vê se tentar requisitar um lote de produção ou série que já está vencido."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Decida o que acontece quando alguém separa mais de um item não rastreado do que o local tem em estoque."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Decida o que acontece quando um operador pressiona Concluir no chão de fábrica com material ainda não retirado."
 
@@ -22022,6 +22025,9 @@ msgstr "Nenhuma versão disponível"
 msgid "No video added"
 msgstr "Nenhum vídeo adicionado"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Nenhum estoque de armazém está registrado para este item. Ele não pode ser separado até que a contagem seja corrigida."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Nenhum estoque de armazém está registrado para este item. Você ainda pode coletá-lo — o estoque disponível ficará negativo até que a contagem seja reconciliada."
 
@@ -22658,6 +22664,9 @@ msgstr "Contagens em estoque"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Piso de estoque em mão a manter para uso de serviço neste local"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "O saldo fica abaixo de zero até que a contagem seja reconciliada. Ative para bloquear a separação."
 
 msgid "On-hand inventory remains"
 msgstr "Inventário em mão permanece"
@@ -24424,8 +24433,23 @@ msgstr "Listas de separação na liberação desativadas"
 msgid "Picking lists on release enabled"
 msgstr "Listas de separação na liberação ativadas"
 
+msgid "Picking more than is in stock"
+msgstr "Separar mais do que há em estoque"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "A separação prioriza entidades rastreadas por vencimento mais próximo, então o estoque que vence em breve sai primeiro por padrão."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Separações acima do estoque são permitidas"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Separações acima do estoque estão bloqueadas"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Separações acima do estoque agora são permitidas"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Separações acima do estoque agora estão bloqueadas"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Peças por passagem. Deixe vazio para sem limite."
@@ -33746,6 +33770,9 @@ msgstr "O percentual do desconto à vista. Use 0 para nenhum desconto."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "A pessoa a quem uma ação de planejamento está atribuída: o responsável do item naquele local, senão o do grupo do item, senão o do local, senão o padrão da empresa."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "O separador corrige a contagem primeiro, ou marca a linha como falta com o que há."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "As faturas planejadas de um contrato, divididas a partir de suas linhas pela frequência de faturamento, alinhamento e cronograma; enquanto o contrato é um rascunho, você pode alterar, adicionar e excluir faturas, desde que cada linha ainda fature seu valor total."

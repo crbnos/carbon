@@ -2372,6 +2372,9 @@ msgstr "无件"
 msgid "No unit selected"
 msgstr "未选择件"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "此物料没有仓库库存记录。在更正库存数量之前无法拣货。"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "此物料的仓库库存无记录。您仍可拣货 — 库存将为负数，直到数量被核对。"
 

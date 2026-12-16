@@ -10714,6 +10714,9 @@ msgstr "Winien"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Zdecyduj, co operator widzi, jeśli spróbuje wydać partię lub numer seryjny, który już wygasł."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Zdecyduj, co się stanie, gdy ktoś pobierze więcej nieśledzonego artykułu, niż wynosi zapas w lokalizacji."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Zdecyduj, co się stanie, gdy operator naciśnie przycisk Zakończ na hali produkcyjnej, a materiał nie został jeszcze pobrany."
 
@@ -22022,6 +22025,9 @@ msgstr "Brak dostępnych wersji"
 msgid "No video added"
 msgstr "Nie dodano wideo"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Brak zapasu w magazynie dla tego artykułu. Nie można go pobrać, dopóki stan nie zostanie skorygowany."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Brak zapasu w magazynie dla tego artykułu. Możesz go mimo tego pobrać — dostępna ilość będzie ujemna do czasu uzgodnienia stanu."
 
@@ -22658,6 +22664,9 @@ msgstr "Dostępne ilości"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Minimalna ilość do utrzymania na potrzeby serwisu w tej lokalizacji"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "Stan magazynowy spada poniżej zera do czasu uzgodnienia. Włącz, aby zamiast tego zablokować pobranie."
 
 msgid "On-hand inventory remains"
 msgstr "Pozostały zapas w magazynie"
@@ -24424,8 +24433,23 @@ msgstr "Listy kompletacyjne przy zwolnieniu wyłączone"
 msgid "Picking lists on release enabled"
 msgstr "Listy kompletacyjne przy zwolnieniu włączone"
 
+msgid "Picking more than is in stock"
+msgstr "Pobranie większej ilości niż zapas"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Kompletacja oferuje śledzone jednostki, począwszy od tych z najwcześniejszym terminem ważności; zapas zbliżający się do wygaśnięcia jest pobierany jako pierwszy domyślnie."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Pobrania ponad zapas są dozwolone"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Pobrania ponad zapas są zablokowane"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Pobrania ponad zapas są teraz dozwolone"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Pobrania ponad zapas są teraz zablokowane"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Liczba sztuk na cykl. Zostaw puste, aby nie było limitu."
@@ -33746,6 +33770,9 @@ msgstr "Procent rabatu gotówkowego. Użyj 0, aby nie udzielać rabatu."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "Osoba, do której przypisana jest akcja planowania: właściciel artykułu w tej lokalizacji, ewentualnie właściciel grupy artykułów, ewentualnie właściciel lokalizacji, ewentualnie domyślna osoba firmy."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "Pracownik najpierw koryguje stan albo oznacza pozycję jako brakującą z ilością, która jest na miejscu."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Zaplanowane faktury umowy, podzielone na jej pozycje według częstotliwości rozliczeń, wyrównania i harmonogramu; dopóki umowa jest wersją roboczą, możesz zmieniać, dodawać i usuwać faktury, o ile każda pozycja nadal rozlicza swoją pełną kwotę."

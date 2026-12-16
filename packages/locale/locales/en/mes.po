@@ -2372,6 +2372,9 @@ msgstr "No unit"
 msgid "No unit selected"
 msgstr "No unit selected"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 

@@ -8431,7 +8431,8 @@ export async function pickPickingListLine(
   if (delta !== 0) {
     // A null source is allowed: the kitter can pick material the system shows no
     // stock for (counts are often wrong) — on-hand simply goes negative at the
-    // source until it's reconciled. post-picking resolves the destination.
+    // source until it's reconciled, or post-picking refuses it when the company
+    // prevents that. post-picking resolves the destination.
     const body =
       delta > 0
         ? {
@@ -28322,6 +28323,48 @@ async function assertPickSourceNettable(
   }
 }
 
+/** Counts are often wrong, so a pick may take more than `bins` hold and leave
+ *  one below zero, unless the company turned on `preventNegativePicking`. Call
+ *  it with bins read under `lockUntrackedDraws`. */
+async function assertPickWithinStock(
+  trx: Transaction<KyselyDatabase>,
+  {
+    companyId,
+    itemId,
+    bins,
+    quantity
+  }: {
+    companyId: string;
+    itemId: string;
+    bins: readonly BinStock[];
+    quantity: number;
+  }
+) {
+  const available = round(
+    bins.reduce((sum, bin) => sum + Math.max(0, bin.quantity), 0)
+  );
+  if (round(quantity) <= available) return;
+
+  const settings = await trx
+    .selectFrom("companySettings")
+    .select("preventNegativePicking")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  if (!settings?.preventNegativePicking) return;
+
+  const item = await trx
+    .selectFrom("item")
+    .select(["readableIdWithRevision", "itemTrackingType"])
+    .where("id", "=", itemId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  // A list also takes materials that keep no stock, which never show any.
+  if (item?.itemTrackingType === "Non-Inventory") return;
+  throw new ValidationRefusal({
+    message: `Only ${available} of ${item?.readableIdWithRevision ?? itemId} is in stock to pick, and the pick needs ${round(quantity)}. Correct the stock count, or mark the line Short.`
+  });
+}
+
 /** A release picking list runs before the scheduler gives an operation its work
  *  center, so a line can have no lineside: take it from the work center now. */
 async function resolvePickDestination<
@@ -28487,6 +28530,12 @@ export async function postPicking(
             })
           ).get(line.itemId) ?? [];
         const nettableBins = bins.filter((bin) => bin.nettable);
+        await assertPickWithinStock(trx, {
+          companyId,
+          itemId: line.itemId,
+          bins: nettableBins,
+          quantity
+        });
         const sourceStorageUnitId = chooseSourceBin({
           bins: nettableBins,
           preferredStorageUnitId: line.storageUnitId,

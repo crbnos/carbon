@@ -2372,6 +2372,9 @@ msgstr "ユニットなし"
 msgid "No unit selected"
 msgstr "個が選択されていません"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "この品目の倉庫在庫は記録されていません。在庫数が修正されるまでピッキングできません。"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "このアイテムの倉庫在庫は記録されていません。それでも選択できます。在庫数が負になるまで、実在庫は負のままになります。"
 

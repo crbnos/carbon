@@ -2372,6 +2372,9 @@ msgstr "Sem unidade"
 msgid "No unit selected"
 msgstr "Nenhuma unidade selecionada"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Nenhum estoque de armazém está registrado para este item. Ele não pode ser separado até que a contagem seja corrigida."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Nenhum estoque de armazém está registrado para este item. Você ainda pode coletá-lo — o estoque disponível ficará negativo até que a contagem seja reconciliada."
 
