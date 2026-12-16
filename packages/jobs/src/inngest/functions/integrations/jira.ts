@@ -25,9 +25,9 @@ export const jiraSyncFunction = inngest.createFunction(
   {
     id: "sync-issue-from-jira",
     retries: 1,
-    concurrency: ISSUE_SYNC_CONCURRENCY
+    concurrency: ISSUE_SYNC_CONCURRENCY,
+    triggers: { event: "carbon/jira-sync" }
   },
-  { event: "carbon/jira-sync" },
   async ({ event, logger }) => {
     const payload = syncIssueFromJiraSchema.parse(event.data);
     const { companyId } = payload;

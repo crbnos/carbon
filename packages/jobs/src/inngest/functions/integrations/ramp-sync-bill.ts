@@ -12,6 +12,8 @@ import {
 import { round } from "@carbon/database/precision";
 import {
   codeSelections,
+  isPostedRampBill,
+  RAMP_BILL_LINK_UNCONFIRMED,
   type RampBill,
   type RampClient,
   resolveRampSupplier
@@ -19,8 +21,9 @@ import {
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { stripSpecialCharacters } from "@carbon/utils/string";
+import { parseDate } from "@internationalized/date";
+import { z } from "zod";
 import {
-  isPostedRampBill,
   type RampBillLine,
   stageOrResumeRampBill
 } from "./ramp-sync-bill-stage";
@@ -52,7 +55,9 @@ import {
   normalizeVerifiedMinorAmount,
   purchaseOrderDeepLinkUrl,
   type RampSyncContext,
+  recordRampFamilyFailure,
   recordRampSyncFailures,
+  resolveRampFamilyFailure,
   resolveRampSyncOperations,
   type SyncItem,
   verifyCostCenters,
@@ -168,14 +173,48 @@ async function buildBillLines(
 }
 
 /**
+ * The day a Ramp bill belongs to: the accounting date its user set in Ramp,
+ * else the supplier's invoice date. Null leaves the post on today's date.
+ *
+ * A value that is not a calendar date is passed over. The posting refuses one
+ * before its body runs, which leaves the claimed invoice Pending for good.
+ */
+export function rampBillPostingDate(
+  bill: Pick<RampBill, "accounting_date" | "issued_at">
+): string | null {
+  for (const value of [bill.accounting_date, bill.issued_at]) {
+    const day = value?.slice(0, 10);
+    if (!day) continue;
+    try {
+      return parseDate(day).toString();
+    } catch {
+      // Not YYYY-MM-DD: try the next date.
+    }
+  }
+  return null;
+}
+
+/** The refusal `post-purchase-invoice` returns when it posted today instead. */
+const refusedDateSchema = z.object({
+  refusedDate: z.object({ reason: z.string(), rule: z.string() })
+});
+
+/**
  * Claim only a Draft, then observe the stored outcome. The posting server
  * function owns rollback; an ambiguous response must never re-draft a posted
  * invoice or start a second invocation while the first is still Pending.
+ *
+ * With a `postingDate` the invoice posts on that day, or today when the
+ * posting refuses the date: one post, and the posting decides. `datedToday`
+ * is its reason when the date itself was refused (a locked or closed period,
+ * a date before the cutover), which a person can act on. A line that keeps
+ * today's date, or accounting not being enabled, leaves no reason.
  */
 export async function postRampInvoice(
   ctx: RampSyncContext,
-  invoiceRowId: string
-): Promise<{ readableId: string } | { fail: string }> {
+  invoiceRowId: string,
+  postingDate?: string | null
+): Promise<{ readableId: string; datedToday?: string } | { fail: string }> {
   const info = await ctx.client
     .from("purchaseInvoice")
     .select("invoiceId, status")
@@ -212,6 +251,7 @@ export async function postRampInvoice(
   }
 
   let postError: string | undefined;
+  let datedToday: string | undefined;
   try {
     const posted = await posting(
       "post-purchase-invoice",
@@ -222,10 +262,13 @@ export async function postRampInvoice(
         userId: "system"
       },
       {
-        invoiceId: invoiceRowId
+        invoiceId: invoiceRowId,
+        ...(postingDate ? { postingDate, ifDateRefused: "today" } : {})
       }
     );
     postError = posted.error?.message;
+    const refused = refusedDateSchema.safeParse(posted.data).data?.refusedDate;
+    if (refused?.rule === "date") datedToday = refused.reason;
   } catch (error) {
     postError = error instanceof Error ? error.message : String(error);
   }
@@ -235,7 +278,10 @@ export async function postRampInvoice(
     .eq("id", invoiceRowId)
     .eq("companyId", ctx.companyId)
     .maybeSingle();
-  return observedPost(readableId, observed, postError);
+  const outcome = observedPost(readableId, observed, postError);
+  return "fail" in outcome || !datedToday
+    ? outcome
+    : { ...outcome, datedToday };
 }
 
 /** What a post came to, by the invoice read back after it: a lost response can
@@ -339,6 +385,12 @@ function findBillPaymentRequests(ctx: RampSyncContext, bills: RampBill[]) {
   return findPaymentRequests(ctx.db, ctx.companyId, ids);
 }
 
+/** A synced bill, with the note for a bill whose own date was refused. */
+type DatedSyncItem = SyncItem & { datedToday?: string };
+
+/** Sync Activity entity of a bill that posted today, not on its own date. */
+export const RAMP_BILL_DATE_ENTITY = "billPostingDate";
+
 /**
  * Sync one Ramp bill into Carbon as a posted purchase invoice. Returns `ok` when
  * a new invoice was created + posted, `skip` when an existing invoice was linked
@@ -349,7 +401,9 @@ async function syncBill(
   ramp: RampClient,
   bill: RampBill,
   request: PaymentRequestRow | undefined
-): Promise<{ ok: SyncItem } | { skip: SyncItem } | { fail: FailItem }> {
+): Promise<
+  { ok: DatedSyncItem } | { skip: DatedSyncItem } | { fail: FailItem }
+> {
   try {
     const vendorCredits = bill.applied_vendor_credits;
     if (Array.isArray(vendorCredits) && vendorCredits.length > 0) {
@@ -369,6 +423,11 @@ async function syncBill(
             : purchaseOrderDeepLinkUrl(request.purchaseOrderId!)
         }
       };
+    }
+    // A request's id is never an invoice id: without this the bill is staged
+    // as Carbon-born and fails for an invoice that never existed.
+    if (bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)) {
+      throw new Error(`Payment request ${bill.remote_id} no longer exists`);
     }
     const vendor = extractRampVendor(bill);
     if (!vendor.name)
@@ -480,7 +539,8 @@ async function syncBill(
           }
         : {})
     });
-    const posted = await postRampInvoice(ctx, staged.invoiceRowId);
+    const billDate = rampBillPostingDate(bill);
+    const posted = await postRampInvoice(ctx, staged.invoiceRowId, billDate);
     if ("fail" in posted) throw new Error(posted.fail);
     if (staged.status === "Draft") {
       await attachBillDocuments(ctx, {
@@ -491,7 +551,12 @@ async function syncBill(
     const item = {
       id: bill.id,
       referenceId: posted.readableId,
-      deepLinkUrl: invoiceDeepLinkUrl(staged.invoiceRowId)
+      deepLinkUrl: invoiceDeepLinkUrl(staged.invoiceRowId),
+      ...(posted.datedToday
+        ? {
+            datedToday: `${posted.readableId} posted today, not on ${billDate}: ${posted.datedToday}`
+          }
+        : {})
     };
     return staged.status === "Draft" ? { ok: item } : { skip: item };
   } catch (error) {
@@ -513,7 +578,7 @@ export async function syncRampBills(
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled("bills", metadata)) return result;
 
-  const successful: SyncItem[] = [];
+  const successful: DatedSyncItem[] = [];
   const failed: FailItem[] = [];
   let reconfirmed = 0;
 
@@ -543,9 +608,11 @@ export async function syncRampBills(
         }
       }
     }
+    await resolveRampFamilyFailure(ctx, "bills");
   } catch (familyError) {
     logger.error("Ramp bills drain failed", { companyId, error: familyError });
     recordRampFamilyError(result, familyError);
+    await recordRampFamilyFailure(ctx, "bills", familyError);
   }
 
   await confirmRampSyncs(ctx, result, {
@@ -567,6 +634,15 @@ export async function syncRampBills(
     entityType: "bill",
     direction: "pull-from-accounting",
     entityIds: successful.map((item) => item.id)
+  });
+  // The bill synced, so this row is a note for the accountant: it stays until
+  // skipped.
+  await recordRampSyncFailures(ctx, {
+    entityType: RAMP_BILL_DATE_ENTITY,
+    direction: "pull-from-accounting",
+    failures: successful.flatMap((item) =>
+      item.datedToday ? [{ id: item.id, message: item.datedToday }] : []
+    )
   });
   return result;
 }
@@ -634,7 +710,9 @@ export async function syncRampBillPayments(
   const confirmSuccessful: SyncItem[] = [];
   const confirmFailed: FailItem[] = [];
   let reconfirmed = 0;
-  const unconfigured = new Set<"bank" | "card">();
+  // Paid bills this run cannot book, keyed by the bill. Not failed to Ramp:
+  // each is read again next run, and its row clears when its payment syncs.
+  const unbooked: FailItem[] = [];
   const requestWarnings: FailItem[] = [];
   const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
     companyId: ctx.companyId,
@@ -666,15 +744,28 @@ export async function syncRampBillPayments(
             cardTransactionIds.add(id);
           }
         }
-        // TODO(task-1): confirm bill.status vs payment.status for PAID.
-        if (bill.status !== BILL_PAID_STATUS || !bill.payment) continue;
+        if (bill.status !== BILL_PAID_STATUS) continue;
+        if (!bill.payment) {
+          unbooked.push({
+            id: bill.id,
+            message:
+              "Ramp marks this bill paid but sent no payment, so Carbon cannot record one. Record the payment in Carbon if the bill was paid outside Ramp."
+          });
+          continue;
+        }
         // A rail whose account the integration does not name is left for a
-        // later run, as before: neither confirmed nor failed to Ramp.
+        // later run: neither confirmed nor failed to Ramp.
         if (
           (route === "bank" && !metadata.statementBankAccountId) ||
           (route === "card" && !metadata.cardLiabilityAccountId)
         ) {
-          unconfigured.add(route);
+          unbooked.push({
+            id: bill.id,
+            message:
+              route === "bank"
+                ? "Ramp paid this bill from a bank account, but the Ramp integration has no statement bank account. Set one in the Ramp settings."
+                : "Ramp paid this bill by card, but the Ramp integration has no card liability account. Set one in the Ramp settings."
+          });
           continue;
         }
         pending.push(bill);
@@ -696,8 +787,18 @@ export async function syncRampBillPayments(
       getMappedInvoiceId: async (billRemoteId) =>
         state.invoiceIds.get(billRemoteId) ?? null
     };
+    // A hand link is applied only after the bill sync compared the invoice
+    // with Ramp's bill. The bill family runs first, so a link still
+    // unconfirmed here names a bill Ramp no longer lists as unsynced.
+    const confirmed = pending.filter((bill) => {
+      if (!state.unconfirmedBillIds.has(bill.id)) return true;
+      const failure = { id: bill.id, message: RAMP_BILL_LINK_UNCONFIRMED };
+      failed.push(failure);
+      confirmFailed.push(failure);
+      return false;
+    });
     const groups = groupRampBillsByPayment(
-      pending.map((bill) => ({
+      confirmed.map((bill) => ({
         bill,
         // A bill made from a payment request pays that request; bills
         // pushed before requests existed keep their invoice mapping.
@@ -751,21 +852,14 @@ export async function syncRampBillPayments(
         confirmFailed.push(...perBill(outcome.fail));
       }
     }
+    await resolveRampFamilyFailure(ctx, "billPayments");
   } catch (familyError) {
     logger.error("Ramp bill payments drain failed", {
       companyId,
       error: familyError
     });
     recordRampFamilyError(result, familyError);
-  }
-
-  for (const route of unconfigured) {
-    logger.warning(
-      route === "bank"
-        ? "No statement bank account configured; skipping Ramp bank bill payments"
-        : "No card liability account configured; skipping Ramp card bill payments",
-      { companyId }
-    );
+    await recordRampFamilyFailure(ctx, "billPayments", familyError);
   }
 
   await confirmRampSyncs(ctx, result, {
@@ -781,7 +875,7 @@ export async function syncRampBillPayments(
   await recordRampSyncFailures(ctx, {
     entityType: "billPayment",
     direction: "pull-from-accounting",
-    failures: failed
+    failures: [...failed, ...unbooked]
   });
   // Ramp paid a different amount than a request asked for.
   await recordRampSyncFailures(ctx, {
@@ -792,7 +886,8 @@ export async function syncRampBillPayments(
   await resolveRampSyncOperations(ctx, {
     entityType: "billPayment",
     direction: "pull-from-accounting",
-    entityIds: successful.map((item) => item.id)
+    // By payment, as a failure is recorded, and by bill, as `unbooked` is.
+    entityIds: [...successful, ...confirmSuccessful].map((item) => item.id)
   });
   return {
     ...result,

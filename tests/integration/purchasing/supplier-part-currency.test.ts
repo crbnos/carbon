@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -20,7 +20,7 @@ async function createSupplierPart(db: Db) {
     order: `${p}-po`
   };
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES (${`${p}-group`}, ${p}, 'system');
     `.execute(trx);

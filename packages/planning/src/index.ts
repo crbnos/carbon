@@ -18,6 +18,7 @@ export {
 // When open supply arrives (one rule for the projection, the reschedule check
 // and the item planning chart).
 export {
+  DEFAULT_LEAD_TIME_DAYS,
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "./mrp/supply-date.ts";

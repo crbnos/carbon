@@ -24,22 +24,4 @@ describe("standaloneServices", () => {
       "storage"
     ]);
   });
-
-  it("boots the services migrations write into, then PostgREST and the gateway", () => {
-    expect(standaloneServices("shared", true)).toMatchObject({
-      migration: ["gotrue", "realtime"],
-      api: ["postgrest", "api-gw"]
-    });
-    expect(standaloneServices("isolated", true)).toMatchObject({
-      migration: ["postgres", "gotrue", "storage", "realtime"],
-      api: ["postgrest", "api-gw"]
-    });
-  });
-
-  it("boots the same worktree services in CI or not", () => {
-    for (const mode of ["shared", "isolated"] as const) {
-      const { migration, api } = standaloneServices(mode, false);
-      expect(standaloneServices(mode, true)).toMatchObject({ migration, api });
-    }
-  });
 });

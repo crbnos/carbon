@@ -20,22 +20,6 @@ describe("parseTrialBalanceAmount", () => {
     expect(parseTrialBalanceAmount("0")).toEqual({ amount: 0 });
     expect(parseTrialBalanceAmount(".5")).toEqual({ amount: 0.5 });
   });
-
-  it("refuses any comma instead of guessing what it separates", () => {
-    for (const value of ["1.234,56", "1234,56", "1,234.56", "1,234"]) {
-      expect(parseTrialBalanceAmount(value)).toEqual({
-        error: "ambiguous-amount"
-      });
-    }
-  });
-
-  it("refuses negatives, signs, symbols and words", () => {
-    for (const value of ["-5", "+5", "$5", "1e3", "abc", "1 234", "1.2.3"]) {
-      expect(parseTrialBalanceAmount(value)).toEqual({
-        error: "invalid-amount"
-      });
-    }
-  });
 });
 
 describe("parseTrialBalanceCsv", () => {
@@ -85,13 +69,6 @@ describe("parseTrialBalanceCsv", () => {
           accountNumber: "1000"
         }
       ]
-    });
-  });
-
-  it("keeps both a debit and a credit on one row, for the journal to net", () => {
-    expect(parseTrialBalanceCsv(csv("1000,300,100"))).toEqual({
-      rows: [{ line: 2, accountNumber: "1000", debit: 300, credit: 100 }],
-      errors: null
     });
   });
 

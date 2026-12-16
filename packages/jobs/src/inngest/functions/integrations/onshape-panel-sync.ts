@@ -37,9 +37,9 @@ export const onshapePanelSyncFunction = inngest.createFunction(
     id: "onshape-panel-sync",
     checkpointing: ONSHAPE_CHECKPOINTING,
     retries: 1,
-    concurrency: { key: "event.data.itemId", limit: 1 }
+    concurrency: { key: "event.data.itemId", limit: 1 },
+    triggers: { event: "carbon/onshape-panel-sync" }
   },
-  { event: "carbon/onshape-panel-sync" },
   async ({ event, step }) => {
     const payload = OnshapePanelSyncPayloadSchema.parse(event.data);
     const carbon = getCarbonServiceRole();

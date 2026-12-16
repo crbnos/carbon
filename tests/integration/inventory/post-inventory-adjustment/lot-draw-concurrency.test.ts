@@ -12,8 +12,8 @@ import type { KyselyTx } from "@carbon/database/client";
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -35,7 +35,7 @@ describe("an adjustment during a draw", () => {
     f = await createCompany(db);
     bin = `${f.prefix}-bin`;
     otherBin = `${f.prefix}-other-bin`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values(
@@ -61,7 +61,7 @@ describe("an adjustment during a draw", () => {
   async function lotOfTen(key: string) {
     const itemId = `${f.prefix}-${key}`;
     const lotId = `${itemId}-lot`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -334,7 +334,7 @@ describe("an adjustment during a draw", () => {
   test("a decrease that finds a lot held for inspection by its number is refused", async () => {
     const lot = await lotOfTen("held");
     const line = `${f.prefix}-held-line`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const receipt = await trx
         .insertInto("receipt")
         .values({

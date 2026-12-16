@@ -33,7 +33,7 @@ A job's status drives what you can do with it and what the floor sees.
   <Status name="Planned">Demand is visible to planning, but no work is on the board yet.</Status>
   <Status name="Ready" accent>Released: operations are scheduled and material requirements raised.</Status>
   <Status name="In Progress">The first production event has been logged against it.</Status>
-  <Status name="Paused" branch>Work is temporarily halted.</Status>
+  <Status name="Paused" branch>On hold: no time can be logged on it until it's resumed.</Status>
   <Status name="Completed">Every operation is done; finished goods have been received into inventory.</Status>
   <Status name="Closed">The books are settled. Any residual work-in-process is swept to variance.</Status>
   <Status name="Cancelled" terminal>Abandoned before completion.</Status>
@@ -48,6 +48,18 @@ In the Jobs list, the **Ready** status is labelled **"Released"** — the underl
 </Callout>
 
 To release several jobs at once, select them in the Jobs list and choose **"Release Jobs"** from the actions menu. Only **Draft** and **Planned** jobs in the selection are released. There is no dialog here: a job that needs fixing, or whose outside operations go to a supplier that already has a draft purchase order to choose from, is skipped and named in the summary. Release those from the job itself.
+
+### Pausing a job
+
+Pause a job to put it on hold, for example while a defect is investigated. Select **"Pause"** in the job's header. You need edit permission on jobs, and only a **Ready** or **In Progress** job can be paused. **"Resume"** returns it to **Ready**.
+
+If operators have timers running on the job, Pause shows them first: each timer's operation, work center, type, operator and start time. **"Pause Job"** pauses the job and stops the timers in one step, so no time is logged on the job after the pause. The time logged so far is saved. **"Don't Pause"** changes nothing. A machine sensor's timer shows **"Sensor"** in place of the operator, with a note that the machine's run time will go to unattributed time while the job is paused. A batch's timer keeps running, because a batch covers other jobs too. If only a batch's timer runs, the job pauses without asking.
+
+While the job is paused:
+
+- Its operations stay on the MES schedule and still open, but no timer can start on them. See [when the job is paused](/docs/reference/mes#when-the-job-is-paused).
+- In the office, no time entry on the job can be added, changed or deleted. The one change allowed is to close a timer that still runs.
+- Machine time from a sensor goes to [unattributed time](/docs/integrations/oee#unattributed-time), not to the job's operations. Run time from before the pause and after the resume stays on the operations, however late Carbon syncs.
 
 ## Operations
 
@@ -132,6 +144,27 @@ Releasing the job was stopped because the item's planning settings have manufact
 
 ### "Cannot modify a locked job. Reopen it first."
 The job is **Completed**, **Closed**, or **Cancelled** — locked, as the status callout above describes. A Completed job can be reopened if books haven't been settled; a Closed job's costs are final.
+
+### "This job is paused. No time can be logged on it until it's resumed."
+The job is **Paused**. A timer was started on one of its operations, or a time entry was added, changed or deleted (`createProductionEvent`, `updateProductionEvent`, `deleteProductionEvent`). Resume the job first. Closing a timer that still runs (setting only its end time) is allowed.
+
+### "Choose an employee of this company"
+A time entry (`createProductionEvent`, `updateProductionEvent`) named someone who is not an employee of this company. Choose one of its employees. Someone who has left still counts, so their time can be entered after the fact.
+
+### "Only a Ready or In Progress job can be paused"
+The job is Draft, Planned, already Paused, or locked.
+
+### "Pausing this job will stop its running timers: …"
+The pause came from the API or MCP (`production_pauseJob`) while operators had timers running on the job's operations. The refusal is a `conflict` and names each timer. Nothing changed. Send the pause again with `stopRunningTimers: true` to stop the timers and pause the job. Batch timers are not counted and keep running.
+
+### "This time entry changed while it was saved. Try again."
+An office edit of a time entry (`updateProductionEvent`) waited for the job, and meanwhile the entry was moved to another operation, or its timer was stopped or started, for example by **"Finish"** on the MES. Nothing was written. Reload the entry and edit it again.
+
+### "Failed to pause the job"
+Pausing the job or stopping its timers failed, so nothing changed: the job is not paused and its timers still run. Try again.
+
+### "The job is paused, but the cost of its stopped timers was not posted."
+The timers stopped, but posting their cost to the general ledger failed. The error is logged on the server.
 
 ### "No location found"
 Creating the job needs a location and the company has none (or no default). Add a location in settings, or set the user's default location.

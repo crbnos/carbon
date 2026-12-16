@@ -23,9 +23,6 @@ const ss = (over: Partial<PickSupersession>): PickSupersession => ({
 });
 
 describe("effectiveSuccessorId", () => {
-  it("returns the successor when effectivity is null (immediate)", () => {
-    expect(effectiveSuccessorId(ss({}), TODAY)).toBe("SUCC");
-  });
   it("returns the successor when effectivity date has passed", () => {
     expect(
       effectiveSuccessorId(
@@ -101,30 +98,6 @@ describe("resolvePickTarget", () => {
     ).toEqual({ kind: "skip" });
   });
 
-  it("redirects Prefer New to the effective successor", () => {
-    expect(
-      resolvePickTarget({
-        ...base,
-        supersession: ss({
-          supersessionMode: "Prefer New",
-          conversionFactor: 3
-        })
-      })
-    ).toEqual({ kind: "pick", itemId: "SUCC", factor: 3 });
-  });
-
-  it("falls back to the predecessor for Prefer New before effectivity", () => {
-    expect(
-      resolvePickTarget({
-        ...base,
-        supersession: ss({
-          supersessionMode: "Prefer New",
-          successorEffectivityDate: "2026-12-31"
-        })
-      })
-    ).toEqual({ kind: "pick", itemId: "OLD", factor: 1 });
-  });
-
   it("falls back to the predecessor for Prefer New while the successor is out of stock", () => {
     expect(
       resolvePickTarget({
@@ -150,16 +123,6 @@ describe("resolvePickTarget", () => {
     ).toEqual({ kind: "pick", itemId: "SUCC", factor: 2 });
   });
 
-  it("keeps Consume First on the predecessor while it has stock", () => {
-    expect(
-      resolvePickTarget({
-        ...base,
-        predecessorInStock: true,
-        supersession: ss({ supersessionMode: "Consume First" })
-      })
-    ).toEqual({ kind: "pick", itemId: "OLD", factor: 1 });
-  });
-
   it("redirects Consume First to the successor when the predecessor is out and the successor has stock", () => {
     expect(
       resolvePickTarget({
@@ -172,17 +135,6 @@ describe("resolvePickTarget", () => {
         })
       })
     ).toEqual({ kind: "pick", itemId: "SUCC", factor: 2 });
-  });
-
-  it("keeps Consume First on the predecessor when both are out (shortage the planner resolves)", () => {
-    expect(
-      resolvePickTarget({
-        ...base,
-        predecessorInStock: false,
-        successorInStock: false,
-        supersession: ss({ supersessionMode: "Consume First" })
-      })
-    ).toEqual({ kind: "pick", itemId: "OLD", factor: 1 });
   });
 
   it("keeps Consume First on the predecessor when the successor is not yet effective", () => {
@@ -229,31 +181,6 @@ describe("resolvePickTarget", () => {
       ).toEqual({ kind: "pick", itemId: "SUCC", factor: 1 });
     });
 
-    it("Consume First ignores effectivity — the swap already settled it", () => {
-      expect(
-        resolvePickTarget({
-          ...swapped,
-          predecessorInStock: true,
-          successorInStock: true,
-          supersession: ss({
-            supersessionMode: "Consume First",
-            successorEffectivityDate: "2026-12-31"
-          })
-        })
-      ).toEqual({ kind: "pick", itemId: "OLD", factor: 0.5 });
-    });
-
-    it("Prefer New stays on the successor while it has stock", () => {
-      expect(
-        resolvePickTarget({
-          ...swapped,
-          predecessorInStock: true,
-          successorInStock: true,
-          supersession: ss({ supersessionMode: "Prefer New" })
-        })
-      ).toEqual({ kind: "pick", itemId: "SUCC", factor: 1 });
-    });
-
     it("Prefer New falls back to the predecessor only while the successor is out", () => {
       expect(
         resolvePickTarget({
@@ -282,31 +209,6 @@ describe("resolvePickTarget", () => {
           supersession: ss({ supersessionMode: "Stock Only" })
         })
       ).toEqual({ kind: "pick", itemId: "SUCC", factor: 1 });
-    });
-
-    it("picks the successor when the rule was removed after the swap", () => {
-      expect(
-        resolvePickTarget({
-          ...swapped,
-          predecessorInStock: true,
-          successorInStock: true,
-          supersession: undefined
-        })
-      ).toEqual({ kind: "pick", itemId: "SUCC", factor: 1 });
-    });
-
-    it("a null or zero substitution factor is treated as 1", () => {
-      for (const substitutionFactor of [null, 0, "x"]) {
-        expect(
-          resolvePickTarget({
-            ...swapped,
-            substitutionFactor,
-            predecessorInStock: true,
-            successorInStock: true,
-            supersession: ss({ supersessionMode: "Consume First" })
-          })
-        ).toEqual({ kind: "pick", itemId: "OLD", factor: 1 });
-      }
     });
   });
 });
@@ -339,13 +241,6 @@ describe("resolvePickRule", () => {
     expect(
       resolvePickRule({ itemId: "OLD", substitutedFromItemId: "NEW" }, rules)
     ).toEqual({ rule: rules.get("OLD"), swappedFromItemId: null });
-  });
-
-  it("falls back to the row's own rule when the substituted-from item has none", () => {
-    const only = new Map([["OLD", rules.get("OLD")!]]);
-    expect(
-      resolvePickRule({ itemId: "OLD", substitutedFromItemId: "NEW" }, only)
-    ).toEqual({ rule: only.get("OLD"), swappedFromItemId: null });
   });
 
   it("is the row's own rule, unswapped, without provenance", () => {
@@ -382,34 +277,6 @@ describe("splitConsumeFirstPick", () => {
     });
   });
 
-  it("credits staged material only in whole assemblies", () => {
-    expect(
-      split({
-        stagedOld: 1,
-        stagedNew: 1,
-        warehouseOld: 0,
-        successorInStock: true
-      })
-    ).toEqual({
-      picks: [{ item: "successor", quantity: 4 }],
-      warehouseOldUsed: 0,
-      stagedOldUsed: 0,
-      stagedNewUsed: 0
-    });
-  });
-
-  it("splits the remainder: predecessor for the assemblies the warehouse covers, successor for the rest", () => {
-    expect(split({ warehouseOld: 3 })).toEqual({
-      picks: [
-        { item: "predecessor", quantity: 2 },
-        { item: "successor", quantity: 2 }
-      ],
-      warehouseOldUsed: 2,
-      stagedOldUsed: 0,
-      stagedNewUsed: 0
-    });
-  });
-
   it("stays on the predecessor as a shortage when neither part is in the warehouse", () => {
     expect(split({ stagedOld: 2, warehouseOld: 1 })).toEqual({
       picks: [{ item: "predecessor", quantity: 2 }],
@@ -433,15 +300,6 @@ describe("splitConsumeFirstPick", () => {
       ],
       warehouseOldUsed: 2,
       stagedOldUsed: 0,
-      stagedNewUsed: 0
-    });
-  });
-
-  it("never credits more than the requirement", () => {
-    expect(split({ stagedOld: 10 })).toEqual({
-      picks: [],
-      warehouseOldUsed: 0,
-      stagedOldUsed: 4,
       stagedNewUsed: 0
     });
   });

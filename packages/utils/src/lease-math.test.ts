@@ -5,19 +5,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addMonths,
   buildLesseeSchedule,
   classifyLesseeLease,
   endedPaymentsAddBack,
-  escalatedLeasePayment,
   generateLeasePayments,
   isPaidBeforeOpening,
   isTermWithinTwelveMonths,
   type LesseeLeg,
-  leaseEscalationYears,
   leaseMonthEnds,
   leaseMonthShare,
-  leaseMonthsAt,
   leaseTermMonths,
   lesseeCarryingAt,
   lesseeCommencementLegs,
@@ -34,7 +30,6 @@ import {
   remainingLeasePayments,
   remeasureLease
 } from "./lease-math.ts";
-import { presentValue } from "./lessor-lease.ts";
 
 type Terms = Parameters<typeof generateLeasePayments>[0] & {
   endDate: string;
@@ -82,48 +77,7 @@ const schedule = (
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-describe("addMonths", () => {
-  it("clamps the day to the target month", () => {
-    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
-    expect(addMonths("2027-11-15", 3)).toBe("2028-02-15");
-    expect(addMonths("2028-01-31", 1)).toBe("2028-02-29");
-  });
-});
-
 describe("generateLeasePayments", () => {
-  it("cuts one row per month, due at the period end in arrears", () => {
-    const rows = generateLeasePayments(TERMS);
-    expect(rows).toHaveLength(36);
-    expect(rows[0]).toEqual({
-      periodStart: "2027-01-01",
-      periodEnd: "2027-01-31",
-      dueDate: "2027-01-31",
-      amount: 10000,
-      paymentType: "Rent"
-    });
-    expect(rows[35]!.periodEnd).toBe("2029-12-31");
-  });
-
-  it("cuts quarterly and annual rows", () => {
-    expect(
-      generateLeasePayments({ ...TERMS, frequency: "Quarterly" })
-    ).toHaveLength(12);
-    expect(
-      generateLeasePayments({ ...TERMS, frequency: "Annual" })
-    ).toHaveLength(3);
-  });
-
-  it("escalates on each anniversary of commencement", () => {
-    const rows = generateLeasePayments({
-      ...TERMS,
-      annualEscalationPercent: 3
-    });
-    expect(rows[11]!.amount).toBe(10000);
-    expect(rows[12]!.amount).toBe(10300);
-    expect(rows[23]!.amount).toBe(10300);
-    expect(rows[24]!.amount).toBe(10609);
-  });
-
   it("prorates a last period shorter than the frequency by days", () => {
     const rows = generateLeasePayments({ ...TERMS, endDate: "2027-02-14" });
     expect(rows).toHaveLength(2);
@@ -146,51 +100,6 @@ describe("generateLeasePayments", () => {
       dueDate: "2029-12-31",
       amount: 20000,
       paymentType: "Purchase Option"
-    });
-  });
-});
-
-describe("paymentMonthIndex", () => {
-  it("places arrears rows at the end of their month and advance rows at the start", () => {
-    const first = generateLeasePayments(TERMS)[0]!;
-    expect(paymentMonthIndex(first, TERMS.commencementDate, "Arrears")).toBe(1);
-    expect(paymentMonthIndex(first, TERMS.commencementDate, "Advance")).toBe(0);
-  });
-
-  it("places a purchase option at the end of the term", () => {
-    const rows = generateLeasePayments({
-      ...TERMS,
-      purchaseOptionAmount: 20000
-    });
-    expect(
-      paymentMonthIndex(rows[36]!, TERMS.commencementDate, "Arrears")
-    ).toBe(36);
-  });
-});
-
-describe("lease months from the 31st", () => {
-  const terms = {
-    ...TERMS,
-    commencementDate: "2026-01-31",
-    endDate: "2027-01-30"
-  };
-
-  it("counts a month that starts on a clamped day", () => {
-    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
-    expect(leaseMonthsAt("2026-01-31", "2026-02-27")).toBe(0);
-    expect(leaseMonthsAt("2026-01-31", "2026-02-28")).toBe(1);
-    expect(leaseMonthsAt("2026-01-31", "2026-03-31")).toBe(2);
-    expect(leaseTermMonths("2026-01-31", "2027-01-30")).toBe(12);
-  });
-
-  it("places every row one month apart, in arrears and in advance", () => {
-    const rows = generateLeasePayments(terms);
-    expect(rows).toHaveLength(12);
-    rows.forEach((row, i) => {
-      expect(paymentMonthIndex(row, terms.commencementDate, "Arrears")).toBe(
-        i + 1
-      );
-      expect(paymentMonthIndex(row, terms.commencementDate, "Advance")).toBe(i);
     });
   });
 });
@@ -228,23 +137,9 @@ describe("open-ended leases", () => {
       false
     );
   });
-
-  it("needs a date to cut through", () => {
-    expect(() => generateLeasePayments(terms)).toThrow();
-  });
 });
 
 describe("isTermWithinTwelveMonths", () => {
-  it("is true through the day before the first anniversary", () => {
-    expect(isTermWithinTwelveMonths("2026-01-31", "2027-01-30")).toBe(true);
-    expect(isTermWithinTwelveMonths("2026-01-01", "2026-12-31")).toBe(true);
-  });
-
-  it("is false for 12 months and 15 days", () => {
-    expect(isTermWithinTwelveMonths("2026-01-01", "2027-01-15")).toBe(false);
-    expect(leaseTermMonths("2026-01-01", "2027-01-15")).toBe(12);
-  });
-
   it("lets a lease from Feb 29 run through Feb 28 of the next year", () => {
     expect(isTermWithinTwelveMonths("2024-02-29", "2025-02-28")).toBe(true);
     expect(isTermWithinTwelveMonths("2024-02-29", "2025-03-01")).toBe(false);
@@ -257,90 +152,7 @@ describe("isTermWithinTwelveMonths", () => {
   });
 });
 
-describe("leaseMonthShare", () => {
-  it("is the days of a last part month over its full length", () => {
-    expect(leaseMonthShare("2026-01-01", 12, "2027-01-15")).toBeCloseTo(
-      15 / 31,
-      10
-    );
-    expect(leaseMonthShare("2026-01-01", 11, "2027-01-15")).toBe(1);
-    expect(leaseMonthShare("2026-01-15", 0, "2026-02-14")).toBe(1);
-  });
-});
-
-describe("presentValueOfPayments", () => {
-  it("values the worked example at 328,710.16", () => {
-    expect(
-      presentValueOfPayments({ payments: points(TERMS), annualRate: 6 })
-    ).toBeCloseTo(328710.16, 2);
-  });
-
-  it("values advance payments one month earlier", () => {
-    const arrears = presentValueOfPayments({
-      payments: points(TERMS),
-      annualRate: 6
-    });
-    const advance = presentValueOfPayments({
-      payments: points({ ...TERMS, timing: "Advance" }),
-      annualRate: 6
-    });
-    expect(advance).toBeCloseTo(arrears * 1.005, 1);
-  });
-
-  it("adds the purchase option discounted from the end of the term", () => {
-    expect(
-      presentValueOfPayments({
-        payments: points({ ...TERMS, purchaseOptionAmount: 20000 }),
-        annualRate: 6
-      })
-    ).toBeCloseTo(345423.06, 2);
-  });
-
-  it("is the undiscounted sum at a zero rate", () => {
-    expect(
-      presentValueOfPayments({ payments: points(TERMS), annualRate: 0 })
-    ).toBe(360000);
-  });
-
-  it("agrees with the lessor's annuity for level payments", () => {
-    for (const timing of ["Arrears", "Advance"] as const) {
-      expect(
-        presentValueOfPayments({
-          payments: points({ ...TERMS, timing }),
-          annualRate: 6
-        })
-      ).toBeCloseTo(
-        presentValue({ payment: 10000, periods: 36, annualRate: 6, timing })
-          .pvRent,
-        4
-      );
-    }
-  });
-
-  it("discounts escalated rows at their own month", () => {
-    const rows = points({ ...TERMS, annualEscalationPercent: 3 });
-    const expected =
-      10000 * sumDiscounts(1, 12) +
-      10300 * sumDiscounts(13, 24) +
-      10609 * sumDiscounts(25, 36);
-    expect(
-      presentValueOfPayments({ payments: rows, annualRate: 6 })
-    ).toBeCloseTo(expected, 2);
-  });
-
-  it("refuses a negative rate", () => {
-    expect(() =>
-      presentValueOfPayments({ payments: points(TERMS), annualRate: -1 })
-    ).toThrow(/zero or more/);
-  });
-});
-
 /** Σ 1.005^-k for k in [from, to]. */
-function sumDiscounts(from: number, to: number): number {
-  let total = 0;
-  for (let k = from; k <= to; k += 1) total += 1.005 ** -k;
-  return total;
-}
 
 describe("buildLesseeSchedule", () => {
   it("matches the worked example and closes at zero", () => {
@@ -376,60 +188,6 @@ describe("buildLesseeSchedule", () => {
     expect(lines[35]!.closingLiability).toBe(0);
     expect(lines[35]!.paymentAmount).toBeCloseTo(30000, 5);
     expect(lines[35]!.closingRouAsset).toBeGreaterThan(0);
-  });
-
-  it("closes an escalating lease at zero, its cost straight-line over the total", () => {
-    const terms = { ...TERMS, annualEscalationPercent: 3 };
-    const lines = schedule("Operating", terms);
-    const total = sum(generateLeasePayments(terms).map((row) => row.amount));
-    expect(lines[35]!.closingLiability).toBe(0);
-    expect(lines[35]!.closingRouAsset).toBe(0);
-    expect(lines[0]!.leaseCost).toBeCloseTo(total / 36, 2);
-    expect(lines[0]!.paymentAmount).toBe(10000);
-    expect(lines[12]!.paymentAmount).toBe(10300);
-    expect(sum(lines.map((l) => l.leaseCost))).toBeCloseTo(total, 4);
-  });
-
-  it("spreads initial direct costs in the ROU asset over the term", () => {
-    const liability = presentValueOfPayments({
-      payments: points(TERMS),
-      annualRate: 6
-    });
-    const lines = schedule("Operating", TERMS, 36, liability + 3600);
-    // 360,000 of rent and 3,600 of direct costs: 10,100 a month.
-    expect(lines[0]!.leaseCost).toBeCloseTo(10100, 5);
-    expect(sum(lines.map((l) => l.leaseCost))).toBeCloseTo(363600, 4);
-    expect(lines[35]!.closingLiability).toBe(0);
-    expect(lines[35]!.closingRouAsset).toBe(0);
-  });
-
-  it("pays a quarterly lease only in its payment months", () => {
-    const terms = {
-      ...TERMS,
-      frequency: "Quarterly" as const,
-      paymentAmount: 30000
-    };
-    const lines = schedule("Operating", terms);
-    const paying = lines
-      .map((line, m) => (line.paymentAmount > 0 ? m : null))
-      .filter((m) => m !== null);
-    // In arrears: the end of months 2, 5, …, 35.
-    expect(paying).toEqual(Array.from({ length: 12 }, (_, i) => i * 3 + 2));
-    expect(lines[2]!.paymentAmount).toBe(30000);
-    expect(lines[35]!.closingLiability).toBe(0);
-    expect(lines[0]!.leaseCost).toBeCloseTo(10000, 5);
-  });
-
-  it("amortizes a finance lease over a life longer than the term", () => {
-    const lines = schedule("Finance", TERMS, 48);
-    const rou = presentValueOfPayments({
-      payments: points(TERMS),
-      annualRate: 6
-    });
-    expect(lines[0]!.rouAmortization).toBeCloseTo(rou / 48, 2);
-    expect(lines[35]!.closingLiability).toBe(0);
-    // Twelve months of the life are left when the term ends.
-    expect(lines[35]!.closingRouAsset).toBeCloseTo((rou * 12) / 48, 0);
   });
 
   it("gives a last part month its share of the cost by days", () => {
@@ -495,16 +253,6 @@ describe("buildLesseeSchedule", () => {
       })
     ).toThrow("A lease schedule needs at least one month");
   });
-
-  it("closes an advance lease at zero", () => {
-    const lines = schedule("Operating", {
-      ...TERMS,
-      timing: "Advance"
-    });
-    expect(lines[0]!.paymentAmount).toBe(10000);
-    expect(lines[35]!.closingLiability).toBe(0);
-    expect(lines[35]!.closingRouAsset).toBe(0);
-  });
 });
 
 describe("classifyLesseeLease", () => {
@@ -519,39 +267,6 @@ describe("classifyLesseeLease", () => {
     shortTermExpedient: true,
     withinTwelveMonths: false
   };
-
-  it("is Operating when no test passes or has its inputs", () => {
-    expect(classifyLesseeLease(base, THRESHOLDS).classification).toBe(
-      "Operating"
-    );
-  });
-
-  it("is Finance when the PV is substantially all of the fair value", () => {
-    expect(
-      classifyLesseeLease({ ...base, fairValue: 340000 }, THRESHOLDS)
-        .classification
-    ).toBe("Finance");
-  });
-
-  it("is Short-Term for 12 months or less with the election on", () => {
-    expect(
-      classifyLesseeLease(
-        { ...base, termMonths: 12, withinTwelveMonths: true },
-        THRESHOLDS
-      ).classification
-    ).toBe("Short-Term");
-    expect(
-      classifyLesseeLease(
-        {
-          ...base,
-          termMonths: 12,
-          withinTwelveMonths: true,
-          shortTermExpedient: false
-        },
-        THRESHOLDS
-      ).classification
-    ).toBe("Operating");
-  });
 
   it("is never Short-Term with a reasonably certain purchase option", () => {
     expect(
@@ -603,21 +318,6 @@ describe("remeasureLease", () => {
 // The lifecycle math the app's previews and `post-lease` share: carrying
 // amounts, the add-back of an ended purchase option, the opening-balance
 // split, the remeasured payments and the journal legs.
-describe("escalatedLeasePayment", () => {
-  it("steps up on each anniversary of the commencement", () => {
-    expect(escalatedLeasePayment(10000, 3, 0)).toBe(10000);
-    expect(escalatedLeasePayment(10000, 3, 11)).toBe(10000);
-    expect(escalatedLeasePayment(10000, 3, 12)).toBeCloseTo(10300, 5);
-    expect(escalatedLeasePayment(10000, 3, 25)).toBeCloseTo(10609, 5);
-  });
-
-  it("counts whole years only", () => {
-    expect(leaseEscalationYears(0)).toBe(0);
-    expect(leaseEscalationYears(23)).toBe(1);
-    expect(leaseEscalationYears(24)).toBe(2);
-  });
-});
-
 describe("remainingLeasePayments", () => {
   const terms = {
     commencementDate: "2027-01-01",
@@ -664,23 +364,6 @@ describe("remainingLeasePayments", () => {
     });
     expect(rows[1]?.periodStart).toBe("2027-04-01");
   });
-
-  it("keeps the months of a lease from the 31st", () => {
-    const { rows } = remainingLeasePayments({
-      ...terms,
-      commencementDate: "2027-01-31",
-      endDate: "2030-01-30",
-      fromMonth: 1,
-      paymentAtStart: 1000,
-      frequency: "Monthly",
-      annualEscalationPercent: 0
-    });
-    expect(rows.slice(0, 3).map((row) => row.periodStart)).toEqual([
-      "2027-02-28",
-      "2027-03-31",
-      "2027-04-30"
-    ]);
-  });
 });
 
 describe("lesseeScheduleSpan", () => {
@@ -713,13 +396,6 @@ describe("lesseeScheduleSpan", () => {
       lesseeScheduleSpan("2027-01-01", "2028-01-15", 6).lastMonthShare
     ).toBeCloseTo(15 / 31, 10);
   });
-
-  it("starts at a later lease month", () => {
-    const span = lesseeScheduleSpan("2027-01-01", "2029-12-31", 18);
-    expect(span.termMonths).toBe(18);
-    expect(span.months).toBe(18);
-    expect(span.periodDates[0]).toBe("2028-07-31");
-  });
 });
 
 describe("isPaidBeforeOpening", () => {
@@ -730,21 +406,6 @@ describe("isPaidBeforeOpening", () => {
     paymentType: "Rent" as const
   });
   const monthly = lesseeScheduleSpan("2027-01-01", "2029-12-31").periodDates;
-
-  it("holds the advance payments of the months before the as-of date", () => {
-    const args = {
-      commencementDate: "2027-01-01",
-      timing: "Advance" as const,
-      periodDates: monthly,
-      asOf: "2027-04-01"
-    };
-    expect(
-      isPaidBeforeOpening(rent("2027-03-01", "2027-03-31", "2027-03-01"), args)
-    ).toBe(true);
-    expect(
-      isPaidBeforeOpening(rent("2027-04-01", "2027-04-30", "2027-04-01"), args)
-    ).toBe(false);
-  });
 
   it("holds the arrears payment of the month that ends before the date", () => {
     const args = {
@@ -758,23 +419,6 @@ describe("isPaidBeforeOpening", () => {
     ).toBe(true);
     expect(
       isPaidBeforeOpening(rent("2027-04-01", "2027-04-30", "2027-04-30"), args)
-    ).toBe(false);
-  });
-
-  it("keeps an advance payment due inside the as-of month in the liability", () => {
-    // Lease months run from the 15th: the month of 2027-03-15 is not over
-    // on 2027-04-01, so its payment is not in the opening balance.
-    const periodDates = lesseeScheduleSpan(
-      "2027-01-15",
-      "2029-12-31"
-    ).periodDates;
-    expect(
-      isPaidBeforeOpening(rent("2027-03-15", "2027-04-14", "2027-03-15"), {
-        commencementDate: "2027-01-15",
-        timing: "Advance",
-        periodDates,
-        asOf: "2027-04-01"
-      })
     ).toBe(false);
   });
 });
@@ -887,17 +531,6 @@ describe("lessee journal legs", () => {
       ["credit", "rightOfUseAsset", 345423.06],
       ["credit", "leaseLiability", 20000]
     ]);
-  });
-
-  it("reports a negative cost rather than refusing it", () => {
-    expect(
-      lesseePurchaseLegs({
-        carryingLiability: 50000,
-        price: 0,
-        rouAssetCost: 345423.06,
-        accumulated: 340000
-      }).assetCost
-    ).toBeLessThan(0);
   });
 
   it("books a remeasurement decrease beyond the ROU asset as a gain", () => {

@@ -23,9 +23,9 @@ export const linearSyncFunction = inngest.createFunction(
   {
     id: "sync-issue-from-linear",
     retries: 1,
-    concurrency: ISSUE_SYNC_CONCURRENCY
+    concurrency: ISSUE_SYNC_CONCURRENCY,
+    triggers: { event: "carbon/linear-sync" }
   },
-  { event: "carbon/linear-sync" },
   async ({ event, logger }) => {
     const payload = syncIssueFromLinearSchema.parse(event.data);
     const { companyId } = payload;

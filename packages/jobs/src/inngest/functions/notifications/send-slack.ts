@@ -11,9 +11,9 @@ import { slackDeliveryFailure } from "./delivery-failure";
 export const sendSlackFunction = inngest.createFunction(
   {
     id: "send-slack",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/send-slack" }
   },
-  { event: "carbon/send-slack" },
   async ({ event, step }) => {
     const { channel, text, blocks, companyId } = event.data;
 

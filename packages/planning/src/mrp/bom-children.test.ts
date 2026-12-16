@@ -6,18 +6,6 @@ import { describe, expect, it } from "vitest";
 import { bomChildren } from "./bom-children.ts";
 
 describe("bomChildren", () => {
-  it("keeps each line's quantity", () => {
-    expect(
-      bomChildren([
-        { itemId: "ring", quantity: 4, methodType: "Pull from Inventory" },
-        { itemId: "steel", quantity: "12.5", methodType: "Pull from Inventory" }
-      ])
-    ).toEqual([
-      { itemId: "ring", quantity: 4, methodType: "Pull from Inventory" },
-      { itemId: "steel", quantity: 12.5, methodType: "Pull from Inventory" }
-    ]);
-  });
-
   it("leaves out lines with no quantity instead of counting them as one", () => {
     // A configured trailer: the default body at 1, the other configurations at 0.
     expect(

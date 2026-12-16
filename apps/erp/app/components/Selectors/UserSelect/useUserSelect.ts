@@ -58,6 +58,16 @@ const logger = getLogger("erp", "user-select");
 
 const PAGE_SIZE = 25;
 
+function isOffered(
+  filters: UserSelectionGenericQueryFilters | undefined,
+  userId: string
+): boolean {
+  if (filters?.allowedIds?.length && !filters.allowedIds.includes(userId)) {
+    return false;
+  }
+  return !filters?.excludedIds?.includes(userId);
+}
+
 export default function useUserSelect(props: UserSelectProps) {
   /* Inner Props */
   const innerProps = useMemo(
@@ -201,7 +211,6 @@ export default function useUserSelect(props: UserSelectProps) {
   const viewModel = useMemo<UserSelectViewModel>(() => {
     uidToGroupId.current = {};
     const { usersOnly, queryFilters } = innerProps;
-    const allowedIds = queryFilters?.allowedIds;
 
     const toUserOption = (user: User, parentUid: string): UserWithOptions => ({
       ...user,
@@ -222,7 +231,7 @@ export default function useUserSelect(props: UserSelectProps) {
             label: g.name || ""
           }));
       const users = searchResults.users
-        .filter((u) => !allowedIds?.length || allowedIds.includes(u.id))
+        .filter((u) => isOffered(queryFilters, u.id))
         .map((u) => toUserOption(u, "search"));
       return { mode: "search", groups, users, searching };
     }
@@ -248,7 +257,7 @@ export default function useUserSelect(props: UserSelectProps) {
             .filter(isVisibleGroup)
             .map((cg) => buildNode(cg, uid, nextAncestry)),
           users: raw.users
-            .filter((u) => !allowedIds?.length || allowedIds.includes(u.id))
+            .filter((u) => isOffered(queryFilters, u.id))
             .map((u) => toUserOption(u, uid))
         };
       }
@@ -758,9 +767,8 @@ export default function useUserSelect(props: UserSelectProps) {
         const members = membersById[id] ?? (await fetchMembers(id));
         if (!members) return;
 
-        const allowedIds = queryFilters?.allowedIds;
-        const users = members.users.filter(
-          (u) => !allowedIds?.length || allowedIds.includes(u.id)
+        const users = members.users.filter((u) =>
+          isOffered(queryFilters, u.id)
         );
 
         setSelectionItemsById((prevSelectionItems) => {

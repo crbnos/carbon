@@ -42,7 +42,7 @@
 --     deletes — the immutability rule) and flip the pair back to Matched, then
 --     regenerate from current capture + on-hand. Idempotent re-runs after a fix.
 --
--- Tracking spec: .ai/specs/2026-08-17-intercompany-elimination-engine.md
+-- Tracking spec: .ai/specs/implemented/2026-08-17-intercompany-elimination-engine.md
 
 -- 1. Classifiers ------------------------------------------------------------
 DO $$ BEGIN

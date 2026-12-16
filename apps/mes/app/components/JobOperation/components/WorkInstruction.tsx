@@ -3,238 +3,149 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/database/precision";
-import type { JSONContent } from "@carbon/react";
+import type { JSONContent, MentionAttrs } from "@carbon/react";
 import {
   Button,
   cn,
-  generateHTML,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  Skeleton,
-  useViewport
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+  RichText
 } from "@carbon/react";
 import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  type ReactNode,
-  Suspense,
-  useMemo,
-  useRef,
-  useState
-} from "react";
-import { LuGitBranchPlus, LuPackageX, LuQrCode } from "react-icons/lu";
-import { Await } from "react-router";
+  LuGitBranchPlus,
+  LuPackageSearch,
+  LuPackageX,
+  LuQrCode
+} from "react-icons/lu";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
 import { canScrapParts, issueOf, materialForItem } from "#/utils/jobMaterial";
 import { getPrivateUrl } from "#/utils/path";
+import type { PresetItem } from "./NeedMaterialModal";
 
 // Long enough that sweeping the pointer across a paragraph opens nothing.
 const PEEK_DELAY_MS = 300;
 
-type Target = {
-  itemId: string;
-  anchor: HTMLElement;
-  /** A hover shows the part; a click or key also offers its actions. */
-  mode: "peek" | "menu";
-};
-
-/** The item mention (`@Part`) an event came from, if any. */
-function mentionOf(target: EventTarget | null): HTMLElement | null {
-  if (!(target instanceof Element)) return null;
-  const chip = target.closest<HTMLElement>('[data-type="mention"][data-id]');
-  return chip?.dataset.id ? chip : null;
-}
-
-type WorkInstructionProps = {
-  content: JSONContent | null | undefined;
+type PartActionsProps = {
   operationId: string;
-  materials: Promise<{ materials: JobMaterial[] }>;
+  materials: JobMaterial[];
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
+  /** Ask the floor for the part, whether or not the job lists it. */
+  onRequest: (item: PresetItem) => void;
   /** The operator may not issue or scrap here. */
   disabled?: boolean;
-  className?: string;
 };
 
+const PartMentionsContext = createContext<PartActionsProps | null>(null);
+
 /**
- * A work instruction, read-only. Its part mentions are links: hovering one
- * shows the part's picture, and clicking it offers what the operator can do
- * with the part on this job (issue it, scrap it).
+ * Makes the part mentions of every work instruction inside clickable, with
+ * these materials and actions. Outside one they show as plain chips.
+ */
+export function PartMentions({
+  children,
+  ...actions
+}: PartActionsProps & { children: ReactNode }) {
+  return (
+    <PartMentionsContext.Provider value={actions}>
+      {children}
+    </PartMentionsContext.Provider>
+  );
+}
+
+/**
+ * A work instruction or step description, read-only. Inside `PartMentions`
+ * its part mentions are links: hovering or clicking one shows the part and
+ * what the operator can do with it on this job (issue it, scrap it, ask for
+ * more).
  */
 export function WorkInstruction({
   content,
+  className
+}: {
+  content: JSONContent | null | undefined;
+  className?: string;
+}) {
+  const actions = useContext(PartMentionsContext);
+  return (
+    <RichText
+      className={className}
+      content={content}
+      renderMention={
+        actions
+          ? (mention) => <PartMention {...mention} {...actions} />
+          : undefined
+      }
+    />
+  );
+}
+
+function PartMention({
+  id,
+  label,
   operationId,
   materials,
   onIssue,
   onScrap,
-  disabled,
-  className
-}: WorkInstructionProps) {
-  const { isPhone } = useViewport();
-  const [target, setTarget] = useState<Target | null>(null);
-  // Radix measures the anchor through a ref; the chip is markup, not React.
-  const anchorRef = useRef<HTMLElement | null>(null);
-  const peekTimer = useRef<ReturnType<typeof setTimeout>>();
-  // A menu closed from outside leaves focus where the operator put it, as
-  // Radix does for a trigger; so does an action, whose dialog takes focus.
-  const refocusChip = useRef(true);
-
-  const show = (chip: HTMLElement, mode: Target["mode"]) => {
-    clearTimeout(peekTimer.current);
-    anchorRef.current = chip;
-    setTarget({ itemId: chip.dataset.id!, anchor: chip, mode });
-  };
-  const close = () => {
-    clearTimeout(peekTimer.current);
-    setTarget(null);
-  };
-
-  const onClick = (event: MouseEvent) => {
-    const chip = mentionOf(event.target);
-    if (chip) show(chip, "menu");
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    const chip = mentionOf(event.target);
-    if (!chip) return;
-    event.preventDefault();
-    show(chip, "menu");
-  };
-  // Touch has no hover: a tap opens the menu, which shows the picture too.
-  const onPointerOver = (event: PointerEvent) => {
-    if (event.pointerType !== "mouse" || target?.mode === "menu") return;
-    const chip = mentionOf(event.target);
-    if (!chip || chip === target?.anchor) return;
-    clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => show(chip, "peek"), PEEK_DELAY_MS);
-  };
-  const onPointerOut = (event: PointerEvent) => {
-    const chip = mentionOf(event.target);
-    if (!chip || chip.contains(event.relatedTarget as Node | null)) return;
-    clearTimeout(peekTimer.current);
-    if (target?.mode === "peek") setTarget(null);
-  };
-
-  const run = (action: (material: JobMaterial) => void) => {
-    return (material: JobMaterial) => {
-      refocusChip.current = false;
-      close();
-      action(material);
+  onRequest,
+  disabled
+}: MentionAttrs & PartActionsProps) {
+  const [items] = useItems();
+  const [open, setOpen] = useState(false);
+  const run = <T,>(action: (arg: T) => void) => {
+    return (arg: T) => {
+      setOpen(false);
+      action(arg);
     };
   };
-
-  const peek = target?.mode === "peek";
-  // Each hover renders again; the document only when its content changes.
-  const html = useMemo(
-    () =>
-      generateHTML((content ?? {}) as JSONContent, {
-        interactiveMentions: true
-      }),
-    [content]
-  );
+  const material = open ? materialForItem(materials, id, operationId) : null;
+  const name = items.find((i) => i.id === id)?.name || label;
 
   return (
-    <>
-      {/* Clicks and keys reach the chips by delegation: they are rendered
-          HTML, and each is a focusable button (`interactiveMentions`); the
-          wrapper itself is no control. */}
-      <div
-        role="presentation"
-        className={cn(
-          "[&_.mention]:cursor-pointer [&_.mention]:underline [&_.mention]:underline-offset-2 [&_.mention:hover]:bg-blue-200 dark:[&_.mention:hover]:bg-blue-900 [&_.mention:focus-visible]:outline-none [&_.mention:focus-visible]:ring-2 [&_.mention:focus-visible]:ring-ring",
-          className
-        )}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        onPointerOver={onPointerOver}
-        onPointerOut={onPointerOut}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
-      <Popover
-        open={!!target && !(isPhone && peek)}
-        onOpenChange={(open) => !open && close()}
+    <HoverCard open={open} onOpenChange={setOpen} openDelay={PEEK_DELAY_MS}>
+      <HoverCardTrigger asChild>
+        <button
+          type="button"
+          className="mention cursor-pointer underline underline-offset-2 hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-blue-900"
+          // A press opens it at once: Enter or Space as a click, a tap as a
+          // pointer up (the hover trigger cancels a touch's click).
+          onClick={() => setOpen(true)}
+          onPointerUp={() => setOpen(true)}
+          // Focus alone does not: an action's dialog hands focus back to the
+          // chip as it closes, which must not bring the card back.
+          onFocus={(event) => event.preventDefault()}
+        >
+          @{label}
+        </button>
+      </HoverCardTrigger>
+      <HoverCardContent
+        side="top"
+        collisionPadding={8}
+        className="w-96 overflow-hidden rounded-xl p-0 shadow-2xl"
       >
-        {!isPhone && <PopoverAnchor virtualRef={anchorRef} />}
-        {target && (
-          <PopoverContent
-            side="top"
-            className={cn(
-              "w-80 overflow-hidden rounded-xl p-0 shadow-2xl",
-              peek && "pointer-events-none"
-            )}
-            // A peek follows the pointer; only the menu takes focus.
-            onOpenAutoFocus={(event) => peek && event.preventDefault()}
-            onInteractOutside={(event) => {
-              // A press on another chip switches the card through its click.
-              // On touch Radix reports the press only at that click, after
-              // the chip's own handler, so closing here would undo it.
-              if (mentionOf(event.target)) {
-                event.preventDefault();
-                return;
-              }
-              refocusChip.current = false;
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              if (!peek && refocusChip.current) target.anchor.focus();
-              refocusChip.current = true;
-            }}
-          >
-            {/* The card shows at once; the job's figures fill in when the
-                materials arrive (they usually already have). */}
-            <Suspense
-              fallback={
-                <PartCard
-                  itemId={target.itemId}
-                  fallbackLabel={target.anchor.dataset.label}
-                  material={undefined}
-                />
-              }
-            >
-              <Await resolve={materials}>
-                {(resolved) => {
-                  const material = materialForItem(
-                    resolved.materials,
-                    target.itemId,
-                    operationId
-                  );
-                  return (
-                    <PartCard
-                      itemId={target.itemId}
-                      fallbackLabel={target.anchor.dataset.label}
-                      material={material}
-                      footer={
-                        peek ? (
-                          material && (
-                            <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                              <Trans>Click to issue or scrap</Trans>
-                            </p>
-                          )
-                        ) : (
-                          <PartActions
-                            material={material}
-                            disabled={disabled}
-                            onIssue={run(onIssue)}
-                            onScrap={run(onScrap)}
-                          />
-                        )
-                      }
-                    />
-                  );
-                }}
-              </Await>
-            </Suspense>
-          </PopoverContent>
-        )}
-      </Popover>
-    </>
+        <PartCard
+          itemId={id}
+          fallbackLabel={label}
+          material={material}
+          footer={
+            <PartActions
+              material={material}
+              disabled={disabled}
+              onIssue={run(onIssue)}
+              onScrap={run(onScrap)}
+              onRequest={() => run(onRequest)({ id, name })}
+            />
+          }
+        />
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 
@@ -265,7 +176,7 @@ function PartImage({
       src={getPrivateUrl(thumbnailPath)}
       alt={alt}
       onError={() => setFailedPath(thumbnailPath)}
-      className="size-full object-contain p-6 drop-shadow-xl"
+      className="absolute inset-0 size-full object-contain p-6 drop-shadow-xl"
     />
   ) : (
     <MethodItemTypeIcon
@@ -288,17 +199,19 @@ function PartCard({
 }: {
   itemId: string;
   fallbackLabel?: string;
-  /** Undefined while the job's materials load; null when not one of them. */
-  material: JobMaterial | null | undefined;
+  /** Null when not one of the job's materials. */
+  material: JobMaterial | null;
   footer?: ReactNode;
 }) {
   const [items] = useItems();
   const item = items.find((i) => i.id === itemId);
   const name = item?.name || fallbackLabel || "";
 
+  // On a short screen the picture gives up its height, so the actions below it
+  // stay on screen. It is out of flow: its own size would stretch the box.
   return (
-    <div className="flex flex-col">
-      <div className="relative flex aspect-[16/10] items-center justify-center bg-gradient-to-b from-muted/20 to-muted dark:from-muted/40 dark:to-muted/80">
+    <div className="flex max-h-(--radix-hover-card-content-available-height) flex-col">
+      <div className="relative flex aspect-[16/10] min-h-0 items-center justify-center bg-gradient-to-b from-muted/20 to-muted dark:from-muted/40 dark:to-muted/80">
         <PartImage
           thumbnailPath={item?.thumbnailPath}
           type={item?.type ?? "Part"}
@@ -321,9 +234,7 @@ function PartCard({
         )}
       </div>
 
-      {material === undefined ? (
-        <Skeleton className="mx-4 mt-3 h-14" />
-      ) : material === null ? (
+      {material === null ? (
         <p className="mx-4 mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
           <Trans>Not a material on this job.</Trans>
         </p>
@@ -336,11 +247,7 @@ function PartCard({
   );
 }
 
-function TrackingPill({
-  material
-}: {
-  material: JobMaterial | null | undefined;
-}) {
+function TrackingPill({ material }: { material: JobMaterial | null }) {
   if (material?.requiresSerialTracking) {
     return (
       <Pill>
@@ -424,24 +331,28 @@ function MaterialFigures({ material }: { material: JobMaterial }) {
   );
 }
 
+/**
+ * Issue and scrap need the part on this job and a station that may write;
+ * a request does neither, as the station's own "Need material" does not.
+ */
 function PartActions({
   material,
   disabled,
   onIssue,
-  onScrap
+  onScrap,
+  onRequest
 }: {
   material: JobMaterial | null;
   disabled?: boolean;
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
+  onRequest: () => void;
 }) {
-  if (!material) return null;
-  const issue = issueOf(material);
-  const scrap = canScrapParts(material);
-  if (!issue && !scrap) return null;
+  const issue = material && issueOf(material);
+  const scrap = material && canScrapParts(material);
   return (
     <div className="grid auto-cols-fr grid-flow-col gap-2 border-t bg-muted/40 p-3">
-      {issue && (
+      {material && issue && (
         <Button
           variant="secondary"
           size="lg"
@@ -452,7 +363,7 @@ function PartActions({
           <Trans>Issue</Trans>
         </Button>
       )}
-      {scrap && (
+      {material && scrap && (
         <Button
           variant="destructive"
           size="lg"
@@ -463,6 +374,14 @@ function PartActions({
           <Trans>Scrap</Trans>
         </Button>
       )}
+      <Button
+        variant="secondary"
+        size="lg"
+        leftIcon={<LuPackageSearch />}
+        onClick={onRequest}
+      >
+        <Trans>Request</Trans>
+      </Button>
     </div>
   );
 }

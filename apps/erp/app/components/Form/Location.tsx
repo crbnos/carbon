@@ -48,7 +48,7 @@ const Location = ({ inline = false, ...props }: LocationSelectProps) => {
         ref={triggerRef}
         options={options.map((o) => ({
           value: o.value,
-          label: <Enumerable value={o.label} />
+          label: <Enumerable value={o.label} className="max-w-full" />
         }))}
         emptyMessage={emptyMessage}
         {...props}

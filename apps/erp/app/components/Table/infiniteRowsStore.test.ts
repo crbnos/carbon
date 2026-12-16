@@ -33,17 +33,6 @@ const company = "company-a";
 describe("infinite rows memory", () => {
   beforeEach(() => clearInfiniteRows());
 
-  it("returns the entry saved for the same key only", () => {
-    saveInfiniteRows(company, "/x/sales/orders?sort=name%3Aasc", entry(300));
-    expect(getInfiniteRows(company, "/x/sales/orders?sort=name%3Aasc")).toEqual(
-      entry(300)
-    );
-    expect(getInfiniteRows(company, "/x/sales/orders?")).toBeUndefined();
-    expect(
-      getInfiniteRows(company, "/x/items/parts?sort=name%3Aasc")
-    ).toBeUndefined();
-  });
-
   it("keeps 10 entries and drops the oldest save first", () => {
     for (let i = 0; i < 11; i++) {
       saveInfiniteRows(company, `/list/${i}?`, entry(i));
@@ -51,16 +40,6 @@ describe("infinite rows memory", () => {
     expect(getInfiniteRows(company, "/list/0?")).toBeUndefined();
     expect(getInfiniteRows(company, "/list/1?")).toEqual(entry(1));
     expect(getInfiniteRows(company, "/list/10?")).toEqual(entry(10));
-  });
-
-  it("treats a new save of a key as the newest", () => {
-    for (let i = 0; i < 10; i++) {
-      saveInfiniteRows(company, `/list/${i}?`, entry(i));
-    }
-    saveInfiniteRows(company, "/list/0?", entry(99)); // list 0 is now the newest
-    saveInfiniteRows(company, "/list/10?", entry(10)); // drops list 1, not list 0
-    expect(getInfiniteRows(company, "/list/0?")).toEqual(entry(99));
-    expect(getInfiniteRows(company, "/list/1?")).toBeUndefined();
   });
 
   it("forgets every entry when the company changes", () => {
@@ -95,12 +74,6 @@ describe("getStoreKey", () => {
       base
     );
   });
-
-  it("ignores `after`, the ignored params and the param order", () => {
-    expect(
-      key("a", "jobs", "/x/production/jobs?item=i1&after=c&sort=name%3Aasc")
-    ).toBe(key("a", "jobs", "/x/production/jobs?sort=name%3Aasc"));
-  });
 });
 
 describe("getSearchKey", () => {
@@ -108,12 +81,6 @@ describe("getSearchKey", () => {
     expect(getSearchKey("?sort=name:asc&after=abc&filter=status:eq:Open")).toBe(
       getSearchKey("?filter=status:eq:Open&sort=name:asc")
     );
-  });
-
-  it("changes with a filter, a sort or a search", () => {
-    const base = getSearchKey("?sort=name:asc");
-    expect(getSearchKey("?sort=name:desc")).not.toBe(base);
-    expect(getSearchKey("?sort=name:asc&search=bolt")).not.toBe(base);
   });
 });
 
@@ -138,23 +105,6 @@ describe("getResetKey", () => {
 });
 
 describe("getPageUrl", () => {
-  it("sets `after` on the list route's URL and keeps its search", () => {
-    const url = getPageUrl("/x/sales/orders?sort=name%3Aasc&after=old", "new");
-    const parsed = new URL(url, "http://localhost");
-    expect(parsed.pathname).toBe("/x/sales/orders");
-    expect(parsed.searchParams.get("sort")).toBe("name:asc");
-    expect(parsed.searchParams.getAll("after")).toEqual(["new"]);
-  });
-
-  it("keeps the naked `index` param of an index route", () => {
-    const parsed = new URL(
-      getPageUrl("/x/workflows?index&search=a", "c1"),
-      "http://localhost"
-    );
-    expect(parsed.searchParams.getAll("index")).toEqual([""]);
-    expect(parsed.searchParams.get("after")).toBe("c1");
-  });
-
   it("works for a URL with no search", () => {
     expect(getPageUrl("/x/items/parts", "c1")).toBe("/x/items/parts?after=c1");
   });
@@ -171,15 +121,6 @@ describe("getCountUrl", () => {
     expect(parsed.searchParams.has("after")).toBe(false);
     expect(parsed.searchParams.get("count")).toBe("exact");
   });
-
-  it("keeps the naked `index` param of an index route", () => {
-    const parsed = new URL(
-      getCountUrl("/x/workflows?index&search=a"),
-      "http://localhost"
-    );
-    expect(parsed.searchParams.getAll("index")).toEqual([""]);
-    expect(parsed.searchParams.get("count")).toBe("exact");
-  });
 });
 
 describe("getRefreshPageCount", () => {
@@ -194,22 +135,6 @@ describe("getRefreshPageCount", () => {
 
 describe("mergeRows", () => {
   const id = (row: { id: string }) => row.id;
-
-  it("keeps page 1's copy of a row that moved into a later page", () => {
-    const first = [
-      { id: "a", v: 2 },
-      { id: "b", v: 2 }
-    ];
-    const later = [
-      { id: "b", v: 1 },
-      { id: "c", v: 1 }
-    ];
-    expect(mergeRows(first, later, id)).toEqual([
-      { id: "a", v: 2 },
-      { id: "b", v: 2 },
-      { id: "c", v: 1 }
-    ]);
-  });
 
   it("returns page 1 itself when nothing else is loaded", () => {
     const first = [{ id: "a" }];

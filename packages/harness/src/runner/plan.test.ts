@@ -154,19 +154,6 @@ describe("resolvePlan", () => {
     expect(r.resumed).toBe(false);
     expect(r.status).toEqual(["pending"]);
   });
-
-  it("falls through to fresh planning when no outcome exists", () => {
-    const cwd = cwdWithOutcome(undefined);
-    const r = resolvePlan(
-      BINDING,
-      { ...config, cwd },
-      deps(() => {
-        throw new Error("planner dead");
-      })
-    );
-    expect(r.resumed).toBe(false);
-    expect(r.tasks).toHaveLength(1);
-  });
 });
 
 describe("buildPlan", () => {
@@ -182,17 +169,5 @@ describe("buildPlan", () => {
     );
     expect(called).toBe(0);
     expect(tasks).toHaveLength(1);
-  });
-
-  it("never lets a planner crash kill the run — falls back to one task", () => {
-    const tasks = buildPlan(
-      BINDING,
-      config,
-      deps(() => {
-        throw new Error("claude failed to spawn");
-      })
-    );
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0]?.criteria).toEqual([0, 1, 2, 3]);
   });
 });

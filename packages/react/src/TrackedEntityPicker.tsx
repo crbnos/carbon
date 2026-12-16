@@ -329,7 +329,10 @@ function TrackedEntityPickerBody({
                             blocked && "opacity-50"
                           )}
                         >
-                          <VStack spacing={0} className="min-w-0 items-start">
+                          <VStack
+                            spacing={0}
+                            className="min-w-0 items-start [&>*]:max-w-full"
+                          >
                             <p className="text-base font-medium truncate">
                               {e.readableId ?? e.trackedEntityId}
                             </p>

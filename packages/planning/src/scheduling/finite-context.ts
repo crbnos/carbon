@@ -14,9 +14,13 @@ import {
   buildPeopleByWorkCenter,
   extendWindowsByOvertime,
   subtractAbsences,
+  subtractDates,
   withHolidays
 } from "./people-utils.ts";
-import type { ResourceCapacityData } from "./slot-allocator.ts";
+import type {
+  ReservationInterval,
+  ResourceCapacityData
+} from "./slot-allocator.ts";
 import type { JobOperationDependency, ScheduledOperation } from "./types.ts";
 import type {
   FiniteSchedulingContext,
@@ -207,18 +211,33 @@ export async function buildFiniteContext(args: {
     provider.getAlwaysOnWorkCenterIds(Array.from(workCenterIds))
   ]);
 
+  // Bookings per station, and per named person across ALL abilities.
+  // Legacy OperatorPool rows are ignored deliberately: they can't be
+  // attributed to a person, and they stop existing after each job's next
+  // replan (the reactive stale-wave refreshes everything).
+  const reservationsByWorkCenter = new Map<string, ReservationInterval[]>();
+  const reservationsByEmployee = new Map<string, ReservationInterval[]>();
+  for (const r of liveReservations) {
+    if (r.resourceKind === "OperatorPool") continue;
+    const byResource =
+      r.resourceKind === "WorkCenter"
+        ? reservationsByWorkCenter
+        : reservationsByEmployee;
+    const list = byResource.get(r.resourceId) ?? [];
+    list.push({
+      startAt: r.startAt,
+      endAt: r.endAt,
+      readableJobId: r.readableJobId
+    });
+    byResource.set(r.resourceId, list);
+  }
+
   const capacityByWorkCenter = new Map<string, ResourceCapacityData>();
   for (const wcId of workCenterIds) {
     capacityByWorkCenter.set(wcId, {
       workCenter: { id: wcId, alwaysOn: alwaysOnWorkCenterIds.has(wcId) },
       windows: workCenterAvailability.get(wcId) ?? [],
-      reservations: liveReservations
-        .filter((r) => r.resourceKind === "WorkCenter" && r.resourceId === wcId)
-        .map((r) => ({
-          startAt: r.startAt,
-          endAt: r.endAt,
-          readableJobId: r.readableJobId
-        }))
+      reservations: reservationsByWorkCenter.get(wcId) ?? []
     });
   }
 
@@ -242,21 +261,24 @@ export async function buildFiniteContext(args: {
   }
 
   // Absences subtract the person's availability on those dates everywhere —
-  // people-preferred and qualified-fallback paths alike
-  const absentByEmployee = withHolidays(
-    buildAbsencesByEmployee(absenceRows),
-    employeeIds,
-    holidayDates
-  );
-  for (const [employeeId, absentDates] of absentByEmployee) {
-    const windows = windowsByEmployee.get(employeeId);
-    if (windows) {
-      windowsByEmployee.set(
-        employeeId,
-        subtractAbsences(windows, absentDates, timeZone)
-      );
-    }
+  // people-preferred and qualified-fallback paths alike. A holiday closes the
+  // plant by the calendar day, as it closes the machines.
+  const absences = buildAbsencesByEmployee(absenceRows);
+  for (const [employeeId, windows] of windowsByEmployee) {
+    windowsByEmployee.set(
+      employeeId,
+      subtractDates(
+        subtractAbsences(
+          windows,
+          absences.get(employeeId) ?? new Set(),
+          timeZone
+        ),
+        holidayDates,
+        timeZone
+      )
+    );
   }
+  const absentByEmployee = withHolidays(absences, employeeIds, holidayDates);
 
   // An absent person is never that day's people
   const presentPeopleRows = peopleRows.filter(
@@ -292,25 +314,6 @@ export async function buildFiniteContext(args: {
       windows: windowsByEmployee.get(e.employeeId) ?? locationDefaultWindows
     });
     employeesByAbility.set(e.abilityId, list);
-  }
-
-  // Named-person bookings across ALL abilities, keyed by employee id.
-  // Legacy OperatorPool rows are ignored deliberately: they can't be
-  // attributed to a person, and they stop existing after each job's next
-  // replan (the reactive stale-wave refreshes everything).
-  const reservationsByEmployee = new Map<
-    string,
-    { startAt: number; endAt: number; readableJobId?: string }[]
-  >();
-  for (const r of liveReservations) {
-    if (r.resourceKind !== "Employee") continue;
-    const list = reservationsByEmployee.get(r.resourceId) ?? [];
-    list.push({
-      startAt: r.startAt,
-      endAt: r.endAt,
-      readableJobId: r.readableJobId
-    });
-    reservationsByEmployee.set(r.resourceId, list);
   }
 
   return {

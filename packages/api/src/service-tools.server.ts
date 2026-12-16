@@ -7,15 +7,19 @@
 // `{ data, error }` as the result (`unwrap`, `paged`), and turn a posting
 // engine's throw into a refusal (`run`).
 
+import { classify } from "@carbon/database/database-error";
+import { getLogger } from "@carbon/logger";
 import { failSpan, withSpan } from "@carbon/logger/span";
-import { databaseRefusal } from "./database-refusal";
-import { raisedMessage, ServerFnError, toServerFnError } from "./errors";
-import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
+import { engineRefusal, failedOnServer } from "./errors";
 import {
-  CarbonError,
-  type ErrorCategory,
-  type ServiceContext
-} from "./service-fn.server";
+  isServiceError,
+  refusal,
+  type ServiceError,
+  withFailureMessage
+} from "./refusal";
+import type { ServiceContext } from "./service-fn.server";
+
+const logger = getLogger("api");
 
 type StampField =
   | "companyId"
@@ -62,14 +66,12 @@ function overwriteIdentityKeys(ctx: ServiceContext, value: unknown): unknown {
  * `userId` is overwritten only when listed: some inputs name a target user
  * with it.
  */
-function stamp<T>(
+function stamp(
   ctx: ServiceContext,
-  value: T,
+  value: unknown,
   fields: StampField[],
   operation?: "create" | "update"
-): T {
-  if (!value || typeof value !== "object") return value;
-
+): unknown {
   if (Array.isArray(value)) {
     // A row of a list is spread into an INSERT: only createdBy is added (on a
     // create), the other identity keys only overwritten.
@@ -82,10 +84,11 @@ function stamp<T>(
       if ("companyId" in row) row.companyId = ctx.company.id;
       if ("companyGroupId" in row) row.companyGroupId = ctx.company.groupId;
       return row;
-    }) as T;
+    });
   }
 
-  const stamped: Record<string, unknown> = { ...(value as object) };
+  if (!isRecord(value)) return value;
+  const stamped: Record<string, unknown> = { ...value };
   const sets = (field: StampField) =>
     fields.includes(field) || field in stamped;
   // Fields that name one audit column name the operation: an update must not
@@ -110,7 +113,7 @@ function stamp<T>(
       ? nested.map((element) => overwriteIdentityKeys(ctx, element))
       : overwriteIdentityKeys(ctx, nested);
   }
-  return stamped as T;
+  return stamped;
 }
 
 /**
@@ -130,102 +133,77 @@ function stamp<T>(
  * forge who wrote it. `userId` is set only with `withUser`, since some
  * inputs name a target user with it.
  */
-export function payload<T>(ctx: ServiceContext, value: T) {
-  const fields = new Set<StampField>(["companyId"]);
-  const done = (audit: StampField[], operation?: "create" | "update") =>
-    stamp(ctx, value, [...fields, ...audit], operation);
-  const builder = {
-    /** Also `userId`, as the caller. */
-    withUser() {
-      fields.add("userId");
-      return builder;
-    },
-    /** Also `companyGroupId`. */
-    withGroup() {
-      fields.add("companyGroupId");
-      return builder;
-    },
-    /** No `companyId`: the table has none. */
-    withoutCompany() {
-      fields.delete("companyId");
-      return builder;
-    },
-    forCreate: (): T => done(["createdBy"], "create"),
-    forUpdate: (): T => done(["updatedBy"], "update"),
-    forUpsert: (): T => done(["createdBy", "updatedBy"]),
-    for: (operation: "create" | "update" | undefined): T =>
-      done(["createdBy", "updatedBy"], operation),
-    build: (): T => done([])
+export function payload<T>(
+  ctx: ServiceContext,
+  value: T
+): Payload<T, { companyId: string }> {
+  return payloadBuilder(ctx, value, new Set(["companyId"]));
+}
+
+function payloadBuilder<T, Fields>(
+  ctx: ServiceContext,
+  value: T,
+  fields: ReadonlySet<StampField>
+): Payload<T, Fields> {
+  const next = <Next>(change: (fields: Set<StampField>) => void) => {
+    const changed = new Set(fields);
+    change(changed);
+    return payloadBuilder<T, Next>(ctx, value, changed);
   };
-  return builder;
+  // The one place the compiler cannot follow: `stamp` adds `fields` at
+  // runtime, which is what the terminal's type says it has.
+  const done = <Out>(audit: StampField[], operation?: "create" | "update") =>
+    stamp(ctx, value, [...fields, ...audit], operation) as Out;
+  return {
+    withUser: () => next((set) => set.add("userId")),
+    withGroup: () => next((set) => set.add("companyGroupId")),
+    withoutCompany: () => next((set) => set.delete("companyId")),
+    forCreate: () => done(["createdBy"], "create"),
+    forUpdate: () => done(["updatedBy"], "update"),
+    forUpsert: () => done(["createdBy", "updatedBy"]),
+    for: (operation) => done(["createdBy", "updatedBy"], operation),
+    build: () => done([])
+  };
 }
 
-function serviceRefusal(ctx: ServiceContext, error: unknown): CarbonError {
-  if (isRecord(error) && error.code === SERVICE_RULE_ERROR_CODE) {
-    return ctx.error("rule", String(error.message));
-  }
-  // A RAISE in our own SQL: its message was written for the person.
-  const raised = raisedMessage(error);
-  if (raised) return ctx.error("rule", raised, error);
-  const known = databaseRefusal(error);
-  return known
-    ? ctx.error(known.category, known.message, error)
-    : ctx.error("internal", "The operation could not be completed.", error);
-}
+/** A terminal's row: `T` without `Drop` and the stamped `Fields`, typed as
+ *  stamped. A list's rows only gain `createdBy` (on a create or an upsert);
+ *  their other identity keys are overwritten, never added. */
+type Stamped<
+  T,
+  Fields,
+  Drop extends PropertyKey = never
+> = T extends readonly (infer Row)[]
+  ? Fields extends { createdBy: string }
+    ? (Row extends object ? Row & { createdBy: string } : Row)[]
+    : T
+  : {
+      [K in keyof T as K extends keyof Fields | Drop ? never : K]: T[K];
+    } & Fields;
 
-const STATUS_CATEGORIES: Record<number, ErrorCategory> = {
-  400: "validation",
-  401: "unauthenticated",
-  402: "entitlement",
-  403: "forbidden",
-  404: "notFound",
-  409: "conflict",
-  422: "rule",
-  429: "rateLimited"
+type Payload<T, Fields> = {
+  /** Also `userId`, as the caller. */
+  withUser(): Payload<T, Fields & { userId: string }>;
+  /** Also `companyGroupId`. */
+  withGroup(): Payload<T, Fields & { companyGroupId: string }>;
+  /** No `companyId`: the table has none. */
+  withoutCompany(): Payload<T, Omit<Fields, "companyId">>;
+  forCreate(): Stamped<T, Fields & { createdBy: string }, "updatedBy">;
+  forUpdate(): Stamped<T, Fields & { updatedBy: string }, "createdBy">;
+  forUpsert(): Stamped<T, Fields & { createdBy: string; updatedBy: string }>;
+  for(
+    operation: "create" | "update" | undefined
+  ): Stamped<T, Fields & { createdBy?: string; updatedBy?: string }>;
+  build(): Stamped<T, Fields>;
 };
 
-/**
- * A server function's refusal as a `CarbonError`: its status picks the
- * category. A message at 500 is a body's authored refusal (a plain throw,
- * which `toServerFnError` keeps): the caller's to fix. Our own failures (a
- * programming error, a thrown 5xx, the data layer, a server failure) arrive
- * with none and are `internal`, with `fallback` as the message.
- */
-export function serverFnRefusal(
-  ctx: ServiceContext,
-  error: { status: number; message: string },
-  fallback = "The operation could not be completed."
-): CarbonError {
-  const { status, message } = error;
-  const category =
-    STATUS_CATEGORIES[status] ?? (message ? "validation" : "internal");
-  return ctx.error(category, message || fallback, error);
-}
-
-/**
- * What the service returned, as the tool's result: its `data` (with the
- * `count` of a paged list), or the refusal it reported. A service does not
- * throw: its failure is an `error` in what it returns, a failed element of a
- * list of results, or `{ ok: false }`.
- */
-function read(
-  ctx: ServiceContext,
-  result: unknown,
-  paginates = false
-): unknown {
-  if (!isRecord(result)) return result;
-
-  if (result.error instanceof ServerFnError) {
-    return serverFnRefusal(ctx, result.error);
-  }
-  if (result.error) return serviceRefusal(ctx, result.error);
-
-  if ("data" in result) {
-    return paginates
-      ? { rows: result.data, count: (result.count as number | null) ?? null }
-      : result.data;
-  }
-  return result;
+/** The `error` a building block or posting reported, as the service
+ *  function's refusal: `if (posted.error) return refusalOf(posted.error)`. */
+export function refusalOf(error: unknown): ServiceError {
+  // A posting's failure of ours comes with no message (`engineRefusal`).
+  return isServiceError(error) && !error.message
+    ? withFailureMessage(error, "The operation could not be completed.")
+    : refusal(error);
 }
 
 type Envelope = { data?: unknown; error?: unknown; count?: number | null };
@@ -247,17 +225,20 @@ type DataOf<R> = R extends { data: infer D }
 export function unwrap<R extends Envelope>(
   ctx: ServiceContext,
   result: R
-): DataOf<R> | CarbonError;
+): DataOf<R> | ServiceError;
 export function unwrap<R extends Envelope[]>(
   ctx: ServiceContext,
   ...results: R
-): { [K in keyof R]: DataOf<R[K]> } | CarbonError;
-export function unwrap(ctx: ServiceContext, ...results: Envelope[]): unknown {
+): { [K in keyof R]: DataOf<R[K]> } | ServiceError;
+export function unwrap(_ctx: ServiceContext, ...results: Envelope[]): unknown {
   const values: unknown[] = [];
   for (const result of results) {
-    const value = read(ctx, result);
-    if (value instanceof CarbonError) return value;
-    values.push(value);
+    if (!isRecord(result)) {
+      values.push(result);
+      continue;
+    }
+    if (result.error) return refusalOf(result.error);
+    values.push("data" in result ? result.data : result);
   }
   return results.length === 1 ? values[0] : values;
 }
@@ -266,34 +247,49 @@ export function unwrap(ctx: ServiceContext, ...results: Envelope[]): unknown {
 export function paged<R extends Envelope>(
   ctx: ServiceContext,
   result: R
-): { rows: DataOf<R>; count: number | null } | CarbonError {
-  return read(ctx, result, true) as
-    | { rows: DataOf<R>; count: number | null }
-    | CarbonError;
+): Page<DataOf<R>> | ServiceError;
+export function paged(
+  _ctx: ServiceContext,
+  result: Envelope
+): Page<unknown> | ServiceError {
+  if (result.error) return refusalOf(result.error);
+  return { rows: result.data, count: result.count ?? null };
+}
+
+/** What `paged` gives: the rows, and how many there are in all. */
+export type Page<T> = { rows: T; count: number | null };
+
+/** Whether a service function's value is a `paged` one: for a caller that
+ *  only knows the function from the manifest. */
+export function isPage(value: unknown): value is Page<unknown> {
+  return (
+    isRecord(value) &&
+    "rows" in value &&
+    (value.count === null || typeof value.count === "number")
+  );
 }
 
 /**
  * Run a posting engine's body (a server function ported from
- * `@carbon/server-functions`): its value, or what it threw as the refusal
- * `defineServerFn` made of it. A thrown message is shown to the caller unless
- * it came from the data layer, so the engines keep their own wording; the
- * status decides the category (`NotFoundError` → `notFound`). One span per
- * call, named `function <name>` as before.
+ * `@carbon/server-functions`): its value, or the refusal it threw or stands
+ * for (`engineRefusal`). A thrown message is shown to the caller unless it
+ * came from the data layer, so the engines keep their own wording. One span
+ * per call, named `function <name>` as before.
  */
 export async function run<R>(
   ctx: ServiceContext,
   name: string,
   body: () => Promise<R>,
   defaultStatus = 500
-): Promise<R | CarbonError> {
+): Promise<R | ServiceError> {
   const out = await attempt(ctx, name, body, defaultStatus);
-  return out.error ? (read(ctx, out) as CarbonError) : out.data;
+  return out.error ? refusalOf(out.error) : out.data;
 }
 
 /**
- * {@link run}, but the refusal is the `ServerFnError` itself, as
- * `serverFns.invoke` returned it: for a caller that reads its status or body.
- * `body` gets the span, to name the actor when only it knows who the caller is.
+ * {@link run}, as `{ data, error }`: for a caller that reads the refusal
+ * before deciding. `body` gets the span, to name the actor when only it knows
+ * who the caller is.
  */
 export function attempt<R>(
   ctx: Pick<ServiceContext, "actor">,
@@ -302,7 +298,7 @@ export function attempt<R>(
     setAttribute(key: string, value: string): unknown;
   }) => Promise<R>,
   defaultStatus = 500
-): Promise<{ data: R; error: null } | { data: null; error: ServerFnError }> {
+): Promise<{ data: R; error: null } | { data: null; error: ServiceError }> {
   return withSpan(
     `function ${name}`,
     { "carbon.function": name, "carbon.function.actor": ctx.actor.type },
@@ -310,12 +306,21 @@ export function attempt<R>(
       try {
         return { data: await body(span), error: null };
       } catch (err) {
-        const error = toServerFnError(name, err, defaultStatus);
-        span.setAttribute("carbon.function.status", error.status);
-        // The span keeps the detail a 5xx withholds from the caller.
-        if (error.status >= 500) {
+        const { error, status } = engineRefusal(err, defaultStatus);
+        const kind = classify(err)?.kind;
+        // A refusal the caller caused (bad input, a missing record, no
+        // permission) is expected traffic; only a server failure is an error.
+        // Its span keeps the detail a 5xx withholds from the caller, and
+        // marks contention failed too: its rate is the server's to watch.
+        const failed = failedOnServer({ status }, err);
+        if (failed) {
+          logger.error("{name} failed", { name, kind, error: err });
           failSpan(span, err);
+        } else {
+          logger.warning("{name} refused", { name, status, kind, error: err });
         }
+        span.setAttribute("carbon.function.status", status);
+        if (kind) span.setAttribute("carbon.db.kind", kind);
         return { data: null, error };
       }
     }

@@ -244,6 +244,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} и еще {moreParts}"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{nextJob} следующий на {workCenterName}. Сначала запустите этот производственный заказ или попросите руководителя изменить очередность."
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} из {denominator}"
 
@@ -277,9 +280,6 @@ msgstr "{station} запросил это. Ничего не доставляе�
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
-
-msgid "{workTypeLabel} timer started"
-msgstr "Таймер: {workTypeLabel} запущен"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
@@ -426,8 +426,8 @@ msgstr "Добавить запасную часть"
 msgid "Add stock to a bin"
 msgstr "Добавить запас в ячейку"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "Добавьте имеющийся запас в ячейку, затем доставьте его оттуда."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "Добавьте имеющийся запас в ячейку, затем выдайте его оттуда. Если запаса нет, запросите его у закупок."
 
 msgid "Add to bin"
 msgstr "Добавить в ячейку"
@@ -493,6 +493,15 @@ msgstr "Распределить единицы"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "Одновременно было сохранено другое изменение. Попробуйте ещё раз."
+
+msgid "another job"
+msgstr "другой производственный заказ"
+
+msgid "another operator"
+msgstr "другой оператор"
 
 msgid "Any part"
 msgstr "Любая деталь"
@@ -702,6 +711,9 @@ msgstr "Только принести"
 msgid "Build kit"
 msgstr "Собрать комплект"
 
+msgid "Busy"
+msgstr "Занят"
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Но не волнуйтесь. Вы можете использовать функцию восстановления пароля, чтобы запросить новую волшебную ссылку."
 
@@ -833,9 +845,6 @@ msgstr "Очистить станцию по умолчанию"
 
 msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
-
-msgid "Click to issue or scrap"
-msgstr "Нажмите, чтобы списать в производство или отметить брак"
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -1054,6 +1063,9 @@ msgstr "Дата"
 msgid "Date range"
 msgstr "Диапазон дат"
 
+msgid "Dates"
+msgstr "Даты"
+
 msgid "Deadline"
 msgstr "Срок"
 
@@ -1235,6 +1247,9 @@ msgstr "Выход каждого производственного заказ�
 msgid "Earlier photos"
 msgstr "Предыдущие фото"
 
+msgid "Earlier steps are not finished"
+msgstr "Предыдущие шаги не завершены"
+
 msgid "Edit"
 msgstr "Изменить"
 
@@ -1295,6 +1310,9 @@ msgstr "Каждый производственный заказ в серии �
 
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Каждая единица имеет результат: {passes} пройдено и {fails} отклонено. Партия закрывается с распределением каждой единицы по её результату."
+
+msgid "Exit console mode"
+msgstr "Выйти из режима консоли"
 
 msgid "Expand characteristics table"
 msgstr "Развернуть таблицу характеристик"
@@ -1394,6 +1412,9 @@ msgstr "Не удалось сохранить результат"
 msgid "Failed to save the hours"
 msgstr "Не удалось сохранить часы"
 
+msgid "Failed to send to purchasing"
+msgstr "Не удалось отправить в закупки"
+
 msgid "Failed to submit the week"
 msgstr "Не удалось отправить неделю"
 
@@ -1455,6 +1476,9 @@ msgstr "Завершить комплект"
 msgid "Finish setting up your account"
 msgstr "Завершите настройку вашего аккаунта"
 
+msgid "Finish these first: {steps}"
+msgstr "Сначала завершите: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "Завершить с неподобранным материалом?"
 
@@ -1482,6 +1506,9 @@ msgstr "Вид блок-схемы"
 
 msgid "Forgot to Clock Out?"
 msgstr "Забыли отметить окончание работы?"
+
+msgid "Free"
+msgstr "Свободен"
 
 msgid "Gauge"
 msgstr "Средство измерения"
@@ -1691,6 +1718,9 @@ msgstr "Списание. Еще отсканировано: {waiting}."
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Он все еще используется записью «{table}»; удалите его сначала."
+
+msgid "It is still used by another record; remove that first."
+msgstr "Оно всё ещё используется другой записью; сначала уберите эту запись."
 
 msgid "Italic"
 msgstr "Курсив"
@@ -1908,8 +1938,17 @@ msgstr "Низкий · {kitsReady} готово"
 msgid "Machine"
 msgstr "Станок"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "Станок занят производственным заказом {job}, данные с датчика станка"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "Станок занят производственным заказом {job}, запущен: {name}"
+
 msgid "Machine down for maintenance now?"
 msgstr "Станок на техобслуживание сейчас?"
+
+msgid "Machine sensor"
+msgstr "Датчик станка"
 
 msgid "Machine, timer running"
 msgstr "Станок, таймер запущен"
@@ -2085,6 +2124,9 @@ msgstr "Далее"
 
 msgid "Next step"
 msgstr "Следующий шаг"
+
+msgid "Next up"
+msgstr "Следующий"
 
 msgid "Next up at your station"
 msgstr "Следующее на вашем посту"
@@ -2318,6 +2360,9 @@ msgstr "Нет запасов"
 msgid "No stock at this location"
 msgstr "На этой площадке нет запаса"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Пока производственный заказ не возобновлён, время на него записать нельзя."
+
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
 
@@ -2369,6 +2414,9 @@ msgstr "Нормальный"
 msgid "Not a material on this job."
 msgstr "Это не материал этого производственного заказа."
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "Не завершено: {steps}. Можно запустить после подтверждения."
+
 msgid "Not in this operation"
 msgstr "Нет в этой операции"
 
@@ -2380,6 +2428,9 @@ msgstr "Не запланировано"
 
 msgid "Not set"
 msgstr "Не установлено"
+
+msgid "Not the next job. Start is blocked."
+msgstr "Это не следующий производственный заказ. Запуск заблокирован."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Непригодный к использованию запас. MRP и планирование его не учитывают, а комплектация из него не берёт."
@@ -2582,6 +2633,9 @@ msgstr "Партия выпуска"
 msgid "Overall result"
 msgstr "Общий результат"
 
+msgid "Overdue"
+msgstr "Просрочено"
+
 msgid "Overdue PMs?"
 msgstr "Просроченное ПМ?"
 
@@ -2632,10 +2686,6 @@ msgstr "Ключи доступа отключены"
 msgid "Pause"
 msgstr "Приостановить"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Приостановить таймер ({0})"
-
 msgid "Pause {workType}"
 msgstr "Приостановить {workType}"
 
@@ -2644,6 +2694,9 @@ msgstr "Приостановить таймер: {workTypeLabel}"
 
 msgid "Pause maintenance"
 msgstr "Приостановить техобслуживание"
+
+msgid "Pause reason"
+msgstr "Причина приостановки"
 
 msgid "Pending"
 msgstr "В ожидании"
@@ -2851,6 +2904,9 @@ msgstr "Отпуск"
 msgid "Purchasing"
 msgstr "Закупки"
 
+msgid "Purchasing has been asked for this part."
+msgstr "Закупкам отправлен запрос на эту деталь."
+
 msgid "Quality"
 msgstr "Качество"
 
@@ -3036,6 +3092,9 @@ msgstr "Подпись удалена"
 msgid "Rename"
 msgstr "Переименовать"
 
+msgid "Rental"
+msgstr "Аренда"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Открыть заново узел и создать единицу для замены"
 
@@ -3044,6 +3103,9 @@ msgstr "Подлежит ремонту"
 
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
+
+msgid "Request"
+msgstr "Запрос"
 
 msgid "Request cancelled"
 msgstr "Запрос отменён"
@@ -3056,6 +3118,9 @@ msgstr "Запрос отклонён"
 
 msgid "Request material"
 msgstr "Запросить материал"
+
+msgid "Request purchase"
+msgstr "Запросить закупку"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Требуется 6-значный код из приложения аутентификации при входе."
@@ -3404,6 +3469,9 @@ msgstr "Отправить"
 msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
 
+msgid "Sent to purchasing"
+msgstr "Отправлено в закупки"
+
 msgid "Separate lots"
 msgstr "Отдельные партии"
 
@@ -3605,10 +3673,6 @@ msgstr "Старт"
 msgid "Start {0}"
 msgstr "Начать {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Запустить таймер ({0})"
-
 msgid "Start {workType}"
 msgstr "Запустить {workType}"
 
@@ -3617,6 +3681,12 @@ msgstr "Запустить таймер: {workTypeLabel}"
 
 msgid "Start a correction?"
 msgstr "Начать доработку?"
+
+msgid "Start anyway"
+msgstr "Всё равно запустить"
+
+msgid "Start before earlier steps are finished?"
+msgstr "Запустить до завершения предыдущих шагов?"
 
 msgid "Start clock"
 msgstr "Начать отсчет времени"
@@ -3820,6 +3890,9 @@ msgstr "Изменение и его причина хранятся в исто
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Количество готовой продукции по этой операции меньше требуемого количества {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "База данных сейчас недоступна. Попробуйте ещё раз через минуту."
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Дата находится перед окном ввода. Причина хранится с записью."
 
@@ -3870,6 +3943,9 @@ msgstr "Партия будет отмечена как Пройдена, и {re
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
 
+msgid "The serial lookup failed. Try again."
+msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Таймер и завершение общие для всех {0} производственных заказов. Шаги, материалы и файлы здесь — собственность этого производственного заказа."
@@ -3913,6 +3989,9 @@ msgstr "В спецификации есть материалы с серийн�
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "Эти позиции еще содержат материал для отбора. Завершение сейчас отметит список как частичный."
 
+msgid "These steps are not finished yet:"
+msgstr "Эти шаги ещё не завершены:"
+
 msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
 
@@ -3931,6 +4010,9 @@ msgstr "В этом плане контроля нет рабочих инстр
 msgid "This is a pass / fail check. Press P or F."
 msgstr "Это проверка «годен / не годен». Нажмите P или F."
 
+msgid "This isn't the next job"
+msgstr "Это не следующий производственный заказ"
+
 msgid "This job"
 msgstr "Этот производственный заказ"
 
@@ -3945,6 +4027,9 @@ msgstr "У этого производственного заказа нет с�
 
 msgid "This job has no operations"
 msgstr "У этого производственного заказа нет операций"
+
+msgid "This job is paused"
+msgstr "Производственный заказ приостановлен"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Эта метка не относится к единице этой организации"
@@ -4325,6 +4410,9 @@ msgstr "Вся серия"
 msgid "Why"
 msgstr "Причина"
 
+msgid "Why are you pausing?"
+msgstr "Почему вы приостанавливаете?"
+
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "Почему это не нужно? Больше не нужно, дубликат…"
 
@@ -4393,6 +4481,9 @@ msgstr "Ваше фото"
 
 msgid "Your profile could not be loaded."
 msgstr "Не удалось загрузить ваш профиль."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Ваш сеанс завершён. Войдите снова."
 
 msgid "Your session was locked after inactivity."
 msgstr "Ваш сеанс был заблокирован после неактивности."

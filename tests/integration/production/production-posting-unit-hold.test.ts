@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import {
@@ -31,7 +31,7 @@ async function attachBatch(
   operationId: string,
   batchId: string
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const op = await trx
       .selectFrom("jobOperation")
       .select("processId")
@@ -65,7 +65,7 @@ test("both batch output postings leave a rejected serial and its production inta
   const unitId = `${company.prefix}-unit-1`;
   await holdUnits(company, true);
   const issueId = await raiseIssue(company, 1);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const row = await trx
       .insertInto("nonConformanceItem")
       .values({
@@ -150,7 +150,7 @@ test("both batch output postings leave a rejected serial and its production inta
       .executeTakeFirst()
   ).toEqual({ quantity: 1, status: "Rejected", readableId: "SN-001" });
   // A lot on a batch-tracked method may still complete with an open NCR.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("nonConformance")
       .set({ status: "Registered" })
@@ -199,7 +199,7 @@ test("material issue refuses a held serial and a batch pick charges its eligible
   const eligibleId = `${company.prefix}-unit-2`;
   const componentId = `${company.prefix}-component`;
   const batchId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("jobMaterial")
       .set({ requiresBatchTracking: true })
@@ -269,7 +269,7 @@ test("material issue refuses a held serial and a batch pick charges its eligible
   const secondIssue = await raiseIssue(company, 2);
   expect((await pick()).error?.message).toContain("No eligible output unit");
   expect(await ledger()).toEqual([]);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("nonConformance")
       .set({ status: "Closed" })
@@ -303,7 +303,7 @@ test("material issue and batch pick refuse a held serial part into an unheld uni
   const parentId = `${company.prefix}-unit-1`;
   const partUnitId = `${company.prefix}-part-unit`;
   const batchId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Serial" })
@@ -381,7 +381,7 @@ test("material issue and batch pick refuse a held serial part into an unheld uni
   expect((await pick()).error?.message).toMatch(/SA-5.*NCR-5/);
   expect(await consumption()).toEqual([]);
 
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("nonConformance")
       .set({ status: "Closed" })
@@ -409,7 +409,7 @@ test("rework and correction cannot give the fourth serial production credit whil
   await raiseIssue(company, 4);
   const unitId = `${company.prefix}-unit-4`;
   const correctionId = `${company.prefix}-corr`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("jobOperation")
       .set({
@@ -602,7 +602,7 @@ async function activeSerialBatch(company: Company, quantity: number) {
   await stockPart(company, 10);
   const batchId = `${company.prefix}-batch`;
   await attachBatch(company, job.operationId, batchId);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const op = await trx
       .updateTable("jobOperation")
       .set({
@@ -736,7 +736,7 @@ test("a mixed process batch credits its eligible serial and returns the operatio
     .select("status")
     .where("id", "=", job.batchId);
   expect(await batch.executeTakeFirst()).toEqual({ status: "Completing" });
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx.insertInto("accountDefault").values(accounts).execute();
     await trx
       .updateTable("nonConformance")
@@ -822,7 +822,7 @@ test("an active process batch cannot credit a job that ERP completed or reuse it
     }
   ]);
   expect((await job.submit(1)).error?.message).toMatch(/is Completed/);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "In Progress" })
@@ -853,7 +853,7 @@ async function seedHistoricalBatchOutput(
   operationId: string,
   shape: HistoricalBatchOutput
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     if (shape !== "unnamed") {
       const activity = await trx
         .insertInto("trackedActivity")
@@ -962,7 +962,7 @@ test("an ordinary batch credits only the remaining eligible sibling after a hist
     .returningAll()
     .executeTakeFirstOrThrow();
   expect((await job.submit(1)).error?.message).toMatch(/issue materials/i);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx.insertInto("accountDefault").values(accounts).execute()
   );
   expect((await job.submit(2)).error?.message).toMatch(/already recorded/i);
@@ -1016,7 +1016,7 @@ for (const quantity of [2, 3]) {
   }) => {
     const scoped = quantity === 3;
     const job = await activeSerialBatch(company, scoped ? 4 : 2);
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       if (scoped) {
         // The third unit has measurements but is outside this operation's
         // rework scope. Its place in the step index still belongs to it.
@@ -1066,7 +1066,7 @@ for (const quantity of [2, 3]) {
       .executeTakeFirstOrThrow();
     // A serial may be renamed later. The historical activity's step
     // indices must not be re-ranked using the serials as they are now.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({ readableId: "SN-999" })
@@ -1096,7 +1096,7 @@ for (const quantity of [2, 3]) {
 
     // An older batch's ordinal markers on the entities give no durable
     // evidence of the step indices. The HTTP response must withhold them.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("trackedActivity")
         .set({ attributes: sql`attributes - 'Output Unit Indices'` })

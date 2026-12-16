@@ -4,7 +4,6 @@
 - *Phase 5c: control and reporting*; decisions 8, 12, 15–18; the Q1 answer
 - the Phase 5c acceptance criteria
 
-**Research:** .ai/research/government-contracting-layer.md (patterns 6, Answers 6–7, Recommended Approach 13 and 15)
 **Branch:** projects-wbs-research-spec
 **Prerequisite:** these plans are done and committed:
 - projects Phases 1a, 1b, 1c and 2a (`projectLedger`, `get_project_cost_summary`, `projectBaseline`, `project.chargeAtReceipt`);
@@ -39,7 +38,7 @@ Brad decided on 2026-10-09 that Phase 5c is commercial (spec decision 18, Q1). F
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/ee/src/indirect-rates/AGENTS.md` and `packages/server-functions/AGENTS.md` before Task 1.
+- Read `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/ee/src/indirect-rates/AGENTS.md` and `packages/server-functions/AGENTS.md` before Task 1.
 - Before Task 1, run the checks below. If one prints nothing, STOP and report the missing artifact.
 
 ```bash
@@ -1074,8 +1073,6 @@ cd docs && pnpm typecheck
 ## Task 23: Verify in the browser
 
 **Depends on:** 1–22
-**Files:**
-- Create: `.ai/playbooks/government-contracting-phase-5c.md` (written by `/test`)
 
 **Steps:**
 1. Run `/test` on a satellite dataset company with accounting on and the Business plan.
@@ -1086,12 +1083,10 @@ cd docs && pnpm typecheck
    4. **Stop work:** **Stop work** sets the project On Hold with the order date and the 90-day end date. Carbon refuses a new charge. **Resume** returns it to Released.
 3. Check the ACWP export. For the Closed period, **Export ACWP** downloads a CSV. It has charge numbers, elements of cost, hours and amounts.
 4. Check the gate on a Community plan company. The earned value section shows the upgrade overlay. No budget check runs.
-5. Save the playbook to `.ai/playbooks/government-contracting-phase-5c.md`.
 
 **Verify:**
 ```bash
-ls .ai/playbooks/government-contracting-phase-5c.md
-# Expected: the file exists, and the /test run reports every step passed
+# Expected: the /test run reports every step passed
 ```
 
 **Out of scope:** Phase 5d.

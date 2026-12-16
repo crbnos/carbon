@@ -12,7 +12,7 @@ import type { Database } from "@carbon/database";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import { postServiceJob } from "~/modules/service/service.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "./company";
+import { seedBatch } from "./company";
 import { type Db } from "./database";
 import { handlesOf } from "./handles";
 import { createProjectCompany, PROJECT_TEST_USER } from "./project";
@@ -27,7 +27,7 @@ export async function createServiceCompany(db: Db) {
   const serviceItemId = `${prefix}-service-item`;
   let jobCount = 0;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("account")
       .values(

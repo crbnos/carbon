@@ -12,7 +12,7 @@ import {
 } from "@carbon/ee/workflows";
 import { runOperation } from "@packages/jobs/src/workflows/actions/operations";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 
@@ -24,7 +24,7 @@ const insert = <T extends keyof KyselyDatabase & string>(
   table: T,
   rows: Partial<Insertable<KyselyDatabase[T]>>[]
 ) =>
-  seed(company, async (trx) => {
+  seedBatch(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto(table)

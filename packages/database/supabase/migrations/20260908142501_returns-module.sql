@@ -1,5 +1,5 @@
 -- Returns module: salesReturnOrder (customer RMAs) + purchaseReturnOrder
--- (supplier returns). Spec: .ai/specs/2026-08-07-rma-module.md — everything additive.
+-- (supplier returns). Spec: .ai/specs/implemented/2026-08-07-rma-module.md — everything additive.
 --
 -- Squash of the original three returns migrations (20260814063415_sales-return-orders,
 -- 20260814063919_purchase-return-orders, 20260814074003_return-order-document-types —

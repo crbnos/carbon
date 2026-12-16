@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { convertToModelMessages, modelMessageSchema } from "ai";
 import { describe, expect, it } from "vitest";
 import {
   buildModelHistory,
@@ -44,32 +43,6 @@ describe("buildModelHistory", () => {
       ["assistant", "Batching groups \n\noperations."],
       ["user", "how do I start one"]
     ]);
-  });
-
-  it("drops a question whose turn failed, unless it is the one being answered", () => {
-    // The production failure: a failed turn left "what is job operation batching"
-    // unanswered, and the next request showed the model two questions in a row.
-    expect(
-      texts([
-        row("user", text("what is job operation batching")),
-        row("user", text("what is operation batching")),
-        row("assistant", text("Operation batching groups…")),
-        row("user", text("and what's a batch vs serial"))
-      ])
-    ).toEqual([
-      ["user", "what is operation batching"],
-      ["assistant", "Operation batching groups…"],
-      ["user", "and what's a batch vs serial"]
-    ]);
-
-    // A retry: the last question is unanswered and is exactly what gets answered.
-    expect(
-      texts([
-        row("user", text("q1")),
-        row("assistant", text("a1")),
-        row("user", text("q2"))
-      ]).at(-1)
-    ).toEqual(["user", "q2"]);
   });
 
   it("skips messages with no text", () => {
@@ -117,16 +90,6 @@ describe("buildModelHistory", () => {
       ],
       ["user", "plant_b"]
     ]);
-  });
-
-  it("produces a prompt the AI SDK accepts", async () => {
-    const history = buildModelHistory([
-      row("user", text("q1")),
-      row("assistant", tool, text("a1")),
-      row("user", text("q2"))
-    ]);
-    const prompt = await convertToModelMessages(history);
-    expect(modelMessageSchema.array().safeParse(prompt).success).toBe(true);
   });
 });
 

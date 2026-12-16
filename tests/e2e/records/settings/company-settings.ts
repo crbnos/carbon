@@ -39,6 +39,22 @@ export function companySettings({ app, ui }: RecordContext) {
       await ui.press("Strict backflush", { saves: true });
       await ui.sees(on ? "Strict backflush is on" : "Strict backflush is off");
     },
+    /** Turns console (shared-station) mode on. The signed-in person gets a
+     *  console PIN, shown once; it is closed unread. */
+    async enableConsoleMode() {
+      await app.goto("/x/settings/people");
+      await ui.sees("Console mode is disabled");
+      await ui.press("Console Mode", { saves: true });
+      await ui.press("Done");
+      await ui.sees("Console mode is enabled");
+    },
+    /** Turns console (shared-station) mode off again. */
+    async disableConsoleMode() {
+      await app.goto("/x/settings/people");
+      await ui.sees("Console mode is enabled");
+      await ui.press("Console Mode", { saves: true });
+      await ui.sees("Console mode is disabled");
+    },
     /** Which promised dates a sales order line is warned about, for an
      *  item that sets no check of its own. A new company checks none. */
     async checkDeliveryDatesBy(check: "None" | "Lead Time") {

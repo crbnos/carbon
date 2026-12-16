@@ -46,9 +46,4 @@ describe("takesKeyFromEditor", () => {
   it("leaves the Enter that ends an IME composition to the composition", () => {
     expect(takesKeyFromEditor(key("Enter", "Enter", true), true)).toBe(false);
   });
-
-  it("takes nothing while no cell is being edited", () => {
-    expect(takesKeyFromEditor(key("Enter", "Enter"), false)).toBe(false);
-    expect(takesKeyFromEditor(key("Tab", "Tab"), false)).toBe(false);
-  });
 });

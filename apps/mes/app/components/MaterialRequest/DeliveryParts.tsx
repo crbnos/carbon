@@ -8,10 +8,11 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  ModalFooter
+  ModalFooter,
+  toast
 } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
-import { LuInfo } from "react-icons/lu";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { LuCheck, LuInfo, LuShoppingCart } from "react-icons/lu";
 import { path } from "#/utils/path";
 import { ACTION_KEYS, type Result } from "./dialog";
 
@@ -33,6 +34,56 @@ export function ExtraPartNotice({ job, what }: { job: string; what: string }) {
         </Trans>
       </AlertDescription>
     </Alert>
+  );
+}
+
+/**
+ * Nothing in stock to deliver: asks purchasing for what the request asked
+ * for, or says that purchasing already has it. The request stays open until
+ * the part arrives.
+ */
+export function RequestPurchase({
+  materialRequestId,
+  isRequested
+}: {
+  materialRequestId: string;
+  isRequested: boolean;
+}) {
+  const { t } = useLingui();
+  const fetcher = useAction<Result>({
+    onSuccess: (data) =>
+      data.success
+        ? toast.success(data.message ?? t`Sent to purchasing`)
+        : toast.error(data.message ?? t`Failed to send to purchasing`),
+    onError: (data) =>
+      toast.error(data.message ?? t`Failed to send to purchasing`)
+  });
+  if (isRequested) {
+    return (
+      // Beside "Add stock to a bin": centred on the button, not on its foot.
+      <p className="flex items-center gap-2 text-sm text-muted-foreground md:self-center">
+        <LuCheck aria-hidden className="size-4" />
+        <Trans>Purchasing has been asked for this part.</Trans>
+      </p>
+    );
+  }
+  return (
+    <Button
+      variant="secondary"
+      size="lg"
+      leftIcon={<LuShoppingCart />}
+      className="md:shrink-0"
+      isLoading={fetcher.isPending}
+      isDisabled={fetcher.isPending}
+      onClick={() =>
+        fetcher.submit(null, {
+          method: "post",
+          action: path.to.lineFeedPurchase(materialRequestId)
+        })
+      }
+    >
+      <Trans>Request purchase</Trans>
+    </Button>
   );
 }
 
