@@ -10,7 +10,8 @@ name: Build images
 # moves a channel named after each one when its build passes, so an
 # environment can follow a branch. A push to any other branch starts a run
 # whose jobs are all skipped, which costs no runner. A manual run builds
-# the branch it is run on.
+# the branch it is run on. A branch other than the default one builds only
+# commits the default branch doesn't have (the branch job).
 #
 # Configure vars.IMAGE_REGISTRY — any OCI registry, with an optional
 # namespace: ghcr.io/acme, docker.io/acme, 123456789012.dkr.ecr.<region>.
@@ -37,21 +38,60 @@ env:
   REGISTRY: ${{ vars.IMAGE_REGISTRY }}
 
 jobs:
-  # erp and mes are their own job so the deploy can need exactly them: a
-  # failed assembler image does not hold back an app release, and the
-  # assembler is its own job so its deploy needs only its image. Every image
-  # job runs the same steps (the anchor below).
-  apps:
-    name: carbon/${{ matrix.image }}
-    # A release branch: the default branch, one listed in RELEASE_BRANCHES
-    # (with or without a space after each comma), or a manual run.
-    if: &release-branch >-
+  # Whether this run builds. On a release branch: the default branch, one
+  # listed in RELEASE_BRANCHES (with or without a space after each comma),
+  # or a manual run. A branch other than the default one builds only a
+  # commit the default branch doesn't have. A new branch has none: its
+  # images exist, and GitHub keeps checks per commit, not per branch, so a
+  # second build would report on the default branch's commit, and a failure
+  # there would mark it failed and hold its release. The branch's channel
+  # moves with its first commit of its own.
+  #
+  # Runs on the default branch too, rather than being skipped there: a job
+  # anything skipped comes before is skipped as well, digests and deploys
+  # included.
+  branch:
+    name: Commit to build
+    if: >-
       vars.IMAGE_REGISTRY != '' && (
         github.event_name == 'workflow_dispatch' ||
         github.ref_name == github.event.repository.default_branch ||
         contains(format(',{0},', vars.RELEASE_BRANCHES), format(',{0},', github.ref_name)) ||
         contains(format(',{0},', vars.RELEASE_BRANCHES), format(', {0},', github.ref_name))
       )
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.compare.outputs.build }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$REF" = "$DEFAULT" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # identical or behind: the default branch already has this commit.
+          status=$(gh api "repos/$REPO/compare/$DEFAULT...$SHA" --jq .status)
+          if [ "$status" = identical ] || [ "$status" = behind ]; then
+            echo "::notice::$DEFAULT already has $SHA, so there is nothing to build until $REF has a commit of its own"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # erp and mes are their own job so the deploy can need exactly them: a
+  # failed assembler image does not hold back an app release, and the
+  # assembler is its own job so its deploy needs only its image. Every image
+  # job runs the same steps (the anchor below).
+  apps:
+    name: carbon/${{ matrix.image }}
+    needs: [branch]
+    if: &builds needs.branch.outputs.build == 'true'
     runs-on: ubuntu-24.04
     # Serial per image, so each run finds the previous commit's tag already
     # written. Per job rather than per workflow, so a deploy still running in
@@ -196,7 +236,8 @@ jobs:
 
   services:
     name: carbon/${{ matrix.image }}
-    if: *release-branch
+    needs: [branch]
+    if: *builds
     runs-on: ubuntu-24.04
     concurrency:
       group: build-images-${{ matrix.image }}-${{ github.ref_name }}
@@ -209,7 +250,8 @@ jobs:
 
   assembler:
     name: carbon/assembler
-    if: *release-branch
+    needs: [branch]
+    if: *builds
     runs-on: ubuntu-24.04
     concurrency:
       group: build-images-${{ matrix.image }}-${{ github.ref_name }}
