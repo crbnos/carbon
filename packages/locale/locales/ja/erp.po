@@ -3849,6 +3849,9 @@ msgstr "この得意先に追加済み"
 msgid "Added to the change request"
 msgstr "変更要求に追加されました"
 
+msgid "Added to the emails sent to customers."
+msgstr "顧客へ送信されるメールに追加されます。"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "選択値に対する単価への加算で、値引およびマークアップの前に適用されます。クレジットには負の金額を使用してください。"
 
@@ -8948,6 +8951,12 @@ msgstr "IDをクリップボードにコピーしました"
 msgid "Copied link to clipboard"
 msgstr "クリップボードにリンクをコピーしました"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "顧客へのすべてのメールに同報されます。顧客にもこれらのアドレスが表示されます。"
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "すべての請求書メールに同報されます。顧客にはこれらのアドレスは表示されません。"
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "セットアップ プロンプトをクリップボードにコピーしました"
 
@@ -10852,6 +10861,9 @@ msgstr "定期的な減価償却実行のデフォルトGL費用勘定科目"
 
 msgid "Default horizon (days)"
 msgstr "デフォルト計画期間（日数）"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "請求書の既定の BCC 受信者"
 
 msgid "Default Method"
 msgstr "デフォルト方法"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "仕入先への支払"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "支払取消済"
 
 msgid "Payments"
 msgstr "支払い"
@@ -34410,9 +34422,6 @@ msgstr "これらの文書は総勘定元帳に転記されていないため、
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "これらのメールアドレスは、仕入先に送信されるすべてのメール（見積、発注書など）に自動的にCC（カーボンコピー）されます。"
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "これらのメールアドレスは、得意先に送信されるすべての見積メールに自動的にCC（カーボンコピー）されます。"
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "これらにはバッチ番号がないため、転送でピッキングできません。移動するにはバッチを設定してください。"
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "取消 {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} を取消"
 
 msgid "Void Charge"
 msgstr "カード請求を取消"

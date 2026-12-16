@@ -3849,6 +3849,9 @@ msgstr "Dodane dla tego klienta"
 msgid "Added to the change request"
 msgstr "Dodano do żądania zmian"
 
+msgid "Added to the emails sent to customers."
+msgstr "Dodawane do wiadomości e-mail wysyłanych do klientów."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Dodawane do ceny jednostkowej dla wybranych wartości, przed rabatami i narzutami. Użyj ujemnej kwoty, aby obniżyć cenę."
 
@@ -8948,6 +8951,12 @@ msgstr "Skopiowano ID do schowka"
 msgid "Copied link to clipboard"
 msgstr "Skopiowano link do schowka"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Dodawane jako kopia do każdej wiadomości do klienta. Klienci widzą te adresy."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Dodawane jako kopia do każdej wiadomości z fakturą. Klienci nie widzą tych adresów."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "Skopiowano monit przezbrojenia do schowka"
 
@@ -10852,6 +10861,9 @@ msgstr "Domyślne konto wydatków w księdze głównej dla okresowych rozliczeń
 
 msgid "Default horizon (days)"
 msgstr "Domyślny horyzont (dni)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Domyślni odbiorcy UDW faktur"
 
 msgid "Default Method"
 msgstr "Metoda domyślna"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "Płatność dla Dostawcy"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Płatność unieważniona"
 
 msgid "Payments"
 msgstr "Płatności"
@@ -34410,9 +34422,6 @@ msgstr "Te dokumenty nie zostały zaksięgowane w księdze głównej, dlatego ic
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "Te adresy e-mail będą automatycznie dodawane w polu DW do wszystkich wiadomości e-mail wysyłanych do dostawców (oferty, zamówienia zakupu itp.)."
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "Te adresy e-mail będą automatycznie dodawane w polu DW do wszystkich wiadomości e-mail z ofertami wysyłanych do klientów."
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "Nie mają numeru partii, więc przesunięcie nie może ich pobrać. Nadaj im partię, aby je przenieść."
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "Unieważnij {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "Unieważnij {readableId}"
 
 msgid "Void Charge"
 msgstr "Unieważnij obciążenie"

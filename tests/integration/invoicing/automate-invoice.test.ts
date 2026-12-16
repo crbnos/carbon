@@ -777,7 +777,7 @@ const email = (
     recipient?: {
       customerContactId: string;
       cc: string[] | null;
-      bcc?: string[];
+      bcc?: string[] | null;
     };
     senderUserId?: string;
     queuedAt?: string;
@@ -1082,6 +1082,50 @@ test("a person's chosen BCC gets the email and is recorded, beside the sender's 
   expect(smtp.received.map(({ to }) => to)).toEqual([
     ["ap@buyer.com", "owner@seller.com", senderEmail]
   ]);
+});
+
+// Invoice settings' default BCC: hidden from the customer, recorded for the team.
+test("a send with no BCC chosen blind-copies the company's default BCC, hidden from the customer", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await change(f, "companySettings", f.companyId, {
+    defaultInvoiceBcc: ["books@seller.com"]
+  });
+
+  expect(await email(companies)).toEqual({
+    emailed: true,
+    sentTo: "ap@buyer.com, books@seller.com"
+  });
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["ap@buyer.com", "books@seller.com"]
+  ]);
+  expect(header("To")).toBe("ap@buyer.com");
+  expect(smtp.received[0]?.message).not.toMatch(
+    /^(To|Cc):.*books@seller\.com/m
+  );
+});
+
+test("a person's chosen BCC replaces the default BCC, and an empty one sends none", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  await change(f, "companySettings", f.companyId, {
+    defaultInvoiceBcc: ["books@seller.com"]
+  });
+
+  expect(
+    await email(companies, jobClient(), f, f.db, {
+      recipient: {
+        customerContactId: `${f.prefix}-customer-contact`,
+        cc: [],
+        bcc: []
+      }
+    })
+  ).toEqual({ emailed: true, sentTo: "ap@buyer.com" });
+  expect(smtp.received.map(({ to }) => to)).toEqual([["ap@buyer.com"]]);
 });
 
 // A sandbox records who it delivered to, and, as outside one, not the

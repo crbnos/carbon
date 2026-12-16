@@ -1212,8 +1212,9 @@ export type Events = {
       customerContactId: string;
       /** Exactly the CC the person chose; null: the default CC and receivables. */
       cc: string[] | null;
-      /** Who the person blind-copied, beside the sender's own copy. */
-      bcc?: string[];
+      /** Exactly the BCC the person chose, beside the sender's own copy;
+       *  null or absent: the company's default BCC. */
+      bcc?: string[] | null;
       /** The person's locale: the PDF and email are formatted in it. */
       locale: string;
       /** The person sending it: the reply address of last resort, and a copy. */

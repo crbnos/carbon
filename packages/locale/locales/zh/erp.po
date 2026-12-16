@@ -3849,6 +3849,9 @@ msgstr "为此客户添加"
 msgid "Added to the change request"
 msgstr "已添加到变更请求"
 
+msgid "Added to the emails sent to customers."
+msgstr "添加到发送给客户的邮件中。"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "添加到所选配置的单价中，在折扣和加价之前生效。使用负数金额可作为抵扣。"
 
@@ -8948,6 +8951,12 @@ msgstr "已复制ID到剪贴板"
 msgid "Copied link to clipboard"
 msgstr "已复制链接到剪贴板"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "抄送到每封客户邮件。客户可以看到这些地址。"
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "抄送到每封发票邮件。客户看不到这些地址。"
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "已将换型提示复制到剪贴板"
 
@@ -10852,6 +10861,9 @@ msgstr "定期折旧处理的默认总账费用科目"
 
 msgid "Default horizon (days)"
 msgstr "默认计划周期（天数）"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "发票默认密送收件人"
 
 msgid "Default Method"
 msgstr "默认方法"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "向供应商付款"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "付款已作废"
 
 msgid "Payments"
 msgstr "付款"
@@ -34410,9 +34422,6 @@ msgstr "这些文件尚未过账到总账,因此其金额在此期间缺失。�
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "这些电子邮件地址将自动抄送到发送给供应商的所有电子邮件（报价单、采购订单等）。"
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "这些电子邮件地址将自动抄送到发送给客户的所有报价电子邮件中。"
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "这些物料没有生产批次号，因此调拨无法拣货。为其分配生产批次后即可移动。"
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "作废 {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "作废 {readableId}"
 
 msgid "Void Charge"
 msgstr "作废卡消费"

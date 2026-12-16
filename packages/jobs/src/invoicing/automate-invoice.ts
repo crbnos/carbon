@@ -356,8 +356,9 @@ export async function postSalesInvoiceUnattended(args: {
   return { outcome: "held", reason };
 }
 
-/** BCC: the person's chosen BCC, then the sender's own copy, as a person's
- *  send always gave them; de-duplicated, never repeating a To or CC address. */
+/** BCC: the person's chosen BCC (none chosen: the company's default BCC),
+ *  then the sender's own copy, as a person's send always gave them;
+ *  de-duplicated, never repeating a To or CC address. */
 export function invoiceEmailBcc(args: {
   to: string;
   cc: string[];
@@ -822,7 +823,8 @@ export async function emailPostedInvoice(args: {
   recipient?: {
     customerContactId: string;
     cc: string[] | null;
-    bcc?: string[];
+    /** Null or absent: the company's default BCC. */
+    bcc?: string[] | null;
   };
   locale?: string;
   senderUserId?: string;
@@ -841,7 +843,8 @@ async function emailLockedInvoice(args: {
   recipient?: {
     customerContactId: string;
     cc: string[] | null;
-    bcc?: string[];
+    /** Null or absent: the company's default BCC. */
+    bcc?: string[] | null;
   };
   locale?: string;
   senderUserId?: string;
@@ -887,7 +890,9 @@ async function emailLockedInvoice(args: {
           .single(),
         client
           .from("companySettings")
-          .select("accountsReceivableEmail, defaultCustomerCc")
+          .select(
+            "accountsReceivableEmail, defaultCustomerCc, defaultInvoiceBcc"
+          )
           .eq("id", companyId)
           .single(),
         client
@@ -938,7 +943,7 @@ async function emailLockedInvoice(args: {
     const chosenBcc = invoiceEmailBcc({
       to: recipient.email,
       cc,
-      chosen: args.recipient?.bcc
+      chosen: args.recipient?.bcc ?? settings.data?.defaultInvoiceBcc ?? null
     });
     const bcc = invoiceEmailBcc({
       to: recipient.email,

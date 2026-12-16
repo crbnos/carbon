@@ -29,6 +29,7 @@ type SalesInvoiceSendModalProps = {
   customerId: string | null;
   customerContactId: string | null;
   defaultCc: string[];
+  defaultBcc: string[];
 };
 
 /** Emails a posted invoice to the contact, CC and BCC the person picks. */
@@ -52,7 +53,8 @@ function SalesInvoiceSendForm({
   invoiceId,
   customerId,
   customerContactId,
-  defaultCc
+  defaultCc,
+  defaultBcc
 }: Omit<SalesInvoiceSendModalProps, "open">) {
   const { t } = useLingui();
   const [contactMissingEmail, setContactMissingEmail] = useState(false);
@@ -71,7 +73,8 @@ function SalesInvoiceSendForm({
       fetcher={fetcher}
       defaultValues={{
         customerContact: customerContactId ?? undefined,
-        cc: defaultCc
+        cc: defaultCc,
+        bcc: defaultBcc
       }}
     >
       <ModalHeader>
@@ -81,9 +84,14 @@ function SalesInvoiceSendForm({
       </ModalHeader>
       <ModalBody>
         {/* Post Invoice's recipients box, without its Send row: this sends
-            by email. CC starts open when there is a default CC, since a
+            by email. CC and BCC start open when they have a default, since a
             collapsed row posts none of its addresses. */}
-        <Recipients.Root defaultShown={defaultCc.length > 0 ? ["cc"] : []}>
+        <Recipients.Root
+          defaultShown={[
+            ...(defaultCc.length > 0 ? ["cc"] : []),
+            ...(defaultBcc.length > 0 ? ["bcc"] : [])
+          ]}
+        >
           <Recipients.Row
             label={t`To`}
             end={

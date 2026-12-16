@@ -3849,6 +3849,9 @@ msgstr "Added for this customer"
 msgid "Added to the change request"
 msgstr "Added to the change request"
 
+msgid "Added to the emails sent to customers."
+msgstr "Added to the emails sent to customers."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 
@@ -8948,6 +8951,12 @@ msgstr "Copied ID to clipboard"
 msgid "Copied link to clipboard"
 msgstr "Copied link to clipboard"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Copied on every customer email. Customers see these addresses."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Copied on every invoice email. Customers don't see these addresses."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "Copied setup prompt to your clipboard"
 
@@ -10852,6 +10861,9 @@ msgstr "Default GL expense account for periodic depreciation runs."
 
 msgid "Default horizon (days)"
 msgstr "Default horizon (days)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Default Invoice BCC Recipients"
 
 msgid "Default Method"
 msgstr "Default Method"
@@ -34409,9 +34421,6 @@ msgstr "These documents haven't posted to the general ledger, so their amounts a
 
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
-
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "These email addresses will be automatically CC'd on all quote emails sent to customers."
 
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "These have no batch number, so a transfer can't pick them. Give them a batch to move them."

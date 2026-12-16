@@ -3849,6 +3849,9 @@ msgstr "Bu müşteri için eklendi"
 msgid "Added to the change request"
 msgstr "Değişim isteğine eklendi"
 
+msgid "Added to the emails sent to customers."
+msgstr "Müşterilere gönderilen e-postalara eklenir."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Seçilen değerler için birim fiyata eklenir, iskontolar ve marjlar öncesi. İndirim için negatif tutar kullanın."
 
@@ -8948,6 +8951,12 @@ msgstr "ID panoya kopyalandı"
 msgid "Copied link to clipboard"
 msgstr "Bağlantı panoya kopyalandı"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Müşteriye giden her e-postaya kopyalanır. Müşteriler bu adresleri görür."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Her fatura e-postasına kopyalanır. Müşteriler bu adresleri görmez."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "Hazırlık istemi panonuza kopyalandı"
 
@@ -10852,6 +10861,9 @@ msgstr "Periyodik amortisman çalışmaları için varsayılan muhasebe gideri h
 
 msgid "Default horizon (days)"
 msgstr "Varsayılan ufuk (gün)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Varsayılan Fatura BCC Alıcıları"
 
 msgid "Default Method"
 msgstr "Varsayılan Yöntem"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "Tedarikçiye Ödeme"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Ödeme hükümsüz kılındı"
 
 msgid "Payments"
 msgstr "Ödemeler"
@@ -34410,9 +34422,6 @@ msgstr "Bu Belgeler Büyük deftere Muhasebeleştirilmedi, bu yüzden tutarları
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "Bu e-posta adresleri, tedarikçilere gönderilen tüm e-postalara (teklifler, satın alma siparişleri vb.) otomatik olarak CC'lenecektir."
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "Bu e-posta adresleri, müşterilere gönderilen tüm teklif e-postalarına otomatik olarak CC'lenecektir."
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "Bunların parti numarası yok, bu yüzden transfer bunları toplayamaz. Taşımak için bunlara bir parti atayın."
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "Hükümsüz Kıl {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} hükümsüz kıl"
 
 msgid "Void Charge"
 msgstr "Harcamayı hükümsüz kıl"

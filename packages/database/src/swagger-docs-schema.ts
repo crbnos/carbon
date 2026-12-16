@@ -124011,6 +124011,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -124403,6 +124406,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -124747,6 +124753,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -205882,7 +205891,8 @@ export default {
         "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob"
+        "requireNextJob",
+        "defaultInvoiceBcc"
       ],
       properties: {
         id: {
@@ -206474,6 +206484,13 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        defaultInvoiceBcc: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -273753,6 +273770,12 @@ export default {
     },
     "rowFilter.companySettings.requireNextJob": {
       name: "requireNextJob",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.defaultInvoiceBcc": {
+      name: "defaultInvoiceBcc",
       required: false,
       in: "query",
       type: "string"

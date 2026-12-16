@@ -3849,6 +3849,9 @@ msgstr "इस ग्राहक के लिए जोड़ा गया"
 msgid "Added to the change request"
 msgstr "परिवर्तन अनुरोध में जोड़ा गया"
 
+msgid "Added to the emails sent to customers."
+msgstr "ग्राहकों को भेजे गए ईमेल में जोड़ा जाता है।"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "इकाई मूल्य में चुने गए मानों के लिए जोड़ा जाता है, छूट और अधिशुल्क से पहले। जमा के लिए नकारात्मक राशि का उपयोग करें।"
 
@@ -8948,6 +8951,12 @@ msgstr "ID क्लिपबोर्ड में कॉपी किया �
 msgid "Copied link to clipboard"
 msgstr "क्लिपबोर्ड में लिंक कॉपी किया गया"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "ग्राहक को भेजे गए हर ईमेल में कॉपी किया जाता है। ग्राहक ये पते देखते हैं।"
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "हर चालान ईमेल में कॉपी किया जाता है। ग्राहक ये पते नहीं देखते।"
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "सेटअप प्रॉम्प्ट आपके क्लिपबोर्ड में कॉपी किया गया"
 
@@ -10852,6 +10861,9 @@ msgstr "आवधिक मूल्यह्रास रन के लिए �
 
 msgid "Default horizon (days)"
 msgstr "डिफ़ॉल्ट क्षितिज (दिन)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "डिफ़ॉल्ट चालान BCC प्राप्तकर्ता"
 
 msgid "Default Method"
 msgstr "डिफ़ॉल्ट विधि"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "आपूर्तिकर्ता को भुगतान"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "भुगतान अमान्य किया गया"
 
 msgid "Payments"
 msgstr "भुगतान"
@@ -34410,9 +34422,6 @@ msgstr "ये दस्तावेज़ सामान्य खाता �
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "ये ईमेल पते आपूर्तिकर्ताओं को भेजे गए सभी ईमेल पर स्वचालित रूप से CC किए जाएंगे (कोटेशन, क्रय आदेश, आदि)।"
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "ये ईमेल पते ग्राहकों को भेजे गए सभी कोटेशन ईमेल पर स्वचालित रूप से CC किए जाएंगे।"
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "इनमें बैच नंबर नहीं है, इसलिए स्थानांतरण में इन्हें पिक नहीं किया जा सकता। इन्हें स्थानांतरित करने के लिए पहले बैच दें।"
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "अमान्य करें {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} अमान्य करें"
 
 msgid "Void Charge"
 msgstr "शुल्क अमान्य करें"

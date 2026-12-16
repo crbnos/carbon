@@ -147,6 +147,7 @@ const SalesInvoiceHeader = () => {
       paymentTerm: typeof DEFAULT_PAYMENT_TERM | null;
       salesInvoiceLines: SalesInvoiceLine[];
       defaultCc: string[];
+      defaultBcc: string[];
       orgHasCredits: boolean;
       stripeInvoiceUrl: string | null;
       sendsViaStripe: boolean;
@@ -588,6 +589,7 @@ const SalesInvoiceHeader = () => {
         postFactsFailed={postFacts.failed}
         fetcher={postFetcher}
         defaultCc={routeData?.defaultCc ?? []}
+        defaultBcc={routeData?.defaultBcc ?? []}
       />
       <SalesInvoiceSendModal
         open={sendDisclosure.isOpen}
@@ -596,6 +598,7 @@ const SalesInvoiceHeader = () => {
         customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
         defaultCc={routeData?.defaultCc ?? []}
+        defaultBcc={routeData?.defaultBcc ?? []}
       />
       {postRules.violationModal}
       <SalesInvoiceVoidModal

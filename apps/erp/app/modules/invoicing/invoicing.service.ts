@@ -7287,8 +7287,8 @@ export async function queueSalesInvoiceEmail(
     customerContactId: string;
     /** Null: the default CC and the receivables mailbox. */
     cc: string[] | null;
-    /** Who the person blind-copied. */
-    bcc: string[];
+    /** Who the person blind-copied. Null: the company's default BCC. */
+    bcc: string[] | null;
     /** Formats the emailed PDF and email. */
     locale: string;
     /** The person sending it: the reply address of last resort, and a copy. */
@@ -7550,7 +7550,7 @@ async function fileAndSendPostedSalesInvoice(
       invoiceId,
       customerContactId: args.customerContact,
       cc: args.cc ?? null,
-      bcc: args.bcc ?? [],
+      bcc: args.bcc ?? null,
       locale,
       senderUserId: userId
     });

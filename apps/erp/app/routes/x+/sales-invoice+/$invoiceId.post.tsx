@@ -16,8 +16,10 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.invoicing.postSalesInvoice({
     ...input.data,
-    // The dialog always shows CC: none submitted is a list the person cleared.
+    // The dialog always shows CC and BCC: none submitted is a list the person
+    // cleared.
     cc: input.data.cc ?? [],
+    bcc: input.data.bcc ?? [],
     invoiceId: input.params.invoiceId,
     acknowledged: input.formData?.get("acknowledged") === "true",
     locale: getPreferenceHeaders(args.request).locale

@@ -8753,6 +8753,7 @@ export type Database = {
           consoleEnabled: boolean;
           customerPartNumberDisplay: Database["public"]["Enums"]["partNumberDisplay"];
           defaultCustomerCc: string[] | null;
+          defaultInvoiceBcc: string[];
           defaultPlanningHorizonDays: number | null;
           defaultResponsibleEmployee: string | null;
           defaultSupplierCc: string[] | null;
@@ -8867,6 +8868,7 @@ export type Database = {
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -8980,6 +8982,7 @@ export type Database = {
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;

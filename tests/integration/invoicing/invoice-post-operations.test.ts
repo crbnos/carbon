@@ -435,7 +435,8 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
       invoiceId,
       customerContactId: customerContact,
       cc: ["cc@buyer.com"],
-      bcc: [],
+      // None chosen: the job blind-copies the company's default BCC.
+      bcc: null,
       locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)
@@ -499,7 +500,8 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
       invoiceId,
       customerContactId: customerContact,
       cc: ["cc@buyer.com"],
-      bcc: [],
+      // None chosen: the job blind-copies the company's default BCC.
+      bcc: null,
       locale: "fr-FR",
       senderUserId: USER,
       queuedAt: expect.any(String)
@@ -570,9 +572,10 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
       companyId: company.companyId,
       invoiceId,
       customerContactId,
-      // None chosen: the job copies the default CC and receivables.
+      // None chosen: the job copies the default CC and receivables, and
+      // blind-copies the default BCC.
       cc: null,
-      bcc: [],
+      bcc: null,
       locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)

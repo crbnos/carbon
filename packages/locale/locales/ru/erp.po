@@ -3849,6 +3849,9 @@ msgstr "Добавлено для этого покупателя"
 msgid "Added to the change request"
 msgstr "Добавлено в запрос на изменение"
 
+msgid "Added to the emails sent to customers."
+msgstr "Добавляется к письмам, отправляемым покупателям."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Добавляется к цене за единицу для выбранных значений, до скидок и надбавок. Используйте отрицательную сумму для кредита."
 
@@ -8948,6 +8951,12 @@ msgstr "ID скопирован в буфер обмена"
 msgid "Copied link to clipboard"
 msgstr "Ссылка скопирована в буфер обмена"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Копируется во все письма покупателям. Покупатели видят эти адреса."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Копируется во все письма со счетами-фактурами. Покупатели не видят эти адреса."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "Приглашение наладки скопировано в буфер обмена"
 
@@ -10852,6 +10861,9 @@ msgstr "Счет расходов главной книги по умолчан�
 
 msgid "Default horizon (days)"
 msgstr "Горизонт планирования по умолчанию (дней)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Получатели скрытой копии счетов-фактур по умолчанию"
 
 msgid "Default Method"
 msgstr "Метод по умолчанию"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "Платеж Поставщику"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Платеж аннулирован"
 
 msgid "Payments"
 msgstr "Платежи"
@@ -34410,9 +34422,6 @@ msgstr "Эти документы не проведены в главную кн
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "Эти адреса электронной почты будут автоматически добавлены в копию на все письма, отправляемые поставщикам (предложения, заказы на покупку и т. д.)."
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "Эти адреса электронной почты будут автоматически скопированы во все письма коммерческих предложений, отправляемые покупателям."
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "У них нет номера серии, поэтому перемещение не может их отобрать. Присвойте им серию, чтобы переместить их."
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "Аннулировать {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "Аннулировать {readableId}"
 
 msgid "Void Charge"
 msgstr "Аннулировать списание"

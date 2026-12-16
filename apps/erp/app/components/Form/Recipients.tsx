@@ -230,6 +230,7 @@ function Send<V extends string>({
   note,
   search,
   hasDefaultCc = false,
+  hasDefaultBcc = false,
   "aria-label": ariaLabel
 }: {
   value: V;
@@ -243,6 +244,8 @@ function Send<V extends string>({
   search?: Pick<ComponentProps<typeof RecipientsInput>, "type" | "customerId">;
   /** CC starts open: a collapsed row would post none of its addresses. */
   hasDefaultCc?: boolean;
+  /** BCC starts open, as CC does. */
+  hasDefaultBcc?: boolean;
   "aria-label": string;
 }) {
   const { t } = useLingui();
@@ -253,7 +256,12 @@ function Send<V extends string>({
   return (
     <>
       <Hidden name="notification" value={value} />
-      <Root defaultShown={hasDefaultCc ? ["cc"] : []}>
+      <Root
+        defaultShown={[
+          ...(hasDefaultCc ? ["cc"] : []),
+          ...(hasDefaultBcc ? ["bcc"] : [])
+        ]}
+      >
         <Row label={t`Send`}>
           <div className="flex h-10 items-center max-md:h-11">
             <ToggleGroup

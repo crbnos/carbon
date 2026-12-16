@@ -3849,6 +3849,9 @@ msgstr "이 고객을 위해 추가됨"
 msgid "Added to the change request"
 msgstr "변경 요청에 추가됨"
 
+msgid "Added to the emails sent to customers."
+msgstr "고객에게 보내는 이메일에 추가됩니다."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "선택한 값에 대해 단가에 추가되며, 할인 및 마크업 전입니다. 대변을 위해 음수 금액을 사용하세요."
 
@@ -8948,6 +8951,12 @@ msgstr "ID를 클립보드에 복사했습니다"
 msgid "Copied link to clipboard"
 msgstr "링크가 클립보드에 복사됨"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "고객 이메일마다 참조로 포함됩니다. 고객에게 이 주소가 표시됩니다."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "모든 송장 이메일에 참조로 포함됩니다. 고객에게는 이 주소가 표시되지 않습니다."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "셋업 프롬프트를 클립보드에 복사했습니다"
 
@@ -10852,6 +10861,9 @@ msgstr "정기 감가상각 처리에 대한 기본 총계정원장 비용 계�
 
 msgid "Default horizon (days)"
 msgstr "기본 호라이즌(일)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "송장 기본 BCC 수신자"
 
 msgid "Default Method"
 msgstr "기본 방법"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "공급업체 지불"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "지불 무효 처리됨"
 
 msgid "Payments"
 msgstr "지불"
@@ -34410,9 +34422,6 @@ msgstr "이 문서들이 총계정원장에 전기되지 않았으므로 이 기
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "이 이메일 주소는 공급업체에 보내는 모든 이메일에 자동으로 CC됩니다 (견적서, 발주서 등)."
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "이 이메일 주소는 고객에게 발송되는 모든 견적 이메일에 자동으로 참조(CC)됩니다."
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "이 항목들은 배치 번호가 없어 이송에서 피킹할 수 없습니다. 이동하려면 배치를 지정하세요."
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "{0} 무효 처리"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} 무효 처리"
 
 msgid "Void Charge"
 msgstr "청구 무효 처리"

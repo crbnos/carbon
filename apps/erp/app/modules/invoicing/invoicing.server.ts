@@ -648,7 +648,7 @@ export const voidSalesInvoice = defineServiceFn({
  * @param via - "Email" or "Stripe" to choose the channel; absent: the invoice's own.
  * @param customerContact - The customer contact to email, else the invoice's contact. It must have an email address. Not for a send via Stripe.
  * @param cc - Who else gets a copy, instead of the default CC. Absent: the default CC and the receivables mailbox. Not for a send via Stripe.
- * @param bcc - Who gets a copy the others don't see; recorded in the invoice's sent-to. Not for a send via Stripe.
+ * @param bcc - Who gets a copy the others don't see, instead of the default BCC; recorded in the invoice's sent-to. Absent: the company's default BCC. Not for a send via Stripe.
  * @param locale - Formats the emailed PDF and email, as Post's does.
  *
  * @mcp
@@ -771,7 +771,7 @@ export const sendSalesInvoice = defineServiceFn({
         ...sender,
         customerContactId,
         cc: cc ?? null,
-        bcc: bcc ?? []
+        bcc: bcc ?? null
       });
     }
 

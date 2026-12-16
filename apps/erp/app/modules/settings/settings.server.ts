@@ -362,8 +362,8 @@ export const updateInventorySettings = defineServiceFn({
  * invoice when the daily job creates it, the receivables email (the Reply-To
  * and a CC on automated invoice emails), who is also notified about
  * invoices, whether documents print the centralized receivables billing
- * address, that address itself (a null field clears it) and the default CC
- * on customer emails. "Post and Send via Stripe" is refused until Stripe is
+ * address, that address itself (a null field clears it), the default CC
+ * on customer emails and the default BCC on invoice emails. "Post and Send via Stripe" is refused until Stripe is
  * connected in Integrations, or every recurring invoice would be held.
  *
  * @mcp
@@ -375,7 +375,8 @@ export const updateInvoicingSettings = defineServiceFn({
     invoiceNotificationGroup: notificationGroup.optional(),
     accountsReceivableAddress: z.boolean().optional(),
     accountsReceivableBillingAddress: billingAddressInput.optional(),
-    defaultCustomerCc: z.array(z.string().email()).optional()
+    defaultCustomerCc: z.array(z.string().email()).optional(),
+    defaultInvoiceBcc: z.array(z.string().email()).optional()
   }),
   permission: { "settings.invoicing": "Edit" },
   async run(ctx, input) {

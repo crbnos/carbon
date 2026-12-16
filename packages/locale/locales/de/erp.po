@@ -3849,6 +3849,9 @@ msgstr "Für diesen Kunden hinzugefügt"
 msgid "Added to the change request"
 msgstr "Zur Änderungsanfrage hinzugefügt"
 
+msgid "Added to the emails sent to customers."
+msgstr "Wird den an Kunden gesendeten E-Mails hinzugefügt."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Wird zum Einzelpreis für die ausgewählten Werte hinzugefügt, vor Rabatten und Zuschlägen. Verwenden Sie einen negativen Betrag für eine Gutschrift."
 
@@ -8948,6 +8951,12 @@ msgstr "ID in die Zwischenablage kopiert"
 msgid "Copied link to clipboard"
 msgstr "Link in die Zwischenablage kopiert"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Wird jeder E-Mail an Kunden in Kopie hinzugefügt. Kunden sehen diese Adressen."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Wird jeder Rechnungs-E-Mail in Kopie hinzugefügt. Kunden sehen diese Adressen nicht."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "Rüst-Ansage in die Zwischenablage kopiert"
 
@@ -10852,6 +10861,9 @@ msgstr "Standard-Aufwandskonto für regelmäßige Abschreibungsläufe."
 
 msgid "Default horizon (days)"
 msgstr "Standard-Horizont (Tage)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Standard-BCC-Empfänger für Rechnungen"
 
 msgid "Default Method"
 msgstr "Standardmethode"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "Zahlung an den Lieferanten"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Zahlung storniert"
 
 msgid "Payments"
 msgstr "Zahlungen"
@@ -34410,9 +34422,6 @@ msgstr "Diese Dokumente wurden nicht ins Hauptbuch gebucht, daher fehlen ihre Be
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "Diese E-Mail-Adressen werden automatisch in CC auf alle an Lieferanten gesendeten E-Mails (Angebote, Bestellungen usw.) gesetzt."
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "Diese E-Mail-Adressen werden automatisch in CC auf alle Angebots-E-Mails kopiert, die an Kunden versendet werden."
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "Diese haben keine Los-Nummer, daher kann eine Umlagerung sie nicht kommissionieren. Weisen Sie ihnen ein Los zu, um sie umzulagern."
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "Stornieren {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} stornieren"
 
 msgid "Void Charge"
 msgstr "Belastung stornieren"

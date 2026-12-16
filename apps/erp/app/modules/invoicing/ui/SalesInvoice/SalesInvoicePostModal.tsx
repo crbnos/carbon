@@ -107,6 +107,7 @@ type SalesInvoicePostModalProps = {
   dateIssued: string | null;
   paymentTerm: typeof DEFAULT_PAYMENT_TERM | null;
   defaultCc?: string[];
+  defaultBcc?: string[];
 };
 
 const SalesInvoicePostModal = ({
@@ -493,7 +494,8 @@ const SalesInvoicePostBody = ({
   customerContactId,
   dateIssued,
   paymentTerm,
-  defaultCc = []
+  defaultCc = [],
+  defaultBcc = []
 }: Omit<SalesInvoicePostModalProps, "isOpen">) => {
   const { t } = useLingui();
   const hasLinesToShip = linesToShip.length > 0;
@@ -623,6 +625,7 @@ const SalesInvoicePostBody = ({
         notification: notificationType,
         customerContact: customerContactId ?? undefined,
         cc: defaultCc,
+        bcc: defaultBcc,
         stripeDueDate:
           isStripe && needsStripeDueDate
             ? companyToday.add({ days: 30 }).toString()
@@ -727,6 +730,7 @@ const SalesInvoicePostBody = ({
               onChange={setNotificationType}
               options={sendOptions}
               hasDefaultCc={defaultCc.length > 0}
+              hasDefaultBcc={defaultBcc.length > 0}
               search={{ customerId: customerId ?? undefined }}
               note={
                 notificationType === "None" ? (

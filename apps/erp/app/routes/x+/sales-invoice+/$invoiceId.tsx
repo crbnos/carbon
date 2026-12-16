@@ -145,6 +145,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const defaultCc = customer?.data?.defaultCc?.length
     ? customer.data.defaultCc
     : (companySettings.data?.defaultCustomerCc ?? []);
+  const defaultBcc = companySettings.data?.defaultInvoiceBcc ?? [];
 
   // Fetch Stripe invoice URL if this invoice was posted via Stripe
   let stripeInvoiceUrl: string | null = null;
@@ -226,6 +227,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     opportunity: opportunity?.data ?? null,
     customer: customer?.data ?? null,
     defaultCc,
+    defaultBcc,
     orgHasCredits,
     stripeInvoiceUrl,
     sendsViaStripe,

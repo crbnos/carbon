@@ -3849,6 +3849,9 @@ msgstr "Adicionado para este cliente"
 msgid "Added to the change request"
 msgstr "Adicionado à solicitação de alteração"
 
+msgid "Added to the emails sent to customers."
+msgstr "Adicionado aos e-mails enviados aos clientes."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Adicionado ao preço unitário para os valores escolhidos, antes de descontos e marcações. Use um valor negativo para crédito."
 
@@ -8948,6 +8951,12 @@ msgstr "ID copiado para a área de transferência"
 msgid "Copied link to clipboard"
 msgstr "Link copiado para a área de transferência"
 
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Copiado em todos os e-mails para clientes. Os clientes veem estes endereços."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Copiado em todos os e-mails de fatura. Os clientes não veem estes endereços."
+
 msgid "Copied setup prompt to your clipboard"
 msgstr "Prompt de setup copiado para sua área de transferência"
 
@@ -10852,6 +10861,9 @@ msgstr "Conta de despesa contábil padrão para processamentos periódicos de de
 
 msgid "Default horizon (days)"
 msgstr "Horizonte padrão (dias)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Destinatários CCO padrão de faturas"
 
 msgid "Default Method"
 msgstr "Método Padrão"
@@ -24084,7 +24096,7 @@ msgid "Payment to Supplier"
 msgstr "Pagamento ao Fornecedor"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Pagamento anulado"
 
 msgid "Payments"
 msgstr "Pagamentos"
@@ -34410,9 +34422,6 @@ msgstr "Estes documentos não foram contabilizados no livro razão, portanto seu
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "Estes endereços de email serão automaticamente copiados em todos os emails enviados para fornecedores (cotações, pedidos de compra, etc.)."
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "Estes endereços de email serão automaticamente copiados em todos os emails de cotação enviados aos clientes."
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "Estes não têm número de lote de produção, então uma transferência não pode separá-los. Atribua um lote de produção a eles para movê-los."
 
@@ -37115,7 +37124,7 @@ msgid "Void {0}"
 msgstr "Anular {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "Anular {readableId}"
 
 msgid "Void Charge"
 msgstr "Anular cobrança"
