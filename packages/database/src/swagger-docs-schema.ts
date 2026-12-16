@@ -19482,6 +19482,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreements.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreements.customerReference"
+          },
+          {
             $ref: "#/parameters/rowFilter.rentalAgreements.customerName"
           },
           {
@@ -25614,6 +25617,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -25772,6 +25778,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -25882,6 +25891,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
           },
           {
             $ref: "#/parameters/body.rentalAgreement"
@@ -155920,6 +155932,10 @@ export default {
           format: "text",
           type: "string"
         },
+        customerReference: {
+          format: "text",
+          type: "string"
+        },
         customerName: {
           format: "text",
           type: "string"
@@ -159203,6 +159219,10 @@ export default {
           type: "string"
         },
         taxCodeId: {
+          format: "text",
+          type: "string"
+        },
+        customerReference: {
           format: "text",
           type: "string"
         }
@@ -217313,6 +217333,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.rentalAgreements.customerReference": {
+      name: "customerReference",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.rentalAgreements.customerName": {
       name: "customerName",
       required: false,
@@ -221059,6 +221085,12 @@ export default {
     },
     "rowFilter.rentalAgreement.taxCodeId": {
       name: "taxCodeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.rentalAgreement.customerReference": {
+      name: "customerReference",
       required: false,
       in: "query",
       type: "string"
