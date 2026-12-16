@@ -986,10 +986,9 @@ async function emailLockedInvoice(args: {
     // A sandbox delivers only to its own people: record who got it.
     const sandbox = "sandbox" in sent ? sent.sandbox : undefined;
     // As outside a sandbox, the sender's own copy is not a recipient to record.
+    const chosen = new Set(chosenBcc);
     const ownCopy = new Set(
-      bcc
-        .filter((email) => !chosenBcc.includes(email))
-        .map((e) => e.toLowerCase())
+      bcc.filter((email) => !chosen.has(email)).map((e) => e.toLowerCase())
     );
     const sandboxRecord = sandbox
       ? sandboxSendRecord({
