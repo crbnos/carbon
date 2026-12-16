@@ -17285,7 +17285,7 @@ export async function postReceipt(
               .updateTable("receipt")
               .set({
                 status: "Voided",
-                updatedAt: today,
+                updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
               .where("id", "=", receiptId)
@@ -17905,7 +17905,7 @@ export async function postReceipt(
             .updateTable("receipt")
             .set({
               status: "Voided",
-              updatedAt: today,
+              updatedAt: datetime.timestamp(),
               updatedBy: userId
             })
             .where("id", "=", receiptId)
@@ -25260,7 +25260,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -25569,7 +25569,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -25802,7 +25802,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -26131,7 +26131,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -26564,7 +26564,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)

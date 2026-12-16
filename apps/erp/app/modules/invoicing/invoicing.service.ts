@@ -13481,7 +13481,7 @@ export async function postSalesInvoice(
               .set({
                 invoiced: false,
                 status: "Voided",
-                updatedAt: today,
+                updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
               .where(
@@ -13511,7 +13511,7 @@ export async function postSalesInvoice(
             .updateTable("salesInvoice")
             .set({
               status: "Voided",
-              updatedAt: today,
+              updatedAt: datetime.timestamp(),
               updatedBy: userId
             })
             .where("id", "=", invoiceId)
@@ -20757,7 +20757,7 @@ export async function postPurchaseInvoice(
           .updateTable("purchaseInvoice")
           .set({
             status: "Voided",
-            updatedAt: today,
+            updatedAt: datetime.timestamp(),
             updatedBy: userId
           })
           .where("id", "=", invoiceId)
