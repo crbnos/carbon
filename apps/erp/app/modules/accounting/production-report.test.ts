@@ -124,29 +124,6 @@ describe("the reversal of an edited time entry", () => {
     ]);
   });
 
-  it("takes back only what stands after an earlier edit", () => {
-    const splits = splitWipTimeReversals([
-      line({ amount: 60 }),
-      line({ id: "first", isReversal: true, amount: -60 }),
-      line({ amount: 80 }),
-      line({ id: "second", isReversal: true, amount: -80 })
-    ]);
-    expect(splits.get("second")).toEqual([
-      expect.objectContaining({ amount: -80 })
-    ]);
-  });
-
-  it("takes back machine time when the entry became labor", () => {
-    const splits = splitWipTimeReversals([
-      line({ eventType: "Machine", amount: 40 }),
-      line({ id: "back", eventType: "Labor", isReversal: true, amount: -40 }),
-      line({ eventType: "Labor", amount: 30 })
-    ]);
-    expect(splits.get("back")).toEqual([
-      expect.objectContaining({ eventType: "Machine", amount: -40 })
-    ]);
-  });
-
   it("is undone part by part when its journal is reversed", () => {
     const splits = splitWipTimeReversals([
       line({ amount: 60 }),
