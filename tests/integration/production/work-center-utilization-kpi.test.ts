@@ -102,6 +102,38 @@ test("a timer still running counts up to the end of a period that is over", asyn
   });
 });
 
+test("a timer across the start of the period counts its part in each period", async ({
+  company
+}) => {
+  const { operationId } = await createJob(company, "kpi-across");
+  const workCenterId = await createWorkCenter(company);
+  // Noon on Dec 31 to noon on Jan 1: 12 hours in December, the previous
+  // period, and 12 in January.
+  await seed(company, (trx) =>
+    trx
+      .insertInto("productionEvent")
+      .values({
+        jobOperationId: operationId,
+        type: "Labor",
+        startTime: "2025-12-31T12:00:00Z",
+        endTime: "2026-01-01T12:00:00Z",
+        workCenterId,
+        employeeId: USER,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const { headers } = await employeeSession(company, [
+    { module: "Production", page: "production.jobs", level: "View" }
+  ]);
+
+  expect(await loadJanuary(headers)).toEqual({
+    data: [{ key: `${company.prefix} bench`, value: 12 * HOUR }],
+    previousPeriodData: [{ key: `${company.prefix} bench`, value: 12 * HOUR }]
+  });
+});
+
 /** The card for January 2026, as the dashboard asks for it. */
 function loadJanuary(headers: HeadersInit) {
   return loader({
