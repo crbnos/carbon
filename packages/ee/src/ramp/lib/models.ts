@@ -440,7 +440,8 @@ export const RampSyncFlagsSchema = z
     pullBills: z.boolean().default(true),
     pullReimbursements: z.boolean().default(true),
     pushPurchaseOrders: z.boolean().default(true),
-    pushInvoices: z.boolean().default(true)
+    pushInvoices: z.boolean().default(true),
+    pushInvoiceFiles: z.boolean().default(false)
   })
   .prefault({});
 
@@ -460,13 +461,17 @@ export const RampCursorsSchema = z
 export type RampCursors = z.infer<typeof RampCursorsSchema>;
 
 /**
- * The settings form persists the five sync toggles as FLAT string flags at the
+ * The settings form persists the sync toggles as FLAT string flags at the
  * metadata root (`pullTransactions: "true" | "false"`, …), but the runtime reads
  * them as the nested boolean `sync` object above. This is the single place that
  * bridges the two: an explicit `"false"`/`false` disables a family; anything else
  * — including an absent flag on a fresh OAuth install — leaves it ON, matching
  * the schema default. Applied on every read, so all runtime `metadata.sync.*`
  * gates stay correct without the form and the sync engine agreeing on a shape.
+ *
+ * `pushInvoiceFiles` is the exception: it came after companies had installed
+ * Ramp, so it is OFF until someone turns it on. A toggle added later does the
+ * same, or the release changes what those companies sync.
  */
 function flatSyncFlagEnabled(
   raw: Record<string, unknown>,
@@ -481,7 +486,9 @@ const flatSyncFlags = (raw: Record<string, unknown>) => ({
   pullBills: flatSyncFlagEnabled(raw, "pullBills"),
   pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
   pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
-  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
+  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices"),
+  pushInvoiceFiles:
+    raw.pushInvoiceFiles === "true" || raw.pushInvoiceFiles === true
 });
 
 /**

@@ -335,7 +335,7 @@ export async function insertUploadedDocument(
 
 /**
  * After a file is added to a record Ramp has too, send it there now instead of
- * at the next hourly sync. Best effort: that sync sends the same files, so a
+ * at the next hourly sync, if the company turned on Invoice files. Best effort: that sync sends the same files, so a
  * lost event delays a file and loses nothing.
  *
  * @param client - The service role: the person adding a file may not be
@@ -354,6 +354,7 @@ export async function queueRampAttachmentPush(
       .eq("id", "ramp")
       .eq("companyId", companyId)
       .eq("active", true)
+      .eq("metadata->>pushInvoiceFiles", "true")
       .maybeSingle();
     if (ramp.error) throw ramp.error;
     if (ramp.data) await trigger("ramp-attachments", { companyId });

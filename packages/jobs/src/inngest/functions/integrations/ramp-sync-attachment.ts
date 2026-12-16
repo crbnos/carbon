@@ -6,7 +6,7 @@ import {
   pushRampAttachments,
   RAMP_ATTACHMENT_ENTITY,
   RAMP_ATTACHMENT_REFUSED,
-  type RampClient
+  type RampProvider
 } from "@carbon/ee/ramp.server";
 import { isStorageNotFound, storage } from "@carbon/files";
 import { today } from "@internationalized/date";
@@ -18,21 +18,27 @@ import {
   resolveRampSyncOperations
 } from "./ramp-sync-shared";
 
-/** Sends the files Ramp lacks and keeps their Sync Activity rows. */
+/**
+ * Sends the files Ramp lacks and keeps their Sync Activity rows. Does nothing
+ * for a company that did not turn on Invoice files.
+ */
 export async function sendRampAttachments(
   ctx: RampSyncLedgerContext,
   args: {
     db: ReturnType<typeof getJobDatabaseClient>;
-    ramp: RampClient;
+    provider: RampProvider;
     /** Reads a stored file; the company's bucket unless a test replaces it. */
     readFile?: (path: string) => Promise<Blob | null>;
     /** How long the run starts new uploads. */
     budgetMs?: number;
   }
 ) {
+  if (!args.provider.sendsInvoiceFiles) {
+    return { sent: 0, failed: 0, refused: 0, more: false };
+  }
   const pushed = await pushRampAttachments({
     db: args.db,
-    ramp: args.ramp,
+    ramp: args.provider.client,
     companyId: ctx.companyId,
     userId: ctx.createdBy,
     floor: getSweepFloorDate({ todayIso: today("UTC").toString() }),

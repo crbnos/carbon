@@ -31,7 +31,8 @@ their vendors there. Things to know:
 
 - **Each draft bill is sent once.** If you change the invoice in Carbon afterwards,
   update the bill in Ramp too.
-- **Invoice files follow the bill.** Files you add on a purchase invoice are attached
+- **Invoice files follow the bill, if you turn that on.** It's off until you switch on
+  **Invoice files** under **Sync**. Files you add on a purchase invoice are then attached
   to its bill in Ramp, also when you add them after posting. If you split the invoice
   into several payment requests, each request's bill gets them. The first PDF, PNG or
   JPEG becomes the bill's invoice document and the others are supporting files.
@@ -40,7 +41,8 @@ their vendors there. Things to know:
     bill. Nor are files added on an invoice line. Add the supplier's invoice on the
     invoice itself.
   - Deleting a file in Carbon doesn't remove it from Ramp.
-  - The first time this runs, files and bills older than a week aren't sent.
+  - When you turn it on, files and bills from the past week are sent too. Older ones
+    aren't.
 - **A paid invoice sends no bill.** When a payment in Carbon settles an invoice, its
   open payment requests are cancelled before they reach Ramp. If Ramp already holds
   the draft bill, Sync Activity asks you to discard it in Ramp.
@@ -114,7 +116,7 @@ their vendors there. Things to know:
 
   You land back in Carbon. A sandbox connection shows a **Sandbox** badge on the
   Ramp card. Open the Ramp integration and choose what syncs under **Sync**.
-  Everything is on to start with.
+  Everything is on to start with, except **Invoice files**.
 
   If you picked **Carbon is my accounting system**, also fill in the accounts under
   **Accounts**. Card spend can't sync until **Card liability account** is set.

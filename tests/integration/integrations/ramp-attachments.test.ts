@@ -10,16 +10,24 @@ import {
   createPaymentRequest,
   transitionPaymentRequest
 } from "@carbon/database/payment-requests";
-import type { RampBill } from "@carbon/ee/ramp.server";
+import {
+  patchRampSettings,
+  type RampBill,
+  RampProvider
+} from "@carbon/ee/ramp.server";
 import { sendRampAttachments } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-attachment";
+import { resolveSyncProvider } from "@packages/jobs/src/inngest/functions/integrations/sync-provider";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { USER, seedBatch } from "@tests/helpers/company";
+import { callersOf } from "@tests/helpers/callers";
+import { USER, seedBatch, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { draftSuppliesInvoice } from "@tests/helpers/documents";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { createRamp, rampApi } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
+import { insertUploadedDocument } from "~/modules/documents/documents.server";
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {
@@ -44,14 +52,16 @@ async function createInvoice(db: Db, client: SupabaseClient<Database>) {
   const ctx = f.contextOn(f.db);
   const run = ({
     onRead,
-    budgetMs
+    budgetMs,
+    provider = new RampProvider(f.ramp, companyId, ctx.metadata)
   }: {
     onRead?: (name: string) => Promise<unknown>;
     budgetMs?: number;
+    provider?: RampProvider;
   } = {}) =>
     sendRampAttachments(ctx, {
       db: f.db,
-      ramp: f.ramp,
+      provider,
       budgetMs,
       readFile: async (path) => {
         const name = path.split("/").pop()!;
@@ -850,4 +860,44 @@ describe("sending purchase invoice files to Ramp", () => {
     expect(await mine.send()).toEqual({ sent: 0, failed: 0 });
     expect(api.attachments).toEqual([]);
   });
+
+  // `settings` is what the settings form saved; an install from before the
+  // Invoice files switch has nothing.
+  test.for([
+    ["does nothing for a company that never chose", {}, 0, 0],
+    ["does nothing with files off", { pushInvoiceFiles: "false" }, 0, 0],
+    ["sends it with files on", { pushInvoiceFiles: "true" }, 1, 1],
+    [
+      "sends nothing with files on and invoices off",
+      { pushInvoiceFiles: "true", pushInvoices: "false" },
+      1,
+      0
+    ]
+  ] as const)(
+    "after an upload %s",
+    async ([, settings, runs, files], { db, client }) => {
+      const f = await createInvoice(db, client);
+      const { companyId } = f;
+      await patchRampSettings(client, companyId, { metadata: settings });
+      await f.bill("draft-a");
+      unwrap(
+        await insertUploadedDocument(callersOf(f, client).system(), {
+          path: `${companyId}/supplier-interaction/${f.prefix}/invoice.pdf`,
+          name: "invoice.pdf",
+          size: 1,
+          sourceDocument: "Purchase Invoice",
+          sourceDocumentId: f.invoiceId
+        })
+      );
+      const started = receivedEvents({ companyId }).filter(
+        ({ name }) => name === "carbon/ramp-attachments"
+      );
+      expect(started).toHaveLength(runs);
+
+      // A run that another event started, such as one from before a change.
+      const resolved = await resolveSyncProvider(client, companyId, "ramp");
+      await f.run({ provider: resolved!.provider as RampProvider });
+      expect(api.attachments).toHaveLength(files);
+    }
+  );
 });

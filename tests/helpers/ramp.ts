@@ -260,7 +260,8 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
       pullBills: true,
       pullReimbursements: true,
       pushPurchaseOrders: true,
-      pushInvoices: true
+      pushInvoices: true,
+      pushInvoiceFiles: true
     }
   } as RampIntegrationMetadata;
 

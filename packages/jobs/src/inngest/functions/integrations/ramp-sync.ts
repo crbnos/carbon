@@ -303,7 +303,10 @@ export const rampSyncFunction = inngest.createFunction(
     );
 
     // After the request pushes, so a new bill gets its files now.
-    if (!("skipped" in paymentRequestResult)) {
+    if (
+      metadata.sync.pushInvoiceFiles &&
+      !("skipped" in paymentRequestResult)
+    ) {
       await step.sendEvent("ramp-attachments", {
         name: "carbon/ramp-attachments",
         data: { companyId }

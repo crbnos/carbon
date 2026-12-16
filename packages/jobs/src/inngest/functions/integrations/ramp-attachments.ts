@@ -35,9 +35,6 @@ export const rampAttachmentsFunction = inngest.createFunction(
       if (!(resolved?.provider instanceof RampProvider)) {
         return { skipped: "ramp not installed/active" };
       }
-      if (!resolved.provider.getSyncConfig("bill")?.enabled) {
-        return { skipped: "invoice push disabled" };
-      }
       const pushed = await sendRampAttachments(
         {
           client,
@@ -45,7 +42,7 @@ export const rampAttachmentsFunction = inngest.createFunction(
           createdBy: resolved.updatedBy ?? "system",
           trigger: "event"
         },
-        { db: getJobDatabaseClient(), ramp: resolved.provider.client }
+        { db: getJobDatabaseClient(), provider: resolved.provider }
       );
       return { ...pushed, updatedBy: resolved.updatedBy };
     });
