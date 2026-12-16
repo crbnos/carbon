@@ -11615,6 +11615,9 @@ msgstr "감가상각 시작"
 msgid "Depreciation Start Date"
 msgstr "감가상각 시작일"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "감가상각은 이 날짜가 속한 달부터 시작됩니다. 자산이 사용 개시되기 전까지는 원가로 장부에 계속 남아 있습니다."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "이 품목의 보존 기간을 위의 Days 필드를 무시하고 구성 요소의 가장 짧은 보존 기간에서 도출합니다."
 
@@ -16464,6 +16467,9 @@ msgstr "선택한 기간 내"
 
 msgid "In Service"
 msgstr "서비스 중"
+
+msgid "In service since <0/>"
+msgstr "<0/>부터 사용 중"
 
 msgid "In stock"
 msgstr "재고 있음"
@@ -22194,6 +22200,9 @@ msgstr "실제 장부가 있는 회사에는 사용하지 마세요"
 
 msgid "Not funded"
 msgstr "자금 미지원"
+
+msgid "Not in service"
+msgstr "사용 개시 전"
 
 msgid "Not job time"
 msgstr "작업 시간 아님"
@@ -34888,8 +34897,8 @@ msgid "This week"
 msgstr "이번 주"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "이것은 {0}로 끝나는 기간에 대한 초안 감가상각 실행을 생성합니다. 모든 활성 고정자산이 자동으로 계산됩니다."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "이 작업은 {0} 종료 기간의 감가상각 초안 실행을 생성합니다. 사용 개시된 모든 활성 자산은 자동으로 계산됩니다."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

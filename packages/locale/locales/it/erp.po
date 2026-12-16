@@ -11615,6 +11615,9 @@ msgstr "Inizio ammortamento"
 msgid "Depreciation Start Date"
 msgstr "Data di Inizio Ammortamento"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "L'ammortamento inizia nel mese di questa data. Finché un cespite non viene messo in servizio, resta iscritto a libro al costo."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Derivare la durata di conservazione di questo articolo dalla durata di conservazione più breve dei suoi componenti, ignorando il campo Giorni sopra."
 
@@ -16464,6 +16467,9 @@ msgstr "nel periodo selezionato"
 
 msgid "In Service"
 msgstr "In Servizio"
+
+msgid "In service since <0/>"
+msgstr "In servizio dal <0/>"
 
 msgid "In stock"
 msgstr "Disponibile"
@@ -22194,6 +22200,9 @@ msgstr "Non per un'azienda con libri contabili reali"
 
 msgid "Not funded"
 msgstr "Non finanziato"
+
+msgid "Not in service"
+msgstr "Non in servizio"
 
 msgid "Not job time"
 msgstr "Non è tempo di lavoro"
@@ -34888,8 +34897,8 @@ msgid "This week"
 msgstr "Questa settimana"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Questa operazione creerà un'esecuzione dell'ammortamento in bozza per il periodo che termina {0}. Tutti i cespiti attivi verranno calcolati automaticamente."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Verrà creata una bozza di elaborazione dell'ammortamento per il periodo che termina il {0}. Vengono calcolati automaticamente tutti i cespiti attivi messi in servizio."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

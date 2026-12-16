@@ -11615,6 +11615,9 @@ msgstr "मूल्यह्रास शुरुआत"
 msgid "Depreciation Start Date"
 msgstr "मूल्यह्रास प्रारंभ तिथि"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "मूल्यह्रास इस तारीख़ वाले महीने से शुरू होता है। जब तक कोई परिसंपत्ति उपयोग में नहीं लाई जाती, वह लागत पर बही-खाते में बनी रहती है।"
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "इस आइटम की शेल्फ लाइफ को इसके घटकों की सबसे कम शेल्फ लाइफ से निकालें, ऊपर दिए गए डेज़ फील्ड को अनदेखा करते हुए।"
 
@@ -16464,6 +16467,9 @@ msgstr "चयनित अवधि में"
 
 msgid "In Service"
 msgstr "सेवा में"
+
+msgid "In service since <0/>"
+msgstr "<0/> से उपयोग में"
 
 msgid "In stock"
 msgstr "स्टॉक में"
@@ -22194,6 +22200,9 @@ msgstr "असली खाता-बही वाली कंपनी के 
 
 msgid "Not funded"
 msgstr "वित्त पोषित नहीं"
+
+msgid "Not in service"
+msgstr "उपयोग में नहीं"
 
 msgid "Not job time"
 msgstr "जॉब का समय नहीं"
@@ -34888,8 +34897,8 @@ msgid "This week"
 msgstr "इस सप्ताह"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "यह {0} को समाप्त होने वाली अवधि के लिए एक ड्राफ्ट मूल्यह्रास रन बनाएगा। सभी सक्रिय संपत्तियों की स्वचालित रूप से गणना की जाएगी।"
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "यह {0} को समाप्त होने वाली अवधि के लिए एक ड्राफ्ट मूल्यह्रास रन बनाएगा। उपयोग में लाई गई हर सक्रिय परिसंपत्ति की गणना स्वचालित रूप से होगी।"
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

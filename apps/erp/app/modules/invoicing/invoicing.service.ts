@@ -21299,7 +21299,6 @@ export async function postPurchaseInvoice(
       | "id"
       | "status"
       | "acquisitionDate"
-      | "depreciationStartDate"
       | "acquisitionCost"
       | "locationId"
       | "fixedAssetClassId"
@@ -21329,7 +21328,6 @@ export async function postPurchaseInvoice(
                 "id",
                 "status",
                 "acquisitionDate",
-                "depreciationStartDate",
                 "acquisitionCost",
                 "locationId",
                 "fixedAssetClassId"
@@ -21737,11 +21735,8 @@ export async function postPurchaseInvoice(
       if (!assetRecord.acquisitionDate) {
         updateData.acquisitionDate = postingDate;
       }
-      // A CIP asset does not depreciate until it is capitalized, so its
-      // depreciation start date stays null and it goes Under Construction.
-      if (!isConstructionInProgress && !assetRecord.depreciationStartDate) {
-        updateData.depreciationStartDate = postingDate;
-      }
+      // The depreciation start date stays null: an asset depreciates from
+      // the day it is placed in service, a CIP asset from its capitalization.
       if (assetRecord.status === "Draft") {
         updateData.status = isConstructionInProgress
           ? "Under Construction"
@@ -27812,8 +27807,7 @@ export async function postPurchaseInvoiceToLedger(
           ...(write.activate
             ? {
                 status: "Active" as const,
-                acquisitionDate: sql<string>`coalesce("acquisitionDate", ${input.postingDate}::date)`,
-                depreciationStartDate: sql<string>`coalesce("depreciationStartDate", ${input.postingDate}::date)`
+                acquisitionDate: sql<string>`coalesce("acquisitionDate", ${input.postingDate}::date)`
               }
             : {}),
           updatedBy: userId,

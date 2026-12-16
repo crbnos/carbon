@@ -15,7 +15,7 @@ import {
   withFailureMessage
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Database } from "@carbon/database";
 import {
   fetchAllFromTable,
@@ -1603,6 +1603,32 @@ export const takeFixedAssetOutOfService = defineServiceFn({
       });
     }
     return { fixedAssetId };
+  }
+});
+
+/**
+ * Place a purchased fixed asset in service.
+ *
+ * @remarks
+ * A receipt or a purchase invoice puts a fixed asset on the books at cost
+ * and leaves it out of service: it does not depreciate. This sets the day it
+ * went into service, and depreciation starts in that month. Refuses a date
+ * after today or before the asset was acquired, an asset that is not Active
+ * (capitalize an asset Under Construction instead), an asset already in
+ * service on another date, and a date a Draft or Posted depreciation run
+ * covers. Sending the same date again succeeds and changes nothing.
+ *
+ * @param inServiceDate - The day the asset went into service, YYYY-MM-DD.
+ *
+ * @mcp
+ */
+export const placeFixedAssetInService = defineServiceFn({
+  input: service.placeFixedAssetInServiceInput,
+  permission: { "accounting.assets": "Edit" },
+  async run(ctx, input) {
+    return run(ctx, "place-fixed-asset-in-service", () =>
+      service.placeFixedAssetInService(ctx, input)
+    );
   }
 });
 

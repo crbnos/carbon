@@ -82,6 +82,7 @@ import type {
   KyselyDatabase,
   KyselyTx
 } from "@carbon/database/client";
+import { withTransaction } from "@carbon/database/client";
 import {
   addMovement,
   applyContractMovement,
@@ -8623,7 +8624,7 @@ export async function deleteFixedAssetClass(
 // `createdAt` and `updatedAt` are selected for a sort the URL can ask for:
 // `toPage` reads every sort column from the row.
 const FIXED_ASSETS_LIST_COLUMNS =
-  "id,fixedAssetId,fixedAssetClassId,name,serialNumber,status,depreciationMethod,acquisitionCost,accumulatedDepreciation,createdAt,updatedAt,fixedAssetClass:fixedAssetClassId(id, name),location:locationId(id, name)" as const;
+  "id,fixedAssetId,fixedAssetClassId,name,serialNumber,status,depreciationMethod,depreciationStartDate,acquisitionCost,accumulatedDepreciation,createdAt,updatedAt,fixedAssetClass:fixedAssetClassId(id, name),location:locationId(id, name)" as const;
 
 export const FIXED_ASSETS_PAGING: Paging = {
   defaultSorts: [{ column: "fixedAssetId", ascending: true }]
@@ -9004,6 +9005,8 @@ export async function buildDepreciationRunLines(
         query
           .eq("companyId", companyId)
           .eq("status", "Active")
+          // An asset not yet placed in service does not depreciate.
+          .not("depreciationStartDate", "is", null)
           .order("id", { ascending: true })
     ),
     getBaseCurrencyDecimalPlaces(client, companyId, companyGroupId),
@@ -10630,6 +10633,116 @@ export async function returnFixedAssetToService(
     .eq("companyId", companyId)
     .select("id")
     .single();
+}
+
+export const placeFixedAssetInServiceInput = z.object({
+  fixedAssetId: z.string().min(1),
+  inServiceDate: z.iso.date()
+});
+
+/**
+ * Puts a purchased fixed asset into service: it depreciates from
+ * `inServiceDate`. A receipt or a purchase invoice records the asset's cost
+ * and leaves it out of service, so nothing depreciates before a person says
+ * it works.
+ *
+ * Safe to retry: the same date on an asset already in service on it writes
+ * nothing and succeeds.
+ *
+ * @throws NotFoundRefusal for an asset of another company or none.
+ * @throws ValidationRefusal for a date after today or before the acquisition.
+ * @throws RuleRefusal for an asset that is not Active, one already in service
+ *   on another date, or a date a Draft or Posted depreciation run covers.
+ */
+export async function placeFixedAssetInService(
+  ctx: ServiceContext,
+  raw: z.input<typeof placeFixedAssetInServiceInput>
+) {
+  const { fixedAssetId, inServiceDate } =
+    placeFixedAssetInServiceInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+
+  const today = datetime.today(await getCompanyTimeZone(db, companyId));
+  if (parseDate(inServiceDate).compare(today) > 0) {
+    throw new ValidationRefusal({
+      message: "The in-service date cannot be after today."
+    });
+  }
+
+  return withTransaction(db, async (trx) => {
+    // Runs before the asset, the order a run's post locks them in. FOR SHARE
+    // holds off a post until this commits, and a run that covers the date
+    // refuses: a Posted one never goes back for those months, and a Draft
+    // was calculated without this asset.
+    const covering = await trx
+      .selectFrom("depreciationRun")
+      .select(["depreciationRunId", "status"])
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Posted"])
+      .where("periodEnd", ">=", inServiceDate)
+      .orderBy("periodEnd")
+      .limit(1)
+      .forShare()
+      .executeTakeFirst();
+
+    const asset = await trx
+      .selectFrom("fixedAsset")
+      .select([
+        "status",
+        sql<string | null>`"acquisitionDate"::text`.as("acquisitionDate"),
+        sql<string | null>`"depreciationStartDate"::text`.as(
+          "depreciationStartDate"
+        )
+      ])
+      .where("id", "=", fixedAssetId)
+      .where("companyId", "=", companyId)
+      .forNoKeyUpdate()
+      .executeTakeFirst();
+    if (!asset) throw new NotFoundRefusal({ message: "Fixed asset not found" });
+
+    if (asset.depreciationStartDate) {
+      if (asset.depreciationStartDate === inServiceDate) {
+        return { fixedAssetId, inServiceDate };
+      }
+      throw new RuleRefusal({
+        message: `The asset is already in service since ${asset.depreciationStartDate}.`
+      });
+    }
+    if (asset.status !== "Active") {
+      throw new RuleRefusal({
+        message: `Only an Active asset is placed in service; this one is ${asset.status}.`
+      });
+    }
+    if (asset.acquisitionDate && inServiceDate < asset.acquisitionDate) {
+      throw new ValidationRefusal({
+        message: `The in-service date cannot be before the asset was acquired (${asset.acquisitionDate}).`
+      });
+    }
+    if (covering) {
+      throw new RuleRefusal({
+        message:
+          covering.status === "Posted"
+            ? `Depreciation run ${covering.depreciationRunId} is posted and covers ${inServiceDate}. Use a later date, or reverse the run.`
+            : `Draft depreciation run ${covering.depreciationRunId} covers ${inServiceDate}. Post or delete it first.`
+      });
+    }
+
+    await trx
+      .updateTable("fixedAsset")
+      .set({
+        depreciationStartDate: inServiceDate,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", fixedAssetId)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Active")
+      .where("depreciationStartDate", "is", null)
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return { fixedAssetId, inServiceDate };
+  });
 }
 
 /** Capitalize a unit, return an asset to inventory, attach a job to a CIP
