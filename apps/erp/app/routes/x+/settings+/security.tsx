@@ -67,9 +67,14 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
+  const { api, client, companyId } = await authorize(request, {
     "settings.security": "View"
   });
+
+  // Null when it cannot be read (logged by the service function): the page
+  // still opens, without the card.
+  const usage = await api.settings.getUsageReportSettings({});
+  const usageReports = usage.data;
 
   // The SP URLs are un-prefixed on purpose: GoTrue self-declares its SP
   // entityID and ACS from API_EXTERNAL_URL (no /auth/v1) and validates each
@@ -84,6 +89,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const ssoEnabled = isSsoEnabled();
   if (!ssoEnabled) {
     return {
+      usageReports,
       ssoEnabled,
       connection: null,
       domains: [],
@@ -139,6 +145,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
+    usageReports,
     ssoEnabled,
     connection: connection.data,
     domains,
@@ -147,16 +154,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
   };
 }
 
-// The two-factor switch posts `enabled`; the SSO forms post to `/settings/sso`.
+// Each switch posts its name and `enabled`; the SSO forms post to
+// `/settings/sso`.
 const securitySettingsForm = z
-  .object({ enabled: z.string().optional() })
-  .transform(({ enabled }) => ({ requireMfa: enabled === "true" }));
+  .object({
+    setting: z.enum(["requireMfa", "usageReportNames"]),
+    enabled: z.string().optional()
+  })
+  .transform(({ setting, enabled }) => ({
+    setting,
+    enabled: enabled === "true"
+  }));
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(securitySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
+  const { setting, enabled } = input.data;
   const { api } = await authorize(args.request);
-  return api.settings.updateSecuritySettings(input.data);
+  return setting === "requireMfa"
+    ? api.settings.updateSecuritySettings({ requireMfa: enabled })
+    : api.settings.updateUsageReportNames({ includeNames: enabled });
 }
 
 function StatusDot({
@@ -327,15 +344,95 @@ function SsoDomainRow({
   );
 }
 
+function UsageReportsCard({
+  companyReports,
+  includeNames,
+  canEdit
+}: {
+  companyReports: boolean;
+  includeNames: boolean;
+  canEdit: boolean;
+}) {
+  const { t } = useLingui();
+  const fetcher = useAction<typeof action>({
+    onSuccess: ({ data }) => {
+      if (!data || !("includeNames" in data)) return;
+      toast.success(
+        data.includeNames
+          ? t`Usage reports now include names and emails`
+          : t`Usage reports no longer include names and emails`
+      );
+    }
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <Trans>Usage Reports</Trans>
+        </CardTitle>
+        <CardDescription>
+          <Trans>
+            Carbon gets a daily report of the records your team creates and
+            changes. It never includes what is in them, such as prices, part
+            numbers or customer names.
+          </Trans>
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <HStack className="justify-between items-center">
+          <VStack className="items-start" spacing={1}>
+            <span className="font-medium">
+              {!companyReports ? (
+                <Trans>Usage reports are switched off</Trans>
+              ) : includeNames ? (
+                <Trans>People's names and emails are included</Trans>
+              ) : (
+                <Trans>People's names and emails are not included</Trans>
+              )}
+            </span>
+            <span className="text-sm text-muted-foreground text-pretty">
+              {!companyReports ? (
+                <Trans>Nothing is sent to Carbon.</Trans>
+              ) : includeNames ? (
+                <Trans>
+                  Disable to remove them with the next daily report. Each person
+                  then appears as a code.
+                </Trans>
+              ) : (
+                <Trans>
+                  Each person appears as a code. Enable to include names and
+                  emails, also for activity already reported.
+                </Trans>
+              )}
+            </span>
+          </VStack>
+          <Switch
+            checked={companyReports && includeNames}
+            onCheckedChange={(checked) =>
+              fetcher.submit(
+                { setting: "usageReportNames", enabled: String(checked) },
+                { method: "post" }
+              )
+            }
+            disabled={!companyReports || fetcher.state !== "idle" || !canEdit}
+            aria-label={t`Include people's names and emails in usage reports`}
+          />
+        </HStack>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Security() {
-  const { ssoEnabled, connection, domains, acsUrl, metadataUrl } =
+  const { usageReports, ssoEnabled, connection, domains, acsUrl, metadataUrl } =
     useLoaderData<typeof loader>();
   const { t } = useLingui();
   const permissions = usePermissions();
   const canEdit = permissions.has({ "settings.security": "Edit" });
   const mfaFetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
-      if (!data) return;
+      if (!data || !("requireMfa" in data)) return;
       toast.success(
         data.requireMfa
           ? t`Two-factor authentication is now required`
@@ -423,7 +520,7 @@ export default function Security() {
             checked={CONTROLLED_ENVIRONMENT || requireMfa}
             onCheckedChange={(checked) =>
               mfaFetcher.submit(
-                { enabled: String(checked) },
+                { setting: "requireMfa", enabled: String(checked) },
                 { method: "post" }
               )
             }
@@ -707,6 +804,14 @@ export default function Security() {
               </ModalContent>
             </Modal>
           </>
+        )}
+
+        {usageReports?.instanceReports && (
+          <UsageReportsCard
+            companyReports={usageReports.companyReports}
+            includeNames={usageReports.includeNames}
+            canEdit={canEdit}
+          />
         )}
       </SettingsPage>
     </ScrollArea>

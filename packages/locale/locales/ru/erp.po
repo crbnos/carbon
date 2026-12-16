@@ -7127,6 +7127,9 @@ msgstr "Carbon генерирует новый PIN из 4 цифр, если в�
 msgid "Carbon generates a PIN unless you choose one."
 msgstr "Carbon генерирует PIN, если вы не выберете его сами."
 
+msgid "Carbon gets a daily report of the records your team creates and changes. It never includes what is in them, such as prices, part numbers or customer names."
+msgstr "Carbon ежедневно получает отчёт о записях, которые создаёт и изменяет ваша команда. В нём никогда нет их содержимого: цен, номеров деталей или имён клиентов."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon настроена так, как работает ваша организация, данные загружены, и ваша команда уверенно ею пользуется. Когда это так, вы готовы к запуску."
 
@@ -11777,6 +11780,9 @@ msgstr "Непосредственно связанные недопустимы
 msgid "Disable"
 msgstr "Отключить"
 
+msgid "Disable to remove them with the next daily report. Each person then appears as a code."
+msgstr "Отключите, чтобы удалить их со следующим ежедневным отчётом. После этого каждый человек отображается как код."
+
 msgid "Disabled"
 msgstr "Отключено"
 
@@ -12449,6 +12455,9 @@ msgstr "На каждый период выставляется счет в ег
 
 msgid "Each period is one month, for the month rate."
 msgstr "Каждый период — один месяц, по месячной ставке."
+
+msgid "Each person appears as a code. Enable to include names and emails, also for activity already reported."
+msgstr "Каждый человек отображается как код. Включите, чтобы добавить имена и адреса эл. почты, в том числе для уже переданной активности."
 
 msgid "Each photo needs a different id"
 msgstr "У каждого фото должен быть свой ID"
@@ -16555,6 +16564,9 @@ msgstr "Включить операции в маршрутный лист"
 
 msgid "Include outliers"
 msgstr "Включать выбросы"
+
+msgid "Include people's names and emails in usage reports"
+msgstr "Включать имена и адреса эл. почты людей в отчёты об использовании"
 
 msgid "Included"
 msgstr "Включено"
@@ -22357,6 +22369,9 @@ msgstr "Пока ничего не удалено. Оно будет удале�
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ничего не требуется. Счета-фактуры создаются автоматически при наступлении периода."
 
+msgid "Nothing is sent to Carbon."
+msgstr "В Carbon ничего не отправляется."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Для {0} нехватки нет"
@@ -24151,6 +24166,12 @@ msgstr "Платеж в ожидании, не проведен"
 
 msgid "People"
 msgstr "Сотрудники"
+
+msgid "People's names and emails are included"
+msgstr "Имена и адреса эл. почты людей включены"
+
+msgid "People's names and emails are not included"
+msgstr "Имена и адреса эл. почты людей не включены"
 
 msgid "Per"
 msgstr "За"
@@ -36471,6 +36492,18 @@ msgstr "URL"
 
 msgid "US"
 msgstr "US"
+
+msgid "Usage Reports"
+msgstr "Отчёты об использовании"
+
+msgid "Usage reports are switched off"
+msgstr "Отчёты об использовании отключены"
+
+msgid "Usage reports no longer include names and emails"
+msgstr "Отчёты об использовании больше не содержат имён и адресов эл. почты"
+
+msgid "Usage reports now include names and emails"
+msgstr "Отчёты об использовании теперь содержат имена и адреса эл. почты"
 
 msgid "Usage/Day (30d)"
 msgstr "Использование/День (30д)"

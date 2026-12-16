@@ -7127,6 +7127,9 @@ msgstr "직접 선택하지 않으면 Carbon이 새 4자리 PIN을 생성합니�
 msgid "Carbon generates a PIN unless you choose one."
 msgstr "직접 선택하지 않으면 Carbon이 PIN을 생성합니다."
 
+msgid "Carbon gets a daily report of the records your team creates and changes. It never includes what is in them, such as prices, part numbers or customer names."
+msgstr "Carbon은 팀이 생성하고 변경한 레코드에 대한 보고서를 매일 받습니다. 가격, 부품 번호, 고객 이름 등 레코드의 내용은 절대 포함되지 않습니다."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon은 회사가 운영하는 방식으로 구성되고, 데이터가 로드되며, 팀이 확신을 가지고 사용할 때입니다. 그럴 때 실제 운영을 시작할 준비가 완료됩니다."
 
@@ -11777,6 +11780,9 @@ msgstr "직접 연관된 허용 불가"
 msgid "Disable"
 msgstr "비활성화"
 
+msgid "Disable to remove them with the next daily report. Each person then appears as a code."
+msgstr "비활성화하면 다음 일일 보고서부터 제거됩니다. 이후 각 사용자는 코드로 표시됩니다."
+
 msgid "Disabled"
 msgstr "비활성화됨"
 
@@ -12449,6 +12455,9 @@ msgstr "각 기간은 마지막 날에 송장이 발행되며, 단위를 사용�
 
 msgid "Each period is one month, for the month rate."
 msgstr "각 기간은 1개월이며, 월별 요금으로 청구됩니다."
+
+msgid "Each person appears as a code. Enable to include names and emails, also for activity already reported."
+msgstr "각 사용자는 코드로 표시됩니다. 활성화하면 이미 보고된 활동을 포함하여 이름과 이메일이 포함됩니다."
 
 msgid "Each photo needs a different id"
 msgstr "각 사진에는 서로 다른 ID가 필요합니다"
@@ -16555,6 +16564,9 @@ msgstr "작업 이동표에 공정 포함"
 
 msgid "Include outliers"
 msgstr "이상치 포함"
+
+msgid "Include people's names and emails in usage reports"
+msgstr "사용 보고서에 사용자의 이름과 이메일 포함"
 
 msgid "Included"
 msgstr "포함됨"
@@ -22357,6 +22369,9 @@ msgstr "아직 삭제되지 않았습니다. 다음 관리자 중 한 명이 승
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "기한이 없습니다. 송장은 기간이 도래하면 자동으로 생성됩니다."
 
+msgid "Nothing is sent to Carbon."
+msgstr "Carbon에 아무것도 전송되지 않습니다."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0} 기준 부족한 항목이 없습니다"
@@ -24151,6 +24166,12 @@ msgstr "대기 중인 지불, 미전기"
 
 msgid "People"
 msgstr "인원"
+
+msgid "People's names and emails are included"
+msgstr "사용자의 이름과 이메일이 포함됩니다"
+
+msgid "People's names and emails are not included"
+msgstr "사용자의 이름과 이메일이 포함되지 않습니다"
 
 msgid "Per"
 msgstr "당"
@@ -36471,6 +36492,18 @@ msgstr "URL"
 
 msgid "US"
 msgstr "미국식"
+
+msgid "Usage Reports"
+msgstr "사용 보고서"
+
+msgid "Usage reports are switched off"
+msgstr "사용 보고서가 꺼져 있습니다"
+
+msgid "Usage reports no longer include names and emails"
+msgstr "사용 보고서에 더 이상 이름과 이메일이 포함되지 않습니다"
+
+msgid "Usage reports now include names and emails"
+msgstr "이제 사용 보고서에 이름과 이메일이 포함됩니다"
 
 msgid "Usage/Day (30d)"
 msgstr "일 사용량(30일)"

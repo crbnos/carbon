@@ -14,8 +14,10 @@ import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterEach, describe, vi } from "vitest";
 import {
+  getUsageReportSettings,
   revokeApiKey,
-  updateSecuritySettings
+  updateSecuritySettings,
+  updateUsageReportNames
 } from "~/modules/settings/settings.server";
 
 describe("requiring two-factor authentication", () => {
@@ -120,5 +122,97 @@ describe("revoking an API key", () => {
     expect(result).toBeOk({ id: our.id });
     expect(await keysOf(company, our.id)).toEqual([]);
     expect(del.mock.calls.flat().join()).toContain(our.keyHash);
+  });
+});
+
+describe("including names in usage reports", () => {
+  const stored = (company: Company) =>
+    company.db
+      .selectFrom("company")
+      .select(["usageReportLevel", "usageReportLevelBy"])
+      .where("id", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+
+  test("switches names on and off, and stamps who did it", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.employee({ "settings.security": ["view", "update"] });
+    expect((await stored(company)).usageReportLevel).toBe("anonymous");
+    // An instance ships dormant, and the page shows no card for it.
+    expect(await getUsageReportSettings(ctx, {})).toBeOk({
+      instanceReports: false,
+      companyReports: true,
+      includeNames: false
+    });
+
+    expect(await updateUsageReportNames(ctx, { includeNames: true })).toBeOk({
+      includeNames: true
+    });
+    expect(await stored(company)).toEqual({
+      usageReportLevel: "on",
+      usageReportLevelBy: ctx.auditUserId
+    });
+    expect(await getUsageReportSettings(ctx, {})).toBeOk(
+      expect.objectContaining({ companyReports: true, includeNames: true })
+    );
+
+    expect(await updateUsageReportNames(ctx, { includeNames: false })).toBeOk({
+      includeNames: false
+    });
+    expect((await stored(company)).usageReportLevel).toBe("anonymous");
+  });
+
+  test("never switches a company's reports back on", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.employee({ "settings.security": ["view", "update"] });
+    await company.db
+      .updateTable("company")
+      .set({ usageReportLevel: "off" })
+      .where("id", "=", company.companyId)
+      .execute();
+
+    for (const includeNames of [true, false]) {
+      expect(await updateUsageReportNames(ctx, { includeNames })).toBeRefused({
+        category: "conflict"
+      });
+    }
+    expect((await stored(company)).usageReportLevel).toBe("off");
+    expect(await getUsageReportSettings(ctx, {})).toBeOk(
+      expect.objectContaining({ companyReports: false, includeNames: false })
+    );
+  });
+
+  test("a sandbox company's reports do not go out, and it cannot add names", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.employee({ "settings.security": ["view", "update"] });
+    await company.db
+      .updateTable("company")
+      .set({ isSandbox: true })
+      .where("id", "=", company.companyId)
+      .execute();
+    expect(await getUsageReportSettings(ctx, {})).toBeOk(
+      expect.objectContaining({ companyReports: false })
+    );
+    expect(
+      await updateUsageReportNames(ctx, { includeNames: true })
+    ).toBeRefused({ category: "conflict" });
+    expect((await stored(company)).usageReportLevel).toBe("anonymous");
+  });
+
+  test("needs Edit on Security", async ({ as, company }) => {
+    expect(
+      await updateUsageReportNames(
+        as.employee({ "settings.security": ["view"] }),
+        {
+          includeNames: true
+        }
+      )
+    ).toBeRefused({ category: "forbidden" });
+    expect((await stored(company)).usageReportLevel).toBe("anonymous");
   });
 });

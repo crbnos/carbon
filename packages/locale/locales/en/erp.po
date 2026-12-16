@@ -7127,6 +7127,9 @@ msgstr "Carbon generates a new 4-digit PIN unless you choose one."
 msgid "Carbon generates a PIN unless you choose one."
 msgstr "Carbon generates a PIN unless you choose one."
 
+msgid "Carbon gets a daily report of the records your team creates and changes. It never includes what is in them, such as prices, part numbers or customer names."
+msgstr "Carbon gets a daily report of the records your team creates and changes. It never includes what is in them, such as prices, part numbers or customer names."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 
@@ -11777,6 +11780,9 @@ msgstr "Directly Associated Unallowable"
 msgid "Disable"
 msgstr "Disable"
 
+msgid "Disable to remove them with the next daily report. Each person then appears as a code."
+msgstr "Disable to remove them with the next daily report. Each person then appears as a code."
+
 msgid "Disabled"
 msgstr "Disabled"
 
@@ -12449,6 +12455,9 @@ msgstr "Each period is invoiced on its last day, after the units are used."
 
 msgid "Each period is one month, for the month rate."
 msgstr "Each period is one month, for the month rate."
+
+msgid "Each person appears as a code. Enable to include names and emails, also for activity already reported."
+msgstr "Each person appears as a code. Enable to include names and emails, also for activity already reported."
 
 msgid "Each photo needs a different id"
 msgstr "Each photo needs a different id"
@@ -16555,6 +16564,9 @@ msgstr "Include operations on the traveler"
 
 msgid "Include outliers"
 msgstr "Include outliers"
+
+msgid "Include people's names and emails in usage reports"
+msgstr "Include people's names and emails in usage reports"
 
 msgid "Included"
 msgstr "Included"
@@ -22357,6 +22369,9 @@ msgstr "Nothing is deleted yet. It is deleted when one of these Admins approves 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nothing is due. Invoices are created automatically when a period comes due."
 
+msgid "Nothing is sent to Carbon."
+msgstr "Nothing is sent to Carbon."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Nothing is short for {0}"
@@ -24151,6 +24166,12 @@ msgstr "Pending payment, not posted"
 
 msgid "People"
 msgstr "People"
+
+msgid "People's names and emails are included"
+msgstr "People's names and emails are included"
+
+msgid "People's names and emails are not included"
+msgstr "People's names and emails are not included"
 
 msgid "Per"
 msgstr "Per"
@@ -36471,6 +36492,18 @@ msgstr "URL"
 
 msgid "US"
 msgstr "US"
+
+msgid "Usage Reports"
+msgstr "Usage Reports"
+
+msgid "Usage reports are switched off"
+msgstr "Usage reports are switched off"
+
+msgid "Usage reports no longer include names and emails"
+msgstr "Usage reports no longer include names and emails"
+
+msgid "Usage reports now include names and emails"
+msgstr "Usage reports now include names and emails"
 
 msgid "Usage/Day (30d)"
 msgstr "Usage/Day (30d)"

@@ -7127,6 +7127,9 @@ msgstr "Carbon genera un nuovo PIN di 4 cifre, a meno che tu non ne scelga uno."
 msgid "Carbon generates a PIN unless you choose one."
 msgstr "Carbon genera un PIN, a meno che tu non ne scelga uno."
 
+msgid "Carbon gets a daily report of the records your team creates and changes. It never includes what is in them, such as prices, part numbers or customer names."
+msgstr "Carbon riceve ogni giorno un report dei record che il tuo team crea e modifica. Non include mai il loro contenuto, come prezzi, codici articolo o nomi dei clienti."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon è configurato secondo il modo in cui la tua azienda opera, i tuoi dati sono caricati e il tuo team è sicuro nell'utilizzarlo. Quando questo è vero, sei pronto per andare in produzione."
 
@@ -11777,6 +11780,9 @@ msgstr "Direttamente Associato Non Consentito"
 msgid "Disable"
 msgstr "Disattiva"
 
+msgid "Disable to remove them with the next daily report. Each person then appears as a code."
+msgstr "Disattiva per rimuoverli con il prossimo report giornaliero. Ogni persona appare quindi come un codice."
+
 msgid "Disabled"
 msgstr "Disabilitato"
 
@@ -12449,6 +12455,9 @@ msgstr "Ogni periodo viene fatturato l'ultimo giorno, dopo che le unità sono st
 
 msgid "Each period is one month, for the month rate."
 msgstr "Ogni periodo è un mese, per la tariffa mensile."
+
+msgid "Each person appears as a code. Enable to include names and emails, also for activity already reported."
+msgstr "Ogni persona appare come un codice. Attiva per includere nomi ed email, anche per l'attività già segnalata."
 
 msgid "Each photo needs a different id"
 msgstr "Ogni foto deve avere un ID diverso"
@@ -16555,6 +16564,9 @@ msgstr "Includi le operazioni nel cartellino di produzione"
 
 msgid "Include outliers"
 msgstr "Includi valori anomali"
+
+msgid "Include people's names and emails in usage reports"
+msgstr "Includi i nomi e le email delle persone nei report di utilizzo"
 
 msgid "Included"
 msgstr "Incluso"
@@ -22357,6 +22369,9 @@ msgstr "Non è ancora stato eliminato nulla. Verrà eliminata quando uno di ques
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nulla è dovuto. Le fatture vengono create automaticamente quando un periodo scade."
 
+msgid "Nothing is sent to Carbon."
+msgstr "Non viene inviato nulla a Carbon."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Nessuna carenza per {0}"
@@ -24151,6 +24166,12 @@ msgstr "Pagamento in attesa, non registrato"
 
 msgid "People"
 msgstr "Persone"
+
+msgid "People's names and emails are included"
+msgstr "I nomi e le email delle persone sono inclusi"
+
+msgid "People's names and emails are not included"
+msgstr "I nomi e le email delle persone non sono inclusi"
 
 msgid "Per"
 msgstr "Per"
@@ -36471,6 +36492,18 @@ msgstr "URL"
 
 msgid "US"
 msgstr "US"
+
+msgid "Usage Reports"
+msgstr "Report di utilizzo"
+
+msgid "Usage reports are switched off"
+msgstr "I report di utilizzo sono disattivati"
+
+msgid "Usage reports no longer include names and emails"
+msgstr "I report di utilizzo non includono più nomi ed email"
+
+msgid "Usage reports now include names and emails"
+msgstr "I report di utilizzo ora includono nomi ed email"
 
 msgid "Usage/Day (30d)"
 msgstr "Utilizzo/Giorno (30g)"

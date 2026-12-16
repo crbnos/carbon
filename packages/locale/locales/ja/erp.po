@@ -7127,6 +7127,9 @@ msgstr "選択しない場合、Carbonが新しい4桁のPINを生成します�
 msgid "Carbon generates a PIN unless you choose one."
 msgstr "選択しない場合、CarbonがPINを生成します。"
 
+msgid "Carbon gets a daily report of the records your team creates and changes. It never includes what is in them, such as prices, part numbers or customer names."
+msgstr "Carbon は、チームが作成および変更したレコードのレポートを毎日受け取ります。価格、部品番号、顧客名など、レコードの内容が含まれることはありません。"
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbonが会社の運用方法に従って構成されており、データがロードされ、チームがそれを自信を持って使用できるようになります。その場合、本番環境へのリリースの準備ができています。"
 
@@ -11777,6 +11780,9 @@ msgstr "直接関連する不許可費用"
 msgid "Disable"
 msgstr "無効にする"
 
+msgid "Disable to remove them with the next daily report. Each person then appears as a code."
+msgstr "無効にすると、次の日次レポートで削除されます。その後、各ユーザーはコードで表示されます。"
+
 msgid "Disabled"
 msgstr "無効"
 
@@ -12449,6 +12455,9 @@ msgstr "各期間は最後の日に請求され、個が使用された後です
 
 msgid "Each period is one month, for the month rate."
 msgstr "各期間は1ヶ月で、月額レートが適用されます。"
+
+msgid "Each person appears as a code. Enable to include names and emails, also for activity already reported."
+msgstr "各ユーザーはコードで表示されます。有効にすると、報告済みのアクティビティも含めて、名前とメールアドレスが含まれます。"
 
 msgid "Each photo needs a different id"
 msgstr "各写真には異なるIDが必要です"
@@ -16555,6 +16564,9 @@ msgstr "現品票に工程を含める"
 
 msgid "Include outliers"
 msgstr "外れ値を含める"
+
+msgid "Include people's names and emails in usage reports"
+msgstr "利用状況レポートにユーザーの名前とメールアドレスを含める"
 
 msgid "Included"
 msgstr "含まれています"
@@ -22357,6 +22369,9 @@ msgstr "まだ削除されていません。次の管理者のいずれかが承
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "期限が来ていません。期間が到来すると請求書が自動作成されます。"
 
+msgid "Nothing is sent to Carbon."
+msgstr "Carbon には何も送信されません。"
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0}に対して不足はありません"
@@ -24151,6 +24166,12 @@ msgstr "待機中の支払（未転記）"
 
 msgid "People"
 msgstr "人員"
+
+msgid "People's names and emails are included"
+msgstr "ユーザーの名前とメールアドレスが含まれています"
+
+msgid "People's names and emails are not included"
+msgstr "ユーザーの名前とメールアドレスは含まれていません"
 
 msgid "Per"
 msgstr "あたり"
@@ -36471,6 +36492,18 @@ msgstr "URL"
 
 msgid "US"
 msgstr "US"
+
+msgid "Usage Reports"
+msgstr "利用状況レポート"
+
+msgid "Usage reports are switched off"
+msgstr "利用状況レポートはオフになっています"
+
+msgid "Usage reports no longer include names and emails"
+msgstr "利用状況レポートに名前とメールアドレスは含まれなくなりました"
+
+msgid "Usage reports now include names and emails"
+msgstr "利用状況レポートに名前とメールアドレスが含まれるようになりました"
 
 msgid "Usage/Day (30d)"
 msgstr "使用量/日 (30日)"
