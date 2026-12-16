@@ -6104,6 +6104,7 @@ export const getTaxLiability = defineServiceFn({
  * is negative. A void is its own row with the opposite sign, on the day it
  * posted. `shipDate` is the latest shipment behind the line and `shipmentCount`
  * how many there are. `count` is every row that matches, not only the page.
+ * Needs View on Reporting.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6115,6 +6116,8 @@ export const getSalesDetail = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { rows } = await service.loadSalesDetail(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6133,6 +6136,7 @@ export const getSalesDetail = defineServiceFn({
  * and each revenue, returns, discount, shipping and deferred revenue account
  * against the Trial Balance, with what other sources posted to it. It is null
  * before accounting is set up and "unavailable" when it could not be read.
+ * Needs View on Reporting.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6143,6 +6147,8 @@ export const getSalesDetailSummary = defineServiceFn({
   input: reportPeriodInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { rows, tieOut } = await service.loadSalesDetail(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6166,6 +6172,8 @@ export const getSalesDetailReport = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { all, rows, tieOut } = await service.loadSalesDetail(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },

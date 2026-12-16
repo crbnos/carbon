@@ -715,7 +715,7 @@ test("the rows, pages, filters and totals are one company's, whoever asks with R
   expect(summary.totals.total).toBe(500);
 
   const denied = await getSalesDetail(
-    as.employee({ "sales.orders": "all" }),
+    as.employee({ "sales.salesOrders": "all" }),
     query
   );
   expect(denied.isErr() && denied.error.category).toBe("forbidden");
@@ -734,6 +734,29 @@ test("the rows, pages, filters and totals are one company's, whoever asks with R
     "The period ends before it starts"
   );
 });
+
+for (const page of ["accounting.paymentTerms", "parts.parts"] as const) {
+  test(`the report is refused to a caller who holds ${page} and not Reporting`, async ({
+    as,
+    company
+  }) => {
+    const { first } = monthsBefore(company);
+    const period = { startDate: first.startDate, endDate: first.endDate };
+    for (const caller of [
+      as.employee({ [page]: ["view"] }),
+      as.apiKey({ [page]: ["view"] })
+    ]) {
+      for (const read of [
+        getSalesDetail,
+        getSalesDetailSummary,
+        getSalesDetailReport
+      ]) {
+        const denied = await read(caller, period);
+        expect(denied.isErr() && denied.error.category).toBe("forbidden");
+      }
+    }
+  });
+}
 
 test("a filter's value keeps its name in a period that has no row for it", async ({
   as,
