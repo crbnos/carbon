@@ -299,7 +299,7 @@ export default function ServiceScheduleRoute() {
   }, [weekDates, locale, locationTimeZone]);
 
   return (
-    <div className="flex flex-col h-full max-h-full overflow-auto relative">
+    <div className="flex flex-col w-full min-w-0 h-full max-h-full overflow-auto relative">
       <ServiceScheduleHeader
         date={date}
         dateLabel={dateLabel}
