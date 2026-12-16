@@ -55,9 +55,13 @@ const Badge = forwardRef<HTMLDivElement, BadgeProps>(
         className={cn(badgeVariants({ variant }), "min-w-0", className)}
         {...props}
       >
-        {/* A bare text node in a flex box never shows "…"; its own span does. */}
+        {/* A bare text node in a flex box never shows "…"; its own span does.
+            Not `truncate`: the badge sets nowrap, and a caller's
+            whitespace-normal has to reach the text. */}
         {typeof children === "string" || typeof children === "number" ? (
-          <span className="min-w-0 truncate">{children}</span>
+          <span className="min-w-0 overflow-hidden text-ellipsis">
+            {children}
+          </span>
         ) : (
           children
         )}

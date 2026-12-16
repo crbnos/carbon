@@ -2617,7 +2617,7 @@ export function AssemblyView({
                       {currentStepValue ? (
                         <Badge
                           variant={isStepBadResult(step) ? "red" : "green"}
-                          className="min-w-0 max-w-full whitespace-normal break-words normal-case tabular-nums"
+                          className="min-w-0 max-w-full whitespace-normal break-words rounded-[0.75rem] normal-case tabular-nums"
                         >
                           {currentStepValue}
                         </Badge>
