@@ -599,6 +599,10 @@ msgstr "{0} строк для сопоставления"
 msgid "{0} months"
 msgstr "{0} месяцев"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "ещё {0}"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} в перемещении"

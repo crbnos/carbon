@@ -3172,8 +3172,8 @@ msgstr "Results"
 msgid "Results for {stepLabel}"
 msgstr "Results for {stepLabel}"
 
-msgid "Results for this step come from the device."
-msgstr "Results for this step come from the device."
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
 
 msgid "Results recorded: {done}"
 msgstr "Results recorded: {done}"

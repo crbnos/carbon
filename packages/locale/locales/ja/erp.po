@@ -599,6 +599,10 @@ msgstr "{0}件のラインをマップします"
 msgid "{0} months"
 msgstr "{0} ヶ月"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "さらに {0} 件"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} 移動中"

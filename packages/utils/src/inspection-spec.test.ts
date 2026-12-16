@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  metricText,
   acceptsFile,
   checkInspectionResult,
   type InspectionSpec,
@@ -368,5 +369,14 @@ describe("inspectionOutcome", () => {
         { position: "old", attempt: 1, verdict: "Fail" }
       ]).passed
     ).toBe(true);
+  });
+});
+
+describe("metricText", () => {
+  it("shows a reading to at most 4 decimals, without trailing zeros", () => {
+    expect(metricText(0.9140066221988008)).toBe("0.914");
+    expect(metricText(1.2026)).toBe("1.2026");
+    expect(metricText(1693)).toBe("1693");
+    expect(metricText(0.00004)).toBe("0");
   });
 });

@@ -433,26 +433,35 @@ export async function deleteStepRecord(
 ): Promise<{ deleted: boolean }> {
   return withTransaction(db, async (trx) => {
     // A record's step and unit never change, so they are read before the
-    // lock; the delete below re-checks the author.
+    // lock; the delete below re-checks the author where one is required.
     const record = await trx
-      .selectFrom("jobOperationStepRecord")
-      .select(["jobOperationStepId", "index"])
-      .where("id", "=", args.id)
-      .where("companyId", "=", args.companyId)
+      .selectFrom("jobOperationStepRecord as r")
+      .innerJoin("jobOperationStep as s", (join) =>
+        join
+          .onRef("s.id", "=", "r.jobOperationStepId")
+          .onRef("s.companyId", "=", "r.companyId")
+      )
+      .select(["r.jobOperationStepId", "r.index", "s.inspectionSpec"])
+      .where("r.id", "=", args.id)
+      .where("r.companyId", "=", args.companyId)
       .executeTakeFirst();
     if (!record) return { deleted: false };
+    // A result step's record is written by the results (often a device's,
+    // under its API key's author), never typed by one operator: any operator
+    // the operation admits may clear it, to fire the unit again from scratch.
+    const anyAuthor = recordsResults(record.inspectionSpec);
     // The lock a result takes to decide this unit's step: an undo waits for a
     // result in flight, and a later result reads what the undo left.
     await lockInTransaction(
       trx,
       inspectionResultLockKey(record.jobOperationStepId, record.index)
     );
-    const deleted = await trx
+    let remove = trx
       .deleteFrom("jobOperationStepRecord")
       .where("id", "=", args.id)
-      .where("companyId", "=", args.companyId)
-      .where("createdBy", "=", args.userId)
-      .executeTakeFirst();
+      .where("companyId", "=", args.companyId);
+    if (!anyAuthor) remove = remove.where("createdBy", "=", args.userId);
+    const deleted = await remove.executeTakeFirst();
     if (deleted.numDeletedRows === 0n) return { deleted: false };
     await deleteUnitInspectionResults(trx, {
       companyId: args.companyId,

@@ -383,6 +383,26 @@ export const stepKeyInput = z.preprocess(
   inspectionKeySchema.nullable().optional()
 );
 
+/**
+ * The result fields of an Inspection step, for an operation's JSON input: the
+ * step key a device names the step by, and the spec of what each attempt
+ * records (`@carbon/utils/inspection-spec`). Both are ignored on other types.
+ */
+export const stepResultSpecFields = {
+  key: inspectionKeySchema
+    .nullable()
+    .optional()
+    .describe(
+      "Inspection steps: the name a device or script uses for this step, e.g. 'seating-torque'. Null clears it."
+    ),
+  inspectionSpec: inspectionSpecSchema
+    .nullable()
+    .optional()
+    .describe(
+      "Inspection steps: what each attempt records (source, metrics with limits, files, positions). Null makes it a plain Pass/Fail inspection."
+    )
+};
+
 export const operationStepValidator = z
   .object({
     id: zfd.text(z.string().optional()),

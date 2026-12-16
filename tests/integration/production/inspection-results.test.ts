@@ -7,6 +7,7 @@
 // and the unit's step record follows its results.
 
 import type { InspectionSpec } from "@carbon/utils/inspection-spec";
+import { deleteStepRecord } from "@mes/services/operations.service";
 import {
   inspectionUploadPath,
   resolveInspectionTarget
@@ -223,6 +224,46 @@ test("a station records each screw by serial and step key, and the unit passes o
     }),
     expect.objectContaining({ position: "2", trackedEntityId: step.unit(2) })
   ]);
+});
+
+test("any operator may clear a unit a station decided, and its results go with it", async ({
+  as,
+  company
+}) => {
+  const step = await seatingStep(company);
+  const station = as.apiKey({
+    "production.jobs": ["view", "create", "update"]
+  });
+  for (const position of ["1", "2"]) {
+    const raw = await step.upload(`p${position}-raw.csv`, "text/csv");
+    unwrap(
+      await recordInspectionResult(
+        station,
+        fire("SN-002", position, {
+          verdict: "Fail",
+          failureReason: "cross_thread",
+          files: [{ captureId: "raw", path: raw }]
+        }) as never
+      )
+    );
+  }
+  const [record] = await company.db
+    .selectFrom("jobOperationStepRecord")
+    .select(["id", "createdBy"])
+    .where("jobOperationStepId", "=", step.stepId)
+    .execute();
+
+  // The record is the API key's author's, not the operator's at the station.
+  const deleted = await deleteStepRecord(company.db, {
+    id: record!.id,
+    companyId: company.companyId,
+    userId: "operator-at-the-station"
+  });
+
+  expect(record!.createdBy).not.toBe("operator-at-the-station");
+  expect(deleted).toEqual({ deleted: true });
+  expect(await step.records()).toEqual([]);
+  expect(await step.results()).toEqual([]);
 });
 
 test("a retry with the same key answers the first result, and a different request with it is refused", async ({

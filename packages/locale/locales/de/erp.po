@@ -599,6 +599,10 @@ msgstr "{0} Zeilen zum Zuordnen"
 msgid "{0} months"
 msgstr "{0} Monate"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "{0} weitere"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} in Umlagerung"

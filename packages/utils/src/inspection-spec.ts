@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { z } from "zod";
 
 type ProcedureStepType = Database["public"]["Enums"]["procedureStepType"];
@@ -230,6 +231,15 @@ export type MetricReading = {
   max: number | null;
   unit: string | null;
 };
+
+/**
+ * A reading as a screen shows it: at most 4 decimals, no trailing zeros. A
+ * device sends a computed value at full float precision (0.9140066221988008);
+ * the stored value and the export keep it.
+ */
+export function metricText(value: number): string {
+  return String(round(value, 4) + 0);
+}
 
 export function inLimits(reading: {
   value: number;

@@ -599,6 +599,10 @@ msgstr "{0} 行待映射"
 msgid "{0} months"
 msgstr "{0} 个月"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "还有 {0} 项"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} 移动中"

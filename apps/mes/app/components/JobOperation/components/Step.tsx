@@ -284,7 +284,9 @@ export function StepsListItem({
                   variant="secondary"
                   size="lg"
                   icon={<LuTrash />}
-                  isDisabled={disabled || record.createdBy !== user?.id}
+                  // The results wrote this record, not one operator: any
+                  // operator here may clear it to fire the unit again.
+                  isDisabled={disabled}
                   onClick={() => onDelete(step)}
                 />
               )}

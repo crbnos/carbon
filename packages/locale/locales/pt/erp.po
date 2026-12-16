@@ -599,6 +599,10 @@ msgstr "{0} linhas para mapear"
 msgid "{0} months"
 msgstr "{0} meses"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "mais {0}"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} em movimentação"

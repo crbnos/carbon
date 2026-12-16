@@ -33,6 +33,7 @@ import {
   type InspectionVerdict,
   inLimits,
   inspectionOutcome,
+  metricText,
   type PositionState,
   parseInspectionSpec
 } from "@carbon/utils/inspection-spec";
@@ -155,7 +156,10 @@ export function InspectionResultBody({
           </ul>
           {!canEnter && (
             <p className="text-sm text-muted-foreground">
-              <Trans>Results for this step come from the device.</Trans>
+              <Trans>
+                Results for this step come from the device. To redo a position,
+                fire it again: its latest attempt counts.
+              </Trans>
             </p>
           )}
         </VStack>
@@ -237,7 +241,7 @@ function PositionRow({
                       !inLimits(reading) && "text-red-500"
                     )}
                   >
-                    {reading.value} {reading.unit}
+                    {metricText(reading.value)} {reading.unit}
                   </dd>
                 </div>
               );

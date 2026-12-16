@@ -20,7 +20,13 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { inLimits, type MetricReading } from "@carbon/utils/inspection-spec";
+import {
+  type InspectionSpec,
+  inLimits,
+  type MetricReading,
+  metricText,
+  parseInspectionSpec
+} from "@carbon/utils/inspection-spec";
 import { Trans } from "@lingui/react/macro";
 import { LuDownload } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
@@ -32,7 +38,9 @@ import { getPrivateUrl, path } from "~/utils/path";
 const PAGE = 100;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "production.jobs": "View" });
+  const { api, client, companyId } = await authorize(request, {
+    "production.jobs": "View"
+  });
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
   const cursor = new URL(request.url).searchParams.get("cursor") || undefined;
@@ -44,11 +52,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     includeFiles: true
   });
   if (page.error) throw new Response(page.error.message, { status: 400 });
-  return { jobId, cursor: cursor ?? null, ...page.data };
+
+  // The specs of the job's result steps: each metric's label, and which ones
+  // the step shows. A row's own snapshot keeps the value, unit and limits.
+  const steps = await client
+    .from("jobOperationStep")
+    .select("id, inspectionSpec, jobOperation!inner(jobId)")
+    .eq("companyId", companyId)
+    .eq("jobOperation.jobId", jobId)
+    .not("inspectionSpec", "is", null);
+  if (steps.error) throw new Response(steps.error.message, { status: 500 });
+  const metricsByStep: Record<string, InspectionSpec["metrics"]> = {};
+  for (const step of steps.data ?? []) {
+    const spec = parseInspectionSpec(step.inspectionSpec);
+    if (spec) metricsByStep[step.id] = spec.metrics;
+  }
+
+  return { jobId, cursor: cursor ?? null, metricsByStep, ...page.data };
 }
 
 export default function JobInspectionResultsRoute() {
-  const { jobId, cursor, data, nextCursor } = useLoaderData<typeof loader>();
+  const { jobId, cursor, data, nextCursor, metricsByStep } =
+    useLoaderData<typeof loader>();
   const { setIsExplorerCollapsed } = usePanels();
   useMount(() => {
     setIsExplorerCollapsed(true);
@@ -134,7 +159,10 @@ export default function JobInspectionResultsRoute() {
                   )}
                 </Td>
                 <Td>
-                  <MetricList metrics={r.metrics ?? {}} />
+                  <MetricList
+                    metrics={r.metrics ?? {}}
+                    spec={metricsByStep[r.jobOperationStepId] ?? []}
+                  />
                 </Td>
                 <Td>
                   <div className="flex flex-col gap-0.5">
@@ -179,17 +207,48 @@ export default function JobInspectionResultsRoute() {
   );
 }
 
-function MetricList({ metrics }: { metrics: Record<string, MetricReading> }) {
+/**
+ * The step's shown metrics by label, then the rest folded away: a device can
+ * send dozens. A metric the step no longer lists keeps its key as its label.
+ */
+function MetricList({
+  metrics,
+  spec
+}: {
+  metrics: Record<string, MetricReading>;
+  spec: InspectionSpec["metrics"];
+}) {
+  const byKey = new Map(spec.map((m) => [m.key, m]));
+  const entries = Object.entries(metrics).toSorted(
+    ([a], [b]) =>
+      (spec.findIndex((m) => m.key === a) + 1 || Infinity) -
+      (spec.findIndex((m) => m.key === b) + 1 || Infinity)
+  );
+  const shown = entries.filter(
+    ([key, reading]) => byKey.get(key)?.display !== false || !inLimits(reading)
+  );
+  const folded = entries.filter((entry) => !shown.includes(entry));
+  const item = ([key, reading]: [string, MetricReading]) => (
+    <li key={key} className="tabular-nums">
+      <span className="text-muted-foreground">
+        {byKey.get(key)?.label ?? key}
+      </span>{" "}
+      <span className={cn(!inLimits(reading) && "text-red-500")}>
+        {metricText(reading.value)} {reading.unit}
+      </span>
+    </li>
+  );
   return (
-    <ul className="text-sm">
-      {Object.entries(metrics).map(([key, reading]) => (
-        <li key={key} className="tabular-nums">
-          <span className="text-muted-foreground">{key}</span>{" "}
-          <span className={cn(!inLimits(reading) && "text-red-500")}>
-            {reading.value} {reading.unit}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="text-sm">
+      <ul>{shown.map(item)}</ul>
+      {folded.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            <Trans>{folded.length} more</Trans>
+          </summary>
+          <ul>{folded.map(item)}</ul>
+        </details>
+      )}
+    </div>
   );
 }

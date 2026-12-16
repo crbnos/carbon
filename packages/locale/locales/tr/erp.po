@@ -599,6 +599,10 @@ msgstr "{0} satır eşlenecek"
 msgid "{0} months"
 msgstr "{0} ay"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "{0} daha"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} taşınıyor"

@@ -90,7 +90,10 @@ import {
   updateSortOrder
 } from "~/modules/shared/shared.service";
 import { decodeCursor } from "~/utils/cursor";
-import { customFieldValues } from "../shared/shared.models";
+import {
+  customFieldValues,
+  stepResultSpecFields
+} from "../shared/shared.models";
 import {
   type AssemblyModelState,
   assemblyStepComponentsReassignValidator,
@@ -9543,6 +9546,7 @@ export const createJobOperationStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
@@ -9592,6 +9596,7 @@ export const updateJobOperationStep = defineServiceFn({
       minValue: z.number().nullable().optional(),
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
@@ -10069,6 +10074,7 @@ export const createProcedureStep = defineServiceFn({
     minValue: z.number().min(0).optional(),
     maxValue: z.number().min(0).optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional()
   }),
   permission: { "production.procedures": "Create" },
@@ -10115,6 +10121,7 @@ export const updateProcedureStep = defineServiceFn({
       minValue: z.number().min(0).optional(),
       maxValue: z.number().min(0).optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The id of the record to change.").optional()
     })
@@ -11055,6 +11062,7 @@ export const upsertAssemblyInstructionStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).nullable().optional(),
+    ...stepResultSpecFields,
     componentNodeIds: z.array(z.string()).optional(),
     motion: z
       .union([

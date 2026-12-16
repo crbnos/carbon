@@ -324,6 +324,24 @@ test("deleting an Inspection record deletes its step files", async ({
   expect(await step.rows()).toEqual({ records: [], files: [] });
 });
 
+test("another operator cannot delete an operator's Inspection record", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  await step.record([step.file("front", "a"), step.file("side", "b")]);
+  const { records } = await step.rows();
+
+  const deleted = await deleteStepRecord(company.db, {
+    id: records[0]?.id ?? "",
+    companyId: company.companyId,
+    userId: "another-operator"
+  });
+
+  expect(deleted).toEqual({ deleted: false });
+  expect((await step.rows()).records).toHaveLength(1);
+});
+
 test("a photo of a view the engineer later removed stays with the record on a re-record", async ({
   client,
   company
