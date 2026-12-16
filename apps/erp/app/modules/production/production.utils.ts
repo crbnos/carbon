@@ -376,7 +376,8 @@ export type UtilizationEvent = {
  * once.
  *
  * An event still running counts until `now`, or until `end` for a period that
- * is over; one that starts after that point counts nothing here.
+ * is over; one that starts after that point counts nothing here. `end` and
+ * `now` are instants with their zone (`…Z`), as the events' times are.
  *
  * A work center is labelled by its name whether or not it is active. One
  * missing from `workCenters` keeps its id as the label, so its time still

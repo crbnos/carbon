@@ -3,11 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { fetchAllRecords } from "@carbon/database";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
 import {
   now,
   parseDateTime,
-  toCalendarDateTime
+  toCalendarDateTime,
+  toZoned
 } from "@internationalized/date";
 import type { LoaderFunctionArgs } from "react-router";
 import { KPIs } from "~/modules/production/production.models";
@@ -27,7 +29,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const startDate = toCalendarDateTime(parseDateTime(start));
   const endDate = toCalendarDateTime(parseDateTime(end));
-  const currentDate = toCalendarDateTime(now("UTC"));
 
   const daysBetween = endDate.compare(startDate);
 
@@ -68,36 +69,39 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .from("workCenter")
             .select("id, name")
             .eq("companyId", companyId),
-          client
-            .from("productionEvent")
-            .select("startTime, endTime, workCenterId")
-            .eq("companyId", companyId)
-            .gte("startTime", start)
-            .lt("startTime", end)
-            .or(`endTime.lte.${end},endTime.is.null`)
-            .order("startTime", { ascending: false })
-            .order("endTime", { ascending: false }),
-          client
-            .from("productionEvent")
-            .select("startTime, endTime, workCenterId")
-            .eq("companyId", companyId)
-            .gte("startTime", previousStart.toString())
-            .lt("startTime", previousEnd.toString())
-            .or(`endTime.lte.${previousEnd.toString()},endTime.is.null`)
-            .order("startTime", { ascending: false })
-            .order("endTime", { ascending: false })
+          // Paged: one read stops at PostgREST's 1,000 rows, and a busy
+          // period has more timers than that.
+          fetchAllRecords(() =>
+            client
+              .from("productionEvent")
+              .select("startTime, endTime, workCenterId")
+              .eq("companyId", companyId)
+              .gte("startTime", start)
+              .lt("startTime", end)
+              .or(`endTime.lte.${end},endTime.is.null`)
+              .order("id")
+          ),
+          fetchAllRecords(() =>
+            client
+              .from("productionEvent")
+              .select("startTime, endTime, workCenterId")
+              .eq("companyId", companyId)
+              .gte("startTime", previousStart.toString())
+              .lt("startTime", previousEnd.toString())
+              .or(`endTime.lte.${previousEnd.toString()},endTime.is.null`)
+              .order("id")
+          )
         ]);
 
       const [data, previousPeriodData] = [
-        { events: productionEvents.data ?? [], end },
-        {
-          events: previousProductionEvents.data ?? [],
-          end: previousEnd.toString()
-        }
+        { events: productionEvents.data ?? [], end: endDate },
+        { events: previousProductionEvents.data ?? [], end: previousEnd }
       ].map((period) =>
+        // Instants, as the events' times are: a time without its zone would
+        // be read in the server's zone.
         getWorkCenterUtilization(period.events, workCenters.data ?? [], {
-          end: period.end,
-          now: currentDate.toString()
+          end: toZoned(period.end, "UTC").toAbsoluteString(),
+          now: now("UTC").toAbsoluteString()
         })
       );
 
