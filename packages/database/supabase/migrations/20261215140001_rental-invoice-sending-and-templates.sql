@@ -31,6 +31,32 @@ BEGIN
   PERFORM set_config('app.sync_in_progress', 'false', true);
 END $$;
 
+-- The Invoicing a scheduled invoice's rental agreement has now, picked as
+-- findInvoicesToAutomate picks it. SECURITY DEFINER, so a reader of sales
+-- invoices sees Scheduled without reading rental agreements; it answers only
+-- for a company whose invoices the caller may read, as the API can call it.
+CREATE OR REPLACE FUNCTION public.sales_invoice_agreement_automation(p_invoice_id text, p_company_id text)
+RETURNS "invoiceAutomation"
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(ra."invoiceAutomation", cs."invoiceAutomation")
+  FROM "salesInvoiceLine" l
+  JOIN "rentalAgreement" ra ON ra."id" = l."rentalAgreementId"
+    AND ra."companyId" = l."companyId"
+  JOIN "companySettings" cs ON cs."id" = ra."companyId"
+  WHERE l."invoiceId" = p_invoice_id
+    AND l."companyId" = p_company_id
+    -- service_role and direct connections (jobs, Kysely) are already trusted.
+    AND (
+      current_setting('role', true) NOT IN ('anon', 'authenticated')
+      OR p_company_id = ANY (get_companies_with_module_view(ARRAY['invoicing']::text[], '{}'::text[]))
+    )
+  ORDER BY l."rentalAgreementId"
+  LIMIT 1
+$$;
+
 -- Forked from 20261202123103_invoice-overdue-on-the-company-day.sql, the newest
 -- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt",
 -- "sendVia", "automateOn" and "agreementInvoiceAutomation" (the Invoicing a
@@ -134,18 +160,10 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   , si."sendQueuedAt"
   , si."sendVia"
   , si."automateOn"
-  -- The Invoicing a scheduled invoice's rental agreement has now: it reads
-  -- Scheduled only while that still posts. Picked as findInvoicesToAutomate picks it.
-  , CASE WHEN si."automateOn" IS NOT NULL THEN (
-      SELECT COALESCE(ra."invoiceAutomation", cs."invoiceAutomation")
-      FROM "salesInvoiceLine" l
-      JOIN "rentalAgreement" ra ON ra."id" = l."rentalAgreementId"
-        AND ra."companyId" = l."companyId"
-      JOIN "companySettings" cs ON cs."id" = ra."companyId"
-      WHERE l."invoiceId" = si."id" AND l."companyId" = si."companyId"
-      ORDER BY l."rentalAgreementId"
-      LIMIT 1
-    ) END AS "agreementInvoiceAutomation"
+  -- It reads Scheduled only while its rental agreement still posts.
+  , CASE WHEN si."automateOn" IS NOT NULL
+      THEN sales_invoice_agreement_automation(si."id", si."companyId")
+    END AS "agreementInvoiceAutomation"
   FROM "salesInvoice" si
   LEFT JOIN (
     SELECT

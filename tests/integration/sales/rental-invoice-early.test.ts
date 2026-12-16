@@ -466,6 +466,86 @@ test("an early invoice reads Scheduled while its agreement posts, and Draft once
   );
 });
 
+/** `read` as `userId` through the API's role, so RLS applies; rolled back. */
+async function asUser<T>(
+  f: RentalFixture,
+  userId: string,
+  read: (trx: typeof f.db) => Promise<T>
+) {
+  let result: T | undefined;
+  await f.db
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId, role: "authenticated" })}, true)`.execute(
+        trx
+      );
+      await sql`SET LOCAL ROLE authenticated`.execute(trx);
+      result = await read(trx);
+      throw new Error("rollback");
+    })
+    .catch((error: Error) => {
+      if (error.message !== "rollback") throw error;
+    });
+  return result as T;
+}
+
+// Reading invoices is enough to see one is Scheduled; the agreement's mode is
+// read past the rental rules, so the read answers only to invoice readers.
+test("an invoicing-only reader sees an early invoice's agreement mode, and an employee who cannot read invoices gets none", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Post and Email" });
+  const { invoiceId } = await earlyInvoice(f, 1);
+  const invoicing = crypto.randomUUID();
+  const noInvoicing = crypto.randomUUID();
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("user")
+      .values([
+        { id: invoicing, email: `${invoicing}@example.test` },
+        { id: noInvoicing, email: `${noInvoicing}@example.test` }
+      ])
+      .execute();
+    await trx
+      .insertInto("userToCompany")
+      .values([
+        { userId: invoicing, companyId: f.companyId, role: "employee" },
+        { userId: noInvoicing, companyId: f.companyId, role: "employee" }
+      ])
+      .execute();
+    await trx
+      .insertInto("permission")
+      .values({
+        companyId: f.companyId,
+        userId: invoicing,
+        module: "Invoicing",
+        level: "View",
+        createdBy: "system"
+      })
+      .execute();
+  });
+
+  expect(
+    await asUser(f, invoicing, (trx) =>
+      trx
+        .selectFrom("salesInvoices")
+        .select("agreementInvoiceAutomation")
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", invoiceId!)
+        .executeTakeFirst()
+    )
+  ).toEqual({ agreementInvoiceAutomation: "Post and Email" });
+  expect(
+    await asUser(f, noInvoicing, (trx) =>
+      sql<{
+        mode: string | null;
+      }>`SELECT sales_invoice_agreement_automation(${invoiceId}, ${f.companyId}) AS mode`
+        .execute(trx)
+        .then((r) => r.rows[0])
+    )
+  ).toEqual({ mode: null });
+});
+
 // The day is kept whatever the mode, so a later switch to a mode that posts
 // takes an early invoice on its day: never at once, as the run's own fresh
 // drafts are, though an API caller's draft is `system`'s too.

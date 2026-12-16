@@ -147164,6 +147164,74 @@ export default {
         tags: ["(rpc) items_search"]
       }
     },
+    "/rpc/sales_invoice_agreement_automation": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_invoice_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_agreement_automation"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_invoice_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_invoice_id", "p_company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_agreement_automation"]
+      }
+    },
     "/rpc/get_direct_ancestors_of_tracked_entity_strict": {
       post: {
         parameters: [

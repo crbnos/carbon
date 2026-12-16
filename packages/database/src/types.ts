@@ -116503,6 +116503,10 @@ export type Database = {
         Args: { p_company_id: string; p_webhook_id: string };
         Returns: string;
       };
+      sales_invoice_agreement_automation: {
+        Args: { p_company_id: string; p_invoice_id: string };
+        Returns: Database["public"]["Enums"]["invoiceAutomation"];
+      };
       save_connection: {
         Args: {
           p_account_label?: string;
