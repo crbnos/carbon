@@ -945,6 +945,9 @@ msgstr "{bucket3Start}-{b3} дней"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ дней"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# утверждающий не может утвердить} other {# утверждающих не могут утвердить}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "{categoryLabel}: наценка для количества {quantity}"
 
@@ -1286,6 +1289,9 @@ msgstr "{missingCount} не найдено операций и {mismatchCount} �
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# отмеченная деталь требует поставщика. Выберите поставщика или снимите отметку.} few {# отмеченные детали требуют поставщика. Выберите поставщика или снимите отметку с них.} many {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.} other {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} на {station}"
 
@@ -1489,6 +1495,9 @@ msgstr "{selectedTotal} выбрано — действия"
 
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} не содержит компонентов, записанных в Carbon. Используйте спецификацию товара вместо этого."
+
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} из {differingDocuments} документов с расхождениями"
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# строка пропущена} other {# строк пропущено}}"
@@ -3328,8 +3337,11 @@ msgstr "Добавить параметр (только для процедур)
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Добавьте принтер в настройки печати для прямой печати этикеток."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Добавьте подтвержденную дату до подтверждения этого заказа поставщику."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Добавить требование"
@@ -6167,6 +6179,9 @@ msgstr "Серии для возврата"
 msgid "Batching"
 msgstr "Объединение в серии"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "Скрытая копия"
 
@@ -6760,6 +6775,9 @@ msgstr "Принимая приглашение, вы соглашаетесь �
 
 msgid "By characteristic"
 msgstr "По характеристикам"
+
+msgid "By Customer"
+msgstr "По покупателям"
 
 msgid "By default it'll be 30 min post start time"
 msgstr "По умолчанию это будет через 30 минут после начала"
@@ -7563,6 +7581,9 @@ msgstr "Проверьте вашу почту"
 
 msgid "Checked for each unit once units are added"
 msgstr "Проверяется для каждой единицы после добавления единиц"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Проверка с <0/>, с начала ведения бухгалтерии"
 
 msgid "Checked value"
 msgstr "Проверенное значение"
@@ -8644,6 +8665,9 @@ msgstr "Параметры режима консоли обновлены"
 
 msgid "Console Operator"
 msgstr "Оператор консоли"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Учётные записи операторов консоли не могут утвердить: {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
@@ -11769,6 +11793,9 @@ msgstr "Скидка (%)"
 msgid "discount {was} → {now}"
 msgstr "скидка {was} → {now}"
 
+msgid "Discount %"
+msgstr "Скидка, %"
+
 msgid "Discount and tax"
 msgstr "Скидка и налог"
 
@@ -11908,6 +11935,9 @@ msgstr "Шаблон документа"
 msgid "Document Templates"
 msgstr "Шаблоны документов"
 
+msgid "Document Total"
+msgstr "Итого по документу"
+
 msgid "Document Type"
 msgstr "Тип документа"
 
@@ -11929,8 +11959,14 @@ msgstr "Документы, проведенные до того, как Carbon 
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "«Документы» отправляет счета-фактуры, счета и платежи как встроенные документы провайдера; их операции помечаются как соответствующие документу. Также он вытягивает платежи, записанные в провайдере, обратно в Carbon, закрывая соответствующие счет-фактуру или счет и проводя операцию главной книги Carbon. При отключении они записываются как намеренно исключенные."
 
+msgid "Documents That Differ"
+msgstr "Документы с расхождениями"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Открытые вами документы появятся здесь для быстрого доступа."
+
+msgid "Does not tie"
+msgstr "Не сходится"
 
 msgid "Dollar Utilization"
 msgstr "Использование в долларах"
@@ -11952,6 +11988,9 @@ msgstr "Не приостанавливать"
 
 msgid "Don't see a serial number?"
 msgstr "Не видите серийный номер?"
+
+msgid "Don't send"
+msgstr ""
 
 msgid "Don't show this again"
 msgstr "Не показывать снова"
@@ -13656,6 +13695,9 @@ msgstr "Каждая запись в диапазоне и каждое внес
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Все тесты в области действия проходят в вашей настроенной системе с вашими данными."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Все строки счетов-фактур и корректировок, проведенных за период, со сверкой с главной книгой"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Все производственные заказы {name} завершены. Готово?"
 
@@ -14553,6 +14595,9 @@ msgstr "Поля"
 msgid "FIFO"
 msgstr "ФИФО"
 
+msgid "Figure"
+msgstr "Показатель"
+
 msgid "File"
 msgstr "Файл"
 
@@ -15009,6 +15054,9 @@ msgstr "Свободный запас по неделям, который мож
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"
+
+msgid "Freight"
+msgstr "Доставка"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Фрахт, выставленный счетом покупателю для этой строки, отдельно от цены за единицу строки."
@@ -15705,6 +15753,9 @@ msgstr "Шестнадцатеричное значение"
 
 msgid "Hidden"
 msgstr "Скрыто"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "Скрыто на этом шаге"
@@ -17064,6 +17115,9 @@ msgstr "Счета-фактуры"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Счета-фактуры и счета синхронизируются после активации Бухгалтерии"
 
+msgid "Invoices and Memos"
+msgstr "Счета-фактуры и корректировки"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Счета-фактуры создаются как черновики. Ничего не проводится и не отправляется по электронной почте, пока вы это не сделаете."
 
@@ -18118,6 +18172,9 @@ msgstr "Покинуть эту страницу"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Оставьте поле «Значение» пустым, чтобы напечатать настраиваемое поле «{0}»."
+
+msgid "Ledger"
+msgstr "Главная книга"
 
 msgid "Left item"
 msgstr "Левый элемент"
@@ -20212,6 +20269,12 @@ msgstr "Чистый актив права использования:"
 msgid "Net ROU Asset"
 msgstr "Чистый актив ПИ"
 
+msgid "Net Sales"
+msgstr "Чистая выручка"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Чистая выручка, дополнительные услуги и доставка"
+
 msgid "Net Unit Price"
 msgstr "Чистая цена за единицу"
 
@@ -22048,6 +22111,9 @@ msgstr "Обычный"
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Это не таблица, а остаток главной книги: себестоимость накапливается по мере выдачи материалов производственного заказа и очищается при получении заказа на запас."
 
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Не активный сотрудник: {inactiveNames}"
+
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
 msgstr "Не применено: {0}"
@@ -22284,11 +22350,17 @@ msgstr "Нечего признавать. Выручка следует за т
 msgid "Nothing to review"
 msgstr "Нечего рассматривать"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Сверять пока не с чем: бухгалтерия не настроена"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Ничего не применено. Проверьте обновленное предложение и примените его снова."
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Ничего не было импортировано. Исправьте эти строки:"
+
+msgid "Nothing will be sent."
+msgstr ""
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Пока ничего. Шаг предоставляет значения только после того, как он будет настроен."
@@ -23350,6 +23422,9 @@ msgstr "Счет учета прочих доходов для ежемесяч�
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Сначала с него снимаются другие платежи, которые он финансирует или возмещает; они остаются проведёнными."
+
+msgid "Other Sources"
+msgstr "Прочие источники"
 
 msgid "Other Type"
 msgstr "Другой тип"
@@ -24674,6 +24749,9 @@ msgstr "Опубликовано один раз, исправлено 1 раз.
 
 msgid "Posted once, no corrections."
 msgstr "Опубликовано один раз, без исправлений."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Проведение"
@@ -27279,6 +27357,9 @@ msgstr "Email для ответа"
 msgid "Report"
 msgstr "Отчет"
 
+msgid "Report to Ledger"
+msgstr "Сверка с главной книгой"
+
 msgid "Reporting"
 msgstr "Отчетность"
 
@@ -27751,6 +27832,9 @@ msgstr "Место возврата"
 msgid "Return Number"
 msgstr "Номер возврата"
 
+msgid "Return Order"
+msgstr "Заказ на возврат"
+
 msgid "Return Quantity"
 msgstr "Количество возврата"
 
@@ -27861,6 +27945,9 @@ msgstr "Выручка"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Счет выручки от доставки, начисляемой покупателям"
+
+msgid "Revenue Accounts"
+msgstr "Счета выручки"
 
 msgid "Revenue and expenses over a period"
 msgstr "Выручка и расходы за период"
@@ -28415,6 +28502,9 @@ msgstr "Продажи и котирование"
 msgid "Sales & Revenue"
 msgstr "Продажи и выручка"
 
+msgid "Sales by Customer"
+msgstr "Продажи по покупателям"
+
 msgid "Sales contact"
 msgstr "контактное лицо по продажам"
 
@@ -28423,6 +28513,9 @@ msgstr "Контактное лицо по продажам"
 
 msgid "Sales Dashboard"
 msgstr "Панель продаж"
+
+msgid "Sales Detail"
+msgstr "Детализация продаж"
 
 msgid "Sales Discounts"
 msgstr "Скидки на продажи"
@@ -29038,6 +29131,9 @@ msgstr "Поиск операторов..."
 msgid "Search or create..."
 msgstr "Поиск или создание..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Поиск деталей..."
 
@@ -29557,13 +29653,28 @@ msgstr "Отправить заявку на закупку"
 msgid "Send RFQ to Suppliers"
 msgstr "Отправить РФП поставщикам"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
 
 msgid "Send via"
-msgstr "Отправить через"
-
-msgid "Send Via"
 msgstr "Отправить через"
 
 msgid "Send via email"
@@ -30017,9 +30128,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "Поделитесь брендированной ссылкой на портал, чтобы покупатели могли отслеживать свои заказы и документы."
 
 msgid "Share link"
-msgstr "Поделиться ссылкой"
-
-msgid "Share Link"
 msgstr "Поделиться ссылкой"
 
 msgid "Share Quote"
@@ -33282,6 +33390,9 @@ msgstr "Аренды"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "Арендованное основное средство становится основным средством, которое амортизируется с даты исполнения. Его причитающиеся платежи после этой даты удаляются. Другие активы аренды не изменяются."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "Не удалось прочитать главную книгу. Обновите страницу и повторите попытку."
+
 msgid "The ledger has entries"
 msgstr "В главной книге есть проводки"
 
@@ -34836,6 +34947,9 @@ msgstr "Сверка"
 msgid "Tie-Out unavailable"
 msgstr "Сверка недоступна"
 
+msgid "Ties to Trial Balance"
+msgstr "Сходится с оборотно-сальдовой ведомостью"
+
 msgid "tight"
 msgstr "плотно"
 
@@ -35594,9 +35708,6 @@ msgstr "Введите название для создания метки."
 
 msgid "Type a value and press Enter…"
 msgstr "Введите значение и нажмите Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Введите адрес электронной почты и нажмите Enter, чтобы добавить внешнего получателя"
 
 msgid "Type of Permission Update"
 msgstr "Тип обновления прав доступа"

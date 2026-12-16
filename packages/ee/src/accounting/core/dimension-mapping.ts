@@ -213,13 +213,14 @@ async function isGroupDimensionValue(
     return !!value;
   }
 
-  const source = DIMENSION_LABEL_SOURCES[args.entityType];
-  if (!source) return true;
+  const source = labelSourceByEntityType.get(args.entityType);
+  // Custom values (dimensionValue) are group-scoped and checked above.
+  if (!source || source.table === "dimensionValue") return true;
 
   const rows = await (db as Kysely<KyselyDatabase>)
-    .selectFrom(source.table as never)
-    .select(`${source.table}.companyId` as never)
-    .where(`${source.table}.id` as never, "=" as never, args.valueId as never)
+    .selectFrom(source.table)
+    .select(`${source.table}.companyId`)
+    .where(`${source.table}.id`, "=", args.valueId)
     .execute();
   if (rows.length === 0) return false;
 
@@ -510,9 +511,7 @@ export function matchDimensionValuesByName(args: {
  * Item label is the READABLE part id (readableIdWithRevision), never the
  * internal id.
  */
-type LabelSource = { table: string; labelColumn: string };
-
-const DIMENSION_LABEL_SOURCES: Record<string, LabelSource> = {
+const DIMENSION_LABEL_SOURCES = {
   Custom: { table: "dimensionValue", labelColumn: "name" },
   Location: { table: "location", labelColumn: "name" },
   Department: { table: "department", labelColumn: "name" },
@@ -531,7 +530,11 @@ const DIMENSION_LABEL_SOURCES: Record<string, LabelSource> = {
   // One label column only: the readable id ("ST-12") is the stable, short
   // label for an element in an external ledger.
   ProjectElement: { table: "projectElement", labelColumn: "readableId" }
-};
+} as const;
+
+const labelSourceByEntityType = new Map(
+  Object.entries(DIMENSION_LABEL_SOURCES)
+);
 
 /**
  * Resolve the READABLE labels for a set of dimension values, keyed
@@ -573,13 +576,13 @@ export async function resolveDimensionValueLabels(
 
   const labelByValueId = new Map<string, string>();
   for (const [entityType, ids] of valueIdsByEntityType) {
-    const source = DIMENSION_LABEL_SOURCES[entityType];
+    const source = labelSourceByEntityType.get(entityType);
     if (!source) continue;
 
     const rows = await (db as Kysely<KyselyDatabase>)
-      .selectFrom(source.table as never)
-      .select([`${source.table}.id` as never, source.labelColumn as never])
-      .where(`${source.table}.id` as never, "in" as never, [...ids] as never)
+      .selectFrom(source.table)
+      .select([`${source.table}.id`, source.labelColumn])
+      .where(`${source.table}.id`, "in", [...ids])
       .execute();
 
     for (const row of rows as Array<Record<string, unknown>>) {

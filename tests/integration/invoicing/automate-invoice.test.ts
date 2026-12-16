@@ -774,7 +774,11 @@ const email = (
     senderUserId,
     queuedAt
   }: {
-    recipient?: { customerContactId: string; cc: string[] | null };
+    recipient?: {
+      customerContactId: string;
+      cc: string[] | null;
+      bcc?: string[];
+    };
     senderUserId?: string;
     queuedAt?: string;
   } = {}
@@ -1052,6 +1056,31 @@ test("a person's send with no other reply address replies to them and copies the
   expect(header("Reply-To")).toBe("sender@seller.com");
   expect(smtp.received.map(({ to }) => to)).toEqual([
     ["ap@buyer.com", "sender@seller.com"]
+  ]);
+});
+
+// The team sees who got it: a chosen BCC is in sentTo; the sender's own copy is not.
+test("a person's chosen BCC gets the email and is recorded, beside the sender's own copy", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  const sender = `${f.prefix}-sender`;
+  const senderEmail = `${f.prefix}-bcc-sender@seller.com`.toLowerCase();
+  await put(f, "user", { id: sender, email: senderEmail });
+
+  expect(
+    await email(companies, jobClient(), f, f.db, {
+      senderUserId: sender,
+      recipient: {
+        customerContactId: `${f.prefix}-customer-contact`,
+        cc: [],
+        bcc: ["owner@seller.com"]
+      }
+    })
+  ).toEqual({ emailed: true, sentTo: "ap@buyer.com, owner@seller.com" });
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["ap@buyer.com", "owner@seller.com", senderEmail]
   ]);
 });
 

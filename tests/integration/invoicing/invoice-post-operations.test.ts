@@ -294,6 +294,56 @@ test("an Email post whose contact has no email is refused before anything posts"
   });
 });
 
+test("an Email post hands the email job its CC and BCC", async ({
+  client,
+  company
+}) => {
+  await withEmail(company);
+  const invoiceId = await salesInvoice(company, "1");
+  const customerContactId = `${company.prefix}-contact-ap`;
+  await seedBatch(company, async (trx) => {
+    const contact = await trx
+      .insertInto("contact")
+      .values({
+        firstName: "Accounts",
+        lastName: "Payable",
+        email: "ap@buyer.test",
+        isCustomer: true,
+        companyId: company.companyId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("customerContact")
+      .values({
+        id: customerContactId,
+        customerId: company.customerId,
+        contactId: contact.id,
+        companyId: company.companyId
+      })
+      .execute();
+  });
+
+  const result = await postSalesInvoice(contextOf(company), {
+    invoiceId,
+    notification: "Email",
+    customerContact: customerContactId,
+    cc: ["ops@seller.test"],
+    bcc: ["ar@seller.test"]
+  });
+
+  expect(result).toBeOk({ invoiceId, sentVia: "Email", warning: null });
+  // The email job sends it and records who got it, BCC included
+  // (automate-invoice.test.ts).
+  expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
+    expect.objectContaining({
+      customerContactId,
+      cc: ["ops@seller.test"],
+      bcc: ["ar@seller.test"]
+    })
+  ]);
+});
+
 test("a send that fails after the post keeps the invoice posted, stamps the error and warns", async ({
   client,
   company,
@@ -385,6 +435,7 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
       invoiceId,
       customerContactId: customerContact,
       cc: ["cc@buyer.com"],
+      bcc: [],
       locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)
@@ -448,6 +499,7 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
       invoiceId,
       customerContactId: customerContact,
       cc: ["cc@buyer.com"],
+      bcc: [],
       locale: "fr-FR",
       senderUserId: USER,
       queuedAt: expect.any(String)
@@ -520,6 +572,7 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
       customerContactId,
       // None chosen: the job copies the default CC and receivables.
       cc: null,
+      bcc: [],
       locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)
@@ -665,14 +718,16 @@ test("a send via Email of an invoice sent via Stripe emails the contact", async 
     invoiceId,
     via: "Email",
     customerContact,
-    cc: ["cc@buyer.com"]
+    cc: ["cc@buyer.com"],
+    bcc: ["owner@seller.com"]
   });
 
   expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     expect.objectContaining({
       customerContactId: customerContact,
-      cc: ["cc@buyer.com"]
+      cc: ["cc@buyer.com"],
+      bcc: ["owner@seller.com"]
     })
   ]);
   expect(automateEvents(company, invoiceId)).toEqual([]);

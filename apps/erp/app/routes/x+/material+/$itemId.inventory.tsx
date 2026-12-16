@@ -302,8 +302,8 @@ export default function MaterialInventoryRoute() {
       <RuleAssignmentsList
         targetType="item"
         targetId={itemId}
-        assignments={ruleAssignments as never}
-        library={ruleLibrary as never}
+        assignments={ruleAssignments}
+        library={ruleLibrary}
       />
     </VStack>
   );

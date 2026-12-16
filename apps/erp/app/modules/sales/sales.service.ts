@@ -119,6 +119,7 @@ import {
 } from "@carbon/database/tax-components";
 import { QuoteEmail } from "@carbon/documents/email";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
+import type { PartNumberDisplay } from "@carbon/documents/utils";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
@@ -207,7 +208,6 @@ import type { Violation } from "@carbon/utils/rules";
 import { suggestCoverage } from "@carbon/utils/service-job";
 import { getSalesReturnOrderStatus } from "@carbon/utils/status";
 import { searchFilter } from "@carbon/utils/supabase";
-import type { PickPartial } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
 import type { FileObject } from "@supabase/storage-js";
 import type {
@@ -549,7 +549,9 @@ export async function createPricingRule(
   client: SupabaseClient<Database>,
   companyId: string,
   userId: string,
-  data: z.infer<typeof pricingRuleValidator>
+  data: Omit<z.infer<typeof pricingRuleValidator>, "active"> & {
+    active?: boolean;
+  }
 ) {
   const rule = normalizePricingRule(data);
   return client
@@ -1272,7 +1274,7 @@ export async function getCustomers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1320,7 +1322,7 @@ export const CUSTOMER_STATUSES_PAGING: Paging = {
 export async function getCustomerStatuses(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("customerStatus")
@@ -1369,7 +1371,7 @@ export const CUSTOMER_TYPES_PAGING: Paging = {
 export async function getCustomerTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("customerType")
@@ -1402,7 +1404,7 @@ export async function getExternalSalesOrderLines(
   client: SupabaseClient<Database>,
   customerId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     // The customer portal leaves out orders the customer should not see.
     hiddenStatuses?: readonly Database["public"]["Enums"]["salesOrderStatus"][];
   }
@@ -1575,7 +1577,7 @@ export const NO_QUOTE_REASONS_PAGING: Paging = {
 export async function getNoQuoteReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("noQuoteReason")
@@ -1761,7 +1763,7 @@ export async function getQuotes(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -2255,9 +2257,9 @@ export async function getSalesOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    customerId: string | null;
+    search?: string | null;
+    status?: Database["public"]["Enums"]["salesOrderStatus"] | null;
+    customerId?: string | null;
   }
 ) {
   let query = client
@@ -2288,7 +2290,7 @@ export async function getSalesOrders(
   }
 
   if (args.status) {
-    query = query.eq("status", args.status as never);
+    query = query.eq("status", args.status);
   }
 
   query = setGenericQueryFilters(query, args, SALES_ORDERS_PAGING);
@@ -2480,7 +2482,7 @@ export async function getSalesRFQs(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -2529,7 +2531,9 @@ export async function insertCustomerContact(
   customerContact: {
     customerId: string;
     companyId: string;
-    contact: PickPartial<z.infer<typeof customerContactValidator>, "email">;
+    contact: Omit<z.infer<typeof customerContactValidator>, "email"> & {
+      email?: string | null;
+    };
     customerLocationId?: string;
     customFields?: NonNullable<Json>;
   }
@@ -3393,12 +3397,14 @@ export async function getBaseCatalog(
 export async function upsertCustomer(
   client: SupabaseClient<Database>,
   customer:
-    | (Omit<z.infer<typeof customerValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay"> & {
+        partNumberDisplay?: PartNumberDisplay | null;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof customerValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay"> & {
+        partNumberDisplay?: PartNumberDisplay | null;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -3951,7 +3957,8 @@ export async function updateCustomerShipping(
 
 export async function updateCustomerTax(
   client: SupabaseClient<Database>,
-  customerTax: z.infer<typeof customerTaxValidator> & {
+  customerTax: Omit<z.infer<typeof customerTaxValidator>, "taxExempt"> & {
+    taxExempt?: boolean;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
   }
@@ -4015,12 +4022,14 @@ export async function updatePricingRule(
 export async function upsertCustomerStatus(
   client: SupabaseClient<Database>,
   customerStatus:
-    | (Omit<z.infer<typeof customerStatusValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerStatusValidator>, "id" | "color"> & {
+        color?: z.infer<typeof customerStatusValidator>["color"] | null;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof customerStatusValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerStatusValidator>, "id" | "color"> & {
+        color?: z.infer<typeof customerStatusValidator>["color"] | null;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -6219,7 +6228,12 @@ export async function upsertQuoteOperation(
 export async function upsertQuoteOperationStep(
   client: SupabaseClient<Database>,
   quoteOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof operationStepValidator>,
+        "id" | "minValue" | "maxValue"
+      > & {
+        minValue?: number | null;
+        maxValue?: number | null;
         companyId: string;
         createdBy: string;
       })
@@ -6228,10 +6242,10 @@ export async function upsertQuoteOperationStep(
         "id" | "minValue" | "maxValue"
       > & {
         id: string;
-        minValue: number | null;
-        maxValue: number | null;
+        minValue?: number | null;
+        maxValue?: number | null;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in quoteOperationStep) {
@@ -6264,7 +6278,7 @@ export async function upsertQuoteOperationParameter(
     | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in quoteOperationParameter) {
@@ -6293,7 +6307,7 @@ export async function upsertQuoteOperationTool(
     | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in quoteOperationTool) {
@@ -6772,15 +6786,17 @@ export async function upsertSalesOrderShipment(
   salesOrderShipment:
     | (Omit<
         z.infer<typeof salesOrderShipmentValidator>,
-        "shipToCustomerLocationId"
+        "shipToCustomerLocationId" | "dropShipment"
       > & {
+        dropShipment?: boolean;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof salesOrderShipmentValidator>,
-        "shipToCustomerLocationId"
+        "shipToCustomerLocationId" | "dropShipment"
       > & {
+        dropShipment?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -6962,11 +6978,13 @@ export async function updateSalesOrderLineOrder(
 export async function upsertSalesOrderPayment(
   client: SupabaseClient<Database>,
   salesOrderPayment:
-    | (z.infer<typeof salesOrderPaymentValidator> & {
+    | (Omit<z.infer<typeof salesOrderPaymentValidator>, "paymentComplete"> & {
+        paymentComplete?: boolean;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof salesOrderPaymentValidator> & {
+    | (Omit<z.infer<typeof salesOrderPaymentValidator>, "paymentComplete"> & {
+        paymentComplete?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7384,7 +7402,7 @@ export const RETURN_REASONS_PAGING: Paging = {
 export async function getReturnReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("returnReason")
@@ -7427,12 +7445,20 @@ export async function getReturnReason(
 export async function upsertReturnReason(
   client: SupabaseClient<Database>,
   returnReason:
-    | (Omit<z.infer<typeof returnReasonValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof returnReasonValidator>,
+        "id" | "inventoryValueZero"
+      > & {
+        inventoryValueZero?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof returnReasonValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof returnReasonValidator>,
+        "id" | "inventoryValueZero"
+      > & {
+        inventoryValueZero?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7474,9 +7500,9 @@ export async function getSalesReturnOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    customerId: string | null;
+    search?: string | null;
+    status?: string | null;
+    customerId?: string | null;
   }
 ) {
   let query = client
@@ -9759,7 +9785,7 @@ export async function getRentalAgreements(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -10640,18 +10666,21 @@ export async function upsertRentalAgreementCharge(
   charge:
     | (Omit<
         z.infer<typeof rentalAgreementChargeValidator>,
-        "id" | "taxCodeId"
+        "id" | "taxCodeId" | "invoiceSeparately"
       > & {
         /** Omit to leave the charge's code as it is; null clears it. */
         taxCodeId?: string | null;
+        /** Omit for the column's default on a create, or to keep it on an update. */
+        invoiceSeparately?: boolean;
         companyId: string;
         createdBy: string;
       })
     | (Omit<
         z.infer<typeof rentalAgreementChargeValidator>,
-        "id" | "taxCodeId"
+        "id" | "taxCodeId" | "invoiceSeparately"
       > & {
         taxCodeId?: string | null;
+        invoiceSeparately?: boolean;
         id: string;
         companyId: string;
         updatedBy: string;
@@ -10666,7 +10695,9 @@ export async function upsertRentalAgreementCharge(
     // Only a caller that sends a code (or null) writes one, so an update that
     // does not know about tax codes never clears the charge's.
     ...(charge.taxCodeId !== undefined ? { taxCodeId: charge.taxCodeId } : {}),
-    invoiceSeparately: charge.invoiceSeparately
+    ...(charge.invoiceSeparately !== undefined
+      ? { invoiceSeparately: charge.invoiceSeparately }
+      : {})
   };
 
   // The agreement is the line's own, read under the caller's company.
@@ -11047,7 +11078,7 @@ export async function getContracts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** `Schedule` lists service contracts, `Project` project contracts;
      *  omitted lists both. */
     billingBasis?: ContractBillingBasis;
@@ -11513,8 +11544,12 @@ export async function updateContractInvoiceAutomation(
  *  leave the line's as it is); null clears it. */
 type ContractLineInput = Omit<
   z.infer<typeof customerContractLineValidator>,
-  "id" | "taxCodeId"
-> & { taxCodeId?: string | null };
+  "id" | "taxCodeId" | "noticePercent" | "noticeWindowDays"
+> & {
+  taxCodeId?: string | null;
+  noticePercent?: number;
+  noticeWindowDays?: number;
+};
 
 /**
  * Adds a line to a Draft contract; the item must be one the contract's basis
@@ -14063,7 +14098,7 @@ export async function saveQuoteLineWithPrices(
     lineId: string;
     line: Record<string, unknown>;
     removedQuantities: number[];
-    priceRows: Record<string, unknown>[];
+    priceRows: QuoteLinePriceRow[];
   }
 ): Promise<void> {
   const { companyId, quoteId, lineId, line, removedQuantities, priceRows } =
@@ -14076,7 +14111,7 @@ export async function saveQuoteLineWithPrices(
     // a line can't be re-parented onto another document.
     const result = await trx
       .updateTable("quoteLine")
-      .set({ ...line, quoteId } as never)
+      .set({ ...line, quoteId })
       .where("id", "=", lineId)
       .where("quoteId", "=", quoteId)
       .where("companyId", "=", companyId)
@@ -14103,7 +14138,7 @@ export async function saveQuoteLineWithPrices(
           priceRows.map((row) => ({
             ...row,
             priceTrace: row.priceTrace ? JSON.stringify(row.priceTrace) : null
-          })) as never
+          }))
         )
         .execute();
     }
@@ -15880,6 +15915,7 @@ export async function emailQuote(
     quote: NonNullable<Awaited<ReturnType<typeof getQuote>>["data"]>;
     customerContactId: string;
     cc?: string[];
+    bcc?: string[];
     fileName: string;
     documentFilePath: string;
   }
@@ -15933,6 +15969,7 @@ export async function emailQuote(
     document: true,
     to: [user.data.email, customerContact.data.contact!.email!],
     cc: args.cc?.length ? args.cc : undefined,
+    bcc: args.bcc?.length ? args.bcc : undefined,
     from: user.data.email,
     subject: `Quote ${getQuoteDisplayId(args.quote)}`,
     html,

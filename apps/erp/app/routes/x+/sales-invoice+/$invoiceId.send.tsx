@@ -27,7 +27,8 @@ export async function action(args: ActionFunctionArgs) {
           via: "Email" as const,
           customerContact: input.data.customerContact,
           // The dialog always shows CC: none submitted is a list the person cleared.
-          cc: input.data.cc ?? []
+          cc: input.data.cc ?? [],
+          bcc: input.data.bcc ?? []
         }
       : {}),
     locale: getPreferenceHeaders(args.request).locale

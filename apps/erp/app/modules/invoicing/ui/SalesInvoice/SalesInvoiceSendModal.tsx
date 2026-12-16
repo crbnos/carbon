@@ -13,12 +13,11 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { CustomerContact, EmailRecipients, Submit } from "~/components/Form";
+import { CustomerContact, Recipients, Submit } from "~/components/Form";
 import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 import type { action } from "~/routes/x+/sales-invoice+/$invoiceId.send";
 import { path } from "~/utils/path";
@@ -32,7 +31,7 @@ type SalesInvoiceSendModalProps = {
   defaultCc: string[];
 };
 
-/** Emails a posted invoice to the contact and CC the person picks. */
+/** Emails a posted invoice to the contact, CC and BCC the person picks. */
 export default function SalesInvoiceSendModal({
   open,
   onClose,
@@ -81,20 +80,39 @@ function SalesInvoiceSendForm({
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <VStack spacing={4}>
-          <CustomerContact
-            name="customerContact"
-            customer={customerId ?? undefined}
-            warnIfNoEmail
-            onMissingEmailChange={setContactMissingEmail}
-          />
-          <EmailRecipients
-            name="cc"
-            label={t`CC`}
-            type="employee"
-            customerId={customerId ?? undefined}
-          />
-        </VStack>
+        {/* Post Invoice's recipients box, without its Send row: this sends
+            by email. CC starts open when there is a default CC, since a
+            collapsed row posts none of its addresses. */}
+        <Recipients.Root defaultShown={defaultCc.length > 0 ? ["cc"] : []}>
+          <Recipients.Row
+            label={t`To`}
+            end={
+              <>
+                <Recipients.Reveal row="cc">{t`CC`}</Recipients.Reveal>
+                <Recipients.Reveal row="bcc">{t`BCC`}</Recipients.Reveal>
+              </>
+            }
+          >
+            <CustomerContact
+              name="customerContact"
+              label=""
+              aria-label={t`To`}
+              customer={customerId ?? undefined}
+              warnIfNoEmail
+              onMissingEmailChange={setContactMissingEmail}
+            />
+          </Recipients.Row>
+          <Recipients.Row id="cc" label={t`CC`} htmlFor="cc" collapsed>
+            <Recipients.Input name="cc" customerId={customerId ?? undefined} />
+          </Recipients.Row>
+          <Recipients.Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed>
+            <Recipients.Input
+              name="bcc"
+              placeholder={t`Hidden from the other recipients`}
+              customerId={customerId ?? undefined}
+            />
+          </Recipients.Row>
+        </Recipients.Root>
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={onClose}>

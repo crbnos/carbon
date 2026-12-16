@@ -945,6 +945,9 @@ msgstr "{bucket3Start}-{b3} jours"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ jours"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# approbateur ne peut pas approuver} other {# approbateurs ne peuvent pas approuver}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "Majoration {categoryLabel} pour la quantité {quantity}"
 
@@ -1286,6 +1289,9 @@ msgstr "{missingCount} écritures manquantes et {mismatchCount} mois non concord
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# pièce cochée nécessite un fournisseur. Choisissez-en un ou décochez-la.} other {# pièces cochées nécessitent un fournisseur. Choisissez-en un ou décochez-les.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} à {station}"
 
@@ -1489,6 +1495,9 @@ msgstr "{selectedTotal} sélectionné(s) — actions"
 
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} n'a pas de composants enregistrés dans Carbon. Construisez à partir de la nomenclature de l'article à la place."
+
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} sur {differingDocuments} documents en écart"
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# ligne ignorée} other {# lignes ignorées}}"
@@ -3328,8 +3337,11 @@ msgstr "Ajouter un paramètre (procédures uniquement)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Ajoutez une imprimante dans les paramètres d'impression pour imprimer les étiquettes directement."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Ajoutez une date promise avant de finaliser ce bon de commande."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Ajouter une exigence"
@@ -6167,6 +6179,9 @@ msgstr "Lots de production à retourner"
 msgid "Batching"
 msgstr "Regroupement en lots"
 
+msgid "BCC"
+msgstr ""
+
 msgid "BCC Email"
 msgstr "BCC E-mail"
 
@@ -6760,6 +6775,9 @@ msgstr "En acceptant l'invitation, vous acceptez les <0>Conditions d'utilisation
 
 msgid "By characteristic"
 msgstr "Par caractéristique"
+
+msgid "By Customer"
+msgstr "Par client"
 
 msgid "By default it'll be 30 min post start time"
 msgstr "Par défaut, ce sera 30 minutes après l'heure de début"
@@ -7563,6 +7581,9 @@ msgstr "Vérifiez votre email"
 
 msgid "Checked for each unit once units are added"
 msgstr "Vérifiée pour chaque unité une fois les unités ajoutées"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Contrôlé à partir du <0/>, date de début de la comptabilité"
 
 msgid "Checked value"
 msgstr "Valeur vérifiée"
@@ -8644,6 +8665,9 @@ msgstr "Paramètres du mode console mis à jour"
 
 msgid "Console Operator"
 msgstr "Opérateur Console"
+
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Les comptes Opérateur console ne peuvent pas approuver : {consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "Opérateur console créé"
@@ -11769,6 +11793,9 @@ msgstr "Remise (%)"
 msgid "discount {was} → {now}"
 msgstr "remise {was} → {now}"
 
+msgid "Discount %"
+msgstr "Remise %"
+
 msgid "Discount and tax"
 msgstr "Remise et taxe"
 
@@ -11908,6 +11935,9 @@ msgstr "Modèle de document"
 msgid "Document Templates"
 msgstr "Modèles de documents"
 
+msgid "Document Total"
+msgstr "Total du document"
+
 msgid "Document Type"
 msgstr "Type de document"
 
@@ -11929,8 +11959,14 @@ msgstr "Les documents comptabilisés avant que Carbon ne conserve les écritures
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Documents exporte les factures, factures d'achat et paiements en tant que documents natifs du fournisseur ; leurs écritures sont enregistrées comme couvertes par le document. Il récupère également les paiements enregistrés dans le fournisseur dans Carbon, fermant la facture ou facture d'achat correspondante et comptabilisant une écriture du grand livre Carbon. Désactivé les enregistre comme volontairement exclus."
 
+msgid "Documents That Differ"
+msgstr "Documents en écart"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Les documents que vous ouvrez s'afficheront ici pour un accès rapide."
+
+msgid "Does not tie"
+msgstr "Ne concorde pas"
 
 msgid "Dollar Utilization"
 msgstr "Utilisation en dollars"
@@ -11952,6 +11988,9 @@ msgstr "Ne pas mettre en pause"
 
 msgid "Don't see a serial number?"
 msgstr "Vous ne voyez pas de numéro de série ?"
+
+msgid "Don't send"
+msgstr ""
 
 msgid "Don't show this again"
 msgstr "Ne plus afficher"
@@ -13656,6 +13695,9 @@ msgstr "Chaque entrée dans la plage et chaque changement apporté à celle-ci"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Tous les tests dans le périmètre réussissent dans votre système configuré, avec vos données."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Chaque ligne de facture et d'avoir comptabilisée sur une période, avec rapprochement au grand livre"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Chaque ordre de fabrication de {name} est terminé. Est-il fait?"
 
@@ -14553,6 +14595,9 @@ msgstr "Champs"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "Montant"
+
 msgid "File"
 msgstr "Fichier"
 
@@ -15009,6 +15054,9 @@ msgstr "Stock libre chaque semaine pouvant être promis à une nouvelle commande
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Geler l'ancien système, aucune nouvelle transaction"
+
+msgid "Freight"
+msgstr "Frais de port"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Fret facturé au client pour cette ligne, distinct du prix unitaire de la ligne."
@@ -15705,6 +15753,9 @@ msgstr "Valeur hexadécimale"
 
 msgid "Hidden"
 msgstr "Masqué"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "Masqué à cette étape"
@@ -17064,6 +17115,9 @@ msgstr "Factures"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Les factures et les factures fournisseur se synchronisent après l'activation de la comptabilité"
 
+msgid "Invoices and Memos"
+msgstr "Factures et avoirs"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Les factures sont créées en brouillon. Rien n'est comptabilisé ni envoyé par e-mail tant que vous ne le faites pas."
 
@@ -18118,6 +18172,9 @@ msgstr "Quitter cette page"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Laissez Valeur vide pour imprimer le champ personnalisé « {0} »."
+
+msgid "Ledger"
+msgstr "Grand livre"
 
 msgid "Left item"
 msgstr "Élément de gauche"
@@ -20212,6 +20269,12 @@ msgstr "Actif net de droit d'utilisation :"
 msgid "Net ROU Asset"
 msgstr "Actif ROU net"
 
+msgid "Net Sales"
+msgstr "Ventes nettes"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Ventes nettes, suppléments et frais de port"
+
 msgid "Net Unit Price"
 msgstr "Prix unitaire net"
 
@@ -22048,6 +22111,9 @@ msgstr "Normal"
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Pas une table mais un solde du grand livre : le coût s'accumule à mesure que les composants d'OF sont émis et s'annule lorsque l'OF est reçu en stock."
 
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Pas un employé actif : {inactiveNames}"
+
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
 msgstr "Non appliqué : {0}"
@@ -22284,11 +22350,17 @@ msgstr "Rien à reconnaître pour le moment. Les revenus suivent ce que les fact
 msgid "Nothing to review"
 msgstr "Rien à examiner"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Rien à rapprocher avant la mise en place de la comptabilité"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Rien n'a été appliqué. Vérifiez la proposition mise à jour et appliquez à nouveau."
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Rien n'a été importé. Corriger ces lignes :"
+
+msgid "Nothing will be sent."
+msgstr ""
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Rien pour le moment. Une étape n'offre des valeurs qu'une fois configurée."
@@ -23350,6 +23422,9 @@ msgstr "Compte général Autres produits pour les intérêts mensuels gagnés su
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Les autres paiements qu’elle finance ou rembourse sont d’abord désimputés ; ils restent comptabilisés."
+
+msgid "Other Sources"
+msgstr "Autres sources"
 
 msgid "Other Type"
 msgstr "Autre Type"
@@ -24674,6 +24749,9 @@ msgstr "Posté une fois, corrigé 1 fois."
 
 msgid "Posted once, no corrections."
 msgstr "Posté une fois, aucune correction."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Comptabilisation"
@@ -27279,6 +27357,9 @@ msgstr "Email Répondre à"
 msgid "Report"
 msgstr "Rapport"
 
+msgid "Report to Ledger"
+msgstr "Rapprochement avec le grand livre"
+
 msgid "Reporting"
 msgstr "Rapports"
 
@@ -27751,6 +27832,9 @@ msgstr "Lieu de retour"
 msgid "Return Number"
 msgstr "Numéro de retour"
 
+msgid "Return Order"
+msgstr "Ordre de retour"
+
 msgid "Return Quantity"
 msgstr "Quantité retournée"
 
@@ -27861,6 +27945,9 @@ msgstr "Revenu"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Compte de revenus pour les frais d’expédition facturés aux clients"
+
+msgid "Revenue Accounts"
+msgstr "Comptes de revenus"
 
 msgid "Revenue and expenses over a period"
 msgstr "Revenus et charges sur une période"
@@ -28415,6 +28502,9 @@ msgstr "Ventes et devis"
 msgid "Sales & Revenue"
 msgstr "Ventes et revenus"
 
+msgid "Sales by Customer"
+msgstr "Ventes par client"
+
 msgid "Sales contact"
 msgstr "Contact commercial"
 
@@ -28423,6 +28513,9 @@ msgstr "Contact commercial"
 
 msgid "Sales Dashboard"
 msgstr "Tableau de bord des ventes"
+
+msgid "Sales Detail"
+msgstr "Détail des ventes"
 
 msgid "Sales Discounts"
 msgstr "Remises commerciales"
@@ -29038,6 +29131,9 @@ msgstr "Rechercher des opérateurs..."
 msgid "Search or create..."
 msgstr "Rechercher ou créer..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Rechercher des pièces..."
 
@@ -29557,13 +29653,28 @@ msgstr "Envoyer la demande d'achat"
 msgid "Send RFQ to Suppliers"
 msgstr "Envoyer l'appel d'offres aux fournisseurs"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Envoyer à Carbon"
 
 msgid "Send via"
-msgstr "Envoyer via"
-
-msgid "Send Via"
 msgstr "Envoyer via"
 
 msgid "Send via email"
@@ -30018,9 +30129,6 @@ msgstr "Partagez un lien de portail personnalisé pour que les clients puissent 
 
 msgid "Share link"
 msgstr "Partager le lien"
-
-msgid "Share Link"
-msgstr "Lien de partage"
 
 msgid "Share Quote"
 msgstr "Partager le devis"
@@ -33282,6 +33390,9 @@ msgstr "De la location"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "L'actif loué devient une immobilisation qui se déprécie à partir de la date d'exercice. Ses paiements dus après cette date sont retirés. Les autres immobilisations de la location ne changent pas."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "Le grand livre n'a pas pu être lu. Rechargez la page pour réessayer."
+
 msgid "The ledger has entries"
 msgstr "Le grand livre contient des écritures"
 
@@ -34836,6 +34947,9 @@ msgstr "Rapprochement"
 msgid "Tie-Out unavailable"
 msgstr "Rapprochement indisponible"
 
+msgid "Ties to Trial Balance"
+msgstr "Concorde avec la balance de vérification"
+
 msgid "tight"
 msgstr "serré"
 
@@ -35594,9 +35708,6 @@ msgstr "Tapez un nom pour créer un libellé."
 
 msgid "Type a value and press Enter…"
 msgstr "Tapez une valeur et appuyez sur Entrée…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Tapez un e-mail et appuyez sur Entrée pour ajouter un destinataire externe"
 
 msgid "Type of Permission Update"
 msgstr "Type de mise à jour d'autorisation"

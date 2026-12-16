@@ -19,8 +19,8 @@ test.describe("purchasing.approval-promised-date", () => {
   // Changes the company's purchasing settings and approval rules, so it runs
   // alone (`*.settings.e2e.ts`) and puts them back.
   // An approval is refused while a line has no promised date, and the
-  // approver is told why: the toast once went missing on the redirect.
-  test("approving an order with no promised date is refused, and says why", async ({
+  // approver is told which line before submitting.
+  test("approving an order with no promised date names the line, before submitting", async ({
     carbon,
     page,
     baseURL,
@@ -60,13 +60,15 @@ test.describe("purchasing.approval-promised-date", () => {
 
       await app.goto(`/x/purchase-order/${order.id}/details`);
       await ui.press("Approve");
-      await ui.press("Approve", { saves: true });
+      const dialog = page.getByRole("dialog");
       await expect(
-        page.locator("[data-sonner-toast]").filter({
-          hasText:
-            "Add a promised date before you finalize this purchase order."
-        })
+        dialog.getByText(
+          `Add a promised date to ${part.readableId} before you approve this purchase order.`
+        )
       ).toBeVisible();
+      await expect(
+        dialog.getByRole("button", { name: "Approve", exact: true })
+      ).toBeDisabled();
       await order.assert.hasStatus("Needs Approval");
     } finally {
       // The company as it was: no rule, and the switch as found.

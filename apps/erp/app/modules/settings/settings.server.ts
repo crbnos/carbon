@@ -119,7 +119,6 @@ import { formatDateTimeInZone } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { canResendToPrinter } from "@carbon/utils/labels";
-import { unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { parseTime } from "@internationalized/date";
 import { nanoid } from "nanoid";
@@ -163,6 +162,7 @@ import {
   serialNumberTimings,
   stepOrderPolicies,
   subsidiaryValidator,
+  taggableTables,
   taxCodeMappingEntrySchema,
   timekeepingControlsModes,
   timesheetTimecardChecks,
@@ -3054,23 +3054,24 @@ export const transferCompanyOwnership = defineServiceFn({
  */
 export const setRecordTags = defineServiceFn({
   input: z.object({
-    table: z.string().min(1),
+    table: z.enum(taggableTables),
     ids: z.array(z.string()),
     tags: z.array(z.string())
   }),
   permission: "employee",
   async run(ctx, { table, ids, tags }) {
-    const { error } = await ctx.asCaller.supabase
-      // @ts-expect-error: the table is the caller's, for any taggable record
-      .from(table)
-      .update(
-        unchecked({
-          tags,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
-      .in(unchecked("id"), ids);
+    const client = ctx.asCaller.supabase;
+    const { error } =
+      table === "suggestion"
+        ? await client.from("suggestion").update({ tags }).in("id", ids)
+        : await client
+            .from(table)
+            .update({
+              tags,
+              updatedBy: ctx.auditUserId,
+              updatedAt: datetime.timestamp()
+            })
+            .in("id", ids);
     if (error)
       return new InternalFailure({
         message: "Failed to update tags",
@@ -3901,7 +3902,7 @@ export const getApiKeys = defineServiceFn({
       await service.getApiKeys(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4023,7 +4024,7 @@ export const getCurrentSequence = defineServiceFn({
       ctx,
       await service.getCurrentSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4043,7 +4044,7 @@ export const getCustomField = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCustomField(ctx.asCaller.supabase, input.id as never)
+      await service.getCustomField(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4067,7 +4068,7 @@ export const getCustomFields = defineServiceFn({
       ctx,
       await service.getCustomFields(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4243,7 +4244,7 @@ export const getCustomFieldsTables = defineServiceFn({
       await service.getCustomFieldsTables(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4264,7 +4265,7 @@ export const getIntegration = defineServiceFn({
       ctx,
       await service.getIntegration(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4314,7 +4315,7 @@ export const getNextSequence = defineServiceFn({
       ctx,
       await service.getNextSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4352,7 +4353,7 @@ export const getSequence = defineServiceFn({
       ctx,
       await service.getSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4383,7 +4384,7 @@ export const getSequences = defineServiceFn({
       await service.getSequences(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4404,7 +4405,7 @@ export const getSequencesList = defineServiceFn({
       ctx,
       await service.getSequencesList(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4435,7 +4436,7 @@ export const getItemSerialSequences = defineServiceFn({
       await service.getItemSerialSequences(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4456,7 +4457,7 @@ export const getItemSerialSequence = defineServiceFn({
       ctx,
       await service.getItemSerialSequence(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4593,7 +4594,7 @@ export const deleteItemSerialSequence = defineServiceFn({
       ctx,
       await service.deleteItemSerialSequence(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4674,7 +4675,7 @@ export const getDocumentTemplate = defineServiceFn({
       await service.getDocumentTemplate(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.documentType as never
+        input.documentType
       )
     );
   }
@@ -4713,7 +4714,7 @@ export const getDocumentTemplateConfig = defineServiceFn({
     return await service.getDocumentTemplateConfig(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.documentType as never
+      input.documentType
     );
   }
 });
@@ -4757,7 +4758,7 @@ export const resolveSections = defineServiceFn({
     return await service.resolveSections(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.ids).build() as never
+      payload(ctx, input.ids).build()
     );
   }
 });
@@ -4775,7 +4776,7 @@ export const getWebhook = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getWebhook(ctx.asCaller.supabase, input.id as never)
+      await service.getWebhook(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4804,7 +4805,7 @@ export const getWebhooks = defineServiceFn({
       await service.getWebhooks(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4855,9 +4856,9 @@ export const updateSequence = defineServiceFn({
       ctx,
       await service.updateSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id,
-        payload(ctx, input.sequence).forUpdate() as never
+        payload(ctx, input.sequence).forUpdate()
       )
     );
   }

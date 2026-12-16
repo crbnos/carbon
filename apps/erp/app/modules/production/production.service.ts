@@ -205,7 +205,7 @@ import {
 import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
-import { groupBy, unchecked } from "@carbon/utils/object";
+import { groupBy, pick } from "@carbon/utils/object";
 import {
   type PhotoCaptures,
   photoCapturesColumn,
@@ -234,6 +234,7 @@ import {
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   type ExpressionBuilder,
+  type Insertable,
   type QueryCreator,
   type RawBuilder,
   sql,
@@ -357,7 +358,6 @@ import {
 import type {
   ItemOrderStatus,
   ItemShortfall,
-  Job,
   JobMaterialPurchaseOrderLine,
   JobMaterialSupplyJobLine,
   JobReceiptTracking
@@ -1570,7 +1570,11 @@ export const getPartDocuments = async (
 export async function getJobDocumentsWithItemId(
   client: SupabaseClient<Database>,
   companyId: string,
-  job: Pick<Job, "id" | "salesOrderLineId" | "quoteLineId">,
+  job: {
+    id: string | null;
+    salesOrderLineId: string | null;
+    quoteLineId: string | null;
+  },
   itemId: string
 ): Promise<StorageItem[]> {
   const itemFiles = await getPartDocuments(client, companyId, { itemId });
@@ -2005,7 +2009,7 @@ export const JOBS_PAGING: Paging = {
 export async function getJobs(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("jobs")
@@ -2088,7 +2092,7 @@ export async function getJobMaterialsWithQuantityOnHand(
   jobId: string,
   companyId: string,
   locationId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client.rpc(
     "get_job_quantity_on_hand",
@@ -2539,9 +2543,7 @@ export async function getJobOrderStatusMap(
   companyId: string,
   locationId: string,
   jobStatus: string | null | undefined,
-  materials: NonNullable<
-    Awaited<ReturnType<typeof getJobMaterialsWithQuantityOnHand>>["data"]
-  >,
+  materials: (OrderStatusBuildMaterial & JobItemAvailability)[],
   asOfDate?: string
 ): Promise<Record<string, ItemOrderStatus>> {
   // Completed/Draft/Cancelled/Closed jobs show no procurement indicators.
@@ -2666,7 +2668,7 @@ export const JOB_OPERATIONS_PAGING: Paging = {
 export async function getJobOperations(
   client: SupabaseClient<Database>,
   jobId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("jobOperation")
@@ -2811,7 +2813,7 @@ export async function getJobOperationStepRecords(
   jobId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client.rpc("get_job_operation_step_records", {
@@ -3098,7 +3100,7 @@ export const PROCEDURES_PAGING: Paging = {
 export async function getProcedures(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("procedures")
@@ -3162,7 +3164,7 @@ export const PRODUCTION_EVENTS_PAGING: Paging = {
 export async function getProductionEvents(
   client: SupabaseClient<Database>,
   jobOperationIds: string[],
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("productionEvent")
@@ -3218,7 +3220,7 @@ export async function getProductionPlanning(
   companyId: string,
   periods: string[],
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** Today on the location's calendar (ISO date): the day each item's
      *  planning horizon is counted from. */
     asOf: string;
@@ -3279,7 +3281,7 @@ export async function getProductionProjections(
   periods: string[],
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client.rpc(
@@ -3324,7 +3326,7 @@ export const PRODUCTION_QUANTITIES_PAGING: Paging = {
 export async function getProductionQuantities(
   client: SupabaseClient<Database>,
   jobOperationIds: string[],
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("productionQuantity")
@@ -3409,7 +3411,7 @@ export const PAUSE_REASONS_PAGING: Paging = {
 export async function getPauseReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("pauseReason")
@@ -3459,7 +3461,7 @@ export const SCRAP_REASONS_PAGING: Paging = {
 export async function getScrapReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("scrapReason")
@@ -3494,7 +3496,7 @@ export async function getFailureMode(
 export async function getFailureModes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("maintenanceFailureMode")
@@ -3545,7 +3547,7 @@ export async function getMaintenanceDispatch(
 export async function getMaintenanceDispatches(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; status?: string }
+  args?: GenericQueryFilters & { search?: string | null; status?: string }
 ) {
   let query = client
     .from("maintenanceDispatch")
@@ -3637,7 +3639,7 @@ export async function getMaintenanceSchedule(
 export async function getMaintenanceSchedules(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; active?: boolean }
+  args?: GenericQueryFilters & { search?: string | null; active?: boolean }
 ) {
   let query = client
     .from("maintenanceSchedules")
@@ -5492,7 +5494,7 @@ export async function insertJob(
     skipRecalculate?: boolean;
     createdByMrp?: boolean;
     methodSource?: "item" | "quoteLine";
-    source?: JobSource;
+    source?: JobSource | null;
   }
 ): Promise<{
   data: { id: string; jobId: string } | null;
@@ -6001,14 +6003,12 @@ export async function updateJob(
 
   return client
     .from("job")
-    .update(
-      unchecked({
-        ...sanitize(updates),
-        ...(priority !== undefined && { priority }),
-        updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-    )
+    .update({
+      ...sanitize(updates),
+      ...(priority !== undefined && { priority }),
+      updatedBy,
+      updatedAt: new Date().toISOString()
+    })
     .eq("id", id)
     .eq("companyId", companyId)
     .select("id")
@@ -6338,7 +6338,12 @@ export async function upsertJobOperation(
 export async function upsertJobOperationStep(
   client: SupabaseClient<Database>,
   jobOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof operationStepValidator>,
+        "id" | "minValue" | "maxValue"
+      > & {
+        minValue?: number | null;
+        maxValue?: number | null;
         companyId: string;
         createdBy: string;
       })
@@ -6347,10 +6352,10 @@ export async function upsertJobOperationStep(
         "id" | "minValue" | "maxValue"
       > & {
         id: string;
-        minValue: number | null;
-        maxValue: number | null;
+        minValue?: number | null;
+        maxValue?: number | null;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in jobOperationStep) {
@@ -6535,7 +6540,7 @@ export async function upsertJobOperationStepSlide(
         >["annotations"];
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in slide) {
@@ -6564,7 +6569,7 @@ export async function upsertJobOperationParameter(
     | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in jobOperationParameter) {
@@ -6640,7 +6645,7 @@ export async function upsertJobOperationTool(
     | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in jobOperationTool) {
@@ -9119,7 +9124,7 @@ export const JOB_OPERATION_BATCHES_PAGING: Paging = {
 export async function getJobOperationBatches(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("jobOperationBatch")
@@ -11522,7 +11527,7 @@ export async function upsertAssemblyInstructionStepSlide(
         >["annotations"];
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in slide) {
@@ -17905,27 +17910,56 @@ async function copyStepSlides(
   }
 }
 
+type OperationTarget = "job" | "method" | "quote";
+
+type OperationChildRow<
+  T extends OperationTarget,
+  Kind extends "Parameter" | "Step" | "Tool" | "ToolStep"
+> = Insertable<KyselyDatabase[`${T}Operation${Kind}`]>;
+
 /** The parameters, steps and tools of every operation of one method level,
  *  collected by a get-method flow and written by insertOperationChildren. */
-type OperationChildren = {
-  parameters: Record<string, unknown>[];
+type OperationChildren<T extends OperationTarget> = {
+  parameters: OperationChildRow<T, "Parameter">[];
   // `row` carries its operationId; the copy gives it a new id.
   steps: {
     sourceStepId: string | null | undefined;
-    row: Record<string, unknown>;
+    row: OperationChildRow<T, "Step"> & { operationId: string };
   }[];
   // `sourceStepIds` are the source tool's step links, remapped onto the copy.
   tools: {
-    row: Record<string, unknown>;
+    row: OperationChildRow<T, "Tool"> & { operationId: string };
     sourceStepIds: Array<string | null> | null;
   }[];
 };
 
-const newOperationChildren = (): OperationChildren => ({
+const newOperationChildren = <
+  T extends OperationTarget
+>(): OperationChildren<T> => ({
   parameters: [],
   steps: [],
   tools: []
 });
+
+const operationToolStepRow: {
+  [T in OperationTarget]: (
+    toolId: string,
+    stepId: string
+  ) => OperationChildRow<T, "ToolStep">;
+} = {
+  job: (toolId, stepId) => ({
+    jobOperationToolId: toolId,
+    jobOperationStepId: stepId
+  }),
+  method: (toolId, stepId) => ({
+    methodOperationToolId: toolId,
+    methodOperationStepId: stepId
+  }),
+  quote: (toolId, stepId) => ({
+    quoteOperationToolId: toolId,
+    quoteOperationStepId: stepId
+  })
+};
 
 // The id() prefixes of the step and tool tables (their column defaults).
 const STEP_ID_PREFIX = { job: null, method: null, quote: "qoa" } as const;
@@ -17937,22 +17971,21 @@ const TOOL_ID_PREFIX = { job: "jot", method: null, quote: "qot" } as const;
  * Step and tool ids are made here: RETURNING has no order guarantee to pair
  * them with their source rows. Returns source step id -> new step id.
  */
-async function insertOperationChildren(
+async function insertOperationChildren<T extends OperationTarget>(
   trx: Transaction<KyselyDatabase>,
-  target: "job" | "quote" | "method",
+  target: T,
   sourceSlideTable:
     | "methodOperationStepSlide"
     | "jobOperationStepSlide"
     | "quoteOperationStepSlide",
-  children: OperationChildren,
+  children: OperationChildren<T>,
   companyId: string,
   userId: string
 ): Promise<Record<string, string>> {
-  const table = (name: string) => `${target}Operation${name}` as never;
   for (const rows of chunked(children.parameters)) {
     await trx
-      .insertInto(table("Parameter"))
-      .values(rows as never)
+      .insertInto(`${target}OperationParameter` as const)
+      .values(rows)
       .execute();
   }
 
@@ -17968,8 +18001,8 @@ async function insertOperationChildren(
   const copiedSteps: { sourceStepId: string; stepId: string }[] = [];
   children.steps.forEach((step, i) => {
     if (!step.sourceStepId) return;
-    const stepId = stepIds[i]!;
-    const operationId = step.row.operationId as string;
+    const stepId = stepIds[i];
+    const operationId = step.row.operationId;
     stepMap[step.sourceStepId] = stepId;
     stepMapByOperation[operationId] ??= {};
     stepMapByOperation[operationId][step.sourceStepId] = stepId;
@@ -17977,12 +18010,12 @@ async function insertOperationChildren(
   });
   const stepRows = children.steps.map((step, i) => ({
     ...step.row,
-    id: stepIds[i]!
+    id: stepIds[i]
   }));
   for (const rows of chunked(stepRows)) {
     await trx
-      .insertInto(table("Step"))
-      .values(rows as never)
+      .insertInto(`${target}OperationStep` as const)
+      .values(rows)
       .execute();
   }
   await copyStepSlides(
@@ -18001,27 +18034,24 @@ async function insertOperationChildren(
   );
   const toolRows = children.tools.map((tool, i) => ({
     ...tool.row,
-    id: toolIds[i]!
+    id: toolIds[i]
   }));
   for (const rows of chunked(toolRows)) {
     await trx
-      .insertInto(table("Tool"))
-      .values(rows as never)
+      .insertInto(`${target}OperationTool` as const)
+      .values(rows)
       .execute();
   }
   const toolStepRows = children.tools.flatMap((tool, i) =>
     remapStepIds(
       tool.sourceStepIds,
-      stepMapByOperation[tool.row.operationId as string] ?? {}
-    ).map((stepId) => ({
-      [`${target}OperationToolId`]: toolRows[i]!.id,
-      [`${target}OperationStepId`]: stepId
-    }))
+      stepMapByOperation[tool.row.operationId] ?? {}
+    ).map((stepId) => operationToolStepRow[target](toolIds[i], stepId))
   );
   for (const rows of chunked(toolStepRows)) {
     await trx
-      .insertInto(table("ToolStep"))
-      .values(rows as never)
+      .insertInto(`${target}OperationToolStep` as const)
+      .values(rows)
       .execute();
   }
   return stepMap;
@@ -18115,10 +18145,7 @@ export async function copyMethodCorrections(
       })
     );
     for (const rows of chunked(operationRows)) {
-      await trx
-        .insertInto("methodOperation")
-        .values(rows as never)
-        .execute();
+      await trx.insertInto("methodOperation").values(rows).execute();
     }
 
     const sourceOperationIds = [...operationIdMap.keys()];
@@ -18153,7 +18180,7 @@ export async function copyMethodCorrections(
             .execute(),
       (link) => link.methodOperationToolId
     );
-    const children = newOperationChildren();
+    const children = newOperationChildren<"method">();
     children.steps.push(
       ...steps.map(
         ({
@@ -18169,7 +18196,7 @@ export async function copyMethodCorrections(
             operationId: operationIdMap.get(step.operationId)!,
             companyId,
             createdBy: userId
-          } as Record<string, unknown>
+          }
         })
       )
     );
@@ -18240,7 +18267,7 @@ export async function copyMethodCorrections(
               : null,
             createdBy: userId
           })
-        ) as never
+        )
       )
       .execute();
     // A correction line can be used at a routing step or a correction step.
@@ -18294,10 +18321,17 @@ export type JobCorrectionDefinition = {
   operations: {
     /** The source method operation, which materials point at. */
     key: string;
-    operation: Record<string, unknown>;
+    operation: {
+      processId: string;
+      operationOrder: Database["public"]["Enums"]["methodOperationOrder"];
+      workInstruction: Json;
+    } & Record<string, unknown>;
     /** Step rows, each with its slides (images and 3D views). */
     steps: {
-      row: Record<string, unknown>;
+      row: Pick<
+        Database["public"]["Tables"]["methodOperationStep"]["Row"],
+        (typeof CORRECTION_STEP_COLUMNS)[number]
+      >;
       slides: Record<string, unknown>[];
     }[];
     tools: { toolId: string; quantity: number }[];
@@ -18306,7 +18340,7 @@ export type JobCorrectionDefinition = {
   materials: {
     itemId: string;
     itemType: string;
-    methodType: string;
+    methodType: Database["public"]["Enums"]["methodType"];
     description: string;
     quantity: number;
     unitOfMeasureCode: string;
@@ -18480,9 +18514,7 @@ async function snapshotJobCorrections(
           steps: steps
             .filter((step) => step.operationId === operation.id)
             .map((step) => ({
-              row: Object.fromEntries(
-                CORRECTION_STEP_COLUMNS.map((column) => [column, step[column]])
-              ),
+              row: pick(step, [...CORRECTION_STEP_COLUMNS]),
               slides: slides
                 .filter((slide) => slide.stepId === step.id)
                 .map((slide) => ({
@@ -19632,7 +19664,7 @@ async function saveBackMethod(
     )) {
       await trx.insertInto("methodOperation").values(chunk).execute();
     }
-    const children = newOperationChildren();
+    const children = newOperationChildren<"method">();
     const operationIdMap: Parameters<
       typeof insertSavedBackMaterials
     >[1]["operationIdMap"] = {};
@@ -20065,10 +20097,10 @@ export async function getMethod(
               operationRows.map((row, i) => ({
                 ...row,
                 id: operationIds[i]!.id
-              })) as never
+              }))
             )
             .execute();
-          const operationChildren = newOperationChildren();
+          const operationChildren = newOperationChildren<"method">();
           sourceOperations.data.forEach((operation, index) => {
             const id = operationIds[index]?.id;
             if (operation.id && id) operationIdMap.set(operation.id, id);
@@ -20147,7 +20179,7 @@ export async function getMethod(
                     sourceStepId: (
                       methodOperationStep as Array<{ id?: string | null }>
                     )[i]?.id,
-                    row: row as Record<string, unknown>
+                    row
                   }))
                 );
               }
@@ -20880,10 +20912,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"job">();
 
               for (const [index, operation] of sourceOperations.entries()) {
                 const operationId = operationIds[index]?.id;
@@ -20984,7 +21016,7 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
@@ -21793,10 +21825,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"job">();
 
               for (const [index, operation] of (
                 relatedOperations.data ?? []
@@ -21879,7 +21911,7 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
@@ -22717,10 +22749,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"quote">();
 
               for (const [index, operation] of sourceOperations.entries()) {
                 const operationId = operationIds[index]?.id;
@@ -22816,7 +22848,7 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
@@ -23311,10 +23343,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"quote">();
 
               for (const [index, operation] of (
                 relatedOperations.data ?? []
@@ -23394,7 +23426,7 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
@@ -24103,10 +24135,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"job">();
 
             for (const [index, operation] of sourceOperationRows.entries()) {
               const operationId = operationIds[index]!.id;
@@ -24193,7 +24225,7 @@ export async function getMethod(
                         sourceStepId: (
                           jobOperationStep as Array<{ id?: string | null }>
                         )[i]?.id,
-                        row: row as Record<string, unknown>
+                        row
                       }))
                     );
                   }
@@ -24478,10 +24510,10 @@ export async function getMethod(
               operationRows.map((row, i) => ({
                 ...row,
                 id: operationIds[i]!.id
-              })) as never
+              }))
             )
             .execute();
-          const operationChildren = newOperationChildren();
+          const operationChildren = newOperationChildren<"method">();
           sourceOperations.data.forEach((operation, index) => {
             const id = operationIds[index]?.id;
             if (operation.id && id) operationIdMap.set(operation.id, id);
@@ -24560,7 +24592,7 @@ export async function getMethod(
                     sourceStepId: (
                       methodOperationStep as Array<{ id?: string | null }>
                     )[i]?.id,
-                    row: row as Record<string, unknown>
+                    row
                   }))
                 );
               }
@@ -25259,10 +25291,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"job">();
 
             for (const [index, operation] of (
               quoteOperations.data ?? []
@@ -25356,7 +25388,7 @@ export async function getMethod(
                         sourceStepId: (
                           quoteOperationStep as Array<{ id?: string | null }>
                         )[i]?.id,
-                        row: row as Record<string, unknown>
+                        row
                       }))
                     );
                   }
@@ -25703,10 +25735,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"quote">();
 
             for (const [index, operation] of (
               sourceQuoteOperations.data ?? []
@@ -25775,7 +25807,7 @@ export async function getMethod(
                       sourceStepId: (
                         quoteOperationStep as Array<{ id?: string | null }>
                       )[i]?.id,
-                      row: row as Record<string, unknown>
+                      row
                     }))
                   );
                 }
@@ -26291,10 +26323,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"quote">();
 
             for (const [index, operation] of (
               sourceQuoteOperations.data ?? []
@@ -26360,7 +26392,7 @@ export async function getMethod(
                       sourceStepId: (
                         quoteOperationStep as Array<{ id?: string | null }>
                       )[i]?.id,
-                      row: row as Record<string, unknown>
+                      row
                     }))
                   );
                 }
@@ -27233,8 +27265,8 @@ function getFieldKey(field: string, id: string) {
 
 type ProcedureForJob = {
   content: unknown;
-  steps: Record<string, unknown>[];
-  parameters: Record<string, unknown>[];
+  steps: Database["public"]["Tables"]["procedureStep"]["Row"][];
+  parameters: Database["public"]["Tables"]["procedureParameter"]["Row"][];
 };
 
 // One read per procedure per transaction, however many operations use it.
@@ -27284,7 +27316,11 @@ async function insertProcedureDataForJobOperation(
   const procedure = await readProcedureForJob(trx, procedureId, companyId);
   if (!procedure) return;
 
-  const copy = (row: Record<string, unknown>) => {
+  const copy = <
+    Row extends { id: string; procedureId: string; createdAt: string }
+  >(
+    row: Row
+  ) => {
     const {
       id: _id,
       procedureId: _procedureId,
@@ -27295,7 +27331,7 @@ async function insertProcedureDataForJobOperation(
   };
   const steps = procedure.steps.map((step) => ({
     ...copy(step),
-    description: toTiptapDoc(step.description as never)
+    description: toTiptapDoc(step.description)
   }));
   const parameters = procedure.parameters.map(copy);
 
@@ -27304,12 +27340,12 @@ async function insertProcedureDataForJobOperation(
   let write: QueryCreator<KyselyDatabase> = trx;
   if (steps.length > 0) {
     write = write.with("steps", (db) =>
-      db.insertInto("jobOperationStep").values(steps as never)
+      db.insertInto("jobOperationStep").values(steps)
     ) as unknown as QueryCreator<KyselyDatabase>;
   }
   if (parameters.length > 0) {
     write = write.with("parameters", (db) =>
-      db.insertInto("jobOperationParameter").values(parameters as never)
+      db.insertInto("jobOperationParameter").values(parameters)
     ) as unknown as QueryCreator<KyselyDatabase>;
   }
   await write
@@ -30447,8 +30483,7 @@ async function insertCorrectionOperations(
     workInstruction: toJson(entry.operation.workInstruction ?? {}),
     // The first runs alongside the triggering operation's successors until
     // the routing converges, as a rework's first copy does.
-    operationOrder:
-      i === 0 ? "With Previous" : (entry.operation.operationOrder as string),
+    operationOrder: i === 0 ? "With Previous" : entry.operation.operationOrder,
     jobId: input.jobId,
     jobMakeMethodId,
     order: triggerOrder + increment * (i + 1),
@@ -30462,7 +30497,7 @@ async function insertCorrectionOperations(
   }));
   const inserted = await trx
     .insertInto("jobOperation")
-    .values(correctionInserts as never)
+    .values(correctionInserts)
     .returning(["id"])
     .execute();
   const correctionOperationIds = inserted.map((row) => row.id);
@@ -30518,16 +30553,10 @@ async function insertCorrectionOperations(
     }))
   );
   for (const rows of chunked(stepRows)) {
-    await trx
-      .insertInto("jobOperationStep")
-      .values(rows as never)
-      .execute();
+    await trx.insertInto("jobOperationStep").values(rows).execute();
   }
   for (const rows of chunked(slideRows)) {
-    await trx
-      .insertInto("jobOperationStepSlide")
-      .values(rows as never)
-      .execute();
+    await trx.insertInto("jobOperationStepSlide").values(rows).execute();
   }
   for (const rows of chunked(toolRows)) {
     await trx.insertInto("jobOperationTool").values(rows).execute();
@@ -30652,7 +30681,7 @@ async function insertCorrectionOperations(
               stepId: stepIdMap.get(slide.stepId)!,
               companyId,
               createdBy: userId
-            })) as never
+            }))
           )
           .execute();
       }
@@ -30820,7 +30849,7 @@ async function insertCorrectionOperations(
             companyId,
             createdBy: userId
           };
-        }) as never
+        })
       )
       .execute();
   }

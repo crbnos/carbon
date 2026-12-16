@@ -169,7 +169,7 @@ export default function ServiceMakeMethodPage() {
         key={`corrections:${makeMethod.id}`}
         makeMethod={makeMethod}
         {...loaderData.corrections}
-        routingOperations={methodOperations as never}
+        routingOperations={methodOperations}
         tags={tags}
       />
       {permissions.is("employee") && (

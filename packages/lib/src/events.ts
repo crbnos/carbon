@@ -107,6 +107,8 @@ export type Events = {
     data: {
       to: string | string[];
       cc?: string | string[];
+      // Gets a copy the other recipients can't see.
+      bcc?: string | string[];
       from?: string;
       subject: string;
       text: string;
@@ -1210,6 +1212,8 @@ export type Events = {
       customerContactId: string;
       /** Exactly the CC the person chose; null: the default CC and receivables. */
       cc: string[] | null;
+      /** Who the person blind-copied, beside the sender's own copy. */
+      bcc?: string[];
       /** The person's locale: the PDF and email are formatted in it. */
       locale: string;
       /** The person sending it: the reply address of last resort, and a copy. */

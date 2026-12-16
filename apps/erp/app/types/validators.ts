@@ -37,7 +37,7 @@ export const contact = {
 export const hasContactNameOrEmail = (data: {
   firstName?: string;
   lastName?: string;
-  email?: string;
+  email?: string | null;
 }) =>
   Boolean(
     data.firstName?.trim() || data.lastName?.trim() || data.email?.trim()
@@ -49,7 +49,7 @@ export const contactNameOrEmailMessage = {
 };
 
 /** The rule "Require an Email on Supplier / Customer Contacts" adds. */
-export const hasContactEmail = (data: { email?: string }) =>
+export const hasContactEmail = (data: { email?: string | null }) =>
   Boolean(data.email?.trim());
 
 export const contactEmailRequiredMessage = {

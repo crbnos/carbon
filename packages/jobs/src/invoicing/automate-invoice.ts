@@ -356,6 +356,28 @@ export async function postSalesInvoiceUnattended(args: {
   return { outcome: "held", reason };
 }
 
+/** BCC: the person's chosen BCC, then the sender's own copy, as a person's
+ *  send always gave them; de-duplicated, never repeating a To or CC address. */
+export function invoiceEmailBcc(args: {
+  to: string;
+  cc: string[];
+  chosen?: string[] | null;
+  senderEmail?: string | null;
+}): string[] {
+  const seen = new Set([args.to, ...args.cc].map((e) => e.toLowerCase()));
+  return [
+    ...(args.chosen ?? []),
+    ...(args.senderEmail ? [args.senderEmail] : [])
+  ]
+    .map((email) => email.trim())
+    .filter((email) => {
+      const key = email.toLowerCase();
+      if (!email || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 /** CC: the person's chosen CC alone when set; else the customer's default
  *  CC, else the company's, plus the receivables mailbox — de-duplicated,
  *  never repeating the recipient. */
@@ -782,8 +804,9 @@ export async function attachPostedInvoicePdf(args: {
  * runs under the invoice's send lock (`waitForSalesInvoiceSendLock`), so of
  * two callers at once the second waits, then finds the invoice sent.
  *
- * @param args.recipient - The contact and CC a person chose. The CC replaces
- *   the default CC and the receivables mailbox.
+ * @param args.recipient - The contact, CC and BCC a person chose. The CC
+ *   replaces the default CC and the receivables mailbox; the BCC is recorded
+ *   in `sentTo` beside them.
  * @param args.senderUserId - The person who posted or sent it.
  * @param args.queuedAt - The `sendQueuedAt` this send ends; a failure leaves
  *   a newer queue alone.
@@ -796,7 +819,11 @@ export async function emailPostedInvoice(args: {
   companyId: string;
   invoiceId: string;
   /** The person's choice; absent = the invoice's stored contact and the default CC. */
-  recipient?: { customerContactId: string; cc: string[] | null };
+  recipient?: {
+    customerContactId: string;
+    cc: string[] | null;
+    bcc?: string[];
+  };
   locale?: string;
   senderUserId?: string;
   queuedAt?: string;
@@ -811,7 +838,11 @@ async function emailLockedInvoice(args: {
   client: Client;
   companyId: string;
   invoiceId: string;
-  recipient?: { customerContactId: string; cc: string[] | null };
+  recipient?: {
+    customerContactId: string;
+    cc: string[] | null;
+    bcc?: string[];
+  };
   locale?: string;
   senderUserId?: string;
   queuedAt?: string;
@@ -903,6 +934,18 @@ async function emailLockedInvoice(args: {
       receivablesEmail,
       chosen: args.recipient?.cc ?? null
     });
+    // The chosen BCC is recorded in sentTo; the sender's own copy is not.
+    const chosenBcc = invoiceEmailBcc({
+      to: recipient.email,
+      cc,
+      chosen: args.recipient?.bcc
+    });
+    const bcc = invoiceEmailBcc({
+      to: recipient.email,
+      cc,
+      chosen: chosenBcc,
+      senderEmail
+    });
 
     const template = SalesInvoiceEmail({
       ...document.email,
@@ -927,13 +970,7 @@ async function emailLockedInvoice(args: {
       to: recipient.email,
       cc: cc.length > 0 ? cc : undefined,
       // The sender's own copy, as a person's send always gave them.
-      bcc:
-        senderEmail &&
-        ![recipient.email, ...cc].some(
-          (email) => email.toLowerCase() === senderEmail.toLowerCase()
-        )
-          ? senderEmail
-          : undefined,
+      bcc: bcc.length > 0 ? bcc : undefined,
       replyTo,
       subject: `Invoice ${document.invoiceReadableId} from ${company.data.name}`,
       html,
@@ -962,7 +999,7 @@ async function emailLockedInvoice(args: {
       {
         sentTo: sandboxRecord
           ? sandboxRecord.sentTo
-          : [recipient.email, ...cc].join(", "),
+          : [recipient.email, ...cc, ...chosenBcc].join(", "),
         sendVia: "Email"
       },
       args.queuedAt

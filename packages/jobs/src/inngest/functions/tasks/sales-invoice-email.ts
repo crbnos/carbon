@@ -43,6 +43,7 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
       invoiceId,
       customerContactId,
       cc,
+      bcc,
       locale,
       senderUserId,
       queuedAt
@@ -53,7 +54,7 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
         db: getJobDatabaseClient(),
         companyId,
         invoiceId,
-        recipient: { customerContactId, cc },
+        recipient: { customerContactId, cc, bcc },
         locale,
         senderUserId,
         queuedAt

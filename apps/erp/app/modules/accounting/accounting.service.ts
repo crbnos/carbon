@@ -71,7 +71,10 @@ import {
 import {
   OPEN_ITEM_JOURNAL_STATUSES,
   GL_JOURNAL_STATUSES,
-  REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION
+  PRE_CUTOVER_JOURNAL_STATUSES,
+  RECEIVABLE_POSTING_DESCRIPTIONS,
+  REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
+  TAX_RECEIVED_POSTING_DESCRIPTION
 } from "@carbon/database/accounting-posting";
 import type {
   KyselyDatabase as DB,
@@ -107,6 +110,7 @@ import {
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
+import { debitSigned } from "@carbon/database/ledger";
 import {
   LEGACY_PURCHASE_RETURN_SHIPMENT,
   LEGACY_SALES_RETURN_SHIPMENT,
@@ -214,7 +218,6 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { formatDate, getDateNYearsAgo } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { earnsInterest } from "@carbon/utils/lessor-lease";
-import { unchecked } from "@carbon/utils/object";
 import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { requireAffected } from "@carbon/utils/require-affected";
 import {
@@ -386,6 +389,21 @@ import {
   summarizeLeaseLiabilities,
   closeIncomeStatement,
   getTrialBalanceRows,
+  queryReportRows,
+  type ReportFilter,
+  type ReportFilterOption,
+  type ReportSort,
+  reportQueryError,
+  type SalesDetailRow,
+  type SalesDetailShipment,
+  type SalesDetailTieOut,
+  salesDetailAmounts,
+  salesDetailDocumentDifferences,
+  salesDetailInvoiceRows,
+  salesDetailMemoRows,
+  salesDetailTotals,
+  tieOutAccount,
+  tieOutLine,
   trialBalanceLedgerSummary
 } from "./accounting.utils";
 import type {
@@ -1631,7 +1649,7 @@ export async function translateCompanyPeriodSeries(
   companyGroupId: string,
   companyId: string,
   targetCurrency: string,
-  buckets: ReportPeriodBucket[],
+  buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[],
   series: Array<{
     id: string;
     consolidatedRate: string | null;
@@ -1690,7 +1708,7 @@ export async function getFinancialStatementPeriodSeries(
   companyGroupId: string,
   companyId: string,
   args: {
-    buckets: ReportPeriodBucket[];
+    buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[];
     // Balance sheet only: append a computed "Net Income" equity line per bucket.
     includeCurrentYearEarnings?: boolean;
     // When set, per-bucket translated balances are overlaid before the root
@@ -2766,7 +2784,7 @@ async function resolveDimensionValueNames(
 }
 
 /**
- * Named, shareable saved pivot views for the analytics reports. RLS handles
+ * Named, shareable saved views of a report. RLS handles
  * visibility (Company rows are readable by every employee; Private rows only
  * by their creator; writes stay owner-only).
  */
@@ -2802,7 +2820,7 @@ export async function upsertReportView(
         reportKey: string;
         name: string;
         visibility: Database["public"]["Enums"]["reportViewVisibility"];
-        config: NonNullable<Json>;
+        config?: NonNullable<Json>;
         companyId: string;
         updatedBy: string;
       }
@@ -2883,7 +2901,7 @@ export async function getAccounts(
   client: SupabaseClient<Database>,
   companyGroupId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -3196,7 +3214,7 @@ export async function getCurrencies(
   client: SupabaseClient<Database>,
   companyGroupId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5836,7 +5854,7 @@ export async function getPaymentTerms(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5872,7 +5890,11 @@ export async function getPaymentTermsList(
  */
 export async function updateDefaultAccounts(
   client: SupabaseClient<Database>,
-  defaultAccounts: z.infer<typeof defaultAccountValidator> & {
+  defaultAccounts: Omit<
+    z.infer<typeof defaultAccountValidator>,
+    "warrantyExpenseAccount"
+  > & {
+    warrantyExpenseAccount?: string;
     companyId: string;
     updatedBy: string;
   }
@@ -5899,7 +5921,10 @@ export async function updateDefaultAccounts(
 /** Validate the effective shipping mapping before either defaults section saves. */
 export async function validateDefaultIncomeAccounts(
   client: SupabaseClient<Database>,
-  defaultAccounts: z.infer<typeof defaultIncomeAcountValidator> & {
+  defaultAccounts: Pick<
+    z.infer<typeof defaultIncomeAcountValidator>,
+    "salesAccount" | "salesShippingRevenueAccount"
+  > & {
     companyId: string;
   }
 ) {
@@ -5968,12 +5993,14 @@ export async function updateFiscalYearSettings(
 export async function upsertAccount(
   client: SupabaseClient<Database>,
   account:
-    | (Omit<z.infer<typeof accountValidator>, "id"> & {
+    | (Omit<z.infer<typeof accountValidator>, "id" | "isGroup"> & {
+        isGroup?: boolean;
         companyGroupId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof accountValidator>, "id"> & {
+    | (Omit<z.infer<typeof accountValidator>, "id" | "isGroup"> & {
+        isGroup?: boolean;
         id: string;
         companyGroupId?: string;
         updatedBy: string;
@@ -6074,7 +6101,7 @@ export async function getCostCenter(
 export async function getCostCenters(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("costCenter")
@@ -6151,7 +6178,7 @@ export async function getDimensions(
   client: SupabaseClient<Database>,
   companyGroupId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -6184,11 +6211,21 @@ export async function getDimension(
 export async function upsertDimension(
   client: SupabaseClient<Database>,
   dimension:
-    | (Omit<z.infer<typeof dimensionValidator>, "id" | "dimensionValues"> & {
+    | (Omit<
+        z.infer<typeof dimensionValidator>,
+        "id" | "dimensionValues" | "active" | "required"
+      > & {
+        active?: boolean;
+        required?: boolean;
         companyGroupId: string;
         createdBy: string;
       })
-    | (Omit<z.infer<typeof dimensionValidator>, "id" | "dimensionValues"> & {
+    | (Omit<
+        z.infer<typeof dimensionValidator>,
+        "id" | "dimensionValues" | "active" | "required"
+      > & {
+        active?: boolean;
+        required?: boolean;
         id: string;
         companyGroupId?: string;
         updatedBy: string;
@@ -7099,7 +7136,7 @@ export const INTERCOMPANY_TRANSACTIONS_PAGING: Paging = {
 export async function getIntercompanyTransactions(
   client: SupabaseClient<Database>,
   companyGroupId: string,
-  args: GenericQueryFilters & { status: string | null }
+  args: GenericQueryFilters & { status?: string | null }
 ) {
   let query = client
     .from("intercompanyTransaction")
@@ -7303,7 +7340,7 @@ export const JOURNAL_ENTRIES_PAGING: Paging = {
 export async function getJournalEntries(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null; status: string | null }
+  args: GenericQueryFilters & { search?: string | null; status?: string | null }
 ) {
   let query = client
     .from("journalEntries")
@@ -8489,7 +8526,7 @@ export const FIXED_ASSET_CLASSES_PAGING: Paging = {
 export async function getFixedAssetClasses(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("fixedAssetClass")
@@ -8539,20 +8576,21 @@ export async function getFixedAssetClassesList(
 export async function upsertFixedAssetClass(
   client: SupabaseClient<Database>,
   data:
-    | (Record<string, any> & { companyId: string; createdBy: string })
-    | (Record<string, any> & { id: string; updatedBy: string })
+    | (Database["public"]["Tables"]["fixedAssetClass"]["Insert"] & {
+        createdBy: string;
+      })
+    | (Omit<
+        Database["public"]["Tables"]["fixedAssetClass"]["Update"],
+        "createdBy"
+      > & { id: string; updatedBy: string })
 ) {
   if ("createdBy" in data) {
-    return client
-      .from("fixedAssetClass")
-      .insert([data as any])
-      .select("id")
-      .single();
+    return client.from("fixedAssetClass").insert([data]).select("id").single();
   }
   const { id, ...rest } = data;
   return client
     .from("fixedAssetClass")
-    .update(unchecked(sanitize(rest)))
+    .update(sanitize(rest))
     .eq("id", id)
     .select("id")
     .single();
@@ -8582,8 +8620,8 @@ export async function getFixedAssets(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: Database["public"]["Enums"]["fixedAssetStatus"] | null;
+    search?: string | null;
+    status?: Database["public"]["Enums"]["fixedAssetStatus"] | null;
   }
 ) {
   let query = client
@@ -8767,33 +8805,6 @@ export async function updateFixedAsset(
 
   if (result.error) return { data: null, error: result.error };
   return { data: { id: result.data.id }, error: null };
-}
-
-/** @deprecated Use insertFixedAsset for new assets, updateFixedAsset for existing assets */
-export async function upsertFixedAsset(
-  client: SupabaseClient<Database>,
-  data:
-    | (Record<string, any> & {
-        fixedAssetId: string;
-        companyId: string;
-        createdBy: string;
-      })
-    | (Record<string, any> & { id: string; updatedBy: string })
-) {
-  if ("createdBy" in data) {
-    return client
-      .from("fixedAsset")
-      .insert([data as any])
-      .select("id")
-      .single();
-  }
-  const { id, ...rest } = data;
-  return client
-    .from("fixedAsset")
-    .update(unchecked(sanitize(rest)))
-    .eq("id", id)
-    .select("id")
-    .single();
 }
 
 export async function deleteFixedAsset(
@@ -9184,7 +9195,7 @@ export const DEPRECIATION_RUNS_PAGING: Paging = {
 export async function getDepreciationRuns(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("depreciationRun")
@@ -9237,7 +9248,7 @@ export async function getRevenueRecognitionRuns(
   client: SupabaseClient<Database>,
   companyId: string,
   type: Database["public"]["Enums"]["runType"],
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("revenueRecognitionRun")
@@ -9331,8 +9342,8 @@ export async function getRevenueSchedules(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    status: Database["public"]["Enums"]["revenueScheduleStatus"] | null;
-    type: Database["public"]["Enums"]["revenueScheduleType"] | null;
+    status?: Database["public"]["Enums"]["revenueScheduleStatus"] | null;
+    type?: Database["public"]["Enums"]["revenueScheduleType"] | null;
   }
 ) {
   let query = client
@@ -10278,8 +10289,8 @@ export async function getFleetAssets(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    fleetStatus: string | null;
+    search?: string | null;
+    fleetStatus?: string | null;
   }
 ) {
   let query = client
@@ -21121,22 +21132,140 @@ export async function journalLegacyRuns(
 }
 export async function buildLegacySalesInvoiceJournals(
   trx: KyselyTx,
-  {
-    companyId,
-    companyGroupId,
-    cutoverDate,
-    defaults
-  }: {
+  args: {
     companyId: string;
     companyGroupId: string;
     cutoverDate: string;
     defaults: AccountDefaults;
   }
 ): Promise<LegacyJournal[]> {
-  const invoices = await legacySalesInvoices(trx, {
+  const invoices = await legacySalesInvoices(trx, args).execute();
+  return rebuildSalesInvoiceJournals(trx, {
+    ...args,
+    invoices,
+    postingStatus: "Provisional"
+  });
+}
+
+/** The sales invoice columns `rebuildSalesInvoiceJournals` reads. */
+export type RebuiltSalesInvoice = Awaited<
+  ReturnType<ReturnType<typeof legacySalesInvoices>["execute"]>
+>[number];
+
+/**
+ * The journal of a sales invoice dated before the cutover, built again for
+ * its void, with the accounts a posting today uses (Posted: no stand-in).
+ * Like the enable's legacy journals, it books every line as plain revenue,
+ * shipping, tax and receivable; the void refuses an invoice that posted
+ * anything else.
+ */
+export async function rebuildSalesInvoiceJournal(
+  trx: KyselyTx,
+  {
     companyId,
+    invoiceId,
     cutoverDate
-  }).execute();
+  }: { companyId: string; invoiceId: string; cutoverDate: string }
+): Promise<LegacyJournal> {
+  const invoice = await trx
+    .selectFrom("salesInvoice")
+    .select([
+      "id",
+      "invoiceId",
+      "customerId",
+      "customerReference",
+      "currencyCode",
+      "exchangeRate",
+      "postingDate",
+      "dateIssued"
+    ])
+    .where("id", "=", invoiceId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const company = await trx
+    .selectFrom("company")
+    .select("companyGroupId")
+    .where("id", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const companyGroupId = company.companyGroupId;
+  if (!companyGroupId) throw new Error("Company has no company group");
+  const defaults = await trx
+    .selectFrom("accountDefault")
+    .selectAll()
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!defaults) {
+    throw new Error("Accounting defaults are required before posting");
+  }
+  const [journal] = await rebuildSalesInvoiceJournals(trx, {
+    companyId,
+    companyGroupId,
+    cutoverDate,
+    defaults,
+    invoices: [invoice],
+    postingStatus: "Posted"
+  });
+  // Each line's dimension values by dimension id, as insertProvisionalJournals
+  // resolves them.
+  const dimensions = await trx
+    .selectFrom("dimension")
+    .select(["id", "entityType"])
+    .where("companyGroupId", "=", companyGroupId)
+    .where("active", "=", true)
+    .execute();
+  const dimensionIdByEntity = new Map(
+    dimensions.map((dimension) => [dimension.entityType, dimension.id])
+  );
+  return {
+    ...journal!,
+    lines: journal!.lines.map((line) => {
+      const valueByDimension = new Map<string, string>();
+      for (const [entityType, valueId] of Object.entries(line.dimensions)) {
+        const dimensionId = dimensionIdByEntity.get(
+          entityType as DimensionEntityType
+        );
+        if (dimensionId && valueId) valueByDimension.set(dimensionId, valueId);
+      }
+      for (const { dimensionId, valueId } of line.dimensionValues ?? []) {
+        valueByDimension.set(dimensionId, valueId);
+      }
+      return {
+        ...line,
+        dimensions: {},
+        dimensionValues: [...valueByDimension].map(
+          ([dimensionId, valueId]) => ({
+            dimensionId,
+            valueId
+          })
+        )
+      };
+    })
+  };
+}
+
+/**
+ * The journals of sales invoices, built again from their lines: for the
+ * enable's legacy invoices (Provisional, empty defaults take stand-ins) and
+ * for the void of an invoice dated before the cutover (Posted).
+ */
+async function rebuildSalesInvoiceJournals(
+  trx: KyselyTx,
+  {
+    companyId,
+    companyGroupId,
+    cutoverDate,
+    defaults,
+    invoices,
+    postingStatus
+  }: {
+    companyId: string;
+    companyGroupId: string;
+    cutoverDate: string;
+    defaults: AccountDefaults;
+    invoices: RebuiltSalesInvoice[];
+    postingStatus: AutomaticJournalStatus;
+  }
+): Promise<LegacyJournal[]> {
   if (invoices.length === 0) return [];
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
@@ -21251,11 +21380,11 @@ export async function buildLegacySalesInvoiceJournals(
       .execute()
   );
 
-  // The posting's accounts, with the stand-in rule of a posting before the
-  // cutover: the enable writes these journals Provisional. Plain revenue
-  // needs no deferral, rental or contract default; the deferral rows name
-  // their own accounts.
-  const plan = planSalesInvoiceAccounts(defaults, "Provisional", {
+  // The posting's accounts, with the stand-in rule of the status the journal
+  // is written with: Provisional takes stand-ins, Posted refuses an empty
+  // default. Plain revenue needs no deferral, rental or contract default;
+  // the deferral rows name their own accounts.
+  const plan = planSalesInvoiceAccounts(defaults, postingStatus, {
     deferredRevenue: false,
     rental: null,
     contract: false,
@@ -21990,7 +22119,7 @@ export async function insertProvisionalJournals(
 
 /** The tax-ledger rows of the written journals, in base and document
  *  currency at the group's precision for each currency. */
-async function insertTaxLedgers(
+export async function insertTaxLedgers(
   trx: KyselyTx,
   {
     companyId,
@@ -24769,7 +24898,7 @@ const TAX_CODE_COMPONENT_COLUMNS =
 export async function getTaxCodes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("taxCode")
@@ -25268,7 +25397,7 @@ export async function resolveLineTaxes(
 export async function getTaxAuthorities(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("taxAuthority")
@@ -25381,7 +25510,7 @@ export async function deleteTaxAuthority(
 export async function getTaxRegistrations(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("taxRegistration")
@@ -26225,3 +26354,796 @@ export const projectRevenueWriters = {
   writeCostRelief,
   writeProgressMonths
 };
+
+const reportLogger = getLogger("erp", "accounting", "close-reports");
+
+type ReportPeriodArgs = {
+  companyId: string;
+  startDate: string;
+  endDate: string;
+};
+
+/**
+ * The refusal of a close report to a caller without View on Reporting, or null.
+ * A read's gate also admits View on any other accounting page and on the item
+ * pages (`readGate`), and leaves the rows to row-level security. A close report
+ * reads without it, so it checks the page itself.
+ */
+export function refuseWithoutReporting(ctx: ServiceContext) {
+  return ctx.can({ "accounting.reporting": "View" })
+    ? null
+    : new ForbiddenRefusal({
+        message: "You do not have permission to do this"
+      });
+}
+
+/**
+ * Runs a close report's reads in one snapshot: a report and its tie-out read
+ * at different moments would show a difference for whatever posted between.
+ */
+async function readReportSnapshot<T>(
+  db: Kysely<KyselyDatabase>,
+  { startDate, endDate }: ReportPeriodArgs,
+  read: (trx: KyselyTx) => Promise<T>
+): Promise<T> {
+  if (endDate < startDate) {
+    throw new ValidationRefusal({
+      message: "The period ends before it starts"
+    });
+  }
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(read);
+}
+
+/** A tie-out, or "unavailable" when it failed: the report stands without it. */
+async function readTieOut<T>(
+  report: string,
+  args: ReportPeriodArgs,
+  read: () => Promise<T>
+): Promise<T | "unavailable"> {
+  try {
+    return await read();
+  } catch (error) {
+    reportLogger.error("Failed to tie a report to the trial balance", {
+      report,
+      companyId: args.companyId,
+      error
+    });
+    return "unavailable";
+  }
+}
+
+/** What a report's tie-out needs of the company: the day the ledger starts
+ *  (null before accounting is set up), its group and its default accounts. */
+async function readTieOutContext(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  const company = await db
+    .selectFrom("company")
+    .innerJoin("companySettings as settings", "settings.id", "company.id")
+    .leftJoin("accountDefault as defaults", "defaults.companyId", "company.id")
+    .select(["company.companyGroupId", "settings.accountingCutoverDate"])
+    .select([
+      "defaults.salesAccount",
+      "defaults.salesReturnsAccount",
+      "defaults.salesDiscountAccount",
+      "defaults.salesShippingRevenueAccount",
+      "defaults.deferredRevenueAccount",
+      "defaults.contractAssetAccount"
+    ])
+    .where("company.id", "=", companyId)
+    .executeTakeFirst();
+  if (!company?.companyGroupId) {
+    throw new NotFoundRefusal({ message: "Company not found" });
+  }
+  return { ...company, companyGroupId: company.companyGroupId };
+}
+
+/** The Trial Balance's figures for some accounts, from its own function. */
+async function readTrialBalanceAccounts(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs & { companyGroupId: string; accountIds: string[] }
+) {
+  const { rows } = await sql<{
+    accountId: string;
+    number: string | null;
+    name: string;
+    class: AccountClass | null;
+    balanceAtDate: number;
+    netChange: number;
+  }>`
+    SELECT balance."accountId", account."number", account."name",
+           account."class", balance."balanceAtDate", balance."netChange"
+    FROM "accountTreeBalancesByCompany"(
+      ${args.companyGroupId}, ${args.companyId},
+      ${args.startDate}::date, ${args.endDate}::date
+    ) balance
+    JOIN "account" account ON account."id" = balance."accountId"
+    WHERE balance."accountId" = ANY(${args.accountIds}::text[])
+    ORDER BY account."number", account."name"
+  `.execute(db);
+  return rows;
+}
+
+const voidDescription = (description: string) => `VOID: ${description}`;
+
+/** The journal sources a sales invoice or a customer memo posts with. */
+const SALES_DOCUMENT_SOURCES = [
+  "Sales Invoice",
+  "Credit Memo",
+  "Debit Memo"
+] as const;
+
+/** A void from before the cutover counts too: sales do not start with the
+ *  ledger. */
+const VOID_JOURNAL_STATUSES = [
+  ...GL_JOURNAL_STATUSES,
+  ...PRE_CUTOVER_JOURNAL_STATUSES
+];
+
+/** The day each voided document's void posted, from the void's journal. A
+ *  document whose posting wrote no journal (a zero total) has none. */
+async function readVoidDates(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  documentType: "Invoice" | "Memo",
+  documentIds: string[]
+): Promise<Map<string, string>> {
+  if (documentIds.length === 0) return new Map();
+  const rows = await db
+    .selectFrom("journalLine as voidLine")
+    .innerJoin("journal as voidJournal", (join) =>
+      join
+        .onRef("voidJournal.id", "=", "voidLine.journalId")
+        .onRef("voidJournal.companyId", "=", "voidLine.companyId")
+    )
+    .select((eb) => [
+      "voidLine.documentId",
+      eb.fn.max("voidJournal.postingDate").as("voidDate")
+    ])
+    .where("voidLine.companyId", "=", companyId)
+    .where("voidLine.documentType", "=", documentType)
+    .where(sql<boolean>`"voidLine"."documentId" = ANY(${documentIds}::text[])`)
+    .where(
+      "voidLine.description",
+      "in",
+      RECEIVABLE_POSTING_DESCRIPTIONS.map(voidDescription)
+    )
+    .where("voidJournal.sourceType", "in", [...SALES_DOCUMENT_SOURCES])
+    .where("voidJournal.status", "in", VOID_JOURNAL_STATUSES)
+    .groupBy("voidLine.documentId")
+    .execute();
+  return new Map(rows.map((row) => [row.documentId!, row.voidDate]));
+}
+
+/** The documents voided in the period, whenever they were first posted. */
+function documentsVoidedIn(
+  db: Kysely<KyselyDatabase>,
+  documentType: "Invoice" | "Memo",
+  { companyId, startDate, endDate }: ReportPeriodArgs
+) {
+  return db
+    .selectFrom("journal as voidJournal")
+    .innerJoin("journalLine as voidLine", (join) =>
+      join
+        .onRef("voidLine.journalId", "=", "voidJournal.id")
+        .onRef("voidLine.companyId", "=", "voidJournal.companyId")
+    )
+    .select("voidLine.documentId")
+    .where("voidJournal.companyId", "=", companyId)
+    .where("voidJournal.sourceType", "in", [...SALES_DOCUMENT_SOURCES])
+    .where("voidJournal.status", "in", VOID_JOURNAL_STATUSES)
+    .where("voidJournal.postingDate", ">=", startDate)
+    .where("voidJournal.postingDate", "<=", endDate)
+    .where("voidLine.documentType", "=", documentType)
+    .where(
+      "voidLine.description",
+      "in",
+      RECEIVABLE_POSTING_DESCRIPTIONS.map(voidDescription)
+    )
+    .where("voidLine.documentId", "is not", null);
+}
+
+/**
+ * The Sales Detail rows of a period, unfiltered, in posting order: a row per
+ * posted invoice line and customer memo, and the reversal of each void. Reads
+ * with no row-level security: the caller gates on Reporting, and a close
+ * report must not leave out a document its reader cannot open.
+ */
+async function readSalesDetailRows(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs
+): Promise<SalesDetailRow[]> {
+  const { companyId, startDate, endDate } = args;
+  const invoices = await db
+    .selectFrom("salesInvoice as invoice")
+    .leftJoin("customer", (join) =>
+      join
+        .onRef("customer.id", "=", "invoice.customerId")
+        .onRef("customer.companyId", "=", "invoice.companyId")
+    )
+    .leftJoin("salesInvoiceShipment as delivery", "delivery.id", "invoice.id")
+    .select([
+      "invoice.id",
+      "invoice.invoiceId",
+      "invoice.customerId",
+      "customer.name as customerName",
+      "invoice.customerReference",
+      "invoice.dateIssued",
+      "invoice.postingDate",
+      "invoice.currencyCode",
+      "invoice.exchangeRate",
+      "invoice.shipmentId",
+      "invoice.status",
+      "delivery.shippingCost"
+    ])
+    .where("invoice.companyId", "=", companyId)
+    .where("invoice.postingDate", "is not", null)
+    .where("invoice.status", "not in", ["Draft", "Pending"])
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("invoice.postingDate", ">=", startDate),
+          eb("invoice.postingDate", "<=", endDate)
+        ]),
+        eb("invoice.id", "in", documentsVoidedIn(db, "Invoice", args))
+      ])
+    )
+    .execute();
+  const invoiceIds = invoices.map((invoice) => invoice.id);
+
+  const lines = await db
+    .selectFrom("salesInvoiceLine as line")
+    .leftJoin("item", (join) =>
+      join
+        .onRef("item.id", "=", "line.itemId")
+        .onRef("item.companyId", "=", "line.companyId")
+    )
+    .leftJoin("salesOrder as order", (join) =>
+      join
+        .onRef("order.id", "=", "line.salesOrderId")
+        .onRef("order.companyId", "=", "line.companyId")
+    )
+    .leftJoin("location", (join) =>
+      join
+        .onRef("location.id", "=", "line.locationId")
+        .onRef("location.companyId", "=", "line.companyId")
+    )
+    .select([
+      "line.id",
+      "line.invoiceId",
+      "line.invoiceLineType",
+      "line.itemId",
+      "item.readableIdWithRevision as itemReadableId",
+      "item.name as itemName",
+      "line.description",
+      "line.unitOfMeasureCode",
+      "line.salesOrderId",
+      "line.salesOrderLineId",
+      "order.salesOrderId as salesOrderNumber",
+      "line.locationId",
+      "location.name as locationName",
+      "line.quantity",
+      "line.unitPrice",
+      "line.discountPercent",
+      "line.shippingCost",
+      "line.addOnCost",
+      "line.nonTaxableAddOnCost",
+      "line.taxPercent",
+      "line.taxesShipping"
+    ])
+    .where("line.companyId", "=", companyId)
+    .where(sql<boolean>`"line"."invoiceId" = ANY(${invoiceIds}::text[])`)
+    .orderBy("line.sortOrder")
+    .orderBy("line.id")
+    .execute();
+
+  // An invoice's own shipment shows on a voided invoice too: the void took
+  // the shipment back later, and the original row keeps its ship date.
+  const invoiceShipments = await db
+    .selectFrom("shipment")
+    .select([
+      "shipment.id",
+      "shipment.shipmentId",
+      "shipment.postingDate",
+      "shipment.sourceDocument",
+      "shipment.sourceDocumentId"
+    ])
+    .where("shipment.companyId", "=", companyId)
+    .where("shipment.postingDate", "is not", null)
+    .where("shipment.status", "in", ["Posted", "Voided"])
+    .where((eb) =>
+      eb.or([
+        sql<boolean>`"shipment"."id" = ANY(${invoices.map((invoice) => invoice.shipmentId).filter(Boolean)}::text[])`,
+        eb.and([
+          eb("shipment.sourceDocument", "=", "Sales Invoice"),
+          sql<boolean>`"shipment"."sourceDocumentId" = ANY(${invoiceIds}::text[])`
+        ])
+      ])
+    )
+    .execute();
+  const orderShipments = await db
+    .selectFrom("shipmentLine")
+    .innerJoin("shipment", (join) =>
+      join
+        .onRef("shipment.id", "=", "shipmentLine.shipmentId")
+        .onRef("shipment.companyId", "=", "shipmentLine.companyId")
+    )
+    .select([
+      "shipmentLine.lineId",
+      "shipment.id",
+      "shipment.shipmentId",
+      "shipment.postingDate"
+    ])
+    .distinct()
+    .where("shipmentLine.companyId", "=", companyId)
+    .where("shipmentLine.shippedQuantity", "<>", 0)
+    .where(
+      sql<boolean>`"shipmentLine"."lineId" = ANY(${[...new Set(lines.map((line) => line.salesOrderLineId).filter(Boolean))]}::text[])`
+    )
+    .where("shipment.postingDate", "is not", null)
+    .where("shipment.status", "=", "Posted")
+    .execute();
+
+  const memos = await db
+    .selectFrom("memo")
+    .leftJoin("customer", (join) =>
+      join
+        .onRef("customer.id", "=", "memo.customerId")
+        .onRef("customer.companyId", "=", "memo.companyId")
+    )
+    .leftJoin("salesReturnOrder as return", (join) =>
+      join
+        .onRef("return.id", "=", "memo.salesReturnOrderId")
+        .onRef("return.companyId", "=", "memo.companyId")
+    )
+    .select([
+      "memo.id",
+      "memo.memoId",
+      "memo.status",
+      "memo.direction",
+      "memo.customerId",
+      "customer.name as customerName",
+      "memo.reference",
+      "memo.memoDate",
+      "memo.postingDate",
+      "memo.currencyCode",
+      "memo.exchangeRate",
+      "memo.amount",
+      "memo.taxAmount",
+      "memo.salesReturnOrderId",
+      "return.salesReturnOrderId as salesReturnOrderNumber"
+    ])
+    .where("memo.companyId", "=", companyId)
+    .where("memo.customerId", "is not", null)
+    .where("memo.postingDate", "is not", null)
+    .where("memo.status", "<>", "Draft")
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("memo.postingDate", ">=", startDate),
+          eb("memo.postingDate", "<=", endDate)
+        ]),
+        eb("memo.id", "in", documentsVoidedIn(db, "Memo", args))
+      ])
+    )
+    .execute();
+
+  const voidedIds = (documents: { id: string; status: string }[]) =>
+    documents.flatMap(({ id, status }) => (status === "Voided" ? [id] : []));
+  const voidDates = new Map([
+    ...(await readVoidDates(db, companyId, "Invoice", voidedIds(invoices))),
+    ...(await readVoidDates(db, companyId, "Memo", voidedIds(memos)))
+  ]);
+  const voidDateOf = (document: {
+    id: string;
+    status: string;
+    postingDate: string | null;
+  }) =>
+    document.status === "Voided"
+      ? (voidDates.get(document.id) ?? document.postingDate)
+      : null;
+
+  const asShipment = (row: {
+    id: string;
+    shipmentId: string;
+    postingDate: string | null;
+  }): SalesDetailShipment => ({
+    id: row.id,
+    shipmentId: row.shipmentId,
+    postingDate: row.postingDate!
+  });
+  const shipmentById = new Map(invoiceShipments.map((row) => [row.id, row]));
+  const shipmentsOfInvoice = Map.groupBy(
+    invoiceShipments.filter((row) => row.sourceDocument === "Sales Invoice"),
+    (row) => row.sourceDocumentId
+  );
+  const shipmentsOfOrderLine = Map.groupBy(orderShipments, (row) => row.lineId);
+  const linesOfInvoice = Map.groupBy(lines, (line) => line.invoiceId);
+
+  const period = { startDate, endDate };
+  const rows = [
+    ...invoices.flatMap(({ shipmentId, shippingCost, ...invoice }) => {
+      const source = shipmentId ? shipmentById.get(shipmentId) : undefined;
+      return salesDetailInvoiceRows(
+        {
+          ...invoice,
+          postingDate: invoice.postingDate!,
+          voidDate: voidDateOf(invoice),
+          headerShipping: shippingCost ?? 0,
+          shipments: [
+            ...new Map(
+              [
+                ...(source ? [source] : []),
+                ...(shipmentsOfInvoice.get(invoice.id) ?? [])
+              ].map((row) => [row.id, asShipment(row)])
+            ).values()
+          ],
+          lines: (linesOfInvoice.get(invoice.id) ?? []).map((line) => ({
+            ...line,
+            orderShipments: (
+              shipmentsOfOrderLine.get(line.salesOrderLineId) ?? []
+            ).map(asShipment)
+          }))
+        },
+        period
+      );
+    }),
+    ...memos.flatMap((memo) =>
+      salesDetailMemoRows(
+        {
+          ...memo,
+          customerId: memo.customerId!,
+          postingDate: memo.postingDate!,
+          voidDate: voidDateOf(memo)
+        },
+        period
+      )
+    )
+  ];
+  // Stable, so an invoice's lines keep their own order.
+  return queryReportRows(
+    rows,
+    {
+      sorts: [
+        { sortBy: "postingDate", sortAsc: true },
+        { sortBy: "documentNumber", sortAsc: true }
+      ]
+    },
+    () => []
+  );
+}
+
+const TIE_OUT_DOCUMENT_LIMIT = 100;
+
+/**
+ * The Sales Detail rows against the ledger: the receivable, tax and sales
+ * their journals posted, and each revenue, returns, discount, shipping and
+ * deferred revenue account against the Trial Balance. Null before accounting
+ * is set up. `rows` are the whole period's, unfiltered.
+ */
+async function readSalesDetailTieOut(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs,
+  rows: SalesDetailRow[]
+): Promise<SalesDetailTieOut | null> {
+  const { companyId, endDate } = args;
+  const context = await readTieOutContext(db, companyId);
+  const cutoverDate = context.accountingCutoverDate;
+  if (!cutoverDate || cutoverDate > endDate) return null;
+  const startDate = args.startDate < cutoverDate ? cutoverDate : args.startDate;
+  const reported = rows.filter((row) => row.postingDate >= startDate);
+
+  // The journals of sales documents: every sales invoice journal, the memo
+  // journals whose memo is a customer's, and the reversals made of either by
+  // hand. A reversal is a Manual journal and can be reversed in turn, so each
+  // is followed to the journal it started from.
+  const reversed = sql<{ journalId: string; sourceType: string | null }>`(
+    WITH RECURSIVE "chain" AS (
+      SELECT "id" AS "journalId", "reversalOfId" AS "originalId"
+      FROM "journal"
+      WHERE "companyId" = ${companyId}
+        AND "reversalOfId" IS NOT NULL
+        AND "postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
+      UNION ALL
+      SELECT "chain"."journalId", "earlier"."reversalOfId"
+      FROM "chain"
+      JOIN "journal" "earlier" ON "earlier"."id" = "chain"."originalId"
+                              AND "earlier"."companyId" = ${companyId}
+      WHERE "earlier"."reversalOfId" IS NOT NULL
+    )
+    SELECT "chain"."journalId", "original"."sourceType"
+    FROM "chain"
+    JOIN "journal" "original" ON "original"."id" = "chain"."originalId"
+                             AND "original"."companyId" = ${companyId}
+    WHERE "original"."reversalOfId" IS NULL
+  )`;
+  const postings = db
+    .selectFrom("journal")
+    .innerJoin("journalLine as line", (join) =>
+      join
+        .onRef("line.journalId", "=", "journal.id")
+        .onRef("line.companyId", "=", "journal.companyId")
+    )
+    .innerJoin("account", "account.id", "line.accountId")
+    .leftJoin("memo", (join) =>
+      join
+        .onRef("memo.id", "=", "line.documentId")
+        .onRef("memo.companyId", "=", "line.companyId")
+        .on("line.documentType", "=", "Memo")
+    )
+    .leftJoin(reversed.as("reversed"), (join) =>
+      join.onRef("reversed.journalId", "=", "journal.id")
+    )
+    .where("journal.companyId", "=", companyId)
+    .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
+    .where("journal.postingDate", ">=", startDate)
+    .where("journal.postingDate", "<=", endDate);
+  const source = sql`coalesce("reversed"."sourceType", "journal"."sourceType")`;
+  const isSalesDocument = sql<boolean>`(
+    ${source} = 'Sales Invoice' OR (
+      ${source} IN ('Credit Memo', 'Debit Memo')
+      AND "memo"."customerId" IS NOT NULL
+    )
+  )`;
+  // A force delete takes the postings back and leaves no document: its journal
+  // is a difference, named by its number.
+  const withVoid = (descriptions: readonly string[]) => [
+    ...descriptions,
+    ...descriptions.map(voidDescription),
+    ...descriptions.map((description) => `FORCE DELETE: ${description}`)
+  ];
+  const receivableDescriptions = withVoid(RECEIVABLE_POSTING_DESCRIPTIONS);
+  const leg = sql<"receivable" | "tax" | "sales">`CASE
+    WHEN "line"."description" = ANY(${receivableDescriptions}::text[]) THEN 'receivable'
+    WHEN "line"."description" = ANY(${withVoid([TAX_RECEIVED_POSTING_DESCRIPTION])}::text[]) THEN 'tax'
+    ELSE 'sales'
+  END`;
+
+  const posted = await postings
+    .select([
+      "line.accountId",
+      "account.class",
+      leg.as("leg"),
+      sql<number>`sum("line"."amount")`.as("amount")
+    ])
+    .where(isSalesDocument)
+    // By its name: repeated, its parameters would make it another expression.
+    .groupBy(["line.accountId", "account.class", sql.ref("leg")])
+    .execute();
+  const receivables = await postings
+    .select([
+      "line.documentType",
+      "line.documentId",
+      sql<string | null>`min("journal"."description")`.as("description"),
+      sql<number>`sum("line"."amount")`.as("amount")
+    ])
+    .where(isSalesDocument)
+    .where("line.description", "in", receivableDescriptions)
+    .groupBy(["line.documentType", "line.documentId"])
+    .execute();
+
+  // The accounts the report explains: what its documents posted as revenue,
+  // and the sales defaults even when nothing did.
+  const accountIds = [
+    ...new Set(
+      [
+        context.salesAccount,
+        context.salesReturnsAccount,
+        context.salesDiscountAccount,
+        context.salesShippingRevenueAccount,
+        context.deferredRevenueAccount,
+        ...posted
+          .filter(
+            (row) =>
+              row.leg === "sales" &&
+              (row.class === "Revenue" ||
+                row.accountId === context.contractAssetAccount)
+          )
+          .map((row) => row.accountId)
+      ].filter((id): id is string => !!id)
+    )
+  ];
+  const others = await postings
+    .select([
+      "line.accountId",
+      sql<string>`coalesce("journal"."sourceType"::text, 'Manual')`.as(
+        "sourceType"
+      ),
+      sql<number>`sum("line"."amount")`.as("amount")
+    ])
+    .where("line.accountId", "in", accountIds)
+    .where(sql<boolean>`${isSalesDocument} IS NOT TRUE`)
+    .groupBy(["line.accountId", "journal.sourceType"])
+    .orderBy("journal.sourceType")
+    .execute();
+  const balances = await readTrialBalanceAccounts(db, {
+    companyId,
+    companyGroupId: context.companyGroupId,
+    startDate,
+    endDate,
+    accountIds
+  });
+
+  /** What one leg credited, whatever the class of each account. */
+  const credited = (wanted: "tax" | "sales") =>
+    posted.reduce(
+      (sum, row) =>
+        row.leg === wanted
+          ? sum - debitSigned(row.class ?? "Revenue", Number(row.amount))
+          : sum,
+      0
+    );
+  const totals = salesDetailTotals(reported);
+  const documents = salesDetailDocumentDifferences(
+    reported,
+    receivables.map((row) => ({
+      documentType: row.documentType === "Memo" ? "Memo" : "Invoice",
+      documentId: row.documentId ?? "",
+      description: row.description,
+      amount: Number(row.amount)
+    }))
+  );
+  return {
+    startDate,
+    endDate,
+    sales: tieOutLine(
+      totals.netSales + totals.addOns + totals.freight,
+      credited("sales")
+    ),
+    tax: tieOutLine(totals.tax, credited("tax")),
+    receivable: tieOutLine(
+      totals.total,
+      receivables.reduce((sum, row) => sum + Number(row.amount), 0)
+    ),
+    documents: documents.slice(0, TIE_OUT_DOCUMENT_LIMIT),
+    documentCount: documents.length,
+    accounts: balances.map(({ accountId, number, name, netChange }) =>
+      tieOutAccount(
+        { accountId, number, name },
+        posted
+          .filter((row) => row.accountId === accountId && row.leg === "sales")
+          .reduce((sum, row) => sum + Number(row.amount), 0),
+        others
+          .filter((row) => row.accountId === accountId)
+          .map((row) => ({
+            sourceType: row.sourceType,
+            amount: round(Number(row.amount))
+          })),
+        Number(netChange)
+      )
+    )
+  };
+}
+
+type ReportQuery = {
+  search?: string | null;
+  filters?: ReportFilter[];
+  sorts?: ReportSort[];
+};
+
+/** The columns a Sales Detail filter or sort can name. */
+const SALES_DETAIL_COLUMNS = [
+  "type",
+  "documentNumber",
+  "customerId",
+  "customerName",
+  "customerReference",
+  "salesOrderId",
+  "salesOrderNumber",
+  "invoiceDate",
+  "postingDate",
+  "shipDate",
+  "shipmentNumber",
+  "lineType",
+  "itemId",
+  "itemReadableId",
+  "description",
+  "locationId",
+  "locationName",
+  "quantity",
+  "unitPrice",
+  "discountPercent",
+  ...salesDetailAmounts,
+  "currencyCode",
+  "exchangeRate",
+  "documentTotal"
+];
+
+/**
+ * The Sales Detail report of a period. `rows` match the query; `tieOut` is
+ * the whole period's, whatever the query, and is read only when asked for:
+ * null before accounting is set up, "unavailable" when it could not be read.
+ */
+export async function loadSalesDetail(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs,
+  query: ReportQuery,
+  withTieOut = false
+) {
+  refuseReportQuery(query, SALES_DETAIL_COLUMNS);
+  return readReportSnapshot(db, args, async (trx) => {
+    const all = await readSalesDetailRows(trx, args);
+    const tieOut = withTieOut
+      ? await readTieOut("sales-detail", args, () =>
+          readSalesDetailTieOut(trx, args, all)
+        )
+      : null;
+    const rows = queryReportRows(all, query, (row) => [
+      row.documentNumber,
+      row.customerName,
+      row.customerReference,
+      row.salesOrderNumber,
+      row.shipmentNumber,
+      row.itemReadableId,
+      row.itemName,
+      row.description
+    ]);
+    return { all, rows, tieOut };
+  });
+}
+
+function refuseReportQuery(query: ReportQuery, columns: readonly string[]) {
+  const invalid = reportQueryError(query, columns);
+  if (invalid) throw new ValidationRefusal({ message: invalid });
+}
+
+/** The column each filter list of a close report narrows, and the records that
+ *  name its values. */
+const REPORT_FILTER_RECORDS = {
+  customers: {
+    column: "customerId",
+    records: sql`SELECT "id", "companyId", "name" FROM "customer"`
+  },
+  salesOrders: {
+    column: "salesOrderId",
+    records: sql`SELECT "id", "companyId", "salesOrderId" AS "name" FROM "salesOrder"`
+  },
+  items: {
+    column: "itemId",
+    records: sql`SELECT "id", "companyId", "readableIdWithRevision" AS "name" FROM "item"`
+  },
+  locations: {
+    column: "locationId",
+    records: sql`SELECT "id", "companyId", "name" FROM "location"`
+  }
+} as const;
+
+/**
+ * A report's filter lists, with the values its filters hold added. The lists
+ * offer what the period has, and a saved view can name a customer that has
+ * nothing in this one.
+ */
+export async function nameFilteredValues<
+  O extends Record<string, ReportFilterOption[]>
+>(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  options: O,
+  filters: ReportQuery["filters"] = []
+): Promise<O> {
+  const named = await Promise.all(
+    Object.entries(REPORT_FILTER_RECORDS).map(
+      async ([key, { column, records }]) => {
+        const list = options[key];
+        if (!list) return [];
+        const known = new Set(list.map(({ value }) => value));
+        const missing = filters
+          .filter((filter) => filter.column === column)
+          .flatMap(({ value }) => value?.split(",") ?? [])
+          .filter((value) => !known.has(value));
+        if (missing.length === 0) return [];
+        const { rows } = await sql<ReportFilterOption>`
+          SELECT "id" AS "value", "name" AS "label" FROM (${records}) AS "record"
+          WHERE "companyId" = ${companyId} AND "id" = ANY(${missing})
+        `.execute(db);
+        return [[key, [...list, ...rows]] as const];
+      }
+    )
+  );
+  return { ...options, ...Object.fromEntries(named.flat()) };
+}

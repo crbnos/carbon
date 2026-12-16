@@ -119,7 +119,12 @@ import {
 } from "@carbon/utils/wbs-templates";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { type Selectable, sql, type Transaction } from "kysely";
+import {
+  type Insertable,
+  type Selectable,
+  sql,
+  type Transaction
+} from "kysely";
 import { customAlphabet, nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
@@ -184,6 +189,7 @@ import {
   type ChangeRequestConflict,
   type ChangeRequestItem,
   canLink,
+  changeRequestAddPayloadValidators,
   chargeableByDefault,
   computeVerification,
   diffPlanSnapshots,
@@ -212,8 +218,6 @@ import {
   type ProjectBorrowStatus,
   type ProjectChangeOperation,
   type ProjectChangeRequestStatus,
-  type ProjectCopyElement,
-  type ProjectCopySource,
   type ProjectCostTreatment,
   type ProjectCostType,
   type ProjectElementEditableField,
@@ -293,7 +297,8 @@ function refusal(message: string) {
 }
 
 /** Purchase order statuses whose lines still count as open commitments. */
-const CLOSED_PURCHASE_ORDER_STATUSES = ["Completed", "Closed", "Rejected"];
+const CLOSED_PURCHASE_ORDER_STATUSES: Database["public"]["Enums"]["purchaseOrderStatus"][] =
+  ["Completed", "Closed", "Rejected"];
 
 /** Job statuses that no longer take charges. */
 const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
@@ -386,7 +391,7 @@ export async function getProjects(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     status?: ProjectStatus[] | null;
     costTreatment?: ProjectCostTreatment[] | null;
     ownerId?: string | null;
@@ -516,11 +521,7 @@ export async function updateProjectStatus(
         .select((eb) => eb.fn.countAll<number>().as("count"))
         .where("purchaseOrderLine.projectId", "=", args.id)
         .where("purchaseOrderLine.companyId", "=", args.companyId)
-        .where(
-          "purchaseOrder.status",
-          "not in",
-          CLOSED_PURCHASE_ORDER_STATUSES as never
-        )
+        .where("purchaseOrder.status", "not in", CLOSED_PURCHASE_ORDER_STATUSES)
         .executeTakeFirstOrThrow(),
       client
         .from("job")
@@ -2957,7 +2958,7 @@ export async function deleteProjectElementCost(
 export async function getLaborCategories(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("laborCategory")
@@ -3454,7 +3455,7 @@ const PLANNING_GROUP_COLUMNS =
 export async function getPlanningGroups(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("planningGroup")
@@ -4572,7 +4573,7 @@ export async function getProjectStockTransfers(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     projectId?: string | null;
   }
 ) {
@@ -9802,6 +9803,67 @@ const makeCopyId = (() => {
   return (prefix: string) => `${prefix}_${base58()}`;
 })();
 
+/** The tables a project copy inserts into. */
+type ProjectCopyTable =
+  | "projectMilestone"
+  | "projectElement"
+  | "projectElementLabel"
+  | "projectElementLink"
+  | "projectElementMaterial"
+  | "projectElementLabor"
+  | "projectElementCost";
+
+/** Every column of the rows of a project that a copy or a build reads, one query per table. */
+function projectCopyReads(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  args: { companyId: string; projectId: string }
+) {
+  return {
+    milestones: () =>
+      db
+        .selectFrom("projectMilestone")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    elements: () =>
+      db
+        .selectFrom("projectElement")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    links: () =>
+      db
+        .selectFrom("projectElementLink")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    materials: () =>
+      db
+        .selectFrom("projectElementMaterial")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    labor: () =>
+      db
+        .selectFrom("projectElementLabor")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    costs: () =>
+      db
+        .selectFrom("projectElementCost")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute()
+  };
+}
+
 /**
  * Creates a Draft project as a copy of another project of the company, in
  * one transaction: its milestones, elements (renumbered from 1), element
@@ -9830,24 +9892,10 @@ export async function copyProject(
       throw new Error("The project to copy from was not found");
     }
 
-    const ofSource = <
-      T extends
-        | "projectMilestone"
-        | "projectElement"
-        | "projectElementLink"
-        | "projectElementMaterial"
-        | "projectElementLabor"
-        | "projectElementCost"
-    >(
-      table: T
-    ) =>
-      trx
-        .selectFrom(table as "projectMilestone")
-        .selectAll()
-        .where("projectId", "=", sourceProjectId)
-        .where("companyId", "=", companyId)
-        .execute();
-
+    const source = projectCopyReads(trx, {
+      companyId,
+      projectId: sourceProjectId
+    });
     const [
       milestones,
       elements,
@@ -9858,12 +9906,12 @@ export async function copyProject(
       elementLabels,
       identifierRow
     ] = await Promise.all([
-      ofSource("projectMilestone"),
-      ofSource("projectElement"),
-      ofSource("projectElementLink"),
-      ofSource("projectElementMaterial"),
-      ofSource("projectElementLabor"),
-      ofSource("projectElementCost"),
+      source.milestones(),
+      source.elements(),
+      source.links(),
+      source.materials(),
+      source.labor(),
+      source.costs(),
       trx
         .selectFrom("projectElementLabel as el")
         .innerJoin("projectElement as e", (join) =>
@@ -9886,15 +9934,7 @@ export async function copyProject(
 
     const projectId = makeCopyId("prj");
     const plan = planProjectCopy(
-      {
-        milestones,
-        elements: elements as unknown as ProjectCopyElement[],
-        elementLabels,
-        links: links as unknown as ProjectCopySource["links"],
-        materials: materials as unknown as ProjectCopySource["materials"],
-        labor: labor as unknown as ProjectCopySource["labor"],
-        costs: costs as unknown as ProjectCopySource["costs"]
-      },
+      { milestones, elements, elementLabels, links, materials, labor, costs },
       projectId,
       identifierRow.identifier,
       makeCopyId
@@ -9932,21 +9972,22 @@ export async function copyProject(
     // FK order: milestones before the elements that point at them; elements
     // (parents first) before labels, links and plan lines. Every row of one
     // insert has the same keys.
-    const audit = { companyId, createdBy: userId };
-    const insertRows = async (table: string, rows: object[]) => {
+    const withAudit = <R extends object>(rows: R[]) =>
+      rows.map((row) => ({ ...row, companyId, createdBy: userId }));
+    const insertRows = async <T extends ProjectCopyTable>(
+      table: T,
+      rows: Insertable<DB[T]>[]
+    ) => {
       if (rows.length === 0) return;
-      await trx
-        .insertInto(table as "projectMilestone")
-        .values(rows.map((row) => ({ ...row, ...audit })) as never)
-        .execute();
+      await trx.insertInto(table).values(rows).execute();
     };
-    await insertRows("projectMilestone", plan.milestones);
-    await insertRows("projectElement", plan.elements);
-    await insertRows("projectElementLabel", plan.elementLabels);
-    await insertRows("projectElementLink", plan.links);
-    await insertRows("projectElementMaterial", plan.materials);
-    await insertRows("projectElementLabor", plan.labor);
-    await insertRows("projectElementCost", plan.costs);
+    await insertRows("projectMilestone", withAudit(plan.milestones));
+    await insertRows("projectElement", withAudit(plan.elements));
+    await insertRows("projectElementLabel", withAudit(plan.elementLabels));
+    await insertRows("projectElementLink", withAudit(plan.links));
+    await insertRows("projectElementMaterial", withAudit(plan.materials));
+    await insertRows("projectElementLabor", withAudit(plan.labor));
+    await insertRows("projectElementCost", withAudit(plan.costs));
 
     return projectId;
   });
@@ -9969,7 +10010,8 @@ export async function loadPlanSnapshot(
       .select(
         (table === "projectElement"
           ? [...PLAN_LAYER_FIELDS[table], "startDate", "targetDate"]
-          : PLAN_LAYER_FIELDS[table]) as never
+          : PLAN_LAYER_FIELDS[table]
+        ).map((field) => db.dynamic.ref(field))
       )
       .where("projectId", "=", args.projectId)
       .where("companyId", "=", args.companyId)
@@ -10025,7 +10067,7 @@ export async function insertProjectBaseline(
       milestoneId: args.milestoneId ?? null,
       changeRequestId: args.changeRequestId ?? null,
       formatVersion: PROJECT_BASELINE_FORMAT_VERSION,
-      snapshot: toJson(snapshot) as never,
+      snapshot: toJson(snapshot),
       elementCount: snapshot.elements.length,
       linkCount: snapshot.links.length,
       createdBy: args.userId
@@ -10217,7 +10259,9 @@ export async function upsertChangeRequestItems(
       [...firstTouch.entries()].map(async ([table, ids]) => {
         const rows = (await trx
           .selectFrom(table as "projectElement")
-          .select(PLAN_LAYER_FIELDS[table] as never)
+          .select(
+            PLAN_LAYER_FIELDS[table].map((field) => trx.dynamic.ref(field))
+          )
           .where("id", "in", [...ids])
           .where("projectId", "=", args.projectId)
           .where("companyId", "=", args.companyId)
@@ -10301,8 +10345,8 @@ export async function upsertChangeRequestItems(
             operation: item.operation,
             targetTable: item.targetTable,
             targetId: item.targetId,
-            payload: (item.payload ? toJson(item.payload) : null) as never,
-            baseRow: (item.baseRow ? toJson(item.baseRow) : null) as never,
+            payload: item.payload ? toJson(item.payload) : null,
+            baseRow: item.baseRow ? toJson(item.baseRow) : null,
             createdBy: args.userId
           }))
         )
@@ -11033,7 +11077,7 @@ export async function createChangeRequest(
         projectId: args.projectId,
         readableId,
         title: args.title,
-        reason: (args.reason == null ? null : toJson(args.reason)) as never,
+        reason: args.reason == null ? null : toJson(args.reason),
         createdBy: args.userId
       })
       .returning("id")
@@ -11206,16 +11250,19 @@ export class ProjectChangeConflictError extends Error {
   }
 }
 
-/** The element columns an Add may set: the plan layer and the progress fields. */
-const ADDED_ELEMENT_FIELDS = [
-  ...PLAN_LAYER_FIELDS.projectElement.filter((field) => field !== "readableId"),
-  "stateId",
-  "ownerId",
-  "priority",
-  "milestoneId",
-  "startDate",
-  "targetDate"
-];
+/** The columns an Add item inserts, from its stored payload. */
+function addedValues<S extends z.ZodType<object>>(
+  validator: S,
+  item: ChangeRequestItemRow
+): z.output<S> {
+  const parsed = validator.safeParse(item.payload);
+  if (!parsed.success) {
+    throw new ProjectChangeRequestError(
+      `The added ${item.targetTable} ${item.targetId} is not valid: ${z.prettifyError(parsed.error)}`
+    );
+  }
+  return parsed.data;
+}
 
 /** Columns an Update never writes: identity and the project. */
 const FIXED_PLAN_FIELDS = new Set(["id", "readableId", "projectId"]);
@@ -11326,7 +11373,10 @@ export async function applyChangeRequest(
         .insertInto("projectElement")
         .values(
           ordered.map((item, index) => {
-            const values = presentFields(item.payload, ADDED_ELEMENT_FIELDS);
+            const values = addedValues(
+              changeRequestAddPayloadValidators.projectElement,
+              item
+            );
             return {
               ...values,
               description:
@@ -11337,7 +11387,7 @@ export async function applyChangeRequest(
               readableId: `${project.identifier}-${project.start + index}`,
               sequence: project.start + index,
               createdBy: args.userId
-            } as never;
+            };
           })
         )
         .execute();
@@ -11372,26 +11422,24 @@ export async function applyChangeRequest(
     };
     await updateRows("projectElement");
 
-    const insertRows = async (
-      table: Exclude<ProjectPlanTable, "projectElement">
+    type LineTable = Exclude<ProjectPlanTable, "projectElement">;
+    const addedRows = <S extends z.ZodType<object>>(
+      table: LineTable,
+      validator: S
+    ) =>
+      ofTable(table, "Add").map((item) => ({
+        ...addedValues(validator, item),
+        id: item.targetId,
+        projectId,
+        companyId: args.companyId,
+        createdBy: args.userId
+      }));
+    const insertRows = async <T extends LineTable>(
+      table: T,
+      rows: Insertable<DB[T]>[]
     ) => {
-      const adds = ofTable(table, "Add");
-      if (adds.length === 0) return;
-      await trx
-        .insertInto(table as "projectElementCost")
-        .values(
-          adds.map(
-            (item) =>
-              ({
-                ...presentFields(item.payload, PLAN_LAYER_FIELDS[table]),
-                id: item.targetId,
-                projectId,
-                companyId: args.companyId,
-                createdBy: args.userId
-              }) as never
-          )
-        )
-        .execute();
+      if (rows.length === 0) return;
+      await trx.insertInto(table).values(rows).execute();
     };
     const lineTables = [
       "projectElementLink",
@@ -11399,10 +11447,27 @@ export async function applyChangeRequest(
       "projectElementLabor",
       "projectElementCost"
     ] as const;
-    for (const table of lineTables) {
-      await insertRows(table);
-      await updateRows(table);
-    }
+    const validators = changeRequestAddPayloadValidators;
+    await insertRows(
+      "projectElementLink",
+      addedRows("projectElementLink", validators.projectElementLink)
+    );
+    await updateRows("projectElementLink");
+    await insertRows(
+      "projectElementMaterial",
+      addedRows("projectElementMaterial", validators.projectElementMaterial)
+    );
+    await updateRows("projectElementMaterial");
+    await insertRows(
+      "projectElementLabor",
+      addedRows("projectElementLabor", validators.projectElementLabor)
+    );
+    await updateRows("projectElementLabor");
+    await insertRows(
+      "projectElementCost",
+      addedRows("projectElementCost", validators.projectElementCost)
+    );
+    await updateRows("projectElementCost");
 
     // 4. Link and plan-line Deletes.
     for (const table of lineTables) {
@@ -12798,25 +12863,6 @@ async function loadItemBuildNodes(
   return { nodes, skippedLines };
 }
 
-/** One table of a template project, every column. */
-function ofTemplate(
-  db: Kysely<KyselyDatabase> | KyselyTx,
-  table:
-    | "projectElement"
-    | "projectElementLink"
-    | "projectElementMaterial"
-    | "projectElementLabor"
-    | "projectElementCost",
-  args: { companyId: string; templateProjectId: string }
-) {
-  return db
-    .selectFrom(table as "projectElement")
-    .selectAll()
-    .where("projectId", "=", args.templateProjectId)
-    .where("companyId", "=", args.companyId)
-    .execute();
-}
-
 /** A preview row of Build from part: one element it would create. */
 export type BuildFromPartPreviewRow = {
   id: string;
@@ -12828,7 +12874,19 @@ export type BuildFromPartPreviewRow = {
   trackedEntityId: string | null;
 };
 
-type BuildRow = Record<string, unknown> & {
+/** The tables Build from part inserts into. */
+type BuildTable = Exclude<
+  ProjectCopyTable,
+  "projectMilestone" | "projectElementLabel"
+>;
+
+/** A row Build from part inserts; the insert adds the project and audit columns. */
+type BuildInsert<T extends BuildTable> = Omit<
+  Insertable<DB[T]>,
+  "companyId" | "projectId" | "createdBy"
+>;
+
+type BuildRow = BuildInsert<"projectElement"> & {
   id: string;
   parentId: string | null;
   type: ProjectElementType;
@@ -12855,11 +12913,11 @@ async function planBuildFromPart(
   args: BuildFromPartArgs & BuildTarget
 ): Promise<{
   rows: BuildRow[];
-  links: Record<string, unknown>[];
+  links: BuildInsert<"projectElementLink">[];
   planLines?: {
-    materials: Record<string, unknown>[];
-    labor: Record<string, unknown>[];
-    costs: Record<string, unknown>[];
+    materials: BuildInsert<"projectElementMaterial">[];
+    labor: BuildInsert<"projectElementLabor">[];
+    costs: BuildInsert<"projectElementCost">[];
   };
   skippedLines: number;
 }> {
@@ -12882,19 +12940,16 @@ async function planBuildFromPart(
       .where("companyId", "=", args.companyId)
       .executeTakeFirst();
     if (!template?.isTemplate) throw new Error("The template was not found");
-    const noRows = Promise.resolve([] as Record<string, unknown>[]);
+    const templateRows = projectCopyReads(db, {
+      companyId: args.companyId,
+      projectId: source.templateProjectId
+    });
     const [elements, links, materials, labor, costs] = await Promise.all([
-      ofTemplate(db, "projectElement", source),
-      ofTemplate(db, "projectElementLink", source),
-      args.includePlanLines
-        ? ofTemplate(db, "projectElementMaterial", source)
-        : noRows,
-      args.includePlanLines
-        ? ofTemplate(db, "projectElementLabor", source)
-        : noRows,
-      args.includePlanLines
-        ? ofTemplate(db, "projectElementCost", source)
-        : noRows
+      templateRows.elements(),
+      templateRows.links(),
+      args.includePlanLines ? templateRows.materials() : [],
+      args.includePlanLines ? templateRows.labor() : [],
+      args.includePlanLines ? templateRows.costs() : []
     ]);
 
     // Keep the template's elements down to `depth` levels.
@@ -12917,12 +12972,12 @@ async function planBuildFromPart(
     const plan = planProjectCopy(
       {
         milestones: [],
-        elements: keptElements as unknown as ProjectCopyElement[],
+        elements: keptElements,
         elementLabels: [],
-        links: links as unknown as ProjectCopySource["links"],
-        materials: materials as unknown as ProjectCopySource["materials"],
-        labor: labor as unknown as ProjectCopySource["labor"],
-        costs: costs as unknown as ProjectCopySource["costs"]
+        links,
+        materials,
+        labor,
+        costs
       },
       args.projectId,
       args.identifier,
@@ -12930,7 +12985,7 @@ async function planBuildFromPart(
       args.startSequence
     );
     let rootSort = args.startSortOrder;
-    const rows = plan.elements.map((element) => {
+    const rows = plan.elements.map((element): BuildRow => {
       const isRoot = element.parentId === null;
       return {
         ...element,
@@ -12941,10 +12996,8 @@ async function planBuildFromPart(
         stateId: stateIds.has(element.stateId)
           ? element.stateId
           : defaultStateId,
-        sortOrder: isRoot
-          ? ++rootSort
-          : (element as Record<string, unknown>).sortOrder
-      } as unknown as BuildRow;
+        sortOrder: isRoot ? ++rootSort : element.sortOrder
+      };
     });
     return {
       rows,
@@ -13065,9 +13118,8 @@ export async function previewBuildFromPart(
       type: row.type,
       name: row.name,
       readableId: row.readableId,
-      itemId: (row.itemId as string | null | undefined) ?? null,
-      trackedEntityId:
-        (row.trackedEntityId as string | null | undefined) ?? null
+      itemId: row.itemId ?? null,
+      trackedEntityId: row.trackedEntityId ?? null
     })),
     skippedLines: plan.skippedLines
   };
@@ -13109,37 +13161,33 @@ export async function insertElementsFromPart(
     return { count: 0, skippedLines: plan.skippedLines };
   }
 
-  const audit = {
-    companyId: args.companyId,
-    projectId: args.projectId,
-    createdBy: args.userId
-  };
-  const insertRows = async (
-    table:
-      | "projectElement"
-      | "projectElementLink"
-      | "projectElementMaterial"
-      | "projectElementLabor"
-      | "projectElementCost",
-    rows: Record<string, unknown>[]
+  const withAudit = <R extends object>(rows: R[]) =>
+    rows.map((row) => ({
+      ...row,
+      companyId: args.companyId,
+      projectId: args.projectId,
+      createdBy: args.userId
+    }));
+  const insertRows = async <T extends BuildTable>(
+    table: T,
+    rows: Insertable<DB[T]>[]
   ) => {
     for (let i = 0; i < rows.length; i += BUILD_INSERT_CHUNK) {
       await trx
-        .insertInto(table as "projectElement")
-        .values(
-          rows
-            .slice(i, i + BUILD_INSERT_CHUNK)
-            .map((row) => ({ ...row, ...audit })) as never
-        )
+        .insertInto(table)
+        .values(rows.slice(i, i + BUILD_INSERT_CHUNK))
         .execute();
     }
   };
-  await insertRows("projectElement", plan.rows);
-  await insertRows("projectElementLink", plan.links);
+  await insertRows("projectElement", withAudit(plan.rows));
+  await insertRows("projectElementLink", withAudit(plan.links));
   if (plan.planLines) {
-    await insertRows("projectElementMaterial", plan.planLines.materials);
-    await insertRows("projectElementLabor", plan.planLines.labor);
-    await insertRows("projectElementCost", plan.planLines.costs);
+    await insertRows(
+      "projectElementMaterial",
+      withAudit(plan.planLines.materials)
+    );
+    await insertRows("projectElementLabor", withAudit(plan.planLines.labor));
+    await insertRows("projectElementCost", withAudit(plan.planLines.costs));
   }
 
   await trx

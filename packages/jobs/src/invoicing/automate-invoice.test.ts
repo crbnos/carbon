@@ -5,6 +5,7 @@
 import { SALES_INVOICE_SEND_FAILED } from "@carbon/database/sales-invoice-send";
 import { describe, expect, it } from "vitest";
 import {
+  invoiceEmailBcc,
   invoiceEmailCc,
   isPostedSalesInvoice,
   sendErrorText
@@ -104,5 +105,34 @@ describe("sendErrorText", () => {
     ["nothing", undefined]
   ])("is never empty: %s reads as the email not going out", (_, error) => {
     expect(sendErrorText(error)).toBe(SALES_INVOICE_SEND_FAILED);
+  });
+});
+
+describe("invoiceEmailBcc", () => {
+  it("is the chosen BCC, then the sender's own copy", () => {
+    expect(
+      invoiceEmailBcc({
+        to: "ap@buyer.com",
+        cc: [],
+        chosen: ["owner@seller.com"],
+        senderEmail: "sender@seller.com"
+      })
+    ).toEqual(["owner@seller.com", "sender@seller.com"]);
+  });
+
+  it("repeats no To or CC address, and no address twice, whatever its case", () => {
+    expect(
+      invoiceEmailBcc({
+        to: "ap@buyer.com",
+        cc: ["ops@seller.com"],
+        chosen: [
+          "AP@buyer.com",
+          "ops@seller.com",
+          " a@seller.com ",
+          "A@seller.com"
+        ],
+        senderEmail: "a@seller.com"
+      })
+    ).toEqual(["a@seller.com"]);
   });
 });
