@@ -142,6 +142,7 @@ import {
 } from "~/components/StepLinkEditor";
 import { CompactEmpty } from "~/components/Table/components/Compact/CompactEmpty";
 import { useCurrencyDecimals, useImageUpload, useUser } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import { useTags } from "~/hooks/useTags";
 import {
@@ -293,7 +294,6 @@ const BillOfProcess = ({
     releaseControl
   });
   const { isPhone } = useViewport();
-  const [allItems] = useItems();
   const { methodItem, isEditable } = useMethodEditable(makeMethod);
   const itemName = methodItem?.name;
   const isReadOnly = !isEditable || isReleaseLocked || isDisabled;
@@ -305,22 +305,7 @@ const BillOfProcess = ({
   const deleteOperationFetcher = useAction();
   const { id: userId } = useUser();
 
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name ? item.readableIdWithRevision : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const addOperationButtonRef = useRef<HTMLButtonElement>(null);
 

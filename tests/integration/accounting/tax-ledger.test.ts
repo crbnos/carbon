@@ -11,19 +11,21 @@ import {
   type Company,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import {
   getTaxLiability,
   getTaxLiabilityBaseTotals,
   upsertTaxCode
 } from "~/modules/accounting/accounting.service";
 import {
+  changePurchaseInvoicePostingDate,
   postPurchaseInvoice,
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
@@ -43,7 +45,7 @@ async function taxCode(
   calculationType: "Normal" | "Reverse Charge" = "Normal"
 ): Promise<string> {
   const id = `${company.prefix}-tax-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({
@@ -90,7 +92,7 @@ async function draftTaxedSalesInvoice(
   args: { code: string; taxPercent: number; dateIssued?: string }
 ): Promise<string> {
   const invoiceId = `${company.prefix}-sales-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -168,7 +170,7 @@ test("a sales invoice with a two-component code posts a tax leg and a ledger row
     { name: "City of Austin", taxPercent: 0.02 }
   ]);
   const invoiceId = `${company.prefix}-sales-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -248,14 +250,13 @@ test("a sales invoice with a two-component code posts a tax leg and a ledger row
   expect(all.reduce((t, r) => t + Number(r.taxAmount), 0)).toBe(0);
 });
 
-test("a purchase invoice with recoverable VAT debits Tax Paid, keeps cost net and records the recoverable share", async ({
-  company
-}) => {
+/** A Draft purchase invoice of 1000 of supplies with 200 of recoverable VAT. */
+async function draftVatInvoice(company: Company, dateIssued?: string) {
   const code = await taxCode(company, "uk20", [
     { name: "VAT", taxPercent: 0.2, recoverablePercent: 1 }
   ]);
   const invoiceId = `${company.prefix}-purchase-invoice-vat`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -271,6 +272,7 @@ test("a purchase invoice with recoverable VAT debits Tax Paid, keeps cost net an
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
+        ...(dateIssued ? { dateIssued } : {}),
         companyId: company.companyId,
         createdBy: USER
       })
@@ -296,6 +298,67 @@ test("a purchase invoice with recoverable VAT debits Tax Paid, keeps cost net an
       })
       .execute();
   });
+  return invoiceId;
+}
+
+// The tax liability report reads these rows by posting date: a moved invoice
+// must report its tax in the period it moved to, and none in the one it left.
+test("a purchase invoice moved to another posting date takes its tax there: the day it left nets to zero", async ({
+  company
+}) => {
+  const issued = "2026-11-30";
+  await stampCutover({
+    ...company,
+    cutoverDate: "2026-11-01",
+    periodEnd: issued,
+    fiscalYear: 2026,
+    periodNumber: 11
+  });
+  const invoiceId = await draftVatInvoice(company, issued);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-purchase-invoice",
+      { type: "post", invoiceId },
+      postPurchaseInvoice
+    )
+  );
+
+  await changePurchaseInvoicePostingDate(company.service, {
+    invoiceId,
+    postingDate: issued
+  });
+
+  const rows = await company.db
+    .selectFrom("taxLedger")
+    .select((eb) => [
+      sql<string>`"postingDate"::text`.as("postingDate"),
+      eb.fn.sum<string>("taxAmount").as("taxAmount"),
+      eb.fn.sum<string>("recoverableAmount").as("recoverableAmount"),
+      eb.fn.sum<string>("taxableAmount").as("taxableAmount")
+    ])
+    .where("companyId", "=", company.companyId)
+    .where("documentId", "=", invoiceId)
+    .groupBy("postingDate")
+    .execute();
+  expect(
+    Object.fromEntries(
+      rows.map((row) => [
+        row.postingDate,
+        [
+          Number(row.taxableAmount),
+          Number(row.taxAmount),
+          Number(row.recoverableAmount)
+        ]
+      ])
+    )
+  ).toEqual({ [company.today]: [0, 0, 0], [issued]: [1000, 200, 200] });
+});
+
+test("a purchase invoice with recoverable VAT debits Tax Paid, keeps cost net and records the recoverable share", async ({
+  company
+}) => {
+  const invoiceId = await draftVatInvoice(company);
 
   const journals = await newJournals(company, async () =>
     unwrap(
@@ -332,7 +395,7 @@ test("a reverse-charge purchase invoice records its rows as self-assessed, and t
     "Reverse Charge"
   );
   const invoiceId = `${company.prefix}-purchase-invoice-rc`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })

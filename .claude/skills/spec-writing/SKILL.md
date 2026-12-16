@@ -65,11 +65,11 @@ Run every new or modified entity through this checklist; decided rows go in the 
 | # | Heuristic | Question to answer |
 | --- | --- | --- |
 | 1 | Multi-tenancy | Does every new table have `companyId` + composite PK `("id", "companyId")` + `id('prefix')` default? |
-| 2 | Service shape | Does every service function take `client` first, return `{data, error}`, never throw? |
+| 2 | Service shape | Is every operation a `defineServiceFn` in `{module}.server.ts` that returns `{data, error}`, never throws? Does every building block take `client` (or `db`) first? |
 | 3 | RLS coverage | Does every new table have SELECT/INSERT/UPDATE/DELETE policies per `.claude/rules/conventions-database.md`? |
 | 4 | Permission scoping | Does every operation's `permission` and every route's `authorize` name the right page and level (`{ "sales.quotes": "Edit" }`)? |
 | 5 | Form pattern | Does every form use `ValidatedForm` + `validator(zodSchema)` + a route action? |
-| 6 | Module layout | One `{module}.service.ts`, one `{module}.models.ts`, barrel `index.ts`? |
+| 6 | Module layout | One `{module}.server.ts`, one `{module}.service.ts`, one `{module}.models.ts`, no barrel `index.ts`? |
 | 7 | Backward compatibility | Any contract touched (see `BACKWARD_COMPATIBILITY.md`: a published operation, the schema, a page id, a saved workflow id, an event name, a route, an environment variable)? What is the migration path? |
 
 At least one open question is required before proceeding. Zero questions means you haven't thought hard enough — re-read the research and the heuristics table.

@@ -36,6 +36,7 @@ import {
   CarouselNext,
   CarouselPrevious
 } from "@carbon/react/Carousel";
+import { getTestId } from "@carbon/testing";
 
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -250,6 +251,7 @@ const SupplierPartForm = ({
     >
       <DrawerContent size="md">
         <ValidatedForm
+          data-testid={getTestId("form", "supplier.part")}
           defaultValues={initialValues}
           validator={supplierPartValidator}
           method="post"

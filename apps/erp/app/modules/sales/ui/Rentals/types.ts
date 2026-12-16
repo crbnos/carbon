@@ -83,6 +83,8 @@ export type RentalAgreementRouteData = {
   charges: RentalAgreementCharge[];
   periods: RentalBillingPeriod[];
   deposits: RentalAgreementDeposit[];
+  /** The deposits could not be read, so `deposits` is empty but may not be. */
+  depositsFailed: boolean;
   /** Contacts other than the primary contact, in order. Null when they could
    *  not be read (a Closed or Cancelled agreement only). */
   contacts: RentalAgreementContact[] | null;

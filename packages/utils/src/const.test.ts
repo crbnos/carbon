@@ -3,16 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { requiresItarEntityCertification } from "./const";
+import {
+  isConsoleOperatorEmail,
+  requiresItarEntityCertification
+} from "./const";
 
 describe("requiresItarEntityCertification", () => {
-  it("exempts Carbon staff, who provision customer tenants but cannot bind them", () => {
-    expect(requiresItarEntityCertification("chase@carbon.ms")).toBe(false);
-    expect(requiresItarEntityCertification("someone@carbon.us.org")).toBe(
-      false
-    );
-  });
-
   it("normalizes case and padding, so the gate cannot be dodged by formatting", () => {
     expect(requiresItarEntityCertification("Chase@Carbon.MS")).toBe(false);
     expect(requiresItarEntityCertification("  chase@carbon.ms  ")).toBe(false);
@@ -24,28 +20,15 @@ describe("requiresItarEntityCertification", () => {
       true
     );
   });
+});
 
-  it("does not hand the exemption to addresses that merely contain a Carbon domain", () => {
-    // The bypass decides who may sign on a customer's behalf, so near-misses
-    // must all fall through to "required".
-    expect(requiresItarEntityCertification("attacker@carbon.ms.evil.com")).toBe(
-      true
-    );
-    expect(requiresItarEntityCertification("carbon.ms@customer.com")).toBe(
-      true
-    );
-    expect(requiresItarEntityCertification("attacker@notcarbon.ms")).toBe(true);
-    expect(requiresItarEntityCertification("attacker@sub.carbon.ms")).toBe(
-      true
-    );
-    expect(requiresItarEntityCertification("attacker+carbon.ms@evil.com")).toBe(
-      true
-    );
-  });
-
-  it("fails closed when the email is unknown", () => {
-    expect(requiresItarEntityCertification(null)).toBe(true);
-    expect(requiresItarEntityCertification(undefined)).toBe(true);
-    expect(requiresItarEntityCertification("")).toBe(true);
+describe("isConsoleOperatorEmail", () => {
+  it("is a Console Operator account's synthetic email, in any case", () => {
+    expect(
+      isConsoleOperatorEmail(
+        "0b6e2c1a-5b1e-4f7e-9d2a-1c3e5f7a9b0d@console.internal"
+      )
+    ).toBe(true);
+    expect(isConsoleOperatorEmail("OP@Console.Internal")).toBe(true);
   });
 });

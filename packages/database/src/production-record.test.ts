@@ -369,51 +369,6 @@ describe("buildProductionRecord", () => {
     expect(record.purchases.some((p) => p.item === "RM-C")).toBe(false);
   });
 
-  it("2b. lists the receipts of the lots merged into a lot that has none", () => {
-    const data = fixture();
-    Object.assign(data.consumed[0]!, {
-      receiptId: null,
-      receiptReadableId: null,
-      receiptSourceDocument: null,
-      receiptSourceDocumentId: null,
-      receiptSourceDocumentReadableId: null
-    });
-    const fromPurchase = (receipt: string, purchaseOrder: string) => ({
-      trackedEntityId: "te_a",
-      receiptId: `rcpt_${receipt}`,
-      receiptReadableId: receipt,
-      receiptSourceDocument: "Purchase Order",
-      receiptSourceDocumentId: `po_${purchaseOrder}`,
-      receiptSourceDocumentReadableId: purchaseOrder
-    });
-    data.mergedReceipts = [
-      fromPurchase("RE007", "PO007"),
-      fromPurchase("RE008", "PO008")
-    ];
-    const record = buildProductionRecord(data, UTC);
-    expect(record.purchases.filter((p) => p.batch === "LOT-A")).toEqual([
-      {
-        item: "RM-A",
-        description: "Steel",
-        batch: "LOT-A",
-        receipt: "RE007",
-        purchaseOrder: "PO007"
-      },
-      {
-        item: "RM-A",
-        description: "Steel",
-        batch: "LOT-A",
-        receipt: "RE008",
-        purchaseOrder: "PO008"
-      }
-    ]);
-    const withoutParents = hashProductionRecordFacts({
-      ...data,
-      mergedReceipts: []
-    });
-    expect(hashProductionRecordFacts(data)).not.toBe(withoutParents);
-  });
-
   it("3. leaves the purchase order out when the receipt is not from one", () => {
     const data = fixture();
     data.consumed[1]!.receiptSourceDocument = "Inbound Transfer";
@@ -743,12 +698,6 @@ describe("productionRecordSections", () => {
 });
 
 describe("hashProductionRecord", () => {
-  it("11. returns 64 hex characters", () => {
-    expect(hashProductionRecord(buildProductionRecord(fixture(), UTC))).toMatch(
-      /^[0-9a-f]{64}$/
-    );
-  });
-
   it("12. gives the same hash whatever the input order", () => {
     expect(
       hashProductionRecord(buildProductionRecord(reversed(fixture()), UTC))

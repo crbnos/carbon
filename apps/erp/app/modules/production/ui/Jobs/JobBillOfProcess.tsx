@@ -174,6 +174,7 @@ import {
   useUrlParams,
   useUser
 } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
   AddStepActions,
@@ -574,6 +575,8 @@ const JobBillOfProcess = ({
     company: { id: companyId }
   } = useUser();
 
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
+
   const [params] = useUrlParams();
   const selected = params.get("selectedOperation");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(
@@ -927,6 +930,7 @@ const JobBillOfProcess = ({
                     }));
                     onUpdateWorkInstruction(content);
                   }}
+                  mentions={[{ char: "@", items: itemMentions }]}
                   className="py-8"
                 />
               ) : (
@@ -1333,22 +1337,7 @@ function StepsForm({
   }, [tools, allTools]);
   const [draftTools, setDraftTools] = useState<string[]>([]);
 
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name ? item.readableIdWithRevision : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const onUploadImage = useImageUpload("parts");
 

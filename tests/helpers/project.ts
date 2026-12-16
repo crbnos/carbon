@@ -9,7 +9,13 @@
 // `packages/server-functions/src/lib/project-posting-test-fixture.ts`.
 
 import type { Database } from "@carbon/database";
-import { insertCompany, newCompany, USER, locationOf, seed } from "./company";
+import {
+  insertCompany,
+  newCompany,
+  USER,
+  locationOf,
+  seedBatch
+} from "./company";
 import type { Db } from "./database";
 import { systemServiceOf } from "./handles";
 
@@ -46,7 +52,7 @@ export async function createProjectCompany(
   const state = (name: string) => `${prefix}-state-${name}`;
   const dimension = (entityType: string) => `${prefix}-dim-${entityType}`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       defaults: {
@@ -159,7 +165,7 @@ export async function createProjectCompany(
   // The handles a posting runs on as the system: pass `handlesOf(f.ctx)` to
   // `invokePosting`. `service` is the same caller as a `ServiceContext`, for
   // a building block or operation called directly.
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const service = systemServiceOf(ctx, groupId);
 
   return {
@@ -188,7 +194,7 @@ export async function createProjectCompany(
       const cipClassId = `${prefix}-class-cip`;
       const classId = `${prefix}-class-machinery`;
       const fixedAssetId = `${prefix}-asset-${crypto.randomUUID().slice(0, 8)}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         const accountColumns = {
           accumulatedDepreciationAccountId: account("misc"),
           depreciationExpenseAccountId: account("misc"),
@@ -274,7 +280,7 @@ export async function createProjectCompany(
     ) {
       const locationId = `${prefix}-location-${key}`;
       const itemId = `${prefix}-item-${key}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("location")
           .values(locationOf({ companyId }, locationId, `Plant ${key}`))
@@ -355,7 +361,7 @@ export async function createProjectCompany(
       postingDate?: string;
     }) {
       const postingDate = args.postingDate ?? "2026-01-01";
-      return seed({ db }, async (trx) => {
+      return seedBatch({ db }, async (trx) => {
         const ledger = await trx
           .insertInto("itemLedger")
           .values({
@@ -412,7 +418,7 @@ export async function createProjectCompany(
       const materialId = `${prefix}-mat-${key}`;
       const workCenterId = `${prefix}-wc-${key}`;
       const finishedItemId = `${prefix}-fg-${key}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("item")
           .values({
@@ -535,7 +541,7 @@ export async function createProjectCompany(
           `${prefix}-member-${member.key}`
         ])
       );
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("planningGroup")
           .values({
@@ -608,7 +614,7 @@ export async function createProjectCompany(
       }
     ) {
       const itemId = `${prefix}-item-${key}`;
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("item")
           .values({
@@ -657,7 +663,7 @@ export async function createProjectCompany(
       const lineIds = args.lines.map(
         (_, index) => `${prefix}-pol-${key}-${index}`
       );
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("supplier")
           .values({ id: supplierId, name: `Supplier ${key}`, companyId })
@@ -727,7 +733,7 @@ export async function createProjectCompany(
       const receiptLineIds = args.lines.map(
         (_, index) => `${prefix}-rl-${key}-${index}`
       );
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         await trx
           .insertInto("receipt")
           .values({
@@ -786,7 +792,7 @@ export async function createProjectCompany(
       const lineIds = args.lines.map(
         (_, index) => `${prefix}-pil-${key}-${index}`
       );
-      await seed({ db }, async (trx) => {
+      await seedBatch({ db }, async (trx) => {
         const interaction = await trx
           .insertInto("supplierInteraction")
           .values({ supplierId: args.supplierId, companyId })

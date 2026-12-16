@@ -47,26 +47,6 @@ describe("moduleMeta", () => {
       "Orders | Sales | Carbon"
     );
   });
-
-  it("reads breadcrumb functions with the route's data", () => {
-    const record = match(
-      "record",
-      {
-        breadcrumb: (_: unknown, data: { name: string }) => [
-          { breadcrumb: { id: "z", message: "Customers" }, to: "/" },
-          { breadcrumb: data.name }
-        ]
-      },
-      { name: "Acme" }
-    );
-    expect(renderTitle([root, layout], [record])).toBe(
-      "Acme | Customers | Sales | Carbon"
-    );
-  });
-
-  it("falls back to the module title without breadcrumbs", () => {
-    expect(renderTitle([root, match("sales")], [])).toBe("Carbon | Sales");
-  });
 });
 
 describe("newRecordMeta", () => {

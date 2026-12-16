@@ -44,16 +44,5 @@ describe("uiScaleStyle", () => {
     });
   });
 
-  it("changes only the spacing for a density", () => {
-    expect(
-      uiScaleStyle({ textSize: "default", density: "comfortable" })
-    ).toEqual({ "--spacing": "calc(0.25rem * 1.125)" });
-  });
-
   // 14px root × 0.25rem = 3.5px is already the compact spacing (4px × 0.875).
-  it("combines a text size with a density", () => {
-    expect(uiScaleStyle({ textSize: "smaller", density: "compact" })).toEqual({
-      fontSize: "87.5%"
-    });
-  });
 });

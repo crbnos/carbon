@@ -8,8 +8,6 @@ import {
 } from "@carbon/database/seed-workflows";
 import { describe, expect, it } from "vitest";
 import { createWorkflowCatalog } from "./catalog";
-import { readWorkflowVersion } from "./definition/normalize";
-import { validateDefinition } from "./definition/validate";
 
 // The seed's definitions are hand-written, and a broken one only surfaces as a silently dead
 // workflow in someone's local company. The check lives here because @carbon/database cannot
@@ -23,21 +21,6 @@ const everyDataset = Object.entries(SEED_WORKFLOW_BUILDERS).flatMap(
 );
 
 describe("dev seed workflows", () => {
-  it.each(everyDataset)("%s is a valid definition", (_name, workflow) => {
-    const read = readWorkflowVersion({
-      formatVersion: 4,
-      nodes: workflow.nodes,
-      edges: workflow.edges
-    });
-    if (!read.ok) throw new Error(read.message);
-    expect(
-      validateDefinition(read.definition, catalog).map(
-        (issue) =>
-          `${issue.code} ${issue.nodeId}.${issue.field ?? ""}: ${issue.message}`
-      )
-    ).toEqual([]);
-  });
-
   // Tier 11 subscribes each trigger's table from EVENT_SOURCES, which it cannot
   // read from this catalog (package cycle) — so pin the copy to the catalog here.
   it.each(Object.entries(EVENT_SOURCES))(

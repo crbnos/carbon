@@ -39,7 +39,9 @@ import {
   getRampExchangeRate,
   normalizeVerifiedMinorAmount,
   type RampSyncContext,
+  recordRampFamilyFailure,
   recordRampSyncFailures,
+  resolveRampFamilyFailure,
   resolveRampSyncOperations,
   type SyncItem,
   verifyCostCenters,
@@ -582,6 +584,7 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
         } else failed.push(outcome.fail);
       }
     }
+    await resolveRampFamilyFailure(ctx, config.family);
   } catch (familyError) {
     logger.error("Ramp drain failed", {
       companyId,
@@ -589,6 +592,7 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
       error: familyError
     });
     recordRampFamilyError(result, familyError);
+    await recordRampFamilyFailure(ctx, config.family, familyError);
   }
 
   const reconfirmed = await reconfirmMapped(ctx, mapped);

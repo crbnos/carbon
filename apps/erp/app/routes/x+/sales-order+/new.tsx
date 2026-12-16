@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -84,8 +85,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
   // A typed number another sales order already has: keep the user on the form.
   if (
-    result.error?.code === "23505" &&
-    result.error.details?.includes("salesOrderId") &&
+    classify(result.error)?.kind === "duplicate" &&
+    result.error?.details?.includes("salesOrderId") &&
     data.salesOrderId
   ) {
     return validationError({

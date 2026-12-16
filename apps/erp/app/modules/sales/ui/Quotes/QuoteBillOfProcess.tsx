@@ -48,7 +48,6 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { distinctItemText } from "@carbon/utils/items";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -123,6 +122,7 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
   AddStepActions,
@@ -153,7 +153,7 @@ import type { action as editQuoteOperationStepAction } from "~/routes/x+/quote+/
 import type { action as newQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.new";
 import type { action as editQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.$id";
 import type { action as newQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.new";
-import { useItems, useTools } from "~/stores";
+import { useTools } from "~/stores";
 import { path } from "~/utils/path";
 import { quoteOperationValidator } from "../../sales.models";
 import type { Quotation } from "../../types";
@@ -298,26 +298,7 @@ const QuoteBillOfProcess = ({
   const permissions = usePermissions();
   const { id: userId } = useUser();
 
-  const [allItems] = useItems();
-
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name
-            ? distinctItemText(item.name, item.readableIdWithRevision)
-            : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const addOperationButtonRef = useRef<HTMLButtonElement>(null);
 

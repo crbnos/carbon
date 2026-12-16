@@ -16,11 +16,11 @@ import {
   createJob,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
   USER,
   unwrap,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -446,7 +446,7 @@ test("an operation scrap with no scrap account default posts to the variance acc
 /** What the enable does to the journals of `journalIds`, dated before the
  *  cutover: it supersedes them and stamps the cutover. */
 async function enableOver(company: Company, journalIds: string[]) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("journal")

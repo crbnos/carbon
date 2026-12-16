@@ -30,7 +30,10 @@ const newLine =
  *  customer and currency, which the customer fills. */
 async function create(
   { app, ui }: RecordContext,
-  { customer }: { customer: Customer }
+  {
+    customer,
+    paymentTerm = "Net 30"
+  }: { customer: Customer; paymentTerm?: string }
 ) {
   await app.goto("/x/sales-invoice/new");
   await ui.save(newInvoice, {
@@ -39,7 +42,7 @@ async function create(
     invoiceCustomerLocationId: customer.location,
     invoiceCustomerContactId: customer.contact,
     dateDue: laterDate(),
-    paymentTermId: "Net 30",
+    paymentTermId: paymentTerm,
     locationId: "Headquarters"
   });
   return { id: await ui.recordId("sales-invoice") };
@@ -112,8 +115,16 @@ export class SalesInvoice extends TestRecord<Made<typeof create>> {
   /** What its pages must show. */
   readonly assert = {
     /** What it put in the general ledger, by account number. */
-    hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
-      expectJournal(this.context, `/x/sales-invoice/${this.made.id}`, accounts),
+    hasJournal: (
+      accounts: Parameters<typeof expectJournal>[2],
+      postedOn?: string
+    ) =>
+      expectJournal(
+        this.context,
+        `/x/sales-invoice/${this.made.id}`,
+        accounts,
+        postedOn
+      ),
     hasStatus: async (status: string) => {
       await this.app.goto(`/x/sales-invoice/${this.made.id}`);
       await this.ui.status().sees(status);

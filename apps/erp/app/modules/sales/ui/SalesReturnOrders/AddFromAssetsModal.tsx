@@ -209,10 +209,10 @@ const AddFromAssetsBody = ({
                             className="min-w-0 flex-1 items-start"
                           >
                             <span className="text-sm font-medium truncate w-full whitespace-nowrap">
-                              {asset.trackedEntity?.readableId}
+                              {asset.serialNumber}
                             </span>
                             <span className="text-xs text-muted-foreground truncate w-full">
-                              {asset.item?.readableIdWithRevision}
+                              {asset.itemReadableIdWithRevision}
                               {shippedOn ? ` · ${t`Shipped ${shippedOn}`}` : ""}
                             </span>
                           </VStack>

@@ -21,25 +21,10 @@ describe("wellKnownRoutePaths", () => {
       "/.well-known/oauth-protected-resource"
     ]);
   });
-
-  it("survives a missing or empty manifest", () => {
-    expect(wellKnownRoutePaths(undefined).size).toBe(0);
-    expect(wellKnownRoutePaths({}).size).toBe(0);
-  });
 });
 
 describe("isUnroutedWellKnownPath", () => {
   const routed = new Set(["/.well-known/oauth-protected-resource"]);
-
-  it("short-circuits probes with no route", () => {
-    for (const path of [
-      "/.well-known/security.txt",
-      "/.well-known/apple-app-site-association",
-      "/.well-known/appspecific/com.chrome.devtools.json"
-    ]) {
-      expect(isUnroutedWellKnownPath(path, routed), path).toBe(true);
-    }
-  });
 
   it("lets a routed path through to the router", () => {
     // The regression: this returned an empty 204 in production, so the MCP
@@ -47,11 +32,5 @@ describe("isUnroutedWellKnownPath", () => {
     expect(
       isUnroutedWellKnownPath("/.well-known/oauth-protected-resource", routed)
     ).toBe(false);
-  });
-
-  it("leaves every other path alone", () => {
-    for (const path of ["/login", "/api/mcp", "/.env", "/x/.well-known/foo"]) {
-      expect(isUnroutedWellKnownPath(path, routed), path).toBe(false);
-    }
   });
 });

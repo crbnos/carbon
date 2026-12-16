@@ -31,7 +31,7 @@ const RESERVED_KEYS = new Set([
   "toJSON"
 ]);
 
-// Every caller (HTTP, MCP call_tool, the agent, workflows) runs an operation
+// Every caller (HTTP, the MCP call tools, the agent, workflows) runs an operation
 // through its procedure, so this is the one place a trace learns its name.
 const traced = (meta: ManifestEntry) =>
   base.middleware(({ next }) => {

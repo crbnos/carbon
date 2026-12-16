@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
@@ -404,7 +404,7 @@ test("a capital job's outside processing receipt keeps WIP and writes the projec
   // A capital job: the project's charge number and its asset under
   // construction, not consuming to the project. Its one operation is
   // sent out on the order; an operation of our own follows it.
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .updateTable("job")
       .set({

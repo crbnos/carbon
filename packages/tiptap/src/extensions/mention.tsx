@@ -14,7 +14,7 @@ import type {
   SuggestionKeyDownProps,
   SuggestionProps
 } from "@tiptap/suggestion";
-import type { ComponentType, RefAttributes, RefObject } from "react";
+import type { ComponentType, ReactNode, RefAttributes, RefObject } from "react";
 import tippy, { type Instance, type Props } from "tippy.js";
 import type {
   MentionListProps,
@@ -25,7 +25,76 @@ import { MentionList } from "../components/mention-list";
 export interface MentionSuggestion {
   id: string;
   label: string;
+  /** A second line, also searched: a part number, say. */
   helper?: string;
+  /**
+   * The text the link shows once picked, when it differs from the menu's
+   * `label`. The built-in list inserts it.
+   */
+  chipLabel?: string;
+  /**
+   * The list's section. Sections show in the order the items first name them,
+   * so list the most relevant first ("Materials" before "All items").
+   */
+  group?: string;
+  icon?: ReactNode;
+}
+
+// A long list is cut here: searching narrows it, and a menu of hundreds of
+// rows helps no one.
+const MAX_SUGGESTIONS = 50;
+
+/** Lower is better; null when the item does not match. */
+function matchScore(
+  item: MentionSuggestion,
+  query: string,
+  tokens: string[]
+): number | null {
+  const label = item.label.toLowerCase();
+  const helper = item.helper?.toLowerCase() ?? "";
+  // Every word typed must appear somewhere: "m4 ti" finds "M4 x 8 Titanium".
+  for (const token of tokens) {
+    if (!label.includes(token) && !helper.includes(token)) return null;
+  }
+  if (label.startsWith(query) || helper.startsWith(query)) return 0;
+  const wordStart = (text: string) =>
+    text.split(/[\s\-_/.]+/).some((word) => word.startsWith(tokens[0]!));
+  if (wordStart(label) || wordStart(helper)) return 1;
+  return 2;
+}
+
+/**
+ * The suggestions matching what was typed after the trigger, best first:
+ * by section, then by how the text matches (start of the name or number,
+ * start of a word, anywhere), keeping the given order among equals.
+ */
+export function rankMentionSuggestions(
+  items: MentionSuggestion[],
+  rawQuery: string,
+  limit = MAX_SUGGESTIONS
+): MentionSuggestion[] {
+  const query = rawQuery.trim().toLowerCase();
+  const groupRank = new Map<string | undefined, number>();
+  for (const item of items) {
+    if (!groupRank.has(item.group)) groupRank.set(item.group, groupRank.size);
+  }
+  if (!query) {
+    // Already in order within each section; only the sections need sorting.
+    return [...items]
+      .sort((a, b) => groupRank.get(a.group)! - groupRank.get(b.group)!)
+      .slice(0, limit);
+  }
+  const tokens = query.split(/\s+/);
+  const scored: { item: MentionSuggestion; rank: number; index: number }[] = [];
+  items.forEach((item, index) => {
+    const score = matchScore(item, query, tokens);
+    if (score === null) return;
+    scored.push({ item, rank: groupRank.get(item.group)! * 3 + score, index });
+  });
+  return scored
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, limit)
+    .map(({ item }) => item);
 }
 
 /**
@@ -50,9 +119,22 @@ export interface CreateMentionSuggestionOptions {
    */
   elementRef?: RefObject<Element> | null;
   /**
-   * Overrides the default prefix match. Use for substring or fuzzy matching.
+   * Overrides the default search (`rankMentionSuggestions`). A custom list that
+   * does its own searching passes `() => true`.
    */
   filter?: (item: MentionSuggestion, query: string) => boolean;
+  /**
+   * Let the query run past a space, for names like "M4 x 8 Fastener". The
+   * menu still closes when a space follows the trigger, or once a query with
+   * a space matches nothing, so prose typed after a stray trigger does not
+   * keep it open.
+   */
+  allowSpaces?: boolean;
+  /**
+   * The mention node's name, for the check that a chip may go where the
+   * trigger was typed. Defaults to `mention`.
+   */
+  name?: string;
   /**
    * What may precede the trigger character. `@tiptap/suggestion` defaults to
    * `[" "]`, so the trigger is ignored mid-word; pass `null` to allow it anywhere.
@@ -71,26 +153,42 @@ export interface CreateMentionSuggestionOptions {
   listComponent?: MentionListComponent;
 }
 
-const startsWithQuery = (item: MentionSuggestion, query: string) =>
-  item.label.toLowerCase().startsWith(query.toLowerCase());
-
 export function createMentionSuggestion({
   char,
   items,
   elementRef,
   filter,
+  allowSpaces,
+  name = "mention",
   allowedPrefixes,
   onActiveChange,
   listComponent
 }: CreateMentionSuggestionOptions): MentionOptions["suggestion"] {
-  const match = filter ?? startsWithQuery;
+  const search = (query: string) => {
+    const itemList = typeof items === "function" ? items() : items;
+    return filter
+      ? itemList.filter((item) => filter(item, query))
+      : rankMentionSuggestions(itemList, query);
+  };
   return {
     char,
     ...(allowedPrefixes !== undefined && { allowedPrefixes }),
-    items: ({ query }) => {
-      const itemList = typeof items === "function" ? items() : items;
-      return itemList.filter((item) => match(item, query));
-    },
+    ...(allowSpaces && {
+      allowSpaces,
+      // This replaces Mention's own `allow`, so keep its check: no chip where
+      // the parent cannot hold one, such as a code block.
+      allow: ({ state, range }) => {
+        const type = state.schema.nodes[name];
+        const { parent } = state.doc.resolve(range.from);
+        if (!type || !parent.type.contentMatch.matchType(type)) return false;
+        const query = state.doc.textBetween(range.from + char.length, range.to);
+        // A space straight after the trigger is prose ("torque @ 12 Nm"):
+        // left open, the menu would take the Enter that ends the line.
+        if (/^\s/.test(query)) return false;
+        return !/\s/.test(query) || search(query).length > 0;
+      }
+    }),
+    items: ({ query }) => search(query),
     render: () => {
       let component: ReactRenderer<MentionListRef> | null = null;
       let popup: Instance<Props>[] | null = null;
@@ -166,10 +264,10 @@ export interface CreateMentionExtensionOptions {
    * Optional ref to append popup to
    */
   elementRef?: RefObject<Element> | null;
-  /**
-   * Overrides the default prefix match. Use for substring or fuzzy matching.
-   */
+  /** See `CreateMentionSuggestionOptions`. */
   filter?: (item: MentionSuggestion, query: string) => boolean;
+  /** See `CreateMentionSuggestionOptions`. */
+  allowSpaces?: boolean;
   /**
    * Overrides the text shown inside the chip. Defaults to the trigger char
    * followed by the label, which is TipTap's own default.
@@ -189,6 +287,13 @@ export interface CreateMentionExtensionOptions {
    * needs behaviour — a tooltip for a truncated label, say.
    */
   chipComponent?: ComponentType<ReactNodeViewProps>;
+  /**
+   * How wide the chip may grow before its label is cut off with an ellipsis:
+   * `compact` (the default) caps it at 14rem; `line` lets it take the whole
+   * line, for a label whose start must always show, such as a part number.
+   * Either way it is one line high.
+   */
+  chipWidth?: "compact" | "line";
 }
 
 /** Color and shape alone, for a chip that lays its own contents out. */
@@ -205,6 +310,9 @@ export const MENTION_CHIP_INVALID_TONE_CLASS =
  * container's anonymous item, so a long label used to overflow onto the line below.
  */
 export const MENTION_CHIP_CLASS = `inline-block max-w-[14rem] overflow-hidden text-ellipsis whitespace-nowrap align-middle ${MENTION_CHIP_TONE_CLASS}`;
+
+/** The chip for `chipWidth: "line"`: as wide as the line allows, still one line. */
+const MENTION_CHIP_LINE_CLASS = `inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap align-middle ${MENTION_CHIP_TONE_CLASS}`;
 
 /**
  * Creates a configured mention extension for a specific type of mention.
@@ -237,11 +345,13 @@ export function createMentionExtension({
   items,
   elementRef,
   filter,
+  allowSpaces,
   renderLabel,
   allowedPrefixes,
   onActiveChange,
   listComponent,
-  chipComponent
+  chipComponent,
+  chipWidth = "compact"
 }: CreateMentionExtensionOptions) {
   const text = renderLabel
     ? ({ node }: { node: ProseMirrorNode }) =>
@@ -250,7 +360,8 @@ export function createMentionExtension({
 
   return Mention.configure({
     HTMLAttributes: {
-      class: MENTION_CHIP_CLASS,
+      class:
+        chipWidth === "line" ? MENTION_CHIP_LINE_CLASS : MENTION_CHIP_CLASS,
       "data-mention-type": name
     },
     suggestion: createMentionSuggestion({
@@ -258,6 +369,8 @@ export function createMentionExtension({
       items,
       elementRef,
       filter,
+      allowSpaces,
+      name,
       allowedPrefixes,
       onActiveChange,
       listComponent

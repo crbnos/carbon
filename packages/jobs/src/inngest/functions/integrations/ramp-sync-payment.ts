@@ -14,7 +14,11 @@ import {
   type NormalizedPayment,
   upsertLocalPaymentDraft
 } from "@carbon/ee/accounting";
-import type { RampBill, RampBillPayment } from "@carbon/ee/ramp.server";
+import {
+  isUnconfirmedRampBillLink,
+  type RampBill,
+  type RampBillPayment
+} from "@carbon/ee/ramp.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 
@@ -348,9 +352,9 @@ export async function createOrResumeRampPayment(
 
 /**
  * The date a Ramp bill payment posts on. A payment cannot predate the invoice
- * it settles, and a Ramp bill posts in Carbon on the day it syncs, which can
- * be after Ramp paid it. So it is the later of the two, and a retry sends the
- * same date.
+ * it settles, and a Ramp bill whose own date was refused posts in Carbon on
+ * the day it syncs, which can be after Ramp paid it. So it is the later of the
+ * two, and a retry sends the same date.
  */
 export function rampPaymentDate(
   paidDate: string | null | undefined,
@@ -372,7 +376,7 @@ function errorMessage(error: unknown): string {
 }
 
 /** The account a Ramp bill payment comes out of, and its card transactions. */
-function resolvePaymentSource(
+export function resolvePaymentSource(
   deps: Pick<RampBillPaymentDependencies, "card" | "statementBankAccountId">,
   payment: RampBillPayment
 ): { bankAccount: string; cardTransactionIds: string[] } | { error: string } {
@@ -662,6 +666,8 @@ export type RampBillPaymentPageState = {
   postedPaymentIds: Map<string, string>;
   /** Ramp bill id → the Carbon invoice the bill synced to. */
   invoiceIds: Map<string, string>;
+  /** Ramp bills linked by hand that the bill sync has not accepted. */
+  unconfirmedBillIds: Set<string>;
 };
 
 /**
@@ -676,15 +682,17 @@ export async function loadRampBillPaymentPageState(
 ): Promise<RampBillPaymentPageState> {
   const billIds = [...new Set(page.billIds)];
   const paymentIds = [...new Set(page.paymentIds)];
-  const state: RampBillPaymentPageState = {
-    postedPaymentIds: new Map(),
-    invoiceIds: new Map()
-  };
-  if (billIds.length === 0 && paymentIds.length === 0) return state;
+  if (billIds.length === 0 && paymentIds.length === 0) {
+    return {
+      postedPaymentIds: new Map(),
+      invoiceIds: new Map(),
+      unconfirmedBillIds: new Set()
+    };
+  }
 
   const mappings = await db
     .selectFrom("externalIntegrationMapping")
-    .select(["entityType", "entityId", "externalId"])
+    .select(["entityType", "entityId", "externalId", "metadata"])
     .where("integration", "=", "ramp")
     .where("companyId", "=", companyId)
     .where((eb) =>
@@ -709,18 +717,11 @@ export async function loadRampBillPaymentPageState(
     )
     .execute();
 
-  const paymentRowByRampId = new Map<string, string>();
-  for (const mapping of mappings) {
-    if (!mapping.externalId) continue;
-    if (mapping.entityType === "bill") {
-      state.invoiceIds.set(mapping.externalId, mapping.entityId);
-    } else {
-      paymentRowByRampId.set(
-        mapping.externalId,
-        mapping.entityId.split(":")[0]!
-      );
-    }
-  }
+  const { paymentRowByRampId, ...bills } = sortRampPaymentMappings(mappings);
+  const state: RampBillPaymentPageState = {
+    postedPaymentIds: new Map(),
+    ...bills
+  };
   if (paymentRowByRampId.size === 0) return state;
 
   const posted = await db
@@ -737,6 +738,45 @@ export async function loadRampBillPaymentPageState(
     }
   }
   return state;
+}
+
+/**
+ * A page's Ramp mappings, sorted: a bill the bill sync accepted names its
+ * invoice, a bill linked by hand is unconfirmed, and a payment names its
+ * Carbon payment row (an entity id may carry a `:suffix` after it).
+ */
+export function sortRampPaymentMappings(
+  mappings: {
+    entityType: string;
+    entityId: string;
+    externalId: string | null;
+    metadata: unknown;
+  }[]
+): Omit<RampBillPaymentPageState, "postedPaymentIds"> & {
+  /** Ramp payment id → the Carbon payment row it staged. */
+  paymentRowByRampId: Map<string, string>;
+} {
+  const sorted = {
+    invoiceIds: new Map<string, string>(),
+    unconfirmedBillIds: new Set<string>(),
+    paymentRowByRampId: new Map<string, string>()
+  };
+  for (const mapping of mappings) {
+    if (!mapping.externalId) continue;
+    if (mapping.entityType === "bill") {
+      if (isUnconfirmedRampBillLink(mapping.metadata)) {
+        sorted.unconfirmedBillIds.add(mapping.externalId);
+      } else {
+        sorted.invoiceIds.set(mapping.externalId, mapping.entityId);
+      }
+    } else {
+      sorted.paymentRowByRampId.set(
+        mapping.externalId,
+        mapping.entityId.split(":")[0]!
+      );
+    }
+  }
+  return sorted;
 }
 
 /**
@@ -965,6 +1005,28 @@ export function splitRampBatchPayment(
 }
 
 /**
+ * Why one Ramp payment of several bills cannot be one Carbon payment, or null.
+ * A deposit request cannot share an AP payment, every bill needs its invoice,
+ * and no two bills may settle one invoice.
+ */
+export function rampBatchPaymentRefusal(
+  bills: (RampPaidBill & { invoiceId: string | null })[]
+): string | null {
+  if (bills.some(({ request }) => request && !request.purchaseInvoiceId)) {
+    return "Ramp paid a deposit request in the same payment as other bills; Carbon cannot record a prepayment and bill payments as one payment";
+  }
+  const unmapped = bills.find(({ invoiceId }) => !invoiceId);
+  if (unmapped) {
+    return `Bill ${unmapped.bill.invoice_number ?? unmapped.bill.id} was never synced to Carbon — sync the bill first`;
+  }
+  const invoices = new Set(bills.map(({ invoiceId }) => invoiceId));
+  if (invoices.size !== new Set(bills.map(({ bill }) => bill.id)).size) {
+    return "Two bills in this Ramp payment map to one Carbon invoice";
+  }
+  return null;
+}
+
+/**
  * Sync one Ramp payment that paid several bills: one Carbon payment, one
  * settlement per bill, staged and posted under the Ramp payment id like a
  * single-bill payment, so a retry resumes it. Invoice requests among the bills
@@ -992,28 +1054,21 @@ export async function syncRampBatchPayment(
   });
   if ("error" in source) return fail(source.error);
 
-  if (group.some(({ request }) => request && !request.purchaseInvoiceId)) {
-    return fail(
-      "Ramp paid a deposit request in the same payment as other bills; Carbon cannot record a prepayment and bill payments as one payment"
-    );
-  }
+  const mapped = await Promise.all(
+    group.map(async (paid) => ({
+      ...paid,
+      invoiceId:
+        paid.request?.purchaseInvoiceId ??
+        (await deps.getMappedInvoiceId(paid.bill.id))
+    }))
+  );
+  const refusal = rampBatchPaymentRefusal(mapped);
+  if (refusal) return fail(refusal);
 
-  const invoiceIdByBill = new Map<string, string>();
-  for (const { bill, request } of group) {
-    const invoiceId =
-      request?.purchaseInvoiceId ?? (await deps.getMappedInvoiceId(bill.id));
-    if (!invoiceId) {
-      return fail(
-        `Bill ${bill.invoice_number ?? bill.id} was never synced to Carbon — sync the bill first`
-      );
-    }
-    invoiceIdByBill.set(bill.id, invoiceId);
-  }
-
+  const invoiceIdByBill = new Map<string, string>(
+    mapped.map(({ bill, invoiceId }) => [bill.id, invoiceId!])
+  );
   const invoiceIds = [...new Set(invoiceIdByBill.values())];
-  if (invoiceIds.length !== invoiceIdByBill.size) {
-    return fail("Two bills in this Ramp payment map to one Carbon invoice");
-  }
 
   try {
     const invoices = await deps.db

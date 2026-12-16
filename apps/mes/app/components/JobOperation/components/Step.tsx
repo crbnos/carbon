@@ -21,7 +21,6 @@ import {
   Button,
   Checkbox,
   cn,
-  generateHTML,
   HStack,
   IconButton,
   ImageZoomViewer,
@@ -97,6 +96,7 @@ import {
   photoSequenceFiles,
   usePhotoCountLabel
 } from "./PhotoSequence";
+import { WorkInstruction } from "./WorkInstruction";
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -504,11 +504,9 @@ export function StepMedia({
         </div>
       )}
       {showDescription && (
-        <div
+        <WorkInstruction
           className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-          dangerouslySetInnerHTML={{
-            __html: generateHTML(description as JSONContent)
-          }}
+          content={description as JSONContent}
         />
       )}
       {mentionIds.length > 0 && <ItemsSummaryTable itemsIds={mentionIds} />}
@@ -984,11 +982,9 @@ function RecordBody({
         )}
         <VStack spacing={4}>
           {hasStepDescription(attribute.description) && (
-            <div
+            <WorkInstruction
               className="flex flex-col gap-2"
-              dangerouslySetInnerHTML={{
-                __html: generateHTML(attribute.description as JSONContent)
-              }}
+              content={attribute.description as JSONContent}
             />
           )}
           {attribute.type === "Value" && (

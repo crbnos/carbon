@@ -5,7 +5,7 @@
 // Project stock (Projects Phase 2a): returns, counts and customer shipments
 // keep to the stripe of the stock they move.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
@@ -82,7 +82,7 @@ test("a purchase return of stock received into a project draws the project's sto
   const returnOrderId = `${f.prefix}-pro`;
   const returnLineId = `${f.prefix}-prol`;
   const shipmentId = `${f.prefix}-ship`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({
@@ -208,7 +208,7 @@ test("a count posts each line's variance to the stripe it counted", async ({
     unitCost: 12
   });
   const countId = `${f.prefix}-count`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("inventoryCount")
       .values({
@@ -288,7 +288,7 @@ test("a lot in project stock is refused for a document that ships to a customer"
   const orderLineId = `${f.prefix}-ship-order-line`;
   const shipmentId = `${f.prefix}-ship`;
   const shipmentLineId = `${f.prefix}-ship-line`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("customer")
       .values({ id: customerId, name: "Customer", companyId: f.companyId })

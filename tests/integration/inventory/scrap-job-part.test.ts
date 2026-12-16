@@ -296,7 +296,7 @@ describe("scrap job part", () => {
     ).toEqual({ isKit: false, parts: [[rackItemId, null, 1]] });
   });
 
-  test("asks the water spider for the replacements", async () => {
+  test("asks the water spider for tubes of a kit: relieved from WIP, nothing off the shelf", async () => {
     const job = await jobWithKit("spider");
     const result = await scrap({
       jobOperationId: job.operationId,
@@ -311,15 +311,25 @@ describe("scrap job part", () => {
     const request = await f.db
       .selectFrom("jobMaterialScrap as s")
       .innerJoin("materialRequest as r", "r.id", "s.materialRequestId")
-      .select(["r.itemId", "r.jobOperationId", "r.status", "r.note"])
+      .select([
+        "r.itemId",
+        "r.jobOperationId",
+        "r.jobMaterialId",
+        "r.quantity",
+        "r.status"
+      ])
       .where("s.idempotencyKey", "=", `${f.prefix}-spider`)
       .executeTakeFirstOrThrow();
-    expect(request).toEqual({
+    // The tubes went into the kit, so the replacement issues as its own line.
+    expect({ ...request, quantity: Number(request.quantity) }).toEqual({
       itemId: f.partId,
       jobOperationId: job.operationId,
-      status: "Open",
-      note: "2 to replace scrap"
+      jobMaterialId: null,
+      quantity: 2,
+      status: "Open"
     });
+    // The replacement is issued when the request resolves, not now.
+    expect(await scrapRows(job.jobId)).toHaveLength(0);
   });
 
   test("scraps a loose material mid-job and leaves what was issued alone", async () => {
@@ -368,17 +378,24 @@ describe("scrap job part", () => {
     expect((await scrapLines(input)).error).toBeNull();
     expect((await scrapLines(input)).error).toBeNull();
 
+    // The loose tube was never issued, so it is written off the shelf; the
+    // kit's tubes went into the kit and are relieved from WIP.
     const rows = await scrapRows(job.jobId);
-    expect(rows.map((r) => Number(r.quantity)).sort((a, b) => a - b)).toEqual([
-      -2, -1
-    ]);
+    expect(rows.map((r) => Number(r.quantity))).toEqual([-1]);
     const requests = await f.db
       .selectFrom("materialRequest")
-      .select("note")
+      .select(["jobMaterialId", "quantity"])
       .where("jobOperationId", "=", job.operationId)
       .execute();
-    // The same part from the kit and the loose line: one request for both.
-    expect(requests.map((r) => r.note)).toEqual(["3 to replace scrap"]);
+    // One request per material line, so each resolve issues to its line.
+    expect(
+      requests
+        .map((r) => [r.jobMaterialId, Number(r.quantity)])
+        .sort((a, b) => Number(a[1]) - Number(b[1]))
+    ).toEqual([
+      [job.materialId, 1],
+      [null, 2]
+    ]);
   });
 
   test("refuses a part that is not in the kit", async () => {

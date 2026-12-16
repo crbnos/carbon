@@ -15,6 +15,7 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { sendTableChange } from "@carbon/database/realtime-send";
 import { findStoredObjects } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket } from "@carbon/files";
@@ -663,8 +664,8 @@ export function inspectionResultLockKey(
 }
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {
-  const e = error as { code?: unknown; constraint?: unknown } | null;
-  return e?.code === "23505" && e.constraint === constraint;
+  const failure = classify(error);
+  return failure?.kind === "duplicate" && failure.constraint === constraint;
 }
 
 export type UnitInspectionResult = {

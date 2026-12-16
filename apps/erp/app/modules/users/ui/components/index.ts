@@ -7,6 +7,7 @@ import {
   type BulkUserActionFetcher,
   useBulkUserActionFetcher
 } from "./AllMatchingUsers";
+import ConsolePinField from "./ConsolePinField";
 import DeactivateUsersModal from "./DeactivateUsersModal";
 import ResendInviteModal from "./ResendInviteModal";
 import RevokeInviteModal from "./RevokeInviteModal";
@@ -14,6 +15,7 @@ import RevokeInviteModal from "./RevokeInviteModal";
 export type { BulkUserActionFetcher };
 export {
   AllMatchingUsersNote,
+  ConsolePinField,
   DeactivateUsersModal,
   ResendInviteModal,
   RevokeInviteModal,

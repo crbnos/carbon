@@ -62,7 +62,7 @@ export {
 type CarbonClient = SupabaseClient<Database>;
 type DocumentSourceType = Database["public"]["Enums"]["documentSourceType"];
 
-export interface SyncOnshapeElementInput {
+export type SyncOnshapeElementInput = {
   companyId: string;
   userId: string; // Onshape integration installer (auth + audit)
   // Omitted: the company's active sync connection.
@@ -82,7 +82,7 @@ export interface SyncOnshapeElementInput {
   configuration?: string | null; // exact released configuration, not the current workspace
   drawingElementIds?: string[]; // optional PDF drawings (untested path — see client.ts)
   assetBaseName?: string; // filename base (e.g. item part number); falls back to Onshape name
-}
+};
 
 // Waiting for a translation. Six quick polls (about 40 s of backoff) cover
 // most exports at the cost they always had. One still running then registers a
@@ -778,7 +778,7 @@ async function downloadPdf(
   }
 }
 
-export interface SyncOnshapeDrawingInput {
+export type SyncOnshapeDrawingInput = {
   companyId: string;
   userId: string; // Onshape integration installer (auth + audit)
   integrationId?: OnshapeOAuthIntegrationId;
@@ -791,7 +791,7 @@ export interface SyncOnshapeDrawingInput {
   sourceWvm?: "w" | "v"; // path segment for the drawing translation; default "v"
   /** More items the same PDF attaches to: one translation for all of them. */
   moreItems?: Array<{ itemId: string; assetBaseName: string }>;
-}
+};
 
 export type DrawingSyncResult = AttachOnshapeAssetsResult & {
   /** The PDF is past the document upload limit: a permanent skip. */

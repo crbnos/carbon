@@ -26,9 +26,9 @@ export const mrpAutoCreateJobsFunction = inngest.createFunction(
     // A burst of MRP runs (item edits, confirmed orders) is one sweep.
     debounce: { key: "event.data.companyId", period: "30s", timeout: "10m" },
     // Two runs of one company must not both make the same suggestion a job.
-    concurrency: { limit: 1, key: "event.data.companyId" }
+    concurrency: { limit: 1, key: "event.data.companyId" },
+    triggers: { event: "carbon/mrp.completed" }
   },
-  { event: "carbon/mrp.completed" },
   async ({ event, step }) => {
     const { companyId, userId } = event.data;
 
@@ -127,7 +127,7 @@ export async function releaseAutoJobs({
     purchaseOrdersBySupplierId: plan.purchaseOrdersBySupplierId,
     source: "mrp"
   });
-  if (released.data && released.data.releasedJobIds.length > 0) {
+  if (released.isOk() && released.value.releasedJobIds.length > 0) {
     try {
       await runLocationSchedule({
         db: ctx.asSystem.pg,
@@ -145,7 +145,7 @@ export async function releaseAutoJobs({
     }
   }
 
-  const failure = released.error ?? released.data.failure;
+  const failure = released.isErr() ? released.error : released.value.failure;
   if (failure) {
     throw new Error(`Failed to release MRP-made jobs: ${failure.message}`);
   }

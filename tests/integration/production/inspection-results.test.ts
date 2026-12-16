@@ -11,7 +11,7 @@ import {
   inspectionUploadPath,
   resolveInspectionTarget
 } from "@packages/lib/src/production/inspection-results";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
@@ -174,8 +174,8 @@ test("a station records each screw by serial and step key, and the unit passes o
       ]
     }) as never
   );
-  expect(first.error).toBeNull();
-  expect(first.data).toMatchObject({
+  expect(first).toBeOk();
+  expect(unwrap(first)).toMatchObject({
     replayed: false,
     result: {
       position: "1",
@@ -207,7 +207,7 @@ test("a station records each screw by serial and step key, and the unit passes o
       files: [{ captureId: "raw", path: raw2 }]
     }) as never
   );
-  expect(second.data?.outcome.passed).toBe(true);
+  expect(unwrap(second).outcome.passed).toBe(true);
   // SN-002 is the unit at axis index 1.
   expect(await step.records()).toEqual([
     expect.objectContaining({ index: 1, booleanValue: true })
@@ -239,17 +239,17 @@ test("a retry with the same key answers the first result, and a different reques
 
   const first = await recordInspectionResult(caller, request as never);
   const again = await recordInspectionResult(caller, request as never);
-  expect(again.error).toBeNull();
-  expect(again.data).toMatchObject({
+  expect(again).toBeOk();
+  expect(unwrap(again)).toMatchObject({
     replayed: true,
-    result: { id: first.data!.result.id }
+    result: { id: unwrap(first).result.id }
   });
 
   const changed = await recordInspectionResult(caller, {
     ...request,
     verdict: "Pass"
   } as never);
-  expect(changed.error).toMatchObject({
+  expect(changed).toBeRefused({
     category: "conflict",
     message: `Idempotency key '${request.idempotencyKey}' was already used for a different result`
   });
@@ -290,7 +290,7 @@ test("a retried screw is a new attempt, and the latest attempt decides the posit
   expect(await step.records()).toEqual([
     expect.objectContaining({ booleanValue: true })
   ]);
-  expect(last.data?.outcome).toMatchObject({
+  expect(unwrap(last).outcome).toMatchObject({
     passed: true,
     positions: [
       { key: "1", state: "Pass", attempts: 2 },
@@ -306,7 +306,7 @@ test("a retried screw is a new attempt, and the latest attempt decides the posit
   ]);
 
   const taken = await send("2", 9, "Fail", 1);
-  expect(taken.error).toMatchObject({
+  expect(taken).toBeRefused({
     category: "conflict",
     message: "Attempt 1 at position 2 is already recorded"
   });
@@ -324,7 +324,7 @@ test("without a verdict the limits decide, and a later limit change leaves the s
     position: null,
     metrics: { max_torque: 1.3, clamp_angle: 10 }
   } as never);
-  expect(out.data?.result).toMatchObject({
+  expect(unwrap(out).result).toMatchObject({
     verdict: "Fail",
     verdictSource: "Limits",
     // The operator reads which metric failed the result.
@@ -363,7 +363,7 @@ test("a failed result keeps the station's reason, and a pass refuses one", async
     verdict: "Fail",
     failureReason: reason
   } as never);
-  expect(failed.data?.result.failureReason).toBe(reason);
+  expect(unwrap(failed).result.failureReason).toBe(reason);
 
   const passed = await recordInspectionResult(caller, {
     ...fire("SN-001", "1"),
@@ -372,13 +372,13 @@ test("a failed result keeps the station's reason, and a pass refuses one", async
     verdict: "Pass",
     failureReason: "nothing failed"
   } as never);
-  expect(passed.error).toMatchObject({
+  expect(passed).toBeRefused({
     category: "validation",
     message: "Only a failed result takes a failureReason"
   });
 
   const read = await getInspectionResults(caller, { stepKey: "seating" });
-  expect(read.data?.data.map((r) => [r.verdict, r.failureReason])).toEqual([
+  expect(unwrap(read).data.map((r) => [r.verdict, r.failureReason])).toEqual([
     ["Fail", reason]
   ]);
 });
@@ -427,7 +427,7 @@ test("a result the spec does not allow is refused and writes nothing", async ({
       ...fire("SN-001", "1"),
       ...rest
     } as never);
-    expect(out.error, message).toMatchObject({
+    expect(out, message).toBeRefused({
       category: "validation",
       message
     });
@@ -437,7 +437,7 @@ test("a result the spec does not allow is refused and writes nothing", async ({
     ...fire("SN-404", "1"),
     verdict: "Pass"
   } as never);
-  expect(unknown.error).toMatchObject({
+  expect(unknown).toBeRefused({
     category: "notFound",
     message: "Serial number 'SN-404' not found"
   });
@@ -446,7 +446,7 @@ test("a result the spec does not allow is refused and writes nothing", async ({
     target: { serialNumber: "SN-001", stepKey: "torque" },
     verdict: "Pass"
   } as never);
-  expect(wrongKey.error).toMatchObject({ category: "notFound" });
+  expect(wrongKey).toBeRefused({ category: "notFound" });
 
   expect(await step.results()).toEqual([]);
   expect(await step.records()).toEqual([]);
@@ -461,7 +461,7 @@ test("an operator-only step refuses the API, and a viewer cannot record", async 
     as.apiKey({ "production.jobs": ["view", "create", "update"] }),
     { ...fire("SN-001", "1"), verdict: "Pass" } as never
   );
-  expect(out.error).toMatchObject({
+  expect(out).toBeRefused({
     category: "rule",
     message: "This step takes results from the operator only"
   });
@@ -470,7 +470,7 @@ test("an operator-only step refuses the API, and a viewer cannot record", async 
     as.apiKey({ "production.jobs": ["view"] }),
     { ...fire("SN-001", "1"), verdict: "Pass" } as never
   );
-  expect(viewer.error?.category).toBe("forbidden");
+  expect(viewer).toBeRefused({ category: "forbidden" });
 });
 
 test("results for every screw of one unit fired at once are all kept, and the outcome counts each", async ({
@@ -497,7 +497,7 @@ test("results for every screw of one unit fired at once are all kept, and the ou
       } as never)
     )
   );
-  expect(outs.map((o) => o.error)).toEqual(positions.map(() => null));
+  for (const out of outs) expect(out).toBeOk();
   expect(await step.results()).toHaveLength(6);
   expect(await step.records()).toEqual([
     expect.objectContaining({ index: 2, booleanValue: true })
@@ -519,9 +519,9 @@ test("a concurrent retry of one request stores one result and answers both", asy
   const outs = await Promise.all(
     [1, 2].map(() => recordInspectionResult(caller, input as never))
   );
-  expect(outs.map((o) => o.error)).toEqual([null, null]);
-  expect(new Set(outs.map((o) => o.data!.result.id)).size).toBe(1);
-  expect(outs.map((o) => o.data!.replayed).sort()).toEqual([false, true]);
+  for (const out of outs) expect(out).toBeOk();
+  expect(new Set(outs.map((o) => unwrap(o).result.id)).size).toBe(1);
+  expect(outs.map((o) => unwrap(o).replayed).sort()).toEqual([false, true]);
 });
 
 test("results read back across jobs by step key and serial, a page at a time", async ({
@@ -546,20 +546,20 @@ test("results read back across jobs by step key and serial, a page at a time", a
     stepKey: "seating",
     limit: 2
   } as never);
-  expect(page1.data?.data.map((r) => [r.serialNumber, r.position])).toEqual([
+  expect(unwrap(page1).data.map((r) => [r.serialNumber, r.position])).toEqual([
     ["SN-001", "1"],
     ["SN-001", "2"]
   ]);
-  expect(page1.data?.data[0]).toMatchObject({
+  expect(unwrap(page1).data[0]).toMatchObject({
     stepName: "Seat the screws",
     occurredAt: "2026-12-01T10:00:00.000Z"
   });
   const page2 = await getInspectionResults(reader, {
     stepKey: "seating",
     limit: 2,
-    cursor: page1.data!.nextCursor!
+    cursor: unwrap(page1).nextCursor!
   } as never);
-  expect(page2.data).toMatchObject({
+  expect(unwrap(page2)).toMatchObject({
     data: [{ serialNumber: "SN-002" }],
     nextCursor: null
   });
@@ -567,7 +567,7 @@ test("results read back across jobs by step key and serial, a page at a time", a
   const bySerial = await getInspectionResults(reader, {
     serialNumber: "SN-002"
   } as never);
-  expect(bySerial.data?.data).toHaveLength(1);
+  expect(unwrap(bySerial).data).toHaveLength(1);
 });
 
 test("results stamped to the microsecond page one at a time without repeating", async ({
@@ -596,9 +596,10 @@ test("results stamped to the microsecond page one at a time without repeating", 
       limit: 1,
       cursor
     } as never);
-    seen.push(...read.data!.data.map((r) => r.position));
-    if (!read.data!.nextCursor) break;
-    cursor = read.data!.nextCursor;
+    const { data, nextCursor } = unwrap(read);
+    seen.push(...data.map((r) => r.position));
+    if (!nextCursor) break;
+    cursor = nextCursor;
   }
   expect(seen).toEqual(["1", "2"]);
 });
@@ -613,7 +614,7 @@ test("uploads land in the step's folder, and a file the spec does not name is re
     target: { serialNumber: "SN-001", stepKey: "seating" },
     files: [{ captureId: "video", fileName: "a.mp4" }]
   } as never);
-  expect(refused.error).toMatchObject({
+  expect(refused).toBeRefused({
     category: "validation",
     message: "File 'video' is not part of this step"
   });

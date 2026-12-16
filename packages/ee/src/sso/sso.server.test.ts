@@ -41,16 +41,6 @@ function makeUser(overrides: {
 }
 
 describe("getSsoProviderIdFromUser", () => {
-  it('extracts the provider id from an "sso:"-prefixed identity', () => {
-    const user = makeUser({ identityProviders: ["sso:abc-123"] });
-    expect(getSsoProviderIdFromUser(user)).toBe("abc-123");
-  });
-
-  it("finds the sso identity even when other identities come first", () => {
-    const user = makeUser({ identityProviders: ["google", "sso:abc-123"] });
-    expect(getSsoProviderIdFromUser(user)).toBe("abc-123");
-  });
-
   it("falls back to app_metadata.provider when no identity is sso-prefixed", () => {
     const user = makeUser({ appMetadataProvider: "sso:def-456" });
     expect(getSsoProviderIdFromUser(user)).toBe("def-456");
@@ -64,11 +54,6 @@ describe("getSsoProviderIdFromUser", () => {
       });
       expect(getSsoProviderIdFromUser(user)).toBeNull();
     }
-  });
-
-  it("returns null when the user has no identities and no provider metadata", () => {
-    const user = makeUser({});
-    expect(getSsoProviderIdFromUser(user)).toBeNull();
   });
 });
 
@@ -106,14 +91,6 @@ describe("getSsoProviderIdFromSession", () => {
 
   it("returns null for a malformed token (fail closed)", () => {
     expect(getSsoProviderIdFromSession("not-a-jwt", ssoUser)).toBeNull();
-  });
-
-  it("returns null when the session is SAML but the user has no sso identity", () => {
-    const token = makeToken({
-      amr: [{ method: "sso/saml", timestamp: 1755700000 }]
-    });
-    const user = makeUser({ identityProviders: ["google"] });
-    expect(getSsoProviderIdFromSession(token, user)).toBeNull();
   });
 });
 

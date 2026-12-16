@@ -7,7 +7,7 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { GroupPegInput } from "@packages/ee/src/pegging/mrp-pegging";
 import { writeGroupPegs } from "@packages/ee/src/pegging/peg-writer";
-import { createCompany, seed, USER } from "@tests/helpers/company";
+import { createCompany, USER, seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 
@@ -30,7 +30,7 @@ async function inGroup(
   const projectIds = ["P-101", "P-102", "P-103"].map(
     (name) => `${f.prefix}-${name}`
   );
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("planningGroup")
       .values({

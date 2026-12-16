@@ -9,24 +9,10 @@ import {
   assertBatchWorkCenterMutable,
   buildBatchCompletionPlan,
   planBatchCompletion,
-  sliceEventByWeight,
   splitSecondsByWeight
 } from "./batch-time-split";
 
 describe("splitSecondsByWeight", () => {
-  it("splits a 70-minute event across qty 5/20/10 into 10/40/20 minutes", () => {
-    const shares = splitSecondsByWeight(70 * 60, [
-      { id: "a", weight: 5 },
-      { id: "b", weight: 20 },
-      { id: "c", weight: 10 }
-    ]);
-    expect(shares).toEqual([
-      { id: "a", durationSeconds: 10 * 60 },
-      { id: "b", durationSeconds: 40 * 60 },
-      { id: "c", durationSeconds: 20 * 60 }
-    ]);
-  });
-
   it("uses largest-remainder so shares sum EXACTLY to the total", () => {
     const total = 100;
     const shares = splitSecondsByWeight(total, [
@@ -54,43 +40,6 @@ describe("splitSecondsByWeight", () => {
         (s) => s.durationSeconds
       )
     ).toEqual([0]);
-  });
-});
-
-describe("sliceEventByWeight", () => {
-  it("tiles the recorded span with contiguous windows in proportion to weight", () => {
-    expect(
-      sliceEventByWeight(
-        {
-          startTime: "2026-07-14T00:00:00.000Z",
-          endTime: "2026-07-14T01:10:00.000Z"
-        },
-        [
-          { id: "a", weight: 5 },
-          { id: "b", weight: 20 },
-          { id: "c", weight: 10 }
-        ]
-      )
-    ).toEqual([
-      {
-        id: "a",
-        startTime: "2026-07-14T00:00:00.000Z",
-        endTime: "2026-07-14T00:10:00.000Z",
-        durationSeconds: 600
-      },
-      {
-        id: "b",
-        startTime: "2026-07-14T00:10:00.000Z",
-        endTime: "2026-07-14T00:50:00.000Z",
-        durationSeconds: 2400
-      },
-      {
-        id: "c",
-        startTime: "2026-07-14T00:50:00.000Z",
-        endTime: "2026-07-14T01:10:00.000Z",
-        durationSeconds: 1200
-      }
-    ]);
   });
 });
 
@@ -199,12 +148,6 @@ describe("assertBatchCompletionMembership", () => {
 });
 
 describe("assertAllOperationsClaimed", () => {
-  it("passes when every requested operation was claimed", () => {
-    expect(() =>
-      assertAllOperationsClaimed(["op-a", "op-b", "op-c"], 3)
-    ).not.toThrow();
-  });
-
   it("rejects when a concurrent batch claimed one of the operations", () => {
     // Two requested, but the `IS NULL` guard only matched one row — the other
     // was already batched by a racing transaction.

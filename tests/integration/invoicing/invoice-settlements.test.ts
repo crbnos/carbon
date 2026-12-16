@@ -6,7 +6,7 @@
 // composer offers. The allocation arithmetic is tested in
 // `packages/utils/src/payment-funding.test.ts`; these run the rows it is given.
 import type { KyselyDatabase } from "@carbon/database/client";
-import { locationOf, seed } from "@tests/helpers/company";
+import { locationOf, seedBatch } from "@tests/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -18,6 +18,7 @@ import {
   getAvailableCreditsForParty,
   getAvailableOnAccountCredit,
   getAvailableOnAccountCreditSources,
+  getMemoApplications,
   getOpenPurchaseInvoicesForSupplier,
   getOpenSalesInvoicesForCustomer,
   replaceInvoiceSettlements,
@@ -35,7 +36,7 @@ const setPayment = (
   id: string,
   set: Partial<Insertable<KyselyDatabase["payment"]>>
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx.updateTable("payment").set(set).where("id", "=", id).execute()
   );
 
@@ -44,7 +45,7 @@ const setInvoice = (
   id: string,
   set: Partial<Insertable<KyselyDatabase["salesInvoice"]>>
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx.updateTable("salesInvoice").set(set).where("id", "=", id).execute()
   );
 
@@ -80,7 +81,7 @@ async function purchaseInvoice(
     .returning("id")
     .executeTakeFirstOrThrow();
   const id = crypto.randomUUID();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("purchaseInvoice")
       .values({
@@ -125,7 +126,7 @@ async function controlLines(
     .select("id")
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const journal = await trx
       .insertInto("journal")
       .values({
@@ -175,7 +176,7 @@ async function memo(
   overrides: Partial<Insertable<KyselyDatabase["memo"]>> = {}
 ) {
   const id = crypto.randomUUID();
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("memo")
       .values({
@@ -209,7 +210,7 @@ const settle = (
     | "targetExchangeRate"
   >
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .insertInto("invoiceSettlement")
       .values({
@@ -522,7 +523,7 @@ test("cash beside a staged credit is refused once the credit's memo is voided", 
   const staged = await settlementsOf(company, paymentId);
   expect(staged).toHaveLength(2);
 
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("memo")
       .set({ status: "Voided" })
@@ -559,7 +560,7 @@ test("a supplier prepayment funds only the invoices that bill its order", async 
     )
     .execute();
   const billsOrder = (purchaseOrderId: string) =>
-    seed(company, (trx) =>
+    seedBatch(company, (trx) =>
       trx
         .updateTable("purchaseInvoiceLine")
         .set({ purchaseOrderId })
@@ -862,7 +863,7 @@ const manySettlements = (
   targetId: string,
   paymentId: string
 ) =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     sql`INSERT INTO "invoiceSettlement" ("paymentId", ${sql.ref(target)}, "sourceAmount", "appliedAmount", "sourceExchangeRate", "targetExchangeRate", "appliedDate", "companyId", "createdBy")
       SELECT ${paymentId}, ${targetId}, 0.01, 0.005, 1.1, 1.1, '2026-09-01', ${f.companyId}, 'system' FROM generate_series(1, 1001)`.execute(
       trx
@@ -882,7 +883,7 @@ test("the open invoices offered are the customer's own, in the payment's currenc
   await setInvoice(company, await company.invoice(), { status: "Draft" });
   await setInvoice(company, await company.invoice(), { status: "Voided" });
   const tiny = await company.invoice({ amount: 0.0000001, rate: 100000 });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoice")
       .set({ dateDue: "2026-10-01" })
@@ -1032,7 +1033,7 @@ test("an open invoice names the rental agreement and sales order it bills", asyn
     companyId: company.companyId,
     createdBy: "system"
   };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({ ...document, id: salesOrderId, salesOrderId })
@@ -1117,7 +1118,7 @@ test("on-account credit is the party's own posted cash, spent only by posted pay
     appliedAmount: 45
   });
   const salesOrderId = crypto.randomUUID();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("salesOrder")
       .values({
@@ -1190,7 +1191,7 @@ test("on-account credit counts its payments and what they paid past one response
     amount: 11,
     noApplication: true
   });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     sql`INSERT INTO "payment" ("paymentId", "paymentType", "customerId", "paymentDate", "postingDate", "currencyCode", "totalAmount", "exchangeRate", "bankAccount", "status", "companyId", "createdBy")
           SELECT "paymentId" || n, "paymentType", "customerId", "paymentDate", "postingDate", "currencyCode", "totalAmount", "exchangeRate", "bankAccount", "status", "companyId", "createdBy"
           FROM "payment", generate_series(1, 1000) AS n WHERE "id" = ${template}`.execute(
@@ -1312,4 +1313,53 @@ test("changing a draft payment to a supplier clears its customer", async ({
       .where("id", "=", id)
       .executeTakeFirstOrThrow()
   ).toEqual({ customerId: null, supplierId });
+});
+
+// A memo's id reaches the reader from the URL, and the service role reads
+// every company: the company filter is what keeps another company's out.
+test("a memo's applications are its own company's, and one applied through a payment counts once the payment posts", async ({
+  client,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const otherCompany = await createInvoicedCompany(db);
+  const memoId = await memo(company);
+  const apply = (f: InvoicedCompany, appliedAmount: number, via?: string) =>
+    settle(f, {
+      memoId,
+      appliedViaPaymentId: via,
+      targetSalesInvoiceId: f.invoiceId,
+      sourceAmount: appliedAmount,
+      appliedAmount
+    });
+  await apply(company, 1);
+  for (const [status, amount] of [
+    ["Posted", 2],
+    ["Draft", 3]
+  ] as const)
+    await apply(
+      company,
+      amount,
+      await company.payment({ status, noApplication: true })
+    );
+  // Another company's rows under this memo's id, and a credit applied
+  // through another company's posted payment, are not this memo's.
+  await apply(otherCompany, 4);
+  await apply(
+    company,
+    5,
+    await otherCompany.payment({ status: "Posted", noApplication: true })
+  );
+
+  const result = await getMemoApplications(client, company.companyId, memoId);
+
+  expect(result.error).toBeNull();
+  expect(
+    result.data
+      ?.map((row) => [row.appliedAmount, row.target.id])
+      .sort(([a], [b]) => Number(a) - Number(b))
+  ).toEqual([
+    [1, company.invoiceId],
+    [2, company.invoiceId]
+  ]);
 });

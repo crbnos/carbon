@@ -29,6 +29,7 @@ cd packages/files && pnpm exec vitest list
 - One image through the codecs: `processImage` (`packages/files/src/media/image-pipeline.ts`).
 - Serving stored bytes: `getContentType`, `fileResponseHeaders` (`packages/files/src/media/media.ts`).
 - Rich text to and from text: `TiptapText` (`packages/files/src/markdown/markdown.ts`).
+- `@[part number]` in text to the editor's part link: `partMentionRefs`, `linkPartMentions` (same file). The part numbers resolve with `resolveItemRefs` (`@carbon/utils/items`) in `setOperationWorkInstruction`.
 
 ## Domain terms
 

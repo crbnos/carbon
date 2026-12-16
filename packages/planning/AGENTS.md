@@ -12,7 +12,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - The database tests cover the writes, the planning lock and the races between a run and a person. One job guard is in `tests/integration/production/`.
-- The package has no browser test of its own. The planning screens' flows are with the ERP modules that render them, and are run by hand, not in CI.
+- The package has no browser test of its own. The screens it feeds are tested in `tests/e2e/production/scheduling.e2e.ts` (the Forecast, best case, projected finish, the Operations, Dates and People boards), and `tests/e2e/purchasing/planning.e2e.ts`, `tests/e2e/production/planning.e2e.ts` and `tests/e2e/items/supersession.e2e.ts` (Material Planning: Order, Make, Apply, Dismiss, Firm, Release from the drawer).
 - `packages/planning/src/mrp/plan-company.test.ts` is the golden test of `planCompany`. Never edit its snapshot to make a change pass.
 
 ## Rules no test proves yet
@@ -71,7 +71,7 @@ pnpm exec turbo run typecheck --filter=@carbon/planning
 - MRP run, planned orders, segments, pegging: `packages/planning/docs/mrp-system.md`
 - Scheduling data model: `packages/planning/docs/scheduling-data-structures.md`
 - Supersession in MRP: `apps/erp/app/modules/items/docs/supersession-system.md`
-- Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+- Delivery date check: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md`
 
 ## Feature guides
 

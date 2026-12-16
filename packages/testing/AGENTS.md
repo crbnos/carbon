@@ -1,6 +1,6 @@
 # @carbon/testing
 
-The helpers Carbon's browser tests are written with, the test ids the app shares with them, and the pieces CI uses to split and report a browser run. No tests, records or runner live here: they are in `tests/e2e/`.
+The helpers Carbon's browser tests are written with, the test ids the app shares with them, and the pieces CI uses to split and report a browser run and to report the integration run. No tests, records or runner live here: they are in `tests/e2e/`.
 
 ## The rules are the test titles
 
@@ -8,7 +8,7 @@ The helpers Carbon's browser tests are written with, the test ids the app shares
 cd packages/testing && pnpm exec vitest list
 ```
 
-- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`) and the results table (`src/results-table.ts`). No test in `tests/integration/` covers this package.
+- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`), the results table (`src/results-table.ts`) and the integration report (`src/vitest-results.ts`). No test in `tests/integration/` covers this package.
 - `app.goto` to the page already open drops what the last visit left open, on a slow computer too: `tests/e2e/shared/page-reopen.e2e.ts`.
 - The helpers are exercised by the browser flows in `tests/e2e/`. CI runs them only when asked: a `/e2e` comment on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
 - The test id rules are checks, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/conformance/ui/no-literal-test-id.ts`.
@@ -57,7 +57,7 @@ cd packages/testing && pnpm exec vitest list
 
 - apps and UI packages (`apps/erp`, `apps/mes`, `packages/form`, `packages/react`, `packages/ee`) import `getTestId` from the root export. `src/registry.ts` imports nothing, so it is safe in the browser.
 - tests/e2e imports the helpers. `tests/e2e/test.ts` extends `test` with `carbon`, the test user's `Actor`: its page, `ui`, `app` and every record; `carbon.browser.new()` is another actor in a browser of its own.
-- CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run.
+- CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run. It runs `src/merge-results.ts` (the browser run) and `src/integration-results.ts` (the integration run) with Node to write the report.
 - This package must not import app code. A validator is imported by the record, with `import type`.
 - Renaming or removing a test id breaks a fork's tests. Ask first.
 

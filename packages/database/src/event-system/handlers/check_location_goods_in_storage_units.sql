@@ -3,7 +3,7 @@ CREATE OR REPLACE FUNCTION public.check_location_goods_in_storage_units(p_table 
  LANGUAGE plpgsql
  SET search_path TO 'public', 'extensions'
 AS $function$
--- Goods-in inspection hold (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 -- A location's inspection and rejected storage units must be its own: the
 -- foreign keys only check that the unit exists, not that it belongs to this
 -- location and company. A plain RAISE (P0001), so the API shows the text.

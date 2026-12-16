@@ -14,7 +14,7 @@ import {
 } from "@carbon/database/client";
 import { createBuyer, type Buyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
-import { PostgresDriver, sql } from "kysely";
+import { sql } from "kysely";
 import { Pool } from "pg";
 
 // community edition the other tests run (vitest.config.ts).
@@ -38,7 +38,11 @@ test("the promised date rule refuses an order with no date", async ({ db }) => {
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error?.message).toContain("promised date");
+  expect(result).toBeRefused({
+    message: expect.stringMatching(
+      /^Add a promised date to .+ before you finalize/
+    )
+  });
   expect((await f.order())?.status).toBe("Draft");
 });
 
@@ -55,7 +59,7 @@ test("one promised date on the order passes the rule", async ({ db }) => {
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await f.order())?.status).toBe("Needs Approval");
 });
 
@@ -78,7 +82,11 @@ test("the rule refuses an approval when the date was cleared", async ({
     }
   );
 
-  expect(result.error?.message).toContain("promised date");
+  expect(result).toBeRefused({
+    message: expect.stringMatching(
+      /^Add a promised date to .+ before you approve this purchase order\.$/
+    )
+  });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });
@@ -89,8 +97,7 @@ test("a released order saves shipping details until it locks", async ({
   const f = await createBuyer(db, { status: "To Receive" });
   // The edit lock holds one connection while the edit runs on another.
   const pg = getPostgresClient<KyselyDatabase>(
-    new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 }),
-    PostgresDriver
+    new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 })
   );
   const shipping = {
     id: "",
@@ -104,7 +111,7 @@ test("a released order saves shipping details until it locks", async ({
       f.contextAs("system", f.companyId, pg),
       { ...shipping, id: f.ids.order }
     );
-    expect(saved.error).toBeNull();
+    expect(saved).toBeOk();
 
     const delivery = await f.db
       .selectFrom("purchaseOrderDelivery")
@@ -125,7 +132,7 @@ test("a released order saves shipping details until it locks", async ({
         f.contextAs("system", f.companyId, pg),
         { ...shipping, id: f.ids.order, trackingNumber: "T-2" }
       );
-      expect(refused.error, status).toMatchObject({
+      expect(refused, status).toBeRefused({
         category: "rule",
         message:
           status === "Needs Approval"

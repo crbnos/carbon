@@ -19,6 +19,7 @@ import { useUser } from "~/hooks";
 
 interface FileDropzoneProps {
   onDrop: (acceptedFiles: File[]) => void;
+  label?: string;
   accept?: Record<string, string[]>;
   multiple?: boolean;
   /** Disable dropping/clicking (e.g. while a file is being processed). */
@@ -34,6 +35,7 @@ interface FileDropzoneProps {
 
 const FileDropzone: React.FC<FileDropzoneProps> = ({
   onDrop,
+  label,
   accept,
   multiple = true,
   disabled = false,
@@ -93,7 +95,7 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
           className="w-full"
           onClick={() => open()}
         >
-          <Trans>Upload</Trans>
+          {label ?? <Trans>Upload</Trans>}
         </Button>
       </div>
     );
@@ -101,7 +103,7 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
 
   return (
     <div
-      {...getRootProps()}
+      {...getRootProps(label ? { role: "button", "aria-label": label } : {})}
       className={cn(
         "border-2 border-dashed rounded-md p-6 text-center transition-colors",
         isDisabled
@@ -115,6 +117,7 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
     >
       <input {...getInputProps()} />
       <LuCloudUpload className="mx-auto h-12 w-12 text-muted-foreground" />
+      {label && <p className="mt-2 text-sm font-medium">{label}</p>}
       <p className="mt-2 text-sm text-muted-foreground">
         {multiple
           ? "Drag and drop some files here, or click to select files"

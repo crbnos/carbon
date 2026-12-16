@@ -120,7 +120,7 @@ export default function DepreciationRunsRoute() {
         action={path.to.newDepreciationRun}
         isOpen={confirmModal.isOpen}
         title={t`New Run`}
-        text={t`This will create a draft depreciation run for the period ending ${formatDate(periodEnd)}. All active assets will be calculated automatically.`}
+        text={t`This will create a draft depreciation run for the period ending ${formatDate(periodEnd)}. Every active asset placed in service is calculated automatically.`}
         confirmText={t`Create Run`}
         onCancel={confirmModal.onClose}
         onSubmit={() => {
