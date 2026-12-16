@@ -45,13 +45,15 @@ function describeError(error: Error): string {
   const shown = new Set<string>();
   let current: unknown = error;
   for (let depth = 0; current instanceof Error && depth < 5; depth++) {
-    const fields = current as Error & Record<string, unknown>;
-    const code = typeof fields.code === "string" ? ` [${fields.code}]` : "";
+    const fields = new Map(Object.entries(current));
+    const code = fields.get("code");
+    const coded = typeof code === "string" ? ` [${code}]` : "";
     lines.push(
-      `${depth ? "Caused by: " : ""}${current.name}: ${current.message}${code}`
+      `${depth ? "Caused by: " : ""}${current.name}: ${current.message}${coded}`
     );
     for (const field of ERROR_FIELDS) {
-      if (fields[field]) lines.push(`    ${field}: ${String(fields[field])}`);
+      const value = fields.get(field);
+      if (value) lines.push(`    ${field}: ${String(value)}`);
     }
     for (const frame of current.stack?.split("\n") ?? []) {
       if (!frame.startsWith("    at ") || LIBRARY_FRAME.test(frame)) continue;

@@ -12,11 +12,16 @@ import {
   isServiceError,
   NotFoundRefusal,
   RuleRefusal,
-  type ServiceError,
   ValidationRefusal
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import {
+  paged,
+  payload,
+  refusalOf,
+  run,
+  unwrap
+} from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import {
@@ -33,7 +38,8 @@ import * as inventoryPostings from "../inventory/inventory.service";
 import {
   invokePosting,
   refuseKeyWithout,
-  refuseUnlessOwned
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
 } from "../shared/shared.service";
 import {
   customerAssetPatchValidator,
@@ -114,7 +120,7 @@ export const getCustomerAssets = defineServiceFn({
           search: input.search ?? null,
           warrantyStatus: input.warrantyStatus ?? null,
           today: datetime.today(timeZone).toString()
-        }).build() as never
+        }).build()
       )
     );
   }
@@ -277,14 +283,15 @@ export const getServiceJobs = defineServiceFn({
         payload(ctx, {
           ...input,
           search: input.search ?? null
-        }).build() as never
+        }).build()
       )
     );
   }
 });
 
 /**
- * Get one service job with its customer, asset and warranty, item, assignee and source RMA line.
+ * Get one service job with its customer, asset and warranty, item, assignee,
+ * source RMA line and, on a rented unit, its rental agreement.
  *
  * @param jobId - The service job's id, not its number.
  *
@@ -294,10 +301,25 @@ export const getServiceJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
   permission: { "service.jobs": "View" },
   async run(ctx, { jobId }) {
-    return unwrap(
+    const job = unwrap(
       ctx,
       await service.getServiceJob(ctx.asCaller.supabase, jobId)
     );
+    if (isServiceError(job) || !job.rentalAgreementLineId) {
+      return isServiceError(job) ? job : { ...job, rentalAgreement: null };
+    }
+    const line = await service.getRentalAgreementOfLine(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      job.rentalAgreementLineId
+    );
+    if (line.error) {
+      return new InternalFailure({
+        message: "Failed to load the job's rental agreement",
+        cause: line.error
+      });
+    }
+    return { ...job, rentalAgreement: line.data?.rentalAgreement ?? null };
   }
 });
 
@@ -449,10 +471,14 @@ export const getServiceJobsByAsset = defineServiceFn({
  * @remarks
  * Takes the next job number. The customer, location, contact, customer
  * location and assignee must be the company's; a contact or a
- * customer location must be the customer's, and so must the asset. A job on
- * an asset takes the asset's item and serial, and, when no coverage is
- * given, Warranty while the asset's labor or parts warranty runs today, else
- * Billable.
+ * customer location must be the customer's, and so must the unit: a
+ * customer asset, or a rented unit (`rentalAgreementLineId`) On Rent on the
+ * customer's rental agreement. A job on a unit takes its item and serial,
+ * and, when no coverage is given, Warranty while the asset's labor or parts
+ * warranty runs today, else Billable (a rented unit has no warranty).
+ *
+ * @param rentalAgreementLineId - The rental line of a unit out on rent.
+ *   Not with `customerAssetId`.
  *
  * @mcp
  */
@@ -482,23 +508,21 @@ export const createServiceJob = defineServiceFn({
         : null);
     if (refused) return refused;
 
-    let asset: Awaited<ReturnType<typeof service.companyCustomerAsset>> | null =
-      null;
-    if (input.customerAssetId) {
-      asset = await service.companyCustomerAsset(ctx, input.customerAssetId);
-      if (isServiceError(asset)) return asset;
-      if (asset.customerId !== customerId) {
-        return new RuleRefusal({
-          message: "The asset belongs to another customer"
-        });
-      }
-    }
+    const link = input.customerAssetId
+      ? { assetType: "Sale" as const, id: input.customerAssetId }
+      : input.rentalAgreementLineId
+        ? { assetType: "Rental" as const, id: input.rentalAgreementLineId }
+        : null;
+    const unit = link
+      ? await service.companyServiceUnit(ctx, link, [customerId])
+      : null;
+    if (isServiceError(unit)) return unit;
 
     let coverage = input.coverage;
     if (!coverage) {
-      coverage = asset
+      coverage = unit
         ? suggestCoverage(
-            asset,
+            unit,
             datetime
               .today(
                 await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id)
@@ -512,9 +536,10 @@ export const createServiceJob = defineServiceFn({
       customerId,
       customerLocationId: input.customerLocationId,
       customerContactId: input.customerContactId,
-      customerAssetId: asset?.id ?? null,
-      itemId: asset?.itemId ?? null,
-      trackedEntityId: asset?.trackedEntityId ?? null,
+      customerAssetId: unit?.customerAssetId ?? null,
+      rentalAgreementLineId: unit?.rentalAgreementLineId ?? null,
+      itemId: unit?.itemId ?? null,
+      trackedEntityId: unit?.trackedEntityId ?? null,
       locationId: input.locationId,
       workSite: input.workSite,
       coverage,
@@ -544,7 +569,10 @@ export const createServiceJob = defineServiceFn({
  * value clears the field, except the customer, location, work site, billing
  * method and priority. Ids must be the company's; an asset also sets the
  * job's item and serial. A customer location, contact or asset must be the
- * job's customer's; a job from a return or on an asset keeps its customer,
+ * job's customer's, and a rental unit (`rentalAgreementLineId`) must be On
+ * Rent on the customer's agreement; setting one unit clears the other, and
+ * clearing one is refused on a job the other holds. A job
+ * from a return, on an asset or on a rental unit keeps its customer,
  * and a job with issued parts keeps its location. `findings` and
  * `resolution` take the editor's document as JSON; `repairable` takes `true`
  * or `false`. `laborBillRate` (per hour) also sets the price of the job's
@@ -562,7 +590,7 @@ export const updateServiceJob = defineServiceFn({
     const jobs = await ctx.asCaller.supabase
       .from("serviceJob")
       .select(
-        "id, status, customerId, salesReturnOrderLineId, customerAssetId, estimateStatus, billingMethod"
+        "id, status, customerId, salesReturnOrderLineId, customerAssetId, rentalAgreementLineId, estimateStatus, billingMethod"
       )
       .in("id", ids)
       .eq("companyId", ctx.company.id);
@@ -916,7 +944,11 @@ export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
   permission: { "service.jobs": "Edit" },
 
-  async run(ctx, { jobId, notification, customerContact, cc, locale }) {
+  async run(ctx, { jobId, notification, customerContact, cc, bcc, locale }) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     if (notification === "Email" && !customerContact) {
       return new ValidationRefusal({
         message: "Customer contact is required for email"
@@ -1038,6 +1070,7 @@ export const sendServiceJobEstimate = defineServiceFn({
           serviceJobId: rendered.estimate.serviceJobId,
           customerContactId: customerContact,
           cc,
+          bcc,
           companyName: rendered.companyName,
           total: rendered.estimate.total,
           itemName: rendered.estimate.itemName,
@@ -1583,7 +1616,7 @@ export const issueServiceJobPart = defineServiceFn({
           },
       inventoryPostings.issueMaterial
     );
-    if (issued.error) return unwrap(ctx, issued) as ServiceError;
+    if (issued.error) return refusalOf(issued.error);
     return { serviceJobId, itemId };
   }
 });
@@ -1630,7 +1663,7 @@ export const unissueServiceJobPart = defineServiceFn({
       { type: "serviceJobUnconsume" as const, serviceJobItemId: id },
       inventoryPostings.issueMaterial
     );
-    if (returned.error) return unwrap(ctx, returned) as ServiceError;
+    if (returned.error) return refusalOf(returned.error);
     return { id };
   }
 });

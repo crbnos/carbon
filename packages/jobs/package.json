@@ -56,6 +56,7 @@
     "./events": "./src/events.ts",
     "./integrations": "./src/workflows/integrations/index.ts",
     "./inngest": "./src/inngest/index.ts",
+    "./outbound": "./src/email/outbound.ts",
     "./onshape-assets": "./src/inngest/functions/integrations/onshape-asset-state.ts"
   },
   "main": "./src/index.ts",

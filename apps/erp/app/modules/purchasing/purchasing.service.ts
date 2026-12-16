@@ -16,7 +16,7 @@ import {
   withFailureMessage
 } from "@carbon/api/refusal";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
-import type { Database, Json } from "@carbon/database";
+import { Constants, type Database, type Json } from "@carbon/database";
 import {
   fetchAllByIds,
   fetchAllFromTable,
@@ -270,7 +270,8 @@ import {
   outsideProcessingTargetRefusal,
   purchaseOrderLineMoveRefusal,
   purchaseOrderMoveSourceRefusal,
-  isPurchaseOrderMissingPromisedDate,
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal,
   leaseDetailFields,
   leaseLineColumns,
   leaseLinePaymentFields,
@@ -508,9 +509,7 @@ export async function duplicatePurchaseOrder(
       companyId,
       createdBy: userId
     }));
-    const lineInsert = await client
-      .from("purchaseOrderLine")
-      .insert(lineRows as never);
+    const lineInsert = await client.from("purchaseOrderLine").insert(lineRows);
     if (lineInsert.error) {
       // Best-effort rollback so we don't leave an orphan header.
       await deletePurchaseOrder(client, newId);
@@ -619,12 +618,14 @@ export async function getSupplierBankAccounts(
 export async function upsertSupplierBankAccount(
   db: Kysely<KyselyDatabase>,
   bankAccount:
-    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
+    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id" | "bankCode"> & {
+        bankCode?: string | null;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
+    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id" | "bankCode"> & {
+        bankCode?: string | null;
         id: string;
         companyId: string;
         updatedBy: string;
@@ -737,9 +738,9 @@ export async function getPurchaseOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    status?: (typeof purchaseOrderStatusType)[number] | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -770,7 +771,7 @@ export async function getPurchaseOrders(
   }
 
   if (args.status) {
-    query = query.eq("status", args.status as never);
+    query = query.eq("status", args.status);
   }
 
   query = setGenericQueryFilters(query, args, PURCHASE_ORDERS_PAGING);
@@ -991,7 +992,7 @@ export async function getPurchasingPlanning(
   companyId: string,
   periods: string[],
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** Today on the location's calendar (ISO date): the day each item's
      *  planning horizon is counted from. */
     asOf: string;
@@ -1345,7 +1346,7 @@ export async function getSupplierQuotes(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1618,9 +1619,9 @@ export async function getSuppliers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    type: string | null;
-    status: string | null;
+    search?: string | null;
+    type?: string | null;
+    status?: string | null;
   }
 ) {
   let query = client
@@ -1692,7 +1693,7 @@ export const SUPPLIER_STAGES_PAGING: Paging = {
 export async function getSupplierStages(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("supplierStage")
@@ -1784,7 +1785,7 @@ export const SUPPLIER_TYPES_PAGING: Paging = {
 export async function getSupplierTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("supplierType")
@@ -1829,14 +1830,18 @@ export async function insertSupplierContact(
   supplierContact: {
     supplierId: string;
     companyId: string;
-    contact: z.infer<typeof supplierContactValidator>;
+    contact: Omit<z.infer<typeof supplierContactValidator>, "email"> & {
+      email?: string | null;
+    };
     supplierLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
   const { supplierId, companyId, supplierLocationId, contact } =
     supplierContact;
-  if (!hasContactNameOrEmail(contact)) {
+  if (
+    !hasContactNameOrEmail({ ...contact, email: contact.email ?? undefined })
+  ) {
     return { data: null, error: ruleError(contactNameOrEmailMessage.message) };
   }
   try {
@@ -2267,7 +2272,7 @@ async function insertPurchaseOrderVersion(
       hasDelivery: version.delivery !== null,
       ...delivery,
       createdBy: userId
-    } as never)
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   if (version.lines.length === 0) return;
@@ -2287,8 +2292,11 @@ async function insertPurchaseOrderVersion(
           purchaseOrderVersionId: header.id,
           purchaseOrderLineId: id,
           ...columns,
+          purchaseOrderLineType: z
+            .enum(Constants.public.Enums.purchaseOrderLineType)
+            .parse(line.purchaseOrderLineType),
           createdBy: userId
-        } as never;
+        };
       })
     )
     .execute();
@@ -2452,7 +2460,7 @@ export async function restorePurchaseOrderVersion(
       companyId,
       plan.updates.map(({ id, data }) => ({
         id,
-        data: { ...data, ...stamp } as never
+        data: { ...data, ...stamp }
       }))
     );
     if (version.delivery) {
@@ -2463,7 +2471,7 @@ export async function restorePurchaseOrderVersion(
         }
       }
       await updateRowsById(trx, "purchaseOrderDelivery", companyId, [
-        { id: purchaseOrderId, data: { ...delivery, ...stamp } as never }
+        { id: purchaseOrderId, data: { ...delivery, ...stamp } }
       ]);
     }
 
@@ -3577,7 +3585,7 @@ export async function updateSupplierQuoteStatus(
   update: {
     id: string;
     status: (typeof supplierQuoteStatusType)[number];
-    assignee: null | undefined;
+    assignee?: null;
     updatedBy: string;
   }
 ) {
@@ -3612,7 +3620,8 @@ export async function getSupplierTax(
 
 export async function updateSupplierTax(
   client: SupabaseClient<Database>,
-  supplierTax: z.infer<typeof supplierTaxValidator> & {
+  supplierTax: Omit<z.infer<typeof supplierTaxValidator>, "taxExempt"> & {
+    taxExempt?: boolean;
     companyId: string;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
@@ -3918,12 +3927,14 @@ export async function updatePurchaseOrder(
 export async function upsertPurchaseOrderDelivery(
   client: SupabaseClient<Database>,
   purchaseOrderDelivery:
-    | (z.infer<typeof purchaseOrderDeliveryValidator> & {
+    | (Omit<z.infer<typeof purchaseOrderDeliveryValidator>, "dropShipment"> & {
+        dropShipment?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof purchaseOrderDeliveryValidator> & {
+    | (Omit<z.infer<typeof purchaseOrderDeliveryValidator>, "dropShipment"> & {
+        dropShipment?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -4078,17 +4089,26 @@ async function updatePurchaseOrderLineRestatingCompletion(
   };
 }
 
+/** A null `taxCodeId` clears the line's tax code. */
+type PurchaseOrderLineWrite = Omit<
+  z.infer<typeof purchaseOrderLineValidator>,
+  "id" | "taxCodeId" | "taxPercent"
+> & {
+  taxCodeId?: string | null;
+  taxPercent?: number;
+};
+
 export async function upsertPurchaseOrderLine(
   client: SupabaseClient<Database>,
   purchaseOrderLine:
-    | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
+    | (PurchaseOrderLineWrite & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
         /** Projects Phase 3: a line bought for a planning group (no project). */
         planningGroupId?: string;
       })
-    | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
+    | (PurchaseOrderLineWrite & {
         id: string;
         companyId: string;
         updatedBy: string;
@@ -5144,15 +5164,25 @@ export async function upsertPurchaseOrderPayment(
     .single();
 }
 
+/** A null `partNumberDisplay` falls back to the company default. */
+type SupplierWrite = Omit<
+  z.infer<typeof supplierValidator>,
+  "id" | "partNumberDisplay"
+> & {
+  partNumberDisplay?:
+    | z.infer<typeof supplierValidator>["partNumberDisplay"]
+    | null;
+};
+
 export async function upsertSupplier(
   client: SupabaseClient<Database>,
   supplier:
-    | (Omit<z.infer<typeof supplierValidator>, "id"> & {
+    | (SupplierWrite & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof supplierValidator>, "id"> & {
+    | (SupplierWrite & {
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -5515,7 +5545,7 @@ export async function getPurchasingRFQs(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5820,7 +5850,8 @@ export async function upsertPurchasingRFQSuppliers(
  */
 export async function requiredPromisedDateRefusal(
   ctx: ServiceContext,
-  purchaseOrderId: string
+  purchaseOrderId: string,
+  action: "finalize" | "approve" = "finalize"
 ): Promise<string | null> {
   const companyId = ctx.company.id;
   const settings = await getCompanySettings(ctx.asSystem.supabase, companyId);
@@ -5838,9 +5869,18 @@ export async function requiredPromisedDateRefusal(
   const [lines, delivery] = await Promise.all([
     ctx.asSystem.pg
       .selectFrom("purchaseOrderLine")
-      .select(["purchaseOrderLineType", "promisedDate"])
-      .where("companyId", "=", companyId)
-      .where("purchaseOrderId", "=", purchaseOrderId)
+      .leftJoin("item", "item.id", "purchaseOrderLine.itemId")
+      .select([
+        "purchaseOrderLine.purchaseOrderLineType",
+        "purchaseOrderLine.promisedDate",
+        "purchaseOrderLine.description",
+        "item.readableIdWithRevision as itemReadableId"
+      ])
+      .where("purchaseOrderLine.companyId", "=", companyId)
+      .where("purchaseOrderLine.purchaseOrderId", "=", purchaseOrderId)
+      // The order the lines show in (`getPurchaseOrderLines`).
+      .orderBy("purchaseOrderLine.sortOrder")
+      .orderBy("purchaseOrderLine.createdAt")
       .execute(),
     ctx.asSystem.pg
       .selectFrom("purchaseOrderDelivery")
@@ -5849,12 +5889,10 @@ export async function requiredPromisedDateRefusal(
       .where("id", "=", purchaseOrderId)
       .executeTakeFirst()
   ]);
-  return isPurchaseOrderMissingPromisedDate(
-    lines,
-    delivery?.receiptPromisedDate
-  )
-    ? "Add a promised date before you finalize this purchase order."
-    : null;
+  return missingPromisedDateRefusal(
+    linesMissingPromisedDate(lines, delivery?.receiptPromisedDate),
+    action
+  );
 }
 
 /**
@@ -6191,26 +6229,52 @@ export async function getDefaultAttachmentsForPO(
     itemIds: string[];
   }
 ): Promise<PoDefaultAttachment[]> {
-  const { companyId, supplierId, itemIds } = args;
-
-  const prefixes: { source: PoDefaultAttachment["source"]; path: string }[] = [
-    { source: "company", path: `${companyId}/default-attachments/company` }
-  ];
-  if (supplierId) {
-    prefixes.push({
-      source: "supplier",
-      path: `${companyId}/default-attachments/supplier/${supplierId}`
-    });
-  }
-  // One listing of the item folder says which items have default attachments
-  // at all, so only those are listed. A listing per PO line item, almost
-  // always empty, was most of the storage calls a PO page made. A failed
-  // listing falls back to checking every item.
+  const { companyId, itemIds } = args;
   const bucket = storage(client).company(companyId);
   const itemFolders =
     itemIds.length === 0
       ? null
       : await bucket.list(`${companyId}/default-attachments/item`);
+  const prefixes = defaultAttachmentFolders(args, itemFolders);
+  const listings = await Promise.all(
+    prefixes.map(({ path }) => bucket.list(path))
+  );
+  return defaultAttachmentsIn(prefixes, listings);
+}
+
+type DefaultAttachmentFolder = {
+  source: PoDefaultAttachment["source"];
+  path: string;
+};
+
+/**
+ * The folders a PO's default attachments are in: the company's, the
+ * supplier's, and each item's that has any. One listing of the item folder
+ * (`itemFolders`, a folder's entry has no id) says which items have default
+ * attachments at all, so only those are listed: a listing per PO line item,
+ * almost always empty, was most of the storage calls a PO page made. A failed
+ * listing falls back to every item.
+ */
+export function defaultAttachmentFolders(
+  {
+    companyId,
+    supplierId,
+    itemIds
+  }: { companyId: string; supplierId: string | null; itemIds: string[] },
+  itemFolders: {
+    data: { id: string | null; name: string }[] | null;
+    error: unknown;
+  } | null
+): DefaultAttachmentFolder[] {
+  const folders: DefaultAttachmentFolder[] = [
+    { source: "company", path: `${companyId}/default-attachments/company` }
+  ];
+  if (supplierId) {
+    folders.push({
+      source: "supplier",
+      path: `${companyId}/default-attachments/supplier/${supplierId}`
+    });
+  }
   const withAttachments = itemFolders?.error
     ? null
     : new Set(
@@ -6218,32 +6282,33 @@ export async function getDefaultAttachmentsForPO(
           .filter((entry) => entry.id === null)
           .map((entry) => entry.name)
       );
-  for (const id of itemIds ?? []) {
+  for (const id of itemIds) {
     if (withAttachments && !withAttachments.has(id)) continue;
-    prefixes.push({
+    folders.push({
       source: "item",
       path: `${companyId}/default-attachments/item/${id}`
     });
   }
+  return folders;
+}
 
-  const results = await Promise.all(
-    prefixes.map(({ path }) => bucket.list(path))
-  );
-
-  return results.flatMap((result, idx) => {
-    const { source, path: prefix } = prefixes[idx];
-    // the union helper's structural type omits supabase's metadata field
-    return (result.data ?? []).map((f) => ({
-      source,
-      name: f.name,
-      size:
-        (f.metadata as { size?: number } | null | undefined)?.size != null
-          ? Math.round(
-              ((f.metadata as { size?: number }).size as number) / 1024
-            )
-          : null,
-      path: `${prefix}/${f.name}`
-    }));
+/** The files each folder's listing holds, sized in KB. */
+export function defaultAttachmentsIn(
+  folders: DefaultAttachmentFolder[],
+  listings: { data: { name: string; metadata?: unknown }[] | null }[]
+): PoDefaultAttachment[] {
+  return listings.flatMap((listing, idx) => {
+    const { source, path: prefix } = folders[idx];
+    return (listing.data ?? []).map((file) => {
+      const size = (file.metadata as { size?: number } | null | undefined)
+        ?.size;
+      return {
+        source,
+        name: file.name,
+        size: size != null ? round(size / 1024, 0) : null,
+        path: `${prefix}/${file.name}`
+      };
+    });
   });
 }
 
@@ -6471,9 +6536,9 @@ export async function getPurchaseReturnOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    status?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -7959,7 +8024,7 @@ export const LEASES_PAGING: Paging = {
 export async function getLeases(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("leases")
@@ -8176,7 +8241,8 @@ export async function deleteLeaseLine(
  *  paid outside Carbon and is Skipped. */
 export async function upsertLeasePayment(
   client: SupabaseClient<Database>,
-  payment: z.infer<typeof leasePaymentValidator> & {
+  payment: Omit<z.infer<typeof leasePaymentValidator>, "paymentType"> & {
+    paymentType?: z.infer<typeof leasePaymentValidator>["paymentType"];
     companyId: string;
     userId: string;
   }
@@ -10761,12 +10827,14 @@ export async function releaseApprovedPurchaseOrder(
     notification,
     supplierContact,
     cc,
+    bcc,
     locale
   }: {
     purchaseOrderId: string;
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
+    bcc?: string[];
     locale?: string;
   }
 ) {
@@ -10799,6 +10867,7 @@ export async function releaseApprovedPurchaseOrder(
           document: true,
           to: email.to,
           cc: cc?.length ? cc : undefined,
+          bcc: bcc?.length ? bcc : undefined,
           from: email.from,
           subject: email.subject,
           html: email.html,
@@ -10838,6 +10907,7 @@ export async function decidePendingPurchaseOrderRequest(
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
+    bcc?: string[];
     locale?: string;
   }
 ) {
@@ -10861,7 +10931,8 @@ export async function decidePendingPurchaseOrderRequest(
   if (decision === "Approved") {
     const promisedDateRule = await requiredPromisedDateRefusal(
       ctx,
-      purchaseOrderId
+      purchaseOrderId,
+      "approve"
     );
     if (promisedDateRule) {
       return new RuleRefusal({ message: promisedDateRule });

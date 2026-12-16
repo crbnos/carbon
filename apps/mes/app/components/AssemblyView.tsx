@@ -108,7 +108,10 @@ import {
   MaterialSource,
   ShortStockBadge
 } from "#/components/JobOperation/components/Materials";
-import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "#/components/JobOperation/components/NeedMaterialModal";
 import { usePhotoCountLabel } from "#/components/JobOperation/components/PhotoSequence";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
@@ -118,6 +121,10 @@ import { SerialSelectorModal } from "#/components/JobOperation/components/Serial
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { RecordModal } from "#/components/JobOperation/components/Step";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
+import {
+  PartMentions,
+  WorkInstruction
+} from "#/components/JobOperation/components/WorkInstruction";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MesAppBar } from "#/components/MesAppBar";
@@ -133,7 +140,8 @@ import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
-  ProductionEvent as ProductionEventType
+  ProductionEvent as ProductionEventType,
+  TrackedEntity
 } from "#/services/types";
 import { ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
@@ -151,7 +159,7 @@ import {
   startBlocked
 } from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
-import { deriveUnits } from "#/utils/units";
+import { bySerialNumber, deriveUnits } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -356,14 +364,7 @@ type Props = {
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
-  trackedEntities: {
-    id: string;
-    readableId?: string | null;
-    status?: string | null;
-    attributes?: unknown;
-    /** False when this rework or correction copy does not work the unit. */
-    inOperationScope?: boolean;
-  }[];
+  trackedEntities: TrackedEntity[];
   /** The units on hold for an open quality issue (`readUnitHolds`). */
   unitHolds?: UnitHolds;
   trackedEntityId: string | null;
@@ -529,21 +530,6 @@ function SlidePins({
   );
 }
 
-// The view's `trackedEntities` prop is a hand-written subset of the DB row that widens
-// `status`/`attributes`, so bridge to the shared helper's Row-derived shape here rather
-// than duplicating the "done for this operation" rule.
-function isUnitIncompleteForOperation(
-  entity: { attributes?: unknown; status?: string | null },
-  operationId: string
-): boolean {
-  return isSerialEntityIncompleteForOperation(
-    entity as unknown as Parameters<
-      typeof isSerialEntityIncompleteForOperation
-    >[0],
-    operationId
-  );
-}
-
 export function AssemblyView({
   gates,
   operationId,
@@ -597,6 +583,12 @@ export function AssemblyView({
   const issueModal = useDisclosure();
   const qualityModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a step's mention asked for; none from the actions menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const scrapParts = useScrapParts(operationId);
   const completeModal = useDisclosure();
   const scrapModal = useDisclosure();
@@ -895,18 +887,18 @@ export function AssemblyView({
     unitCount,
     navigatesByEntity ? { operationId, holds: unitHolds } : undefined
   );
+  // Listed and paged by serial number. The next unit to work stays in axis order
+  // (`useWorkUnit` below), as the server picks it.
+  const pagedEntities = navigatesByEntity
+    ? bySerialNumber(navigableEntities)
+    : navigableEntities;
   const axisIndexOf = (position: number) => {
-    const entity = navigableEntities[position];
+    const entity = pagedEntities[position];
     return entity ? axisEntities.indexOf(entity) : position;
   };
   const units = deriveUnits(
-    Math.max(unitCount, navigableEntities.length),
-    navigableEntities
-  );
-  // The tracked entities within the navigable set (for the serial picker; empty when
-  // the parent is untracked).
-  const unitEntities = units.flatMap((unit) =>
-    unit.entity ? [unit.entity] : []
+    Math.max(unitCount, pagedEntities.length),
+    pagedEntities
   );
 
   // Units already built. Drives the quantity progress indicator and, for untracked
@@ -924,8 +916,9 @@ export function AssemblyView({
   const workUnit = useWorkUnit({
     serial: navigatesByEntity,
     isFirstOperation,
-    units: unitEntities,
-    isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId),
+    units: navigableEntities,
+    isOpen: (entity) =>
+      isSerialEntityIncompleteForOperation(entity, operationId),
     isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
   });
   // The open issues that hold the unit on screen.
@@ -1141,8 +1134,6 @@ export function AssemblyView({
   const stepHasDescription =
     (stepDescriptionText.length > 0 && stepDescriptionText !== "{}") ||
     documentHasImages(stepDescription);
-  const stepDescriptionHtml =
-    stepDescription && stepHasDescription ? generateHTML(stepDescription) : "";
   const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
 
   // Reference slides for this step (first-class media, ordered) + "Completed item"
@@ -1600,7 +1591,7 @@ export function AssemblyView({
     // (its completion marker); batch/untracked build strictly in order by index.
     const currentAlreadyBuilt =
       navigatesByEntity && currentEntity
-        ? !isUnitIncompleteForOperation(currentEntity, operationId)
+        ? !isSerialEntityIncompleteForOperation(currentEntity, operationId)
         : currentUnitIndex < quantityComplete;
     if (currentAlreadyBuilt) return;
     if (!allStepsRecorded) {
@@ -1727,7 +1718,7 @@ export function AssemblyView({
     ? units.reduce((max, u) => (u.entity ? Math.max(max, u.index) : max), 0)
     : unitCount - 1;
 
-  // Navigate to a unit by its axis position (the prev/next pager). Serial units key
+  // Navigate to a unit by its place in `units` (the prev/next pager). Serial units key
   // off their entity so the loader refetches that entity's materials; batch + untracked
   // units key off ?unit (batch shares one lot, untracked has no entity to scan —
   // FIX-3/FIX-4). The unit-change effect above then moves the step cursor to that unit's
@@ -2615,7 +2606,7 @@ export function AssemblyView({
                       {currentStepValue ? (
                         <Badge
                           variant={isStepBadResult(step) ? "red" : "green"}
-                          className="min-w-0 max-w-full whitespace-normal break-words normal-case tabular-nums"
+                          className="min-w-0 max-w-full whitespace-normal break-words rounded-[0.75rem] normal-case tabular-nums"
                         >
                           {currentStepValue}
                         </Badge>
@@ -2624,21 +2615,26 @@ export function AssemblyView({
                     <p className="text-lg font-medium leading-relaxed">
                       {step.name ?? `Step ${currentStep + 1}`}
                     </p>
-                    {/* generateHTML returns nothing on the server, so the
-                        server never renders this block: rendering it during
-                        hydration would not match. */}
-                    <ClientOnly>
-                      {() =>
-                        stepDescriptionHtml ? (
-                          <div
-                            className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
-                            dangerouslySetInnerHTML={{
-                              __html: stepDescriptionHtml
-                            }}
-                          />
-                        ) : null
-                      }
-                    </ClientOnly>
+                    {stepHasDescription ? (
+                      <PartMentions
+                        operationId={operationId}
+                        materials={allMaterials as JobMaterial[]}
+                        onIssue={(material) => {
+                          setSelectedMaterial(material);
+                          issueModal.onOpen();
+                        }}
+                        onScrap={(material) =>
+                          scrapParts.open(material.id ?? undefined)
+                        }
+                        onRequest={requestMaterial}
+                        disabled={abilityBlocked || issueDialogBlocked}
+                      >
+                        <WorkInstruction
+                          className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                          content={stepDescription}
+                        />
+                      </PartMentions>
+                    ) : null}
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -2943,6 +2939,7 @@ export function AssemblyView({
       <NeedMaterialModal
         operationId={operationId}
         unitId={issueUnitId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />
@@ -3010,7 +3007,7 @@ export function AssemblyView({
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
           unitHolds={unitHolds}
-          trackedEntities={trackedEntities as never}
+          trackedEntities={trackedEntities}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
         />
@@ -3026,8 +3023,8 @@ export function AssemblyView({
 
       <SerialSelectorModal
         open={workUnit.pickerOpen}
-        availableEntities={workUnit.openUnits as never}
-        onHoldEntities={workUnit.onHoldUnits as never}
+        availableEntities={workUnit.openUnits}
+        onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
         onCancel={workUnit.closePicker}
@@ -3102,7 +3099,7 @@ export function AssemblyView({
                 label={t`Need material`}
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               />
               {/* Manager-only override: record every remaining step for this unit at once.

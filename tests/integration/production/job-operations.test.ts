@@ -21,6 +21,7 @@ import {
   receivedEvents,
   refusingEvents
 } from "@tests/helpers/inngest-receiver";
+import { mesFloor } from "@tests/helpers/mes-floor";
 import { createActiveBatch } from "@tests/helpers/operation-batch";
 import {
   backendPid,
@@ -1838,5 +1839,32 @@ describe("setting jobs' deadlines", () => {
     });
 
     expect(await jobOf(otherCompany, jobId)).toEqual(before);
+  });
+});
+
+describe("the API's shop-floor timer", () => {
+  // Shop-floor time belongs to the person who did the work.
+  test("records a signed-in user's Start against that user", async ({
+    as,
+    company
+  }) => {
+    const { operationId } = await mesFloor(company, { later: false });
+
+    const started = await production.startOperationTimer(as.employee(JOBS), {
+      jobOperationId: operationId,
+      type: "Labor"
+    });
+
+    expect(started).toBeOk();
+    expect(
+      await company.db
+        .selectFrom("productionEvent")
+        .select(["type", "employeeId", "createdBy", "endTime"])
+        .where("jobOperationId", "=", operationId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).toEqual([
+      { type: "Labor", employeeId: USER, createdBy: USER, endTime: null }
+    ]);
   });
 });

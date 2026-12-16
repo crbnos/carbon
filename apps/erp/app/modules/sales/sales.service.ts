@@ -119,6 +119,7 @@ import {
 } from "@carbon/database/tax-components";
 import { QuoteEmail } from "@carbon/documents/email";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
+import type { PartNumberDisplay } from "@carbon/documents/utils";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
@@ -207,7 +208,6 @@ import type { Violation } from "@carbon/utils/rules";
 import { suggestCoverage } from "@carbon/utils/service-job";
 import { getSalesReturnOrderStatus } from "@carbon/utils/status";
 import { searchFilter } from "@carbon/utils/supabase";
-import type { PickPartial } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
 import type { FileObject } from "@supabase/storage-js";
 import type {
@@ -245,6 +245,7 @@ import {
   lockOrderLines,
   quoteOrderLocationId,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   resolveInventoryAccount,
   sendSalesOrderEmail,
   getModelByItemId,
@@ -360,6 +361,7 @@ import type { CategoryMarkups, QuoteLinePriceSource } from "./sales.utils";
 import {
   applyPriceRules,
   asConfiguration,
+  canDeleteRentalAgreement,
   type ContractInvoiceTotal,
   type CustomerPortalRefusal,
   configuredQuoteBasePrice,
@@ -373,6 +375,7 @@ import {
   draftInvoiceTotals,
   getDefaultRentalRates,
   getEffectiveDefaultMarkups,
+  holdsDeposit,
   nextDeliveryDateRecord,
   plannedContractInvoices,
   priceListOverrideScopes,
@@ -544,7 +547,9 @@ export async function createPricingRule(
   client: SupabaseClient<Database>,
   companyId: string,
   userId: string,
-  data: z.infer<typeof pricingRuleValidator>
+  data: Omit<z.infer<typeof pricingRuleValidator>, "active"> & {
+    active?: boolean;
+  }
 ) {
   const rule = normalizePricingRule(data);
   return client
@@ -1267,7 +1272,7 @@ export async function getCustomers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1315,7 +1320,7 @@ export const CUSTOMER_STATUSES_PAGING: Paging = {
 export async function getCustomerStatuses(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("customerStatus")
@@ -1364,7 +1369,7 @@ export const CUSTOMER_TYPES_PAGING: Paging = {
 export async function getCustomerTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("customerType")
@@ -1397,7 +1402,7 @@ export async function getExternalSalesOrderLines(
   client: SupabaseClient<Database>,
   customerId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     // The customer portal leaves out orders the customer should not see.
     hiddenStatuses?: readonly Database["public"]["Enums"]["salesOrderStatus"][];
   }
@@ -1570,7 +1575,7 @@ export const NO_QUOTE_REASONS_PAGING: Paging = {
 export async function getNoQuoteReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("noQuoteReason")
@@ -1756,7 +1761,7 @@ export async function getQuotes(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -2250,9 +2255,9 @@ export async function getSalesOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    customerId: string | null;
+    search?: string | null;
+    status?: Database["public"]["Enums"]["salesOrderStatus"] | null;
+    customerId?: string | null;
   }
 ) {
   let query = client
@@ -2283,7 +2288,7 @@ export async function getSalesOrders(
   }
 
   if (args.status) {
-    query = query.eq("status", args.status as never);
+    query = query.eq("status", args.status);
   }
 
   query = setGenericQueryFilters(query, args, SALES_ORDERS_PAGING);
@@ -2475,7 +2480,7 @@ export async function getSalesRFQs(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -2524,7 +2529,9 @@ export async function insertCustomerContact(
   customerContact: {
     customerId: string;
     companyId: string;
-    contact: PickPartial<z.infer<typeof customerContactValidator>, "email">;
+    contact: Omit<z.infer<typeof customerContactValidator>, "email"> & {
+      email?: string | null;
+    };
     customerLocationId?: string;
     customFields?: NonNullable<Json>;
   }
@@ -3388,12 +3395,14 @@ export async function getBaseCatalog(
 export async function upsertCustomer(
   client: SupabaseClient<Database>,
   customer:
-    | (Omit<z.infer<typeof customerValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay"> & {
+        partNumberDisplay?: PartNumberDisplay | null;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof customerValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay"> & {
+        partNumberDisplay?: PartNumberDisplay | null;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -3946,7 +3955,8 @@ export async function updateCustomerShipping(
 
 export async function updateCustomerTax(
   client: SupabaseClient<Database>,
-  customerTax: z.infer<typeof customerTaxValidator> & {
+  customerTax: Omit<z.infer<typeof customerTaxValidator>, "taxExempt"> & {
+    taxExempt?: boolean;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
   }
@@ -4010,12 +4020,14 @@ export async function updatePricingRule(
 export async function upsertCustomerStatus(
   client: SupabaseClient<Database>,
   customerStatus:
-    | (Omit<z.infer<typeof customerStatusValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerStatusValidator>, "id" | "color"> & {
+        color?: z.infer<typeof customerStatusValidator>["color"] | null;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof customerStatusValidator>, "id"> & {
+    | (Omit<z.infer<typeof customerStatusValidator>, "id" | "color"> & {
+        color?: z.infer<typeof customerStatusValidator>["color"] | null;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -6214,7 +6226,12 @@ export async function upsertQuoteOperation(
 export async function upsertQuoteOperationStep(
   client: SupabaseClient<Database>,
   quoteOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof operationStepValidator>,
+        "id" | "minValue" | "maxValue"
+      > & {
+        minValue?: number | null;
+        maxValue?: number | null;
         companyId: string;
         createdBy: string;
       })
@@ -6223,10 +6240,10 @@ export async function upsertQuoteOperationStep(
         "id" | "minValue" | "maxValue"
       > & {
         id: string;
-        minValue: number | null;
-        maxValue: number | null;
+        minValue?: number | null;
+        maxValue?: number | null;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in quoteOperationStep) {
@@ -6259,7 +6276,7 @@ export async function upsertQuoteOperationParameter(
     | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in quoteOperationParameter) {
@@ -6288,7 +6305,7 @@ export async function upsertQuoteOperationTool(
     | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in quoteOperationTool) {
@@ -6767,15 +6784,17 @@ export async function upsertSalesOrderShipment(
   salesOrderShipment:
     | (Omit<
         z.infer<typeof salesOrderShipmentValidator>,
-        "shipToCustomerLocationId"
+        "shipToCustomerLocationId" | "dropShipment"
       > & {
+        dropShipment?: boolean;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof salesOrderShipmentValidator>,
-        "shipToCustomerLocationId"
+        "shipToCustomerLocationId" | "dropShipment"
       > & {
+        dropShipment?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -6957,11 +6976,13 @@ export async function updateSalesOrderLineOrder(
 export async function upsertSalesOrderPayment(
   client: SupabaseClient<Database>,
   salesOrderPayment:
-    | (z.infer<typeof salesOrderPaymentValidator> & {
+    | (Omit<z.infer<typeof salesOrderPaymentValidator>, "paymentComplete"> & {
+        paymentComplete?: boolean;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof salesOrderPaymentValidator> & {
+    | (Omit<z.infer<typeof salesOrderPaymentValidator>, "paymentComplete"> & {
+        paymentComplete?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7379,7 +7400,7 @@ export const RETURN_REASONS_PAGING: Paging = {
 export async function getReturnReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("returnReason")
@@ -7422,12 +7443,20 @@ export async function getReturnReason(
 export async function upsertReturnReason(
   client: SupabaseClient<Database>,
   returnReason:
-    | (Omit<z.infer<typeof returnReasonValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof returnReasonValidator>,
+        "id" | "inventoryValueZero"
+      > & {
+        inventoryValueZero?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof returnReasonValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof returnReasonValidator>,
+        "id" | "inventoryValueZero"
+      > & {
+        inventoryValueZero?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7469,9 +7498,9 @@ export async function getSalesReturnOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    customerId: string | null;
+    search?: string | null;
+    status?: string | null;
+    customerId?: string | null;
   }
 ) {
   let query = client
@@ -9754,7 +9783,7 @@ export async function getRentalAgreements(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -10279,22 +10308,70 @@ export async function saveRentalAgreementContacts(
   });
 }
 
-/** Only a Draft agreement can be deleted — an activated one has billing
- *  periods and possibly invoices; it is cancelled or closed instead.
+/**
+ * Delete a Draft agreement, or a cancelled one that never booked anything
+ * (see `canDeleteRentalAgreement`), that holds no deposit; otherwise the
+ * refusal, and nothing is deleted.
+ *
+ * @remarks
+ * Run it in a transaction: the agreement row is locked first, so a deposit
+ * recorded at the same time (its foreign key locks the row too) either lands
+ * before the check and refuses the delete, or waits and then fails on the
+ * deleted agreement. Without the lock the delete would unlink it
+ * (`payment.rentalAgreementId` is ON DELETE SET NULL).
  */
 export async function deleteRentalAgreement(
-  client: SupabaseClient<Database>,
-  rentalAgreementId: string,
-  companyId: string
-) {
-  return client
-    .from("rentalAgreement")
-    .delete()
-    .eq("id", rentalAgreementId)
-    .eq("companyId", companyId)
-    .eq("status", "Draft")
-    .select("id")
-    .single();
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  rentalAgreementId: string
+): Promise<{ category: "notFound" | "rule"; message: string } | null> {
+  const agreement = await db
+    .selectFrom("rentalAgreement")
+    .select(["status", "activatedAt"])
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!agreement) {
+    return { category: "notFound", message: "Rental agreement not found" };
+  }
+  // Units are only added in Draft, and the lock above holds the status.
+  const lines = await db
+    .selectFrom("rentalAgreementLine")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (
+    !canDeleteRentalAgreement({ ...agreement, lineCount: Number(lines.count) })
+  ) {
+    return {
+      category: "rule",
+      message:
+        "Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted"
+    };
+  }
+
+  const payments = await db
+    .selectFrom("payment")
+    .select("status")
+    .where("rentalAgreementId", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (holdsDeposit(payments)) {
+    return {
+      category: "rule",
+      message:
+        "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
+    };
+  }
+
+  await db
+    .deleteFrom("rentalAgreement")
+    .where("id", "=", rentalAgreementId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return null;
 }
 
 export async function getRentalAgreementLines(
@@ -10587,18 +10664,21 @@ export async function upsertRentalAgreementCharge(
   charge:
     | (Omit<
         z.infer<typeof rentalAgreementChargeValidator>,
-        "id" | "taxCodeId"
+        "id" | "taxCodeId" | "invoiceSeparately"
       > & {
         /** Omit to leave the charge's code as it is; null clears it. */
         taxCodeId?: string | null;
+        /** Omit for the column's default on a create, or to keep it on an update. */
+        invoiceSeparately?: boolean;
         companyId: string;
         createdBy: string;
       })
     | (Omit<
         z.infer<typeof rentalAgreementChargeValidator>,
-        "id" | "taxCodeId"
+        "id" | "taxCodeId" | "invoiceSeparately"
       > & {
         taxCodeId?: string | null;
+        invoiceSeparately?: boolean;
         id: string;
         companyId: string;
         updatedBy: string;
@@ -10613,7 +10693,9 @@ export async function upsertRentalAgreementCharge(
     // Only a caller that sends a code (or null) writes one, so an update that
     // does not know about tax codes never clears the charge's.
     ...(charge.taxCodeId !== undefined ? { taxCodeId: charge.taxCodeId } : {}),
-    invoiceSeparately: charge.invoiceSeparately
+    ...(charge.invoiceSeparately !== undefined
+      ? { invoiceSeparately: charge.invoiceSeparately }
+      : {})
   };
 
   // The agreement is the line's own, read under the caller's company.
@@ -10994,7 +11076,7 @@ export async function getContracts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** `Schedule` lists service contracts, `Project` project contracts;
      *  omitted lists both. */
     billingBasis?: ContractBillingBasis;
@@ -11460,8 +11542,12 @@ export async function updateContractInvoiceAutomation(
  *  leave the line's as it is); null clears it. */
 type ContractLineInput = Omit<
   z.infer<typeof customerContractLineValidator>,
-  "id" | "taxCodeId"
-> & { taxCodeId?: string | null };
+  "id" | "taxCodeId" | "noticePercent" | "noticeWindowDays"
+> & {
+  taxCodeId?: string | null;
+  noticePercent?: number;
+  noticeWindowDays?: number;
+};
 
 /**
  * Adds a line to a Draft contract; the item must be one the contract's basis
@@ -14010,7 +14096,7 @@ export async function saveQuoteLineWithPrices(
     lineId: string;
     line: Record<string, unknown>;
     removedQuantities: number[];
-    priceRows: Record<string, unknown>[];
+    priceRows: QuoteLinePriceRow[];
   }
 ): Promise<void> {
   const { companyId, quoteId, lineId, line, removedQuantities, priceRows } =
@@ -14023,7 +14109,7 @@ export async function saveQuoteLineWithPrices(
     // a line can't be re-parented onto another document.
     const result = await trx
       .updateTable("quoteLine")
-      .set({ ...line, quoteId } as never)
+      .set({ ...line, quoteId })
       .where("id", "=", lineId)
       .where("quoteId", "=", quoteId)
       .where("companyId", "=", companyId)
@@ -14050,7 +14136,7 @@ export async function saveQuoteLineWithPrices(
           priceRows.map((row) => ({
             ...row,
             priceTrace: row.priceTrace ? JSON.stringify(row.priceTrace) : null
-          })) as never
+          }))
         )
         .execute();
     }
@@ -15827,6 +15913,7 @@ export async function emailQuote(
     quote: NonNullable<Awaited<ReturnType<typeof getQuote>>["data"]>;
     customerContactId: string;
     cc?: string[];
+    bcc?: string[];
     fileName: string;
     documentFilePath: string;
   }
@@ -15880,6 +15967,7 @@ export async function emailQuote(
     document: true,
     to: [user.data.email, customerContact.data.contact!.email!],
     cc: args.cc?.length ? args.cc : undefined,
+    bcc: args.bcc?.length ? args.bcc : undefined,
     from: user.data.email,
     subject: `Quote ${getQuoteDisplayId(args.quote)}`,
     html,
@@ -16097,8 +16185,23 @@ export async function emailDigitalQuoteOrder(
     return;
   }
   try {
-    const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
+    const [order, noEmail] = await Promise.all([
+      getSalesOrder(ctx.asSystem.supabase, args.salesOrderId),
+      refuseWithoutEmailDelivery(ctx)
+    ]);
     if (order.error) throw order.error;
+    // Nobody is there to refuse: the customer accepted online. Tell the sales
+    // person (else the digital quote group) so they send the order themselves.
+    if (noEmail instanceof RuleRefusal) {
+      await notifyOrderNotEmailed(ctx, {
+        salesOrderId: args.salesOrderId,
+        readableId: order.data.salesOrderId,
+        salesPersonId: order.data.salesPersonId,
+        acceptedBy: args.acceptedBy,
+        email
+      });
+      return;
+    }
     const sent = await sendSalesOrderEmail({
       salesOrderId: args.salesOrderId,
       companyId,
@@ -16118,6 +16221,54 @@ export async function emailDigitalQuoteOrder(
       error
     });
   }
+}
+
+/**
+ * Tells the sales person, else the digital quote group, that an order from a
+ * quote accepted online was not emailed to the customer because the company
+ * has no Email delivery.
+ *
+ * @throws When the company settings cannot be read or the event not sent.
+ */
+async function notifyOrderNotEmailed(
+  ctx: ServiceContext,
+  args: {
+    salesOrderId: string;
+    readableId: string;
+    salesPersonId: string | null;
+    acceptedBy: string;
+    email: string;
+  }
+) {
+  let recipient:
+    | { type: "users"; userIds: string[] }
+    | { type: "group"; groupIds: string[] };
+  if (args.salesPersonId) {
+    recipient = { type: "users", userIds: [args.salesPersonId] };
+  } else {
+    const settings = await getCompanySettings(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (settings.error) throw settings.error;
+    const groupIds = settings.data?.digitalQuoteNotificationGroup ?? [];
+    if (groupIds.length === 0) {
+      logger.warning(
+        "An order from a quote accepted online was not emailed, and nobody owns it",
+        { companyId: ctx.company.id, salesOrderId: args.salesOrderId }
+      );
+      return;
+    }
+    recipient = { type: "group", groupIds };
+  }
+  await trigger("notify", {
+    companyId: ctx.company.id,
+    documentId: args.salesOrderId,
+    event: NotificationEvent.SalesOrderNotEmailed,
+    recipient,
+    title: `Order ${args.readableId} was not emailed`,
+    body: `${args.acceptedBy} (${args.email}) accepted the quote online, but Email isn't set up, so the order was not emailed to them. Send it yourself, or set up Email in Settings → Integrations.`
+  });
 }
 
 export async function advancingStatusRefusal(
@@ -20168,8 +20319,16 @@ export function cancelBlocker(args: {
   recognizedRows: number;
   /** Sales-type lines whose commencement was booked at activation. */
   commencedSalesTypeLines: number;
+  /** Payments against the agreement that are not Voided (`holdsDeposit`). */
+  liveDeposits: number;
 }): string | null {
-  if (args.status === "Draft") return null;
+  // A Draft holding a deposit is cancelled so the deposit keeps its
+  // agreement; without one there is nothing to keep, so it is deleted.
+  if (args.status === "Draft") {
+    return args.liveDeposits > 0
+      ? null
+      : "A Draft agreement with no deposit is deleted, not cancelled";
+  }
   if (args.status !== "Active") {
     return `The agreement is ${args.status}`;
   }
@@ -21249,8 +21408,17 @@ async function cancel(
             .where("companyId", "=", companyId)
             .executeTakeFirstOrThrow();
 
+    const deposits = await trx
+      .selectFrom("payment")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("rentalAgreementId", "=", agreement.id)
+      .where("companyId", "=", companyId)
+      .where("status", "!=", "Voided")
+      .executeTakeFirstOrThrow();
+
     const blocker = cancelBlocker({
       status: agreement.status,
+      liveDeposits: Number(deposits.count),
       lineStatuses: state.lines.map((line) => line.status),
       invoicedPeriods: state.invoicedPeriods,
       billedCharges: state.billedCharges,

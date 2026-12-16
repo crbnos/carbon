@@ -944,6 +944,9 @@ msgstr "{bucket3Start}-{b3} Days"
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ Days"
 
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "{categoryLabel} markup for quantity {quantity}"
 
@@ -1291,6 +1294,9 @@ msgstr "{missingCount} missing journals and {mismatchCount} mismatched months"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 
+msgid "{more} more"
+msgstr "{more} more"
+
 msgid "{name} at {station}"
 msgstr "{name} at {station}"
 
@@ -1494,6 +1500,9 @@ msgstr "{selectedTotal} selected — actions"
 
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
+
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} of {differingDocuments} Documents That Differ"
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# row skipped} other {# rows skipped}}"
@@ -1807,6 +1816,9 @@ msgstr "3D Model"
 msgid "3h"
 msgstr "3h"
 
+msgid "4 digits"
+msgstr "4 digits"
+
 msgid "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 msgstr "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 
@@ -1891,9 +1903,6 @@ msgstr "A \"must match\" rule on this process blocks these from sharing a batch"
 msgid "A 3D model the operator can turn around"
 msgstr "A 3D model the operator can turn around"
 
-msgid "A 4-digit PIN is generated when the operator is created."
-msgstr "A 4-digit PIN is generated when the operator is created."
-
 msgid "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 msgstr "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 
@@ -1956,6 +1965,9 @@ msgstr "A company connects to one Onshape at a time. Uninstall Onshape Governmen
 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
+
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
 
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
@@ -3330,8 +3342,11 @@ msgstr "Add a parameter (procedures only)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Add a printer in the printing settings to print labels directly."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Add a promised date before you finalize this purchase order."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr "Add a promised date to {list} before you approve this purchase order."
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr "Add a promised date to {list} before you finalize this purchase order."
 
 msgid "Add a requirement"
 msgstr "Add a requirement"
@@ -6166,6 +6181,9 @@ msgstr "Batches to return"
 msgid "Batching"
 msgstr "Batching"
 
+msgid "BCC"
+msgstr "BCC"
+
 msgid "BCC Email"
 msgstr "BCC Email"
 
@@ -6763,6 +6781,9 @@ msgstr "By accepting the invite, you agree to the <0>Terms of Service</0> and <1
 msgid "By characteristic"
 msgstr "By characteristic"
 
+msgid "By Customer"
+msgstr "By Customer"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "By default it'll be 30 min post start time"
 
@@ -6783,6 +6804,9 @@ msgstr "By item"
 
 msgid "By Item"
 msgstr "By Item"
+
+msgid "By Job"
+msgstr "By Job"
 
 msgid "By Location"
 msgstr "By Location"
@@ -7102,6 +7126,12 @@ msgstr "Carbon couldn't read the client secret it stored. Connect Ramp again."
 
 msgid "Carbon field"
 msgstr "Carbon field"
+
+msgid "Carbon generates a new 4-digit PIN unless you choose one."
+msgstr "Carbon generates a new 4-digit PIN unless you choose one."
+
+msgid "Carbon generates a PIN unless you choose one."
+msgstr "Carbon generates a PIN unless you choose one."
 
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
@@ -7489,6 +7519,9 @@ msgstr "Chargeable"
 msgid "Charged on each rent invoice line"
 msgstr "Charged on each rent invoice line"
 
+msgid "Charged to WIP"
+msgstr "Charged to WIP"
+
 msgid "Charges"
 msgstr "Charges"
 
@@ -7559,6 +7592,9 @@ msgstr "Check your email"
 
 msgid "Checked for each unit once units are added"
 msgstr "Checked for each unit once units are added"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Checked from <0/>, when accounting starts"
 
 msgid "Checked value"
 msgstr "Checked value"
@@ -7955,11 +7991,17 @@ msgstr "Closed by"
 msgid "Closed Date"
 msgstr "Closed Date"
 
+msgid "Closed Job With WIP"
+msgstr "Closed Job With WIP"
+
 msgid "Closing"
 msgstr "Closing"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
+
+msgid "Closing WIP"
+msgstr "Closing WIP"
 
 msgid "Closure blocked"
 msgstr "Closure blocked"
@@ -8641,6 +8683,9 @@ msgstr "Console mode settings updated"
 msgid "Console Operator"
 msgstr "Console Operator"
 
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Console Operator accounts cannot approve: {consoleOperatorNames}"
+
 msgid "Console Operator Created"
 msgstr "Console Operator Created"
 
@@ -9270,6 +9315,9 @@ msgstr "Cost charged to Contract WIP projects. The revenue run moves it to cost 
 msgid "Cost charged to Expense projects"
 msgstr "Cost charged to Expense projects"
 
+msgid "Cost Consumed"
+msgstr "Cost Consumed"
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Cost goes into the pool. Base is what the pool's rate applies to."
 
@@ -9320,6 +9368,9 @@ msgstr "Cost Plus and Percent Complete need an upgrade."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
+
+msgid "Cost Produced"
+msgstr "Cost Produced"
 
 msgid "Cost Rate"
 msgstr "Cost Rate"
@@ -10599,6 +10650,9 @@ msgstr "Days Past Due"
 msgid "Days Remaining"
 msgstr "Days Remaining"
 
+msgid "Days Since Last Activity"
+msgstr "Days Since Last Activity"
+
 msgid "DCAA rules"
 msgstr "DCAA rules"
 
@@ -11567,6 +11621,9 @@ msgstr "Depreciation Start"
 msgid "Depreciation Start Date"
 msgstr "Depreciation Start Date"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 
@@ -11765,6 +11822,9 @@ msgstr "Discount (%)"
 msgid "discount {was} → {now}"
 msgstr "discount {was} → {now}"
 
+msgid "Discount %"
+msgstr "Discount %"
+
 msgid "Discount and tax"
 msgstr "Discount and tax"
 
@@ -11904,6 +11964,9 @@ msgstr "Document template"
 msgid "Document Templates"
 msgstr "Document Templates"
 
+msgid "Document Total"
+msgstr "Document Total"
+
 msgid "Document Type"
 msgstr "Document Type"
 
@@ -11925,8 +11988,14 @@ msgstr "Documents posted before Carbon kept journals have no journal."
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 
+msgid "Documents That Differ"
+msgstr "Documents That Differ"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Documents you open will show up here for quick access."
+
+msgid "Does not tie"
+msgstr "Does not tie"
 
 msgid "Dollar Utilization"
 msgstr "Dollar Utilization"
@@ -11948,6 +12017,9 @@ msgstr "Don't Pause"
 
 msgid "Don't see a serial number?"
 msgstr "Don't see a serial number?"
+
+msgid "Don't send"
+msgstr "Don't send"
 
 msgid "Don't show this again"
 msgstr "Don't show this again"
@@ -12994,6 +13066,9 @@ msgstr "Email address to set as the \"Reply-To\" header"
 msgid "Email Domains"
 msgstr "Email Domains"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 
@@ -13011,6 +13086,12 @@ msgstr "Emailed"
 
 msgid "Emails"
 msgstr "Emails"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "Emails get [Sandbox] in the subject. Stripe sends are off."
+
+msgid "Emails go only to your team"
+msgstr "Emails go only to your team"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Emails of the attendees (guests)"
@@ -13150,6 +13231,9 @@ msgstr "Enable to route all AP invoices to a single billing address."
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Enable to route all AR invoices to a single billing address."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Enable to send email only to your team and the recipients you allow."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Enable to show a readable Customer ID on lists, forms and dropdowns."
@@ -13295,6 +13379,9 @@ msgstr "Enter a web address, such as https://example.com"
 
 msgid "Enter a YouTube video link"
 msgstr "Enter a YouTube video link"
+
+msgid "Enter an email address or an @domain"
+msgstr "Enter an email address or an @domain"
 
 msgid "Enter an item and quantity yourself."
 msgstr "Enter an item and quantity yourself."
@@ -13634,6 +13721,9 @@ msgstr "Every entry in the range and every change made to it"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Every in-scope test passes in your configured system, with your data."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Every invoice and memo line posted in a period, with GL tie-out"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Every job of {name} is complete. Is it done?"
 
@@ -13725,11 +13815,17 @@ msgstr "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachme
 msgid "Excepted"
 msgstr "Excepted"
 
+msgid "Exception"
+msgstr "Exception"
+
 msgid "Exception project"
 msgstr "Exception project"
 
 msgid "Exception Project"
 msgstr "Exception Project"
+
+msgid "Exceptions"
+msgstr "Exceptions"
 
 msgid "Excess Rule"
 msgstr "Excess Rule"
@@ -14531,6 +14627,9 @@ msgstr "Fields"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "Figure"
+
 msgid "File"
 msgstr "File"
 
@@ -14988,6 +15087,9 @@ msgstr "Free stock each week that a new sales order could be promised, counting 
 msgid "Freeze the old system, no new transactions"
 msgstr "Freeze the old system, no new transactions"
 
+msgid "Freight"
+msgstr "Freight"
+
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Freight billed to the customer for this line, separate from the line's unit price."
 
@@ -15245,9 +15347,6 @@ msgstr "General Ledger and month-end close"
 msgid "Generate"
 msgstr "Generate"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-
 msgid "Generate and send customer invoices"
 msgstr "Generate and send customer invoices"
 
@@ -15269,8 +15368,14 @@ msgstr "Generate material IDs and descriptions based on the properties of the ma
 msgid "Generate Picking List"
 msgstr "Generate Picking List"
 
+msgid "Generate the PIN"
+msgstr "Generate the PIN"
+
 msgid "Generated {created} steps from the motion plan"
 msgstr "Generated {created} steps from the motion plan"
+
+msgid "Generated by Carbon"
+msgstr "Generated by Carbon"
 
 msgid "Generated from a rental agreement. Change the agreement to change this line."
 msgstr "Generated from a rental agreement. Change the agreement to change this line."
@@ -15680,6 +15785,9 @@ msgstr "Hex value"
 
 msgid "Hidden"
 msgstr "Hidden"
+
+msgid "Hidden from the other recipients"
+msgstr "Hidden from the other recipients"
 
 msgid "Hidden on this step"
 msgstr "Hidden on this step"
@@ -16366,6 +16474,9 @@ msgstr "in selected period"
 msgid "In Service"
 msgstr "In Service"
 
+msgid "In service since <0/>"
+msgstr "In service since <0/>"
+
 msgid "In stock"
 msgstr "In stock"
 
@@ -17039,6 +17150,9 @@ msgstr "Invoices"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Invoices and bills sync after you activate accounting"
 
+msgid "Invoices and Memos"
+msgstr "Invoices and Memos"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 
@@ -17448,11 +17562,20 @@ msgstr "Job completed successfully"
 msgid "Job completions"
 msgstr "Job completions"
 
+msgid "Job cost starts on <0/>"
+msgstr "Job cost starts on <0/>"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "Job cost starts when accounting is set up"
+
 msgid "Job ID"
 msgstr "Job ID"
 
 msgid "Job in progress"
 msgstr "Job in progress"
+
+msgid "Job Item"
+msgstr "Job Item"
 
 msgid "Job Location"
 msgstr "Job Location"
@@ -17507,6 +17630,9 @@ msgstr "Job released"
 
 msgid "Job reopened"
 msgstr "Job reopened"
+
+msgid "Job Status"
+msgstr "Job Status"
 
 msgid "Job Traveler"
 msgstr "Job Traveler"
@@ -17744,6 +17870,9 @@ msgstr "Labor & Machine Variance"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Labor & Machine Variance (default)"
+
+msgid "Labor and Overhead Absorption"
+msgstr "Labor and Overhead Absorption"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
@@ -18087,6 +18216,9 @@ msgstr "Leave this page"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Leave Value empty to print the “{0}” custom field."
+
+msgid "Ledger"
+msgstr "Ledger"
 
 msgid "Left item"
 msgstr "Left item"
@@ -19272,6 +19404,9 @@ msgstr "Material IDs setting updated"
 msgid "Material is pre-selected"
 msgstr "Material is pre-selected"
 
+msgid "Material Issued and Goods Received"
+msgstr "Material Issued and Goods Received"
+
 msgid "material item"
 msgstr "material item"
 
@@ -19359,6 +19494,9 @@ msgstr "Material Usage Variance (default)"
 msgid "Material Variance"
 msgstr "Material Variance"
 
+msgid "Material Without Cost"
+msgstr "Material Without Cost"
+
 msgid "materials"
 msgstr "materials"
 
@@ -19370,6 +19508,9 @@ msgstr "Materials are included"
 
 msgid "Materials are not included"
 msgstr "Materials are not included"
+
+msgid "Materials Issued"
+msgstr "Materials Issued"
 
 msgid "Materials missing a Pull From"
 msgstr "Materials missing a Pull From"
@@ -19954,6 +20095,9 @@ msgstr "moved to {0}"
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Moved. Recorded on <0>{0}</0>"
 
+msgid "Movement"
+msgstr "Movement"
+
 msgid "Movements"
 msgstr "Movements"
 
@@ -20051,6 +20195,9 @@ msgstr "Name an internal project owner with decision authority"
 
 msgid "Name the new element, then press Enter"
 msgstr "Name the new element, then press Enter"
+
+msgid "name@company.com or @company.com"
+msgstr "name@company.com or @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Names fill in wherever those roles are referenced across the hub."
@@ -20189,6 +20336,12 @@ msgstr "Net Right-of-Use Asset:"
 
 msgid "Net ROU Asset"
 msgstr "Net ROU Asset"
+
+msgid "Net Sales"
+msgstr "Net Sales"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Net Sales, Add-Ons and Freight"
 
 msgid "Net Unit Price"
 msgstr "Net Unit Price"
@@ -22032,6 +22185,9 @@ msgstr "Normal"
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Not an active employee: {inactiveNames}"
+
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
 msgstr "Not applied: {0}"
@@ -22069,6 +22225,9 @@ msgstr "Not for a company with real books"
 msgid "Not funded"
 msgstr "Not funded"
 
+msgid "Not in service"
+msgstr "Not in service"
+
 msgid "Not job time"
 msgstr "Not job time"
 
@@ -22085,6 +22244,9 @@ msgstr "Not needed"
 
 msgid "Not now"
 msgstr "Not now"
+
+msgid "Not on a Job"
+msgstr "Not on a Job"
 
 msgid "Not on the page"
 msgstr "Not on the page"
@@ -22268,11 +22430,17 @@ msgstr "Nothing to recognize yet. Revenue follows what the invoices bill."
 msgid "Nothing to review"
 msgstr "Nothing to review"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Nothing to tie to before accounting is set up"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Nothing was applied. Review the updated proposal and apply again."
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nothing was imported. Fix these lines:"
+
+msgid "Nothing will be sent."
+msgstr "Nothing will be sent."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nothing yet. A step only offers values once it is configured."
@@ -22662,6 +22830,9 @@ msgstr "Only {quantity} with a serial number there"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Only {remaining} left to invoice on the order"
 
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Only Carbon staff can turn on sandbox mode."
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 
@@ -23013,14 +23184,23 @@ msgstr "Opened"
 msgid "Opening"
 msgstr "Opening"
 
+msgid "Opening at Cutover"
+msgstr "Opening at Cutover"
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 
 msgid "Opening balances as of"
 msgstr "Opening balances as of"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "Opening to closing work in progress by job, with GL tie-out"
+
 msgid "Opening Value"
 msgstr "Opening Value"
+
+msgid "Opening WIP"
+msgstr "Opening WIP"
 
 msgid "Operating"
 msgstr "Operating"
@@ -23334,6 +23514,9 @@ msgstr "Other Income GL account for the monthly interest earned on the net inves
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Other payments it funds or refunds are unapplied from it first; they stay posted."
+
+msgid "Other Sources"
+msgstr "Other Sources"
 
 msgid "Other Type"
 msgstr "Other Type"
@@ -23917,6 +24100,9 @@ msgstr "Payment Timing"
 msgid "Payment to Supplier"
 msgstr "Payment to Supplier"
 
+msgid "Payment voided"
+msgstr "Payment voided"
+
 msgid "Payments"
 msgstr "Payments"
 
@@ -24282,6 +24468,9 @@ msgstr "Pieces/Minute"
 
 msgid "Pin"
 msgstr "Pin"
+
+msgid "PIN"
+msgstr "PIN"
 
 #. placeholder {0}: report.name
 #. placeholder {0}: view.name
@@ -24652,6 +24841,9 @@ msgstr "Posted once, corrected 1 time."
 
 msgid "Posted once, no corrections."
 msgstr "Posted once, no corrections."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr "Posted without sending. You can send it from the invoice later."
 
 msgid "Posting"
 msgstr "Posting"
@@ -25036,6 +25228,9 @@ msgstr "Processes (suppliers only)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 
+msgid "Produced"
+msgstr "Produced"
+
 msgid "produced item"
 msgstr "produced item"
 
@@ -25058,6 +25253,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "Production"
 
+msgid "Production by Item"
+msgstr "Production by Item"
+
+msgid "Production by Job"
+msgstr "Production by Job"
+
 msgid "Production Dashboard"
 msgstr "Production Dashboard"
 
@@ -25075,6 +25276,12 @@ msgstr "Production events"
 
 msgid "Production Events"
 msgstr "Production Events"
+
+msgid "Production Exceptions"
+msgstr "Production Exceptions"
+
+msgid "Production Lines"
+msgstr "Production Lines"
 
 msgid "Production planning"
 msgstr "Production planning"
@@ -25745,6 +25952,9 @@ msgstr "Quantity complete"
 msgid "Quantity Completed"
 msgstr "Quantity Completed"
 
+msgid "Quantity Consumed"
+msgstr "Quantity Consumed"
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "Quantity for batch {0}"
@@ -25784,6 +25994,9 @@ msgstr "Quantity per Parent"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
+
+msgid "Quantity Produced"
+msgstr "Quantity Produced"
 
 msgid "Quantity Range"
 msgstr "Quantity Range"
@@ -26223,6 +26436,9 @@ msgstr "Receipt Requested Date"
 msgid "Receipt voided"
 msgstr "Receipt voided"
 
+msgid "Receipt Without Cost"
+msgstr "Receipt Without Cost"
+
 msgid "Receipts"
 msgstr "Receipts"
 
@@ -26310,6 +26526,9 @@ msgstr "Received quantity for {itemName}"
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Received quantity not yet credited. The credit memo is created as a draft."
 
+msgid "Received to Stock"
+msgstr "Received to Stock"
+
 msgid "Received: {assetName}"
 msgstr "Received: {assetName}"
 
@@ -26345,6 +26564,9 @@ msgstr "Recently used"
 
 msgid "Recertify Every (Days)"
 msgstr "Recertify Every (Days)"
+
+msgid "Recipients"
+msgstr "Recipients"
 
 msgid "Recognition"
 msgstr "Recognition"
@@ -26833,6 +27055,9 @@ msgstr "Remove {deletingName} from the plan?"
 msgid "Remove {email}"
 msgstr "Remove {email}"
 
+msgid "Remove {entry}"
+msgstr "Remove {entry}"
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "Remove {itemLabel} {0}"
@@ -27018,6 +27243,9 @@ msgstr "Rent invoice"
 
 msgid "Rental"
 msgstr "Rental"
+
+msgid "Rental {agreement}"
+msgstr "Rental {agreement}"
 
 msgid "Rental agreement"
 msgstr "Rental agreement"
@@ -27244,6 +27472,9 @@ msgstr "Reply-To Email"
 
 msgid "Report"
 msgstr "Report"
+
+msgid "Report to Ledger"
+msgstr "Report to Ledger"
 
 msgid "Reporting"
 msgstr "Reporting"
@@ -27723,6 +27954,9 @@ msgstr "Return Location"
 msgid "Return Number"
 msgstr "Return Number"
 
+msgid "Return Order"
+msgstr "Return Order"
+
 msgid "Return Quantity"
 msgstr "Return Quantity"
 
@@ -27833,6 +28067,9 @@ msgstr "Revenue"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Revenue account for shipping charged to customers"
+
+msgid "Revenue Accounts"
+msgstr "Revenue Accounts"
 
 msgid "Revenue and expenses over a period"
 msgstr "Revenue and expenses over a period"
@@ -28387,6 +28624,9 @@ msgstr "Sales & Quoting"
 msgid "Sales & Revenue"
 msgstr "Sales & Revenue"
 
+msgid "Sales by Customer"
+msgstr "Sales by Customer"
+
 msgid "Sales contact"
 msgstr "Sales contact"
 
@@ -28395,6 +28635,9 @@ msgstr "Sales Contact"
 
 msgid "Sales Dashboard"
 msgstr "Sales Dashboard"
+
+msgid "Sales Detail"
+msgstr "Sales Detail"
 
 msgid "Sales Discounts"
 msgstr "Sales Discounts"
@@ -28550,9 +28793,15 @@ msgstr "Sampling Standard"
 msgid "Sampling standard updated"
 msgstr "Sampling standard updated"
 
+msgid "Sandbox"
+msgstr "Sandbox"
+
 msgctxt "provider environment"
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Sandbox Recipients"
 
 msgid "Satisfied by"
 msgstr "Satisfied by"
@@ -28827,6 +29076,9 @@ msgstr "Scrap / Cost of Quality"
 msgid "scrap +{scrap}"
 msgstr "scrap +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "Scrap Not Posted"
+
 msgid "Scrap Percent"
 msgstr "Scrap Percent"
 
@@ -28865,6 +29117,9 @@ msgstr "Scrap Unit"
 
 msgid "Scrapped"
 msgstr "Scrapped"
+
+msgid "Scrapped Quantity"
+msgstr "Scrapped Quantity"
 
 msgid "Search"
 msgstr "Search"
@@ -29003,6 +29258,9 @@ msgstr "Search operators..."
 
 msgid "Search or create..."
 msgstr "Search or create..."
+
+msgid "Search or enter email..."
+msgstr "Search or enter email..."
 
 msgid "Search parts..."
 msgstr "Search parts..."
@@ -29520,11 +29778,26 @@ msgstr "Send Requisition"
 msgid "Send RFQ to Suppliers"
 msgstr "Send RFQ to Suppliers"
 
+msgid "Send the estimate"
+msgstr "Send the estimate"
+
+msgid "Send the invoice"
+msgstr "Send the invoice"
+
+msgid "Send the purchase order"
+msgstr "Send the purchase order"
+
+msgid "Send the quote"
+msgstr "Send the quote"
+
+msgid "Send the sales order"
+msgstr "Send the sales order"
+
+msgid "Send the supplier quote"
+msgstr "Send the supplier quote"
+
 msgid "Send to Carbon"
 msgstr "Send to Carbon"
-
-msgid "Send Via"
-msgstr "Send Via"
 
 msgid "Send via email"
 msgstr "Send via email"
@@ -29865,6 +30138,12 @@ msgstr "Set up accounting to use reports, journal entries, accounting periods, d
 msgid "Set up authenticator app"
 msgstr "Set up authenticator app"
 
+msgid "Set up Email"
+msgstr "Set up Email"
+
+msgid "Set up Email in Integrations first"
+msgstr "Set up Email in Integrations first"
+
 msgid "Set up the right way"
 msgstr "Set up the right way"
 
@@ -29969,9 +30248,6 @@ msgstr "Share a branded portal link so customers can track their orders and docu
 
 msgid "Share link"
 msgstr "Share link"
-
-msgid "Share Link"
-msgstr "Share Link"
 
 msgid "Share Quote"
 msgstr "Share Quote"
@@ -31506,7 +31782,7 @@ msgstr "Suggest Match"
 msgid "Suggest with AI"
 msgstr "Suggest with AI"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "Suggested from the asset's warranty: {0}"
 
@@ -32776,6 +33052,9 @@ msgstr "The currencies you trade in and their rates"
 msgid "The current account could not be loaded."
 msgstr "The current account could not be loaded."
 
+msgid "The current PIN will stop working immediately."
+msgstr "The current PIN will stop working immediately."
+
 msgid "The current plan changed under this change request"
 msgstr "The current plan changed under this change request"
 
@@ -33226,6 +33505,9 @@ msgstr "The lease's"
 
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
+
+msgid "The ledger could not be read. Reload to try again."
+msgstr "The ledger could not be read. Reload to try again."
 
 msgid "The ledger has entries"
 msgstr "The ledger has entries"
@@ -34234,6 +34516,18 @@ msgstr "This change notice is waiting for approval. Its changes are locked until
 msgid "This company already synced with another Ramp environment"
 msgstr "This company already synced with another Ramp environment"
 
+msgid "This company is a sandbox"
+msgstr "This company is a sandbox"
+
+msgid "This company is live"
+msgstr "This company is live"
+
+msgid "This company is now a sandbox"
+msgstr "This company is now a sandbox"
+
+msgid "This company is now live"
+msgstr "This company is now live"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 
@@ -34642,8 +34936,8 @@ msgid "This week"
 msgstr "This week"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."
@@ -34772,6 +35066,9 @@ msgstr "Tie-Out unavailable"
 msgid "Tier"
 msgstr "Tier"
 
+msgid "Ties to Trial Balance"
+msgstr "Ties to Trial Balance"
+
 msgid "tight"
 msgstr "tight"
 
@@ -34811,6 +35108,9 @@ msgstr "Time logged so far will be saved. Operators won't be able to log more ti
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Time moved between charge numbers, with the reason and approver"
 
+msgid "Time Not Posted"
+msgstr "Time Not Posted"
+
 msgid "Time not posted yet"
 msgstr "Time not posted yet"
 
@@ -34831,6 +35131,9 @@ msgstr "Time settings updated"
 
 msgid "Time Utilization"
 msgstr "Time Utilization"
+
+msgid "Time Without Cost"
+msgstr "Time Without Cost"
 
 msgid "Timecard"
 msgstr "Timecard"
@@ -35353,6 +35656,9 @@ msgstr "Transfer Ownership"
 msgid "Transfer ownership of this company to another user"
 msgstr "Transfer ownership of this company to another user"
 
+msgid "Transferred to Asset"
+msgstr "Transferred to Asset"
+
 msgid "Transfers"
 msgstr "Transfers"
 
@@ -35530,9 +35836,6 @@ msgstr "Type a name to create a label."
 
 msgid "Type a value and press Enter…"
 msgstr "Type a value and press Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Type an email and press Enter to add an external recipient"
 
 msgid "Type of Permission Update"
 msgstr "Type of Permission Update"
@@ -36079,6 +36382,9 @@ msgstr "Updated job status"
 msgid "Updated posting sync settings"
 msgstr "Updated posting sync settings"
 
+msgid "Updated sandbox recipients"
+msgstr "Updated sandbox recipients"
+
 msgid "Updated successfully"
 msgstr "Updated successfully"
 
@@ -36442,6 +36748,9 @@ msgstr "Variables"
 msgid "Variance"
 msgstr "Variance"
 
+msgid "Variance at Close"
+msgstr "Variance at Close"
+
 msgid "Variance at completion"
 msgstr "Variance at completion"
 
@@ -36798,9 +37107,11 @@ msgid "Void"
 msgstr "Void"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Void {0}"
+
+msgid "Void {readableId}"
+msgstr "Void {readableId}"
 
 msgid "Void Charge"
 msgstr "Void Charge"
@@ -37548,6 +37859,9 @@ msgstr "Who can do what"
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Who else may receive sandbox emails. Your team always does."
+
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 
@@ -37758,11 +38072,17 @@ msgstr "Work complete"
 msgid "Work Complete"
 msgstr "Work Complete"
 
+msgid "Work Date"
+msgstr "Work Date"
+
 msgid "Work in process (WIP)"
 msgstr "Work in process (WIP)"
 
 msgid "Work in progress"
 msgstr "Work in progress"
+
+msgid "Work in Progress"
+msgstr "Work in Progress"
 
 msgid "Work in Progress (default)"
 msgstr "Work in Progress (default)"

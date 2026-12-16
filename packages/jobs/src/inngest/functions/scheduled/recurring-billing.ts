@@ -14,6 +14,7 @@ import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
+  INVOICE_SEND_NOT_CONFIGURED,
   findInvoicesToAutomate,
   postSalesInvoiceUnattended,
   sendPostedInvoiceViaStripe
@@ -672,12 +673,16 @@ export const recurringBillingFunction = inngest.createFunction(
       }
 
       for (const invoice of toAutomate) {
-        const result = (outcome: InvoiceRunResult["outcome"]) =>
+        const result = (
+          outcome: InvoiceRunResult["outcome"],
+          reason?: InvoiceRunResult["reason"]
+        ) =>
           results.push({
             invoiceId: invoice.invoiceId,
             documentType: "salesInvoice",
             sourceId: invoice.sourceId,
-            outcome
+            outcome,
+            ...(reason && { reason })
           });
 
         try {
@@ -729,13 +734,16 @@ export const recurringBillingFunction = inngest.createFunction(
                     invoiceId: invoice.invoiceId
                   })
                 );
-          result(
-            emailed.emailed
-              ? "emailed"
-              : emailed.sendError
-                ? "unsent"
-                : "posted"
-          );
+          if (emailed.emailed) result("emailed");
+          else if (!emailed.sendError) result("posted");
+          else {
+            result(
+              "unsent",
+              emailed.sendError === INVOICE_SEND_NOT_CONFIGURED
+                ? "noEmail"
+                : undefined
+            );
+          }
         } catch (error) {
           // Its state is uncertain, so a person should look at it.
           logger.error("Failed to automate invoice {invoiceId}", {

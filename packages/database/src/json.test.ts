@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, expectTypeOf, it } from "vitest";
-import { toJson, toJsonColumns } from "./json.ts";
+import { isJson, toJson, toJsonColumns } from "./json.ts";
 
 // The driver sends a string parameter as raw text and an array as a Postgres
 // array literal, so a JSON column only round-trips object values.
@@ -64,4 +64,13 @@ it("toJsonColumns: serialises only the named columns, leaving the rest of the ro
   // `{ ...line, ...toJsonColumns(line, [...]) }` only overrides what's named.
   expect("id" in result).toEqual(false);
   expect("description" in result).toEqual(false);
+});
+
+it("isJson: accepts what a jsonb column stores, an undefined member included, and nothing else", () => {
+  expect(isJson({ a: [1, "b", true, null], c: { d: undefined } })).toBe(true);
+  expect(isJson("text")).toBe(true);
+  expect(isJson(undefined)).toBe(false);
+  expect(isJson([undefined])).toBe(false);
+  expect(isJson({ a: () => 1 })).toBe(false);
+  expect(isJson({ a: 1n })).toBe(false);
 });

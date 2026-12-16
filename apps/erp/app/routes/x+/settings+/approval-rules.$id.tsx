@@ -106,6 +106,17 @@ export async function action({ request, params }: ActionFunctionArgs) {
     lowerBoundAmount: validation.data.lowerBoundAmount ?? 0
   });
 
+  if (
+    result.error &&
+    "fieldErrors" in result.error &&
+    Object.keys(result.error.fieldErrors).length > 0
+  ) {
+    return validationError(
+      { fieldErrors: result.error.fieldErrors },
+      validation.submittedData
+    );
+  }
+
   if (result.error) {
     throw redirect(
       `${path.to.approvalRule(id)}?${getParams(request)}`,

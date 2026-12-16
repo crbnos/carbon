@@ -16,6 +16,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
+import { isConsoleOperatorEmail } from "@carbon/utils/const";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -163,7 +164,7 @@ const EmployeesTable = memo(
           header: t`Email`,
           cell: (item) => {
             const email = item.getValue<string>();
-            if (email?.endsWith("@console.internal")) {
+            if (isConsoleOperatorEmail(email)) {
               return (
                 <Badge variant="secondary">
                   <Trans>Console Operator</Trans>
@@ -234,7 +235,7 @@ const EmployeesTable = memo(
                 header: t`Two-Factor`,
                 cell: ({ row }) => {
                   // Console operators cannot sign in, so 2FA is not applicable.
-                  if (row.original.email?.endsWith("@console.internal")) {
+                  if (isConsoleOperatorEmail(row.original.email)) {
                     return null;
                   }
                   return mfaEnrolledSet.has(row.original.id!) ? (
@@ -395,7 +396,7 @@ const EmployeesTable = memo(
                 {settings.consoleEnabled &&
                   permissions.has({ "users.operators": "Edit" }) &&
                   (permissions.has(nonOperatorPinResetPermission) ||
-                    row.email?.endsWith("@console.internal")) && (
+                    isConsoleOperatorEmail(row.email)) && (
                     <MenuItem
                       onClick={() =>
                         navigate(

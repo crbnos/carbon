@@ -241,6 +241,11 @@ const defaultDestinations: Partial<
     NotificationDestination.InApp,
     NotificationDestination.Email
   ],
+  // One per quote accepted online while Email isn't set up.
+  [NotificationEvent.SalesOrderNotEmailed]: [
+    NotificationDestination.InApp,
+    NotificationDestination.Email
+  ],
   // At most one per employee and one per manager per daily check.
   [NotificationEvent.TimesheetMissing]: [
     NotificationDestination.InApp,

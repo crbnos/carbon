@@ -27,6 +27,7 @@ import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useCustomers } from "~/stores";
 import { path } from "~/utils/path";
 import { rentalAgreementStatuses } from "../../sales.models";
+import { canDeleteRentalAgreement } from "../../sales.utils";
 import RentalStatus from "./RentalStatus";
 import type { RentalAgreementListItem } from "./types";
 
@@ -181,7 +182,7 @@ const RentalAgreementsTable = memo(
           <MenuItem
             disabled={
               !permissions.has({ "sales.rentalAgreements": "Full" }) ||
-              row.status !== "Draft"
+              !canDeleteRentalAgreement(row)
             }
             destructive
             onClick={() => {

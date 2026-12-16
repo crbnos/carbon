@@ -19,7 +19,6 @@ import {
   InsertQueryNode,
   Kysely,
   PostgresAdapter,
-  PostgresDriver,
   PostgresIntrospector,
   PostgresQueryCompiler,
   type QueryResult,
@@ -60,12 +59,12 @@ export async function connectLocalTestDatabase({
 }: { maxConnections?: number } = {}): Promise<Db> {
   // The client production builds, so a failed query throws the same
   // DatabaseError.
-  return getPostgresClient(openPool(maxConnections), PostgresDriver);
+  return getPostgresClient(openPool(maxConnections));
 }
 
 /** The worker's connection, as the environment opened it. */
 export const workerDatabase = (): Db =>
-  getPostgresClient(globalThis.databaseConnection, PostgresDriver);
+  getPostgresClient(globalThis.databaseConnection);
 
 function openPool(max: number): Pool {
   const pool = new Pool({
@@ -229,14 +228,11 @@ export async function connectWithoutTriggers(connect: Connect): Promise<Db> {
 
 /** Kysely over a `pg` client, for what must share its session. */
 export const databaseOver = (client: Client): Db =>
-  getPostgresClient(
-    {
-      // The client is the test's: Kysely gives it back to nobody.
-      connect: async () => Object.assign(client, { release() {} }),
-      end: async () => undefined
-    },
-    PostgresDriver
-  );
+  getPostgresClient({
+    // The client is the test's: Kysely gives it back to nobody.
+    connect: async () => Object.assign(client, { release() {} }),
+    end: async () => undefined
+  });
 
 /**
  * Runs `fn` with `db`'s writes to `table` refused where `refused` holds, so a

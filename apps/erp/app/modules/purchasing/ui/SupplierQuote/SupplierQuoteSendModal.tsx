@@ -9,7 +9,6 @@ import {
   Input,
   InputGroup,
   InputRightElement,
-  Label,
   Modal,
   ModalBody,
   ModalContent,
@@ -22,11 +21,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
-import {
-  EmailRecipients,
-  SelectControlled,
-  SupplierContact
-} from "~/components/Form";
+import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { path } from "~/utils/path";
 import { supplierQuoteFinalizeValidator } from "../../purchasing.models";
@@ -137,59 +132,48 @@ const SupplierQuoteSendBody = ({
       </ModalHeader>
       <ModalBody>
         <VStack spacing={4}>
-          {canEmail && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                {
-                  label: t`Share Link`,
-                  value: "Share"
-                },
-                {
-                  label: t`Email`,
-                  value: "Email"
-                }
-              ]}
-              value={notificationType}
-              onChange={(t) => {
-                if (t) setNotificationType(t.value);
-              }}
-            />
-          )}
-          {notificationType === "Share" && (
-            <VStack spacing={2} className="w-full items-start">
-              <Label htmlFor="digitalQuoteUrl">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Share Link
-                </span>
-              </Label>
-              <InputGroup>
-                <Input
-                  id="digitalQuoteUrl"
-                  value={digitalQuoteUrl}
-                  isReadOnly
-                />
-                <InputRightElement>
-                  <Copy text={digitalQuoteUrl} />
-                </InputRightElement>
-              </InputGroup>
-            </VStack>
-          )}
-          {notificationType === "Email" && (
-            <>
+          {/* Share always; Email where it's set up. */}
+          <Recipients.Send
+            aria-label={t`Send the supplier quote`}
+            value={notificationType}
+            onChange={setNotificationType}
+            options={[
+              { value: "Share", label: t`Share link` },
+              ...(canEmail ? [{ value: "Email", label: t`Email` }] : [])
+            ]}
+            hasDefaultCc={defaultCc.length > 0}
+            search={{ type: "employee" }}
+            note={
+              notificationType === "Share" ? (
+                <InputGroup>
+                  <Input
+                    id="digitalQuoteUrl"
+                    aria-label={t`Share link`}
+                    value={digitalQuoteUrl}
+                    isReadOnly
+                  />
+                  <InputRightElement>
+                    <Copy text={digitalQuoteUrl} />
+                  </InputRightElement>
+                </InputGroup>
+              ) : undefined
+            }
+            to={
               <SupplierContact
                 name="supplierContact"
+                label=""
+                aria-label={t`To`}
                 supplier={quote?.supplierId ?? undefined}
-                warnIfNoEmail
+                warnIfNoEmail={notificationType === "Email"}
                 onMissingEmailChange={setContactMissingEmail}
               />
-              <EmailRecipients name="cc" label={t`CC`} type="employee" />
-              <SupplierFilesPicker
-                lines={lines}
-                onLoadingChange={setFilesLoading}
-              />
-            </>
+            }
+          />
+          {notificationType === "Email" && (
+            <SupplierFilesPicker
+              lines={lines}
+              onLoadingChange={setFilesLoading}
+            />
           )}
         </VStack>
       </ModalBody>
