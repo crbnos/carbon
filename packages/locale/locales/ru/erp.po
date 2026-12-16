@@ -599,6 +599,10 @@ msgstr "{0} строк для сопоставления"
 msgid "{0} months"
 msgstr "{0} месяцев"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "ещё {0}"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} в перемещении"
@@ -1288,6 +1292,9 @@ msgstr "{missingCount} не найдено операций и {mismatchCount} �
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# отмеченная деталь требует поставщика. Выберите поставщика или снимите отметку.} few {# отмеченные детали требуют поставщика. Выберите поставщика или снимите отметку с них.} many {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.} other {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.}}"
 
+msgid "{more} more"
+msgstr "Еще {more}"
+
 msgid "{name} at {station}"
 msgstr "{name} на {station}"
 
@@ -1491,6 +1498,9 @@ msgstr "{selectedTotal} выбрано — действия"
 
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} не содержит компонентов, записанных в Carbon. Используйте спецификацию товара вместо этого."
+
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} из {differingDocuments} документов с расхождениями"
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# строка пропущена} other {# строк пропущено}}"
@@ -3330,8 +3340,11 @@ msgstr "Добавить параметр (только для процедур)
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Добавьте принтер в настройки печати для прямой печати этикеток."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Добавьте подтвержденную дату до подтверждения этого заказа поставщику."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr "Добавьте подтвержденную дату для {list}, прежде чем утвердить этот заказ поставщику."
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr "Добавьте подтвержденную дату для {list}, прежде чем завершить этот заказ поставщику."
 
 msgid "Add a requirement"
 msgstr "Добавить требование"
@@ -3486,6 +3499,9 @@ msgstr "Добавить событие"
 msgid "Add expiration date"
 msgstr "Добавить дату истечения срока"
 
+msgid "Add file"
+msgstr "Добавить файл"
+
 msgid "Add filter"
 msgstr "Добавить фильтр"
 
@@ -3572,6 +3588,9 @@ msgstr "Добавить материал"
 
 msgid "Add Member"
 msgstr "Добавить члена"
+
+msgid "Add metric"
+msgstr "Добавить метрику"
 
 msgid "Add Model"
 msgstr "Добавить модель"
@@ -5732,6 +5751,9 @@ msgstr "Вложения"
 msgid "Attachments could not be loaded"
 msgstr "Не удалось загрузить вложения"
 
+msgid "Attempt"
+msgstr "Попытка"
+
 msgid "Attempts"
 msgstr "Попытки"
 
@@ -6165,6 +6187,9 @@ msgstr "Серии для возврата"
 
 msgid "Batching"
 msgstr "Объединение в серии"
+
+msgid "BCC"
+msgstr "Скрытая копия"
 
 msgid "BCC Email"
 msgstr "Скрытая копия"
@@ -6763,6 +6788,9 @@ msgstr "Принимая приглашение, вы соглашаетесь �
 msgid "By characteristic"
 msgstr "По характеристикам"
 
+msgid "By Customer"
+msgstr "По покупателям"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "По умолчанию это будет через 30 минут после начала"
 
@@ -6783,6 +6811,9 @@ msgstr "По номенклатуре"
 
 msgid "By Item"
 msgstr "По товару"
+
+msgid "By Job"
+msgstr "По производственным заказам"
 
 msgid "By Location"
 msgstr "По местоположению"
@@ -7495,6 +7526,9 @@ msgstr "Подлежит списанию"
 msgid "Charged on each rent invoice line"
 msgstr "Начисляется на каждую строку счета-фактуры аренды"
 
+msgid "Charged to WIP"
+msgstr "Отнесено на незавершенное производство"
+
 msgid "Charges"
 msgstr "Списания"
 
@@ -7565,6 +7599,9 @@ msgstr "Проверьте вашу почту"
 
 msgid "Checked for each unit once units are added"
 msgstr "Проверяется для каждой единицы после добавления единиц"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Проверка с <0/>, с начала ведения бухгалтерии"
 
 msgid "Checked value"
 msgstr "Проверенное значение"
@@ -7961,11 +7998,17 @@ msgstr "Закрыто пользователем"
 msgid "Closed Date"
 msgstr "Дата закрытия"
 
+msgid "Closed Job With WIP"
+msgstr "Закрытый производственный заказ с незавершенным производством"
+
 msgid "Closing"
 msgstr "Закрытие"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Закрытие завершает договор. Каждая единица должна быть возвращена или продана и по каждому периоду выставлен счет."
+
+msgid "Closing WIP"
+msgstr "Незавершенное производство на конец"
 
 msgid "Closure blocked"
 msgstr "Закрытие заблокировано"
@@ -8086,6 +8129,9 @@ msgstr "Скоро"
 
 msgid "Coming up"
 msgstr "Предстоящие"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "Через запятую; метка после «=» (A1=Передний левый). Если пусто: один результат на каждую единицу."
 
 msgid "comma-separated values"
 msgstr "значения, разделённые запятыми"
@@ -9279,6 +9325,9 @@ msgstr "Себестоимость, отнесенная на проекты с 
 msgid "Cost charged to Expense projects"
 msgstr "Затраты, отнесенные на проекты расходов"
 
+msgid "Cost Consumed"
+msgstr "Себестоимость израсходованного"
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Затраты входят в пул. База — это то, к чему применяется ставка пула."
 
@@ -9329,6 +9378,9 @@ msgstr "Cost Plus и Percent Complete требуют обновления."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Выставление счетов Cost Plus и доход Percent Complete требуют обновления. Выставление счетов Time & Materials и доход Right to Invoice включены."
+
+msgid "Cost Produced"
+msgstr "Себестоимость выпуска"
 
 msgid "Cost Rate"
 msgstr "Ставка затрат"
@@ -10608,6 +10660,9 @@ msgstr "Дни просрочки"
 msgid "Days Remaining"
 msgstr "Дней осталось"
 
+msgid "Days Since Last Activity"
+msgstr "Дней с последней активности"
+
 msgid "DCAA rules"
 msgstr "Правила DCAA"
 
@@ -11576,6 +11631,9 @@ msgstr "Начало амортизации"
 msgid "Depreciation Start Date"
 msgstr "Дата начала амортизации"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "Амортизация начисляется начиная с месяца этой даты. Пока актив не введён в эксплуатацию, он остаётся на балансе по себестоимости."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Рассчитать срок хранения этой номенклатуры на основе кратчайшего срока хранения её компонентов, игнорируя поле «Дни» выше."
 
@@ -11774,6 +11832,9 @@ msgstr "Скидка (%)"
 msgid "discount {was} → {now}"
 msgstr "скидка {was} → {now}"
 
+msgid "Discount %"
+msgstr "Скидка, %"
+
 msgid "Discount and tax"
 msgstr "Скидка и налог"
 
@@ -11913,6 +11974,9 @@ msgstr "Шаблон документа"
 msgid "Document Templates"
 msgstr "Шаблоны документов"
 
+msgid "Document Total"
+msgstr "Итого по документу"
+
 msgid "Document Type"
 msgstr "Тип документа"
 
@@ -11934,8 +11998,14 @@ msgstr "Документы, проведенные до того, как Carbon 
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "«Документы» отправляет счета-фактуры, счета и платежи как встроенные документы провайдера; их операции помечаются как соответствующие документу. Также он вытягивает платежи, записанные в провайдере, обратно в Carbon, закрывая соответствующие счет-фактуру или счет и проводя операцию главной книги Carbon. При отключении они записываются как намеренно исключенные."
 
+msgid "Documents That Differ"
+msgstr "Документы с расхождениями"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Открытые вами документы появятся здесь для быстрого доступа."
+
+msgid "Does not tie"
+msgstr "Не сходится"
 
 msgid "Dollar Utilization"
 msgstr "Использование в долларах"
@@ -11957,6 +12027,9 @@ msgstr "Не приостанавливать"
 
 msgid "Don't see a serial number?"
 msgstr "Не видите серийный номер?"
+
+msgid "Don't send"
+msgstr "Не отправлять"
 
 msgid "Don't show this again"
 msgstr "Не показывать снова"
@@ -12314,6 +12387,9 @@ msgstr "Классификация каждого актива и тесты, л
 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Строки платежей каждого актива ниже рассчитываются из этих условий при его собственном платеже. Изменение условия пересчитывает их снова."
+
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "Каждая попытка записывает метрики, файлы и позицию. Шаг получает статус «Готово», когда у каждой позиции есть результат."
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Каждая ячейка — это назначенные сотрудники в сравнении с необходимыми для работы в день сотрудниками."
@@ -13658,6 +13734,9 @@ msgstr "Каждая запись в диапазоне и каждое внес
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Все тесты в области действия проходят в вашей настроенной системе с вашими данными."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Все строки счетов-фактур и корректировок, проведенных за период, со сверкой с главной книгой"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Все производственные заказы {name} завершены. Готово?"
 
@@ -13749,11 +13828,17 @@ msgstr "Превышает {PO_EMAIL_ATTACHMENT_LIMIT_MB} МБ всего — у
 msgid "Excepted"
 msgstr "Исключённый"
 
+msgid "Exception"
+msgstr "Исключение"
+
 msgid "Exception project"
 msgstr "Проект-исключение"
 
 msgid "Exception Project"
 msgstr "Проект исключения"
+
+msgid "Exceptions"
+msgstr "Исключения"
 
 msgid "Excess Rule"
 msgstr "Правило избытка"
@@ -14555,6 +14640,9 @@ msgstr "Поля"
 msgid "FIFO"
 msgstr "ФИФО"
 
+msgid "Figure"
+msgstr "Показатель"
+
 msgid "File"
 msgstr "Файл"
 
@@ -14751,6 +14839,9 @@ msgstr "Имя"
 
 msgid "First Operation"
 msgstr "Первая операция"
+
+msgid "First page"
+msgstr "Первая страница"
 
 msgid "First week the projected stock goes below zero"
 msgstr "Первая неделя, когда прогнозируемый запас упадет ниже нуля"
@@ -15011,6 +15102,9 @@ msgstr "Свободный запас по неделям, который мож
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"
+
+msgid "Freight"
+msgstr "Доставка"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Фрахт, выставленный счетом покупателю для этой строки, отдельно от цены за единицу строки."
@@ -15708,6 +15802,9 @@ msgstr "Шестнадцатеричное значение"
 msgid "Hidden"
 msgstr "Скрыто"
 
+msgid "Hidden from the other recipients"
+msgstr "Скрыто от других получателей"
+
 msgid "Hidden on this step"
 msgstr "Скрыто на этом шаге"
 
@@ -16139,6 +16236,9 @@ msgstr "Экспорт ICE, ФГ{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Значок Emoji"
 
+msgid "id"
+msgstr "ID"
+
 msgid "Id"
 msgstr "ID"
 
@@ -16392,6 +16492,9 @@ msgstr "в выбранном периоде"
 
 msgid "In Service"
 msgstr "В обслуживании"
+
+msgid "In service since <0/>"
+msgstr "В эксплуатации с <0/>"
 
 msgid "In stock"
 msgstr "В наличии"
@@ -16693,6 +16796,9 @@ msgstr "Планы контроля"
 
 msgid "Inspection required"
 msgstr "Требуется контроль"
+
+msgid "Inspection Results"
+msgstr "Результаты контроля"
 
 msgid "Inspection status"
 msgstr "Статус контроля"
@@ -17065,6 +17171,9 @@ msgstr "Счета-фактуры"
 
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Счета-фактуры и счета синхронизируются после активации Бухгалтерии"
+
+msgid "Invoices and Memos"
+msgstr "Счета-фактуры и корректировки"
 
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Счета-фактуры создаются как черновики. Ничего не проводится и не отправляется по электронной почте, пока вы это не сделаете."
@@ -17475,11 +17584,20 @@ msgstr "Производственный заказ успешно заверш�
 msgid "Job completions"
 msgstr "Завершение производственных заказов"
 
+msgid "Job cost starts on <0/>"
+msgstr "Себестоимость производственных заказов учитывается с <0/>"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "Себестоимость производственных заказов учитывается с момента настройки бухгалтерии"
+
 msgid "Job ID"
 msgstr "ID задания"
 
 msgid "Job in progress"
 msgstr "Задание в работе"
+
+msgid "Job Item"
+msgstr "Номенклатура производственного заказа"
 
 msgid "Job Location"
 msgstr "Местоположение задания"
@@ -17534,6 +17652,9 @@ msgstr "Производственный заказ запущен"
 
 msgid "Job reopened"
 msgstr "Производственный заказ переоткрыт"
+
+msgid "Job Status"
+msgstr "Статус производственного заказа"
 
 msgid "Job Traveler"
 msgstr "Маршрутный лист работы"
@@ -17698,11 +17819,17 @@ msgstr "Оставлено {kept} из {total}."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Сохраняется как введено и читается в {toCode}:"
 
+msgid "key"
+msgstr "ключ"
+
 msgid "Key"
 msgstr "Ключ"
 
 msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
+
+msgid "Kind"
+msgstr "Тип"
 
 msgid "Kind of record"
 msgstr "Тип записи"
@@ -17771,6 +17898,9 @@ msgstr "Отклонение трудозатрат и времени станк
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Отклонение трудозатрат и времени станка (по умолчанию)"
+
+msgid "Labor and Overhead Absorption"
+msgstr "Распределение труда и накладных расходов"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Труд и детали на платежных и контрактных заказах услуг. Переходит на себестоимость продаж."
@@ -18114,6 +18244,9 @@ msgstr "Покинуть эту страницу"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Оставьте поле «Значение» пустым, чтобы напечатать настраиваемое поле «{0}»."
+
+msgid "Ledger"
+msgstr "Главная книга"
 
 msgid "Left item"
 msgstr "Левый элемент"
@@ -19293,6 +19426,9 @@ msgstr "Параметр ID материалов обновлен"
 msgid "Material is pre-selected"
 msgstr "Материал предварительно выбран"
 
+msgid "Material Issued and Goods Received"
+msgstr "Отпущено материалов и принято товаров"
+
 msgid "material item"
 msgstr "номенклатура материала"
 
@@ -19380,6 +19516,9 @@ msgstr "Отклонение использования материала (по
 msgid "Material Variance"
 msgstr "Отклонение по материалам"
 
+msgid "Material Without Cost"
+msgstr "Материал без себестоимости"
+
 msgid "materials"
 msgstr "Материалы"
 
@@ -19391,6 +19530,9 @@ msgstr "Материалы включены"
 
 msgid "Materials are not included"
 msgstr "Материалы не включены"
+
+msgid "Materials Issued"
+msgstr "Отпущено материалов"
 
 msgid "Materials missing a Pull From"
 msgstr "Материалы без источника"
@@ -19552,6 +19694,9 @@ msgstr "Метрические единицы отключены"
 
 msgid "Metric units are enabled"
 msgstr "Метрические единицы включены"
+
+msgid "Metrics"
+msgstr "Метрики"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Условие середины месяца / середины квартала / половины года, определяющее вычет первого года."
@@ -19969,6 +20114,9 @@ msgstr "перемещено в {0}"
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Перемещено. Записано в <0>{0}</0>"
 
+msgid "Movement"
+msgstr "Движение"
+
 msgid "Movements"
 msgstr "Движения"
 
@@ -20207,6 +20355,12 @@ msgstr "Чистый актив права использования:"
 
 msgid "Net ROU Asset"
 msgstr "Чистый актив ПИ"
+
+msgid "Net Sales"
+msgstr "Чистая выручка"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Чистая выручка, дополнительные услуги и доставка"
 
 msgid "Net Unit Price"
 msgstr "Чистая цена за единицу"
@@ -21683,6 +21837,9 @@ msgstr "Нет результатов"
 msgid "No results found"
 msgstr "Результатов не найдено"
 
+msgid "No results yet"
+msgstr "Результатов пока нет"
+
 msgid "No returnable lines for this customer"
 msgstr "Нет возвратных строк для этого покупателя"
 
@@ -22084,6 +22241,9 @@ msgstr "Не для организации с реальным учётом"
 msgid "Not funded"
 msgstr "Не финансировано"
 
+msgid "Not in service"
+msgstr "Не введён в эксплуатацию"
+
 msgid "Not job time"
 msgstr "Не время задания"
 
@@ -22100,6 +22260,9 @@ msgstr "Не требуется"
 
 msgid "Not now"
 msgstr "Не сейчас"
+
+msgid "Not on a Job"
+msgstr "Не по производственному заказу"
 
 msgid "Not on the page"
 msgstr "Нет на странице"
@@ -22283,11 +22446,17 @@ msgstr "Нечего признавать. Выручка следует за т
 msgid "Nothing to review"
 msgstr "Нечего рассматривать"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Сверять пока не с чем: бухгалтерия не настроена"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Ничего не применено. Проверьте обновленное предложение и примените его снова."
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Ничего не было импортировано. Исправьте эти строки:"
+
+msgid "Nothing will be sent."
+msgstr "Ничего не будет отправлено."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Пока ничего. Шаг предоставляет значения только после того, как он будет настроен."
@@ -22366,6 +22535,9 @@ msgstr "Нумерационная последовательность"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Номера, выданные после сохранения, считают недели так. Уже выданные номера сохраняют свою неделю."
+
+msgid "Occurred"
+msgstr "Произошло"
 
 msgid "OEE Impact"
 msgstr "Влияние OEE"
@@ -23028,14 +23200,23 @@ msgstr "Открыт"
 msgid "Opening"
 msgstr "Открытие"
 
+msgid "Opening at Cutover"
+msgstr "Начальный остаток на дату перехода"
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Начальный остаток амортизации, уже учтенный до добавления этого актива в Carbon (используйте 0 для новых приобретений)."
 
 msgid "Opening balances as of"
 msgstr "Открывающие остатки на"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "Незавершенное производство от начала до конца периода по производственным заказам, со сверкой с главной книгой"
+
 msgid "Opening Value"
 msgstr "Открывающая стоимость"
+
+msgid "Opening WIP"
+msgstr "Незавершенное производство на начало"
 
 msgid "Operating"
 msgstr "Операционный"
@@ -23142,6 +23323,9 @@ msgstr "Оператор должен выбрать другую партию/�
 
 msgid "Operator must record this step"
 msgstr "Оператор должен зафиксировать этот шаг"
+
+msgid "Operator or device"
+msgstr "Оператор или устройство"
 
 msgid "Operator Pool"
 msgstr "Пул операторов"
@@ -23349,6 +23533,9 @@ msgstr "Счет учета прочих доходов для ежемесяч�
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Сначала с него снимаются другие платежи, которые он финансирует или возмещает; они остаются проведёнными."
+
+msgid "Other Sources"
+msgstr "Прочие источники"
 
 msgid "Other Type"
 msgstr "Другой тип"
@@ -23931,6 +24118,9 @@ msgstr "График платежей"
 
 msgid "Payment to Supplier"
 msgstr "Платеж Поставщику"
+
+msgid "Payment voided"
+msgstr "Платеж аннулирован"
 
 msgid "Payments"
 msgstr "Платежи"
@@ -24592,8 +24782,14 @@ msgstr "Ссылка портала"
 msgid "Portals"
 msgstr "Порталы"
 
+msgid "Position"
+msgstr "Позиция"
+
 msgid "Position changed"
 msgstr "Позиция изменена"
+
+msgid "Positions"
+msgstr "Позиции"
 
 msgid "Positive Adjustment"
 msgstr "Положительная корректировка"
@@ -24670,6 +24866,9 @@ msgstr "Опубликовано один раз, исправлено 1 раз.
 
 msgid "Posted once, no corrections."
 msgstr "Опубликовано один раз, без исправлений."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr "Счет-фактура проведена без отправки. Отправить ее можно позже из счета-фактуры."
 
 msgid "Posting"
 msgstr "Проведение"
@@ -25054,6 +25253,9 @@ msgstr "Процессы (только для поставщиков)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Статус снабжения — требуется заказ, запланировано, заказано или получено. Тот же индикатор, что показан в дереве BoM."
 
+msgid "Produced"
+msgstr "Выпущено"
+
 msgid "produced item"
 msgstr "произведенная номенклатура"
 
@@ -25076,6 +25278,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "Производство"
 
+msgid "Production by Item"
+msgstr "Производство по номенклатуре"
+
+msgid "Production by Job"
+msgstr "Производство по производственным заказам"
+
 msgid "Production Dashboard"
 msgstr "Панель производства"
 
@@ -25093,6 +25301,12 @@ msgstr "События производства"
 
 msgid "Production Events"
 msgstr "События производства"
+
+msgid "Production Exceptions"
+msgstr "Исключения производства"
+
+msgid "Production Lines"
+msgstr "Строки производства"
 
 msgid "Production planning"
 msgstr "Планирование производства"
@@ -25763,6 +25977,9 @@ msgstr "Полное количество"
 msgid "Quantity Completed"
 msgstr "Завершено количество"
 
+msgid "Quantity Consumed"
+msgstr "Израсходованное количество"
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "Количество для серии {0}"
@@ -25802,6 +26019,9 @@ msgstr "Количество на изделие"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Количество товара, находящееся физически в выделенной единице хранения (полке). Становится красным, когда оно ниже необходимого количества для обеспечения."
+
+msgid "Quantity Produced"
+msgstr "Выпущенное количество"
 
 msgid "Quantity Range"
 msgstr "Диапазон количества"
@@ -26241,6 +26461,9 @@ msgstr "Запрошенная дата получения"
 msgid "Receipt voided"
 msgstr "Поступление аннулировано"
 
+msgid "Receipt Without Cost"
+msgstr "Поступление без себестоимости"
+
 msgid "Receipts"
 msgstr "Квитанции"
 
@@ -26327,6 +26550,9 @@ msgstr "Полученное количество для {itemName}"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Полученное количество еще не зачислено. Кредит-нота создана как черновик."
+
+msgid "Received to Stock"
+msgstr "Принято на склад"
 
 msgid "Received: {assetName}"
 msgstr "Получено: {assetName}"
@@ -26441,6 +26667,9 @@ msgstr "Зарегистрировать контроль, связанный с
 
 msgid "Record Payment"
 msgstr "Записать платеж"
+
+msgid "Record results"
+msgstr "Записать результаты"
 
 msgid "Record scan"
 msgstr "Запись сканирования"
@@ -26900,6 +27129,9 @@ msgstr "Убрать поврежденные данные и восстанов
 msgid "Remove Employee"
 msgstr "Удалить сотрудника"
 
+msgid "Remove file"
+msgstr "Убрать файл"
+
 msgid "Remove filter"
 msgstr "Убрать фильтр"
 
@@ -26932,6 +27164,9 @@ msgstr "Убрать строку"
 
 msgid "Remove Line"
 msgstr "Удалить строку"
+
+msgid "Remove metric"
+msgstr "Убрать метрику"
 
 msgid "Remove order"
 msgstr "Убрать заказ"
@@ -27271,6 +27506,9 @@ msgstr "Email для ответа"
 
 msgid "Report"
 msgstr "Отчет"
+
+msgid "Report to Ledger"
+msgstr "Сверка с главной книгой"
 
 msgid "Reporting"
 msgstr "Отчетность"
@@ -27670,6 +27908,9 @@ msgstr "Сопоставления результатов"
 msgid "Results"
 msgstr "Результаты"
 
+msgid "Results from"
+msgstr "Результаты от"
+
 msgid "Results recorded: {done}"
 msgstr "Записано результатов: {done}"
 
@@ -27743,6 +27984,9 @@ msgstr "Место возврата"
 
 msgid "Return Number"
 msgstr "Номер возврата"
+
+msgid "Return Order"
+msgstr "Заказ на возврат"
 
 msgid "Return Quantity"
 msgstr "Количество возврата"
@@ -27854,6 +28098,9 @@ msgstr "Выручка"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Счет выручки от доставки, начисляемой покупателям"
+
+msgid "Revenue Accounts"
+msgstr "Счета выручки"
 
 msgid "Revenue and expenses over a period"
 msgstr "Выручка и расходы за период"
@@ -28408,6 +28655,9 @@ msgstr "Продажи и котирование"
 msgid "Sales & Revenue"
 msgstr "Продажи и выручка"
 
+msgid "Sales by Customer"
+msgstr "Продажи по покупателям"
+
 msgid "Sales contact"
 msgstr "контактное лицо по продажам"
 
@@ -28416,6 +28666,9 @@ msgstr "Контактное лицо по продажам"
 
 msgid "Sales Dashboard"
 msgstr "Панель продаж"
+
+msgid "Sales Detail"
+msgstr "Детализация продаж"
 
 msgid "Sales Discounts"
 msgstr "Скидки на продажи"
@@ -28854,6 +29107,9 @@ msgstr "Брак / Себестоимость качества"
 msgid "scrap +{scrap}"
 msgstr "брак +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "Брак не проведен"
+
 msgid "Scrap Percent"
 msgstr "Процент брака"
 
@@ -28892,6 +29148,9 @@ msgstr "Единица брака"
 
 msgid "Scrapped"
 msgstr "Списано"
+
+msgid "Scrapped Quantity"
+msgstr "Количество брака"
 
 msgid "Search"
 msgstr "Поиск"
@@ -29030,6 +29289,9 @@ msgstr "Поиск операторов..."
 
 msgid "Search or create..."
 msgstr "Поиск или создание..."
+
+msgid "Search or enter email..."
+msgstr "Поиск или ввод эл. почты..."
 
 msgid "Search parts..."
 msgstr "Поиск деталей..."
@@ -29544,11 +29806,26 @@ msgstr "Отправить заявку на закупку"
 msgid "Send RFQ to Suppliers"
 msgstr "Отправить РФП поставщикам"
 
+msgid "Send the estimate"
+msgstr "Отправить смету"
+
+msgid "Send the invoice"
+msgstr "Отправить счет-фактуру"
+
+msgid "Send the purchase order"
+msgstr "Отправить заказ поставщику"
+
+msgid "Send the quote"
+msgstr "Отправить коммерческое предложение"
+
+msgid "Send the sales order"
+msgstr "Отправить заказ покупателя"
+
+msgid "Send the supplier quote"
+msgstr "Отправить предложение поставщика"
+
 msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
-
-msgid "Send Via"
-msgstr "Отправить через"
 
 msgid "Send via email"
 msgstr "Отправить по электронной почте"
@@ -30000,9 +30277,6 @@ msgstr "Поделитесь брендированной ссылкой на п
 msgid "Share link"
 msgstr "Поделиться ссылкой"
 
-msgid "Share Link"
-msgstr "Поделиться ссылкой"
-
 msgid "Share Quote"
 msgstr "Поделиться предложением"
 
@@ -30388,6 +30662,9 @@ msgstr "Показать месячную выручку"
 
 msgid "Show more"
 msgstr "Показать ещё"
+
+msgid "Show on the shop floor"
+msgstr "Показывать в цехе"
 
 msgid "Show on this document"
 msgstr "Показывать в этом документе"
@@ -31073,6 +31350,9 @@ msgstr "Шаг добавлен"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Подробная информация шага хранится 30 дней. Шаги этого запуска удалены."
+
+msgid "Step key"
+msgstr "Ключ шага"
 
 msgid "Step name"
 msgstr "Название шага"
@@ -33260,6 +33540,9 @@ msgstr "Аренды"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "Арендованное основное средство становится основным средством, которое амортизируется с даты исполнения. Его причитающиеся платежи после этой даты удаляются. Другие активы аренды не изменяются."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "Не удалось прочитать главную книгу. Обновите страницу и повторите попытку."
+
 msgid "The ledger has entries"
 msgstr "В главной книге есть проводки"
 
@@ -34687,8 +34970,8 @@ msgid "This week"
 msgstr "На этой неделе"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Это создаст черновик расчета амортизации на период, заканчивающийся {0}. Все активные активы будут рассчитаны автоматически."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Будет создан черновик расчёта амортизации за период, заканчивающийся {0}. Для каждого активного актива, введённого в эксплуатацию, расчёт выполняется автоматически."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."
@@ -34817,6 +35100,9 @@ msgstr "Сверка недоступна"
 msgid "Tier"
 msgstr "Уровень"
 
+msgid "Ties to Trial Balance"
+msgstr "Сходится с оборотно-сальдовой ведомостью"
+
 msgid "tight"
 msgstr "плотно"
 
@@ -34856,6 +35142,9 @@ msgstr "Учтенное время будет сохранено. Операт�
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Время переведено между номерами счета с причиной и утверждающим"
 
+msgid "Time Not Posted"
+msgstr "Время не проведено"
+
 msgid "Time not posted yet"
 msgstr "Время еще не проведено"
 
@@ -34876,6 +35165,9 @@ msgstr "Параметры времени обновлены"
 
 msgid "Time Utilization"
 msgstr "Использование времени"
+
+msgid "Time Without Cost"
+msgstr "Время без себестоимости"
 
 msgid "Timecard"
 msgstr "Табель учета рабочего времени"
@@ -35398,6 +35690,9 @@ msgstr "Передать право собственности"
 msgid "Transfer ownership of this company to another user"
 msgstr "Передайте право собственности на эту организацию другому пользователю"
 
+msgid "Transferred to Asset"
+msgstr "Передано в основные средства"
+
 msgid "Transfers"
 msgstr "Перемещения"
 
@@ -35575,9 +35870,6 @@ msgstr "Введите название для создания метки."
 
 msgid "Type a value and press Enter…"
 msgstr "Введите значение и нажмите Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Введите адрес электронной почты и нажмите Enter, чтобы добавить внешнего получателя"
 
 msgid "Type of Permission Update"
 msgstr "Тип обновления прав доступа"
@@ -36490,6 +36782,9 @@ msgstr "Переменные"
 msgid "Variance"
 msgstr "Отклонение"
 
+msgid "Variance at Close"
+msgstr "Отклонение при закрытии"
+
 msgid "Variance at completion"
 msgstr "Отклонение при завершении"
 
@@ -36846,9 +37141,11 @@ msgid "Void"
 msgstr "Аннулировать"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Аннулировать {0}"
+
+msgid "Void {readableId}"
+msgstr "Аннулировать {readableId}"
 
 msgid "Void Charge"
 msgstr "Аннулировать списание"
@@ -37124,6 +37421,9 @@ msgstr "Добро пожаловать, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Что содержит резервная копия"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "Под этим именем шаг называют устройство или скрипт. Необязательно."
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "Период, за который взимается плата за единицу аренды: день, неделя или месяц. Каждый период выставления счетов выставляет счет на целые дни, недели или месяцы, которые он охватывает, за исключением ежемесячной ставки по соглашению на календарный месяц, которая рассчитывается пропорционально за неполный месяц."
@@ -37809,11 +38109,17 @@ msgstr "Работа завершена"
 msgid "Work Complete"
 msgstr "Работа завершена"
 
+msgid "Work Date"
+msgstr "Дата работ"
+
 msgid "Work in process (WIP)"
 msgstr "Незавершенное производство (WIP)"
 
 msgid "Work in progress"
 msgstr "Работа в процессе"
+
+msgid "Work in Progress"
+msgstr "Незавершенное производство"
 
 msgid "Work in Progress (default)"
 msgstr "Незавершенное производство (по умолчанию)"

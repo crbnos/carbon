@@ -11,7 +11,7 @@ import type { JSONContent } from "@carbon/react";
 import { pluckUnique } from "@carbon/utils/arrays";
 import { buildBatchSplitRecords } from "@carbon/utils/batch-split";
 import { datetime } from "@carbon/utils/datetime";
-import { pick } from "@carbon/utils/object";
+import { patchOf, pick } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { resolveTrackedEntityBin } from "@carbon/utils/resolve-tracked-entity-bin";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -114,12 +114,16 @@ import type {
   issueTypeValidator,
   issueWorkflowValidator,
   itemInspectionDocumentAssignmentValidator,
-  nonConformanceApprovalRequirement,
   nonConformanceReviewerValidator,
   qualityDocumentValidator,
   riskRegisterValidator,
   riskSource,
   riskStatus
+} from "./quality.models";
+import {
+  nonConformanceApprovalRequirement,
+  nonConformancePriority,
+  nonConformanceSource
 } from "./quality.models";
 import {
   type BalloonRegionAnalysis,
@@ -424,7 +428,7 @@ export const GAUGES_PAGING: Paging = {
 export async function getGauges(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gauges")
@@ -488,7 +492,7 @@ export const GAUGE_CALIBRATION_RECORDS_PAGING: Paging = {
 export async function getGaugeCalibrationRecords(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gaugeCalibrationRecords")
@@ -546,7 +550,7 @@ export const GAUGE_TYPES_PAGING: Paging = {
 export async function getGaugeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gaugeType")
@@ -582,7 +586,7 @@ export const ISSUES_PAGING: Paging = {
 export async function getIssues(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("issues")
@@ -1135,7 +1139,7 @@ export const ISSUE_TYPES_PAGING: Paging = {
 export async function getIssueTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceType")
@@ -1160,7 +1164,7 @@ export const ISSUE_WORKFLOWS_PAGING: Paging = {
 export async function getIssueWorkflows(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceWorkflow")
@@ -1209,7 +1213,7 @@ export const QUALITY_ACTIONS_PAGING: Paging = {
 export async function getQualityActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("qualityActions")
@@ -1274,7 +1278,7 @@ export const QUALITY_DOCUMENTS_PAGING: Paging = {
 export async function getQualityDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("qualityDocuments")
@@ -1324,7 +1328,7 @@ export const REQUIRED_ACTIONS_PAGING: Paging = {
 export async function getRequiredActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceRequiredAction")
@@ -1368,9 +1372,9 @@ export async function getRisks(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
-    status?: typeof riskStatus;
-    source?: typeof riskSource;
+    search?: string | null;
+    status?: (typeof riskStatus)[number][] | null;
+    source?: (typeof riskSource)[number][] | null;
     // might be needed later for filtering by assignee
     assignee?: string[];
   }
@@ -2466,7 +2470,11 @@ export async function updateIssue(
 
 export async function insertIssueWorkflow(
   client: SupabaseClient<Database>,
-  nonConformanceWorkflow: Omit<z.infer<typeof issueWorkflowValidator>, "id"> & {
+  nonConformanceWorkflow: Omit<
+    z.infer<typeof issueWorkflowValidator>,
+    "id" | "requiredActionIds"
+  > & {
+    requiredActionIds?: string[];
     companyId: string;
     createdBy: string;
   }
@@ -2480,7 +2488,11 @@ export async function insertIssueWorkflow(
 
 export async function updateIssueWorkflow(
   client: SupabaseClient<Database>,
-  nonConformanceWorkflow: Omit<z.infer<typeof issueWorkflowValidator>, "id"> & {
+  nonConformanceWorkflow: Omit<
+    z.infer<typeof issueWorkflowValidator>,
+    "id" | "requiredActionIds"
+  > & {
+    requiredActionIds?: string[];
     id: string;
     companyId: string;
     updatedBy: string;
@@ -2777,9 +2789,9 @@ export async function getInspections(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    source: string | null;
+    search?: string | null;
+    status?: string | null;
+    source?: string | null;
   }
 ) {
   // No receipt embed: the generic sourceDocumentId carries no FK, so the
@@ -3136,7 +3148,7 @@ export const INSPECTION_DOCUMENTS_PAGING: Paging = {
 export async function getInspectionDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("inspectionDocuments")
@@ -3192,7 +3204,7 @@ export type InspectionPlanSummary = {
 export async function getInspectionPlanParts(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("inspectionPlanParts")
@@ -8366,3 +8378,77 @@ export async function openInspectionNcr(
 
   return { issueId };
 }
+
+export const issueArrayFields = [
+  "requiredActionIds",
+  "approvalRequirements"
+] as const;
+
+export type IssueUpdate =
+  Database["public"]["Tables"]["nonConformance"]["Update"];
+
+/**
+ * The columns one issue field write sets: a list field from a list or
+ * comma-separated text, any other from text (a list joined), an empty value
+ * clearing it. A field the issue cannot be without is refused empty.
+ */
+export function issuePatch(
+  field: (typeof issueArrayFields)[number] | IssueValueField,
+  value: string | string[] | null | undefined
+): IssueUpdate | ValidationRefusal {
+  const list = Array.isArray(value) ? value : value ? value.split(",") : [];
+  const text = (Array.isArray(value) ? value.join(",") : value) || null;
+  const invalid = (message: string) => new ValidationRefusal({ message });
+  switch (field) {
+    case "requiredActionIds":
+      return { requiredActionIds: list };
+    case "approvalRequirements": {
+      const parsed = z
+        .array(z.enum(nonConformanceApprovalRequirement))
+        .safeParse(list);
+      if (!parsed.success) return invalid("Invalid approval requirement");
+      return { approvalRequirements: parsed.data };
+    }
+    case "source": {
+      const parsed = z.enum(nonConformanceSource).safeParse(text);
+      if (!parsed.success) return invalid("Invalid source");
+      return { source: parsed.data };
+    }
+    case "priority": {
+      const parsed = z.enum(nonConformancePriority).nullable().safeParse(text);
+      if (!parsed.success) return invalid("Invalid priority");
+      return { priority: parsed.data };
+    }
+    case "quantity": {
+      const quantity = text === null ? Number.NaN : Number(text);
+      if (!Number.isFinite(quantity)) return invalid("Invalid quantity");
+      return { quantity };
+    }
+    case "name":
+    case "locationId":
+    case "nonConformanceTypeId":
+    case "openDate": {
+      if (!text) return invalid(`The issue's ${field} is required`);
+      const patch: IssueUpdate = patchOf(field, text);
+      return patch;
+    }
+    default: {
+      const patch: IssueUpdate = patchOf(field, text);
+      return patch;
+    }
+  }
+}
+
+export const issueValueFields = [
+  "source",
+  "priority",
+  "name",
+  "description",
+  "locationId",
+  "nonConformanceTypeId",
+  "openDate",
+  "dueDate",
+  "closeDate",
+  "quantity"
+] as const;
+export type IssueValueField = (typeof issueValueFields)[number];

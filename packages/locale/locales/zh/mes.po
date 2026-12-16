@@ -90,6 +90,10 @@ msgstr "{0} 为 {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}已关闭。其时间无法更改。"
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} 不是预期的文件类型"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 个物料"
@@ -155,6 +159,9 @@ msgstr "{0} 已报废"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} 启用"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} 次尝试"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}，样本 {sample}"
@@ -261,6 +268,9 @@ msgstr "{open} 未结"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} 个零件 · {total} 个待报废"
+
+msgid "{passed} of {total} passed"
+msgstr "{passed} / {total} 已通过"
 
 msgid "{quantity} on this operation"
 msgstr "本工序 {quantity}"
@@ -441,6 +451,10 @@ msgstr "添加工作内容以开始记录时间。"
 msgid "Add your signature"
 msgstr "添加您的签名"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "添加：{0}"
+
 msgid "Added"
 msgstr "已添加"
 
@@ -571,6 +585,10 @@ msgstr "经办人"
 
 msgid "Attach file"
 msgstr "附加文件"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "尝试 {0}"
 
 msgid "Attempt limit reached"
 msgstr "已达到尝试次数上限"
@@ -800,6 +818,9 @@ msgstr "选择工单"
 msgid "Choose a PNG or JPG image"
 msgstr "选择 PNG 或 JPG 图像"
 
+msgid "Choose a position"
+msgstr "选择位置"
+
 msgid "Choose an option"
 msgstr "选择一个选项"
 
@@ -845,12 +866,6 @@ msgstr "清除工作站默认值"
 
 msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
-
-msgid "Click to issue, scrap or request"
-msgstr "点击领料、报废或申请"
-
-msgid "Click to request"
-msgstr "点击申请"
 
 msgid "Clock In"
 msgstr "开工"
@@ -1761,6 +1776,9 @@ msgstr "工单流转卡"
 msgid "Jobs"
 msgstr "工单"
 
+msgid "Judged against the limits"
+msgstr "按限值判定"
+
 msgid "Keep navigation open"
 msgstr "保持导航展开"
 
@@ -2143,6 +2161,10 @@ msgstr "本工位下一个任务"
 msgid "Next week"
 msgstr "下周"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "下一个：{0}"
+
 msgid "No"
 msgstr "否"
 
@@ -2317,6 +2339,9 @@ msgstr "无解决方案"
 
 msgid "No resolved material requests"
 msgstr "没有已处理的物料申请"
+
+msgid "No result yet"
+msgstr "暂无结果"
 
 msgid "No results"
 msgstr "无结果"
@@ -2645,6 +2670,9 @@ msgstr "缺货"
 msgid "Output lot"
 msgstr "输出批次"
 
+msgid "Outside limits"
+msgstr "超出限值"
+
 msgid "Overall result"
 msgstr "总体结果"
 
@@ -2840,6 +2868,9 @@ msgstr "PM排程已逾期"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG 或 JPG，浅色背景上的深色墨水"
+
+msgid "Position"
+msgstr "位置"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "在任何页面按 ? 打开此列表。在字段中输入时快捷键不可用。"
@@ -3163,6 +3194,15 @@ msgstr "已处理"
 
 msgid "Result"
 msgstr "结果"
+
+msgid "Results"
+msgstr "结果"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} 的结果"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "此步骤的结果来自设备。要重做某个位置，请再次拧紧该位置：以最新一次尝试为准。"
 
 msgid "Results recorded: {done}"
 msgstr "已记录结果: {done}"
@@ -3961,6 +4001,9 @@ msgstr "批次将标记为已通过，{remaining} 个剩余件将在此工序完
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "该批次仍将进行处置，但在至少配置一个问题类型之前，无法创建NCR。"
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "记录后结果将显示在此处。"
+
 msgid "The serial lookup failed. Try again."
 msgstr "序列号查询失败，请重试。"
 
@@ -4398,11 +4441,20 @@ msgstr "查看或打开"
 msgid "View Traceability"
 msgstr "查看可追溯性"
 
+msgid "Wait for the files to upload"
+msgstr "请等待文件上传完成"
+
 msgid "Wait for the photo to upload"
 msgstr "请等待照片上传完成"
 
 msgid "Waiting"
 msgstr "等待中"
+
+msgid "Waiting for a result"
+msgstr "等待结果"
+
+msgid "Waiting for the device"
+msgstr "等待设备"
 
 msgid "Waiting on"
 msgstr "等待"
@@ -4418,6 +4470,9 @@ msgstr "我们已向您发送了登录链接和6位代码。点击该链接或�
 
 msgid "What do you need?"
 msgstr "您需要什么？"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "失败原因，例如螺纹滑牙"
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}是什么?"

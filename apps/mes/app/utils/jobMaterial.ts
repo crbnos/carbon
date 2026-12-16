@@ -21,10 +21,14 @@ export function issueOf(material: JobMaterial): MaterialIssue {
 
 /**
  * A hint only: the server lists what can actually be scrapped (the part
- * itself when untracked, or the parts inside a kit).
+ * itself when untracked, or the parts inside a kit). A tracked material is
+ * scrapped by the serial or batch issued to it, so it needs one issued.
  */
 export function canScrapParts(material: JobMaterial) {
-  return material.methodType === "Pull from Inventory";
+  if (material.methodType !== "Pull from Inventory") return false;
+  return issueOf(material) === "scan"
+    ? (material.quantityIssued ?? 0) > 0
+    : true;
 }
 
 /**

@@ -307,6 +307,7 @@ export const salesInvoicePostOptionsValidator = z
     notification: z.enum(["Email", "Stripe", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     // What the user agreed to do with the connected account's customer list.
     stripeCustomerAction: z.enum(stripeCustomerActions).optional(),
     // The customer to link to, when the user picked one Stripe already had.
@@ -951,6 +952,11 @@ export const purchaseInvoiceRampBillValidator = z.object({
     .string()
     .trim()
     .min(1, { message: "Ramp bill link or ID is required" })
+});
+
+/** Voiding a payment: the day its reversal posts on, today when left out. */
+export const paymentVoidValidator = z.object({
+  postingDate: z.union([z.iso.date(), z.literal("")]).optional()
 });
 
 /** Moving a posted purchase invoice to another posting date. */

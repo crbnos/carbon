@@ -90,6 +90,10 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} закрыто. Его время не может быть изменено."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "Файл {0} не того типа, который ожидается"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} позиций"
@@ -155,6 +159,9 @@ msgstr "{0} Списано"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} Активных"
+
+msgid "{attempts} attempts"
+msgstr "Попыток: {attempts}"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, выборка {sample}"
@@ -261,6 +268,9 @@ msgstr "{open} открыто"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} деталей · {total} в брак"
+
+msgid "{passed} of {total} passed"
+msgstr "Пройдено {passed} из {total}"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} на этой операции"
@@ -441,6 +451,10 @@ msgstr "Добавьте то, над чем вы работали, чтобы �
 msgid "Add your signature"
 msgstr "Добавьте вашу подпись"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "Добавить: {0}"
+
 msgid "Added"
 msgstr "Добавлено"
 
@@ -571,6 +585,10 @@ msgstr "Исполнитель"
 
 msgid "Attach file"
 msgstr "Прикрепить файл"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "Попытка {0}"
 
 msgid "Attempt limit reached"
 msgstr "Достигнут лимит попыток"
@@ -800,6 +818,9 @@ msgstr "Выбрать производственный заказ"
 msgid "Choose a PNG or JPG image"
 msgstr "Выберите изображение PNG или JPG"
 
+msgid "Choose a position"
+msgstr "Выберите позицию"
+
 msgid "Choose an option"
 msgstr "Выберите вариант"
 
@@ -845,12 +866,6 @@ msgstr "Очистить станцию по умолчанию"
 
 msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
-
-msgid "Click to issue, scrap or request"
-msgstr "Нажмите, чтобы списать в производство, отправить в брак или запросить"
-
-msgid "Click to request"
-msgstr "Нажмите, чтобы запросить"
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -1761,6 +1776,9 @@ msgstr "Маршрутный лист"
 msgid "Jobs"
 msgstr "Производственные заказы"
 
+msgid "Judged against the limits"
+msgstr "Оценено по допускам"
+
 msgid "Keep navigation open"
 msgstr "Не сворачивать навигацию"
 
@@ -2143,6 +2161,10 @@ msgstr "Следующее на вашем посту"
 msgid "Next week"
 msgstr "Следующая неделя"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "Далее: {0}"
+
 msgid "No"
 msgstr "Нет"
 
@@ -2317,6 +2339,9 @@ msgstr "Нет решения"
 
 msgid "No resolved material requests"
 msgstr "Нет решённых запросов на материалы"
+
+msgid "No result yet"
+msgstr "Результата пока нет"
 
 msgid "No results"
 msgstr "Нет результатов"
@@ -2645,6 +2670,9 @@ msgstr "Нет в наличии"
 msgid "Output lot"
 msgstr "Партия выпуска"
 
+msgid "Outside limits"
+msgstr "Вне допусков"
+
 msgid "Overall result"
 msgstr "Общий результат"
 
@@ -2840,6 +2868,9 @@ msgstr "График обслуживания истек"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG или JPG, темные чернила на простом фоне"
+
+msgid "Position"
+msgstr "Позиция"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Нажмите ? на любой странице, чтобы открыть этот список. Горячие клавиши отключены при вводе в поле."
@@ -3163,6 +3194,15 @@ msgstr "Решено"
 
 msgid "Result"
 msgstr "Результат"
+
+msgid "Results"
+msgstr "Результаты"
+
+msgid "Results for {stepLabel}"
+msgstr "Результаты для {stepLabel}"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "Результаты этого шага поступают с устройства. Чтобы переделать позицию, снова запустите закручивание на ней: учитывается последняя попытка."
 
 msgid "Results recorded: {done}"
 msgstr "Записано результатов: {done}"
@@ -3961,6 +4001,9 @@ msgstr "Партия будет отмечена как Пройдена, и {re
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "Результат появится здесь сразу после записи."
+
 msgid "The serial lookup failed. Try again."
 msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
 
@@ -4398,11 +4441,20 @@ msgstr "Просмотр или открытие"
 msgid "View Traceability"
 msgstr "Посмотреть прослеживаемость"
 
+msgid "Wait for the files to upload"
+msgstr "Дождитесь загрузки файлов"
+
 msgid "Wait for the photo to upload"
 msgstr "Дождитесь загрузки фото"
 
 msgid "Waiting"
 msgstr "Ожидание"
+
+msgid "Waiting for a result"
+msgstr "Ожидание результата"
+
+msgid "Waiting for the device"
+msgstr "Ожидание устройства"
 
 msgid "Waiting on"
 msgstr "Ожидание от"
@@ -4418,6 +4470,9 @@ msgstr "Мы отправили вам по электронной почте с
 
 msgid "What do you need?"
 msgstr "Что вам нужно?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "Что не прошло, например: винт с перекосом резьбы"
 
 msgid "What is {translatedTerm}?"
 msgstr "Что такое {translatedTerm}?"

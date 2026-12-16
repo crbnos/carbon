@@ -80,6 +80,7 @@ import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -170,6 +171,7 @@ import {
   type WorkType
 } from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -208,7 +210,7 @@ import {
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
 import { UnitStepRecordsModal } from "./components/UnitStepRecordsModal";
-import { WorkInstruction } from "./components/WorkInstruction";
+import { PartMentions, WorkInstruction } from "./components/WorkInstruction";
 import { useFiles } from "./hooks/useFiles";
 import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
@@ -423,15 +425,17 @@ export const JobOperation = ({
     )
   );
   const serialIndex = recordIndex ?? 0;
+  const listedUnits = bySerialNumber(trackedEntities);
   const shownSteps = (steps: JobOperationStep[]) =>
     recordIndex === null
       ? steps.map((step) => ({ ...step, jobOperationStepRecord: [] }))
       : steps;
   // `serialIndex` keys the step records, so it counts every unit of the job.
   // The "N of M" heading counts only the units this operation works: a
-  // correction or rework operation works the units sent into it.
+  // correction or rework operation works the units sent into it. It counts them
+  // as listed, by serial number.
   const unitPosition = Math.max(
-    units.findIndex((entity) => entity.id === shownUnitId),
+    bySerialNumber(units).findIndex((entity) => entity.id === shownUnitId),
     0
   );
 
@@ -873,6 +877,27 @@ export const JobOperation = ({
       )
   });
 
+  // Part mentions in steps and instructions offer issue, scrap and request
+  // once the job's materials arrive; until then they show as plain chips.
+  const withPartMentions = (children: ReactNode) => (
+    <Suspense fallback={children}>
+      <Await resolve={materials}>
+        {(resolved) => (
+          <PartMentions
+            operationId={operation.id}
+            materials={resolved.materials}
+            onIssue={openIssueModal}
+            onScrap={(material) => scrapParts.open(material.id ?? undefined)}
+            onRequest={requestMaterial}
+            disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
+          >
+            {children}
+          </PartMentions>
+        )}
+      </Await>
+    </Suspense>
+  );
+
   // Mounted by BOTH the per-job materials table and the batch overview —
   // the batch scope's Pick opens the same shared-pick modal.
   const renderIssueModal = (
@@ -1208,7 +1233,10 @@ export const JobOperation = ({
         {renderJobMenu({ className: "max-md:hidden", align: "start" })}
       </HStack>
 
-      <HStack className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink">
+      <HStack
+        spacing={0}
+        className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink"
+      >
         {scope === "batch" && batchFacts
           ? batchFacts.customers.length > 0 && (
               <HStack className="min-w-0 justify-start space-x-2 max-md:order-3">
@@ -2054,34 +2082,36 @@ export const JobOperation = ({
                                         })()}
                                     </div>
                                   </HStack>
-                                  <div className="border rounded-lg">
-                                    {attributes
-                                      .sort(
-                                        (a, b) =>
-                                          (a.sortOrder ?? 0) -
-                                          (b.sortOrder ?? 0)
-                                      )
-                                      .map((step, index) => (
-                                        <StepsListItem
-                                          key={`step-${step.id}`}
-                                          stepNumber={index + 1}
-                                          activeStep={activeStep}
-                                          unitId={stepUnitId}
-                                          step={step}
-                                          onRecord={onRecordStepRecord}
-                                          onDelete={onDeleteStepRecord}
-                                          operationId={operationId}
-                                          disabled={
-                                            abilityBlocked || writesBlocked
-                                          }
-                                          className={
-                                            index === attributes.length - 1
-                                              ? "border-none"
-                                              : ""
-                                          }
-                                        />
-                                      ))}
-                                  </div>
+                                  {withPartMentions(
+                                    <div className="border rounded-lg">
+                                      {attributes
+                                        .sort(
+                                          (a, b) =>
+                                            (a.sortOrder ?? 0) -
+                                            (b.sortOrder ?? 0)
+                                        )
+                                        .map((step, index) => (
+                                          <StepsListItem
+                                            key={`step-${step.id}`}
+                                            stepNumber={index + 1}
+                                            activeStep={activeStep}
+                                            unitId={stepUnitId}
+                                            step={step}
+                                            onRecord={onRecordStepRecord}
+                                            onDelete={onDeleteStepRecord}
+                                            operationId={operationId}
+                                            disabled={
+                                              abilityBlocked || writesBlocked
+                                            }
+                                            className={
+                                              index === attributes.length - 1
+                                                ? "border-none"
+                                                : ""
+                                            }
+                                          />
+                                        ))}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </>
@@ -2434,7 +2464,7 @@ export const JobOperation = ({
                                   </Td>
                                 </Tr>
                               ) : (
-                                trackedEntities?.map((entity) => (
+                                listedUnits.map((entity) => (
                                   <Tr
                                     key={`serial-${entity.id}`}
                                     className={cn(
@@ -2730,7 +2760,7 @@ export const JobOperation = ({
                                               <Trans>No unit selected</Trans>
                                             ) : (
                                               <Trans>
-                                                {serialIndex + 1} of{" "}
+                                                {unitPosition + 1} of{" "}
                                                 {operation.operationQuantity}
                                               </Trans>
                                             )}
@@ -2772,35 +2802,39 @@ export const JobOperation = ({
                                 <>
                                   <div className="flex flex-col items-start justify-between w-full">
                                     <div className="flex flex-col w-full">
-                                      <div>
-                                        {attributes
-                                          .sort(
-                                            (a, b) =>
-                                              (a.sortOrder ?? 0) -
-                                              (b.sortOrder ?? 0)
-                                          )
-                                          .map((step, index) => (
-                                            <StepsListItem
-                                              key={`step-${step.id}`}
-                                              stepNumber={index + 1}
-                                              activeStep={activeStep}
-                                              unitId={stepUnitId}
-                                              step={step}
-                                              compact={true}
-                                              onRecord={onRecordStepRecord}
-                                              onDelete={onDeleteStepRecord}
-                                              operationId={operationId}
-                                              disabled={
-                                                abilityBlocked || writesBlocked
-                                              }
-                                              className={
-                                                index === attributes.length - 1
-                                                  ? "border-none"
-                                                  : ""
-                                              }
-                                            />
-                                          ))}
-                                      </div>
+                                      {withPartMentions(
+                                        <div>
+                                          {attributes
+                                            .sort(
+                                              (a, b) =>
+                                                (a.sortOrder ?? 0) -
+                                                (b.sortOrder ?? 0)
+                                            )
+                                            .map((step, index) => (
+                                              <StepsListItem
+                                                key={`step-${step.id}`}
+                                                stepNumber={index + 1}
+                                                activeStep={activeStep}
+                                                unitId={stepUnitId}
+                                                step={step}
+                                                compact={true}
+                                                onRecord={onRecordStepRecord}
+                                                onDelete={onDeleteStepRecord}
+                                                operationId={operationId}
+                                                disabled={
+                                                  abilityBlocked ||
+                                                  writesBlocked
+                                                }
+                                                className={
+                                                  index ===
+                                                  attributes.length - 1
+                                                    ? "border-none"
+                                                    : ""
+                                                }
+                                              />
+                                            ))}
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
                                 </>
@@ -2854,18 +2888,12 @@ export const JobOperation = ({
               </Suspense>
 
               <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <WorkInstruction
-                  className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  content={operation.workInstruction as JSONContent | null}
-                  operationId={operation.id}
-                  materials={materials}
-                  onIssue={openIssueModal}
-                  onScrap={(material) =>
-                    scrapParts.open(material.id ?? undefined)
-                  }
-                  onRequest={requestMaterial}
-                  disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
-                />
+                {withPartMentions(
+                  <WorkInstruction
+                    className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+                    content={operation.workInstruction as JSONContent | null}
+                  />
+                )}
               </ScrollArea>
               {/* The Issue dialog lives with the materials table, which
                   this tab does not show. */}

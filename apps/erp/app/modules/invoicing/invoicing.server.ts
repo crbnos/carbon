@@ -572,7 +572,10 @@ export const deleteDraftSalesInvoice = defineServiceFn({
  * Refused for an invoice that was never posted, is already voided, or has a
  * payment applied (reverse the payment first). The `post-sales-invoice`
  * server function reverses its journal, its stock and its order and shipment
- * updates; its refusal is returned as it is.
+ * updates; its refusal is returned as it is. An invoice dated before the
+ * accounting cutover voids only when it booked revenue and tax alone and its
+ * receivable is still what it opened with: its posting is built again and
+ * negated today.
  *
  * @mcp destructive
  */
@@ -996,6 +999,7 @@ export const postSalesInvoice = defineServiceFn({
       notification: sentVia,
       customerContact,
       cc: input.cc,
+      bcc: input.bcc,
       stripeSend,
       stripeDueDate: input.stripeDueDate,
       locale
@@ -1952,15 +1956,27 @@ export const postPayment = defineServiceFn({
  *
  * @remarks
  * The `post-payment` server function reverses the payment's journal and its
- * applications; its refusal is returned as it is.
+ * applications; its refusal is returned as it is. The reversal posts today,
+ * or on `postingDate`: not after today, not before the accounting cutover or
+ * the day the payment posted, in an Open period, and a past date needs Edit
+ * on Journal Entries. Before accounting is enabled a void reverses the
+ * payment on its own date and refuses a past date. `voidedAt` is always the
+ * moment of the void.
+ *
+ * @param paymentId - The payment id.
+ * @param postingDate - The day the reversal posts on, YYYY-MM-DD. Defaults
+ *   to today.
  *
  * @mcp destructive
  */
 export const voidPayment = defineServiceFn({
-  input: z.object({ paymentId: z.string() }),
+  input: z.object({
+    paymentId: z.string(),
+    postingDate: z.iso.date().optional()
+  }),
   permission: { "invoicing.payments": "Edit" },
 
-  async run(ctx, { paymentId }) {
+  async run(ctx, { paymentId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
     if (refused) return refused;
     const voided = await invokePosting(
@@ -1968,7 +1984,8 @@ export const voidPayment = defineServiceFn({
       "post-payment",
       {
         type: "void",
-        paymentId
+        paymentId,
+        postingDate
       },
       service.postPayment
     );
@@ -2570,7 +2587,7 @@ export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
       await service.createPurchaseInvoiceFromPurchaseOrder(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        input.purchaseOrderId as never,
+        input.purchaseOrderId,
         ctx.company.id,
         ctx.auditUserId
       )
@@ -2596,7 +2613,7 @@ export const createSalesInvoiceFromSalesOrder = defineServiceFn({
       await service.createSalesInvoiceFromSalesOrder(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        input.salesOrderId as never,
+        input.salesOrderId,
         ctx.company.id,
         ctx.auditUserId
       )
@@ -2622,7 +2639,7 @@ export const createSalesInvoiceFromShipment = defineServiceFn({
       await service.createSalesInvoiceFromShipment(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        input.shipmentId as never,
+        input.shipmentId,
         ctx.company.id,
         ctx.auditUserId
       )
@@ -2643,7 +2660,7 @@ export const getPurchaseInvoice = defineServiceFn({
       ctx,
       await service.getPurchaseInvoice(
         ctx.asCaller.supabase,
-        input.purchaseInvoiceId as never
+        input.purchaseInvoiceId
       )
     );
   }
@@ -2672,7 +2689,7 @@ export const getPurchaseInvoices = defineServiceFn({
       await service.getPurchaseInvoices(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2691,7 +2708,7 @@ export const getPurchaseInvoiceDelivery = defineServiceFn({
       ctx,
       await service.getPurchaseInvoiceDelivery(
         ctx.asCaller.supabase,
-        input.purchaseInvoiceId as never
+        input.purchaseInvoiceId
       )
     );
   }
@@ -2710,7 +2727,7 @@ export const getPurchaseInvoiceLines = defineServiceFn({
       ctx,
       await service.getPurchaseInvoiceLines(
         ctx.asCaller.supabase,
-        input.purchaseInvoiceId as never
+        input.purchaseInvoiceId
       )
     );
   }
@@ -2729,7 +2746,7 @@ export const getPurchaseInvoiceLine = defineServiceFn({
       ctx,
       await service.getPurchaseInvoiceLine(
         ctx.asCaller.supabase,
-        input.purchaseInvoiceLineId as never
+        input.purchaseInvoiceLineId
       )
     );
   }
@@ -2746,10 +2763,7 @@ export const getSalesInvoice = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSalesInvoice(
-        ctx.asCaller.supabase,
-        input.salesInvoiceId as never
-      )
+      await service.getSalesInvoice(ctx.asCaller.supabase, input.salesInvoiceId)
     );
   }
 });
@@ -2777,7 +2791,7 @@ export const getSalesInvoices = defineServiceFn({
       await service.getSalesInvoices(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2796,7 +2810,7 @@ export const getSalesInvoiceShipment = defineServiceFn({
       ctx,
       await service.getSalesInvoiceShipment(
         ctx.asCaller.supabase,
-        input.salesInvoiceId as never
+        input.salesInvoiceId
       )
     );
   }
@@ -2815,7 +2829,7 @@ export const getSalesInvoiceLines = defineServiceFn({
       ctx,
       await service.getSalesInvoiceLines(
         ctx.asCaller.supabase,
-        input.salesInvoiceId as never
+        input.salesInvoiceId
       )
     );
   }
@@ -2834,7 +2848,7 @@ export const getSalesInvoiceLine = defineServiceFn({
       ctx,
       await service.getSalesInvoiceLine(
         ctx.asCaller.supabase,
-        input.salesInvoiceLineId as never
+        input.salesInvoiceLineId
       )
     );
   }
@@ -2857,7 +2871,7 @@ export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
       ctx,
       await service.updatePurchaseInvoiceExchangeRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -2880,7 +2894,7 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
       ctx,
       await service.updateSalesInvoiceExchangeRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -2913,7 +2927,7 @@ export const updatePurchaseInvoice = defineServiceFn({
     dateDue: z.string().nullable().optional(),
     exchangeRate: z.number().optional(),
     exchangeRateUpdatedAt: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
@@ -2965,7 +2979,7 @@ export const updatePurchaseInvoice = defineServiceFn({
       ctx,
       await service.updatePurchaseInvoice(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never,
+        payload(ctx, input).forUpdate(),
         { draftOnly }
       )
     );
@@ -3006,7 +3020,7 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
       ])
       .optional(),
     incotermLocation: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
@@ -3100,7 +3114,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
     locationId: z.string().optional(),
     storageUnitId: z.string().optional(),
     exchangeRate: z.number().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe(
@@ -3234,7 +3248,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       locationId: z.string().optional(),
       storageUnitId: z.string().optional(),
       exchangeRate: z.number().optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z
         .string()
         .describe("The line to change. It must be on `invoiceId`.")
@@ -3338,8 +3352,8 @@ export const updatePurchaseInvoiceLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.invoiceId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.invoiceId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
@@ -3373,7 +3387,7 @@ export const insertSalesInvoice = defineServiceFn({
     dateDue: z.string().optional(),
     exchangeRate: z.number().optional(),
     exchangeRateUpdatedAt: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "invoicing.salesInvoices": "Create" },
   async run(ctx, input) {
@@ -3381,7 +3395,7 @@ export const insertSalesInvoice = defineServiceFn({
       ctx,
       await service.insertSalesInvoice(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never,
+        payload(ctx, input).withGroup().forUpsert(),
         // Sales owns the invoice's opportunity: written as the system, after
         // this function's permission, for this company only.
         ctx.asSystem.supabase
@@ -3424,7 +3438,7 @@ export const upsertSalesInvoiceShipment = defineServiceFn({
       ])
       .optional(),
     incotermLocation: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
   async run(ctx, input) {
@@ -3432,7 +3446,7 @@ export const upsertSalesInvoiceShipment = defineServiceFn({
       ctx,
       await service.upsertSalesInvoiceShipment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3458,8 +3472,8 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.invoiceId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.invoiceId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
@@ -3475,11 +3489,7 @@ export const getPayment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getPayment(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
+      await service.getPayment(ctx.asCaller.supabase, input.id, ctx.company.id)
     );
   }
 });
@@ -3511,7 +3521,7 @@ export const getPayments = defineServiceFn({
       await service.getPayments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3528,11 +3538,7 @@ export const getCharge = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCharge(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        input.id as never
-      )
+      await service.getCharge(ctx.asCaller.supabase, ctx.company.id, input.id)
     );
   }
 });
@@ -3564,7 +3570,7 @@ export const getCharges = defineServiceFn({
       await service.getCharges(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3584,7 +3590,7 @@ export const getReimbursement = defineServiceFn({
       await service.getReimbursement(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.id as never
+        input.id
       )
     );
   }
@@ -3614,7 +3620,7 @@ export const getReimbursements = defineServiceFn({
       await service.getReimbursements(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3635,7 +3641,7 @@ export const getReimbursementRelatedItems = defineServiceFn({
     return await service.getReimbursementRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.reimbursementId as never
+      input.reimbursementId
     );
   }
 });
@@ -3656,7 +3662,7 @@ export const getInvoiceSettlements = defineServiceFn({
       await service.getInvoiceSettlements(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.paymentId as never
+        input.paymentId
       )
     );
   }
@@ -3684,8 +3690,8 @@ export const getInvoiceSettlementsForInvoice = defineServiceFn({
       await service.getInvoiceSettlementsForInvoice(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.side as never,
-        input.invoiceId as never
+        input.side,
+        input.invoiceId
       )
     );
   }
@@ -3705,7 +3711,7 @@ export const getMemoApplications = defineServiceFn({
       await service.getMemoApplications(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.memoId as never
+        input.memoId
       )
     );
   }
@@ -3731,8 +3737,8 @@ export const getOpenSalesInvoicesForCustomer = defineServiceFn({
       await service.getOpenSalesInvoicesForCustomer(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.customerId as never,
-        input.currencyCode as never
+        input.customerId,
+        input.currencyCode
       )
     );
   }
@@ -3758,8 +3764,8 @@ export const getOpenPurchaseInvoicesForSupplier = defineServiceFn({
       await service.getOpenPurchaseInvoicesForSupplier(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.supplierId as never,
-        input.currencyCode as never
+        input.supplierId,
+        input.currencyCode
       )
     );
   }
@@ -3786,8 +3792,8 @@ export const getOpenReimbursementsForEmployee = defineServiceFn({
       await service.getOpenReimbursementsForEmployee(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.employeeId as never,
-        input.currencyCode as never
+        input.employeeId,
+        input.currencyCode
       )
     );
   }
@@ -3809,7 +3815,7 @@ export const getPaymentCurrencyConfiguration = defineServiceFn({
     return await service.getPaymentCurrencyConfiguration(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.currencyCode as never
+      input.currencyCode
     );
   }
 });
@@ -3848,8 +3854,8 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
       await service.getAvailableOnAccountCreditSources(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input.party).build() as never,
-        input.currencyCode as never,
+        payload(ctx, input.party).build(),
+        input.currencyCode,
         ctx.asSystem.supabase
       )
     );
@@ -3887,7 +3893,7 @@ export const updatePayment = defineServiceFn({
       salesOrderId: z.string().optional(),
       rentalAgreementId: z.string().optional(),
       paymentId: z.string().optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The payment to change.").optional()
     })
     .required({ id: true }),
@@ -3897,7 +3903,7 @@ export const updatePayment = defineServiceFn({
       ctx,
       await service.upsertPayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3919,11 +3925,7 @@ export const deletePayment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deletePayment(
-        ctx.asSystem.pg,
-        input.id as never,
-        ctx.company.id
-      )
+      await service.deletePayment(ctx.asSystem.pg, input.id, ctx.company.id)
     );
   }
 });
@@ -3966,7 +3968,7 @@ export const replaceInvoiceSettlements = defineServiceFn({
   async run(ctx, input) {
     return await service.replaceInvoiceSettlements(
       ctx.asSystem.pg,
-      payload(ctx, input).forCreate() as never
+      payload(ctx, input).forCreate()
     );
   }
 });
@@ -3982,11 +3984,7 @@ export const getMemo = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMemo(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
+      await service.getMemo(ctx.asCaller.supabase, input.id, ctx.company.id)
     );
   }
 });
@@ -4017,7 +4015,7 @@ export const getMemos = defineServiceFn({
       await service.getMemos(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4030,6 +4028,8 @@ export const getMemos = defineServiceFn({
  * Creates the memo for the customer or supplier named. Its amount is
  * `netAmount` plus the tax from `taxCodeId` on the memo date, or `amount`
  * for a memo with no tax. Returns the memo's `id` and `memoId`.
+ *
+ * @param memoId - Omit to take the next credit or debit memo number.
  *
  * @mcp
  */
@@ -4063,7 +4063,7 @@ export const createMemo = defineServiceFn({
     reference: z.string().optional(),
     notes: z.string().optional(),
     memoId: z.string().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe(
@@ -4073,12 +4073,29 @@ export const createMemo = defineServiceFn({
   }),
   permission: anyOfRule("memo", "Create"),
   async run(ctx, input) {
+    const client = ctx.asCaller.supabase;
+    let memoId = input.memoId;
+    if (!memoId) {
+      const next = await getNextSequence(
+        client,
+        input.direction === "Credit" ? "creditMemo" : "debitMemo",
+        ctx.company.id
+      );
+      if (next.error || !next.data) {
+        return new InternalFailure({
+          message: "Failed to allocate memo id",
+          cause: next.error
+        });
+      }
+      memoId = next.data;
+    }
     return unwrap(
       ctx,
-      await service.upsertMemo(ctx.asCaller.supabase, {
+      await service.upsertMemo(client, {
         ...payload(ctx, input).forCreate(),
+        memoId,
         companyGroupId: ctx.company.groupId
-      } as never)
+      })
     );
   }
 });
@@ -4123,7 +4140,7 @@ export const updateMemo = defineServiceFn({
       reference: z.string().optional(),
       notes: z.string().optional(),
       memoId: z.string().optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The memo to change.").optional()
     })
     .required({ id: true }),
@@ -4134,7 +4151,7 @@ export const updateMemo = defineServiceFn({
       await service.upsertMemo(ctx.asCaller.supabase, {
         ...payload(ctx, input).forUpdate(),
         companyGroupId: ctx.company.groupId
-      } as never)
+      })
     );
   }
 });
@@ -4166,9 +4183,9 @@ export const getAvailableCreditsForParty = defineServiceFn({
       await service.getAvailableCreditsForParty(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input.party).build() as never,
-        input.excludePaymentId as never,
-        input.currencyCode as never
+        payload(ctx, input.party).build(),
+        input.excludePaymentId,
+        input.currencyCode
       )
     );
   }
@@ -4189,7 +4206,7 @@ export const getCompanyHasOpenCredits = defineServiceFn({
     return await service.getCompanyHasOpenCredits(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.side as never
+      input.side
     );
   }
 });
@@ -4210,8 +4227,8 @@ export const getStagedCreditsForPayment = defineServiceFn({
       ctx,
       await service.getStagedCreditsForPayment(
         ctx.asCaller.supabase,
-        input.paymentId as never,
-        input.side as never,
+        input.paymentId,
+        input.side,
         ctx.company.id
       )
     );
@@ -4249,7 +4266,7 @@ export const applyCreditsToInvoices = defineServiceFn({
   async run(ctx, input) {
     return await service.applyCreditsToInvoices(
       ctx.asSystem.pg,
-      payload(ctx, input).forCreate() as never
+      payload(ctx, input).forCreate()
     );
   }
 });
@@ -4268,7 +4285,7 @@ export const getArTieOut = defineServiceFn({
       await service.getArTieOut(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never
+        input.asOfDate
       )
     );
   }
@@ -4288,7 +4305,7 @@ export const getApTieOut = defineServiceFn({
       await service.getApTieOut(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never
+        input.asOfDate
       )
     );
   }
@@ -4308,7 +4325,7 @@ export const getArOpenByCustomer = defineServiceFn({
       await service.getArOpenByCustomer(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never
+        input.asOfDate
       )
     );
   }
@@ -4328,10 +4345,16 @@ export const getApOpenBySupplier = defineServiceFn({
       await service.getApOpenBySupplier(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never
+        input.asOfDate
       )
     );
   }
+});
+
+const bucketDay = z.number().int().positive();
+const agingOptions = z.object({
+  agingMethod: z.enum(["dueDate", "documentDate"]).optional(),
+  bucketDays: z.tuple([bucketDay, bucketDay, bucketDay]).optional()
 });
 
 /**
@@ -4344,12 +4367,7 @@ export const getApOpenBySupplier = defineServiceFn({
 export const getArAging = defineServiceFn({
   input: z.looseObject({
     asOfDate: z.string(),
-    options: z
-      .looseObject({
-        agingMethod: z.enum(["dueDate", "documentDate"]).optional(),
-        bucketDays: z.array(z.number()).nullable().optional()
-      })
-      .optional()
+    options: agingOptions.optional()
   }),
   permission: { "invoicing.receivables": "View" },
   async run(ctx, input) {
@@ -4358,8 +4376,8 @@ export const getArAging = defineServiceFn({
       await service.getArAging(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never,
-        payload(ctx, input.options).build() as never
+        input.asOfDate,
+        payload(ctx, input.options).build()
       )
     );
   }
@@ -4375,12 +4393,7 @@ export const getArAging = defineServiceFn({
 export const getApAging = defineServiceFn({
   input: z.looseObject({
     asOfDate: z.string(),
-    options: z
-      .looseObject({
-        agingMethod: z.enum(["dueDate", "documentDate"]).optional(),
-        bucketDays: z.array(z.number()).nullable().optional()
-      })
-      .optional()
+    options: agingOptions.optional()
   }),
   permission: { "invoicing.payables": "View" },
   async run(ctx, input) {
@@ -4389,8 +4402,8 @@ export const getApAging = defineServiceFn({
       await service.getApAging(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never,
-        payload(ctx, input.options).build() as never
+        input.asOfDate,
+        payload(ctx, input.options).build()
       )
     );
   }

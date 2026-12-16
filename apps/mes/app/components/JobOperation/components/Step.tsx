@@ -21,7 +21,6 @@ import {
   Button,
   Checkbox,
   cn,
-  generateHTML,
   HStack,
   IconButton,
   ImageZoomViewer,
@@ -44,6 +43,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import {
   isCurrentStepFile,
   parsePhotoCaptures
@@ -84,6 +84,10 @@ import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
+import {
+  InspectionResultBody,
+  InspectionResultChips
+} from "./InspectionResults";
 import type { PhotoSequenceFile } from "./PhotoSequence";
 import {
   EarlierPhotos,
@@ -92,6 +96,7 @@ import {
   photoSequenceFiles,
   usePhotoCountLabel
 } from "./PhotoSequence";
+import { WorkInstruction } from "./WorkInstruction";
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -211,6 +216,7 @@ export function StepsListItem({
     stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
 
   const hasDescription = hasStepDescription(description);
+  const resultStep = recordsResults(step.inspectionSpec);
   const disclosure = useDisclosure({
     defaultIsOpen: hasDescription
   });
@@ -249,13 +255,43 @@ export function StepsListItem({
                 <span className="text-xs text-muted-foreground">{limits}</span>
               )}
             </VStack>
-            {!compact && (
-              <PreviewStepRecord step={step} activeStep={activeStep} />
+            {resultStep ? (
+              <InspectionResultChips step={step} activeStep={activeStep} />
+            ) : (
+              !compact && (
+                <PreviewStepRecord step={step} activeStep={activeStep} />
+              )
             )}
           </HStack>
         </HStack>
         <div className="flex items-center justify-end gap-2">
-          {record ? (
+          {resultStep ? (
+            <>
+              <Button
+                variant="secondary"
+                size="lg"
+                rightIcon={<LuCircleCheck />}
+                isDisabled={disabled}
+                onClick={() => onRecord(step)}
+                data-step-action={record ? undefined : true}
+                aria-label={t`Results for ${stepLabel}`}
+              >
+                <Trans>Results</Trans>
+              </Button>
+              {record && (
+                <IconButton
+                  aria-label={t`Delete ${stepLabel}`}
+                  variant="secondary"
+                  size="lg"
+                  icon={<LuTrash />}
+                  // The results wrote this record, not one operator: any
+                  // operator here may clear it to fire the unit again.
+                  isDisabled={disabled}
+                  onClick={() => onDelete(step)}
+                />
+              )}
+            </>
+          ) : record ? (
             <div className="flex items-center gap-2">
               {type !== "Task" &&
                 (compact ? (
@@ -470,11 +506,9 @@ export function StepMedia({
         </div>
       )}
       {showDescription && (
-        <div
+        <WorkInstruction
           className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-          dangerouslySetInnerHTML={{
-            __html: generateHTML(description as JSONContent)
-          }}
+          content={description as JSONContent}
         />
       )}
       {mentionIds.length > 0 && <ItemsSummaryTable itemsIds={mentionIds} />}
@@ -706,7 +740,9 @@ export function RecordModal({
         size={
           attribute.type !== "Inspection"
             ? undefined
-            : inspectionWindowSize(attribute.photoCaptures)
+            : recordsResults(attribute.inspectionSpec)
+              ? "xlarge"
+              : inspectionWindowSize(attribute.photoCaptures)
         }
       >
         {suggestion ? (
@@ -715,6 +751,14 @@ export function RecordModal({
             onClose={close}
             onScrap={onScrap}
             onQualityIssue={onQualityIssue}
+          />
+        ) : recordsResults(attribute.inspectionSpec) ? (
+          <InspectionResultBody
+            step={attribute}
+            activeStep={activeStep}
+            unitId={unitId}
+            onClose={close}
+            onSuggestCorrection={setSuggestion}
           />
         ) : (
           <RecordBody
@@ -970,11 +1014,9 @@ function RecordBody({
         )}
         <VStack spacing={4}>
           {hasStepDescription(attribute.description) && (
-            <div
+            <WorkInstruction
               className="flex flex-col gap-2"
-              dangerouslySetInnerHTML={{
-                __html: generateHTML(attribute.description as JSONContent)
-              }}
+              content={attribute.description as JSONContent}
             />
           )}
           {attribute.type === "Value" && (

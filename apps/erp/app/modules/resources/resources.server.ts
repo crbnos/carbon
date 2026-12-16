@@ -19,7 +19,7 @@ import {
   refusalOf,
   unwrap
 } from "@carbon/api/service-tools.server";
-import type { Database, Json } from "@carbon/database";
+import type { Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
@@ -30,7 +30,6 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
-import { unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
@@ -43,6 +42,7 @@ import {
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import * as inventoryPostings from "../inventory/inventory.service";
+import { customFieldValues } from "../shared/shared.models";
 import { invokePosting } from "../shared/shared.service";
 import {
   abilityValidator,
@@ -59,6 +59,7 @@ import {
   processValidator,
   trainingAssignmentValidator,
   trainingGuideKeyPrefix,
+  trainingQuestionValidator,
   workCenterValidator,
   youTubeWatchUrl
 } from "./resources.models";
@@ -938,31 +939,12 @@ export const createMaintenanceDispatch = defineServiceFn({
   }
 });
 
-const dispatchValueFields = [
-  "priority",
-  "severity",
-  "source",
-  "status",
-  "oeeImpact",
-  "suspectedFailureModeId",
-  "actualFailureModeId",
-  "procedureId",
-  "workCenterId"
-] as const;
-
-const dispatchTimeFields = [
-  "plannedStartTime",
-  "plannedEndTime",
-  "actualStartTime",
-  "actualEndTime"
-] as const;
-
 // Field changes that can move a work center's downtime window.
 const scheduleAffectingFields = new Set<string>([
   "status",
   "oeeImpact",
   "workCenterId",
-  ...dispatchTimeFields
+  ...service.dispatchTimeFields
 ]);
 
 /**
@@ -982,7 +964,10 @@ const scheduleAffectingFields = new Set<string>([
 export const updateMaintenanceDispatchField = defineServiceFn({
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum([...dispatchValueFields, ...dispatchTimeFields]),
+    field: z.enum([
+      ...service.dispatchValueFields,
+      ...service.dispatchTimeFields
+    ]),
     value: z.string().nullish()
   }),
   permission: { "resources.dispatches": "Edit" },
@@ -1007,7 +992,9 @@ export const updateMaintenanceDispatchField = defineServiceFn({
     }
 
     const now = datetime.timestamp();
-    const isTime = (dispatchTimeFields as readonly string[]).includes(field);
+    const isTime = (service.dispatchTimeFields as readonly string[]).includes(
+      field
+    );
     let fieldValue = value || null;
     if (isTime && fieldValue) {
       const time = fieldValue;
@@ -1022,8 +1009,10 @@ export const updateMaintenanceDispatchField = defineServiceFn({
       }
       fieldValue = parsed.value;
     }
-    const update: Record<string, string | null> = {
-      [field]: fieldValue,
+    const patch = service.dispatchPatch(field, fieldValue);
+    if (patch instanceof ValidationRefusal) return patch;
+    const update: service.DispatchUpdate = {
+      ...patch,
       updatedBy: ctx.auditUserId,
       updatedAt: now
     };
@@ -1035,16 +1024,11 @@ export const updateMaintenanceDispatchField = defineServiceFn({
 
     let write = client
       .from("maintenanceDispatch")
-      .update(unchecked(update))
+      .update(update)
       .in("id", ids)
       .eq("companyId", companyId);
-    if (field === "status") {
-      write = write.in(
-        "status",
-        maintenanceDispatchStatus.from(
-          fieldValue as Database["public"]["Enums"]["maintenanceDispatchStatus"]
-        )
-      );
+    if (patch.status) {
+      write = write.in("status", maintenanceDispatchStatus.from(patch.status));
     }
     const updated = await write;
     if (updated.error) {
@@ -1637,19 +1621,6 @@ export const createSuggestion = defineServiceFn({
 // Trainings
 // ---------------------------------------------------------------------------
 
-const trainingFields = [
-  "content",
-  "name",
-  "status",
-  "type",
-  "frequency",
-  "estimatedDuration",
-  "description",
-  "grantsAbilityId",
-  "guidePath",
-  "videoUrl"
-] as const;
-
 /**
  * Set one field on one or more trainings.
  *
@@ -1669,7 +1640,7 @@ const trainingFields = [
 export const updateTrainingField = defineServiceFn({
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum(trainingFields),
+    field: z.enum(service.trainingFields),
     value: z.string()
   }),
   // The editor wrote its content directly, under the training table's policy;
@@ -1752,22 +1723,12 @@ export const updateTrainingField = defineServiceFn({
       return { ids };
     }
 
-    let fieldValue: unknown = value;
-    if (field === "grantsAbilityId") fieldValue = value || null;
-    if (field === "content") {
-      const parsed = Result.try({
-        try: () => JSON.parse(value),
-        catch: (error) => error
-      });
-      if (parsed.isErr()) {
-        return new ValidationRefusal({ message: "Invalid training content" });
-      }
-      fieldValue = parsed.value;
-    }
+    const patch = service.trainingPatch(field, value);
+    if (patch instanceof ValidationRefusal) return patch;
 
     const updated = await client
       .from("training")
-      .update(unchecked({ [field]: fieldValue, ...audit }))
+      .update({ ...patch, ...audit })
       .in("id", ids)
       .eq("companyId", companyId)
       .select("id");
@@ -2057,10 +2018,7 @@ export const deleteContractor = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteContractor(
-        ctx.asCaller.supabase,
-        input.contractorId as never
-      )
+      await service.deleteContractor(ctx.asCaller.supabase, input.contractorId)
     );
   }
 });
@@ -2082,7 +2040,7 @@ export const deleteFailureMode = defineServiceFn({
       ctx,
       await service.deleteFailureMode(
         ctx.asCaller.supabase,
-        input.failureModeId as never
+        input.failureModeId
       )
     );
   }
@@ -2102,10 +2060,7 @@ export const deleteLocation = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteLocation(
-        ctx.asCaller.supabase,
-        input.locationId as never
-      )
+      await service.deleteLocation(ctx.asCaller.supabase, input.locationId)
     );
   }
 });
@@ -2164,7 +2119,7 @@ export const deleteMaintenanceSchedule = defineServiceFn({
       ctx,
       await service.deleteMaintenanceSchedule(
         ctx.asCaller.supabase,
-        input.scheduleId as never
+        input.scheduleId
       )
     );
   }
@@ -2186,10 +2141,7 @@ export const deletePartner = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deletePartner(
-        ctx.asCaller.supabase,
-        input.partnerId as never
-      )
+      await service.deletePartner(ctx.asCaller.supabase, input.partnerId)
     );
   }
 });
@@ -2209,10 +2161,7 @@ export const activateProcess = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.activateProcess(
-        ctx.asCaller.supabase,
-        input.processId as never
-      )
+      await service.activateProcess(ctx.asCaller.supabase, input.processId)
     );
   }
 });
@@ -2232,10 +2181,7 @@ export const processDeactivate = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.processDeactivate(
-        ctx.asCaller.supabase,
-        input.processId as never
-      )
+      await service.processDeactivate(ctx.asCaller.supabase, input.processId)
     );
   }
 });
@@ -2303,7 +2249,7 @@ export const deleteShift = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteShift(ctx.asCaller.supabase, input.shiftId as never)
+      await service.deleteShift(ctx.asCaller.supabase, input.shiftId)
     );
   }
 });
@@ -2322,10 +2268,7 @@ export const deleteSuggestion = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSuggestion(
-        ctx.asCaller.supabase,
-        input.suggestionId as never
-      )
+      await service.deleteSuggestion(ctx.asCaller.supabase, input.suggestionId)
     );
   }
 });
@@ -2344,10 +2287,7 @@ export const deleteTraining = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteTraining(
-        ctx.asCaller.supabase,
-        input.trainingId as never
-      )
+      await service.deleteTraining(ctx.asCaller.supabase, input.trainingId)
     );
   }
 });
@@ -2368,7 +2308,7 @@ export const deleteTrainingAssignment = defineServiceFn({
       ctx,
       await service.deleteTrainingAssignment(
         ctx.asCaller.supabase,
-        input.assignmentId as never
+        input.assignmentId
       )
     );
   }
@@ -2391,7 +2331,7 @@ export const deleteTrainingQuestion = defineServiceFn({
       ctx,
       await service.deleteTrainingQuestion(
         ctx.asCaller.supabase,
-        input.trainingQuestionId as never,
+        input.trainingQuestionId,
         ctx.company.id
       )
     );
@@ -2426,7 +2366,7 @@ export const getAbilities = defineServiceFn({
       await service.getAbilities(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2465,7 +2405,7 @@ export const getAbility = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAbility(ctx.asCaller.supabase, input.abilityId as never)
+      await service.getAbility(ctx.asCaller.supabase, input.abilityId)
     );
   }
 });
@@ -2483,10 +2423,7 @@ export const getContractor = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getContractor(
-        ctx.asCaller.supabase,
-        input.contractorId as never
-      )
+      await service.getContractor(ctx.asCaller.supabase, input.contractorId)
     );
   }
 });
@@ -2515,7 +2452,7 @@ export const getContractors = defineServiceFn({
       await service.getContractors(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2540,7 +2477,7 @@ export const getEmployeeAbilities = defineServiceFn({
       ctx,
       await service.getEmployeeAbilities(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -2562,7 +2499,7 @@ export const getEmployeeAbility = defineServiceFn({
       ctx,
       await service.getEmployeeAbility(
         ctx.asCaller.supabase,
-        input.employeeAbilityId as never
+        input.employeeAbilityId
       )
     );
   }
@@ -2579,10 +2516,7 @@ export const getFailureMode = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getFailureMode(
-        ctx.asCaller.supabase,
-        input.failureModeId as never
-      )
+      await service.getFailureMode(ctx.asCaller.supabase, input.failureModeId)
     );
   }
 });
@@ -2611,7 +2545,7 @@ export const getFailureModes = defineServiceFn({
       await service.getFailureModes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2644,10 +2578,7 @@ export const getLocation = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getLocation(
-        ctx.asCaller.supabase,
-        input.locationId as never
-      )
+      await service.getLocation(ctx.asCaller.supabase, input.locationId)
     );
   }
 });
@@ -2676,7 +2607,7 @@ export const getLocations = defineServiceFn({
       await service.getLocations(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2711,7 +2642,7 @@ export const getMaintenanceDispatch = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatch(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2730,7 +2661,7 @@ export const getMaintenanceDispatchComments = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatchComments(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2753,7 +2684,7 @@ export const getMaintenanceDispatchEvents = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatchEvents(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2775,7 +2706,7 @@ export const getMaintenanceDispatchItems = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatchItems(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2809,8 +2740,8 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
       await service.getMaintenanceDispatchesByLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
-        payload(ctx, input).build() as never
+        input.locationId,
+        payload(ctx, input).build()
       )
     );
   }
@@ -2829,7 +2760,7 @@ export const getMaintenanceSchedule = defineServiceFn({
       ctx,
       await service.getMaintenanceSchedule(
         ctx.asCaller.supabase,
-        input.scheduleId as never
+        input.scheduleId
       )
     );
   }
@@ -2863,8 +2794,8 @@ export const getMaintenanceSchedulesByLocation = defineServiceFn({
       await service.getMaintenanceSchedulesByLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
-        payload(ctx, input).build() as never
+        input.locationId,
+        payload(ctx, input).build()
       )
     );
   }
@@ -2889,7 +2820,7 @@ export const getOutstandingTrainingsForUser = defineServiceFn({
       await service.getOutstandingTrainingsForUser(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.employeeId as never
+        input.employeeId
       )
     );
   }
@@ -2914,7 +2845,7 @@ export const getTrainingAssignmentStatusForEmployee = defineServiceFn({
       await service.getTrainingAssignmentStatusForEmployee(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.employeeId as never
+        input.employeeId
       )
     );
   }
@@ -2936,8 +2867,8 @@ export const getPartner = defineServiceFn({
       ctx,
       await service.getPartner(
         ctx.asCaller.supabase,
-        input.partnerId as never,
-        input.abilityId as never
+        input.partnerId,
+        input.abilityId
       )
     );
   }
@@ -2958,7 +2889,7 @@ export const getPartnerBySupplierId = defineServiceFn({
       ctx,
       await service.getPartnerBySupplierId(
         ctx.asCaller.supabase,
-        input.partnerId as never
+        input.partnerId
       )
     );
   }
@@ -2988,7 +2919,7 @@ export const getPartners = defineServiceFn({
       await service.getPartners(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3005,7 +2936,7 @@ export const getProcess = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getProcess(ctx.asCaller.supabase, input.processId as never)
+      await service.getProcess(ctx.asCaller.supabase, input.processId)
     );
   }
 });
@@ -3034,7 +2965,7 @@ export const getProcesses = defineServiceFn({
       await service.getProcesses(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3074,10 +3005,7 @@ export const getSuggestion = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSuggestion(
-        ctx.asCaller.supabase,
-        input.suggestionId as never
-      )
+      await service.getSuggestion(ctx.asCaller.supabase, input.suggestionId)
     );
   }
 });
@@ -3106,7 +3034,7 @@ export const getSuggestions = defineServiceFn({
       await service.getSuggestions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3125,7 +3053,7 @@ export const getTraining = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getTraining(ctx.asCaller.supabase, input.id as never)
+      await service.getTraining(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3143,7 +3071,7 @@ export const getTrainingAssignment = defineServiceFn({
       ctx,
       await service.getTrainingAssignment(
         ctx.asCaller.supabase,
-        input.assignmentId as never
+        input.assignmentId
       )
     );
   }
@@ -3166,7 +3094,7 @@ export const getTrainingAssignmentForCompletion = defineServiceFn({
       ctx,
       await service.getTrainingAssignmentForCompletion(
         ctx.asCaller.supabase,
-        input.assignmentId as never
+        input.assignmentId
       )
     );
   }
@@ -3188,7 +3116,7 @@ export const getTrainingAssignments = defineServiceFn({
       await service.getTrainingAssignments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.trainingId as never
+        input.trainingId
       )
     );
   }
@@ -3224,7 +3152,7 @@ export const getTrainingAssignmentStatus = defineServiceFn({
       await service.getTrainingAssignmentStatus(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3277,7 +3205,7 @@ export const getTrainings = defineServiceFn({
       await service.getTrainings(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3316,7 +3244,7 @@ export const getWorkCenter = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getWorkCenter(ctx.asCaller.supabase, input.id as never)
+      await service.getWorkCenter(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3345,7 +3273,7 @@ export const getWorkCenters = defineServiceFn({
       await service.getWorkCenters(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3370,7 +3298,7 @@ export const getWorkCentersByLocation = defineServiceFn({
       ctx,
       await service.getWorkCentersByLocation(
         ctx.asCaller.supabase,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -3465,8 +3393,8 @@ export const updateAbility = defineServiceFn({
       ctx,
       await service.updateAbility(
         ctx.asCaller.supabase,
-        input.id as never,
-        payload(ctx, input.ability).forUpdate() as never
+        input.id,
+        payload(ctx, input.ability).forUpdate()
       )
     );
   }
@@ -3488,8 +3416,8 @@ export const updateSuggestionEmoji = defineServiceFn({
       ctx,
       await service.updateSuggestionEmoji(
         ctx.asCaller.supabase,
-        input.suggestionId as never,
-        input.emoji as never
+        input.suggestionId,
+        input.emoji
       )
     );
   }
@@ -3516,7 +3444,11 @@ export const updateTrainingQuestionOrder = defineServiceFn({
       ctx,
       ...(await service.updateTrainingQuestionOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
+        input.updates.map(({ id, sortOrder }) => ({
+          id,
+          sortOrder,
+          updatedBy: ctx.auditUserId
+        }))
       ))
     );
   }
@@ -3544,7 +3476,7 @@ export const createContractor = defineServiceFn({
       .array(z.string())
       .optional()
       .describe("The abilities to give the contractor, by ability id."),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "resources.abilities": "Create" },
   async run(ctx, input) {
@@ -3552,7 +3484,7 @@ export const createContractor = defineServiceFn({
       ctx,
       await service.upsertContractor(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -3580,7 +3512,7 @@ export const updateContractor = defineServiceFn({
       .describe(
         "Replaces the contractor's abilities when sent; left out, they are kept."
       ),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "resources.abilities": "Edit" },
   async run(ctx, input) {
@@ -3588,7 +3520,7 @@ export const updateContractor = defineServiceFn({
       ctx,
       await service.upsertContractor(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3735,7 +3667,7 @@ export const createPartner = defineServiceFn({
         "The new partner's id, which is the supplier location's id. Refused if a partner already has it."
       ),
     hoursPerWeek: z.number().min(0),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "resources.abilities": "Create" },
   async run(ctx, input) {
@@ -3743,7 +3675,7 @@ export const createPartner = defineServiceFn({
       ctx,
       await service.upsertPartner(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -3766,7 +3698,7 @@ export const updatePartner = defineServiceFn({
         .min(1)
         .describe("The partner to change; refused if it does not exist."),
       hoursPerWeek: z.number().min(0),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ id: true }),
   permission: { "resources.abilities": "Edit" },
@@ -3775,7 +3707,7 @@ export const updatePartner = defineServiceFn({
       ctx,
       await service.upsertPartner(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3806,7 +3738,7 @@ export const createTraining = defineServiceFn({
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
@@ -3838,7 +3770,7 @@ export const updateTraining = defineServiceFn({
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3857,25 +3789,7 @@ export const updateTraining = defineServiceFn({
  * @mcp
  */
 export const createTrainingQuestion = defineServiceFn({
-  input: z.looseObject({
-    trainingId: z.string().min(1),
-    question: z.string().min(1),
-    type: z.enum([
-      "MultipleChoice",
-      "TrueFalse",
-      "MultipleAnswers",
-      "MatchingPairs",
-      "Numerical"
-    ]),
-    sortOrder: z.number().min(0).optional(),
-    required: z.boolean().optional(),
-    options: z.array(z.string()).optional(),
-    correctAnswers: z.union([z.string(), z.array(z.string())]).optional(),
-    correctBoolean: z.union([z.boolean(), z.string()]).optional(),
-    matchingPairs: z.string().optional(),
-    correctNumber: z.number().optional(),
-    tolerance: z.number().min(0).optional()
-  }),
+  input: trainingQuestionValidator,
   permission: { "resources.training": "Create" },
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
@@ -3885,7 +3799,7 @@ export const createTrainingQuestion = defineServiceFn({
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
@@ -3901,40 +3815,20 @@ export const createTrainingQuestion = defineServiceFn({
  * @mcp
  */
 export const updateTrainingQuestion = defineServiceFn({
-  input: z
-    .looseObject({
-      trainingId: z.string().min(1),
-      question: z.string().min(1),
-      type: z.enum([
-        "MultipleChoice",
-        "TrueFalse",
-        "MultipleAnswers",
-        "MatchingPairs",
-        "Numerical"
-      ]),
-      sortOrder: z.number().min(0).optional(),
-      required: z.boolean().optional(),
-      options: z.array(z.string()).optional(),
-      correctAnswers: z.union([z.string(), z.array(z.string())]).optional(),
-      correctBoolean: z.union([z.boolean(), z.string()]).optional(),
-      matchingPairs: z.string().optional(),
-      correctNumber: z.number().optional(),
-      tolerance: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe(
-          "The training question to change; refused if it does not exist."
-        )
-        .optional()
-    })
-    .required({ id: true }),
+  input: trainingQuestionValidator.safeExtend({
+    id: z
+      .string()
+      .describe(
+        "The training question to change; refused if it does not exist."
+      )
+  }),
   permission: { "resources.training": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }

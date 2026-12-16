@@ -31,8 +31,8 @@ export default function WorkCenterRulesRoute() {
     <RuleAssignmentsList
       targetType="workCenter"
       targetId={workCenterId}
-      assignments={assignments as never}
-      library={library as never}
+      assignments={assignments}
+      library={library}
       variant="flat"
     />
   );

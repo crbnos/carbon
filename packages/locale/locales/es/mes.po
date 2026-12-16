@@ -90,6 +90,10 @@ msgstr "{0} está {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} está cerrado. Su tiempo no puede cambiar."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} no es el tipo de archivo esperado."
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} artículos"
@@ -155,6 +159,9 @@ msgstr "{0} Descartados"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} Activos"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} intentos"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, muestra {sample}"
@@ -261,6 +268,9 @@ msgstr "{open} abiertos"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} piezas · {total} a desperdicio"
+
+msgid "{passed} of {total} passed"
+msgstr "{passed} de {total} superados"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} en esta operación"
@@ -441,6 +451,10 @@ msgstr "Agregar lo que trabajó para comenzar a registrar tiempo."
 msgid "Add your signature"
 msgstr "Agregue su firma"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "Agregar: {0}"
+
 msgid "Added"
 msgstr "Agregado"
 
@@ -571,6 +585,10 @@ msgstr "Asignado"
 
 msgid "Attach file"
 msgstr "Adjuntar archivo"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "Intento {0}"
 
 msgid "Attempt limit reached"
 msgstr "Límite de intentos alcanzado"
@@ -800,6 +818,9 @@ msgstr "Elegir una orden de trabajo"
 msgid "Choose a PNG or JPG image"
 msgstr "Elija una imagen PNG o JPG"
 
+msgid "Choose a position"
+msgstr "Elija una posición"
+
 msgid "Choose an option"
 msgstr "Elegir una opción"
 
@@ -845,12 +866,6 @@ msgstr "Borrar estación predeterminada"
 
 msgid "Click or drop to replace"
 msgstr "Haga clic o suelte para reemplazar"
-
-msgid "Click to issue, scrap or request"
-msgstr "Haga clic para dar salida de material, registrar desperdicio o solicitar"
-
-msgid "Click to request"
-msgstr "Haga clic para solicitar"
 
 msgid "Clock In"
 msgstr "Fichar entrada"
@@ -1761,6 +1776,9 @@ msgstr "Hoja viajera"
 msgid "Jobs"
 msgstr "Órdenes de trabajo"
 
+msgid "Judged against the limits"
+msgstr "Evaluado según los límites"
+
 msgid "Keep navigation open"
 msgstr "Mantener navegación abierta"
 
@@ -2143,6 +2161,10 @@ msgstr "Siguiente en su estación"
 msgid "Next week"
 msgstr "Próxima semana"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "Siguiente: {0}"
+
 msgid "No"
 msgstr "No"
 
@@ -2317,6 +2339,9 @@ msgstr "Sin resolución"
 
 msgid "No resolved material requests"
 msgstr "No hay solicitudes de material resueltas"
+
+msgid "No result yet"
+msgstr "Aún no hay resultado"
 
 msgid "No results"
 msgstr "Sin resultados"
@@ -2645,6 +2670,9 @@ msgstr "Sin existencias"
 msgid "Output lot"
 msgstr "Lote de salida"
 
+msgid "Outside limits"
+msgstr "Fuera de límites"
+
 msgid "Overall result"
 msgstr "Resultado general"
 
@@ -2840,6 +2868,9 @@ msgstr "Cronograma de PM caducado"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG o JPG, tinta oscura sobre fondo liso"
+
+msgid "Position"
+msgstr "Posición"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Presione ? en cualquier página para abrir la lista. Los atajos se ignoran mientras escribe en un campo."
@@ -3163,6 +3194,15 @@ msgstr "Resuelto"
 
 msgid "Result"
 msgstr "Resultado"
+
+msgid "Results"
+msgstr "Resultados"
+
+msgid "Results for {stepLabel}"
+msgstr "Resultados de {stepLabel}"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "Los resultados de este paso provienen del equipo. Para repetir una posición, vuelva a atornillarla: cuenta el último intento."
 
 msgid "Results recorded: {done}"
 msgstr "Resultados registrados: {done}"
@@ -3961,6 +4001,9 @@ msgstr "El lote será marcado como Superado y {remaining} unidades restantes se 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "El lote seguirá siendo disposicionado, pero no se puede crear un NCR hasta que se configure al menos un tipo de problema."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "El resultado aparecerá aquí en cuanto se registre."
+
 msgid "The serial lookup failed. Try again."
 msgstr "No se pudo completar la búsqueda del número de serie. Inténtelo de nuevo."
 
@@ -4398,11 +4441,20 @@ msgstr "Ver o abrir"
 msgid "View Traceability"
 msgstr "Ver trazabilidad"
 
+msgid "Wait for the files to upload"
+msgstr "Espere a que se suban los archivos"
+
 msgid "Wait for the photo to upload"
 msgstr "Espere a que se suba la foto"
 
 msgid "Waiting"
 msgstr "En espera"
+
+msgid "Waiting for a result"
+msgstr "Esperando un resultado"
+
+msgid "Waiting for the device"
+msgstr "Esperando el dispositivo"
 
 msgid "Waiting on"
 msgstr "En espera de"
@@ -4418,6 +4470,9 @@ msgstr "Le hemos enviado por correo electrónico un enlace de inicio de sesión 
 
 msgid "What do you need?"
 msgstr "¿Qué necesita?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "Qué falló, p. ej., tornillo roscado a contrapelo"
 
 msgid "What is {translatedTerm}?"
 msgstr "¿Qué es {translatedTerm}?"

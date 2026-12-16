@@ -92,7 +92,20 @@ export async function action(args: ActionFunctionArgs) {
         projectElementId: projectElementId || null
       });
     }
-    default:
-      return job.setJobFields({ ids, [field]: value ?? null });
+    case "jobId":
+      if (!value) return invalid("Job ID is required");
+      return job.setJobFields({ ids, jobId: value });
+    case "locationId":
+      if (!value) return invalid("Location is required");
+      return job.setJobFields({ ids, locationId: value });
+    case "unitOfMeasureCode":
+      if (!value) return invalid("Unit of measure is required");
+      return job.setJobFields({ ids, unitOfMeasureCode: value });
+    case "customerId":
+      return job.setJobFields({ ids, customerId: value ?? null });
+    case "storageUnitId":
+      return job.setJobFields({ ids, storageUnitId: value ?? null });
+    case "startDate":
+      return job.setJobFields({ ids, startDate: value ?? null });
   }
 }

@@ -90,6 +90,10 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} kapatıldı. Saati değiştirilemiyor."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} beklenen dosya türünde değil"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} stok kartı"
@@ -155,6 +159,9 @@ msgstr "{0} Hurdaya Çıkarılmış"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} Aktif"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} deneme"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, örnek {sample}"
@@ -261,6 +268,9 @@ msgstr "{open} açık"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} parça · {total} fire"
+
+msgid "{passed} of {total} passed"
+msgstr "{total} içinden {passed} geçti"
 
 msgid "{quantity} on this operation"
 msgstr "Bu operasyonda {quantity}"
@@ -441,6 +451,10 @@ msgstr "Saat kaydı başlatmak için üzerinde çalıştığınız işi ekleyin.
 msgid "Add your signature"
 msgstr "İmzanızı ekleyin"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "Ekle: {0}"
+
 msgid "Added"
 msgstr "Eklendi"
 
@@ -571,6 +585,10 @@ msgstr "Atanan"
 
 msgid "Attach file"
 msgstr "Dosya ekle"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "Deneme {0}"
 
 msgid "Attempt limit reached"
 msgstr "Deneme sınırına ulaşıldı"
@@ -800,6 +818,9 @@ msgstr "İş emri seç"
 msgid "Choose a PNG or JPG image"
 msgstr "Bir PNG veya JPG görüntü seçin"
 
+msgid "Choose a position"
+msgstr "Bir konum seçin"
+
 msgid "Choose an option"
 msgstr "Bir seçenek seçin"
 
@@ -845,12 +866,6 @@ msgstr "İstasyon varsayılanını temizle"
 
 msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
-
-msgid "Click to issue, scrap or request"
-msgstr "Malzeme çıkışı, fire veya talep için tıklayın"
-
-msgid "Click to request"
-msgstr "Talep etmek için tıklayın"
 
 msgid "Clock In"
 msgstr "İş başlangıcı"
@@ -1761,6 +1776,9 @@ msgstr "İş emri takip kartı"
 msgid "Jobs"
 msgstr "İş emirleri"
 
+msgid "Judged against the limits"
+msgstr "Sınırlara göre değerlendirildi"
+
 msgid "Keep navigation open"
 msgstr "Gezinmeyi açık tut"
 
@@ -2143,6 +2161,10 @@ msgstr "İstasyonunuzda sırada"
 msgid "Next week"
 msgstr "Sonraki hafta"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "Sonraki: {0}"
+
 msgid "No"
 msgstr "Hayır"
 
@@ -2317,6 +2339,9 @@ msgstr "Çözüm yok"
 
 msgid "No resolved material requests"
 msgstr "Çözülmüş malzeme talebi yok"
+
+msgid "No result yet"
+msgstr "Henüz sonuç yok"
 
 msgid "No results"
 msgstr "Sonuç bulunamadı"
@@ -2645,6 +2670,9 @@ msgstr "Stok tükendi"
 msgid "Output lot"
 msgstr "Çıktı Lotu"
 
+msgid "Outside limits"
+msgstr "Sınırların dışında"
+
 msgid "Overall result"
 msgstr "Genel sonuç"
 
@@ -2840,6 +2868,9 @@ msgstr "PM zamanlaması süresi doldu"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG veya JPG, düz arka planda koyu mürekkep"
+
+msgid "Position"
+msgstr "Konum"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Herhangi bir sayfada bu listeyi açmak için ? tuşuna basın. Bir alan içinde yazarken kısayollar yoksayılır."
@@ -3163,6 +3194,15 @@ msgstr "Çözüldü"
 
 msgid "Result"
 msgstr "Sonuç"
+
+msgid "Results"
+msgstr "Sonuçlar"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} için sonuçlar"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "Bu adımın sonuçları cihazdan gelir. Bir pozisyonu yeniden yapmak için vidalamayı tekrar çalıştırın: en son deneme geçerli olur."
 
 msgid "Results recorded: {done}"
 msgstr "Kaydedilen sonuçlar: {done}"
@@ -3961,6 +4001,9 @@ msgstr "Lot Geçti olarak işaretlenecek ve {remaining} kalan birim bu operasyon
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Lot yine de işleme tabi tutulacak, ancak en az bir Sorun Türü yapılandırılana kadar bir NCR oluşturulamaz."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "Sonuç kaydedilir kaydedilmez burada görünür."
+
 msgid "The serial lookup failed. Try again."
 msgstr "Seri numarası sorgusu başarısız oldu. Tekrar deneyin."
 
@@ -4398,11 +4441,20 @@ msgstr "Görüntüle veya aç"
 msgid "View Traceability"
 msgstr "İzlenebilirliği görüntüle"
 
+msgid "Wait for the files to upload"
+msgstr "Dosyaların yüklenmesini bekleyin"
+
 msgid "Wait for the photo to upload"
 msgstr "Fotoğrafın yüklenmesini bekleyin"
 
 msgid "Waiting"
 msgstr "Bekliyor"
+
+msgid "Waiting for a result"
+msgstr "Sonuç bekleniyor"
+
+msgid "Waiting for the device"
+msgstr "Cihaz bekleniyor"
 
 msgid "Waiting on"
 msgstr "Beklenen"
@@ -4418,6 +4470,9 @@ msgstr "Size oturum açma bağlantısı ve 6 haneli bir kod gönderdik. Bağlant
 
 msgid "What do you need?"
 msgstr "Neye ihtiyacınız var?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "Neyin başarısız olduğu, ör. vida diş kaçırmış"
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} nedir?"

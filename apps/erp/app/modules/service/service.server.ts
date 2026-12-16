@@ -120,7 +120,7 @@ export const getCustomerAssets = defineServiceFn({
           search: input.search ?? null,
           warrantyStatus: input.warrantyStatus ?? null,
           today: datetime.today(timeZone).toString()
-        }).build() as never
+        }).build()
       )
     );
   }
@@ -283,7 +283,7 @@ export const getServiceJobs = defineServiceFn({
         payload(ctx, {
           ...input,
           search: input.search ?? null
-        }).build() as never
+        }).build()
       )
     );
   }
@@ -944,7 +944,7 @@ export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
   permission: { "service.jobs": "Edit" },
 
-  async run(ctx, { jobId, notification, customerContact, cc, locale }) {
+  async run(ctx, { jobId, notification, customerContact, cc, bcc, locale }) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -1070,6 +1070,7 @@ export const sendServiceJobEstimate = defineServiceFn({
           serviceJobId: rendered.estimate.serviceJobId,
           customerContactId: customerContact,
           cc,
+          bcc,
           companyName: rendered.companyName,
           total: rendered.estimate.total,
           itemName: rendered.estimate.itemName,

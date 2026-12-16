@@ -599,6 +599,10 @@ msgstr "{0} 行待映射"
 msgid "{0} months"
 msgstr "{0} 个月"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "还有 {0} 项"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} 移动中"
@@ -1288,6 +1292,9 @@ msgstr "缺少{missingCount}个凭证，{mismatchCount}个月的总计不匹配"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
 
+msgid "{more} more"
+msgstr "另外 {more} 项"
+
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
 
@@ -1491,6 +1498,9 @@ msgstr "已选择 {selectedTotal} 项 — 操作"
 
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} 在 Carbon 中无记录的零件。请改用该物料的物料清单来构建。"
+
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} / {differingDocuments} 份有差异的单据"
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 行已跳过} other {# 行已跳过}}"
@@ -3330,8 +3340,11 @@ msgstr "添加参数（仅限程序文件）"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "在打印设置中添加打印机以直接打印标签。"
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "完成此采购订单前，请先添加承诺日期。"
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr "在审批此采购订单前，请为 {list} 添加承诺日期。"
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr "在确定此采购订单前，请为 {list} 添加承诺日期。"
 
 msgid "Add a requirement"
 msgstr "添加要求"
@@ -3486,6 +3499,9 @@ msgstr "添加事件"
 msgid "Add expiration date"
 msgstr "添加到期日期"
 
+msgid "Add file"
+msgstr "添加文件"
+
 msgid "Add filter"
 msgstr "添加筛选条件"
 
@@ -3572,6 +3588,9 @@ msgstr "添加原材料"
 
 msgid "Add Member"
 msgstr "添加成员"
+
+msgid "Add metric"
+msgstr "添加指标"
 
 msgid "Add Model"
 msgstr "添加模型"
@@ -5732,6 +5751,9 @@ msgstr "附件"
 msgid "Attachments could not be loaded"
 msgstr "无法加载附件"
 
+msgid "Attempt"
+msgstr "尝试"
+
 msgid "Attempts"
 msgstr "尝试次数"
 
@@ -6165,6 +6187,9 @@ msgstr "待退货的生产批次"
 
 msgid "Batching"
 msgstr "分批"
+
+msgid "BCC"
+msgstr "密送"
 
 msgid "BCC Email"
 msgstr "抄送(BCC)电子邮件"
@@ -6763,6 +6788,9 @@ msgstr "通过接受邀请，您同意<0>服务条款</0>和<1>隐私政策</1>�
 msgid "By characteristic"
 msgstr "按特性"
 
+msgid "By Customer"
+msgstr "按客户"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "默认情况下，它将在开始时间后30分钟"
 
@@ -6783,6 +6811,9 @@ msgstr "按物料"
 
 msgid "By Item"
 msgstr "按物品"
+
+msgid "By Job"
+msgstr "按工单"
 
 msgid "By Location"
 msgstr "按位置"
@@ -7495,6 +7526,9 @@ msgstr "可计费的"
 msgid "Charged on each rent invoice line"
 msgstr "在每个租赁发票行计费"
 
+msgid "Charged to WIP"
+msgstr "计入在制品"
+
 msgid "Charges"
 msgstr "卡消费"
 
@@ -7565,6 +7599,9 @@ msgstr "检查您的电子邮件"
 
 msgid "Checked for each unit once units are added"
 msgstr "添加件数后，检查每个件"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "自 <0/> 起核对，即会计启用之日"
 
 msgid "Checked value"
 msgstr "检查值"
@@ -7961,11 +7998,17 @@ msgstr "关闭人"
 msgid "Closed Date"
 msgstr "关闭日期"
 
+msgid "Closed Job With WIP"
+msgstr "仍有在制品的已关闭工单"
+
 msgid "Closing"
 msgstr "结余"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "关闭将完成协议。每个件都必须已返回或已售出，每个计费期间都必须已开票。"
+
+msgid "Closing WIP"
+msgstr "期末在制品"
 
 msgid "Closure blocked"
 msgstr "关闭被阻止"
@@ -8086,6 +8129,9 @@ msgstr "即将推出"
 
 msgid "Coming up"
 msgstr "近期"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "以逗号分隔；‘=’ 后为标签（例如 A1=左前）。留空：每件产品一个结果。"
 
 msgid "comma-separated values"
 msgstr "逗号分隔的值"
@@ -9279,6 +9325,9 @@ msgstr "计入合同在制品项目的成本。随收入确认，收入运行会
 msgid "Cost charged to Expense projects"
 msgstr "计入费用项目的成本"
 
+msgid "Cost Consumed"
+msgstr "已消耗成本"
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "成本进入费池。基础是费池费率适用的对象。"
 
@@ -9329,6 +9378,9 @@ msgstr "成本加成和完成百分比需要升级。"
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "成本加成计费和完成百分比收入需要升级。包括计时计价和开票权收入。"
+
+msgid "Cost Produced"
+msgstr "生产成本"
 
 msgid "Cost Rate"
 msgstr "成本费率"
@@ -10608,6 +10660,9 @@ msgstr "逾期天数"
 msgid "Days Remaining"
 msgstr "剩余天数"
 
+msgid "Days Since Last Activity"
+msgstr "距上次活动天数"
+
 msgid "DCAA rules"
 msgstr "DCAA 规则"
 
@@ -11576,6 +11631,9 @@ msgstr "折旧开始"
 msgid "Depreciation Start Date"
 msgstr "折旧开始日期"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "折旧从此日期所在月份开始计提。资产投入使用之前，其账面价值仍按成本记录。"
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "从其组件的最短保质期推导该物料的保质期，忽略上面的天数字段。"
 
@@ -11774,6 +11832,9 @@ msgstr "折扣 (%)"
 msgid "discount {was} → {now}"
 msgstr "折扣 {was} → {now}"
 
+msgid "Discount %"
+msgstr "折扣 %"
+
 msgid "Discount and tax"
 msgstr "折扣和税"
 
@@ -11913,6 +11974,9 @@ msgstr "文档模板"
 msgid "Document Templates"
 msgstr "文件模板"
 
+msgid "Document Total"
+msgstr "单据总额"
+
 msgid "Document Type"
 msgstr "文件类型"
 
@@ -11934,8 +11998,14 @@ msgstr "Carbon 开始保留凭证前已过账的文档没有对应的凭证。"
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "文档推送发票、账单和付款作为本地提供商文件；其凭证被记录为由该文件覆盖。它还将在提供商中记录的付款拉回到Carbon，关闭匹配的发票或账单并过账一个Carbon总账凭证。关闭时将其记录为故意排除。"
 
+msgid "Documents That Differ"
+msgstr "有差异的单据"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "您打开的文档将显示在此处以便快速访问。"
+
+msgid "Does not tie"
+msgstr "未勾稽一致"
 
 msgid "Dollar Utilization"
 msgstr "美元利用率"
@@ -11957,6 +12027,9 @@ msgstr "不暂停"
 
 msgid "Don't see a serial number?"
 msgstr "看不到序列号？"
+
+msgid "Don't send"
+msgstr "不发送"
 
 msgid "Don't show this again"
 msgstr "不再显示"
@@ -12314,6 +12387,9 @@ msgstr "每项资产的分类及其背后的测试在<0>租赁详情</0>中。"
 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "下方每项资产的付款行从这些条款在其付款处生成。更改条款将重新生成。"
+
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "每次尝试都会记录指标、文件和位置。当每个位置都有结果后，该步骤即为完成。"
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "每个单元格显示分配的人员与该天工作所需的人员对比。"
@@ -13658,6 +13734,9 @@ msgstr "范围内的每个条目和对其所做的每项更改"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "您配置的系统中的每项范围内测试都通过了您的数据。"
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "期间内过账的每条发票及备忘录明细行，并与总账勾稽"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name} 的所有工单都已完成。完成了吗？"
 
@@ -13749,11 +13828,17 @@ msgstr "超过 {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB 总限制 — 删除一些附�
 msgid "Excepted"
 msgstr "例外的"
 
+msgid "Exception"
+msgstr "异常"
+
 msgid "Exception project"
 msgstr "例外项目"
 
 msgid "Exception Project"
 msgstr "例外项目"
+
+msgid "Exceptions"
+msgstr "异常"
 
 msgid "Excess Rule"
 msgstr "超额规则"
@@ -14555,6 +14640,9 @@ msgstr "字段"
 msgid "FIFO"
 msgstr "先进先出"
 
+msgid "Figure"
+msgstr "核对金额"
+
 msgid "File"
 msgstr "文件"
 
@@ -14751,6 +14839,9 @@ msgstr "名字"
 
 msgid "First Operation"
 msgstr "首次操作"
+
+msgid "First page"
+msgstr "首页"
 
 msgid "First week the projected stock goes below zero"
 msgstr "投影库存首次低于零的周"
@@ -15011,6 +15102,9 @@ msgstr "每周可用于承诺给新销售订单的可用库存，仅计入实际
 
 msgid "Freeze the old system, no new transactions"
 msgstr "冻结旧系统，禁止新交易"
+
+msgid "Freight"
+msgstr "运费"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "此行向客户收取的运费，与该行的单价分开。"
@@ -15708,6 +15802,9 @@ msgstr "十六进制值"
 msgid "Hidden"
 msgstr "已隐藏"
 
+msgid "Hidden from the other recipients"
+msgstr "对其他收件人隐藏"
+
 msgid "Hidden on this step"
 msgstr "在此步骤中隐藏"
 
@@ -16139,6 +16236,9 @@ msgstr "ICE 导出，FY{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "图标表情符号"
 
+msgid "id"
+msgstr "ID"
+
 msgid "Id"
 msgstr "ID"
 
@@ -16392,6 +16492,9 @@ msgstr "在选定的时间段内"
 
 msgid "In Service"
 msgstr "服务中"
+
+msgid "In service since <0/>"
+msgstr "自 <0/> 起投入使用"
 
 msgid "In stock"
 msgstr "有库存"
@@ -16693,6 +16796,9 @@ msgstr "检验计划"
 
 msgid "Inspection required"
 msgstr "需要检验"
+
+msgid "Inspection Results"
+msgstr "检验结果"
 
 msgid "Inspection status"
 msgstr "检验状态"
@@ -17065,6 +17171,9 @@ msgstr "发票"
 
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "激活会计后，发票和账单将同步"
+
+msgid "Invoices and Memos"
+msgstr "发票与备忘录"
 
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "发票将以草稿形式创建。在您操作之前，不会过账或发送邮件。"
@@ -17475,11 +17584,20 @@ msgstr "工单已成功完成"
 msgid "Job completions"
 msgstr "工单完成"
 
+msgid "Job cost starts on <0/>"
+msgstr "工单成本始于 <0/>"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "工单成本始于会计启用之时"
+
 msgid "Job ID"
 msgstr "工作ID"
 
 msgid "Job in progress"
 msgstr "作业进行中"
+
+msgid "Job Item"
+msgstr "工单物料"
 
 msgid "Job Location"
 msgstr "工作地点"
@@ -17534,6 +17652,9 @@ msgstr "工单已下达"
 
 msgid "Job reopened"
 msgstr "工单已重新打开"
+
+msgid "Job Status"
+msgstr "工单状态"
 
 msgid "Job Traveler"
 msgstr "工单流转卡"
@@ -17698,11 +17819,17 @@ msgstr "保留了 {total} 个中的 {kept} 个。"
 msgid "Kept as entered and read in {toCode}:"
 msgstr "按原样保留输入内容，并以 {toCode} 读取："
 
+msgid "key"
+msgstr "键"
+
 msgid "Key"
 msgstr "钥匙"
 
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
+
+msgid "Kind"
+msgstr "类型"
 
 msgid "Kind of record"
 msgstr "记录类型"
@@ -17771,6 +17898,9 @@ msgstr "人工机器差异"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "人工机器差异（默认）"
+
+msgid "Labor and Overhead Absorption"
+msgstr "人工与制造费用分配"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "可计费和合同服务工单上的人工和零件。回退到销售成本。"
@@ -18114,6 +18244,9 @@ msgstr "离开此页面"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "将值留空以打印“{0}”自定义字段。"
+
+msgid "Ledger"
+msgstr "总账"
 
 msgid "Left item"
 msgstr "左项"
@@ -19293,6 +19426,9 @@ msgstr "原材料ID设置已更新"
 msgid "Material is pre-selected"
 msgstr "原材料已预选"
 
+msgid "Material Issued and Goods Received"
+msgstr "发料与收货"
+
 msgid "material item"
 msgstr "原材料物料"
 
@@ -19380,6 +19516,9 @@ msgstr "原材料使用差异(默认)"
 msgid "Material Variance"
 msgstr "原材料差异"
 
+msgid "Material Without Cost"
+msgstr "无成本物料"
+
 msgid "materials"
 msgstr "原材料"
 
@@ -19391,6 +19530,9 @@ msgstr "已包含原材料"
 
 msgid "Materials are not included"
 msgstr "未包含原材料"
+
+msgid "Materials Issued"
+msgstr "已发料"
 
 msgid "Materials missing a Pull From"
 msgstr "缺少拉取来源的物料"
@@ -19552,6 +19694,9 @@ msgstr "公制单位已禁用"
 
 msgid "Metric units are enabled"
 msgstr "公制单位已启用"
+
+msgid "Metrics"
+msgstr "指标"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "决定首年扣除的月中/季中/半年约定俗成的方法。"
@@ -19969,6 +20114,9 @@ msgstr "移动到{0}"
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "已移动。已记录在<0>{0}</0>"
 
+msgid "Movement"
+msgstr "变动"
+
 msgid "Movements"
 msgstr "移动"
 
@@ -20207,6 +20355,12 @@ msgstr "使用权资产净额:"
 
 msgid "Net ROU Asset"
 msgstr "净ROU资产"
+
+msgid "Net Sales"
+msgstr "净销售额"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "净销售额、附加费及运费"
 
 msgid "Net Unit Price"
 msgstr "净单价"
@@ -21683,6 +21837,9 @@ msgstr "无结果"
 msgid "No results found"
 msgstr "未找到结果"
 
+msgid "No results yet"
+msgstr "暂无结果"
+
 msgid "No returnable lines for this customer"
 msgstr "此客户无可退货行"
 
@@ -22084,6 +22241,9 @@ msgstr "不适用于有真实账目的公司"
 msgid "Not funded"
 msgstr "未拨款"
 
+msgid "Not in service"
+msgstr "未投入使用"
+
 msgid "Not job time"
 msgstr "不是工单时间"
 
@@ -22100,6 +22260,9 @@ msgstr "不需要"
 
 msgid "Not now"
 msgstr "暂不"
+
+msgid "Not on a Job"
+msgstr "不属于任何工单"
 
 msgid "Not on the page"
 msgstr "不在页面上"
@@ -22283,11 +22446,17 @@ msgstr "暂无待确认。收入遵循发票开票的内容。"
 msgid "Nothing to review"
 msgstr "无需评审"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "会计启用前无可勾稽数据"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "未应用任何内容。请检查更新后的方案并重新应用。"
 
 msgid "Nothing was imported. Fix these lines:"
 msgstr "未导入任何内容。修复这些行："
+
+msgid "Nothing will be sent."
+msgstr "将不会发送任何内容。"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "暂无内容。步骤配置后才会提供值。"
@@ -22366,6 +22535,9 @@ msgstr "编号规则"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "保存后签发的编号按此方式计算周数。已签发的编号保留其原周数。"
+
+msgid "Occurred"
+msgstr "发生时间"
 
 msgid "OEE Impact"
 msgstr "OEE 影响"
@@ -23028,14 +23200,23 @@ msgstr "打开"
 msgid "Opening"
 msgstr "期初"
 
+msgid "Opening at Cutover"
+msgstr "切换时期初余额"
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "在将此资产添加到Carbon之前已入账的折旧的期初余额（新购置的情况下使用0）。"
 
 msgid "Opening balances as of"
 msgstr "期初余额截至"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "按工单列示期初至期末在制品，并与总账勾稽"
+
 msgid "Opening Value"
 msgstr "期初价值"
+
+msgid "Opening WIP"
+msgstr "期初在制品"
 
 msgid "Operating"
 msgstr "经营"
@@ -23142,6 +23323,9 @@ msgstr "操作员必须选择不同的生产批次/序列号。"
 
 msgid "Operator must record this step"
 msgstr "操作员必须记录此步骤"
+
+msgid "Operator or device"
+msgstr "操作员或设备"
 
 msgid "Operator Pool"
 msgstr "操作员池"
@@ -23349,6 +23533,9 @@ msgstr "营业外收入总账科目，用于记录销售型租赁净投资每月
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "其所资助或退款的其他付款须先从其中取消核销；这些付款保持已过账状态。"
+
+msgid "Other Sources"
+msgstr "其他来源"
 
 msgid "Other Type"
 msgstr "其他类型"
@@ -23931,6 +24118,9 @@ msgstr "付款时间"
 
 msgid "Payment to Supplier"
 msgstr "向供应商付款"
+
+msgid "Payment voided"
+msgstr "付款已作废"
 
 msgid "Payments"
 msgstr "付款"
@@ -24592,8 +24782,14 @@ msgstr "门户链接"
 msgid "Portals"
 msgstr "门户"
 
+msgid "Position"
+msgstr "位置"
+
 msgid "Position changed"
 msgstr "职位已更改"
+
+msgid "Positions"
+msgstr "位置"
 
 msgid "Positive Adjustment"
 msgstr "正向调整"
@@ -24670,6 +24866,9 @@ msgstr "过账一次，已更正1次。"
 
 msgid "Posted once, no corrections."
 msgstr "过账一次，无更正。"
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr "已过账但未发送。您可以稍后从发票中发送。"
 
 msgid "Posting"
 msgstr "过账"
@@ -25054,6 +25253,9 @@ msgstr "工艺（仅供应商）"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "采购状态——需要订购、已计划、已订购或已收货。与 BoM 树中显示的指示器相同。"
 
+msgid "Produced"
+msgstr "已生产"
+
 msgid "produced item"
 msgstr "生产物料"
 
@@ -25076,6 +25278,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "生产"
 
+msgid "Production by Item"
+msgstr "按物料的生产"
+
+msgid "Production by Job"
+msgstr "按工单的生产"
+
 msgid "Production Dashboard"
 msgstr "生产仪表板"
 
@@ -25093,6 +25301,12 @@ msgstr "生产事件"
 
 msgid "Production Events"
 msgstr "生产事件"
+
+msgid "Production Exceptions"
+msgstr "生产异常"
+
+msgid "Production Lines"
+msgstr "生产行"
 
 msgid "Production planning"
 msgstr "生产计划"
@@ -25763,6 +25977,9 @@ msgstr "数量完成"
 msgid "Quantity Completed"
 msgstr "完成数量"
 
+msgid "Quantity Consumed"
+msgstr "已消耗数量"
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "生产批次 {0} 的数量"
@@ -25802,6 +26019,9 @@ msgstr "单位用量"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "原材料在其分配的货架上的实际数量。当低于该存储单元需要供应的数量时显示为红色。"
+
+msgid "Quantity Produced"
+msgstr "生产数量"
 
 msgid "Quantity Range"
 msgstr "数量范围"
@@ -26241,6 +26461,9 @@ msgstr "收货要求日期"
 msgid "Receipt voided"
 msgstr "收货已作废"
 
+msgid "Receipt Without Cost"
+msgstr "无成本收货"
+
 msgid "Receipts"
 msgstr "收据"
 
@@ -26327,6 +26550,9 @@ msgstr "{itemName} 的接收数量"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "已收到的数量尚未进行贷项。贷项通知单已创建为草稿。"
+
+msgid "Received to Stock"
+msgstr "已入库"
 
 msgid "Received: {assetName}"
 msgstr "已接收：{assetName}"
@@ -26441,6 +26667,9 @@ msgstr "记录与零件和工作相关的检验"
 
 msgid "Record Payment"
 msgstr "记录付款"
+
+msgid "Record results"
+msgstr "记录结果"
 
 msgid "Record scan"
 msgstr "记录扫码"
@@ -26900,6 +27129,9 @@ msgstr "移除损坏数据并恢复"
 msgid "Remove Employee"
 msgstr "移除员工"
 
+msgid "Remove file"
+msgstr "移除文件"
+
 msgid "Remove filter"
 msgstr "移除筛选"
 
@@ -26932,6 +27164,9 @@ msgstr "移除行"
 
 msgid "Remove Line"
 msgstr "移除行"
+
+msgid "Remove metric"
+msgstr "移除指标"
 
 msgid "Remove order"
 msgstr "移除订单"
@@ -27271,6 +27506,9 @@ msgstr "回复电子邮件"
 
 msgid "Report"
 msgstr "报告"
+
+msgid "Report to Ledger"
+msgstr "报表与总账核对"
 
 msgid "Reporting"
 msgstr "报表"
@@ -27670,6 +27908,9 @@ msgstr "结果映射"
 msgid "Results"
 msgstr "结果"
 
+msgid "Results from"
+msgstr "结果来自"
+
 msgid "Results recorded: {done}"
 msgstr "已记录结果: {done}"
 
@@ -27743,6 +27984,9 @@ msgstr "退货地点"
 
 msgid "Return Number"
 msgstr "退货号"
+
+msgid "Return Order"
+msgstr "退货单"
 
 msgid "Return Quantity"
 msgstr "退货数量"
@@ -27854,6 +28098,9 @@ msgstr "收入"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "向客户收取的运输费用收入科目"
+
+msgid "Revenue Accounts"
+msgstr "收入科目"
 
 msgid "Revenue and expenses over a period"
 msgstr "期间的收入和费用"
@@ -28408,6 +28655,9 @@ msgstr "销售和报价"
 msgid "Sales & Revenue"
 msgstr "销售与收入"
 
+msgid "Sales by Customer"
+msgstr "按客户的销售"
+
 msgid "Sales contact"
 msgstr "销售联系人"
 
@@ -28416,6 +28666,9 @@ msgstr "销售联系人"
 
 msgid "Sales Dashboard"
 msgstr "销售仪表板"
+
+msgid "Sales Detail"
+msgstr "销售明细"
 
 msgid "Sales Discounts"
 msgstr "销售折扣"
@@ -28854,6 +29107,9 @@ msgstr "报废/质量成本"
 msgid "scrap +{scrap}"
 msgstr "报废 +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "未过账报废"
+
 msgid "Scrap Percent"
 msgstr "报废率"
 
@@ -28892,6 +29148,9 @@ msgstr "报废件"
 
 msgid "Scrapped"
 msgstr "已报废"
+
+msgid "Scrapped Quantity"
+msgstr "报废数量"
 
 msgid "Search"
 msgstr "搜索"
@@ -29030,6 +29289,9 @@ msgstr "搜索操作员..."
 
 msgid "Search or create..."
 msgstr "搜索或创建..."
+
+msgid "Search or enter email..."
+msgstr "搜索或输入电子邮件..."
 
 msgid "Search parts..."
 msgstr "搜索零件..."
@@ -29544,11 +29806,26 @@ msgstr "发送请购单"
 msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
 
+msgid "Send the estimate"
+msgstr "发送估价单"
+
+msgid "Send the invoice"
+msgstr "发送发票"
+
+msgid "Send the purchase order"
+msgstr "发送采购订单"
+
+msgid "Send the quote"
+msgstr "发送报价单"
+
+msgid "Send the sales order"
+msgstr "发送销售订单"
+
+msgid "Send the supplier quote"
+msgstr "发送供应商报价"
+
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
-
-msgid "Send Via"
-msgstr "通过以下方式发送"
 
 msgid "Send via email"
 msgstr "通过电子邮件发送"
@@ -30000,9 +30277,6 @@ msgstr "分享品牌门户链接，让客户可以跟踪他们的订单和文档
 msgid "Share link"
 msgstr "分享链接"
 
-msgid "Share Link"
-msgstr "分享链接"
-
 msgid "Share Quote"
 msgstr "分享报价"
 
@@ -30388,6 +30662,9 @@ msgstr "显示每月收入"
 
 msgid "Show more"
 msgstr "显示更多"
+
+msgid "Show on the shop floor"
+msgstr "在车间显示"
 
 msgid "Show on this document"
 msgstr "在此文件中显示"
@@ -31073,6 +31350,9 @@ msgstr "已添加步骤"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "步骤详情保留30天。此运行的步骤已被删除。"
+
+msgid "Step key"
+msgstr "步骤键"
 
 msgid "Step name"
 msgstr "步骤名称"
@@ -33260,6 +33540,9 @@ msgstr "该租赁的"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "租赁资产变成固定资产，从行使日期开始折旧。其之后应付的付款被移除。该租赁的其他资产不变。"
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "无法读取总账。请重新加载后重试。"
+
 msgid "The ledger has entries"
 msgstr "总账中已有分录"
 
@@ -34687,8 +34970,8 @@ msgid "This week"
 msgstr "本周"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "这将为期末为 {0} 的期间创建草稿折旧运行。所有启用的固定资产将自动计算。"
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "这将为截至 {0} 的期间创建一份草稿折旧运行。所有已启用且已投入使用的资产将自动计算。"
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."
@@ -34817,6 +35100,9 @@ msgstr "结账检验不可用"
 msgid "Tier"
 msgstr "档次"
 
+msgid "Ties to Trial Balance"
+msgstr "与试算平衡表勾稽一致"
+
 msgid "tight"
 msgstr "紧张"
 
@@ -34856,6 +35142,9 @@ msgstr "已记录的工时将被保存。在工单恢复之前，操作员将无
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "在费用代码之间移动的时间，说明原因和批准人"
 
+msgid "Time Not Posted"
+msgstr "未过账工时"
+
 msgid "Time not posted yet"
 msgstr "时间尚未过账"
 
@@ -34876,6 +35165,9 @@ msgstr "时间设置已更新"
 
 msgid "Time Utilization"
 msgstr "时间利用率"
+
+msgid "Time Without Cost"
+msgstr "无成本工时"
 
 msgid "Timecard"
 msgstr "时间卡"
@@ -35398,6 +35690,9 @@ msgstr "转移所有权"
 msgid "Transfer ownership of this company to another user"
 msgstr "将此公司的所有权转移给另一个用户"
 
+msgid "Transferred to Asset"
+msgstr "转入固定资产"
+
 msgid "Transfers"
 msgstr "调拨"
 
@@ -35575,9 +35870,6 @@ msgstr "输入名称以创建标签。"
 
 msgid "Type a value and press Enter…"
 msgstr "输入值并按 Enter 键…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "输入电子邮件并按 Enter 键以添加外部收件人"
 
 msgid "Type of Permission Update"
 msgstr "权限更新类型"
@@ -36490,6 +36782,9 @@ msgstr "变量"
 msgid "Variance"
 msgstr "差异"
 
+msgid "Variance at Close"
+msgstr "关闭差异"
+
 msgid "Variance at completion"
 msgstr "完成时差异"
 
@@ -36846,9 +37141,11 @@ msgid "Void"
 msgstr "作废"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "作废 {0}"
+
+msgid "Void {readableId}"
+msgstr "作废 {readableId}"
 
 msgid "Void Charge"
 msgstr "作废卡消费"
@@ -37124,6 +37421,9 @@ msgstr "欢迎，{companyName}"
 
 msgid "What a backup contains"
 msgstr "备份包含的内容"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "设备或脚本用于指代此步骤的名称。可选。"
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "租赁单位的费率按日、周或月计费。每个计费期内对其涵盖的完整天数、周数或月数进行计费，但日历月协议中的月费率除外，该费率按部分月份进行比例分配。"
@@ -37809,11 +38109,17 @@ msgstr "工作完成"
 msgid "Work Complete"
 msgstr "工作完成"
 
+msgid "Work Date"
+msgstr "工作日期"
+
 msgid "Work in process (WIP)"
 msgstr "在制品(WIP)"
 
 msgid "Work in progress"
 msgstr "进行中的工作"
+
+msgid "Work in Progress"
+msgstr "在制品"
 
 msgid "Work in Progress (default)"
 msgstr "在制品（默认）"

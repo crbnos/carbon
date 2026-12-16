@@ -20,6 +20,7 @@ import {
   LuLink,
   LuPackageCheck,
   LuPencil,
+  LuPlay,
   LuShoppingCart,
   LuStore,
   LuTrash,
@@ -30,6 +31,7 @@ import { DateTime, EmployeeAvatar } from "~/components";
 import { DocumentPageHeader } from "~/components/DocumentPage";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData } from "~/hooks";
+import { fixedAssetInServiceDate } from "~/modules/accounting/accounting.utils";
 import type { FixedAsset } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import FixedAssetStatus from "./FixedAssetStatus";
@@ -58,6 +60,9 @@ const FixedAssetHeader = () => {
     asset.status === "Active" || asset.status === "Fully Depreciated";
   const isUnderConstruction = asset.status === "Under Construction";
   const isOutOfService = Boolean(asset.outOfServiceSince);
+  // A hint only: the server decides (`placeFixedAssetInService`).
+  const canPlaceInService =
+    asset.status === "Active" && !fixedAssetInServiceDate(asset);
   const canUpdate = permissions.has({ "accounting.assets": "Edit" });
   const canCreate = permissions.has({ "accounting.assets": "Create" });
   // A CIP asset takes cost from attached jobs until it is capitalized into
@@ -68,11 +73,18 @@ const FixedAssetHeader = () => {
 
   // The one next step: register a draft, capitalize a build, bring an asset
   // back into service, else sell it.
-  const primary: "register" | "capitalize" | "returnToService" | "sell" | null =
-    isDraft
-      ? "register"
-      : canCapitalizeCip
-        ? "capitalize"
+  const primary:
+    | "register"
+    | "capitalize"
+    | "placeInService"
+    | "returnToService"
+    | "sell"
+    | null = isDraft
+    ? "register"
+    : canCapitalizeCip
+      ? "capitalize"
+      : canPlaceInService
+        ? "placeInService"
         : isOutOfService
           ? "returnToService"
           : isActive
@@ -102,6 +114,14 @@ const FixedAssetHeader = () => {
           asset.acquisitionDate ? (
             <Trans key="acquired">
               Acquired <DateTime value={asset.acquisitionDate} variant="date" />
+            </Trans>
+          ) : null,
+          canPlaceInService ? (
+            <Trans key="not-in-service">Not in service</Trans>
+          ) : asset.depreciationStartDate ? (
+            <Trans key="in-service">
+              In service since{" "}
+              <DateTime value={asset.depreciationStartDate} variant="date" />
             </Trans>
           ) : null,
           asset.outOfServiceSince ? (
@@ -245,6 +265,18 @@ const FixedAssetHeader = () => {
                 }
               >
                 <Trans>Capitalize</Trans>
+              </Button>
+            )}
+            {canPlaceInService && (
+              <Button
+                variant={primary === "placeInService" ? "primary" : "secondary"}
+                leftIcon={<LuPlay />}
+                isDisabled={!canUpdate}
+                onClick={() =>
+                  navigate(path.to.fixedAssetPlaceInService(fixedAssetId))
+                }
+              >
+                <Trans>Place in Service</Trans>
               </Button>
             )}
             {isDraft && (

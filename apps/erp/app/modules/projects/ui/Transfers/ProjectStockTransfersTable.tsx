@@ -145,7 +145,7 @@ const ProjectStockTransfersTable = memo(
           accessorKey: "reason",
           header: t`Reason`,
           cell: ({ row }) => (
-            <span className="line-clamp-1">{row.original.reason}</span>
+            <span className="block truncate">{row.original.reason}</span>
           ),
           meta: { icon: <LuText /> }
         },

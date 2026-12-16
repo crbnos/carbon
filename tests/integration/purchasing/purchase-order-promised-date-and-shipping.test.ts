@@ -39,7 +39,9 @@ test("the promised date rule refuses an order with no date", async ({ db }) => {
   );
 
   expect(result).toBeRefused({
-    message: expect.stringContaining("promised date")
+    message: expect.stringMatching(
+      /^Add a promised date to .+ before you finalize/
+    )
   });
   expect((await f.order())?.status).toBe("Draft");
 });
@@ -81,7 +83,9 @@ test("the rule refuses an approval when the date was cleared", async ({
   );
 
   expect(result).toBeRefused({
-    message: expect.stringContaining("promised date")
+    message: expect.stringMatching(
+      /^Add a promised date to .+ before you approve this purchase order\.$/
+    )
   });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
