@@ -5,7 +5,10 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { asWeekNumbering } from "@carbon/database/sequence-tokens";
-import { toCompanyFormats } from "@carbon/documents/utils";
+import {
+  documentFormatsSchema,
+  toCompanyFormats
+} from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
 import {
   Button,
@@ -32,7 +35,6 @@ import { useCompanySettings, useRouteData } from "~/hooks";
 import { useImplementationReopenItem } from "~/hooks/useImplementationNavItem";
 import {
   companyDetailsValidator,
-  companyFormatsValidator,
   sandboxRecipientsValidator,
   sequenceWeekNumberingValidator
 } from "~/modules/settings/settings.models";
@@ -64,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 const companySettingsForm = z.discriminatedUnion("intent", [
   companyDetailsValidator.extend({ intent: z.literal("about") }),
-  companyFormatsValidator.extend({ intent: z.literal("formats") }),
+  documentFormatsSchema.extend({ intent: z.literal("formats") }),
   sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") }),
   z.object({ intent: z.literal("sandbox"), enabled: z.string().optional() }),
   sandboxRecipientsValidator.extend({

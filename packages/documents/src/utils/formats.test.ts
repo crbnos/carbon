@@ -9,6 +9,7 @@ import {
   DEFAULT_DOCUMENT_FORMATS,
   type DocumentFormats,
   formatDocumentDate,
+  formatDocumentQuantity,
   NUMBER_FORMATS,
   numberLocale,
   toCompanyFormats,
@@ -115,6 +116,29 @@ describe("withFormatOverrides", () => {
     expect(withFormatOverrides(company, { dateFormat: undefined })).toEqual(
       company
     );
+  });
+});
+
+describe("formatDocumentQuantity", () => {
+  it("follows the decimal sign, and has no thousands sign in any format", () => {
+    expect(
+      NUMBER_FORMATS.map((numberFormat) => [
+        formatDocumentQuantity(1250.5, { numberFormat }),
+        formatDocumentQuantity(100000, { numberFormat })
+      ])
+    ).toEqual([
+      ["1250.5", "100000"],
+      ["1250,5", "100000"],
+      ["1250,5", "100000"],
+      ["1250.5", "100000"],
+      ["1250.5", "100000"]
+    ]);
+  });
+
+  it("prints nothing for no quantity, and a zero for zero", () => {
+    expect(formatDocumentQuantity(null, formats())).toBe("");
+    expect(formatDocumentQuantity(undefined, formats())).toBe("");
+    expect(formatDocumentQuantity(0, formats())).toBe("0");
   });
 });
 

@@ -683,6 +683,16 @@ describe("a custom block's own content on one document", () => {
     ]);
   });
 
+  it("leaves a format it does not know out of a stored template, so it follows the company", () => {
+    const formatsOf = (formats: unknown) =>
+      toDocumentTemplate({ blocks: [], settings: { formats } }, "purchaseOrder")
+        ?.settings.formats;
+    expect(formatsOf({ dateFormat: "d/M/yy", language: "de" })).toEqual({
+      language: "de"
+    });
+    expect(formatsOf({ numberFormat: "1.234" })).toBeUndefined();
+  });
+
   it("reports an unknown variable in an edited row, not the template's", () => {
     const templateRow = { label: "Broken", value: "{gone.y}" };
     const withBadRow = editBlocks({

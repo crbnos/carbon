@@ -4,7 +4,7 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
-import { formatOverridesSchema } from "../utils/formats";
+import { formatOverridesSchema, knownFormats } from "../utils/formats";
 
 /**
  * Tiptap document content. We keep validation loose (the editor owns the real
@@ -563,8 +563,10 @@ export function toDocumentTemplate(
   const {
     valueEdits: _,
     headerOptions: __,
+    formats: storedFormats,
     ...settings
   } = (r.settings ?? {}) as DocumentSettings;
+  const formats = knownFormats(storedFormats);
   return {
     formatVersion: r.formatVersion ?? CURRENT_TEMPLATE_FORMAT_VERSION,
     documentType,
@@ -572,7 +574,9 @@ export function toDocumentTemplate(
       ? withoutDocumentValues(r.blocks as DocumentBlock[])
       : (r.blocks as DocumentTemplate["blocks"]),
     theme: r.theme as DocumentTemplate["theme"],
-    settings: settings as DocumentTemplate["settings"],
+    settings: (formats
+      ? { ...settings, formats }
+      : settings) as DocumentTemplate["settings"],
     headerSectionId: r.headerSectionId ?? null,
     footerSectionId: r.footerSectionId ?? null
   };

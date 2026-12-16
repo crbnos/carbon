@@ -106,12 +106,6 @@ export async function getCompanyFormats(
   return toCompanyFormats(data);
 }
 
-/** What one document prints with. */
-export type PrintedDocument = {
-  template: DocumentTemplate;
-  formats: DocumentFormats;
-};
-
 /**
  * The template and formats one document prints with: the company's, with this
  * document's edits on top. Pass `edit` to print those instead of the saved
@@ -125,7 +119,7 @@ export async function getPrintedDocument(
     documentId: string;
   },
   edit?: DocumentEdit | null
-): Promise<PrintedDocument> {
+): Promise<{ template: DocumentTemplate; formats: DocumentFormats }> {
   const [companyFormats, companyTemplate, printedEdit] = await Promise.all([
     getCompanyFormats(client, args.companyId),
     getCompanyTemplate(client, args),

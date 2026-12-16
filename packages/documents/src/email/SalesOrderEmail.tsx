@@ -294,7 +294,7 @@ const SalesOrderEmail = ({
                   <Text style={lineTitle}>
                     {line.salesOrderLineType === "Comment"
                       ? ""
-                      : `${formatDocumentQuantity(line.saleQuantity, formats)}`}
+                      : formatDocumentQuantity(line.saleQuantity, formats)}
                   </Text>
                 </Column>
                 <Column className="text-right align-top w-[100px]">

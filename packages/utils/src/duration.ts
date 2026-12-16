@@ -28,7 +28,7 @@ const factorAbbreviations: Record<Factor, string> = {
 export function formatFactor(
   value: number,
   unit: Factor,
-  print: (value: number) => string = String
+  print: (value: number) => string
 ): string {
   if (value === 0) return "";
   return `${print(value)} ${factorAbbreviations[unit]}`;

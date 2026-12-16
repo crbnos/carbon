@@ -10554,7 +10554,7 @@ msgid "Date Due"
 msgstr "देय तारीख"
 
 msgid "Date format"
-msgstr "दिनांक प्रारूप"
+msgstr "तारीख प्रारूप"
 
 msgid "Date from"
 msgstr "तारीख से"

@@ -48,25 +48,49 @@ describe("DOCUMENT_PDFS", () => {
   );
 
   // A date or an amount a document formats by itself would stay in US form. The
-  // production record's values arrive as text; its renderer formats them.
-  it.each(documentTypes.filter((type) => type !== "productionRecord"))(
-    "prints every date and amount of the %s in the given formats",
+  // production record's values arrive as text; its renderer formats them. A
+  // tracking label does not use the formats.
+  it.each(
+    documentTypes.filter(
+      (type) => type !== "productionRecord" && type !== "trackingLabel"
+    )
+  )(
+    "prints every date, amount and quantity of the %s in the given formats",
     async (documentType) => {
       const formats: DocumentFormats = {
         language: "de",
         dateFormat: "dd.MM.yyyy",
         numberFormat: "1.234,56"
       };
-      const before = await printed(documentType);
-      const after = await printed(documentType, { formats });
+      const halves = withHalfQuantities(DOCUMENT_PDFS[documentType].sample);
+      const before = await printed(documentType, halves);
+      const after = await printed(documentType, { ...halves, formats });
       expect(after.match(US_DATE) ?? []).toEqual([]);
       expect(after.match(/\d\d\.\d\d\.\d{4}/g) ?? []).toHaveLength(
         before.match(US_DATE)?.length ?? 0
       );
       expect(after.match(US_AMOUNT) ?? []).toEqual([]);
+      expect(after.match(/\b2\.5\b/g) ?? []).toEqual([]);
+      expect(after.match(/\b2,5\b/g) ?? []).toHaveLength(
+        before.match(/\b2\.5\b/g)?.length ?? 0
+      );
     },
     60000
   );
+
+  /** The sample with every quantity 2.5, the shortest number that shows its decimal sign. */
+  function withHalfQuantities(sample: object): Record<string, unknown> {
+    const halve = (key: string, value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map((item) => halve(key, item));
+      if (value !== null && typeof value === "object") {
+        return Object.fromEntries(
+          Object.entries(value).map(([name, item]) => [name, halve(name, item)])
+        );
+      }
+      return typeof value === "number" && /quantity/i.test(key) ? 2.5 : value;
+    };
+    return halve("", sample) as Record<string, unknown>;
+  }
 
   /** Everything a document prints, with the given props on top of its sample. */
   async function printed(

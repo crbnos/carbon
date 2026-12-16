@@ -32,7 +32,7 @@ export const DATE_FORMATS = [
   "MM/dd/yyyy",
   "yyyy-MM-dd"
 ] as const;
-export type DateFormat = (typeof DATE_FORMATS)[number];
+type DateFormat = (typeof DATE_FORMATS)[number];
 
 /**
  * Each number format and the locale that writes it. The locale also places the
@@ -69,21 +69,34 @@ export const DEFAULT_DOCUMENT_FORMATS: DocumentFormats = {
   numberFormat: "1,234.56"
 };
 
-/** What one level sets itself; a missing key follows the level above. */
-export const formatOverridesSchema = z.object({
-  language: z.enum(DOCUMENT_LANGUAGES).optional(),
-  dateFormat: z.enum(DATE_FORMATS).optional(),
-  numberFormat: z.enum(NUMBER_FORMATS).optional()
+export const documentFormatsSchema = z.object({
+  language: z.enum(DOCUMENT_LANGUAGES),
+  dateFormat: z.enum(DATE_FORMATS),
+  numberFormat: z.enum(NUMBER_FORMATS)
 });
+
+/** What one level sets itself; a missing key follows the level above. */
+export const formatOverridesSchema = documentFormatsSchema.partial();
 export type FormatOverrides = z.infer<typeof formatOverridesSchema>;
 
-const companyFormatsSchema = z.object({
-  language: z.enum(DOCUMENT_LANGUAGES).catch(DEFAULT_DOCUMENT_FORMATS.language),
-  dateFormat: z.enum(DATE_FORMATS).catch(DEFAULT_DOCUMENT_FORMATS.dateFormat),
-  numberFormat: z
-    .enum(NUMBER_FORMATS)
-    .catch(DEFAULT_DOCUMENT_FORMATS.numberFormat)
+const { language, dateFormat, numberFormat } = documentFormatsSchema.shape;
+const storedFormatsSchema = z.object({
+  language: language.optional().catch(undefined),
+  dateFormat: dateFormat.optional().catch(undefined),
+  numberFormat: numberFormat.optional().catch(undefined)
 });
+
+/**
+ * The formats in a stored value. One this version of the app does not know is
+ * left out, so it follows the level above: printing with it would leave every
+ * date blank.
+ */
+export function knownFormats(stored: unknown): FormatOverrides | undefined {
+  return mergeFormatOverrides(
+    undefined,
+    storedFormatsSchema.safeParse(stored).data
+  );
+}
 
 /** The company's formats from its settings row; a value not known here is the default. */
 export function toCompanyFormats(
@@ -93,7 +106,7 @@ export function toCompanyFormats(
     numberFormat?: string | null;
   } | null
 ): DocumentFormats {
-  return companyFormatsSchema.parse(settings ?? {});
+  return withFormatOverrides(DEFAULT_DOCUMENT_FORMATS, knownFormats(settings));
 }
 
 /**
@@ -129,19 +142,29 @@ export function numberLocale({
   return NUMBER_FORMAT_LOCALES[numberFormat];
 }
 
+const quantityFormatters = new Map<NumberFormat, Intl.NumberFormat>();
+function quantityFormatter(numberFormat: NumberFormat): Intl.NumberFormat {
+  let formatter = quantityFormatters.get(numberFormat);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(NUMBER_FORMAT_LOCALES[numberFormat], {
+      ...SCALE_FORMAT,
+      useGrouping: false
+    });
+    quantityFormatters.set(numberFormat, formatter);
+  }
+  return formatter;
+}
+
 /**
- * A quantity as a document prints it. It has no thousands separator, so it
- * never reads as an amount of money.
+ * A line's quantity, without a thousands separator: "1.000" for a thousand
+ * reads as one to whoever writes decimals with a point.
  */
 export function formatDocumentQuantity(
   value: number | null | undefined,
   formats: Pick<DocumentFormats, "numberFormat">
 ): string {
   if (value == null) return "";
-  return new Intl.NumberFormat(numberLocale(formats), {
-    ...SCALE_FORMAT,
-    useGrouping: false
-  }).format(value);
+  return quantityFormatter(formats.numberFormat).format(value);
 }
 
 const monthFormatters = new Map<DocumentLanguage, Intl.DateTimeFormat>();

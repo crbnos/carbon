@@ -710,8 +710,13 @@ export function useLoadPrintedValues(path: string, previewId?: string | null) {
   });
   const url = search ? `${path}?${search}` : path;
 
+  // Another record's values never show; a changed format keeps the last ones
+  // until the new ones arrive, so the pencils stay.
   useEffect(() => {
     setDocumentValues(null);
+  }, [path, previewId, setDocumentValues]);
+
+  useEffect(() => {
     const controller = new AbortController();
     (async () => {
       try {

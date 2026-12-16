@@ -9,8 +9,8 @@ import {
   resolveTemplate,
   withBuiltInSections
 } from "@carbon/documents/template";
+import { toCompanyFormats } from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
-import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -47,8 +47,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     previewEntities,
     terms,
     company,
-    companySettings,
-    companyFormats
+    companySettings
   ] = await Promise.all([
     api.settings.getDocumentTemplate({ documentType }),
     api.settings.getDocumentSections({}),
@@ -68,10 +67,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // Company terms setting — seeds the Terms block when it has no content.
     api.settings.getTerms({}),
     api.settings.getCompany({}),
-    // Company's configured label stock — seeds the label-size preview picker.
-    api.settings.getCompanySettings({}),
-    getCompanyFormats(client, companyId)
+    // The formats the template follows, and the label stock that seeds the
+    // label-size preview picker.
+    api.settings.getCompanySettings({})
   ]);
+  if (companySettings.error) {
+    throw new Error("The company's language and formats could not be read.");
+  }
 
   const termsField = DOCUMENT_TERMS_FIELD[documentType];
   const termsSeed = termsField
@@ -115,7 +117,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     customFields,
     previewEntities,
     termsSeed,
-    companyFormats,
+    companyFormats: toCompanyFormats(companySettings.data),
     hasWatermark: Boolean(
       (company.data as { logoWatermark?: string | null } | null)?.logoWatermark
     ),

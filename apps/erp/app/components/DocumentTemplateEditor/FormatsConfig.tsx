@@ -19,9 +19,9 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useId } from "react";
 import {
-  type FormatOption,
-  useDocumentFormatOptions
-} from "~/hooks/useDocumentFormatOptions";
+  documentFormatOptions,
+  type FormatOption
+} from "~/utils/document-formats";
 import { useEditorStore } from "./context";
 import { ReadOnlyWhenLocked } from "./ReadOnlyWhenLocked";
 
@@ -40,7 +40,7 @@ export function FormatsConfig() {
   // the template's is one it follows.
   const template = document?.template.settings.formats;
   const above = withFormatOverrides(company, template);
-  const options = useDocumentFormatOptions(
+  const options = documentFormatOptions(
     withFormatOverrides(company, own).language
   );
   const followed = (example: string) =>

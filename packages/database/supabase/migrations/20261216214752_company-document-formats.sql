@@ -3,8 +3,9 @@
 -- may override its template (documentTemplate.settings and documentEdit.settings,
 -- key "formats"). Until now they followed the browser of whoever printed.
 --
--- The defaults print what a US browser printed before: "Dec 16, 2026" and
--- "1,234.56". The values are DATE_FORMATS and NUMBER_FORMATS in
+-- The defaults are what a US browser printed: "Dec 16, 2026" and "1,234.56".
+-- Dates that printed as stored ("2026-12-16") on an issue, a production record
+-- and a contract financing request now follow the format too. The values are DATE_FORMATS and NUMBER_FORMATS in
 -- packages/documents/src/utils/formats.ts. "language" has no CHECK: the list of
 -- languages grows with the app, and a value it does not know prints in English.
 

@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { DocumentFormats } from "@carbon/documents/utils";
+import {
+  type DocumentFormats,
+  documentFormatsSchema
+} from "@carbon/documents/utils";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -17,8 +20,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Hidden, Select, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { useDocumentFormatOptions } from "~/hooks/useDocumentFormatOptions";
-import { companyFormatsValidator } from "~/modules/settings/settings.models";
+import { documentFormatOptions } from "~/utils/document-formats";
 import { path } from "~/utils/path";
 
 export function DocumentFormatsCard({ formats }: { formats: DocumentFormats }) {
@@ -35,7 +37,7 @@ export function DocumentFormatsCard({ formats }: { formats: DocumentFormats }) {
       <ValidatedForm
         method="post"
         action={path.to.company}
-        validator={companyFormatsValidator}
+        validator={documentFormatsSchema}
         defaultValues={formats}
         fetcher={fetcher}
       >
@@ -67,7 +69,7 @@ export function DocumentFormatsCard({ formats }: { formats: DocumentFormats }) {
 function DocumentFormatsFields({ saved }: { saved: DocumentFormats }) {
   const { t } = useLingui();
   const [language] = useControlField<DocumentFormats["language"]>("language");
-  const options = useDocumentFormatOptions(language || saved.language);
+  const options = documentFormatOptions(language || saved.language);
   return (
     <div className="grid grid-cols-1 gap-4 max-w-[640px] md:grid-cols-3">
       <Select name="language" label={t`Language`} options={options.language} />

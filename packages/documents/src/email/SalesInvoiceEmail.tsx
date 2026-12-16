@@ -287,7 +287,7 @@ const SalesInvoiceEmail = ({
                   <Text style={lineTitle}>
                     {line.invoiceLineType === "Comment"
                       ? ""
-                      : `${formatDocumentQuantity(line.quantity, formats)}`}
+                      : formatDocumentQuantity(line.quantity, formats)}
                   </Text>
                 </Column>
                 <Column className="text-right align-top w-[100px]">

@@ -15,7 +15,7 @@ import type {
 import { isDocumentEditType } from "@carbon/documents/template";
 import {
   type FormatOverrides,
-  formatOverridesSchema,
+  knownFormats,
   withFormatOverrides
 } from "@carbon/documents/utils";
 import { getCompanyFormats } from "@carbon/lib/document-edit.server";
@@ -89,8 +89,7 @@ export async function requireDocumentEditRecord(
  * route (`useLoadPrintedValues`).
  */
 export function draftFormats(request: Request): FormatOverrides | undefined {
-  const sent = Object.fromEntries(new URL(request.url).searchParams);
-  return formatOverridesSchema.safeParse(sent).data;
+  return knownFormats(Object.fromEntries(new URL(request.url).searchParams));
 }
 
 /**
@@ -110,20 +109,17 @@ export async function templatePreviewProps(
   }
 ): Promise<Record<string, unknown>> {
   const { companyId, documentType, previewId } = args;
-  const formats = withFormatOverrides(
-    await getCompanyFormats(client, companyId),
-    args.formats
-  );
   if (previewId) {
     await authorize(request, { "settings.documentTemplates": "Edit" });
-    const real = await buildPreviewProps(
-      client,
-      companyId,
-      documentType,
-      previewId
-    );
-    if (real) return { ...real, formats };
   }
+  const [companyFormats, real] = await Promise.all([
+    getCompanyFormats(client, companyId),
+    previewId
+      ? buildPreviewProps(client, companyId, documentType, previewId)
+      : null
+  ]);
+  const formats = withFormatOverrides(companyFormats, args.formats);
+  if (real) return { ...real, formats };
   const { sample } = DOCUMENT_PDFS[documentType];
   const company = await getCompany(client, companyId);
   return { ...sample, company: company.data ?? sample.company, formats };

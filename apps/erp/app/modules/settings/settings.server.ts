@@ -45,7 +45,10 @@ import {
   validateTemplateText,
   withoutDocumentValues
 } from "@carbon/documents/template";
-import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import {
+  formatOverridesSchema,
+  PART_NUMBER_DISPLAYS
+} from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   getUnmappedRequiredAccounts,
@@ -147,7 +150,6 @@ import {
   apiKeyValidator,
   calculatedShelfLifeInputScopes,
   companyDetailsValidator,
-  companyFormatsValidator,
   companyValidator,
   customFieldInputValidator,
   dimensionSlotEntrySchema,
@@ -1046,7 +1048,7 @@ export const updateSequenceSettings = defineServiceFn({
  * @mcp
  */
 export const updateCompanyFormats = defineServiceFn({
-  input: companyFormatsValidator.partial(),
+  input: formatOverridesSchema,
   permission: { "settings.company": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
@@ -2318,8 +2320,8 @@ export const viewPrintJobContent = defineServiceFn({
 
 /**
  * Get the editor for one document: the company template, this document's own
- * edits, whether the record is locked, its notes, and its item lines' part
- * number choice.
+ * edits, the company's language and formats, whether the record is locked, its
+ * notes, and its item lines' part number choice.
  */
 export const getDocumentEditor = defineServiceFn({
   input: z.object({
@@ -2413,9 +2415,9 @@ export const getDocumentEditor = defineServiceFn({
 });
 
 /**
- * Save how one document prints: the words, hidden fields and blocks, and Terms
- * that differ from the company template, plus its notes and, when picked, the
- * part numbers every item line prints. Refused once the record is locked; a
+ * Save how one document prints: the words, hidden fields and blocks, language
+ * and formats, and Terms that differ from the company template, plus its notes
+ * and, when picked, the part numbers every item line prints. Refused once the record is locked; a
  * pick is also refused while the lines' choice cannot change
  * (`partNumberLinesRefusal`).
  */
@@ -2510,7 +2512,9 @@ export const saveDocumentEdit = defineServiceFn({
  *
  * @remarks
  * Writes the company's template for one document type: its blocks, theme,
- * settings and the header and footer sections it uses. The logo and header
+ * settings and the header and footer sections it uses. Each one sent replaces
+ * the stored one whole: `settings` without `formats` goes back to the company's
+ * language and formats. The logo and header
  * layout (`headerConfig`) is edited with the template but lives on the
  * company-wide header section, so it is saved onto that section in the same
  * transaction as the template, with the section's name and content kept, and

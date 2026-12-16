@@ -13,6 +13,10 @@ import {
   DEFAULT_THEME
 } from "@packages/documents/src/template";
 import {
+  DATE_FORMATS,
+  NUMBER_FORMATS
+} from "@packages/documents/src/utils/formats";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
@@ -83,6 +87,16 @@ describe("a settings page", () => {
       dateFormat: "dd.MM.yyyy",
       numberFormat: "1,234.56"
     });
+
+    // The columns' CHECKs list the same values as the app.
+    for (const dateFormat of DATE_FORMATS) {
+      expect(await settings.updateCompanyFormats(ctx, { dateFormat })).toBeOk();
+    }
+    for (const numberFormat of NUMBER_FORMATS) {
+      expect(
+        await settings.updateCompanyFormats(ctx, { numberFormat })
+      ).toBeOk();
+    }
 
     expect(
       await settings.updateCompanyFormats(ctx, {
