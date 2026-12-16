@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-16T18:53:50.698Z",
+  "exportedAt": "2026-12-16T22:36:49.208Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -2582,7 +2582,9 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2774,7 +2776,9 @@
         "usedInStepId",
         "isSubAssembly",
         "orientation",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -4198,6 +4202,26 @@
         "path",
         "fileName",
         "contentType",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "jobOperationStepResultFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "resultId",
+        "captureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "size",
         "sortOrder",
         "createdBy",
         "createdAt",
@@ -6147,7 +6171,9 @@
         "updatedBy",
         "description",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6249,7 +6275,9 @@
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6272,6 +6300,34 @@
       "name": "jobMaterialStep",
       "rows": 0,
       "columns": ["jobMaterialId", "jobOperationStepId", "quantity"]
+    },
+    {
+      "name": "jobOperationStepResult",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobOperationStepId",
+        "unitIndex",
+        "jobId",
+        "stepKey",
+        "trackedEntityId",
+        "position",
+        "attempt",
+        "verdict",
+        "verdictSource",
+        "metrics",
+        "data",
+        "failureReason",
+        "source",
+        "idempotencyKey",
+        "requestHash",
+        "occurredAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "nonConformancePurchaseReturnOrderLine",
@@ -8135,7 +8191,9 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {

@@ -599,6 +599,10 @@ msgstr "{0}件のラインをマップします"
 msgid "{0} months"
 msgstr "{0} ヶ月"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "さらに {0} 件"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} 移動中"
@@ -1289,7 +1293,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。} other {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "他 {more} 件"
 
 msgid "{name} at {station}"
 msgstr "{name}（{station}）"
@@ -3337,10 +3341,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "プリンター設定にプリンターを追加して、ラベルを直接印刷します。"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "この発注書を承認する前に、{list} に回答納期を入力してください。"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "この発注書を確定する前に、{list} に回答納期を入力してください。"
 
 msgid "Add a requirement"
 msgstr "要求事項を追加"
@@ -3495,6 +3499,9 @@ msgstr "イベント追加"
 msgid "Add expiration date"
 msgstr "有効期限を追加"
 
+msgid "Add file"
+msgstr "ファイルを追加"
+
 msgid "Add filter"
 msgstr "絞り込みを追加"
 
@@ -3581,6 +3588,9 @@ msgstr "材料を追加"
 
 msgid "Add Member"
 msgstr "メンバーを追加"
+
+msgid "Add metric"
+msgstr "指標を追加"
 
 msgid "Add Model"
 msgstr "モデルを追加"
@@ -5741,6 +5751,9 @@ msgstr "添付ファイル"
 msgid "Attachments could not be loaded"
 msgstr "添付ファイルを読み込めませんでした"
 
+msgid "Attempt"
+msgstr "試行"
+
 msgid "Attempts"
 msgstr "試行"
 
@@ -6176,7 +6189,7 @@ msgid "Batching"
 msgstr "バッチ処理"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "BCC メール"
@@ -8116,6 +8129,9 @@ msgstr "近日公開予定"
 
 msgid "Coming up"
 msgstr "まもなく"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "カンマ区切り。'=' の後にラベルを記入 (例: A1=前方左)。空欄の場合は1個ごとに1件の結果。"
 
 msgid "comma-separated values"
 msgstr "カンマ区切りの値"
@@ -12019,7 +12035,7 @@ msgid "Don't see a serial number?"
 msgstr "シリアル番号が見つかりませんか?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "送信しない"
 
 msgid "Don't show this again"
 msgstr "今後表示しない"
@@ -12377,6 +12393,9 @@ msgstr "各資産の分類とそれの背後にあるテストは<0>リースの
 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "以下の各資産の支払明細は、その支払でこれらの条件から切り出されます。条件を変更すると、それらは再度切り出されます。"
+
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "各試行では指標、ファイルと位置を記録します。すべての位置に結果が記録されると、ステップは完了します。"
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "各セルは、その日の作業に必要な人員に対して配置された人員です"
@@ -14827,6 +14846,9 @@ msgstr "名"
 msgid "First Operation"
 msgstr "最初の操作"
 
+msgid "First page"
+msgstr "最初のページ"
+
 msgid "First week the projected stock goes below zero"
 msgstr "予想在庫が初めてゼロを下回る週"
 
@@ -15793,7 +15815,7 @@ msgid "Hidden"
 msgstr "非表示"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "他の受信者には表示されません"
 
 msgid "Hidden on this step"
 msgstr "このステップで非表示"
@@ -16225,6 +16247,9 @@ msgstr "ICEエクスポート、FY{fiscalYear}"
 
 msgid "Icon Emoji"
 msgstr "アイコン絵文字"
+
+msgid "id"
+msgstr "ID"
 
 msgid "Id"
 msgstr "ID"
@@ -16783,6 +16808,9 @@ msgstr "検査計画"
 
 msgid "Inspection required"
 msgstr "検査が必要"
+
+msgid "Inspection Results"
+msgstr "検査結果"
 
 msgid "Inspection status"
 msgstr "検査ステータス"
@@ -17803,11 +17831,17 @@ msgstr "{total} 件中 {kept} 件を保持しました。"
 msgid "Kept as entered and read in {toCode}:"
 msgstr "入力どおりに保持され、{toCode} で読み取られます:"
 
+msgid "key"
+msgstr "キー"
+
 msgid "Key"
 msgstr "キー"
 
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
+
+msgid "Kind"
+msgstr "種類"
 
 msgid "Kind of record"
 msgstr "レコード種別"
@@ -19675,6 +19709,9 @@ msgstr "メートル法の単位は無効です"
 
 msgid "Metric units are enabled"
 msgstr "メートル法単位が有効です"
+
+msgid "Metrics"
+msgstr "指標"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "初年度控除を決定する中月/四半期中/半年の慣例。"
@@ -21815,6 +21852,9 @@ msgstr "結果がありません"
 msgid "No results found"
 msgstr "検索結果が見つかりません"
 
+msgid "No results yet"
+msgstr "まだ結果がありません"
+
 msgid "No returnable lines for this customer"
 msgstr "この得意先に返却可能な明細がありません"
 
@@ -22431,7 +22471,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "何もインポートされませんでした。これらの行を修正してください："
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "何も送信されません。"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "まだ何もありません。ステップは構成されると値を提供します。"
@@ -22513,6 +22553,9 @@ msgstr "採番"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "保存後に発行される番号は、この方法で週を数えます。発行済みの番号は元の週番号を保持します。"
+
+msgid "Occurred"
+msgstr "発生日時"
 
 msgid "OEE Impact"
 msgstr "OEE影響"
@@ -23298,6 +23341,9 @@ msgstr "作業者は別のバッチ/シリアル番号を選択する必要が�
 
 msgid "Operator must record this step"
 msgstr "作業者がこのステップを記録する必要があります"
+
+msgid "Operator or device"
+msgstr "作業者または装置"
 
 msgid "Operator Pool"
 msgstr "作業者プール"
@@ -24092,7 +24138,7 @@ msgid "Payment to Supplier"
 msgstr "仕入先への支払"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "支払取消済"
 
 msgid "Payments"
 msgstr "支払い"
@@ -24757,8 +24803,14 @@ msgstr "ポータルリンク"
 msgid "Portals"
 msgstr "ポータル"
 
+msgid "Position"
+msgstr "位置"
+
 msgid "Position changed"
 msgstr "ポジション変更"
+
+msgid "Positions"
+msgstr "位置"
 
 msgid "Positive Adjustment"
 msgstr "正の調整"
@@ -24837,7 +24889,7 @@ msgid "Posted once, no corrections."
 msgstr "1回投稿され、訂正はありません。"
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "送信せずに転記しました。後から請求書から送信できます。"
 
 msgid "Posting"
 msgstr "転記"
@@ -26637,6 +26689,9 @@ msgstr "部品とジョブに関連付けられた検査を記録する"
 msgid "Record Payment"
 msgstr "支払を記録"
 
+msgid "Record results"
+msgstr "結果を記録"
+
 msgid "Record scan"
 msgstr "スキャン記録"
 
@@ -27095,6 +27150,9 @@ msgstr "破損データを除去して復元"
 msgid "Remove Employee"
 msgstr "従業員を削除"
 
+msgid "Remove file"
+msgstr "ファイルを除去"
+
 msgid "Remove filter"
 msgstr "絞り込みを除去"
 
@@ -27127,6 +27185,9 @@ msgstr "明細を除去"
 
 msgid "Remove Line"
 msgstr "明細を削除"
+
+msgid "Remove metric"
+msgstr "指標を除去"
 
 msgid "Remove order"
 msgstr "注文を除去"
@@ -27867,6 +27928,9 @@ msgstr "結果の割り当て"
 
 msgid "Results"
 msgstr "結果"
+
+msgid "Results from"
+msgstr "結果の取得元"
 
 msgid "Results recorded: {done}"
 msgstr "記録した結果: {done}"
@@ -29248,7 +29312,7 @@ msgid "Search or create..."
 msgstr "検索または作成..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "検索またはメールアドレスを入力..."
 
 msgid "Search parts..."
 msgstr "部品を検索..."
@@ -29764,22 +29828,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "見積書を送信"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "請求書を送信"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "発注書を送信"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "見積を送信"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "受注を送信"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "仕入先見積を送信"
 
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
@@ -30620,6 +30684,9 @@ msgstr "月別売上高を表示"
 msgid "Show more"
 msgstr "さらに表示"
 
+msgid "Show on the shop floor"
+msgstr "製造現場に表示"
+
 msgid "Show on this document"
 msgstr "この文書に表示"
 
@@ -31304,6 +31371,9 @@ msgstr "ステップが追加されました"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "ステップの詳細は30日間保持されます。このランのステップは削除されました。"
+
+msgid "Step key"
+msgstr "ステップキー"
 
 msgid "Step name"
 msgstr "ステップ名"
@@ -37099,7 +37169,7 @@ msgid "Void {0}"
 msgstr "取消 {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} を取消"
 
 msgid "Void Charge"
 msgstr "カード請求を取消"
@@ -37375,6 +37445,9 @@ msgstr "ようこそ、{companyName}"
 
 msgid "What a backup contains"
 msgstr "バックアップに含まれる内容"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "装置やスクリプトがこのステップを識別する名前。任意。"
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "レンタルユニットの料金の課金単位：1日、1週間、または1ヶ月。各請求期間は、対象となる全日、全週、または全月を請求します。ただし、カレンダー月契約における月額料金の場合は、月の一部に対して日割り計算されます。"

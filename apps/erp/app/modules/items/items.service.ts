@@ -64,6 +64,10 @@ import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import {
+  inspectionSpecColumn,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
+import {
   getReadableIdWithRevision,
   getMaterialId,
   getMaterialDescription
@@ -5693,19 +5697,29 @@ export async function upsertMethodOperationStep(
       })
 ) {
   if ("createdBy" in methodOperationStep) {
-    const { photoCaptures, ...step } = methodOperationStep;
+    const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
     return client
       .from("methodOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      .insert({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
       .select("id")
       .single();
   }
 
-  const { photoCaptures, ...step } = methodOperationStep;
+  const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
   return client
     .from("methodOperationStep")
     .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      sanitize({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
     )
     .eq("id", step.id)
     .select("id")
@@ -5755,6 +5769,8 @@ export async function duplicateMethodOperationStep(
       maxValue: src.maxValue,
       listValues: src.listValues,
       photoCaptures: src.photoCaptures,
+
+      inspectionSpec: src.inspectionSpec,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy

@@ -599,6 +599,10 @@ msgstr "{0} लाइनें मैप करने के लिए"
 msgid "{0} months"
 msgstr "{0} महीने"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "{0} और"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} स्थानांतरित हो रहा है"
@@ -1289,7 +1293,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# चिह्नित पार्ट को आपूर्तिकर्ता चाहिए। एक चुनें या उसका चिह्न हटाएँ।} other {# चिह्नित पार्ट्स को आपूर्तिकर्ता चाहिए। उनमें से एक चुनें या उनके चिह्न हटाएँ।}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} और"
 
 msgid "{name} at {station}"
 msgstr "{name} {station} पर"
@@ -3337,10 +3341,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "प्रिंटिंग सेटिंग्स में एक प्रिंटर जोड़ें ताकि लेबल सीधे प्रिंट कर सकें।"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "इस क्रय आदेश को अनुमोदित करने से पहले {list} में वादा की गई तिथि जोड़ें।"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "इस क्रय आदेश को अंतिम रूप देने से पहले {list} में वादा की गई तिथि जोड़ें।"
 
 msgid "Add a requirement"
 msgstr "एक आवश्यकता जोड़ें"
@@ -3495,6 +3499,9 @@ msgstr "ईवेंट जोड़ें"
 msgid "Add expiration date"
 msgstr "समाप्ति तिथि जोड़ें"
 
+msgid "Add file"
+msgstr "फ़ाइल जोड़ें"
+
 msgid "Add filter"
 msgstr "फ़िल्टर जोड़ें"
 
@@ -3581,6 +3588,9 @@ msgstr "सामग्री जोड़ें"
 
 msgid "Add Member"
 msgstr "सदस्य जोड़ें"
+
+msgid "Add metric"
+msgstr "मेट्रिक जोड़ें"
 
 msgid "Add Model"
 msgstr "मॉडल जोड़ें"
@@ -5741,6 +5751,9 @@ msgstr "अनुलग्नक"
 msgid "Attachments could not be loaded"
 msgstr "अनुलग्नक लोड नहीं किए जा सके"
 
+msgid "Attempt"
+msgstr "प्रयास"
+
 msgid "Attempts"
 msgstr "प्रयास"
 
@@ -6176,7 +6189,7 @@ msgid "Batching"
 msgstr "बैचिंग"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "बीसीसी ईमेल"
@@ -8116,6 +8129,9 @@ msgstr "जल्द ही आ रहा है"
 
 msgid "Coming up"
 msgstr "आने वाला"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "अल्पविराम से अलग करें; '=' के बाद लेबल लिखें (A1=सामने बाईं ओर)। खाली छोड़ने पर हर इकाई का एक परिणाम होगा।"
 
 msgid "comma-separated values"
 msgstr "अल्पविराम से अलग किए गए मान"
@@ -12019,7 +12035,7 @@ msgid "Don't see a serial number?"
 msgstr "सीरियल नंबर नहीं दिख रहा?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "न भेजें"
 
 msgid "Don't show this again"
 msgstr "दोबारा न दिखाएं"
@@ -12377,6 +12393,9 @@ msgstr "प्रत्येक संपत्ति का वर्गीक
 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "प्रत्येक संपत्ति की भुगतान पंक्तियाँ नीचे इन शर्तों से इसके अपने भुगतान पर काट दी जाती हैं। किसी शर्त को बदलने से उन्हें फिर से काट दिया जाता है।"
+
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "हर प्रयास में मेट्रिक्स, फ़ाइलें और स्थान दर्ज होते हैं। हर स्थान का परिणाम आने पर चरण हो गया माना जाएगा।"
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "प्रत्येक सेल उन लोगों को दर्शाता है जो दिन के काम के लिए आवश्यक लोगों के खिलाफ असाइन किए गए हैं।"
@@ -14827,6 +14846,9 @@ msgstr "पहला नाम"
 msgid "First Operation"
 msgstr "पहली ऑपरेशन"
 
+msgid "First page"
+msgstr "पहला पृष्ठ"
+
 msgid "First week the projected stock goes below zero"
 msgstr "पहला सप्ताह जब प्रक्षेपित स्टॉक शून्य से नीचे चला जाता है"
 
@@ -15793,7 +15815,7 @@ msgid "Hidden"
 msgstr "छिपा हुआ"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "अन्य प्राप्तकर्ताओं से छिपा हुआ"
 
 msgid "Hidden on this step"
 msgstr "इस चरण पर छिपा हुआ"
@@ -16225,6 +16247,9 @@ msgstr "ICE निर्यात करें, FY{fiscalYear}"
 
 msgid "Icon Emoji"
 msgstr "आइकन इमोजी"
+
+msgid "id"
+msgstr "id"
 
 msgid "Id"
 msgstr "आईडी"
@@ -16783,6 +16808,9 @@ msgstr "निरीक्षण योजनाएं"
 
 msgid "Inspection required"
 msgstr "निरीक्षण आवश्यक"
+
+msgid "Inspection Results"
+msgstr "निरीक्षण परिणाम"
 
 msgid "Inspection status"
 msgstr "निरीक्षण स्थिति"
@@ -17803,11 +17831,17 @@ msgstr "{total} में से {kept} रखे गए।"
 msgid "Kept as entered and read in {toCode}:"
 msgstr "जैसा दर्ज किया गया वैसा रखा गया, और {toCode} में पढ़ा गया:"
 
+msgid "key"
+msgstr "कुंजी"
+
 msgid "Key"
 msgstr "कुंजी"
 
 msgid "Keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट"
+
+msgid "Kind"
+msgstr "प्रकार"
 
 msgid "Kind of record"
 msgstr "रिकॉर्ड का प्रकार"
@@ -19675,6 +19709,9 @@ msgstr "मीट्रिक इकाइयाँ अक्षम हैं"
 
 msgid "Metric units are enabled"
 msgstr "मीट्रिक इकाइयाँ सक्षम हैं"
+
+msgid "Metrics"
+msgstr "मेट्रिक्स"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "मध्य-महीना / मध्य-त्रैमासिक / आधा-वर्ष सम्मेलन जो पहले वर्ष की कटौती निर्धारित करता है।"
@@ -21815,6 +21852,9 @@ msgstr "कोई परिणाम नहीं"
 msgid "No results found"
 msgstr "कोई परिणाम नहीं मिला"
 
+msgid "No results yet"
+msgstr "अभी कोई परिणाम नहीं"
+
 msgid "No returnable lines for this customer"
 msgstr "इस ग्राहक के लिए कोई रिटर्न योग्य पंक्तियां नहीं"
 
@@ -22431,7 +22471,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "कुछ भी आयात नहीं किया गया। ये लाइनें ठीक करें:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "कुछ भी नहीं भेजा जाएगा।"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "अभी कुछ नहीं। एक चरण केवल तभी मान प्रदान करता है जब इसे कॉन्फ़िगर किया जाता है।"
@@ -22513,6 +22553,9 @@ msgstr "संख्या अनुक्रम"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "सहेजने के बाद जारी होने वाले नंबर इसी तरह सप्ताह गिनेंगे। पहले से जारी नंबर अपना सप्ताह बनाए रखेंगे।"
+
+msgid "Occurred"
+msgstr "घटित हुआ"
 
 msgid "OEE Impact"
 msgstr "OEE प्रभाव"
@@ -23298,6 +23341,9 @@ msgstr "ऑपरेटर को एक अलग बैच/सीरीज़ 
 
 msgid "Operator must record this step"
 msgstr "ऑपरेटर को इस चरण को रिकॉर्ड करना होगा"
+
+msgid "Operator or device"
+msgstr "ऑपरेटर या डिवाइस"
 
 msgid "Operator Pool"
 msgstr "ऑपरेटर पूल"
@@ -24092,7 +24138,7 @@ msgid "Payment to Supplier"
 msgstr "आपूर्तिकर्ता को भुगतान"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "भुगतान अमान्य किया गया"
 
 msgid "Payments"
 msgstr "भुगतान"
@@ -24757,8 +24803,14 @@ msgstr "पोर्टल लिंक"
 msgid "Portals"
 msgstr "पोर्टल"
 
+msgid "Position"
+msgstr "स्थान"
+
 msgid "Position changed"
 msgstr "स्थिति बदल गई"
+
+msgid "Positions"
+msgstr "स्थान"
 
 msgid "Positive Adjustment"
 msgstr "सकारात्मक समायोजन"
@@ -24837,7 +24889,7 @@ msgid "Posted once, no corrections."
 msgstr "एक बार पोस्ट किया गया, कोई सुधार नहीं।"
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "बिना भेजे पोस्ट किया गया। बाद में चालान से भेज सकते हैं।"
 
 msgid "Posting"
 msgstr "पोस्टिंग"
@@ -26637,6 +26689,9 @@ msgstr "एक भाग और एक कार्य से जुड़े �
 msgid "Record Payment"
 msgstr "भुगतान रिकॉर्ड करें"
 
+msgid "Record results"
+msgstr "परिणाम दर्ज करें"
+
 msgid "Record scan"
 msgstr "रिकॉर्ड स्कैन"
 
@@ -27095,6 +27150,9 @@ msgstr "भ्रष्ट डेटा निकालें और पुन�
 msgid "Remove Employee"
 msgstr "कर्मचारी को हटाएँ"
 
+msgid "Remove file"
+msgstr "फ़ाइल निकालें"
+
 msgid "Remove filter"
 msgstr "फ़िल्टर निकालें"
 
@@ -27127,6 +27185,9 @@ msgstr "पंक्ति निकालें"
 
 msgid "Remove Line"
 msgstr "पंक्ति हटाएँ"
+
+msgid "Remove metric"
+msgstr "मेट्रिक निकालें"
 
 msgid "Remove order"
 msgstr "आदेश निकालें"
@@ -27867,6 +27928,9 @@ msgstr "परिणाम मैपिंग"
 
 msgid "Results"
 msgstr "परिणाम"
+
+msgid "Results from"
+msgstr "से परिणाम"
 
 msgid "Results recorded: {done}"
 msgstr "दर्ज परिणाम: {done}"
@@ -29248,7 +29312,7 @@ msgid "Search or create..."
 msgstr "खोजें या बनाएँ..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "ईमेल खोजें या दर्ज करें..."
 
 msgid "Search parts..."
 msgstr "पार्ट्स को खोजें..."
@@ -29764,22 +29828,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "आपूर्तिकर्ताओं को RFQ भेजें"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "अनुमान भेजें"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "चालान भेजें"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "क्रय आदेश भेजें"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "कोटेशन भेजें"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "विक्रय आदेश भेजें"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "आपूर्तिकर्ता कोटेशन भेजें"
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
@@ -30620,6 +30684,9 @@ msgstr "मासिक राजस्व दिखाएं"
 msgid "Show more"
 msgstr "और दिखाएँ"
 
+msgid "Show on the shop floor"
+msgstr "शॉप फ्लोर पर दिखाएं"
+
 msgid "Show on this document"
 msgstr "इस दस्तावेज़ पर दिखाएँ"
 
@@ -31304,6 +31371,9 @@ msgstr "चरण जोड़ा गया"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "चरण विवरण 30 दिनों के लिए रखा जाता है। इस रन के चरण हटाए गए हैं।"
+
+msgid "Step key"
+msgstr "चरण कुंजी"
 
 msgid "Step name"
 msgstr "चरण का नाम"
@@ -37099,7 +37169,7 @@ msgid "Void {0}"
 msgstr "अमान्य करें {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "{readableId} अमान्य करें"
 
 msgid "Void Charge"
 msgstr "शुल्क अमान्य करें"
@@ -37375,6 +37445,9 @@ msgstr "स्वागत है, {companyName}"
 
 msgid "What a backup contains"
 msgstr "बैकअप में क्या शामिल है"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "कोई डिवाइस या स्क्रिप्ट इस चरण को किस नाम से पहचानती है। वैकल्पिक।"
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "एक किराये की इकाई की दर किस अवधि के लिए ली जाती है: एक दिन, एक सप्ताह, या एक महीना। प्रत्येक बिलिंग अवधि उन संपूर्ण दिनों, सप्ताहों या महीनों को बिल करती है जिन्हें यह कवर करता है, सिवाय मासिक दर के एक कैलेंडर-महीने की सहमति पर, जो आंशिक महीने के लिए आनुपातिक है।"

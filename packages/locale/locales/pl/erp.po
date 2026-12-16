@@ -599,6 +599,10 @@ msgstr "{0} linii do mapowania"
 msgid "{0} months"
 msgstr "{0} miesięcy"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "{0} więcej"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} w przemieszczeniu"
@@ -1289,7 +1293,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wybierz dostawcę albo odznacz ją.} few {# zaznaczone części wymagają dostawcy. Wybierz dostawcę albo odznacz je.} many {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.} other {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} więcej"
 
 msgid "{name} at {station}"
 msgstr "{name} na {station}"
@@ -3337,10 +3341,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Dodaj drukarkę w ustawieniach drukowania, aby drukować etykiety bezpośrednio."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Przed zatwierdzeniem tego zamówienia zakupu dodaj datę potwierdzoną do: {list}."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Przed sfinalizowaniem tego zamówienia zakupu dodaj datę potwierdzoną do: {list}."
 
 msgid "Add a requirement"
 msgstr "Dodaj wymaganie"
@@ -3495,6 +3499,9 @@ msgstr "Dodaj zdarzenie"
 msgid "Add expiration date"
 msgstr "Dodaj datę ważności"
 
+msgid "Add file"
+msgstr "Dodaj plik"
+
 msgid "Add filter"
 msgstr "Dodaj filtr"
 
@@ -3581,6 +3588,9 @@ msgstr "Dodaj materiał"
 
 msgid "Add Member"
 msgstr "Dodaj Członka"
+
+msgid "Add metric"
+msgstr "Dodaj metrykę"
 
 msgid "Add Model"
 msgstr "Dodaj model"
@@ -5741,6 +5751,9 @@ msgstr "Załączniki"
 msgid "Attachments could not be loaded"
 msgstr "Nie można załadować załączników"
 
+msgid "Attempt"
+msgstr "Próba"
+
 msgid "Attempts"
 msgstr "Próby"
 
@@ -6176,7 +6189,7 @@ msgid "Batching"
 msgstr "Tworzenie Partii Produkcyjnych"
 
 msgid "BCC"
-msgstr ""
+msgstr "UDW"
 
 msgid "BCC Email"
 msgstr "E-mail UDW"
@@ -8116,6 +8129,9 @@ msgstr "Wkrótce"
 
 msgid "Coming up"
 msgstr "Nadchodzący"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "Oddziel przecinkami; etykieta po '=' (A1=Przód lewo). Puste: jeden wynik na sztukę."
 
 msgid "comma-separated values"
 msgstr "wartości oddzielone przecinkami"
@@ -12019,7 +12035,7 @@ msgid "Don't see a serial number?"
 msgstr "Nie widzisz numeru seryjnego?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Nie wysyłaj"
 
 msgid "Don't show this again"
 msgstr "Nie pokazuj tego ponownie"
@@ -12377,6 +12393,9 @@ msgstr "Klasyfikacja każdego zasobu i testy za nią stoją na <0>szczegółach 
 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Wiersze płatności każdego aktywa poniżej są obliczane na podstawie tych warunków przy jego własnej płatności. Zmiana warunku powoduje ich ponowne obliczenie."
+
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "Każda próba rejestruje metryki, pliki i pozycję. Krok jest zakończony, gdy każda pozycja ma wynik."
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "W każdej komórce znajdują się przydzieleni pracownicy w stosunku do pracowników potrzebnych do pracy tego dnia."
@@ -14827,6 +14846,9 @@ msgstr "Imię"
 msgid "First Operation"
 msgstr "Pierwsza operacja"
 
+msgid "First page"
+msgstr "Pierwsza strona"
+
 msgid "First week the projected stock goes below zero"
 msgstr "Pierwszy tydzień, w którym prognozowany zapas przechodzi poniżej zera"
 
@@ -15793,7 +15815,7 @@ msgid "Hidden"
 msgstr "Ukryte"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Ukryty przed pozostałymi odbiorcami"
 
 msgid "Hidden on this step"
 msgstr "Ukryte na tym kroku"
@@ -16225,6 +16247,9 @@ msgstr "Eksport ICE, RO{fiscalYear}"
 
 msgid "Icon Emoji"
 msgstr "Emoji ikony"
+
+msgid "id"
+msgstr "id"
 
 msgid "Id"
 msgstr "Id"
@@ -16783,6 +16808,9 @@ msgstr "Plany kontroli"
 
 msgid "Inspection required"
 msgstr "Wymagana kontrola"
+
+msgid "Inspection Results"
+msgstr "Wyniki kontroli"
 
 msgid "Inspection status"
 msgstr "Status kontroli"
@@ -17803,11 +17831,17 @@ msgstr "Zachowano {kept} z {total}."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Zachowane tak, jak wprowadzono, i odczytywane w {toCode}:"
 
+msgid "key"
+msgstr "klucz"
+
 msgid "Key"
 msgstr "Klucz"
 
 msgid "Keyboard shortcuts"
 msgstr "Skróty klawiaturowe"
+
+msgid "Kind"
+msgstr "Rodzaj"
 
 msgid "Kind of record"
 msgstr "Rodzaj rekordu"
@@ -19675,6 +19709,9 @@ msgstr "Jednostki metryczne są wyłączone"
 
 msgid "Metric units are enabled"
 msgstr "Jednostki metryczne są włączone"
+
+msgid "Metrics"
+msgstr "Metryki"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Konwencja połowy miesiąca / połowy kwartału / połowy roku, która określa potrącenie w pierwszym roku."
@@ -21815,6 +21852,9 @@ msgstr "Brak wyników"
 msgid "No results found"
 msgstr "Nie znaleziono wyników"
 
+msgid "No results yet"
+msgstr "Brak wyników"
+
 msgid "No returnable lines for this customer"
 msgstr "Brak zwracalnych pozycji dla tego klienta"
 
@@ -22431,7 +22471,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Nic nie zostało zaimportowane. Napraw te pozycje:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Nic nie zostanie wysłane."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nic jeszcze. Krok oferuje wartości dopiero po skonfigurowaniu."
@@ -22513,6 +22553,9 @@ msgstr "Sekwencja numeracji"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Numery wystawione po zapisaniu liczą tygodnie w ten sposób. Numery już wystawione zachowują swój tydzień."
+
+msgid "Occurred"
+msgstr "Wystąpiło"
 
 msgid "OEE Impact"
 msgstr "Wpływ OEE"
@@ -23298,6 +23341,9 @@ msgstr "Operator musi wybrać inną partię/numer seryjny."
 
 msgid "Operator must record this step"
 msgstr "Operator musi zarejestrować ten krok"
+
+msgid "Operator or device"
+msgstr "Operator lub urządzenie"
 
 msgid "Operator Pool"
 msgstr "Pula Operatorów"
@@ -24092,7 +24138,7 @@ msgid "Payment to Supplier"
 msgstr "Płatność dla Dostawcy"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "Unieważniono płatność"
 
 msgid "Payments"
 msgstr "Płatności"
@@ -24757,8 +24803,14 @@ msgstr "Link do portalu"
 msgid "Portals"
 msgstr "Portale"
 
+msgid "Position"
+msgstr "Pozycja"
+
 msgid "Position changed"
 msgstr "Pozycja zmieniona"
+
+msgid "Positions"
+msgstr "Pozycje"
 
 msgid "Positive Adjustment"
 msgstr "Dodatnia Korekta"
@@ -24837,7 +24889,7 @@ msgid "Posted once, no corrections."
 msgstr "Opublikowane raz, bez korekt."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Zaksięgowano bez wysyłania. Możesz ją wysłać później z poziomu faktury."
 
 msgid "Posting"
 msgstr "Księgowanie"
@@ -26637,6 +26689,9 @@ msgstr "Zarejestruj kontrole powiązane z częścią i zleceniem produkcyjnym"
 msgid "Record Payment"
 msgstr "Zarejestruj płatność"
 
+msgid "Record results"
+msgstr "Zapisz wyniki"
+
 msgid "Record scan"
 msgstr "Rejestruj skan"
 
@@ -27095,6 +27150,9 @@ msgstr "Usuń uszkodzone dane i przywróć"
 msgid "Remove Employee"
 msgstr "Usuń pracownika"
 
+msgid "Remove file"
+msgstr "Usuń z listy plik"
+
 msgid "Remove filter"
 msgstr "Usuń z listy filtr"
 
@@ -27127,6 +27185,9 @@ msgstr "Usuń z listy pozycję"
 
 msgid "Remove Line"
 msgstr "Usuń pozycję"
+
+msgid "Remove metric"
+msgstr "Usuń z listy metrykę"
 
 msgid "Remove order"
 msgstr "Usuń z listy zamówienie"
@@ -27867,6 +27928,9 @@ msgstr "Mapowania wyników"
 
 msgid "Results"
 msgstr "Wyniki"
+
+msgid "Results from"
+msgstr "Wyniki z"
 
 msgid "Results recorded: {done}"
 msgstr "Zapisane wyniki: {done}"
@@ -29248,7 +29312,7 @@ msgid "Search or create..."
 msgstr "Szukaj lub utwórz..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Szukaj lub wpisz e-mail..."
 
 msgid "Search parts..."
 msgstr "Wyszukaj części..."
@@ -29764,22 +29828,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Wyślij zapytanie ofertowe do dostawców"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Wyślij wycenę"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Wyślij fakturę"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Wyślij zamówienie zakupu"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Wyślij ofertę"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Wyślij zamówienie sprzedaży"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Wyślij ofertę dostawcy"
 
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"
@@ -30620,6 +30684,9 @@ msgstr "Pokaż przychody ze sprzedaży co miesiąc"
 msgid "Show more"
 msgstr "Pokaż więcej"
 
+msgid "Show on the shop floor"
+msgstr "Pokaż na hali produkcyjnej"
+
 msgid "Show on this document"
 msgstr "Pokaż w tym dokumencie"
 
@@ -31304,6 +31371,9 @@ msgstr "Krok dodany"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Szczegóły kroku są przechowywane przez 30 dni. Kroki tego uruchomienia zostały usunięte."
+
+msgid "Step key"
+msgstr "Klucz kroku"
 
 msgid "Step name"
 msgstr "Nazwa kroku"
@@ -37099,7 +37169,7 @@ msgid "Void {0}"
 msgstr "Unieważnij {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "Unieważnij {readableId}"
 
 msgid "Void Charge"
 msgstr "Unieważnij obciążenie"
@@ -37375,6 +37445,9 @@ msgstr "Witaj, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Co zawiera kopia zapasowa"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "Nazwa, pod jaką urządzenie lub skrypt identyfikuje ten krok. Opcjonalne."
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "Za co pobierana jest stawka wynajmu jednostki: za dzień, tydzień lub miesiąc. Każdy okres rozliczeniowy obciąża całe dni, tygodnie lub miesiące, które obejmuje, z wyjątkiem stawki miesięcznej w umowie na miesiąc kalendarzowy, która jest rozliczana proporcjonalnie za częściowy miesiąc."

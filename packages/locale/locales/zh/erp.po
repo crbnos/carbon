@@ -599,6 +599,10 @@ msgstr "{0} 行待映射"
 msgid "{0} months"
 msgstr "{0} 个月"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "还有 {0} 项"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} 移动中"
@@ -1289,7 +1293,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "另外 {more} 项"
 
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
@@ -3337,10 +3341,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "在打印设置中添加打印机以直接打印标签。"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "在审批此采购订单前，请为 {list} 添加承诺日期。"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "在确定此采购订单前，请为 {list} 添加承诺日期。"
 
 msgid "Add a requirement"
 msgstr "添加要求"
@@ -3495,6 +3499,9 @@ msgstr "添加事件"
 msgid "Add expiration date"
 msgstr "添加到期日期"
 
+msgid "Add file"
+msgstr "添加文件"
+
 msgid "Add filter"
 msgstr "添加筛选条件"
 
@@ -3581,6 +3588,9 @@ msgstr "添加原材料"
 
 msgid "Add Member"
 msgstr "添加成员"
+
+msgid "Add metric"
+msgstr "添加指标"
 
 msgid "Add Model"
 msgstr "添加模型"
@@ -5741,6 +5751,9 @@ msgstr "附件"
 msgid "Attachments could not be loaded"
 msgstr "无法加载附件"
 
+msgid "Attempt"
+msgstr "尝试"
+
 msgid "Attempts"
 msgstr "尝试次数"
 
@@ -6176,7 +6189,7 @@ msgid "Batching"
 msgstr "分批"
 
 msgid "BCC"
-msgstr ""
+msgstr "密送"
 
 msgid "BCC Email"
 msgstr "抄送(BCC)电子邮件"
@@ -8116,6 +8129,9 @@ msgstr "即将推出"
 
 msgid "Coming up"
 msgstr "近期"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "以逗号分隔；‘=’ 后为标签（例如 A1=左前）。留空：每件产品一个结果。"
 
 msgid "comma-separated values"
 msgstr "逗号分隔的值"
@@ -12019,7 +12035,7 @@ msgid "Don't see a serial number?"
 msgstr "看不到序列号？"
 
 msgid "Don't send"
-msgstr ""
+msgstr "不发送"
 
 msgid "Don't show this again"
 msgstr "不再显示"
@@ -12377,6 +12393,9 @@ msgstr "每项资产的分类及其背后的测试在<0>租赁详情</0>中。"
 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "下方每项资产的付款行从这些条款在其付款处生成。更改条款将重新生成。"
+
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "每次尝试都会记录指标、文件和位置。当每个位置都有结果后，该步骤即为完成。"
 
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "每个单元格显示分配的人员与该天工作所需的人员对比。"
@@ -14827,6 +14846,9 @@ msgstr "名字"
 msgid "First Operation"
 msgstr "首次操作"
 
+msgid "First page"
+msgstr "首页"
+
 msgid "First week the projected stock goes below zero"
 msgstr "投影库存首次低于零的周"
 
@@ -15793,7 +15815,7 @@ msgid "Hidden"
 msgstr "已隐藏"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "对其他收件人隐藏"
 
 msgid "Hidden on this step"
 msgstr "在此步骤中隐藏"
@@ -16225,6 +16247,9 @@ msgstr "ICE 导出，FY{fiscalYear}"
 
 msgid "Icon Emoji"
 msgstr "图标表情符号"
+
+msgid "id"
+msgstr "ID"
 
 msgid "Id"
 msgstr "ID"
@@ -16783,6 +16808,9 @@ msgstr "检验计划"
 
 msgid "Inspection required"
 msgstr "需要检验"
+
+msgid "Inspection Results"
+msgstr "检验结果"
 
 msgid "Inspection status"
 msgstr "检验状态"
@@ -17803,11 +17831,17 @@ msgstr "保留了 {total} 个中的 {kept} 个。"
 msgid "Kept as entered and read in {toCode}:"
 msgstr "按原样保留输入内容，并以 {toCode} 读取："
 
+msgid "key"
+msgstr "键"
+
 msgid "Key"
 msgstr "钥匙"
 
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
+
+msgid "Kind"
+msgstr "类型"
 
 msgid "Kind of record"
 msgstr "记录类型"
@@ -19675,6 +19709,9 @@ msgstr "公制单位已禁用"
 
 msgid "Metric units are enabled"
 msgstr "公制单位已启用"
+
+msgid "Metrics"
+msgstr "指标"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "决定首年扣除的月中/季中/半年约定俗成的方法。"
@@ -21815,6 +21852,9 @@ msgstr "无结果"
 msgid "No results found"
 msgstr "未找到结果"
 
+msgid "No results yet"
+msgstr "暂无结果"
+
 msgid "No returnable lines for this customer"
 msgstr "此客户无可退货行"
 
@@ -22431,7 +22471,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "未导入任何内容。修复这些行："
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "将不会发送任何内容。"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "暂无内容。步骤配置后才会提供值。"
@@ -22513,6 +22553,9 @@ msgstr "编号规则"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "保存后签发的编号按此方式计算周数。已签发的编号保留其原周数。"
+
+msgid "Occurred"
+msgstr "发生时间"
 
 msgid "OEE Impact"
 msgstr "OEE 影响"
@@ -23298,6 +23341,9 @@ msgstr "操作员必须选择不同的生产批次/序列号。"
 
 msgid "Operator must record this step"
 msgstr "操作员必须记录此步骤"
+
+msgid "Operator or device"
+msgstr "操作员或设备"
 
 msgid "Operator Pool"
 msgstr "操作员池"
@@ -24092,7 +24138,7 @@ msgid "Payment to Supplier"
 msgstr "向供应商付款"
 
 msgid "Payment voided"
-msgstr ""
+msgstr "付款已作废"
 
 msgid "Payments"
 msgstr "付款"
@@ -24757,8 +24803,14 @@ msgstr "门户链接"
 msgid "Portals"
 msgstr "门户"
 
+msgid "Position"
+msgstr "位置"
+
 msgid "Position changed"
 msgstr "职位已更改"
+
+msgid "Positions"
+msgstr "位置"
 
 msgid "Positive Adjustment"
 msgstr "正向调整"
@@ -24837,7 +24889,7 @@ msgid "Posted once, no corrections."
 msgstr "过账一次，无更正。"
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "已过账但未发送。您可以稍后从发票中发送。"
 
 msgid "Posting"
 msgstr "过账"
@@ -26637,6 +26689,9 @@ msgstr "记录与零件和工作相关的检验"
 msgid "Record Payment"
 msgstr "记录付款"
 
+msgid "Record results"
+msgstr "记录结果"
+
 msgid "Record scan"
 msgstr "记录扫码"
 
@@ -27095,6 +27150,9 @@ msgstr "移除损坏数据并恢复"
 msgid "Remove Employee"
 msgstr "移除员工"
 
+msgid "Remove file"
+msgstr "移除文件"
+
 msgid "Remove filter"
 msgstr "移除筛选"
 
@@ -27127,6 +27185,9 @@ msgstr "移除行"
 
 msgid "Remove Line"
 msgstr "移除行"
+
+msgid "Remove metric"
+msgstr "移除指标"
 
 msgid "Remove order"
 msgstr "移除订单"
@@ -27867,6 +27928,9 @@ msgstr "结果映射"
 
 msgid "Results"
 msgstr "结果"
+
+msgid "Results from"
+msgstr "结果来自"
 
 msgid "Results recorded: {done}"
 msgstr "已记录结果: {done}"
@@ -29248,7 +29312,7 @@ msgid "Search or create..."
 msgstr "搜索或创建..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "搜索或输入电子邮件..."
 
 msgid "Search parts..."
 msgstr "搜索零件..."
@@ -29764,22 +29828,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "发送估价单"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "发送发票"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "发送采购订单"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "发送报价单"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "发送销售订单"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "发送供应商报价"
 
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
@@ -30620,6 +30684,9 @@ msgstr "显示每月收入"
 msgid "Show more"
 msgstr "显示更多"
 
+msgid "Show on the shop floor"
+msgstr "在车间显示"
+
 msgid "Show on this document"
 msgstr "在此文件中显示"
 
@@ -31304,6 +31371,9 @@ msgstr "已添加步骤"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "步骤详情保留30天。此运行的步骤已被删除。"
+
+msgid "Step key"
+msgstr "步骤键"
 
 msgid "Step name"
 msgstr "步骤名称"
@@ -37099,7 +37169,7 @@ msgid "Void {0}"
 msgstr "作废 {0}"
 
 msgid "Void {readableId}"
-msgstr ""
+msgstr "作废 {readableId}"
 
 msgid "Void Charge"
 msgstr "作废卡消费"
@@ -37375,6 +37445,9 @@ msgstr "欢迎，{companyName}"
 
 msgid "What a backup contains"
 msgstr "备份包含的内容"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "设备或脚本用于指代此步骤的名称。可选。"
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "租赁单位的费率按日、周或月计费。每个计费期内对其涵盖的完整天数、周数或月数进行计费，但日历月协议中的月费率除外，该费率按部分月份进行比例分配。"

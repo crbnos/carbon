@@ -111,6 +111,7 @@ import { getUserDefaults } from "~/modules/users/users.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
 import { inheritableInvoiceAutomations } from "../settings/settings.models";
+import { stepResultSpecFields } from "../shared/shared.models";
 import {
   invokeCreate,
   invokePosting,
@@ -9805,6 +9806,7 @@ export const createQuoteOperationStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
@@ -9852,6 +9854,7 @@ export const updateQuoteOperationStep = defineServiceFn({
       minValue: z.number().nullable().optional(),
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()

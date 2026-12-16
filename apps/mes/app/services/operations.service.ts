@@ -8,6 +8,7 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
+import { lockInTransaction } from "@carbon/database/advisory-lock";
 import {
   type Kysely,
   type KyselyDatabase,
@@ -17,9 +18,13 @@ import {
 import { classify } from "@carbon/database/database-error";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
-import { findStoredContentTypes } from "@carbon/database/storage-objects";
+import { findStoredObjects } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
+import {
+  deleteUnitInspectionResults,
+  inspectionResultLockKey
+} from "@carbon/lib/production/inspection-results";
 import {
   type MachineOccupant,
   occupantFromRow
@@ -34,6 +39,7 @@ import type { JSONContent } from "@carbon/react";
 import { async } from "@carbon/utils/async";
 import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
 import { datetime } from "@carbon/utils/datetime";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import {
   checkStepFiles,
   hasRequiredPhoto,
@@ -42,7 +48,6 @@ import {
   type StepFileToStore,
   submittedStepFiles
 } from "@carbon/utils/photo-captures";
-import { requireAffected } from "@carbon/utils/require-affected";
 import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
@@ -57,7 +62,6 @@ import type {
   stepRecordValidator
 } from "./models";
 import { inspectionFailedResult } from "./models";
-import { planStepBackflush } from "./step-backflush";
 import type {
   BaseOperationWithDetails,
   Job,
@@ -417,22 +421,54 @@ export async function getUpstreamOperations(
 }
 
 /**
- * The record's step files go with it (the foreign key cascades). Their
- * storage objects are then unreferenced, and the nightly cleanup removes them.
+ * Undoes a step record and, for a result step, the unit's results with it,
+ * in one transaction. Only the record's author may undo it. The record's step
+ * files go with it (the foreign key cascades); their storage objects are left
+ * for the nightly cleanup.
  */
-export async function deleteAttributeRecord(
-  client: SupabaseClient<Database>,
+export async function deleteStepRecord(
+  db: Kysely<KyselyDatabase>,
   args: { id: string; companyId: string; userId: string }
-) {
-  return requireAffected(
-    client
-      .from("jobOperationStepRecord")
-      .delete()
-      .eq("id", args.id)
-      .eq("companyId", args.companyId)
-      .eq("createdBy", args.userId)
-      .select("id")
-  );
+): Promise<{ deleted: boolean }> {
+  return withTransaction(db, async (trx) => {
+    // A record's step and unit never change, so they are read before the
+    // lock; the delete below re-checks the author where one is required.
+    const record = await trx
+      .selectFrom("jobOperationStepRecord as r")
+      .innerJoin("jobOperationStep as s", (join) =>
+        join
+          .onRef("s.id", "=", "r.jobOperationStepId")
+          .onRef("s.companyId", "=", "r.companyId")
+      )
+      .select(["r.jobOperationStepId", "r.index", "s.inspectionSpec"])
+      .where("r.id", "=", args.id)
+      .where("r.companyId", "=", args.companyId)
+      .executeTakeFirst();
+    if (!record) return { deleted: false };
+    // A result step's record is written by the results (often a device's,
+    // under its API key's author), never typed by one operator: any operator
+    // the operation admits may clear it, to fire the unit again from scratch.
+    const anyAuthor = recordsResults(record.inspectionSpec);
+    // The lock a result takes to decide this unit's step: an undo waits for a
+    // result in flight, and a later result reads what the undo left.
+    await lockInTransaction(
+      trx,
+      inspectionResultLockKey(record.jobOperationStepId, record.index)
+    );
+    let remove = trx
+      .deleteFrom("jobOperationStepRecord")
+      .where("id", "=", args.id)
+      .where("companyId", "=", args.companyId);
+    if (!anyAuthor) remove = remove.where("createdBy", "=", args.userId);
+    const deleted = await remove.executeTakeFirst();
+    if (deleted.numDeletedRows === 0n) return { deleted: false };
+    await deleteUnitInspectionResults(trx, {
+      companyId: args.companyId,
+      jobOperationStepId: record.jobOperationStepId,
+      unitIndex: record.index
+    });
+    return { deleted: true };
+  });
 }
 
 type StepRecordFiles = {
@@ -881,8 +917,10 @@ export async function getJobOperationProcedure(
     client
       .from("jobOperationStep")
       .select(
-        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*)"
+        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*), jobOperationStepResult(unitIndex, position, attempt, verdict)"
       )
+      // Results carry only what each unit's position states need; the open
+      // unit's metrics and files are read when its results window opens.
       .eq("operationId", operationId),
     client
       .from("jobOperationParameter")
@@ -1225,6 +1263,8 @@ export type BatchStep = {
   listValues: string[] | null;
   // Read with `parsePhotoCaptures`.
   photoCaptures: Json | null;
+  // Read with `recordsResults`: a result step is recorded in each job.
+  inspectionSpec: Json | null;
   // The reference material, taken from the first member carrying the step
   // (the same procedure step on every job).
   description: Json | null;
@@ -1296,7 +1336,7 @@ export async function getBatchWorkInstructions(
     client
       .from("jobOperationStep")
       .select(
-        "id, operationId, name, type, sortOrder, required, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, description, jobOperationStepSlide(id, imagePath, caption, sortOrder, annotations), jobOperationStepRecord(index, value, numericValue, booleanValue, userValue)"
+        "id, operationId, name, type, sortOrder, required, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, inspectionSpec, description, jobOperationStepSlide(id, imagePath, caption, sortOrder, annotations), jobOperationStepRecord(index, value, numericValue, booleanValue, userValue)"
       )
       .in("operationId", memberIds)
       .eq("companyId", args.companyId),
@@ -1323,6 +1363,7 @@ export async function getBatchWorkInstructions(
         maxValue: step.maxValue ?? null,
         listValues: step.listValues ?? null,
         photoCaptures: step.photoCaptures ?? null,
+        inspectionSpec: step.inspectionSpec ?? null,
         description: step.description ?? null,
         slides: step.jobOperationStepSlide ?? [],
         perMember: []
@@ -1787,132 +1828,6 @@ export async function getJobMaterialsByOperationId(
       trackedInputs: trackedInputs.data ?? []
     };
   }
-}
-
-/**
- * Backflush untracked materials when a job operation STEP is recorded. Units are
- * built one at a time; an untracked (not serial/batch) part is consumed as the
- * step that "owns" it is recorded, so recording that step issues one unit's worth
- * automatically instead of making the operator issue it by hand (tracked parts
- * still require a scan). `planStepBackflush` decides which step owns a part and
- * how much to issue. Eligibility mirrors backflush_job_materials (Material/Part/Consumable,
- * not Make to Order, untracked). Issue failures (e.g. insufficient stock) are
- * collected, not thrown — the part simply stays unissued and manually issuable.
- */
-export async function backflushUntrackedMaterialsOnStepRecord(
-  client: SupabaseClient<Database>,
-  args: { jobOperationStepId: string; companyId: string; userId: string }
-) {
-  const step = await client
-    .from("jobOperationStep")
-    .select("id, operationId")
-    .eq("id", args.jobOperationStepId)
-    .eq("companyId", args.companyId)
-    .single();
-  if (step.error || !step.data.operationId) return { error: step.error };
-  const operationId = step.data.operationId;
-
-  const [steps, operation] = await Promise.all([
-    client
-      .from("jobOperationStep")
-      .select("id")
-      .eq("operationId", operationId)
-      .order("sortOrder", { ascending: true })
-      .order("id", { ascending: true }),
-    client
-      .from("jobOperation")
-      .select("id, jobMakeMethodId")
-      .eq("id", operationId)
-      .single()
-  ]);
-  const firstStepId = steps.data?.[0]?.id;
-  if (steps.error || !firstStepId) return { error: steps.error };
-  if (operation.error || !operation.data?.jobMakeMethodId) {
-    return { error: operation.error };
-  }
-  const stepIds = steps.data.map((s) => s.id);
-
-  const materials = await client
-    .from("jobMaterial")
-    .select("id, itemId, quantity, quantityIssued, methodType, jobOperationId")
-    .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
-    .eq("companyId", args.companyId)
-    .in("itemType", ["Material", "Part", "Consumable"])
-    .neq("methodType", "Make to Order")
-    .eq("requiresSerialTracking", false)
-    .eq("requiresBatchTracking", false);
-  if (materials.error || !materials.data?.length) {
-    return { error: materials.error };
-  }
-
-  // Falls back to the bare links against a pre-migration schema.
-  let stepLinks = await client
-    .from("jobMaterialStep")
-    .select("jobMaterialId, jobOperationStepId, quantity")
-    .in(
-      "jobMaterialId",
-      materials.data.map((m) => m.id)
-    );
-  if (isMissingQuantityColumn(stepLinks.error)) {
-    stepLinks = (await client
-      .from("jobMaterialStep")
-      .select("jobMaterialId, jobOperationStepId")
-      .in(
-        "jobMaterialId",
-        materials.data.map((m) => m.id)
-      )) as unknown as typeof stepLinks;
-  }
-  if (stepLinks.error) return { error: stepLinks.error };
-
-  const records = await client
-    .from("jobOperationStepRecord")
-    .select("jobOperationStepId, index")
-    .in("jobOperationStepId", stepIds);
-  if (records.error) return { error: records.error };
-
-  const issues = planStepBackflush({
-    operationId,
-    stepIds,
-    materials: materials.data,
-    stepLinks: (stepLinks.data ?? []).map((link) => ({
-      jobMaterialId: link.jobMaterialId,
-      jobOperationStepId: link.jobOperationStepId,
-      quantity: link.quantity ?? null
-    })),
-    records: records.data ?? []
-  });
-
-  const issuedById = new Map(
-    materials.data.map((m) => [m.id, m.quantityIssued ?? 0])
-  );
-  const failures: string[] = [];
-  for (const issue of issues) {
-    const issued = await erpPosting(
-      "issue",
-      { client, companyId: args.companyId, userId: args.userId },
-      {
-        id: operationId,
-        type: "partToOperation",
-        itemId: issue.itemId,
-        materialId: issue.materialId,
-        quantity: issue.quantity,
-        adjustmentType: "Negative Adjmt.",
-        // quantityIssued was read with no lock: the ERP issues only what
-        // still reaches the step's target under the material's lock.
-        maxQuantityIssued:
-          (issuedById.get(issue.materialId) ?? 0) + issue.quantity
-      }
-    );
-    if (issued.error) failures.push(issued.error.message || issue.itemId);
-  }
-
-  return {
-    error: failures.length
-      ? new Error(
-          `Backflush failed for ${failures.length} material(s): ${failures.join("; ")}`
-        )
-      : null
-  };
 }
 
 export async function getJobOperationsAssignedToEmployee(
@@ -2756,7 +2671,13 @@ async function writeStepRecords(
       withTransaction(db, async (trx) => {
         const steps = await trx
           .selectFrom("jobOperationStep")
-          .select(["id", "type", "operationId", "photoCaptures"])
+          .select([
+            "id",
+            "type",
+            "operationId",
+            "photoCaptures",
+            "inspectionSpec"
+          ])
           .where("id", "in", [
             ...new Set(records.map((r) => r.jobOperationStepId))
           ])
@@ -2809,7 +2730,7 @@ async function writeStepRecords(
         const submitted = records.map((record) =>
           submittedStepFiles(record.files, record.value)
         );
-        const stored = await findStoredContentTypes(trx, {
+        const stored = await findStoredObjects(trx, {
           bucket: getCompanyPrivateBucket(companyId),
           names: submitted.flat().map((file) => file.path)
         });
@@ -2831,6 +2752,13 @@ async function writeStepRecords(
               args.operationIds
                 ? "A step is not part of this batch"
                 : "Job operation step not found"
+            );
+          }
+          // A result step is decided by its results, one per position
+          // (`recordInspectionResult`), never by a pass/fail chosen here.
+          if (recordsResults(step.inspectionSpec)) {
+            throw new StepRecordRefusal(
+              "This step records a result for each position"
             );
           }
           const held =
@@ -3011,7 +2939,11 @@ export async function completeAllStepsForUnit(
   data: {
     count: number;
     skippedForPhotos: number;
-    backflushError: Error | null;
+    /**
+     * A step the override recorded, for the caller to queue the backflush
+     * on: the backflush covers the whole operation, so one is enough.
+     */
+    recordedStepId: string | null;
   } | null;
   error: PostgrestError | null;
 }> {
@@ -3020,7 +2952,9 @@ export async function completeAllStepsForUnit(
   // reading or stamping another company's steps.
   const steps = await client
     .from("jobOperationStep")
-    .select("id, type, photoCaptures, jobOperationStepRecord(index)")
+    .select(
+      "id, type, photoCaptures, inspectionSpec, jobOperationStepRecord(index)"
+    )
     .eq("operationId", args.operationId)
     .eq("companyId", args.companyId);
   if (steps.error) return { data: null, error: steps.error };
@@ -3028,14 +2962,16 @@ export async function completeAllStepsForUnit(
   const unrecorded = (steps.data ?? []).filter(
     (s) => !(s.jobOperationStepRecord ?? []).some((r) => r.index === args.index)
   );
-  // A required photo has no override: the operator still takes it.
+  // A required photo has no override: the operator still takes it. Nor has a
+  // result step: its pass/fail comes from its results.
   const needsPhotos = (s: (typeof unrecorded)[number]) =>
-    s.type === "Inspection" && hasRequiredPhoto(s.photoCaptures);
+    s.type === "Inspection" &&
+    (hasRequiredPhoto(s.photoCaptures) || recordsResults(s.inspectionSpec));
   const missing = unrecorded.filter((s) => !needsPhotos(s));
   const skippedForPhotos = unrecorded.length - missing.length;
   if (missing.length === 0) {
     return {
-      data: { count: 0, skippedForPhotos, backflushError: null },
+      data: { count: 0, skippedForPhotos, recordedStepId: null },
       error: null
     };
   }
@@ -3051,24 +2987,11 @@ export async function completeAllStepsForUnit(
   );
   if (insert.error) return { data: null, error: insert.error };
 
-  // The override marks steps done without their per-step data capture, so it
-  // must still consume the untracked materials those steps own for this unit —
-  // otherwise recording via the override under-issues vs. recording step by step
-  // (which backflushes on every record). The backflush is idempotent and
-  // operation-wide, so one call after the inserts tops up this unit's shortfall.
-  // Non-blocking: a failure (e.g. insufficient stock) leaves parts manually
-  // issuable, matching the per-step record path.
-  const backflush = await backflushUntrackedMaterialsOnStepRecord(client, {
-    jobOperationStepId: missing[0].id,
-    companyId: args.companyId,
-    userId: args.createdBy
-  });
-
   return {
     data: {
       count: missing.length,
       skippedForPhotos,
-      backflushError: backflush.error ?? null
+      recordedStepId: missing[0].id
     },
     error: null
   };

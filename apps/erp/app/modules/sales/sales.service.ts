@@ -165,6 +165,10 @@ import {
   formatPercent,
   moneyFormatOptions
 } from "@carbon/utils/format";
+import {
+  inspectionSpecColumn,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
 import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
 import {
   buildLessorSchedule,
@@ -6248,19 +6252,29 @@ export async function upsertQuoteOperationStep(
       })
 ) {
   if ("createdBy" in quoteOperationStep) {
-    const { photoCaptures, ...step } = quoteOperationStep;
+    const { photoCaptures, inspectionSpec, key, ...step } = quoteOperationStep;
     return client
       .from("quoteOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      .insert({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
       .select("id")
       .single();
   }
 
-  const { photoCaptures, ...step } = quoteOperationStep;
+  const { photoCaptures, inspectionSpec, key, ...step } = quoteOperationStep;
   return client
     .from("quoteOperationStep")
     .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      sanitize({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
     )
     .eq("id", step.id)
     .select("id")
