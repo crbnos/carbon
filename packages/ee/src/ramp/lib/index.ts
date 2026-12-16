@@ -16,4 +16,5 @@ export * from "./payment-requests";
 export * from "./provider";
 export * from "./service";
 export * from "./state";
+export * from "./vendors";
 export * from "./webhook";

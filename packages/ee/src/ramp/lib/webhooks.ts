@@ -14,6 +14,7 @@ import {
   readStoredRampMetadata
 } from "./connection";
 import { RampIntegrationMetadataSchema } from "./models";
+import { rampOwnsCodingSurface } from "./modes";
 import { patchRampWebhook } from "./state";
 
 /**
@@ -29,6 +30,21 @@ export const RAMP_WEBHOOK_EVENT_TYPES = [
   "payments.updated",
   "reimbursements.ready_to_sync",
   "purchase_orders.updated"
+] as const;
+
+/**
+ * What an install subscribes to beside another accounting system. That system
+ * drains the ready-to-sync queues, so Carbon watches the bills and vendors
+ * themselves.
+ */
+const RAMP_PUSH_ONLY_WEBHOOK_EVENT_TYPES = [
+  ...RAMP_WEBHOOK_EVENT_TYPES,
+  "bills.approved",
+  "bills.archived",
+  "bills.rejected",
+  "vendors.activated",
+  "vendors.approved",
+  "vendors.updated"
 ] as const;
 
 /** The webhook-create response Carbon reads (`id` + signing `secret`). */
@@ -81,7 +97,9 @@ export async function ensureRampWebhook(
     await client.createWebhook(
       {
         endpoint_url: `${originUrl}/api/webhook/ramp/${companyId}`,
-        event_types: [...RAMP_WEBHOOK_EVENT_TYPES]
+        event_types: rampOwnsCodingSurface(parsed.data)
+          ? [...RAMP_WEBHOOK_EVENT_TYPES]
+          : [...RAMP_PUSH_ONLY_WEBHOOK_EVENT_TYPES]
       },
       // Entity-scoped idempotency key — one webhook per company connection, so a
       // retried install cannot register a duplicate webhook at Ramp.

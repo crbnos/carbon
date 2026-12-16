@@ -24,7 +24,8 @@ asks which system that is.
   card liability account is set, Carbon also sends your chart of accounts to Ramp so
   your team can code spend there.
 - **Another system posts my ledger.** Your other accounting system stays connected
-  to Ramp and keeps posting the spend. Carbon only reads back which bills were paid.
+  to Ramp and keeps posting the spend. Carbon reads back which bills were paid, and
+  can bring in more: see [When another system posts your ledger](#when-another-system-posts-your-ledger).
 
 In both modes, Carbon sends purchase orders and draft bills to Ramp, and creates
 their vendors there. Two things to know:
@@ -104,12 +105,49 @@ their vendors there. Two things to know:
 
   You land back in Carbon. A sandbox connection shows a **Sandbox** badge on the
   Ramp card. Open the Ramp integration and choose what syncs under **Sync**.
-  Everything is on to start with.
+  Everything is on to start with, except the switches in
+  [When another system posts your ledger](#when-another-system-posts-your-ledger).
 
   If you picked **Carbon is my accounting system**, also fill in the accounts under
   **Accounts**. Card spend can't sync until **Card liability account** is set.
   </Step>
 </Steps>
+
+## When another system posts your ledger
+
+These switches are for invoices that start in Ramp, beside an accounting system such
+as QuickBooks Online. They are all off until you turn them on.
+
+| Switch | What it does |
+| --- | --- |
+| **Bills for purchase orders** | An approved bill that is matched to a Carbon purchase order in Ramp becomes a posted purchase invoice in Carbon. All other bills stay in Ramp. |
+| **Bill adjustments** | When Carbon posts that invoice differently from how Ramp coded the bill, QuickBooks Online gets a journal entry for the difference. |
+| **All paid bills** | Every paid bill Carbon knows gets its payment in Carbon. If Ramp takes a payment back, Carbon voids it. |
+| **Vendors** | Vendors in Ramp that you pay bills to become suppliers in Carbon. |
+
+Under **Accounts**, set the bank account and the card account that bill payments come
+from. A paid bill waits in Sync Activity until its account is set.
+
+How bills behave:
+
+- **Match the lines in Ramp.** Each bill line for something you ordered has to be
+  matched to its purchase order line. Any other line, such as freight, has to be coded
+  to an account that is mapped in Carbon's accounting integration.
+- **A change in Ramp replaces the invoice.** If a bill's amounts or lines change, Carbon
+  voids its invoice and posts a new one. If the bill is deleted, Carbon voids the
+  invoice. Once a payment is recorded, Carbon leaves the invoice alone and Sync
+  Activity asks you to settle the difference.
+
+How vendors behave:
+
+- **Every active vendor you pay bills to comes in**, the ones already in Ramp too. Card
+  merchants don't.
+- **Carbon looks for the supplier first**, by the vendor's link in your accounting
+  system, a contact's email, then the name. It creates a supplier only when nothing
+  matches.
+- **When several suppliers match, you decide.** Sync Activity names them. Enter the
+  right supplier's ID as the vendor's external ID in Ramp, and the next sync links it.
+- **After that, edit the supplier in Carbon.** Later changes in Ramp aren't copied.
 
 ## What Carbon can do in Ramp
 

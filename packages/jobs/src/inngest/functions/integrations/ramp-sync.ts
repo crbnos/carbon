@@ -18,6 +18,7 @@ import {
 } from "@carbon/ee/accounting";
 import {
   getRampIntegration,
+  isRampInboundFamilyEnabled,
   pushChartOfAccounts,
   pushCostCenters,
   pushProjects,
@@ -45,6 +46,7 @@ import { pushRampPaymentRequests } from "./ramp-sync-payment-request";
 import { syncRampReimbursements } from "./ramp-sync-reimbursement-family";
 import { syncRampRepayments } from "./ramp-sync-repayment";
 import type { RampSyncContext } from "./ramp-sync-shared";
+import { syncRampVendors } from "./ramp-sync-vendors";
 import { reconcileEntities } from "./reconcile-executor";
 import { resolveSyncProvider } from "./sync-provider";
 import { loadIntegrationTopology } from "./topology";
@@ -175,6 +177,15 @@ export const rampSyncFunction = inngest.createFunction(
         };
       }
     });
+
+    // Before the outbound push, so an order for a supplier that is in Ramp
+    // already goes out on that vendor.
+    const vendorResult = isRampInboundFamilyEnabled("vendors", metadata)
+      ? await step.run("ramp-vendors", async () => {
+          const topology = await loadIntegrationTopology(client, companyId);
+          return syncRampVendors(ctx, ramp, topology.accounting?.integrationId);
+        })
+      : { created: 0, linked: 0, failed: 0 };
 
     // Outbound correctness, and the other half of `ramp-subscriptions` above.
     // Converging the subscriptions only fixes the NEXT event: a purchase order
@@ -355,6 +366,7 @@ export const rampSyncFunction = inngest.createFunction(
       coaResult,
       costCenterResult,
       projectResult,
+      vendorResult,
       outboundResult,
       paymentRequestResult,
       cardResult,
@@ -397,6 +409,7 @@ export const rampSyncFunction = inngest.createFunction(
       chartOfAccounts: coaResult,
       costCenters: costCenterResult,
       projects: projectResult,
+      vendors: vendorResult,
       outbound: outboundResult,
       paymentRequests: paymentRequestResult,
       card: cardResult,

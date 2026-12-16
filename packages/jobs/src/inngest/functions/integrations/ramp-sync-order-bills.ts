@@ -67,6 +67,7 @@ import { recordRampFamilyError } from "./ramp-sync-observability";
 import { readRampBill } from "./ramp-sync-paid-bills";
 import { isRampEntityInScope } from "./ramp-sync-policy";
 import {
+  clearSettledRampRows,
   type FailItem,
   type FamilyResult,
   getRampCurrencyDecimals,
@@ -752,35 +753,6 @@ async function findUnlistedBillIds(
 }
 
 /**
- * Clear the rows of bills this run had nothing to say about. Every approved
- * bill is compared on every run, so a row for a bill that raised nothing is
- * about a problem that is gone.
- */
-async function clearSettledBillRows(
-  ctx: RampSyncContext,
-  failedIds: string[]
-): Promise<void> {
-  try {
-    await ctx.db
-      .deleteFrom("accountingSyncOperation")
-      .where("companyId", "=", ctx.companyId)
-      .where("integration", "=", "ramp")
-      .where("entityType", "=", RAMP_BILL_ENTITY)
-      .where("direction", "=", "pull-from-accounting")
-      .where("status", "in", ["Warning", "Pending", "Failed"])
-      .$if(failedIds.length > 0, (query) =>
-        query.where("entityId", "not in", failedIds)
-      )
-      .execute();
-  } catch (error) {
-    logger.error("Clearing resolved Ramp bill rows threw", {
-      companyId: ctx.companyId,
-      error
-    });
-  }
-}
-
-/**
  * Bring the bills for Carbon's purchase orders into Carbon as posted purchase
  * invoices, and take back those that changed or went away in Ramp.
  *
@@ -871,8 +843,9 @@ export async function syncRampOrderBills(
         bill ?? { id: billId, archived_at: now("UTC").toAbsoluteString() }
       ]);
     }
-    await clearSettledBillRows(
+    await clearSettledRampRows(
       ctx,
+      RAMP_BILL_ENTITY,
       failed.map((item) => item.id)
     );
     await resolveRampFamilyFailure(ctx, "bills");

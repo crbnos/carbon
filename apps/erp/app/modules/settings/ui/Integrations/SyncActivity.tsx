@@ -221,6 +221,8 @@ const ENTITY_LABELS: Record<string, string> = {
   syncConfirm: "Ramp Confirmation",
   // One row per Ramp inbound family (the entity id) that could not run.
   rampFamily: "Ramp Sync",
+  // A vendor of Ramp a person has to match, by its id there.
+  rampVendor: "Ramp Vendor",
   billPostingDate: "Bill Posting Date"
 };
 

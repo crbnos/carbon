@@ -17,6 +17,11 @@ import {
   RampTransferSchema,
   RampVendorSchema
 } from "./models";
+import {
+  type RampVendorContact,
+  RampVendorContactSchema,
+  RampVendorProfileSchema
+} from "./vendors";
 
 const logger = getLogger("ee", "ramp");
 
@@ -416,6 +421,28 @@ export class RampClient {
       params,
       RampVendorSchema
     );
+  }
+
+  /** Active vendors with their names, type and address, a page at a time. */
+  listVendorProfiles() {
+    return this.listPaginated(
+      "/developer/v1/vendors",
+      { is_active: "true" },
+      RampVendorProfileSchema
+    );
+  }
+
+  /** One vendor's contacts. */
+  async readVendorContacts(vendorId: string): Promise<RampVendorContact[]> {
+    const contacts: RampVendorContact[] = [];
+    for await (const page of this.listPaginated(
+      `/developer/v1/vendors/${encodeURIComponent(vendorId)}/contacts`,
+      undefined,
+      RampVendorContactSchema
+    )) {
+      contacts.push(...page);
+    }
+    return contacts;
   }
 
   // =================================================================

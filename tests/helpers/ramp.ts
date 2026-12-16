@@ -19,7 +19,9 @@ import {
   type RampBill,
   RampClient,
   type RampIntegrationMetadata,
-  type RampTransaction
+  type RampTransaction,
+  type RampVendorContact,
+  type RampVendorProfile
 } from "@carbon/ee/ramp.server";
 import type { RampSyncContext } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -74,6 +76,9 @@ export function rampApi() {
     /** Draft bills, as Carbon created them (`POST /bills/drafts`) or a test put them. */
     drafts: [] as { id: string; remote_id?: string }[],
     transactions: [] as RampTransaction[],
+    vendors: [] as RampVendorProfile[],
+    /** People at a vendor, by its id. */
+    vendorContacts: new Map<string, RampVendorContact[]>(),
     /** Purchase orders by id, as Ramp returns them. */
     purchaseOrders: new Map<string, unknown>(),
     requests,
@@ -105,7 +110,22 @@ export function rampApi() {
       if (billId && billId !== "drafts") {
         return billById(billId);
       }
+      const contactsOf = url.pathname.match(
+        /^\/developer\/v1\/vendors\/([^/]+)\/contacts$/
+      )?.[1];
+      if (contactsOf) {
+        return Response.json({
+          data: api.vendorContacts.get(contactsOf) ?? []
+        });
+      }
       switch (url.pathname) {
+        case "/developer/v1/vendors":
+          return Response.json({
+            data: api.vendors.filter(
+              (vendor) =>
+                !url.searchParams.has("is_active") || vendor.is_active !== false
+            )
+          });
         case "/developer/v1/bills":
           return Response.json({
             data: api.bills.filter(
