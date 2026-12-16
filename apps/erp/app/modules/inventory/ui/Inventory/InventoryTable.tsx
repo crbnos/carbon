@@ -696,7 +696,8 @@ const InventoryTable = memo(
           }
         ]}
         primaryAction={
-          <div className="flex items-center gap-2">
+          // Wraps beside an open item panel instead of widening the list past it.
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Combobox
               aria-label={t`Location`}
               asButton
