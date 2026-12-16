@@ -219,15 +219,20 @@ function MetricList({
   spec: InspectionSpec["metrics"];
 }) {
   const byKey = new Map(spec.map((m) => [m.key, m]));
+  // The spec's order; a metric the spec no longer names goes last.
+  const order = new Map(spec.map((m, i) => [m.key, i]));
   const entries = Object.entries(metrics).toSorted(
-    ([a], [b]) =>
-      (spec.findIndex((m) => m.key === a) + 1 || Infinity) -
-      (spec.findIndex((m) => m.key === b) + 1 || Infinity)
+    ([a], [b]) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity)
   );
-  const shown = entries.filter(
-    ([key, reading]) => byKey.get(key)?.display !== false || !inLimits(reading)
-  );
-  const folded = entries.filter((entry) => !shown.includes(entry));
+  const shown: typeof entries = [];
+  const folded: typeof entries = [];
+  for (const entry of entries) {
+    const [key, reading] = entry;
+    (byKey.get(key)?.display !== false || !inLimits(reading)
+      ? shown
+      : folded
+    ).push(entry);
+  }
   const item = ([key, reading]: [string, MetricReading]) => (
     <li key={key} className="tabular-nums">
       <span className="text-muted-foreground">

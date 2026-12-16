@@ -46,7 +46,6 @@ import { nanoid } from "nanoid";
 import {
   type Dispatch,
   type SetStateAction,
-  useEffect,
   useMemo,
   useRef,
   useState
@@ -154,202 +153,62 @@ export function InspectionResultPanel({
     (best, r) => (!best || r.occurredAt > best.occurredAt ? r : best),
     null
   );
-  const [picked, setPicked] = useState<string | null>(null);
-  // A new result, or another unit, hands focus back to the station.
-  useEffect(() => setPicked(null), [newest?.id, activeStep]);
+  // A tap holds only until a new result arrives or the unit changes: then
+  // focus goes back to the station. Kept with what it was made against, so
+  // nothing resets it after the fact.
+  const anchor = `${activeStep}:${newest?.id ?? ""}`;
+  const [picked, setPicked] = useState<{
+    key: string | null;
+    anchor: string;
+  }>();
+  const pick = (key: string | null) => setPicked({ key, anchor });
 
   if (!spec || !outcome || outcome.positions.length === 0) return null;
   const positions = outcome.positions;
-  const focusKey =
-    picked ??
-    newest?.position ??
-    positions.find((p) => p.state !== "Pass")?.key ??
-    positions[0]!.key;
-  const index = Math.max(
-    0,
-    positions.findIndex((p) => p.key === focusKey)
+  const index = focusIndex(
+    positions,
+    picked?.anchor === anchor ? picked.key : undefined,
+    newest?.position
   );
   const position = positions[index]!;
   const next = positions[index + 1];
   const result = latest.get(position.key);
   const hasPositions = spec.positions.length > 0;
-  const passed = positions.filter((p) => p.state === "Pass").length;
-  const total = positions.length;
-  const shownMetrics = spec.metrics.filter((m) => m.display);
   const shownImages = new Set(
     spec.files.filter((f) => f.display && f.accept === "image").map((f) => f.id)
-  );
-  const images = (result?.files ?? []).filter((f) =>
-    shownImages.has(f.captureId)
   );
 
   return (
     <section className="@container flex w-full flex-col rounded-lg border bg-card">
       {hasPositions && (
-        <div className="flex flex-col gap-3 border-b p-4">
-          <div className="flex items-center justify-between gap-2">
-            <Subheading variant="light" as="h3">
-              <Trans>Results</Trans>
-            </Subheading>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              <Trans>
-                {passed} of {total} passed
-              </Trans>
-            </span>
-          </div>
-          <ul className="flex flex-wrap gap-2">
-            {positions.map((p) => (
-              <li key={p.key ?? ""}>
-                <PositionTile
-                  label={p.label}
-                  state={p.state}
-                  attempts={p.attempts}
-                  selected={p.key === position.key}
-                  onSelect={() => setPicked(p.key)}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+        <PositionTiles
+          positions={positions}
+          focusKey={position.key}
+          onSelect={pick}
+        />
       )}
 
       <div className="flex flex-col gap-4 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-medium">
-              {hasPositions ? position.label : step.name}
-            </p>
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {result ? (
-                <>
-                  {t`Attempt ${result.attempt}`} ·{" "}
-                  <DateTime value={result.occurredAt} variant="time" /> ·{" "}
-                  {result.source}
-                </>
-              ) : (
-                <Trans>No result yet</Trans>
-              )}
-            </p>
-          </div>
-          {result && <VerdictBadge verdict={result.verdict} />}
-        </div>
-
-        {result?.verdict === "Fail" && result.failureReason && (
-          <Alert variant="destructive">
-            <LuTriangleAlert />
-            <AlertDescription>{result.failureReason}</AlertDescription>
-          </Alert>
-        )}
+        <ResultHeading
+          label={hasPositions ? position.label : (step.name ?? "")}
+          result={result}
+        />
 
         <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="flex min-w-0 flex-col gap-4">
             {result ? (
-              images.map((f) => (
-                <a
-                  key={f.id}
-                  href={getPrivateUrl(f.path)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block overflow-hidden rounded-lg border bg-muted/40"
-                >
-                  <img
-                    src={getPrivateUrl(f.path)}
-                    alt={f.label}
-                    className="mx-auto max-h-[22rem] w-full object-contain"
-                  />
-                </a>
-              ))
+              <ResultImages result={result} shownImages={shownImages} />
             ) : (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center">
-                <span className="flex items-center gap-2 text-base font-medium">
-                  <span
-                    className="size-2 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none"
-                    aria-hidden="true"
-                  />
-                  {spec.source === "operator" ? (
-                    <Trans>Waiting for a result</Trans>
-                  ) : (
-                    <Trans>Waiting for the device</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  <Trans>
-                    The result shows here as soon as it is recorded.
-                  </Trans>
-                </span>
-              </div>
+              <WaitingForResult source={spec.source} />
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            {shownMetrics.length > 0 && (
-              <dl className="grid grid-cols-2 gap-2 @md:grid-cols-3 @3xl:grid-cols-1">
-                {shownMetrics.map((m) => {
-                  const reading = result?.metrics[m.key];
-                  // The limits the result was judged by; before one, today's.
-                  const min = reading ? reading.min : m.min;
-                  const max = reading ? reading.max : m.max;
-                  const out = reading ? !inLimits(reading) : false;
-                  return (
-                    <div
-                      key={m.key}
-                      className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/40 p-3"
-                    >
-                      <dt className="truncate text-xs font-medium text-muted-foreground">
-                        {m.label}
-                      </dt>
-                      <dd className="flex items-baseline gap-1 tabular-nums">
-                        <span
-                          className={cn(
-                            "text-xl font-semibold",
-                            !reading && "text-muted-foreground",
-                            out && "text-red-500"
-                          )}
-                        >
-                          {reading ? metricText(reading.value) : "–"}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {reading?.unit ?? m.unit}
-                        </span>
-                        {out && (
-                          <LuTriangleAlert
-                            className="size-4 shrink-0 self-center text-red-500"
-                            aria-label={t`Outside limits`}
-                          />
-                        )}
-                      </dd>
-                      {(min !== null || max !== null) && (
-                        <dd className="text-xs text-muted-foreground tabular-nums">
-                          {limitText(min, max)}
-                        </dd>
-                      )}
-                    </div>
-                  );
-                })}
-              </dl>
-            )}
-
-            {result && result.files.length > 0 && (
-              <div className="flex flex-wrap gap-2 @3xl:flex-col @3xl:items-stretch">
-                {result.files.map((f) => (
-                  <Button
-                    key={f.id}
-                    asChild
-                    variant="secondary"
-                    size="lg"
-                    leftIcon={
-                      shownImages.has(f.captureId) ? <LuImage /> : <LuFile />
-                    }
-                  >
-                    <a
-                      href={getPrivateUrl(f.path)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {f.label}
-                    </a>
-                  </Button>
-                ))}
-              </div>
+            <ResultReadings
+              metrics={spec.metrics.filter((m) => m.display)}
+              result={result}
+            />
+            {result && (
+              <ResultFiles result={result} shownImages={shownImages} />
             )}
           </div>
         </div>
@@ -360,7 +219,7 @@ export function InspectionResultPanel({
               size="lg"
               variant="secondary"
               rightIcon={<LuArrowRight />}
-              onClick={() => setPicked(next.key)}
+              onClick={() => pick(next.key)}
             >
               {t`Next: ${next.label}`}
             </Button>
@@ -368,6 +227,239 @@ export function InspectionResultPanel({
         )}
       </div>
     </section>
+  );
+}
+
+type PanelPosition = NonNullable<
+  ReturnType<typeof inspectionOutcome>
+>["positions"][number];
+
+/**
+ * The position in focus: the one the operator tapped, else the one the
+ * station fired last, else the first not yet passed, else the first.
+ */
+function focusIndex(
+  positions: PanelPosition[],
+  picked: string | null | undefined,
+  newest: string | null | undefined
+) {
+  const at = (key: string | null | undefined) =>
+    key === undefined ? -1 : positions.findIndex((p) => p.key === key);
+  for (const i of [
+    at(picked),
+    at(newest),
+    positions.findIndex((p) => p.state !== "Pass")
+  ]) {
+    if (i >= 0) return i;
+  }
+  return 0;
+}
+
+function PositionTiles({
+  positions,
+  focusKey,
+  onSelect
+}: {
+  positions: PanelPosition[];
+  focusKey: string | null;
+  onSelect: (key: string | null) => void;
+}) {
+  const passed = positions.filter((p) => p.state === "Pass").length;
+  const total = positions.length;
+  return (
+    <div className="flex flex-col gap-3 border-b p-4">
+      <div className="flex items-center justify-between gap-2">
+        <Subheading variant="light" as="h3">
+          <Trans>Results</Trans>
+        </Subheading>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          <Trans>
+            {passed} of {total} passed
+          </Trans>
+        </span>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {positions.map((p) => (
+          <li key={p.key ?? ""}>
+            <PositionTile
+              label={p.label}
+              state={p.state}
+              attempts={p.attempts}
+              selected={p.key === focusKey}
+              onSelect={() => onSelect(p.key)}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ResultHeading({
+  label,
+  result
+}: {
+  label: string;
+  result: UnitInspectionResult | undefined;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-medium">{label}</p>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {result ? (
+              <>
+                {t`Attempt ${result.attempt}`} ·{" "}
+                <DateTime value={result.occurredAt} variant="time" /> ·{" "}
+                {result.source}
+              </>
+            ) : (
+              <Trans>No result yet</Trans>
+            )}
+          </p>
+        </div>
+        {result && <VerdictBadge verdict={result.verdict} />}
+      </div>
+      {result?.verdict === "Fail" && result.failureReason && (
+        <Alert variant="destructive">
+          <LuTriangleAlert />
+          <AlertDescription>{result.failureReason}</AlertDescription>
+        </Alert>
+      )}
+    </>
+  );
+}
+
+function ResultImages({
+  result,
+  shownImages
+}: {
+  result: UnitInspectionResult;
+  shownImages: Set<string>;
+}) {
+  return result.files
+    .filter((f) => shownImages.has(f.captureId))
+    .map((f) => (
+      <a
+        key={f.id}
+        href={getPrivateUrl(f.path)}
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-lg border bg-muted/40"
+      >
+        <img
+          src={getPrivateUrl(f.path)}
+          alt={f.label}
+          className="mx-auto max-h-[22rem] w-full object-contain"
+        />
+      </a>
+    ));
+}
+
+function WaitingForResult({ source }: { source: InspectionSpec["source"] }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center">
+      <span className="flex items-center gap-2 text-base font-medium">
+        <span
+          className="size-2 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        {source === "operator" ? (
+          <Trans>Waiting for a result</Trans>
+        ) : (
+          <Trans>Waiting for the device</Trans>
+        )}
+      </span>
+      <span className="text-sm text-muted-foreground">
+        <Trans>The result shows here as soon as it is recorded.</Trans>
+      </span>
+    </div>
+  );
+}
+
+function ResultReadings({
+  metrics,
+  result
+}: {
+  metrics: InspectionSpec["metrics"];
+  result: UnitInspectionResult | undefined;
+}) {
+  const { t } = useLingui();
+  if (metrics.length === 0) return null;
+  return (
+    <dl className="grid grid-cols-2 gap-2 @md:grid-cols-3 @3xl:grid-cols-1">
+      {metrics.map((m) => {
+        const reading = result?.metrics[m.key];
+        // The limits the result was judged by; before one, today's.
+        const min = reading ? reading.min : m.min;
+        const max = reading ? reading.max : m.max;
+        const out = reading ? !inLimits(reading) : false;
+        return (
+          <div
+            key={m.key}
+            className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/40 p-3"
+          >
+            <dt className="truncate text-xs font-medium text-muted-foreground">
+              {m.label}
+            </dt>
+            <dd className="flex items-baseline gap-1 tabular-nums">
+              <span
+                className={cn(
+                  "text-xl font-semibold",
+                  !reading && "text-muted-foreground",
+                  out && "text-red-500"
+                )}
+              >
+                {reading ? metricText(reading.value) : "–"}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {reading?.unit ?? m.unit}
+              </span>
+              {out && (
+                <LuTriangleAlert
+                  className="size-4 shrink-0 self-center text-red-500"
+                  aria-label={t`Outside limits`}
+                />
+              )}
+            </dd>
+            {(min !== null || max !== null) && (
+              <dd className="text-xs text-muted-foreground tabular-nums">
+                {limitText(min, max)}
+              </dd>
+            )}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+function ResultFiles({
+  result,
+  shownImages
+}: {
+  result: UnitInspectionResult;
+  shownImages: Set<string>;
+}) {
+  if (result.files.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2 @3xl:flex-col @3xl:items-stretch">
+      {result.files.map((f) => (
+        <Button
+          key={f.id}
+          asChild
+          variant="secondary"
+          size="lg"
+          leftIcon={shownImages.has(f.captureId) ? <LuImage /> : <LuFile />}
+        >
+          <a href={getPrivateUrl(f.path)} target="_blank" rel="noreferrer">
+            {f.label}
+          </a>
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -504,6 +596,7 @@ export function InspectionResultBody({
         <ResultEntry
           step={step}
           spec={spec}
+          activeStep={activeStep}
           unitId={unitId}
           // The first waiting position is the likely next one.
           defaultPosition={
@@ -697,12 +790,19 @@ function judgedByLimits(spec: InspectionSpec, metrics: Record<string, number>) {
 
 function entryForm(
   entry: Entry,
-  ids: { idempotencyKey: string; stepId: string; unitId?: string }
+  ids: {
+    idempotencyKey: string;
+    stepId: string;
+    unitId?: string;
+    index: number;
+  }
 ) {
   const form = new FormData();
   form.set("idempotencyKey", ids.idempotencyKey);
   form.set("jobOperationStepId", ids.stepId);
   if (ids.unitId) form.set("trackedEntityId", ids.unitId);
+  // The record set on screen: a part without serials keys its results by it.
+  form.set("index", String(ids.index));
   if (entry.position) form.set("position", entry.position);
   if (entry.verdict) form.set("verdict", entry.verdict);
   // Kept while the operator flips Pass and Fail; sent only with a Fail.
@@ -721,12 +821,14 @@ function entryForm(
 function ResultEntry({
   step,
   spec,
+  activeStep,
   unitId,
   defaultPosition,
   onClose
 }: {
   step: JobOperationStep;
   spec: InspectionSpec;
+  activeStep: number;
   unitId?: string;
   defaultPosition: string | null;
   onClose: () => void;
@@ -750,7 +852,12 @@ function ResultEntry({
   const busy = action.state !== "idle";
   const submit = () =>
     action.submit(
-      entryForm(entry, { idempotencyKey, stepId: step.id, unitId }),
+      entryForm(entry, {
+        idempotencyKey,
+        stepId: step.id,
+        unitId,
+        index: activeStep
+      }),
       { method: "post", action: path.to.inspectionResult }
     );
   const limitsHint =

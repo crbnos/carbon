@@ -34,12 +34,17 @@ type Client = SupabaseClient<Database>;
 /**
  * Which step a result is for. A station names the unit by serial number and
  * the step by its key; a job without serials names the job. The MES names the
- * step and unit it shows.
+ * step and unit it shows, and for a part without serials the record set on
+ * screen (`unitIndex`), as every MES step record does.
  */
 export type InspectionResultTarget =
   | { serialNumber: string; stepKey: string }
   | { jobId: string; stepKey: string }
-  | { jobOperationStepId: string; trackedEntityId?: string | null };
+  | {
+      jobOperationStepId: string;
+      trackedEntityId?: string | null;
+      unitIndex?: number | null;
+    };
 
 /** The API's target: a unit's serial number, or a job without serials, plus the step's key. */
 export function inspectionTargetOf(target: {
@@ -279,16 +284,23 @@ async function resolveTarget(
  * The unit's place in the axis (step records are keyed by it) and the unit
  * the result is stored against. A unit the caller named is kept only when it
  * is checked: a unit of this operation, or one the serial lookup found in the
- * company.
+ * company. A part without serials has no unit to look up: its index is the
+ * record set the MES names (`recordStep` keys its records the same way), else
+ * the first.
  */
 async function resolveUnit(
   client: Client,
   companyId: string,
   operationId: string,
-  target: { trackedEntityId: string | null; foundBySerial: boolean },
+  target: {
+    trackedEntityId: string | null;
+    foundBySerial: boolean;
+    unitIndex: number | null;
+  },
   channel: "api" | "mes"
 ): Promise<Outcome<{ unitIndex: number; trackedEntityId: string | null }>> {
   const { trackedEntityId, foundBySerial } = target;
+  const recordSet = target.unitIndex ?? 0;
   if (trackedEntityId) {
     const work = await resolveWorkUnit({
       client,
@@ -308,7 +320,7 @@ async function resolveUnit(
     }
     return {
       data: {
-        unitIndex: 0,
+        unitIndex: recordSet,
         trackedEntityId: foundBySerial ? trackedEntityId : null
       },
       error: null
@@ -323,7 +335,7 @@ async function resolveUnit(
   if (fact.serial) {
     return refuse("validation", "This part is serial: name the serial number");
   }
-  return { data: { unitIndex: 0, trackedEntityId: null }, error: null };
+  return { data: { unitIndex: recordSet, trackedEntityId: null }, error: null };
 }
 
 async function readRecorded(
@@ -469,7 +481,14 @@ export async function recordInspectionResult(
     client,
     companyId,
     step.operationId,
-    { trackedEntityId, foundBySerial: "serialNumber" in input.target },
+    {
+      trackedEntityId,
+      foundBySerial: "serialNumber" in input.target,
+      unitIndex:
+        "jobOperationStepId" in input.target
+          ? (input.target.unitIndex ?? null)
+          : null
+    },
     channel
   );
   if (unit.error) return unit;
@@ -493,6 +512,13 @@ export async function recordInspectionResult(
       // One unit's results are decided one at a time: the attempt number
       // and the outcome below read every earlier result of the unit.
       await lockInTransaction(trx, inspectionResultLockKey(step.id, unitIndex));
+
+      // A retry that passed the check above while its first request was
+      // still in flight waited on the lock: it is a replay, not a new attempt
+      // (with the caller's attempt number it would read as a taken attempt).
+      if (await findByIdempotencyKey(trx, companyId, input.idempotencyKey)) {
+        return { replayOf: true as const };
+      }
 
       const priors = await readUnitResults(trx, companyId, step.id, unitIndex);
       const atPosition = priors.filter((p) => p.position === result.position);

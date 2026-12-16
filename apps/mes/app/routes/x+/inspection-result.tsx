@@ -31,6 +31,9 @@ const resultEntryValidator = z.object({
   idempotencyKey: z.string().min(8).max(200),
   jobOperationStepId: z.string().min(1),
   trackedEntityId: z.string().min(1).optional(),
+  // The record set on screen: a part without serials keys its step records
+  // by it. A serial unit's index comes from the unit.
+  index: z.coerce.number().int().min(0).optional(),
   position: z.string().min(1).optional(),
   verdict: z.enum(["Pass", "Fail"]).optional(),
   failureReason: z.string().trim().min(1).max(500).optional(),
@@ -58,8 +61,13 @@ export async function action({ request }: ActionFunctionArgs) {
       await flash(request, error(parsed.error, "The result is not complete"))
     );
   }
-  const { jobOperationStepId, trackedEntityId, idempotencyKey, ...result } =
-    parsed.data;
+  const {
+    jobOperationStepId,
+    trackedEntityId,
+    index,
+    idempotencyKey,
+    ...result
+  } = parsed.data;
   const serviceRole = getCarbonServiceRole();
 
   const step = await serviceRole
@@ -96,7 +104,8 @@ export async function action({ request }: ActionFunctionArgs) {
         idempotencyKey: `mes:${idempotencyKey}`,
         target: {
           jobOperationStepId,
-          trackedEntityId: trackedEntityId ?? null
+          trackedEntityId: trackedEntityId ?? null,
+          unitIndex: index ?? null
         },
         source: "mes"
       }

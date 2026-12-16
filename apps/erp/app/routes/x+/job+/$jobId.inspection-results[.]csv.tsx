@@ -67,15 +67,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const header = [...FIXED, ...metricKeys, "Metrics", "Data", "Files"];
   const encoder = new TextEncoder();
+  // Each page is written and the next one read only when the reader asks for
+  // more (`pull`): a slow download never holds more than one page.
+  let page = first.data;
+  let written = 0;
   const body = new ReadableStream<Uint8Array>({
-    async start(controller) {
+    start(controller) {
       // With no rows the encoder still ends the header with a line break;
       // each page starts with its own.
       controller.enqueue(
         encoder.encode(encodeCsvTable(header, []).replace(/\r?\n$/, ""))
       );
-      let page = first.data;
-      let written = 0;
+    },
+    async pull(controller) {
+      // Loops only past a page with no rows, so every pull enqueues or ends.
       while (true) {
         const rows = page.data.slice(0, MAX_ROWS - written).map((r) => {
           const metrics = r.metrics ?? {};
@@ -97,6 +102,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             (r.files ?? []).map((f) => f.path).join("; ")
           ];
         });
+        written += rows.length;
         if (rows.length > 0) {
           // Each page's lines without their header line.
           const lines = encodeCsvTable(header, rows);
@@ -104,8 +110,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             encoder.encode(lines.slice(lines.indexOf("\r\n")))
           );
         }
-        written += rows.length;
-        if (!page.nextCursor || written >= MAX_ROWS) break;
+        if (!page.nextCursor || written >= MAX_ROWS) {
+          controller.close();
+          return;
+        }
         const next = await api.production.getInspectionResults({
           jobId,
           stepKey,
@@ -118,8 +126,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           return;
         }
         page = next.data;
+        if (rows.length > 0) return;
       }
-      controller.close();
     }
   });
 
