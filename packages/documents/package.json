@@ -28,7 +28,7 @@
     "@react-email/ui": "6.11.3",
     "@types/dompurify": "2.4.0",
     "@types/react": "catalog:",
-    "postcss": "8.5.29",
+    "postcss": "8.5.32",
     "react-icons": "catalog:",
     "sst": "catalog:",
     "typescript": "catalog:",
