@@ -16392,8 +16392,8 @@ export function postPaymentTransaction(
       };
       // Before the cutover the payment's own journal is Superseded, and the
       // opening journal carries what the payment left open. The void builds
-      // the payment's posting again and negates it, today, so it nets those
-      // opening lines.
+      // the payment's posting again and negates it on the void date, so it
+      // nets those opening lines.
       if (
         payment.postingDate &&
         isBeforeCutover(payment.postingDate, cutoverDate)
