@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
+import type { StoredObject } from "@carbon/database/storage-objects";
 import { z } from "zod";
 
 type ProcedureStepType = Database["public"]["Enums"]["procedureStepType"];
@@ -253,8 +254,7 @@ export function inLimits(reading: {
 
 export type ResultFileInput = { captureId: string; path: string };
 
-/** What storage holds for an uploaded path. */
-export type StoredObject = { contentType: string | null; size: number | null };
+export type { StoredObject } from "@carbon/database/storage-objects";
 
 export type ResultFileToStore = {
   captureId: string;

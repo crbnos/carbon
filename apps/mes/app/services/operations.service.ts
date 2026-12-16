@@ -18,7 +18,7 @@ import {
 import { classify } from "@carbon/database/database-error";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
-import { findStoredContentTypes } from "@carbon/database/storage-objects";
+import { findStoredObjects } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
 import {
@@ -2730,7 +2730,7 @@ async function writeStepRecords(
         const submitted = records.map((record) =>
           submittedStepFiles(record.files, record.value)
         );
-        const stored = await findStoredContentTypes(trx, {
+        const stored = await findStoredObjects(trx, {
           bucket: getCompanyPrivateBucket(companyId),
           names: submitted.flat().map((file) => file.path)
         });

@@ -78,38 +78,19 @@ function withStorageObjects(db: Kysely<KyselyDatabase>) {
   >;
 }
 
-/**
- * The content type storage holds for each of `names` in `bucket`. A name
- * storage does not hold is absent from the map; null means the object has no
- * recorded type. What a server trusts about an upload a client only names.
- */
-export async function findStoredContentTypes(
-  db: Kysely<KyselyDatabase>,
-  { bucket, names }: { bucket: string; names: string[] }
-): Promise<Map<string, string | null>> {
-  if (names.length === 0) return new Map();
-  const rows = await withStorageObjects(db)
-    .selectFrom("storage.objects")
-    .select(["name", "metadata"])
-    .where("bucket_id", "=", bucket)
-    .where("name", "in", names)
-    .execute();
-  return new Map(
-    rows.flatMap((row) =>
-      row.name === null ? [] : [[row.name, storedMimetype(row.metadata)]]
-    )
-  );
-}
+/** What storage holds for an uploaded path: null when it recorded none. */
+export type StoredObject = { contentType: string | null; size: number | null };
 
 /**
  * The content type and size storage holds for each of `names` in `bucket`: a
  * name storage does not hold is absent from the map. Read from storage's own
- * table, never from the request that names the upload.
+ * table, never from the request that names the upload: what a server trusts
+ * about an upload a client only names.
  */
 export async function findStoredObjects(
   db: Kysely<KyselyDatabase>,
   { bucket, names }: { bucket: string; names: string[] }
-): Promise<Map<string, { contentType: string | null; size: number | null }>> {
+): Promise<Map<string, StoredObject>> {
   if (names.length === 0) return new Map();
   const rows = await withStorageObjects(db)
     .selectFrom("storage.objects")
