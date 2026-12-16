@@ -35,6 +35,7 @@ export * from "./entities/vendor";
 export * from "./entities/vendor-credit";
 export * from "./models";
 export * from "./provider";
+export * from "./sales-rep-field";
 export * from "./webhook";
 
 /**

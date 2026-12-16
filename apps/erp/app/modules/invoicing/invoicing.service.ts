@@ -12473,6 +12473,14 @@ export async function postSalesInvoice(
             expectedDueDate
           });
 
+          // A line from before rep capture existed takes its order's rep
+          // now, once; captured lines (deliberately blank ones included)
+          // are left as they are.
+          await sharedPostings.captureUncapturedSalesInvoiceLineSalesPersons(
+            trx,
+            { companyId, invoiceId, capturedAt: datetime.timestamp() }
+          );
+
           const submitted = await trx
             .updateTable("salesInvoice")
             .set({

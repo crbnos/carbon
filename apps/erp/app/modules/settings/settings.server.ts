@@ -53,6 +53,7 @@ import {
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
   POSTING_POLICY,
+  type RilletSalesRepFieldSelection,
   suggestAccountMatchesWithAI,
   upsertAccountMappings,
   upsertDimensionValueMapping,
@@ -3401,6 +3402,130 @@ export const updateDimensionSync = defineServiceFn({
       "Failed to update dimension sync settings"
     );
     return saved ?? { integrationId };
+  }
+});
+
+/**
+ * Read Rillet's Fields and the company's sales rep Field choice.
+ *
+ * @remarks
+ * Read-only here and in Rillet. Each Field says whether it can carry the
+ * rep (a single-value pick list on revenue); `issues` says why invoices are
+ * held for the current choice, if they are.
+ */
+export const getSalesRepFieldSettings = defineServiceFn({
+  input: z.object({}),
+  permission: { "settings.integrations": "View" },
+  async run(ctx) {
+    return Result.tryPromise({
+      try: () =>
+        service.getRilletSalesRepFieldSettings(
+          ctx.asCaller.supabase,
+          ctx.company.id
+        ),
+      catch: (cause) =>
+        new UnavailableRefusal({
+          message: "Couldn't load the Rillet sales rep field",
+          cause
+        })
+    });
+  }
+});
+
+/**
+ * Choose the Rillet Field that carries each invoice line's sales rep, or clear it.
+ *
+ * @remarks
+ * The choice applies to this company's current Rillet connection (its
+ * environment and subsidiary); a later change of connection holds invoices
+ * until finance chooses again. The Field must apply to revenue as a
+ * single-value pick list. Values are never created: each rep is matched by
+ * name to one active value when an invoice is sent. Clearing it sends
+ * invoices without a rep, as before. Dimension sync is not changed.
+ */
+export const updateSalesRepField = defineServiceFn({
+  input: z.object({
+    integrationId: z.literal("rillet"),
+    fieldId: z.string().min(1).nullable()
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId, fieldId }) {
+    let selection: RilletSalesRepFieldSelection | null = null;
+    if (fieldId) {
+      const loaded = await Result.tryPromise({
+        try: () =>
+          service.getRilletSalesRepFieldSettings(
+            ctx.asCaller.supabase,
+            ctx.company.id
+          ),
+        catch: (cause) =>
+          new UnavailableRefusal({
+            message: "Couldn't load the Rillet connection — try again",
+            cause
+          })
+      });
+      if (loaded.isErr()) return loaded.error;
+      const current = loaded.value;
+      if (current.fieldsError) {
+        return new UnavailableRefusal({
+          message: "Couldn't load Rillet's fields — try again"
+        });
+      }
+      const field = current.fields.find(
+        (candidate) => candidate.id === fieldId
+      );
+      if (!field) {
+        return new RuleRefusal({ message: "That field is not in Rillet" });
+      }
+      if (field.issues.length > 0) {
+        return new RuleRefusal({
+          message: field.issues.includes("FIELD_NOT_REVENUE")
+            ? "That field does not apply to revenue in Rillet"
+            : "That field is not a single-value pick list on revenue in Rillet"
+        });
+      }
+      selection = {
+        fieldId: field.id,
+        fieldName: field.name,
+        connection: current.connection,
+        selectedBy: ctx.auditUserId,
+        selectedAt: datetime.timestamp()
+      };
+    }
+
+    // Writes only the rep key, so a setting changed while Rillet was read
+    // (sync turned off, say) is kept.
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.saveSalesRepFieldSelection(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          integrationId,
+          selection,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to update the sales rep field",
+          cause
+        })
+    });
+    if (saved.isErr()) return saved.error;
+    if (saved.value === "notFound") {
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
+    }
+    if (saved.value === "connectionChanged") {
+      return new ConflictRefusal({
+        message:
+          "The Rillet connection changed while the field was checked — choose it again"
+      });
+    }
+    await service.invalidateIntegrationHealthCache(
+      integrationId,
+      ctx.company.id
+    );
+    return { integrationId, fieldId: selection?.fieldId ?? null };
   }
 });
 

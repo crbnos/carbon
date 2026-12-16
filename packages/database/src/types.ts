@@ -74434,6 +74434,9 @@ export type Database = {
             | null;
           salesOrderId: string | null;
           salesOrderLineId: string | null;
+          salesPersonCapturedAt: string | null;
+          salesPersonId: string | null;
+          salesPersonName: string | null;
           serviceEndDate: string | null;
           serviceJobId: string | null;
           serviceStartDate: string | null;
@@ -74496,6 +74499,9 @@ export type Database = {
             | null;
           salesOrderId?: string | null;
           salesOrderLineId?: string | null;
+          salesPersonCapturedAt?: string | null;
+          salesPersonId?: string | null;
+          salesPersonName?: string | null;
           serviceEndDate?: string | null;
           serviceJobId?: string | null;
           serviceStartDate?: string | null;
@@ -74557,6 +74563,9 @@ export type Database = {
             | null;
           salesOrderId?: string | null;
           salesOrderLineId?: string | null;
+          salesPersonCapturedAt?: string | null;
+          salesPersonId?: string | null;
+          salesPersonName?: string | null;
           serviceEndDate?: string | null;
           serviceJobId?: string | null;
           serviceStartDate?: string | null;

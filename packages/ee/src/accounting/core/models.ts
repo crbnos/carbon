@@ -1399,7 +1399,14 @@ export const SalesInvoiceLineSchema = z.object({
   lineAmount: z.number(),
   // The service job a line bills. Its revenue posts to Service Revenue, not
   // the Sales account, so the provider line takes `serviceRevenueAccountId`.
-  serviceJobId: withNullable(z.string())
+  serviceJobId: withNullable(z.string()),
+  // The rep the line was billed for, captured when the line was created
+  // (or, for a line from before capture existed, once at posting). A null
+  // `salesPersonCapturedAt` means never captured; captured with a null id
+  // means deliberately blank. Optional: only the Rillet rep field reads it.
+  salesPersonId: withNullable(z.string()).optional(),
+  salesPersonName: withNullable(z.string()).optional(),
+  salesPersonCapturedAt: withNullable(z.string()).optional()
 });
 
 export const SalesInvoiceSchema = z.object({

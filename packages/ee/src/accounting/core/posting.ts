@@ -669,6 +669,12 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // reference type must be a slug pre-registered (dashboard-only) under
   // Rillet Settings → External References — user-fixable there.
   "EXTERNAL_REFERENCE_TYPE_MISSING",
+  // A Rillet invoice whose company chose a sales rep Field cannot name the
+  // rep of every line: the Field is missing, not a revenue pick list, was
+  // chosen on another connection, or a rep has no, an inactive or two
+  // values. User-fixable in Rillet or in the settings, then Retry. Nothing
+  // was sent.
+  "SALES_REP_FIELD_UNRESOLVED",
   // A document push was skipped because the provider rejects edits to a
   // document that already carries payments (Xero paid/partially-paid bills).
   // User-fixable: void/unapply the payment in the provider, then retry.

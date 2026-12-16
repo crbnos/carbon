@@ -124,6 +124,7 @@ import {
   accountMappingAiSuggestValidator,
   accountMappingBulkUpsertValidator,
   dimensionSlotsUpdateValidator,
+  salesRepFieldUpdateValidator,
   dimensionValueMappingBulkUpsertValidator,
   dimensionValueMappingUpsertValidator,
   postingSyncSettingsValidator,
@@ -154,6 +155,7 @@ import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/Inte
 import { useMountActionStates } from "~/modules/settings/ui/Integrations/MountPublishStatus";
 import { OeeDevices } from "~/modules/settings/ui/Integrations/OeeDevices.ee";
 import { PostingSyncSettings } from "~/modules/settings/ui/Integrations/PostingSyncSettings";
+import { SalesRepField } from "~/modules/settings/ui/Integrations/SalesRepField";
 import {
   SYNC_ACTIVITY_SORTS,
   type SyncReconciliationReport
@@ -662,6 +664,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       accountingSync: null,
       postingSync: null,
       dimensionSync: null,
+      salesRepField: null,
       taxRates: null,
       connections: null,
       devices: null
@@ -1113,6 +1116,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       })
     : null;
 
+  // The Rillet sales rep Field choice. A failure leaves the tab out rather
+  // than failing the drawer; the service function logs it.
+  const salesRepField =
+    integrationId === ProviderID.RILLET && isAccountingInstalled
+      ? (await api.settings.getSalesRepFieldSettings({})).data
+      : null;
+
   // Tax-rate mapping tab data — Xero and QuickBooks Online only (guarded
   // inside the helper).
   const taxRates = isAccountingInstalled
@@ -1182,6 +1192,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     accountingSync,
     postingSync,
     dimensionSync,
+    salesRepField,
     taxRates,
     connections,
     devices
@@ -1237,6 +1248,21 @@ export async function action(args: ActionFunctionArgs) {
       return api.settings.updateDimensionSync({
         ...input.data,
         integrationId: input.params.id
+      });
+    }
+    case "update-sales-rep-field": {
+      const input = await validator(salesRepFieldUpdateValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== ProviderID.RILLET) {
+        return data({ error: "Only Rillet has a sales rep field" }, 400);
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.updateSalesRepField({
+        integrationId: ProviderID.RILLET,
+        fieldId: input.data.fieldId || null
       });
     }
     case "upsert-dimension-value-mapping": {
@@ -1783,6 +1809,7 @@ export default function IntegrationRoute() {
     accountingSync,
     postingSync,
     dimensionSync,
+    salesRepField,
     taxRates,
     connections,
     devices
@@ -1874,6 +1901,15 @@ export default function IntegrationRoute() {
           unmapped={dimensionSync.unmapped}
           proposals={dimensionSync.proposals}
         />
+      )
+    });
+  }
+  if (salesRepField) {
+    tabs.push({
+      value: "sales-rep",
+      label: <Trans>Sales rep</Trans>,
+      content: (tabBar) => (
+        <SalesRepField tabs={tabBar} settings={salesRepField} />
       )
     });
   }

@@ -253,6 +253,8 @@ export namespace Rillet {
     quantity: z.number(),
     total_amount: MonetaryAmountSchema,
     tax_amount: MonetaryAmountSchema.optional(),
+    /** The sales rep Field value (sales-rep-field.ts); uuid pairs. */
+    fields: z.array(ItemFieldRefSchema).optional(),
     external_references: z.array(ExternalReferenceSchema).min(1)
   });
 
