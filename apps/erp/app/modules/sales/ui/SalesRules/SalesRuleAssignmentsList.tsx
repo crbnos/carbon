@@ -20,6 +20,7 @@ import {
   Combobox,
   HStack,
   IconButton,
+  Status,
   Table,
   Tbody,
   Td,
@@ -269,6 +270,11 @@ export default function SalesRuleAssignmentsList({
                     >
                       {a.inheritedFromName ?? <Trans>All items</Trans>}
                     </Badge>
+                  )}
+                  {!a.salesRule.active && (
+                    <Status color="gray">
+                      <Trans>Inactive</Trans>
+                    </Status>
                   )}
                 </HStack>
               </Td>

@@ -326,10 +326,12 @@ export function RecordHeader({
     <Heading
       as="h1"
       size="h4"
-      className="flex min-w-0 max-w-80 items-center gap-2"
+      className="flex min-w-0 max-w-80 @5xl:max-w-xl items-center gap-2"
     >
       {typeof title === "string" ? (
-        <span className="truncate">{title}</span>
+        <span className="truncate" title={title}>
+          {title}
+        </span>
       ) : (
         title
       )}
@@ -373,7 +375,7 @@ export function RecordHeader({
       />
       <div
         className={cn(
-          "flex flex-shrink-0 items-center justify-between gap-x-4 py-2 bg-card border-b border-border h-[var(--header-height)] overflow-x-auto scrollbar-hide max-md:hidden",
+          "@container flex flex-shrink-0 items-center justify-between gap-x-4 py-2 bg-card border-b border-border h-[var(--header-height)] overflow-x-auto scrollbar-hide max-md:hidden",
           onToggleExplorer ? "pl-2" : "pl-4",
           onToggleProperties ? "pr-2" : "pr-4"
         )}
@@ -410,7 +412,7 @@ export function RecordHeader({
         </HStack>
         <HStack className="min-w-0">
           {/* When the row is full the actions scroll; Toggle Properties stays put. */}
-          <HStack className="-m-1 min-w-0 overflow-x-auto scrollbar-hide p-1 empty:hidden">
+          <HStack className="-m-1 min-w-0 overflow-x-auto scrollbar-hide scroll-fade-x p-1 empty:hidden">
             {aside}
             {actions}
             {toolsPlacement === "end" ? menuButton : null}
