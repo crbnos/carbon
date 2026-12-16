@@ -2,7 +2,7 @@
 -- per-company overrides, drop the group-scoped rate column (currency becomes
 -- config-only), drop the never-written exchangeRateHistory table, and delete
 -- the exchange-rates integration rows.
--- Spec: .ai/specs/2026-09-02-currency-exchange-rate-refactor.md
+-- Spec: .ai/specs/implemented/2026-09-02-currency-exchange-rate-refactor.md
 
 -- 1) Preserve user intent: groups WITHOUT an active exchange-rates integration
 --    have rates that were hand-edited (the feed never wrote them). Copy each

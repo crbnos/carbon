@@ -9,7 +9,7 @@
 
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { loader as mes } from "@mes/routes/api+/model.download.$modelUploadId";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -83,7 +83,7 @@ async function download(
     { module: "Parts", page: "parts.parts", level: "View" }
   ]);
   if (alsoIn) {
-    await seed(alsoIn, (trx) =>
+    await seedBatch(alsoIn, (trx) =>
       trx
         .insertInto("userToCompany")
         .values({ userId, companyId: alsoIn.companyId, role: "employee" })

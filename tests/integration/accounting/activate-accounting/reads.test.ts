@@ -23,7 +23,13 @@ import {
   payOutReimbursement,
   postReimbursementOf
 } from "@tests/helpers/accounting-activation";
-import { TIME_ZONE, unwrap, USER, seed } from "@tests/helpers/company";
+import {
+  TIME_ZONE,
+  unwrap,
+  USER,
+  seed,
+  seedBatch
+} from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -53,7 +59,7 @@ async function createCutoverReads(db: Db) {
 /** Receives 10 parts at 10 on a purchase order; returns the PO line id. */
 async function receiveTenParts(f: Fixture): Promise<string> {
   const purchaseOrderId = `${f.prefix}-po`;
-  const purchaseOrderLine = await seed(f, async (trx) => {
+  const purchaseOrderLine = await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -123,7 +129,7 @@ async function invoiceFourParts(
   purchaseOrderLineId: string
 ): Promise<string> {
   const invoiceId = `${f.prefix}-purchase-invoice`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -181,7 +187,7 @@ async function invoiceFourParts(
 /** Ships 4 parts on a sales order. */
 async function shipFourParts(f: Fixture) {
   const salesOrderId = `${f.prefix}-so`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -238,7 +244,7 @@ async function serviceInvoice(
   { id, post }: { id: string; post: boolean }
 ): Promise<string> {
   const invoiceId = `${f.prefix}-${id}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -301,7 +307,7 @@ async function pay(
   { total, applied }: { total: number; applied: number }
 ): Promise<string> {
   const paymentId = `${f.prefix}-payment`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({

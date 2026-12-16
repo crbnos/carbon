@@ -55,8 +55,11 @@ const IssueSyncPushSchema = z.object({
  * out: one `carbon/issue-sync.push` event per company.
  */
 export const issueSyncFunction = inngest.createFunction(
-  { id: "event-handler-issue-sync", retries: 3 },
-  { event: "carbon/event-issue-sync" },
+  {
+    id: "event-handler-issue-sync",
+    retries: 3,
+    triggers: { event: "carbon/event-issue-sync" }
+  },
   async ({ event, step }) => {
     const payload = IssueSyncPayloadSchema.parse(event.data);
     const byCompany = groupBy(
@@ -96,9 +99,9 @@ export const issueSyncPushFunction = inngest.createFunction(
   {
     id: "issue-sync-push",
     retries: 3,
-    concurrency: ISSUE_SYNC_CONCURRENCY
+    concurrency: ISSUE_SYNC_CONCURRENCY,
+    triggers: { event: "carbon/issue-sync.push" }
   },
-  { event: "carbon/issue-sync.push" },
   async ({ event, step }) => {
     const { companyId, records, initial } = IssueSyncPushSchema.parse(
       event.data

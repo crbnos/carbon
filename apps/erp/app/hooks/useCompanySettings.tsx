@@ -28,6 +28,7 @@ type CompanySettings = Partial<
     | "digitalQuoteIncludesPurchaseOrders"
     | "includeSupplierPartFiles"
     | "mrpRunTime"
+    | "planningWeekStartDay"
     | "requireBackflushStorageUnit"
     | "requireCustomerContactEmail"
     | "requirePromisedDateToFinalizePurchaseOrder"

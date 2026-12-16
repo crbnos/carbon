@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
@@ -30,6 +30,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { addMonths } from "@carbon/utils/lease-math";
 import { groupBy } from "@carbon/utils/object";
 import { addDays } from "@carbon/utils/revenue-schedule";
@@ -47,7 +48,6 @@ import {
   type CalendarDate,
   getLocalTimeZone,
   parseDate,
-  startOfWeek,
   today
 } from "@internationalized/date";
 import { z } from "zod";
@@ -229,6 +229,7 @@ export const supplierQuoteFinalizeValidator = z
     notification: z.enum(["Email", "Share"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     partFiles: z.array(z.string()).optional()
   })
   .refine(
@@ -371,7 +372,8 @@ export const purchaseOrderFinalizeValidator = z
   .object({
     notification: z.enum(["Email", "None"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? data.supplierContact : true),
@@ -389,7 +391,8 @@ export const purchaseOrderApprovalValidator = z
     decision: z.enum(["Approved", "Rejected"]),
     notification: z.enum(["Email", "None"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? data.supplierContact : true),
@@ -1389,22 +1392,44 @@ export function promisedDateOf(line: {
   return line.promisedDate ?? line.receiptPromisedDate ?? null;
 }
 
-/** A line that receives goods has no promised date. Comment lines receive nothing. */
-export function isPurchaseOrderMissingPromisedDate(
+/** The names of the lines that receive goods but have no promised date, in
+ *  order: the item, else the description, else the line's place on the order.
+ *  Comment lines receive nothing. */
+export function linesMissingPromisedDate(
   lines: {
     purchaseOrderLineType: string | null;
     promisedDate: string | null;
+    itemReadableId: string | null;
+    description: string | null;
   }[],
-  receiptPromisedDate: string | null | undefined
-): boolean {
-  return lines.some(
-    (line) =>
-      line.purchaseOrderLineType !== "Comment" &&
-      !promisedDateOf({
-        promisedDate: line.promisedDate,
-        receiptPromisedDate
-      })
+  receiptPromisedDate: string | null | undefined,
+  /** A line with neither, by its place (from 1): the UI passes a translation. */
+  lineAt: (position: number) => string = (position) => `line ${position}`
+): string[] {
+  return lines.flatMap((line, index) =>
+    line.purchaseOrderLineType !== "Comment" &&
+    !promisedDateOf({ promisedDate: line.promisedDate, receiptPromisedDate })
+      ? [line.itemReadableId || line.description || lineAt(index + 1)]
+      : []
   );
+}
+
+/** Why the promised date rule refuses these lines, naming up to three, or
+ *  null: the server's refusal, in English (the UI words its own). */
+export function missingPromisedDateRefusal(
+  names: string[],
+  action: "finalize" | "approve" = "finalize"
+): string | null {
+  if (names.length === 0) return null;
+  const shown =
+    names.length > 3
+      ? [...names.slice(0, 3), `${names.length - 3} more`]
+      : names;
+  const list =
+    shown.length === 1
+      ? shown[0]
+      : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+  return `Add a promised date to ${list} before you ${action} this purchase order.`;
 }
 
 /** A line's own dates. `receivedDate` is its delivery date. */
@@ -1654,16 +1679,21 @@ export function planningQuantityChange(
  * The week a planned PO line is ordered in, as the date that week starts.
  * Planning raises one PO per supplier per week, so each PO can be finalized
  * and sent alone while the later weeks stay Planned and MRP can still change
- * them. Weeks start on Sunday, as the planning grid's periods do
- * (`getOrCreatePeriods`). A line due before `asOf` (the location's today), or
- * with no due date, is in the current week: it is late, so it goes on the next PO sent.
+ * them. Weeks start on the company's planning week start day, as the planning
+ * grid's periods do (`getOrCreatePeriods`). A line due before `asOf` (the
+ * location's today), or with no due date, is in the current week: it is late,
+ * so it goes on the next PO sent.
  */
 export function planningPurchaseOrderWeek(
   requiredDate: string | null | undefined,
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): string {
   const due = requiredDate ? parseDate(requiredDate) : asOf;
-  return startOfWeek(due.compare(asOf) < 0 ? asOf : due, "en-US").toString();
+  return startOfPlanningWeek(
+    due.compare(asOf) < 0 ? asOf : due,
+    weekStartDay
+  ).toString();
 }
 
 export type PurchaseOrderSupplierParty = {
@@ -1849,7 +1879,8 @@ export function findPlanningPurchaseOrder<
 >(
   candidates: P[],
   target: { supplierId: string; currencyCode: string; week: string },
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): P | undefined {
   return candidates.find(
     (po) =>
@@ -1858,7 +1889,8 @@ export function findPlanningPurchaseOrder<
       po.purchaseOrderLine.length > 0 &&
       po.purchaseOrderLine.every(
         (line) =>
-          planningPurchaseOrderWeek(line.requiredDate, asOf) === target.week
+          planningPurchaseOrderWeek(line.requiredDate, asOf, weekStartDay) ===
+          target.week
       )
   );
 }
@@ -2315,7 +2347,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/2026-10-11-lessee-leases.md`. Every enum value comes from
+// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
 // these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [

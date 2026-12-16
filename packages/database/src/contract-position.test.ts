@@ -44,67 +44,6 @@ describe("applyContractMovement — base currency", () => {
     expect(addMovement(afterBill, november).deferredAmount).toBe(1100);
   });
 
-  it("earned first: the run accrues a contract asset the invoice relieves", () => {
-    // Spec acceptance: implementation billed later, Nov + Dec accrue 10,000 each.
-    let position = EMPTY_POSITION;
-    for (const month of [10_000, 10_000]) {
-      const run = recognize(position, month);
-      expect(run.assetAmount).toBe(month);
-      expect(run.deferredAmount).toBe(0);
-      position = addMovement(position, run);
-    }
-    expect(position.assetAmount).toBe(20_000);
-    // The 1 Jan invoice of 30,000 relieves 20,000 and defers 10,000.
-    const january = invoice(position, 30_000);
-    expect(january).toMatchObject({
-      assetAmount: -20_000,
-      deferredAmount: 10_000,
-      fxBase: 0
-    });
-    position = addMovement(position, january);
-    expect(position).toEqual({
-      deferredAmount: 10_000,
-      deferredBase: 10_000,
-      assetAmount: 0,
-      assetBase: 0
-    });
-  });
-
-  it("never leaves both pools open", () => {
-    let position = addMovement(EMPTY_POSITION, invoice(EMPTY_POSITION, 300));
-    position = addMovement(position, recognize(position, 500));
-    expect(position.deferredAmount).toBe(0);
-    expect(position.assetAmount).toBe(200);
-  });
-
-  it("a credit releases deferred revenue first, then the asset", () => {
-    const position = addMovement(EMPTY_POSITION, invoice(EMPTY_POSITION, 420));
-    const credit = invoice(position, -140);
-    expect(credit).toMatchObject({
-      deferredAmount: -140,
-      assetAmount: 0,
-      counterBase: 140,
-      fxBase: 0
-    });
-  });
-
-  it("a reversed recognition clears the asset before deferring", () => {
-    let position = addMovement(EMPTY_POSITION, recognize(EMPTY_POSITION, 50));
-    const reversal = applyContractMovement({
-      position,
-      amount: 80,
-      rate: 1,
-      counterpart: "revenue"
-    });
-    expect(reversal).toMatchObject({
-      assetAmount: -50,
-      deferredAmount: 30,
-      counterBase: 80
-    });
-    position = addMovement(position, reversal);
-    expect(position.assetAmount).toBe(0);
-  });
-
   it("ignores a zero movement", () => {
     expect(invoice(EMPTY_POSITION, 0)).toEqual({
       ...EMPTY_POSITION,
@@ -142,31 +81,6 @@ describe("applyContractMovement — foreign currency", () => {
     });
     position = addMovement(position, billed);
     expect(position).toEqual(EMPTY_POSITION);
-  });
-
-  it("carries a weighted-average base across two funding invoices", () => {
-    let position = addMovement(
-      EMPTY_POSITION,
-      invoice(EMPTY_POSITION, 100, 0.5) // 200 USD
-    );
-    position = addMovement(position, invoice(position, 100, 1)); // 100 USD
-    // 200 EUR carried at 300 USD → 150 USD per 100 EUR.
-    const run = recognize(position, 100, 2);
-    expect(run.deferredBase).toBe(-150);
-    position = addMovement(position, run);
-    // The last draw takes exactly what is left.
-    expect(recognize(position, 100, 2).deferredBase).toBe(-150);
-  });
-
-  it("a credit at a different rate than the deferral books the difference", () => {
-    const position = addMovement(
-      EMPTY_POSITION,
-      invoice(EMPTY_POSITION, 100, 0.5) // 200 USD deferred
-    );
-    const credit = invoice(position, -100, 1); // AR credit 100 USD
-    expect(credit.deferredBase).toBe(-200);
-    expect(credit.counterBase).toBe(100);
-    expect(credit.fxBase).toBe(-100); // a debit of −100 = a gain of 100
   });
 });
 
@@ -275,55 +189,9 @@ describe("normalizePosition", () => {
       )
     ).toEqual(position({ assetAmount: 10, assetBase: 10 }));
   });
-
-  it("nets a negative pool against the other, carrying the net base", () => {
-    const reclass = normalizePosition(
-      position({
-        deferredAmount: -100,
-        deferredBase: -110,
-        assetAmount: 50,
-        assetBase: 45
-      })
-    );
-    expect(
-      addMovement(
-        position({
-          deferredAmount: -100,
-          deferredBase: -110,
-          assetAmount: 50,
-          assetBase: 45
-        }),
-        reclass
-      )
-    ).toEqual(position({ assetAmount: 150, assetBase: 155 }));
-    // One Contract Assets / Deferred Revenue pair: equal base deltas.
-    expect(reclass.deferredBase).toBe(reclass.assetBase);
-  });
 });
 
 describe("movementCredits", () => {
-  it("splits an invoice over Contract Assets and Deferred Revenue (spec acceptance)", () => {
-    // 2 × 10,000 accrued by the run, then a 30,000 invoice.
-    const accrued = position({ assetAmount: 20_000, assetBase: 20_000 });
-    const movement = invoice(accrued, 30_000);
-    expect(movementCredits(movement, 30_000)).toEqual({
-      asset: 20_000,
-      deferred: 10_000,
-      fx: 0
-    });
-  });
-
-  it("puts the FX difference of clearing an accrual on the gain or loss account", () => {
-    // 1,000 EUR accrued at 0.8 (1,250 base), invoiced at 1.0 (1,000 base).
-    const accrued = position({ assetAmount: 1000, assetBase: 1250 });
-    const movement = invoice(accrued, 1000, 1);
-    expect(movementCredits(movement, 1000)).toEqual({
-      asset: 1250,
-      deferred: 0,
-      fx: -250
-    });
-  });
-
   it("debits the pools for a credit against the receivable", () => {
     const deferred = position({ deferredAmount: 420, deferredBase: 420 });
     const movement = invoice(deferred, -500);

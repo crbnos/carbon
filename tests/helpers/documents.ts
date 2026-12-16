@@ -18,7 +18,7 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "./company";
+import { type Company, seedBatch, USER, unwrap } from "./company";
 import { handlesOf } from "./handles";
 
 /** Puts `quantity` parts on hand at `locationId`, in `storageUnitId` when given, with a positive adjustment. */
@@ -68,7 +68,7 @@ export async function draftReceiptFromPurchaseOrder(
   unitPrice = 10
 ): Promise<string> {
   const purchaseOrderId = `${f.prefix}-po-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -147,7 +147,7 @@ export async function copyDraftReceipt(
 
 export async function shipSalesOrder(f: Company, key = "1"): Promise<string> {
   const salesOrderId = `${f.prefix}-so-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -209,7 +209,7 @@ export async function draftServiceInvoice(
   key = ""
 ): Promise<string> {
   const invoiceId = `${f.prefix}-sales-invoice${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -277,7 +277,7 @@ export async function draftSuppliesInvoice(
   key = ""
 ): Promise<string> {
   const invoiceId = `${f.prefix}-purchase-invoice${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -341,7 +341,7 @@ export async function payInvoice(
   invoiceId: string
 ): Promise<string> {
   const paymentId = `${f.prefix}-payment`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({

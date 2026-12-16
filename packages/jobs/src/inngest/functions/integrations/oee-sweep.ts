@@ -21,8 +21,7 @@ import { inngest } from "../../client";
 const logger = getLogger("jobs", "oee-sweep");
 
 export const oeeSweepFunction = inngest.createFunction(
-  { id: "oee-sweep", retries: 2 },
-  { cron: "*/10 * * * *" },
+  { id: "oee-sweep", retries: 2, triggers: { cron: "*/10 * * * *" } },
   async ({ step }) => {
     const targets = await step.run("find-oee-sync-targets", async () => {
       const integrationIds = getIntegrationIdsByRole("oee");

@@ -59,7 +59,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- `.ai/specs/2026-10-17-issue-tracker-sync.md`
+- `.ai/specs/implemented/2026-10-17-issue-tracker-sync.md`
 - Sibling: `packages/ee/src/jira/AGENTS.md`
 
 ## Code outside this folder

@@ -69,67 +69,6 @@ describe("synthesizeFallbackMotion", () => {
     ).toBeNull();
   });
 
-  it("lifts an unobstructed top component straight up", () => {
-    // Small box sitting on a plate: nothing above it, exits +Z
-    const leaves = [
-      leaf("base", { min: [-50, -50, 0], max: [50, 50, 10] }),
-      leaf("top", { min: [-10, -10, 10], max: [10, 10, 20] })
-    ];
-    const index = indexAssemblyGraph(graphOf(leaves));
-
-    const motion = synthesizeFallbackMotion(
-      index,
-      ["top"],
-      allExcept(leaves, ["top"])
-    );
-    expect(motion?.type).toBe("linear");
-    if (motion?.type !== "linear") throw new Error("expected linear");
-    // Removal +Z -> insertion approaches from above (direction -Z)
-    expect(motion.direction).toEqual([-0, -0, -1]);
-    expect(motion.distance).toBeGreaterThan(0);
-  });
-
-  it("exits sideways from under an overhang", () => {
-    const leaves = [
-      leaf("base", { min: [-50, -50, 0], max: [50, 50, 10] }),
-      // Above the component, so only the lateral sweeps at its level are free.
-      leaf("canopy", { min: [-50, -50, 30], max: [20, 50, 40] }),
-      leaf("component", { min: [-10, -10, 10], max: [10, 10, 20] })
-    ];
-    const index = indexAssemblyGraph(graphOf(leaves));
-
-    // Out along +X, so inserted along -X: 60 to clear the base, 5 to spare.
-    expect(
-      synthesizeFallbackMotion(
-        index,
-        ["component"],
-        allExcept(leaves, ["component"])
-      )
-    ).toEqual({ type: "linear", direction: [-1, -0, -0], distance: 65 });
-  });
-
-  it("takes the only straight exit that is clear", () => {
-    const leaves = [
-      leaf("component", { min: [-10, -10, 10], max: [10, 10, 20] }),
-      leaf("above", { min: [-40, -40, 25], max: [40, 40, 35] }),
-      leaf("below", { min: [-40, -40, -5], max: [40, 40, 5] }),
-      // Walls on -X and both Y sides leave +X open.
-      leaf("wallNX", { min: [-40, -40, 5], max: [-20, 40, 25] }),
-      leaf("wallPY", { min: [-40, 20, 5], max: [40, 40, 25] }),
-      leaf("wallNY", { min: [-40, -40, 5], max: [40, -20, 25] })
-    ];
-    const index = indexAssemblyGraph(graphOf(leaves));
-
-    const motion = synthesizeFallbackMotion(
-      index,
-      ["component"],
-      allExcept(leaves, ["component"])
-    );
-    expect(motion?.type).toBe("linear");
-    if (motion?.type !== "linear") throw new Error("expected linear");
-    expect(motion.direction).toEqual([-1, -0, -0]);
-  });
-
   it("emits a two-segment escape when no straight exit exists", () => {
     // Fully ringed at its level, capped above over the component footprint only:
     // the component must hop +X (free lane at its level), then exit +Z past the

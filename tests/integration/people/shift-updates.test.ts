@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -11,7 +11,7 @@ import { updateShift } from "~/modules/people/people.server";
 
 async function shift(company: Company) {
   const id = `${company.prefix}-shift`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("shift")
       .values({
@@ -69,11 +69,11 @@ describe("updating a shift", () => {
     const ctx = as.employee(PEOPLE);
 
     const saved = await updateShift(ctx, day(id, company.locationId));
-    expect(saved).toEqual({ data: { id }, error: null });
+    expect(saved).toBeOk({ id });
     expect(await notices(company)).toEqual([["shift", id]]);
 
     const moved = await updateShift(ctx, day(id, company.otherLocationId));
-    expect(moved.error).toBeNull();
+    expect(moved).toBeOk();
     expect(await shiftOf(company, id)).toEqual({
       name: "Day",
       locationId: company.otherLocationId
@@ -96,7 +96,7 @@ describe("updating a shift", () => {
       day(id, company.locationId)
     );
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await shiftOf(otherCompany, id)).toEqual({
       name: "Night",
       locationId: otherCompany.locationId

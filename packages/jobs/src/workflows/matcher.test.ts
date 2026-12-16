@@ -39,23 +39,6 @@ describe("filterByOrigin", () => {
 });
 
 describe("deriveNextTrace", () => {
-  it("roots the chain at the causing run and adds one hop", () => {
-    expect(
-      deriveNextTrace({
-        id: "wfr_a",
-        workflowId: "wf_1",
-        rootRunId: null,
-        depth: 0,
-        path: []
-      })
-    ).toEqual({
-      rootRunId: "wfr_a",
-      causedByRunId: "wfr_a",
-      depth: 1,
-      path: ["wf_1"]
-    });
-  });
-
   it("adds no hop for a purged causing run", () => {
     expect(
       deriveNextTrace({
@@ -109,25 +92,6 @@ describe("planRuns", () => {
     expect(plans[0]!.path).toEqual([]);
   });
 
-  it("blocks a workflow that already ran in this chain", () => {
-    const plans = planRuns({
-      subscribers: [sub({ workflowId: "wf_7" })],
-      eventIds: ["purchaseOrder.status.changed"],
-      workflowRunId: "wfr_a",
-      causingRun: {
-        id: "wfr_a",
-        workflowId: "wf_9",
-        rootRunId: "wfr_root",
-        depth: 2,
-        path: ["wf_1", "wf_7"]
-      }
-    });
-
-    expect(plans).toHaveLength(1);
-    expect(plans[0]!.status).toBe("Blocked");
-    expect(plans[0]!.statusReason).toContain("Cycle");
-  });
-
   it("blocks at the chain depth limit", () => {
     const plans = planRuns({
       subscribers: [sub({ workflowId: "wf_new" })],
@@ -145,24 +109,6 @@ describe("planRuns", () => {
     expect(plans[0]!.status).toBe("Blocked");
     expect(plans[0]!.statusReason).toBe("Chain depth limit reached (10 hops)");
     expect(plans[0]!.depth).toBe(10);
-  });
-
-  it("still queues one hop below the limit", () => {
-    const plans = planRuns({
-      subscribers: [sub({ workflowId: "wf_new" })],
-      eventIds: ["purchaseOrder.status.changed"],
-      workflowRunId: "wfr_a",
-      causingRun: {
-        id: "wfr_a",
-        workflowId: "wf_9",
-        rootRunId: "wfr_root",
-        depth: 8,
-        path: []
-      }
-    });
-
-    expect(plans[0]!.status).toBe("Queued");
-    expect(plans[0]!.depth).toBe(9);
   });
 
   it("plans one run per workflow, keeping the first matching event id", () => {

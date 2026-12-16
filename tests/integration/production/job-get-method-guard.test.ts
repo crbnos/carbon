@@ -13,8 +13,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -36,7 +36,7 @@ test.beforeAll(async ({ db }) => {
   if (!client) return;
   f = await createCompany(db);
   job = await createJob(f);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status: "Active" })
@@ -99,7 +99,7 @@ describe("Get Method on a job with recorded production", () => {
       .where("jobOperation.jobId", "=", job.jobId)
       .execute();
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(events.map((row) => row.id)).toEqual([job.operationId]);
   });
 
@@ -144,7 +144,7 @@ describe("Get Method on a job with recorded production", () => {
     expect(await refusal(false, true)).toBe("rule");
 
     // Material issued to the job blocks replacing the bill of material.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("jobMaterial")
         .set({ quantityIssued: 1 })

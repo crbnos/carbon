@@ -14,10 +14,18 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
+import {
+  type MachineOccupant,
+  occupantFromRow
+} from "@carbon/lib/production/occupancy";
+import { netTrackedInputs } from "@carbon/lib/production/required-scans";
+import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -26,7 +34,6 @@ import type { JSONContent } from "@carbon/react";
 import { async } from "@carbon/utils/async";
 import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import {
   checkStepFiles,
   hasRequiredPhoto,
@@ -42,14 +49,6 @@ import type { z } from "zod";
 import { erpPosting } from "#/services/erp";
 import { materialStockShortages } from "#/utils/materialStock";
 import { sanitize } from "#/utils/supabase";
-import {
-  batchRequiredScanMessage,
-  firstOpenOperationIds,
-  issuedByJobMaterial,
-  netTrackedInputs,
-  requiredScanMessage,
-  requiredScanShortfall
-} from "#/utils/trackedMaterials";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
 import type {
   batchStepRecordsValidator,
@@ -68,14 +67,18 @@ import type {
 
 const log = getLogger("mes", "operations");
 
-// The ability gate and the unit reads live in @carbon/lib, so the ERP's API
-// Start and End run them too (`startOperationTimer`).
+// The ability gate, the unit reads and the required-scan check live in
+// @carbon/lib, so the ERP's API Start, End and complete run them too.
 export {
   type AbilityShortfall,
   abilityBlockRefusal,
   getAbilityShortfall,
   type ProcessAbilityPolicy
 } from "@carbon/lib/production/ability";
+export {
+  getBatchRequiredScanShortfall,
+  getRequiredScanShortfall
+} from "@carbon/lib/production/required-scans-read";
 export type { SerialEntityForSelection } from "@carbon/lib/production/shop-floor";
 export {
   getOperationUnitAxis,
@@ -90,7 +93,8 @@ export {
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getOpenJobs(
@@ -345,31 +349,6 @@ export async function isLastOperationOfMakeMethod(
   return !nextDependency.error && !nextDependency.data;
 }
 
-const REQUIRED_SCAN_CHECK_FAILED = "Could not check the scanned parts";
-
-/**
- * The first open operation of each of these make methods
- * (`firstOpenOperationIds`), read in one query. A failed read is returned as
- * the error, so the caller can refuse instead of reading "not first".
- */
-export async function getFirstOpenOperationsOfMakeMethods(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  jobMakeMethodIds: string[]
-): Promise<{ data: Set<string>; error: PostgrestError | null }> {
-  if (jobMakeMethodIds.length === 0) return { data: new Set(), error: null };
-  const operations = await client
-    .from("jobOperation")
-    .select("id, jobMakeMethodId, order")
-    .in("jobMakeMethodId", jobMakeMethodIds)
-    .eq("companyId", companyId)
-    .not("status", "in", "(Done,Canceled)");
-  if (operations.error) {
-    return { data: new Set(), error: operations.error };
-  }
-  return { data: firstOpenOperationIds(operations.data ?? []), error: null };
-}
-
 /**
  * Is this the first open operation of its make method? A material with no
  * jobOperationId is consumed there. Fails closed: an errored lookup reads as
@@ -385,319 +364,6 @@ export async function isFirstOpenOperationOfMakeMethod(
     jobMakeMethodId
   ]);
   return !first.error && first.data.has(operationId);
-}
-
-/**
- * The tracked inputs still inside each unit, per job material, read with the
- * batch lineage RPCs (two calls for every unit). A failed read is returned as
- * the error.
- */
-async function getIssuedByUnit(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  trackedEntityIds: string[]
-): Promise<{ data: Map<string, Map<string, number>>; error: unknown }> {
-  const data = new Map<string, Map<string, number>>();
-  if (trackedEntityIds.length === 0) return { data, error: null };
-  const [inputs, outputs] = await Promise.all([
-    client.rpc("get_direct_descendants_of_tracked_entities_strict", {
-      p_tracked_entity_ids: trackedEntityIds,
-      p_company_id: companyId
-    }),
-    client.rpc("get_direct_ancestors_of_tracked_entities_strict", {
-      p_tracked_entity_ids: trackedEntityIds,
-      p_company_id: companyId
-    })
-  ]);
-  if (inputs.error || outputs.error) {
-    return { data, error: inputs.error ?? outputs.error };
-  }
-  const bySource = <T extends { sourceEntityId: string }>(rows: T[]) => {
-    const grouped = new Map<string, T[]>();
-    for (const row of rows) {
-      const list = grouped.get(row.sourceEntityId) ?? [];
-      list.push(row);
-      grouped.set(row.sourceEntityId, list);
-    }
-    return grouped;
-  };
-  const inputsByUnit = bySource(inputs.data ?? []);
-  const outputsByUnit = bySource(outputs.data ?? []);
-  for (const trackedEntityId of trackedEntityIds) {
-    data.set(
-      trackedEntityId,
-      issuedByJobMaterial(
-        netTrackedInputs(
-          inputsByUnit.get(trackedEntityId) ?? [],
-          outputsByUnit.get(trackedEntityId) ?? []
-        )
-      )
-    );
-  }
-  return { data, error: null };
-}
-
-export type RequiredScanCheck = {
-  jobOperationId: string;
-  /** Units this completion adds. Counted against the operation's
-   *  `quantityIssued` when `serialUnits` is not given. */
-  quantity: number;
-  /** Serial units being completed: each unit counts only what was scanned
-   *  into it. `null` is a unit with no id, which holds nothing. */
-  serialUnits?: (string | null)[];
-};
-
-export type RequiredScanShortRow = {
-  itemReadableId: string;
-  issued: number;
-  required: number;
-};
-
-/**
- * When the company requires tracked materials to be issued, the short parts
- * of each operation completion in `checks`, read with one query per table for
- * all of them. `data` is empty when the setting is off. A failed read returns
- * `error`, and the caller refuses with `REQUIRED_SCAN_CHECK_FAILED`.
- */
-async function getRequiredScanShortfalls(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  checks: RequiredScanCheck[]
-): Promise<{
-  data: { jobOperationId: string; rows: RequiredScanShortRow[] }[];
-  error: unknown | null;
-}> {
-  const fail = (what: string, error: unknown) => {
-    log.error("getRequiredScanShortfall: a read failed", {
-      read: what,
-      companyId,
-      jobOperationIds: checks.map((check) => check.jobOperationId),
-      error
-    });
-    return { data: [], error };
-  };
-
-  if (checks.length === 0) return { data: [], error: null };
-
-  const settings = await client
-    .from("companySettings")
-    .select("requireTrackedMaterialsIssued")
-    .eq("id", companyId)
-    .maybeSingle();
-  if (settings.error) return fail("reading company settings", settings.error);
-  if (!settings.data?.requireTrackedMaterialsIssued) {
-    return { data: [], error: null };
-  }
-
-  const operationIds = [
-    ...new Set(checks.map((check) => check.jobOperationId))
-  ];
-  const operations = await client
-    .from("jobOperation")
-    .select("id, jobMakeMethodId, quantityComplete")
-    .in("id", operationIds)
-    .eq("companyId", companyId);
-  if (operations.error) {
-    return fail("reading the job operations", operations.error);
-  }
-  if ((operations.data ?? []).length !== operationIds.length) {
-    return fail(
-      "reading the job operations",
-      new Error("Job operation not found")
-    );
-  }
-  const operationById = new Map(
-    operations.data.map((operation) => [operation.id, operation])
-  );
-  // Materials belong to a make method; an operation outside one consumes none.
-  const makeMethodIds = [
-    ...new Set(
-      operations.data
-        .map((operation) => operation.jobMakeMethodId)
-        .filter((id): id is string => Boolean(id))
-    )
-  ];
-  if (makeMethodIds.length === 0) return { data: [], error: null };
-
-  const serialUnitIds = [
-    ...new Set(
-      checks.flatMap((check) =>
-        (check.serialUnits ?? []).filter((id): id is string => Boolean(id))
-      )
-    )
-  ];
-
-  const [materials, firstOpenOperations, issuedByUnit] = await Promise.all([
-    // Paged: a batch's members can hold more tracked materials than the row
-    // cap, and a truncated read would let a unit through without its scans.
-    fetchAllByIds(makeMethodIds, (batch) =>
-      client
-        .from("jobMaterial")
-        .select(
-          "id, itemId, jobMakeMethodId, jobOperationId, requiresSerialTracking, requiresBatchTracking, quantity, quantityIssued"
-        )
-        .in("jobMakeMethodId", batch)
-        .eq("companyId", companyId)
-        .or("requiresSerialTracking.eq.true,requiresBatchTracking.eq.true")
-        .order("id")
-    ),
-    getFirstOpenOperationsOfMakeMethods(client, companyId, makeMethodIds),
-    getIssuedByUnit(client, companyId, serialUnitIds)
-  ]);
-  if (materials.error) {
-    return fail("reading tracked materials", materials.error);
-  }
-  if (firstOpenOperations.error) {
-    return fail("reading the open operations", firstOpenOperations.error);
-  }
-  if (issuedByUnit.error) {
-    return fail("reading the scanned parts", issuedByUnit.error);
-  }
-
-  const shortfalls = checks.map((check) => {
-    const operation = operationById.get(check.jobOperationId)!;
-    if (!operation.jobMakeMethodId) {
-      return { jobOperationId: check.jobOperationId, short: [] };
-    }
-    const short = requiredScanShortfall({
-      materials: (materials.data ?? []).filter(
-        (material) => material.jobMakeMethodId === operation.jobMakeMethodId
-      ),
-      operationId: check.jobOperationId,
-      jobMakeMethodId: operation.jobMakeMethodId,
-      isFirstOpenOperation: firstOpenOperations.data.has(check.jobOperationId),
-      units: check.serialUnits
-        ? {
-            kind: "serial",
-            issuedByUnit: check.serialUnits.map(
-              (id) => (id ? issuedByUnit.data.get(id) : undefined) ?? new Map()
-            )
-          }
-        : {
-            kind: "operation",
-            unitsAfterCompletion:
-              (operation.quantityComplete ?? 0) + check.quantity
-          }
-    });
-    return { jobOperationId: check.jobOperationId, short };
-  });
-
-  const itemIds = [
-    ...new Set(
-      shortfalls.flatMap(({ short }) => short.map((row) => row.material.itemId))
-    )
-  ];
-  if (itemIds.length === 0) {
-    return {
-      data: shortfalls.map(({ jobOperationId }) => ({
-        jobOperationId,
-        rows: []
-      })),
-      error: null
-    };
-  }
-  const items = await client
-    .from("item")
-    .select("id, readableId, readableIdWithRevision")
-    .in("id", itemIds)
-    .eq("companyId", companyId);
-  if (items.error) return fail("reading item ids", items.error);
-  const readableIdById = new Map(
-    (items.data ?? []).map((item) => [
-      item.id,
-      item.readableIdWithRevision ?? item.readableId
-    ])
-  );
-
-  return {
-    data: shortfalls.map(({ jobOperationId, short }) => ({
-      jobOperationId,
-      rows: short.map((row) => ({
-        itemReadableId:
-          readableIdById.get(row.material.itemId) ?? row.material.itemId,
-        issued: row.issued,
-        required: row.required
-      }))
-    })),
-    error: null
-  };
-}
-
-/**
- * When the company requires tracked materials to be issued, the message that
- * refuses completing units of an operation whose serial or batch materials
- * are not yet scanned in. `message` is null when completion may go ahead. A
- * failed read refuses with a generic message rather than letting the unit
- * through.
- *
- * A serial parent counts what was scanned into each unit: `trackedEntityIds`
- * (several units, an inspection lot) or `trackedEntityId` (one unit). A batch
- * or untracked parent counts the operation's `quantityIssued` for
- * `quantityComplete + quantity` units.
- */
-export async function getRequiredScanShortfall(
-  client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    jobOperationId: string;
-    trackedEntityId?: string;
-    trackedEntityIds?: string[];
-    parentIsSerial: boolean;
-    quantity: number;
-  }
-): Promise<{ message: string | null; error: unknown | null }> {
-  const result = await getRequiredScanShortfalls(client, args.companyId, [
-    {
-      jobOperationId: args.jobOperationId,
-      quantity: args.quantity,
-      serialUnits: args.parentIsSerial
-        ? (args.trackedEntityIds ?? [args.trackedEntityId ?? null])
-        : undefined
-    }
-  ]);
-  if (result.error) {
-    return { message: REQUIRED_SCAN_CHECK_FAILED, error: result.error };
-  }
-  return {
-    message: requiredScanMessage(result.data[0]?.rows ?? []),
-    error: null
-  };
-}
-
-/**
- * The required-scan gate for a batch completion: every member is checked in
- * one set of reads, and the message names each member that is short by its
- * `label`. A batch issues a member's material against the member's
- * `jobMaterial.quantityIssued`, never into one serial unit, so every member
- * counts the operation's `quantityIssued`, serial-tracked members included.
- */
-export async function getBatchRequiredScanShortfall(
-  client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    members: { jobOperationId: string; quantity: number; label: string }[];
-  }
-): Promise<{ message: string | null; error: unknown | null }> {
-  const result = await getRequiredScanShortfalls(
-    client,
-    args.companyId,
-    args.members.map((member) => ({
-      jobOperationId: member.jobOperationId,
-      quantity: member.quantity
-    }))
-  );
-  if (result.error) {
-    return { message: REQUIRED_SCAN_CHECK_FAILED, error: result.error };
-  }
-  return {
-    message: batchRequiredScanMessage(
-      args.members.map((member, index) => ({
-        label: member.label,
-        rows: result.data[index]?.rows ?? []
-      }))
-    ),
-    error: null
-  };
 }
 
 export async function getUpstreamOperations(
@@ -2484,6 +2150,17 @@ export async function getScrapReasonsList(
     .order("name");
 }
 
+export async function getPauseReasonsList(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
+}
+
 /**
  * The tracked entities of a make method in UNIT-AXIS order — position `i` here is
  * the `index` every `jobOperationStepRecord` (and inspection result) for unit `i`
@@ -2899,7 +2576,8 @@ export async function getWorkCenter(
 
 export async function getWorkCentersByLocation(
   client: SupabaseClient<Database>,
-  locationId: string
+  locationId: string,
+  companyId: string
 ) {
   // Query both views and merge - workCenters has processes, workCentersWithBlockingStatus has blocking info
   const [workCentersResult, blockingStatusResult] = await Promise.all([
@@ -2915,6 +2593,20 @@ export async function getWorkCentersByLocation(
       .eq("locationId", locationId)
       .eq("active", true)
   ]);
+  // Who holds each work center's machine time: its open Machine events.
+  const workCenterIds = (workCentersResult.data ?? []).flatMap((wc) =>
+    wc.id ? [wc.id] : []
+  );
+  const occupancyResult = workCenterIds.length
+    ? await client
+        .from("workCenterOccupancy")
+        .select(
+          "workCenterId, productionEventId, jobOperationId, jobOperationBatchId, jobReadableId, operationDescription, employeeName, isSensor"
+        )
+        .eq("companyId", companyId)
+        .in("workCenterId", workCenterIds)
+        .order("startTime")
+    : { data: [], error: null };
 
   if (workCentersResult.error) {
     return workCentersResult;
@@ -2925,6 +2617,21 @@ export async function getWorkCentersByLocation(
     blockingStatusResult.data?.map((wc) => [wc.id, wc]) ?? []
   );
 
+  if (occupancyResult.error) {
+    log.warning("Could not read the work centers' machine occupancy", {
+      locationId,
+      error: occupancyResult.error
+    });
+  }
+  const occupantsByWorkCenter = new Map<string, MachineOccupant[]>();
+  for (const row of occupancyResult.data ?? []) {
+    const occupant = occupantFromRow(row);
+    if (!occupant || !row.workCenterId) continue;
+    const occupants = occupantsByWorkCenter.get(row.workCenterId) ?? [];
+    occupants.push(occupant);
+    occupantsByWorkCenter.set(row.workCenterId, occupants);
+  }
+
   // Merge the data
   const mergedData = workCentersResult.data?.map((wc) => {
     const blockingStatus = blockingStatusMap.get(wc.id);
@@ -2933,7 +2640,8 @@ export async function getWorkCentersByLocation(
       isBlocked: blockingStatus?.isBlocked ?? false,
       blockingDispatchId: blockingStatus?.blockingDispatchId ?? null,
       blockingDispatchReadableId:
-        blockingStatus?.blockingDispatchReadableId ?? null
+        blockingStatus?.blockingDispatchReadableId ?? null,
+      occupants: (wc.id && occupantsByWorkCenter.get(wc.id)) || []
     };
   });
 
@@ -3043,186 +2751,194 @@ async function writeStepRecords(
   }
 ): Promise<{ error: unknown; refusal: string | null }> {
   const { companyId, userId, records } = args;
-  try {
-    await withTransaction(db, async (trx) => {
-      const steps = await trx
-        .selectFrom("jobOperationStep")
-        .select(["id", "type", "operationId", "photoCaptures"])
-        .where("id", "in", [
-          ...new Set(records.map((r) => r.jobOperationStepId))
-        ])
-        .where("companyId", "=", companyId)
-        .forShare()
-        .execute();
-      const stepById = new Map(steps.map((step) => [step.id, step]));
+  const written = await Result.tryPromise({
+    try: () =>
+      withTransaction(db, async (trx) => {
+        const steps = await trx
+          .selectFrom("jobOperationStep")
+          .select(["id", "type", "operationId", "photoCaptures"])
+          .where("id", "in", [
+            ...new Set(records.map((r) => r.jobOperationStepId))
+          ])
+          .where("companyId", "=", companyId)
+          .forShare()
+          .execute();
+        const stepById = new Map(steps.map((step) => [step.id, step]));
 
-      // The records written again, locked before their photos are read: a
-      // photo a record already holds stays as it is, wherever it is stored.
-      const recordKey = (jobOperationStepId: string, index: number) =>
-        `${jobOperationStepId}\n${index}`;
-      const existingRecords = await trx
-        .selectFrom("jobOperationStepRecord")
-        .select(["id", "jobOperationStepId", "index"])
-        .where("companyId", "=", companyId)
-        .where((eb) =>
-          eb.or(
-            records.map((record) =>
-              eb.and([
-                eb("jobOperationStepId", "=", record.jobOperationStepId),
-                eb("index", "=", record.index)
-              ])
+        // The records written again, locked before their photos are read: a
+        // photo a record already holds stays as it is, wherever it is stored.
+        const recordKey = (jobOperationStepId: string, index: number) =>
+          `${jobOperationStepId}\n${index}`;
+        const existingRecords = await trx
+          .selectFrom("jobOperationStepRecord")
+          .select(["id", "jobOperationStepId", "index"])
+          .where("companyId", "=", companyId)
+          .where((eb) =>
+            eb.or(
+              records.map((record) =>
+                eb.and([
+                  eb("jobOperationStepId", "=", record.jobOperationStepId),
+                  eb("index", "=", record.index)
+                ])
+              )
             )
           )
-        )
-        .orderBy("id")
-        .forUpdate()
-        .execute();
-      const heldFiles =
-        existingRecords.length === 0
-          ? []
-          : await trx
-              .selectFrom("jobOperationStepRecordFile")
-              .select(["stepRecordId", "path", "photoCaptureId"])
-              .where(
-                "stepRecordId",
-                "in",
-                existingRecords.map((record) => record.id)
-              )
-              .where("companyId", "=", companyId)
-              .execute();
-      const heldByRecord = new Map(
-        existingRecords.map((existing) => [
-          recordKey(existing.jobOperationStepId, existing.index),
-          heldFiles.filter((file) => file.stepRecordId === existing.id)
-        ])
-      );
-
-      const submitted = records.map((record) =>
-        submittedStepFiles(record.files, record.value)
-      );
-      const stored = await findStoredContentTypes(trx, {
-        bucket: getCompanyPrivateBucket(companyId),
-        names: submitted.flat().map((file) => file.path)
-      });
-
-      const checked = records.map((record, i) => {
-        const step = stepById.get(record.jobOperationStepId);
-        if (
-          !step ||
-          (args.operationIds && !args.operationIds.has(step.operationId))
-        ) {
-          log.warning("writeStepRecords: step not found in company or batch", {
-            companyId,
-            jobOperationStepId: record.jobOperationStepId
-          });
-          throw new StepRecordRefusal(
-            args.operationIds
-              ? "A step is not part of this batch"
-              : "Job operation step not found"
-          );
-        }
-        const held =
-          heldByRecord.get(
-            recordKey(record.jobOperationStepId, record.index)
-          ) ?? [];
-        const sentFiles = submitted[i] ?? [];
-        // An older page sends no photos, or its one photo as the value
-        // (`submittedStepFiles`). With neither, its re-record keeps the
-        // record's photos; only the record window removes one.
-        const keepsHeldFiles =
-          args.keepUnsentValues && !record.filesSent && sentFiles.length === 0;
-        const files =
-          step.type !== "Inspection"
-            ? record.files
-            : keepsHeldFiles
-              ? held.filter((file) =>
-                  isCurrentStepFile(step.photoCaptures, file.photoCaptureId)
+          .orderBy("id")
+          .forUpdate()
+          .execute();
+        const heldFiles =
+          existingRecords.length === 0
+            ? []
+            : await trx
+                .selectFrom("jobOperationStepRecordFile")
+                .select(["stepRecordId", "path", "photoCaptureId"])
+                .where(
+                  "stepRecordId",
+                  "in",
+                  existingRecords.map((record) => record.id)
                 )
-              : sentFiles;
-        const check = checkStepFiles({
-          stepType: step.type,
-          photoCaptures: step.photoCaptures,
-          files,
-          stored,
-          held,
-          pathPrefix: `${companyId}/job/${step.operationId}/${step.id}/`
+                .where("companyId", "=", companyId)
+                .execute();
+        const heldByRecord = new Map(
+          existingRecords.map((existing) => [
+            recordKey(existing.jobOperationStepId, existing.index),
+            heldFiles.filter((file) => file.stepRecordId === existing.id)
+          ])
+        );
+
+        const submitted = records.map((record) =>
+          submittedStepFiles(record.files, record.value)
+        );
+        const stored = await findStoredContentTypes(trx, {
+          bucket: getCompanyPrivateBucket(companyId),
+          names: submitted.flat().map((file) => file.path)
         });
-        if (!check.ok) throw new StepRecordRefusal(check.refusal);
-        // The record window refuses an empty measurement; repeat it here.
-        if (
-          args.keepUnsentValues &&
-          step.type === "Measurement" &&
-          record.numericValue === undefined
-        ) {
-          throw new StepRecordRefusal("Enter the measurement");
-        }
-        // The operator chooses the result; a missing one is never a fail.
-        if (step.type === "Inspection" && record.booleanValue === undefined) {
-          throw new StepRecordRefusal("Choose Pass or Fail");
-        }
-        return { record, step, files: check.files };
-      });
 
-      const sent = (column: (typeof RECORD_VALUE_COLUMNS)[number]) =>
-        !args.keepUnsentValues || records.some((r) => r[column] !== undefined);
-      const written = await trx
-        .insertInto("jobOperationStepRecord")
-        .values(
-          checked.map(({ record, step }) => ({
-            jobOperationStepId: record.jobOperationStepId,
-            index: record.index,
-            // An Inspection photo lives only in its step files.
-            value: step.type === "Inspection" ? null : (record.value ?? null),
-            numericValue: record.numericValue ?? null,
-            booleanValue: record.booleanValue ?? null,
-            userValue: record.userValue ?? null,
-            companyId,
-            createdBy: userId
-          }))
-        )
-        .onConflict((oc) =>
-          oc.columns(["jobOperationStepId", "index"]).doUpdateSet((eb) => ({
-            ...Object.fromEntries(
-              RECORD_VALUE_COLUMNS.filter(sent).map((column) => [
-                column,
-                eb.ref(`excluded.${column}`)
-              ])
-            ),
-            createdBy: eb.ref("excluded.createdBy"),
-            updatedBy: eb.ref("excluded.createdBy"),
-            updatedAt: datetime.timestamp()
-          }))
-        )
-        .returning(["id", "jobOperationStepId"])
-        .execute();
-      const recordIdByStep = new Map(
-        written.map((row) => [row.jobOperationStepId, row.id])
-      );
+        const checked = records.map((record, i) => {
+          const step = stepById.get(record.jobOperationStepId);
+          if (
+            !step ||
+            (args.operationIds && !args.operationIds.has(step.operationId))
+          ) {
+            log.warning(
+              "writeStepRecords: step not found in company or batch",
+              {
+                companyId,
+                jobOperationStepId: record.jobOperationStepId
+              }
+            );
+            throw new StepRecordRefusal(
+              args.operationIds
+                ? "A step is not part of this batch"
+                : "Job operation step not found"
+            );
+          }
+          const held =
+            heldByRecord.get(
+              recordKey(record.jobOperationStepId, record.index)
+            ) ?? [];
+          const sentFiles = submitted[i] ?? [];
+          // An older page sends no photos, or its one photo as the value
+          // (`submittedStepFiles`). With neither, its re-record keeps the
+          // record's photos; only the record window removes one.
+          const keepsHeldFiles =
+            args.keepUnsentValues &&
+            !record.filesSent &&
+            sentFiles.length === 0;
+          const files =
+            step.type !== "Inspection"
+              ? record.files
+              : keepsHeldFiles
+                ? held.filter((file) =>
+                    isCurrentStepFile(step.photoCaptures, file.photoCaptureId)
+                  )
+                : sentFiles;
+          const check = checkStepFiles({
+            stepType: step.type,
+            photoCaptures: step.photoCaptures,
+            files,
+            stored,
+            held,
+            pathPrefix: `${companyId}/job/${step.operationId}/${step.id}/`
+          });
+          if (!check.ok) throw new StepRecordRefusal(check.refusal);
+          // The record window refuses an empty measurement; repeat it here.
+          if (
+            args.keepUnsentValues &&
+            step.type === "Measurement" &&
+            record.numericValue === undefined
+          ) {
+            throw new StepRecordRefusal("Enter the measurement");
+          }
+          // The operator chooses the result; a missing one is never a fail.
+          if (step.type === "Inspection" && record.booleanValue === undefined) {
+            throw new StepRecordRefusal("Choose Pass or Fail");
+          }
+          return { record, step, files: check.files };
+        });
 
-      await writeStepFiles(trx, {
-        companyId,
-        userId,
-        // Only an Inspection step's photos change: a step whose type has
-        // changed since keeps the photos it was recorded with.
-        records: checked.flatMap(({ step, files }) => {
-          const stepRecordId = recordIdByStep.get(step.id);
-          return stepRecordId && step.type === "Inspection"
-            ? [{ stepRecordId, files, photoCaptures: step.photoCaptures }]
-            : [];
-        })
-      });
-    });
-    return { error: null, refusal: null };
-  } catch (error) {
-    if (error instanceof StepRecordRefusal) {
-      return { error: null, refusal: error.message };
-    }
-    // The path is another record's photo.
-    if (isUniqueViolation(error)) {
-      return { error: null, refusal: "A photo is not part of this step" };
-    }
-    return { error, refusal: null };
+        const sent = (column: (typeof RECORD_VALUE_COLUMNS)[number]) =>
+          !args.keepUnsentValues ||
+          records.some((r) => r[column] !== undefined);
+        const written = await trx
+          .insertInto("jobOperationStepRecord")
+          .values(
+            checked.map(({ record, step }) => ({
+              jobOperationStepId: record.jobOperationStepId,
+              index: record.index,
+              // An Inspection photo lives only in its step files.
+              value: step.type === "Inspection" ? null : (record.value ?? null),
+              numericValue: record.numericValue ?? null,
+              booleanValue: record.booleanValue ?? null,
+              userValue: record.userValue ?? null,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .onConflict((oc) =>
+            oc.columns(["jobOperationStepId", "index"]).doUpdateSet((eb) => ({
+              ...Object.fromEntries(
+                RECORD_VALUE_COLUMNS.filter(sent).map((column) => [
+                  column,
+                  eb.ref(`excluded.${column}`)
+                ])
+              ),
+              createdBy: eb.ref("excluded.createdBy"),
+              updatedBy: eb.ref("excluded.createdBy"),
+              updatedAt: datetime.timestamp()
+            }))
+          )
+          .returning(["id", "jobOperationStepId"])
+          .execute();
+        const recordIdByStep = new Map(
+          written.map((row) => [row.jobOperationStepId, row.id])
+        );
+
+        await writeStepFiles(trx, {
+          companyId,
+          userId,
+          // Only an Inspection step's photos change: a step whose type has
+          // changed since keeps the photos it was recorded with.
+          records: checked.flatMap(({ step, files }) => {
+            const stepRecordId = recordIdByStep.get(step.id);
+            return stepRecordId && step.type === "Inspection"
+              ? [{ stepRecordId, files, photoCaptures: step.photoCaptures }]
+              : [];
+          })
+        });
+      }),
+    catch: (error) => error
+  });
+  if (written.isOk()) return { error: null, refusal: null };
+  const { error } = written;
+  if (error instanceof StepRecordRefusal) {
+    return { error: null, refusal: error.message };
   }
+  // The path is another record's photo.
+  if (classify(error)?.kind === "duplicate") {
+    return { error: null, refusal: "A photo is not part of this step" };
+  }
+  return { error, refusal: null };
 }
 
 /**

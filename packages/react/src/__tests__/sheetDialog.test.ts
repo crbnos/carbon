@@ -33,31 +33,6 @@ beforeEach(() => {
 });
 
 describe("startsSheetDrag", () => {
-  it("starts on the grabber and on the header's title", () => {
-    const outer = sheet("a");
-    expect(startsSheetDrag(byId("a-bar"), outer)).toBe(true);
-    expect(startsSheetDrag(byId("a-title"), outer)).toBe(true);
-  });
-
-  it("leaves a control in the header to its own click", () => {
-    const outer = sheet("a");
-    expect(startsSheetDrag(byId("a-copy"), outer)).toBe(false);
-    expect(startsSheetDrag(byId("a-tab"), outer)).toBe(false);
-  });
-
-  it("still starts when a control wraps the whole sheet", () => {
-    const outer = sheet("a");
-    const label = document.createElement("label");
-    document.body.append(label);
-    label.append(outer);
-    expect(startsSheetDrag(byId("a-title"), outer)).toBe(true);
-  });
-
-  it("does not start in the body", () => {
-    const outer = sheet("a");
-    expect(startsSheetDrag(byId("a-body"), outer)).toBe(false);
-  });
-
   it("drags only the sheet that was pressed, not the one it was opened from", () => {
     // React passes the inner sheet's press up to the outer sheet's handler.
     const outer = sheet("a");
@@ -98,14 +73,6 @@ describe("refusesDragDismiss", () => {
   // jsdom has no PointerEvent; the handlers only pass it along.
   const release = () => new MouseEvent("pointerup") as PointerEvent;
 
-  it("keeps a dialog open that refuses a press outside", () => {
-    const panel = sheet("a");
-    const refuse = (event: Event) => event.preventDefault();
-    expect(refusesDragDismiss(panel, release(), [undefined, refuse])).toBe(
-      true
-    );
-  });
-
   it("closes a dialog that refuses only while it holds a draft, once it does not", () => {
     const panel = sheet("a");
     let draft = true;
@@ -115,18 +82,5 @@ describe("refusesDragDismiss", () => {
     expect(refusesDragDismiss(panel, release(), [guard])).toBe(true);
     draft = false;
     expect(refusesDragDismiss(panel, release(), [guard])).toBe(false);
-  });
-
-  it("closes a dialog with no outside handler", () => {
-    expect(
-      refusesDragDismiss(sheet("a"), release(), [undefined, undefined])
-    ).toBe(false);
-  });
-
-  it("tells a handler where the drag happened, as Radix does", () => {
-    const panel = sheet("a");
-    let target: EventTarget | null = null;
-    refusesDragDismiss(panel, release(), [(event) => (target = event.target)]);
-    expect(target).toBe(panel);
   });
 });

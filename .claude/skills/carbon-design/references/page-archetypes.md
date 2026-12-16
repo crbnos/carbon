@@ -55,7 +55,7 @@ There is ONE sub-nav, owned by the shell (`ModuleSidebarLayout`, rendered in `x+
 
 ```
 ┌ sub-nav ─────┬──────────────────────────────────────────────────────────────┐
-│ ─ MANAGE ─   │ [◧] Quotes (serif h2)                  [⊕ Add Quote  n] [⋮]  │
+│ ─ MANAGE ─   │ [◧] Quotes (h2)                        [⊕ Add Quote  n] [⋮]  │
 │ ◉ Customers  │ [✓3▾] [🔍 Search] [Filter]   [Sort][Columns][◇View][⇩][‹›]   │
 │ ◉ Quotes  ▾  │ (active filter chips — only when filters set)                │
 │    · My view │ ┌──────────┬─────────┬────────┬─────────┬────┐               │

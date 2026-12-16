@@ -5,7 +5,7 @@
 // An Average item's unit cost against the live database: a purchase receipt
 // averages its cost into the stock on hand, and voiding it takes it out again.
 
-import { type Company, seed, unwrap } from "@tests/helpers/company";
+import { type Company, unwrap, seedBatch } from "@tests/helpers/company";
 import { receiveFromPurchaseOrder, stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -13,7 +13,7 @@ import { postReceipt } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 async function useAverageCost(company: Company, unitCost: number) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemCost")
       .set({ costingMethod: "Average", unitCost })

@@ -12,8 +12,8 @@ import { writePlanningActions } from "@packages/planning/src/mrp/planning-action
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
@@ -117,7 +117,7 @@ async function actionsOf(companyId: string) {
 
 async function purchaseOrderLine(of: Company, key: string): Promise<string> {
   const id = `${of.prefix}-pol-${key}`;
-  await seed(of, async (trx) => {
+  await seedBatch(of, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: of.supplierId, companyId: of.companyId })

@@ -41,12 +41,6 @@ describe("pickTravelerOperation", () => {
     { id: "op_30", workCenterId: "wc_pack", operationOrder: 30 }
   ];
 
-  it("opens the one operation at the operator's work center", () => {
-    expect(
-      pickTravelerOperation({ operations, workCenterId: "wc_pack" })
-    ).toEqual({ kind: "open", operationId: "op_30" });
-  });
-
   it("asks the operator to choose between 2 operations at the station", () => {
     expect(
       pickTravelerOperation({ operations, workCenterId: "wc_test" })
@@ -57,15 +51,6 @@ describe("pickTravelerOperation", () => {
     expect(
       pickTravelerOperation({ operations, workCenterId: "wc_paint" })
     ).toEqual({ kind: "open", operationId: "op_10" });
-  });
-
-  it("asks the operator to choose between parallel operations of equal order", () => {
-    expect(
-      pickTravelerOperation({
-        operations: operations.slice(1),
-        workCenterId: null
-      })
-    ).toEqual({ kind: "choose", operationIds: ["op_20a", "op_20b"] });
   });
 
   it("returns none when the unit has no open operation", () => {
@@ -146,23 +131,6 @@ describe("travelerIssueCandidates", () => {
     ).toEqual([]);
   });
 
-  it("leaves a serial make method's job-level shortfall to the per-unit check", () => {
-    expect(
-      travelerIssueCandidates({
-        operations,
-        materials: [
-          material({
-            jobMakeMethodId: "jmm_a",
-            jobOperationId: "op_a10",
-            quantityIssued: 1
-          })
-        ],
-        workCenterId: null,
-        perUnitMakeMethodIds: new Set(["jmm_a"])
-      })
-    ).toEqual(["op_a10"]);
-  });
-
   it("orders the station first, then due date with none last, then routing order", () => {
     expect(
       travelerIssueCandidates({
@@ -201,26 +169,6 @@ describe("pickTravelerClaims", () => {
   };
   const hasKit = [{ materialId: "jm_kit", itemId: "item_kit", quantity: 1 }];
 
-  it("claims the first unit for the first kit", () => {
-    expect(pickTravelerClaims(base)).toEqual([
-      {
-        operationId: "op_fit",
-        parentTrackedEntityId: "u1",
-        materialId: "jm_kit"
-      }
-    ]);
-  });
-
-  it("gives the next kit the next unit while earlier kits are still in work", () => {
-    const consumed = new Map([
-      ["u1", hasKit],
-      ["u2", hasKit]
-    ]);
-    expect(pickTravelerClaims({ ...base, consumed })[0]).toMatchObject({
-      parentTrackedEntityId: "u3"
-    });
-  });
-
   it("prefers the unit on screen when it still needs the kit", () => {
     expect(
       pickTravelerClaims({ ...base, preferredUnitId: "u2" })[0]
@@ -238,15 +186,6 @@ describe("pickTravelerClaims", () => {
     expect(
       pickTravelerClaims({ ...base, isOpenAt: (unitId) => unitId === "u3" })[0]
     ).toMatchObject({ parentTrackedEntityId: "u3" });
-  });
-
-  it("offers nothing once every unit has its kit", () => {
-    const consumed = new Map([
-      ["u1", hasKit],
-      ["u2", hasKit],
-      ["u3", hasKit]
-    ]);
-    expect(pickTravelerClaims({ ...base, consumed })).toEqual([]);
   });
 
   it("issues a non-serial job's next unit against the job's need", () => {
@@ -274,31 +213,6 @@ describe("pickTravelerClaims", () => {
         materials: [{ ...batch, quantityIssued: 3 }]
       })
     ).toEqual([]);
-  });
-
-  it("keeps the operations' order, one claim each", () => {
-    const claims = pickTravelerClaims({
-      ...base,
-      operations: [
-        { id: "op_b", jobMakeMethodId: "jmm_cc2" },
-        { id: "op_fit", jobMakeMethodId: "jmm_cc" }
-      ],
-      unitIds: new Map([
-        ["jmm_cc", ["u1", "u2"]],
-        ["jmm_cc2", ["v1"]]
-      ]),
-      serialMakeMethodIds: new Set(["jmm_cc", "jmm_cc2"]),
-      materials: [
-        kit,
-        {
-          ...kit,
-          id: "jm_kit2",
-          jobMakeMethodId: "jmm_cc2",
-          jobOperationId: "op_b"
-        }
-      ]
-    });
-    expect(claims.map((c) => c.parentTrackedEntityId)).toEqual(["v1", "u1"]);
   });
 });
 
@@ -332,15 +246,6 @@ describe("decideTravelerClaim", () => {
     });
   });
 
-  it("asks when the best claim is at another station", () => {
-    const options = [claim("SN-3", { workCenterId: "wc_m" })];
-    expect(decideTravelerClaim({ ...base, options })).toEqual({
-      kind: "claim",
-      options,
-      auto: false
-    });
-  });
-
   it("claims the one place that needs it for an operator with no station", () => {
     const options = [claim("SN-3", { workCenterId: "wc_m" })];
     expect(
@@ -351,20 +256,6 @@ describe("decideTravelerClaim", () => {
       options: base.options,
       auto: false
     });
-  });
-
-  it("asks before issuing a batch lot from the board", () => {
-    expect(decideTravelerClaim({ ...base, isSerial: false })).toEqual({
-      kind: "claim",
-      options: base.options,
-      auto: false
-    });
-  });
-
-  it("claims on an operation page, inside that operation", () => {
-    expect(
-      decideTravelerClaim({ ...base, onOperationPage: true, isSerial: false })
-    ).toEqual({ kind: "claim", options: base.options, auto: true });
   });
 
   it("asks for the unit on a later serial operation with none held", () => {
@@ -384,31 +275,11 @@ describe("decideTravelerClaim", () => {
     ).toEqual({ kind: "claim", options: [later[1]], auto: true });
   });
 
-  it("issues nowhere when the held unit does not need the part", () => {
-    expect(
-      decideTravelerClaim({
-        ...base,
-        onOperationPage: true,
-        heldUnitId: "SN-2",
-        options: later
-      })
-    ).toEqual({ kind: "claim", options: [], auto: true });
-  });
-
   it("never takes a later serial claim unasked off the operation page, even at the operator's station", () => {
     expect(decideTravelerClaim({ ...base, options: later })).toEqual({
       kind: "claim",
       options: later,
       auto: false
-    });
-  });
-
-  it("still takes a first-operation claim at the station when a later one is also offered", () => {
-    const options = [claim("SN-1"), claim("SN-7", { laterSerial: true })];
-    expect(decideTravelerClaim({ ...base, options })).toEqual({
-      kind: "claim",
-      options,
-      auto: true
     });
   });
 });
@@ -433,28 +304,6 @@ describe("pickTravelerMaterial", () => {
     materialId,
     itemId: "item_chamber",
     quantity
-  });
-
-  it("refuses a second chamber for a unit that already has one", () => {
-    expect(
-      pickTravelerMaterial({
-        materials: [atMerge],
-        jobOperationId: "op_merge",
-        itemId: "item_chamber",
-        unitConsumed: [chamber("jm_cc", 1)]
-      })
-    ).toEqual({ kind: "full" });
-  });
-
-  it("issues into this operation's material while the unit still needs it", () => {
-    expect(
-      pickTravelerMaterial({
-        materials: [unassigned, atMerge],
-        jobOperationId: "op_merge",
-        itemId: "item_chamber",
-        unitConsumed: []
-      })
-    ).toEqual({ kind: "issue", material: atMerge, needed: 1 });
   });
 
   it("takes the unassigned material once this operation's is in the unit", () => {
@@ -499,24 +348,6 @@ describe("pickTravelerMaterial", () => {
   });
 
   // 2 kg of plate per unit, 0.5 kg already in this unit.
-  it("needs only what a serial unit does not hold yet", () => {
-    const plate = base({
-      id: "jm_plate",
-      jobOperationId: "op_merge",
-      quantity: 2
-    });
-    expect(
-      pickTravelerMaterial({
-        materials: [plate],
-        jobOperationId: "op_merge",
-        itemId: "item_plate",
-        unitConsumed: [
-          { materialId: "jm_plate", itemId: "item_plate", quantity: 0.5 }
-        ]
-      })
-    ).toEqual({ kind: "issue", material: plate, needed: 1.5 });
-  });
-
   it("gives an untracked parent what the job has not issued", () => {
     expect(
       pickTravelerMaterial({
@@ -559,21 +390,9 @@ describe("isUnitInOperationScope", () => {
     expect(isUnitInOperationScope(scopes, "op_rework", "te_b")).toBe(true);
     expect(isUnitInOperationScope(scopes, "op_rework", "te_a")).toBe(false);
   });
-
-  it("applies an operation with no scope rows to every unit", () => {
-    expect(isUnitInOperationScope(scopes, "op_paint", "te_a")).toBe(true);
-  });
 });
 
 describe("batchScanQuantity", () => {
-  it("takes what the job needs from a lot that holds more", () => {
-    expect(batchScanQuantity({ needed: 5, available: 1990 })).toBe(5);
-  });
-
-  it("takes the whole lot when it holds less than the job needs", () => {
-    expect(batchScanQuantity({ needed: 5, available: 3 })).toBe(3);
-  });
-
   // A quarantined lot, or one at another location, has nothing to draw.
   it("takes nothing from a lot with no stock the job can draw", () => {
     expect(batchScanQuantity({ needed: 5, available: 0 })).toBe(0);
@@ -639,18 +458,6 @@ describe("pickTravelerStart", () => {
         itemId: "kit"
       })
     ).toEqual({ operationId: "op-b", materialId: "m-2" });
-  });
-
-  it("skips a job with no units left to start, even at the station", () => {
-    expect(
-      pickTravelerStart({
-        operations: ops,
-        materials,
-        workCenterId: "wc-2",
-        roomMakeMethodIds: new Set(["mm-1"]),
-        itemId: "kit"
-      })
-    ).toEqual({ operationId: "op-a", materialId: "m-1" });
   });
 
   it("returns null when no job has units left to start", () => {

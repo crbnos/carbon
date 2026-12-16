@@ -13,9 +13,9 @@
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -36,7 +36,7 @@ describe("maintenance spare-part issue bins", () => {
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-quarantine`;
     dispatchId = `${f.prefix}-dispatch`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values([
@@ -87,7 +87,7 @@ describe("maintenance spare-part issue bins", () => {
     defaultBin?: string
   ): Promise<string> {
     const itemId = `${f.prefix}-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({

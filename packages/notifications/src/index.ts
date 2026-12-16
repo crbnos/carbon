@@ -62,6 +62,10 @@ export enum NotificationEvent {
   ProjectBudgetExceeded = "project-budget-exceeded",
   RiskAssignment = "risk-assignment",
   SalesOrderAssignment = "sales-order-assignment",
+  // Payload-carried like ContractFundingThreshold: a quote accepted online
+  // whose order could not be emailed to the customer (no Email delivery).
+  // The text arrives as `title` / `body`; documentId is the sales order.
+  SalesOrderNotEmailed = "sales-order-not-emailed",
   SalesRfqAssignment = "sales-rfq-assignment",
   SalesRfqReady = "sales-rfq-ready",
   SalesRuleViolation = "sales-rule-violation",
@@ -274,6 +278,7 @@ export function getNotificationTopic(
       return NotificationTopic.Quote;
     case NotificationEvent.SalesRuleViolation:
     case NotificationEvent.SalesOrderAssignment:
+    case NotificationEvent.SalesOrderNotEmailed:
     case NotificationEvent.SalesRfqAssignment:
     case NotificationEvent.SalesRfqReady:
     case NotificationEvent.RecurringInvoicing:
@@ -408,6 +413,8 @@ export function getNotificationEmailHeading(event: NotificationEvent): string {
       return "Recurring invoicing summary";
     case NotificationEvent.ContractFundingThreshold:
       return "Contract funding notice";
+    case NotificationEvent.SalesOrderNotEmailed:
+      return "Order not emailed";
     case NotificationEvent.TimesheetMissing:
       return "Missing time";
     case NotificationEvent.ProjectBudgetExceeded:
@@ -462,6 +469,8 @@ export function getNotificationEmailCtaLabel(event: NotificationEvent): string {
       return "Review invoices";
     case NotificationEvent.ContractFundingThreshold:
       return "View contract";
+    case NotificationEvent.SalesOrderNotEmailed:
+      return "View order";
     case NotificationEvent.TimesheetMissing:
       return "Open timesheet";
     case NotificationEvent.ProjectBudgetExceeded:

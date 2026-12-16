@@ -8,7 +8,7 @@
 // Runs `create` and `post-shipment` through their real entry points on a
 // scratch company that is deleted afterwards.
 
-import { insertCompany, locationOf, seed } from "@tests/helpers/company";
+import { insertCompany, locationOf, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -32,7 +32,7 @@ async function createDelivery(db: Db) {
   const fixedLineId = `${prefix}-fixed`;
   const tmLineId = `${prefix}-tm`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId,

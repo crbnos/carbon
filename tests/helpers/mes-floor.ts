@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER } from "./company";
+import { type Company, seedBatch, USER } from "./company";
 import { serialJob } from "./job-unit-hold";
 
 /**
@@ -26,7 +26,7 @@ export async function mesFloor(
     .select("processId")
     .where("id", "=", job.operationId)
     .executeTakeFirstOrThrow();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("jobOperation")
       .set({ operationQuantity: quantity, targetQuantity: quantity })
@@ -86,7 +86,7 @@ export async function addActivity(
     companyId?: { activity?: string; input?: string; output?: string };
   }
 ) {
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const row = (companyId: string | undefined, trackedEntityId: string) => ({
       trackedActivityId: activity.id,
       trackedEntityId,

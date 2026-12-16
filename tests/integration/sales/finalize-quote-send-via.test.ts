@@ -8,8 +8,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { finalizeQuote } from "~/modules/sales/sales.service";
@@ -23,7 +23,7 @@ test.beforeAll(async ({ db }) => {
 // A Draft quote with the given stored Send Via. Returns its id.
 async function draftQuote(name: string, sendViaEmail: boolean) {
   const id = `${f.prefix}-${name}`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("quote")
       .values({

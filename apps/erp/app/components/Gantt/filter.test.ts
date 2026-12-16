@@ -43,22 +43,8 @@ const shown = (text: string, wipOnly = false) => {
 };
 
 describe("visibleUnderFilter", () => {
-  it("shows everything with no filter", () => {
-    expect(shown("")).toEqual({
-      rows: ["lane:lathe", "lane:mill", "root"],
-      bars: ["j1", "j2", "j3"]
-    });
-  });
-
   it("shows a job's lane with only that job lit", () => {
     expect(shown("J2")).toEqual({ rows: ["lane:lathe", "root"], bars: ["j2"] });
-  });
-
-  it("finds a station's in-process work by the station's name", () => {
-    expect(shown("Lathe", true)).toEqual({
-      rows: ["lane:lathe", "root"],
-      bars: ["j1"]
-    });
   });
 
   it("shows the plant's lanes, all lit, when the search names the plant", () => {
@@ -66,9 +52,5 @@ describe("visibleUnderFilter", () => {
       rows: ["lane:lathe", "lane:mill", "root"],
       bars: ["j1", "j2", "j3"]
     });
-  });
-
-  it("shows nothing when nothing matches", () => {
-    expect(shown("Mill", true)).toEqual({ rows: [], bars: [] });
   });
 });

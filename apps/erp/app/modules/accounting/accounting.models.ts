@@ -127,7 +127,7 @@ export const financialReportParamsValidator = z.object({
 });
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/2026-08-09-dimensional-pivot-reporting.md
+// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 
 export const analyticsReportKeys = [
   "revenue",

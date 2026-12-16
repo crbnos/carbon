@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
@@ -31,11 +36,16 @@ const shiftInput = z.object({
 });
 
 /**
- * Create a shift.
+ * Create a work shift at a location.
  *
  * @remarks
- * Saves a work schedule at a location: its start and end times and the days
- * of the week it runs.
+ * Saves the shift: its name, start and end times, the weekdays it runs and
+ * the location. Then marks the company's active jobs as needing a new
+ * schedule, because a new shift adds hours to the work centers that run all
+ * of the location's shifts. Answers the new shift's `id`.
+ *
+ * @param startTime - Start of the shift, as a time of day.
+ * @param endTime - End of the shift, as a time of day.
  *
  * @mcp
  */
@@ -49,7 +59,10 @@ export const createShift = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to create shift", created.error);
+      return new InternalFailure({
+        message: "Failed to create shift",
+        cause: created.error
+      });
     }
     // A new location shift adds hours to every work center that runs all of
     // the location's shifts.
@@ -64,12 +77,14 @@ export const createShift = defineServiceFn({
 });
 
 /**
- * Change a shift.
+ * Change a work shift's name, times, weekdays or location.
  *
  * @remarks
- * Saves the shift, then marks the company's active jobs as needing a new
- * schedule, because the hours people can work have changed. Refused when the
- * shift is not the company's.
+ * Changes the shift with `id`. Then marks the company's active jobs as
+ * needing a new schedule, because the hours people can work have changed.
+ * Refused when the shift is not the company's.
+ *
+ * @param id - The shift to change.
  *
  * @mcp
  */
@@ -85,7 +100,10 @@ export const updateShift = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return ctx.error("internal", "Failed to update shift", previous.error);
+      return new InternalFailure({
+        message: "Failed to update shift",
+        cause: previous.error
+      });
     }
     const updated = await service.upsertShift(ctx.asCaller.supabase, {
       ...shift,
@@ -93,9 +111,13 @@ export const updateShift = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update shift", updated.error);
+      return new InternalFailure({
+        message: "Failed to update shift",
+        cause: updated.error
+      });
     }
-    if (!updated.data) return ctx.error("notFound", "Shift not found");
+    if (!updated.data)
+      return new NotFoundRefusal({ message: "Shift not found" });
     // A shift moved to another location also changes the hours of the
     // stations it leaves behind, which the shift-scoped notice cannot see.
     const moved =
@@ -111,17 +133,18 @@ export const updateShift = defineServiceFn({
 });
 
 /**
- * Change a person's job: title, start date, location, shift, department,
- * manager, and the project time fields (labor category, FLSA status,
- * officer, timesheet required).
+ * Change a person's job: title, location, shift, department, manager and time fields.
  *
  * @remarks
- * Every id is checked against the company, and the person's shift
- * assignment for scheduling is kept in step with the job, in one
- * transaction. Then the company's active jobs are marked as needing a new
- * schedule. Refused when the person, location, shift, department, manager
- * or labor category is not in the company. `isOfficer` and
- * `timesheetRequired` left out keep their stored values.
+ * The project time fields are labor category, FLSA status, officer and
+ * timesheet required. Every id is checked against the company, and the
+ * person's shift assignment for scheduling is kept in step with the job, in
+ * one transaction. Then the company's active jobs are marked as needing a
+ * new schedule. Refused when the person, location, shift, department,
+ * manager or labor category is not in the company. `locationId`, `isOfficer`
+ * and `timesheetRequired` left out keep their stored values.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp
  */
@@ -142,7 +165,10 @@ export const updatePersonJob = defineServiceFn({
       }
     );
     if (updated.error) {
-      return ctx.error("internal", "Failed to update job", updated.error);
+      return new InternalFailure({
+        message: "Failed to update job",
+        cause: updated.error
+      });
     }
     await notifyScheduleInputsChanged(
       ctx.company.id,
@@ -212,7 +238,10 @@ export const addPersonTimeCardEntry = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error) {
-      return ctx.error("internal", "Failed to add entry", created.error);
+      return new InternalFailure({
+        message: "Failed to add entry",
+        cause: created.error
+      });
     }
     return { id: created.data.id };
   }
@@ -236,7 +265,10 @@ export const updatePersonTimeCardEntry = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update entry", updated.error);
+      return new InternalFailure({
+        message: "Failed to update entry",
+        cause: updated.error
+      });
     }
     return { id: entry.entryId };
   }
@@ -252,7 +284,10 @@ export const deletePersonTimeCardEntry = defineServiceFn({
       entryId
     );
     if (deleted.error) {
-      return ctx.error("internal", "Failed to delete entry", deleted.error);
+      return new InternalFailure({
+        message: "Failed to delete entry",
+        cause: deleted.error
+      });
     }
     return { id: entryId };
   }
@@ -299,7 +334,12 @@ export const clockOutSelf = defineServiceFn({
   }
 });
 /**
- * Delete attribute
+ * Deactivate a person attribute.
+ *
+ * @remarks
+ * Marks the attribute inactive, so it no longer appears in reads. The stored
+ * values stay. Fails when no attribute with `attributeId` can be changed by
+ * the caller.
  *
  * @mcp destructive
  */
@@ -318,7 +358,11 @@ export const deleteAttribute = defineServiceFn({
 });
 
 /**
- * Delete attribute category
+ * Deactivate a person attribute category.
+ *
+ * @remarks
+ * Marks the category inactive, so it no longer appears in reads. Fails when
+ * no category with `attributeCategoryId` can be changed by the caller.
  *
  * @mcp destructive
  */
@@ -337,7 +381,11 @@ export const deleteAttributeCategory = defineServiceFn({
 });
 
 /**
- * Delete department
+ * Delete a department.
+ *
+ * @remarks
+ * Removes the department row. Fails when no department with `departmentId`
+ * can be deleted by the caller, or when the database refuses the delete.
  *
  * @mcp destructive
  */
@@ -356,7 +404,12 @@ export const deleteDepartment = defineServiceFn({
 });
 
 /**
- * Delete holiday
+ * Delete a company holiday.
+ *
+ * @remarks
+ * Removes the holiday row, then marks the company's active jobs as needing a
+ * new schedule, because the working days changed. Fails when no holiday with
+ * `holidayId` can be deleted by the caller.
  *
  * @mcp destructive
  */
@@ -371,7 +424,7 @@ export const deleteHoliday = defineServiceFn({
         input.holidayId as never
       )
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -382,7 +435,13 @@ export const deleteHoliday = defineServiceFn({
 });
 
 /**
- * Delete shift
+ * Deactivate a work shift.
+ *
+ * @remarks
+ * Marks the shift inactive, so it no longer appears in shift reads. It does
+ * not clear the shift from people already assigned to it. Then marks the
+ * company's active jobs as needing a new schedule. Fails when no shift with
+ * `shiftId` can be changed by the caller.
  *
  * @mcp destructive
  */
@@ -394,7 +453,7 @@ export const deleteShift = defineServiceFn({
       ctx,
       await service.deleteShift(ctx.asCaller.supabase, input.shiftId as never)
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "shift",
@@ -406,7 +465,7 @@ export const deleteShift = defineServiceFn({
 });
 
 /**
- * Get attribute
+ * Get an active person attribute with its category name.
  *
  * @mcp read
  */
@@ -425,7 +484,10 @@ export const getAttribute = defineServiceFn({
 });
 
 /**
- * Get attribute categories
+ * List the active attribute categories, each with its active attributes.
+ *
+ * @remarks
+ * Sorted by name. `search` matches the category name.
  *
  * @mcp read
  */
@@ -453,7 +515,9 @@ export const getAttributeCategories = defineServiceFn({
 });
 
 /**
- * Get attribute category
+ * Get an attribute category with its active attributes.
+ *
+ * @param id - The attribute category's id.
  *
  * @mcp read
  */
@@ -472,7 +536,11 @@ export const getAttributeCategory = defineServiceFn({
 });
 
 /**
- * Get attribute data types
+ * List the data types an attribute can hold.
+ *
+ * @remarks
+ * Each type says whether the value is a boolean, date, number, text, user or
+ * file. Pass the type's id as `attributeDataTypeId` to insertAttribute.
  *
  * @mcp read
  */
@@ -488,7 +556,7 @@ export const getAttributeDataTypes = defineServiceFn({
 });
 
 /**
- * Get department
+ * Get a department by id.
  *
  * @mcp read
  */
@@ -507,7 +575,7 @@ export const getDepartment = defineServiceFn({
 });
 
 /**
- * Get departments list
+ * List every department's id and name, sorted by name.
  *
  * @mcp read
  */
@@ -523,7 +591,10 @@ export const getDepartmentsList = defineServiceFn({
 });
 
 /**
- * Get departments tree
+ * List every department's id, name and parent department id.
+ *
+ * @remarks
+ * Sorted by name. Build the hierarchy from `parentDepartmentId`.
  *
  * @mcp read
  */
@@ -539,7 +610,9 @@ export const getDepartmentsTree = defineServiceFn({
 });
 
 /**
- * Get employee job
+ * Get a person's job record: title, location, shift, department and manager.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp read
  */
@@ -559,7 +632,9 @@ export const getEmployeeJob = defineServiceFn({
 });
 
 /**
- * Get employee summary
+ * Get a person's summary row from the employee summary view.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp read
  */
@@ -579,7 +654,7 @@ export const getEmployeeSummary = defineServiceFn({
 });
 
 /**
- * Get holiday
+ * Get a company holiday by id.
  *
  * @mcp read
  */
@@ -595,7 +670,10 @@ export const getHoliday = defineServiceFn({
 });
 
 /**
- * Get holidays
+ * List the company's holidays, earliest date first.
+ *
+ * @remarks
+ * `search` matches the holiday name.
  *
  * @mcp read
  */
@@ -623,7 +701,7 @@ export const getHolidays = defineServiceFn({
 });
 
 /**
- * Get holiday years
+ * List the years that have company holidays.
  *
  * @mcp read
  */
@@ -639,7 +717,11 @@ export const getHolidayYears = defineServiceFn({
 });
 
 /**
- * Get people
+ * List the company's people, each with their attribute values.
+ *
+ * @remarks
+ * `search` matches the person's full name. Each person carries `attributes`, keyed by
+ * attribute id, with the stored value and its data type.
  *
  * @mcp read
  */
@@ -667,7 +749,7 @@ export const getPeople = defineServiceFn({
 });
 
 /**
- * Get shift
+ * Get an active shift by id.
  *
  * @mcp read
  */
@@ -683,7 +765,10 @@ export const getShift = defineServiceFn({
 });
 
 /**
- * Get shifts
+ * List the company's active shifts, ordered by location.
+ *
+ * @remarks
+ * `search` matches the shift name.
  *
  * @mcp read
  */
@@ -711,7 +796,9 @@ export const getShifts = defineServiceFn({
 });
 
 /**
- * Get shifts list
+ * List the id and name of active shifts, sorted by name.
+ *
+ * @param locationId - Only shifts at this location. Null for all locations.
  *
  * @mcp read
  */
@@ -731,7 +818,7 @@ export const getShiftsList = defineServiceFn({
 });
 
 /**
- * Get employee shifts
+ * List each person's assigned shift as an employee id and shift id pair.
  *
  * @mcp read
  */
@@ -747,7 +834,7 @@ export const getEmployeeShifts = defineServiceFn({
 });
 
 /**
- * Get employee departments
+ * List each person's department as an employee id and department id pair.
  *
  * @mcp read
  */
@@ -766,7 +853,10 @@ export const getEmployeeDepartments = defineServiceFn({
 });
 
 /**
- * Get shifts with times
+ * List a location's active shifts with start time, end time and weekdays.
+ *
+ * @remarks
+ * Sorted by name.
  *
  * @mcp read
  */
@@ -786,7 +876,16 @@ export const getShiftsWithTimes = defineServiceFn({
 });
 
 /**
- * Insert attribute
+ * Create a person attribute in a category.
+ *
+ * @remarks
+ * The new attribute goes last in its category. Answers the new attribute's
+ * `id`.
+ *
+ * @param attributeDataTypeId - The data type, from getAttributeDataTypes.
+ * @param userAttributeCategoryId - The category the attribute belongs to.
+ * @param listOptions - The choices, for a list attribute.
+ * @param canSelfManage - Whether people may edit their own value.
  *
  * @mcp
  */
@@ -811,7 +910,11 @@ export const insertAttribute = defineServiceFn({
 });
 
 /**
- * Insert attribute category
+ * Create a person attribute category.
+ *
+ * @remarks
+ * Answers the new category's `id`.
+ *
  *
  * @mcp
  */
@@ -834,7 +937,13 @@ export const insertAttributeCategory = defineServiceFn({
 });
 
 /**
- * Insert employee job
+ * Create a person's job record with a location.
+ *
+ * @remarks
+ * Writes an `employeeJob` row for the person with `id`. Use updatePersonJob
+ * to fill in the rest.
+ *
+ * @param id - The person's user id.
  *
  * @mcp
  */
@@ -853,13 +962,19 @@ export const insertEmployeeJob = defineServiceFn({
 });
 
 /**
- * Update attribute
+ * Change a person attribute's name, list options or self-manage flag.
+ *
+ * @remarks
+ * Changes the attribute with `id`. `listOptions` left out is cleared. Fails
+ * when no attribute with `id` can be changed by the caller.
+ *
+ * @param id - The attribute to change. Required.
  *
  * @mcp
  */
 export const updateAttribute = defineServiceFn({
   input: z.looseObject({
-    id: z.string().optional(),
+    id: z.string(),
     name: z.string(),
     listOptions: z.array(z.string()).optional(),
     canSelfManage: z.boolean()
@@ -877,7 +992,10 @@ export const updateAttribute = defineServiceFn({
 });
 
 /**
- * Update attribute category
+ * Change an attribute category's name, emoji or visibility.
+ *
+ * @remarks
+ * Changes the category with `id`.
  *
  * @mcp
  */
@@ -901,7 +1019,13 @@ export const updateAttributeCategory = defineServiceFn({
 });
 
 /**
- * Update attribute sort order
+ * Set the sort order of several attributes.
+ *
+ * @remarks
+ * Writes `sortOrder` on each listed attribute.
+ *
+ * @param updates - One entry per attribute: its `id` and the new
+ *   `sortOrder`.
  *
  * @mcp
  */
@@ -922,10 +1046,13 @@ export const updateAttributeSortOrder = defineServiceFn({
 });
 
 /**
- * Create a department
+ * Create a department.
  *
  * @remarks
- * Upsert department
+ * Saves a department with a name and an optional parent department. Answers
+ * the new department.
+ *
+ * @param parentDepartmentId - The department this one sits under.
  *
  * @mcp
  */
@@ -933,29 +1060,31 @@ export const createDepartment = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     parentDepartmentId: z.string().optional(),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: z.unknown().optional()
   }),
   permission: { "people.departments": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertDepartment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate() as never
       )
     );
   }
 });
 
 /**
- * Update a department
+ * Change a department's name or parent.
  *
  * @remarks
- * Upsert department
+ * Changes the department with `id`.
+ *
+ * @param id - The department to change.
+ * @param parentDepartmentId - The department this one sits under.
  *
  * @mcp
  */
@@ -965,10 +1094,7 @@ export const updateDepartment = defineServiceFn({
       name: z.string().min(1),
       parentDepartmentId: z.string().optional(),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The department to change.").optional()
     })
     .required({ id: true }),
   permission: { "people.departments": "Edit" },
@@ -984,10 +1110,15 @@ export const updateDepartment = defineServiceFn({
 });
 
 /**
- * Create a holiday
+ * Create a company holiday.
  *
  * @remarks
- * Upsert holiday
+ * Saves a holiday with a name and a date. Then marks the company's active
+ * jobs as needing a new schedule, because the working days changed.
+ *
+ * @param id - Leave out. The new holiday gets its own id. Use updateHoliday
+ *   to change one.
+ * @param date - The day of the holiday, ISO 8601 (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -998,7 +1129,7 @@ export const createHoliday = defineServiceFn({
     customFields: z.unknown().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new holiday gets its own id.")
       .optional()
   }),
   permission: { "people.holidays": "Create" },
@@ -1010,7 +1141,7 @@ export const createHoliday = defineServiceFn({
         payload(ctx, input).forCreate() as never
       )
     );
-    if (saved instanceof CarbonError) return saved;
+    if (isServiceError(saved)) return saved;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -1021,10 +1152,14 @@ export const createHoliday = defineServiceFn({
 });
 
 /**
- * Update a holiday
+ * Change a company holiday's name or date.
  *
  * @remarks
- * Upsert holiday
+ * Changes the holiday with `id`, then marks the company's active jobs as
+ * needing a new schedule, because the working days changed.
+ *
+ * @param id - The holiday to change.
+ * @param date - The day of the holiday, ISO 8601 (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -1034,10 +1169,7 @@ export const updateHoliday = defineServiceFn({
       name: z.string().min(1),
       date: z.string().min(1),
       customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The holiday to change.").optional()
     })
     .required({ id: true }),
   permission: { "people.holidays": "Edit" },
@@ -1049,7 +1181,7 @@ export const updateHoliday = defineServiceFn({
         payload(ctx, input).forUpdate() as never
       )
     );
-    if (saved instanceof CarbonError) return saved;
+    if (isServiceError(saved)) return saved;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -1060,7 +1192,15 @@ export const updateHoliday = defineServiceFn({
 });
 
 /**
- * Create time card entry
+ * Add a time card entry for a person.
+ *
+ * @remarks
+ * Answers the new entry's `id`.
+ *
+ * @param employeeId - The person's user id.
+ * @param clockIn - When the person clocked in, as a timestamp.
+ * @param clockOut - When the person clocked out. Leave out for an entry that
+ *   is still open.
  *
  * @mcp
  */
@@ -1084,7 +1224,11 @@ export const createTimeCardEntry = defineServiceFn({
 });
 
 /**
- * Delete time card entry
+ * Delete a time card entry.
+ *
+ * @remarks
+ * Removes the entry. Fails when no entry with `entryId` can be deleted by
+ * the caller.
  *
  * @mcp destructive
  */
@@ -1103,7 +1247,12 @@ export const deleteTimeCardEntry = defineServiceFn({
 });
 
 /**
- * Get open clock entry
+ * Get a person's open time card entry, the one with no clock-out.
+ *
+ * @remarks
+ * Answers null when the person is not clocked in.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp read
  */
@@ -1123,7 +1272,7 @@ export const getOpenClockEntry = defineServiceFn({
 });
 
 /**
- * Get time card entry
+ * Get a time card entry by id.
  *
  * @mcp read
  */
@@ -1142,7 +1291,11 @@ export const getTimeCardEntry = defineServiceFn({
 });
 
 /**
- * Get time card entries
+ * List a person's time card entries, latest clock-in first.
+ *
+ * @param employeeId - The person's user id.
+ * @param from - Only entries that clocked in at or after this time.
+ * @param to - Only entries that clocked in at or before this time.
  *
  * @mcp read
  */
@@ -1165,7 +1318,10 @@ export const getTimeCardEntries = defineServiceFn({
 });
 
 /**
- * Get timecard entries
+ * List the company's time card entries with employee names, latest clock-in first.
+ *
+ * @remarks
+ * `search` matches first or last name.
  *
  * @mcp read
  */
@@ -1224,7 +1380,13 @@ export const getPayrollPeriodTotals = defineServiceFn({
 });
 
 /**
- * Update time card entry
+ * Change a time card entry's clock-in, clock-out or note.
+ *
+ * @remarks
+ * Changes the entry with `entryId`. A field left out is written as null.
+ * Fails when no entry with `entryId` can be changed by the caller.
+ *
+ * @param entryId - The time card entry to change.
  *
  * @mcp
  */

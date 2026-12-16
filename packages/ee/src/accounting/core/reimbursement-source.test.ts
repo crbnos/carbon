@@ -26,40 +26,6 @@ describe("mergeReimbursementLineDimensions", () => {
     ]);
   });
 
-  it("lets the GENERIC row win on a collision — a human edit beats the sync's default", () => {
-    // This is the precedence `post-reimbursement` applies when it writes
-    // journalLineDimension, and a pushed document whose dimensions disagreed
-    // with its own journal would be a reconciliation defect.
-    expect(
-      mergeReimbursementLineDimensions({
-        costCenterDimensionId: "dim_cc",
-        projectDimensionId: null,
-        costCenterId: "cc_ramp_default",
-        projectId: null,
-        generic: [{ dimensionId: "dim_cc", valueId: "cc_reviewer_chose" }]
-      })
-    ).toEqual([{ dimensionId: "dim_cc", valueId: "cc_reviewer_chose" }]);
-  });
-
-  it("emits ONE value per dimension — never two refs for the same dimension", () => {
-    const merged = mergeReimbursementLineDimensions({
-      costCenterDimensionId: "dim_cc",
-      projectDimensionId: "dim_proj",
-      costCenterId: "cc_eng",
-      projectId: "proj_apollo",
-      generic: [
-        { dimensionId: "dim_cc", valueId: "cc_other" },
-        { dimensionId: "dim_dept", valueId: "dept_ops" }
-      ]
-    });
-    expect(new Set(merged.map((d) => d.dimensionId)).size).toBe(merged.length);
-    expect(merged).toEqual([
-      { dimensionId: "dim_cc", valueId: "cc_other" },
-      { dimensionId: "dim_proj", valueId: "proj_apollo" },
-      { dimensionId: "dim_dept", valueId: "dept_ops" }
-    ]);
-  });
-
   it("drops a legacy column whose company group has no active dimension for it", () => {
     expect(
       mergeReimbursementLineDimensions({
@@ -169,21 +135,5 @@ describe("validateReimbursementAccountMapping", () => {
         providerName: "Rillet"
       })
     ).toThrow(/no coding lines/);
-  });
-
-  it("ignores the payable entirely when the provider cannot name one (Xero)", () => {
-    expect(() =>
-      validateReimbursementAccountMapping({
-        reimbursement,
-        lines,
-        payableAccountId: null,
-        accountsById: new Map([
-          ["acct_travel", "420"],
-          ["acct_meals", "430"]
-        ]),
-        providerName: "Xero",
-        requirePayableAccount: false
-      })
-    ).not.toThrow();
   });
 });

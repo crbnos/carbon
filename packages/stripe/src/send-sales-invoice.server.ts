@@ -5,9 +5,11 @@
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import { toDocumentAmount } from "@carbon/database/accounting-currency";
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import { getDocumentType, storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
+import { STRIPE_SEND_SANDBOX_BLOCKED } from "@carbon/utils/invoice-send";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import { parseDate, Time, toCalendarDateTime } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -23,6 +25,8 @@ const logger = getLogger("stripe", "connect");
 type ServiceRole = SupabaseClient<Database>;
 
 export const STRIPE_CONNECT_INTEGRATION = "stripe-connect";
+
+export { STRIPE_SEND_SANDBOX_BLOCKED };
 
 /**
  * The connected account this company bills through, or null if the
@@ -329,6 +333,12 @@ export async function sendPostedSalesInvoiceViaStripe(args: {
     dueDateOverride,
     linkStripeInvoice
   } = args;
+
+  // Stripe emails the customer itself, so a sandbox cannot filter who gets it:
+  // it never sends. Production has one live Stripe key, so there is no test mode.
+  const sandbox = await getCompanySandbox(serviceRole, companyId);
+  if (sandbox.error) throw new Error(sandbox.error.message);
+  if (sandbox.data.enabled) throw new Error(STRIPE_SEND_SANDBOX_BLOCKED);
 
   const [salesInvoice, invoiceLines, shipment, addresses, timeZone] =
     await Promise.all([

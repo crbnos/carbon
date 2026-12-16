@@ -51,7 +51,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // shipping the whole `metadata` to the browser to achieve that would hand
     // out credential-adjacent state for every integration.
     const config = availableIntegrations.find((c) => c.id === i.id) as
-      | { resolveInstallMode?: (m: unknown) => { id: string } | undefined }
+      | {
+          resolveInstallMode?: (m: unknown) => { id: string } | undefined;
+          resolveConnectTarget?: (m: unknown) => { environment: string };
+        }
       | undefined;
     return {
       id: i.id!,
@@ -60,6 +63,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       healthReason: i.healthReason,
       installMode: i.active
         ? config?.resolveInstallMode?.(i.metadata)?.id
+        : undefined,
+      // Same rule: the environment's id, never the credentials it sits in.
+      environment: i.active
+        ? config?.resolveConnectTarget?.(i.metadata).environment
         : undefined
     };
   });

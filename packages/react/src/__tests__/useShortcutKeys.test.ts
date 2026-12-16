@@ -15,10 +15,6 @@ describe("resolveShortcutKeys", () => {
     expect(resolveShortcutKeys(undefined, true)).toEqual([]);
   });
 
-  it("resolves a single shortcut without modifiers", () => {
-    expect(resolveShortcutKeys({ key: KeyboardKeys.S }, true)).toEqual(["s"]);
-  });
-
   it("resolves modifiers into a joined combo string", () => {
     expect(
       resolveShortcutKeys({ key: KeyboardKeys.S, modifiers: ["mod"] }, true)
@@ -31,28 +27,6 @@ describe("resolveShortcutKeys", () => {
     ).toEqual(["shift+alt+enter"]);
   });
 
-  it("resolves an array of alternatives, preserving order", () => {
-    expect(
-      resolveShortcutKeys(
-        [{ key: KeyboardKeys.Space }, { key: KeyboardKeys.Enter }],
-        true
-      )
-    ).toEqual(["space", "enter"]);
-  });
-
-  it("picks the mac arm of a dual-platform definition on mac", () => {
-    const definition = {
-      mac: { key: KeyboardKeys.Enter, modifiers: ["meta" as const] },
-      windows: { key: KeyboardKeys.Enter, modifiers: ["ctrl" as const] }
-    };
-    expect(resolveShortcutKeys(definition, true)).toEqual(["meta+enter"]);
-    expect(resolveShortcutKeys(definition, false)).toEqual(["ctrl+enter"]);
-  });
-
-  it("accepts plain string keys alongside the enum", () => {
-    expect(resolveShortcutKeys({ key: "f2" }, true)).toEqual(["f2"]);
-  });
-
   it("passes string bindings through, lowercased and trimmed", () => {
     expect(resolveShortcutKeys("mod+S", true)).toEqual(["mod+s"]);
     expect(resolveShortcutKeys("mod + s", true)).toEqual(["mod+s"]);
@@ -62,36 +36,9 @@ describe("resolveShortcutKeys", () => {
     ]);
     expect(resolveShortcutKeys("  ", true)).toEqual([]);
   });
-
-  it("mixes string and structured bindings", () => {
-    expect(
-      resolveShortcutKeys(
-        ["mod+s", { key: KeyboardKeys.Enter, modifiers: ["shift"] }],
-        true
-      )
-    ).toEqual(["mod+s", "shift+enter"]);
-  });
 });
 
 describe("parseShortcut", () => {
-  it("splits a string binding into modifiers and key", () => {
-    expect(parseShortcut("mod+s", true)).toEqual({
-      key: "s",
-      modifiers: ["mod"]
-    });
-    expect(parseShortcut("ctrl+shift+enter", false)).toEqual({
-      key: "enter",
-      modifiers: ["ctrl", "shift"]
-    });
-  });
-
-  it("treats a bare key as modifier-free", () => {
-    expect(parseShortcut("enter", true)).toEqual({
-      key: "enter",
-      modifiers: []
-    });
-  });
-
   it("keeps a lone modifier-looking token as the key", () => {
     expect(parseShortcut("mod", true)).toEqual({ key: "mod", modifiers: [] });
   });

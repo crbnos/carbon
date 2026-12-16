@@ -21,8 +21,10 @@ import {
   getRampExchangeRate,
   normalizeVerifiedMinorAmount,
   type RampSyncContext,
+  recordRampFamilyFailure,
   recordRampSyncFailures,
   reimbursementDeepLinkUrl,
+  resolveRampFamilyFailure,
   resolveRampSyncOperations,
   type SyncItem
 } from "./ramp-sync-shared";
@@ -70,7 +72,7 @@ export async function syncRampReimbursements(
             // There is deliberately no posting seam here. An imported spend
             // document lands Draft and is posted by a human once its coding has
             // been reviewed — see
-            // `.ai/specs/2026-09-23-editable-imported-spend-documents.md`.
+            // `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`.
             reimbursementDeepLinkUrl
           },
           reimbursement
@@ -79,12 +81,14 @@ export async function syncRampReimbursements(
         else failed.push(outcome.fail);
       }
     }
+    await resolveRampFamilyFailure(ctx, "reimbursements");
   } catch (familyError) {
     logger.error("Ramp reimbursements drain failed", {
       companyId,
       error: familyError
     });
     recordRampFamilyError(result, familyError);
+    await recordRampFamilyFailure(ctx, "reimbursements", familyError);
   }
 
   await confirmRampSyncs(ctx, result, {

@@ -728,10 +728,14 @@ function PartTile({
       <span className="mt-1 truncate text-lg font-semibold">
         {part.readableId}
       </span>
-      <span className="truncate text-sm text-muted-foreground">
+      {/* The description tells similar part numbers apart: two lines before it clips. */}
+      <span
+        title={part.name}
+        className="line-clamp-2 break-words text-sm leading-snug text-muted-foreground"
+      >
         {part.name}
       </span>
-      <span className="truncate text-sm tabular-nums text-muted-foreground">
+      <span className="break-words text-sm tabular-nums text-muted-foreground">
         <UnitMeta unit={unit} />
       </span>
       {kit && (
@@ -778,9 +782,14 @@ function TicketLine({
     <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-card p-2 pl-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-semibold">{unit.part.readableId}</span>
-        <span className="truncate text-sm text-muted-foreground">
-          {unit.entity ? <UnitMeta unit={unit} /> : unit.part.name}
+        <span className="break-words text-sm text-muted-foreground">
+          {unit.part.name}
         </span>
+        {unit.entity && (
+          <span className="break-words text-sm tabular-nums text-muted-foreground">
+            <UnitMeta unit={unit} />
+          </span>
+        )}
       </div>
       {unit.kind === "serial" ? (
         <IconButton

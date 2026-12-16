@@ -24,7 +24,7 @@ import {
   upsertPbpEvent,
   withdrawFinancingRequest
 } from "@carbon/ee/contract-financing.server";
-import { seed, unwrap, USER } from "@tests/helpers/company";
+import { seed, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { operationContext } from "@tests/helpers/supabase";
@@ -238,7 +238,7 @@ async function financedContract(db: Db, client: Client, method: Method) {
     /** A posted invoice of the contract. */
     deliver: async (amount: number, postingDate: string) => {
       const invoiceId = await company.invoice({ amount, rate: 1 });
-      await seed(company, async (trx) => {
+      await seedBatch(company, async (trx) => {
         await trx
           .updateTable("salesInvoice")
           .set({

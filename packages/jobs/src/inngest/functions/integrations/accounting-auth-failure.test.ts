@@ -3,40 +3,60 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { AccountingAuthError, RatelimitError } from "@carbon/ee/accounting";
-import { RetryAfterError } from "inngest";
+import { InngestTestEngine } from "@inngest/test";
+import type { GetStepTools } from "inngest";
 import { describe, expect, it } from "vitest";
+import { inngest } from "../../client";
 import { runIsolatedCompanyStep } from "./accounting-auth-failure";
+
+const STEP = "drain-company-1-xero";
+
+/** A sweep of one tenant, whose work is `work`, run by Inngest's test engine. */
+const sweep = (work: () => Promise<never>, countAuthFailure?: boolean) =>
+  new InngestTestEngine({
+    function: inngest.createFunction(
+      { id: "isolated-company-step", triggers: { event: "test/sweep" } },
+      ({ step }) =>
+        runIsolatedCompanyStep({
+          step,
+          client: {} as never,
+          id: STEP,
+          target: { companyId: "company-1", providerId: "xero" },
+          countAuthFailure,
+          fn: work
+        })
+    )
+  });
+
+const rateLimited = async (): Promise<never> => {
+  throw new RatelimitError("Rate limit exceeded", { retryAfterSeconds: 60 });
+};
 
 describe("runIsolatedCompanyStep", () => {
   it("hands a rate limit to Inngest as a wait for the provider's Retry-After", async () => {
-    let stepError: unknown;
-    // What Inngest sees: the error the step's function throws.
-    const step = {
-      run: async (_id: string, fn: () => Promise<unknown>) => {
-        try {
-          return await fn();
-        } catch (error) {
-          stepError = error;
-          throw error;
-        }
-      }
+    const { error } = await sweep(rateLimited).executeStep(STEP);
+
+    expect(error).toMatchObject({
+      name: "RetryAfterError",
+      message: "Rate limit exceeded; retrying after 60s"
+    });
+  });
+
+  // The test engine ends a run at a step's first failure (it models no
+  // retries), so the step Inngest gives up on is stood in for: its run rejects.
+  it("reports a tenant whose retries ran out, and the run goes on", async () => {
+    const spent: Pick<GetStepTools<typeof inngest>, "run"> = {
+      run: () => Promise.reject(new Error("Rate limit exceeded"))
     };
 
     const outcome = await runIsolatedCompanyStep({
-      step: step as never,
+      step: spent,
       client: {} as never,
-      id: "drain-company-1-xero",
+      id: STEP,
       target: { companyId: "company-1", providerId: "xero" },
-      fn: async () => {
-        throw new RatelimitError("Rate limit exceeded", {
-          retryAfterSeconds: 60
-        });
-      }
+      fn: rateLimited
     });
 
-    expect(stepError).toBeInstanceOf(RetryAfterError);
-    expect((stepError as RetryAfterError).retryAfter).toBe("60");
-    // Retries spent, the tenant reports an error and the run goes on.
     expect(outcome).toEqual({
       error: expect.stringContaining("Rate limit exceeded")
     });
@@ -45,22 +65,11 @@ describe("runIsolatedCompanyStep", () => {
   // A run on every event would bring the auto-disable count to its threshold
   // in minutes: it reports the dead grant and leaves counting to the crons.
   it("leaves a dead grant out of the count when asked to", async () => {
-    const step = {
-      run: async (_id: string, fn: () => Promise<unknown>) => fn()
-    };
+    const { result } = await sweep(async () => {
+      throw new AccountingAuthError("xero", 400, "invalid_grant");
+    }, false).execute();
 
-    const outcome = await runIsolatedCompanyStep({
-      step: step as never,
-      client: {} as never,
-      id: "drain-company-1-xero",
-      target: { companyId: "company-1", providerId: "xero" },
-      countAuthFailure: false,
-      fn: async () => {
-        throw new AccountingAuthError("xero", 400, "invalid_grant");
-      }
-    });
-
-    expect(outcome).toEqual({
+    expect(result).toEqual({
       authFailed: expect.stringContaining("invalid_grant")
     });
   });
