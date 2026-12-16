@@ -90,6 +90,10 @@ msgstr "{0} 상태: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}은 마감되었습니다. 시간을 변경할 수 없습니다."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0}은(는) 예상한 파일 종류가 아닙니다."
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 품목"
@@ -155,6 +159,9 @@ msgstr "{0} 스크랩됨"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} 활성"
+
+msgid "{attempts} attempts"
+msgstr "시도 {attempts}회"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, 샘플 {sample}"
@@ -261,6 +268,9 @@ msgstr "{open} 미결"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "부품 {parts}개 · 스크랩 대상 {total}개"
+
+msgid "{passed} of {total} passed"
+msgstr "{total}개 중 {passed}개 통과"
 
 msgid "{quantity} on this operation"
 msgstr "이 공정에 {quantity}"
@@ -441,6 +451,10 @@ msgstr "작업을 추가하여 시간 기록을 시작하세요."
 msgid "Add your signature"
 msgstr "서명 추가"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "추가: {0}"
+
 msgid "Added"
 msgstr "추가됨"
 
@@ -571,6 +585,10 @@ msgstr "담당자"
 
 msgid "Attach file"
 msgstr "파일 첨부"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "시도 {0}"
 
 msgid "Attempt limit reached"
 msgstr "시도 횟수 한도에 도달함"
@@ -799,6 +817,9 @@ msgstr "작업 지시 선택"
 
 msgid "Choose a PNG or JPG image"
 msgstr "PNG 또는 JPG 이미지를 선택하세요"
+
+msgid "Choose a position"
+msgstr "위치를 선택하세요"
 
 msgid "Choose an option"
 msgstr "옵션을 선택하세요"
@@ -1752,6 +1773,9 @@ msgstr "작업 이동표"
 msgid "Jobs"
 msgstr "작업 지시"
 
+msgid "Judged against the limits"
+msgstr "한계값 기준으로 판정"
+
 msgid "Keep navigation open"
 msgstr "탐색 열어 두기"
 
@@ -2134,6 +2158,10 @@ msgstr "내 스테이션의 다음 작업"
 msgid "Next week"
 msgstr "다음 주"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "다음: {0}"
+
 msgid "No"
 msgstr "아니요"
 
@@ -2308,6 +2336,9 @@ msgstr "해결 결과 없음"
 
 msgid "No resolved material requests"
 msgstr "처리된 자재 요청이 없습니다"
+
+msgid "No result yet"
+msgstr "아직 결과 없음"
 
 msgid "No results"
 msgstr "결과 없음"
@@ -2630,6 +2661,9 @@ msgstr "재고 없음"
 msgid "Output lot"
 msgstr "출력 로트"
 
+msgid "Outside limits"
+msgstr "한계값 벗어남"
+
 msgid "Overall result"
 msgstr "전체 결과"
 
@@ -2825,6 +2859,9 @@ msgstr "PM 일정 만료됨"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG 또는 JPG, 평탄한 배경에 진한 잉크"
+
+msgid "Position"
+msgstr "위치"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "어느 페이지에서나 ?를 누르세요. 필드에 입력하는 동안 단축키가 무시됩니다."
@@ -3148,6 +3185,15 @@ msgstr "처리됨"
 
 msgid "Result"
 msgstr "결과"
+
+msgid "Results"
+msgstr "결과"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} 결과"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "이 단계의 결과는 장비에서 가져옵니다. 위치를 다시 하려면 해당 위치를 다시 체결하세요. 가장 최근 시도가 반영됩니다."
 
 msgid "Results recorded: {done}"
 msgstr "기록된 결과: {done}"
@@ -3943,6 +3989,9 @@ msgstr "로트는 통과로 표시되고 이 공정에서 남은 {remaining}개�
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "로트는 여전히 처리되지만 최소한 하나의 Issue Type이 구성될 때까지 NCR을 생성할 수 없습니다."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "결과는 기록되는 즉시 여기에 표시됩니다."
+
 msgid "The serial lookup failed. Try again."
 msgstr "시리얼 번호 조회에 실패했습니다. 다시 시도하세요."
 
@@ -4377,11 +4426,20 @@ msgstr "보기 또는 열기"
 msgid "View Traceability"
 msgstr "추적성 보기"
 
+msgid "Wait for the files to upload"
+msgstr "파일 업로드가 끝날 때까지 기다리세요"
+
 msgid "Wait for the photo to upload"
 msgstr "사진 업로드가 끝날 때까지 기다리세요"
 
 msgid "Waiting"
 msgstr "대기 중"
+
+msgid "Waiting for a result"
+msgstr "결과 대기 중"
+
+msgid "Waiting for the device"
+msgstr "장비 대기 중"
 
 msgid "Waiting on"
 msgstr "대기 중"
@@ -4397,6 +4455,9 @@ msgstr "로그인 링크와 6자리 코드를 이메일로 보냈습니다. 링�
 
 msgid "What do you need?"
 msgstr "무엇이 필요하신가요?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "무엇이 실패했는지 (예: 나사산 어긋남)"
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}란 무엇인가요?"
