@@ -17,7 +17,7 @@ export const sendEmailFunction = inngest.createFunction(
   async ({ event, step, logger }) => {
     const payload = event.data;
 
-    // The mail transport rejects `to` or `cc` lists containing null/undefined
+    // The mail transport rejects recipient lists containing null/undefined
     // entries, so strip falsy values regardless of what callers pass.
     const sanitizeRecipients = (
       value: string | string[] | undefined
@@ -34,6 +34,7 @@ export const sendEmailFunction = inngest.createFunction(
 
     const toRecipients = sanitizeRecipients(payload.to);
     const ccRecipients = sanitizeRecipients(payload.cc);
+    const bccRecipients = sanitizeRecipients(payload.bcc);
 
     if (!toRecipients) {
       throw new NonRetriableError(
@@ -51,6 +52,7 @@ export const sendEmailFunction = inngest.createFunction(
         {
           attachments: payload.attachments,
           cc: ccRecipients,
+          bcc: bccRecipients,
           document: payload.document === true,
           headers: payload.headers,
           html: payload.html,
@@ -64,7 +66,8 @@ export const sendEmailFunction = inngest.createFunction(
       // terminal, because a replay of an ambiguous failure is how one click
       // becomes three copies in the customer's inbox.
       if (response.error) throw emailDeliveryFailure(response.error);
-      // data is null when SMTP is not configured — email is disabled.
+      // data is null when nothing was sent: no transport, or a sandbox
+      // company with nobody of its own among the recipients.
       return response.data;
     });
 

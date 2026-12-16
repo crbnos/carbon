@@ -82,7 +82,7 @@ const LaborCategoriesTable = memo(
           accessorKey: "description",
           header: t`Description`,
           cell: ({ row }) => (
-            <span className="line-clamp-1">
+            <span className="block truncate">
               {row.original.description ?? ""}
             </span>
           ),

@@ -13,6 +13,21 @@ Search **Purchasing → Purchase Orders** with whatever the packing slip shows: 
 
 **Receive** on an order that already has a Draft receipt opens the oldest Draft receipt instead of starting a second one.
 
+## Import supplier serial numbers
+
+On a **Draft** purchase order receipt with a serial-tracked line, you can type or scan serial numbers or import a CSV. You need **View** and **Create** on Receipts to import. If the import changes a received quantity, you also need **Edit**.
+
+<Steps>
+  <Step>Under **Receipt Lines**, select **Import serial numbers** and choose a CSV with one row per unit.</Step>
+  <Step>Carbon matches the column headings and opens a preview. If a heading is unfamiliar or more than one column matches, choose the correct column and select **Preview**.</Step>
+  <Step>Check the quantities and serial numbers. Expand **Matched columns** to check or change a match. For example, if you scanned two units and the file adds six new serials, you receive eight. A serial already on the draft counts once.</Step>
+  <Step>Select **Apply to draft** to save the serials and quantities together. Review the receipt and select **Post** to receive the units into inventory.</Step>
+</Steps>
+
+For new units with shelf life **Entered At Receipt**, include **Expiration Date** in `YYYY-MM-DD` format. Leave the date blank for other parts.
+
+If any row fails validation, Carbon leaves the draft unchanged. Correct the CSV and select **Replace file** to preview it again.
+
 ## Fields
 
 <FieldTable>

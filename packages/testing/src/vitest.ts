@@ -29,34 +29,38 @@ function isResult(value: unknown): value is Settled {
     value !== null &&
     "status" in value &&
     (value.status === "ok" || value.status === "error") &&
-    typeof (value as { isOk?: unknown }).isOk === "function"
+    "isOk" in value &&
+    typeof value.isOk === "function"
   );
 }
 
 function isTagged(value: unknown): value is Tagged {
   return (
-    value instanceof Error &&
-    typeof (value as { _tag?: unknown })._tag === "string"
+    value instanceof Error && "_tag" in value && typeof value._tag === "string"
   );
 }
 
 /** A tagged error's fields as data: its tag, message and own fields, never its cause or stack. */
 function fieldsOf(error: Tagged): Record<string, unknown> {
-  const {
-    cause: _cause,
-    stack: _stack,
-    name: _name,
-    ...own
-  } = error as unknown as Record<string, unknown>;
-  return { ...own, _tag: error._tag, message: error.message };
+  const own = Object.entries(error).filter(
+    ([key]) => key !== "cause" && key !== "stack" && key !== "name"
+  );
+  return {
+    ...Object.fromEntries(own),
+    _tag: error._tag,
+    message: error.message
+  };
 }
 
 /** A refusal as a failure message names it: `Conflict (409): Changed by someone else`. */
 function described(error: unknown): string {
   if (!isTagged(error)) return String(error).split("\n")[0] ?? "";
-  const { status } = error as { status?: unknown };
+  const status =
+    "status" in error && typeof error.status === "number"
+      ? ` (${error.status})`
+      : "";
   const [summary = ""] = (error.message ?? "").split("\n");
-  return `${error._tag}${typeof status === "number" ? ` (${status})` : ""}: ${summary}`;
+  return `${error._tag}${status}: ${summary}`;
 }
 
 /** What kind of value it is, in a word: the first line of a message stays one line. */

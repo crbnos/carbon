@@ -20,11 +20,16 @@ export const ERROR_STATUS = {
 
 export type ErrorCategory = keyof typeof ERROR_STATUS;
 
+/** Whether a value names a category: one read off the wire, say. Its own
+ *  keys only: `"toString" in ERROR_STATUS` is true too. */
+export function isErrorCategory(value: unknown): value is ErrorCategory {
+  return typeof value === "string" && Object.hasOwn(ERROR_STATUS, value);
+}
+
 const CATEGORY_OF_STATUS = new Map<number, ErrorCategory>(
-  Object.entries(ERROR_STATUS).map(([category, status]) => [
-    status,
-    category as ErrorCategory
-  ])
+  Object.entries(ERROR_STATUS).flatMap(([category, status]) =>
+    isErrorCategory(category) ? [[status, category] as const] : []
+  )
 );
 
 /**

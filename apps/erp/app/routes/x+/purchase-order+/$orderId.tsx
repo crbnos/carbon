@@ -101,7 +101,7 @@ export async function action(args: ActionFunctionArgs) {
   return respond(
     args.request,
     warning ? { error: { message: warning } } : result
-  ).redirect(path.to.purchaseOrder(orderId), {
+  ).redirect(path.to.purchaseOrderDetails(orderId), {
     message: `Approval request ${input.data.decision.toLowerCase()} successfully`
   });
 }

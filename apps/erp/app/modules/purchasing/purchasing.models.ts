@@ -229,6 +229,7 @@ export const supplierQuoteFinalizeValidator = z
     notification: z.enum(["Email", "Share"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     partFiles: z.array(z.string()).optional()
   })
   .refine(
@@ -371,7 +372,8 @@ export const purchaseOrderFinalizeValidator = z
   .object({
     notification: z.enum(["Email", "None"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? data.supplierContact : true),
@@ -389,7 +391,8 @@ export const purchaseOrderApprovalValidator = z
     decision: z.enum(["Approved", "Rejected"]),
     notification: z.enum(["Email", "None"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? data.supplierContact : true),
@@ -1389,22 +1392,44 @@ export function promisedDateOf(line: {
   return line.promisedDate ?? line.receiptPromisedDate ?? null;
 }
 
-/** A line that receives goods has no promised date. Comment lines receive nothing. */
-export function isPurchaseOrderMissingPromisedDate(
+/** The names of the lines that receive goods but have no promised date, in
+ *  order: the item, else the description, else the line's place on the order.
+ *  Comment lines receive nothing. */
+export function linesMissingPromisedDate(
   lines: {
     purchaseOrderLineType: string | null;
     promisedDate: string | null;
+    itemReadableId: string | null;
+    description: string | null;
   }[],
-  receiptPromisedDate: string | null | undefined
-): boolean {
-  return lines.some(
-    (line) =>
-      line.purchaseOrderLineType !== "Comment" &&
-      !promisedDateOf({
-        promisedDate: line.promisedDate,
-        receiptPromisedDate
-      })
+  receiptPromisedDate: string | null | undefined,
+  /** A line with neither, by its place (from 1): the UI passes a translation. */
+  lineAt: (position: number) => string = (position) => `line ${position}`
+): string[] {
+  return lines.flatMap((line, index) =>
+    line.purchaseOrderLineType !== "Comment" &&
+    !promisedDateOf({ promisedDate: line.promisedDate, receiptPromisedDate })
+      ? [line.itemReadableId || line.description || lineAt(index + 1)]
+      : []
   );
+}
+
+/** Why the promised date rule refuses these lines, naming up to three, or
+ *  null: the server's refusal, in English (the UI words its own). */
+export function missingPromisedDateRefusal(
+  names: string[],
+  action: "finalize" | "approve" = "finalize"
+): string | null {
+  if (names.length === 0) return null;
+  const shown =
+    names.length > 3
+      ? [...names.slice(0, 3), `${names.length - 3} more`]
+      : names;
+  const list =
+    shown.length === 1
+      ? shown[0]
+      : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+  return `Add a promised date to ${list} before you ${action} this purchase order.`;
 }
 
 /** A line's own dates. `receivedDate` is its delivery date. */

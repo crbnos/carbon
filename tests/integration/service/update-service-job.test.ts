@@ -115,7 +115,7 @@ describe("updating a service job's header", () => {
     });
     const assetRefused = await update("customerAssetId", otherAsset.id);
     expect(assetRefused).toBeRefused({
-      message: "The asset belongs to another customer"
+      message: "The unit belongs to another customer"
     });
 
     // No parts issued: the location changes.
@@ -153,7 +153,8 @@ describe("updating a service job's header", () => {
       value: otherCustomerId
     });
     expect(customerRefused).toBeRefused({
-      message: "A job from a return or on a customer asset keeps its customer."
+      message:
+        "A job from a return or on a customer asset or rental unit keeps its customer."
     });
     const plain = await f.addJob({ locationId });
     const customerChanged = await updateServiceJob(ctx, {

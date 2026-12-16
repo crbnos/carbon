@@ -24,6 +24,8 @@ type Company = {
   countryCode: string | null;
   baseCurrencyCode: string;
   ownerId: string;
+  /** A sandbox emails only its employees and its allowlist. */
+  isSandbox: boolean;
 };
 
 type Groups = string[];

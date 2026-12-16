@@ -14,7 +14,7 @@ import {
 } from "@carbon/database/client";
 import { createBuyer, type Buyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
-import { PostgresDriver, sql } from "kysely";
+import { sql } from "kysely";
 import { Pool } from "pg";
 
 // community edition the other tests run (vitest.config.ts).
@@ -39,7 +39,9 @@ test("the promised date rule refuses an order with no date", async ({ db }) => {
   );
 
   expect(result).toBeRefused({
-    message: expect.stringContaining("promised date")
+    message: expect.stringMatching(
+      /^Add a promised date to .+ before you finalize/
+    )
   });
   expect((await f.order())?.status).toBe("Draft");
 });
@@ -81,7 +83,9 @@ test("the rule refuses an approval when the date was cleared", async ({
   );
 
   expect(result).toBeRefused({
-    message: expect.stringContaining("promised date")
+    message: expect.stringMatching(
+      /^Add a promised date to .+ before you approve this purchase order\.$/
+    )
   });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
@@ -93,8 +97,7 @@ test("a released order saves shipping details until it locks", async ({
   const f = await createBuyer(db, { status: "To Receive" });
   // The edit lock holds one connection while the edit runs on another.
   const pg = getPostgresClient<KyselyDatabase>(
-    new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 }),
-    PostgresDriver
+    new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 })
   );
   const shipping = {
     id: "",

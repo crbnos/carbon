@@ -772,9 +772,11 @@ const SalesOrderLineForm = ({
                                 <SelectContent>
                                   {methodType.map((m) => (
                                     <SelectItem key={m} value={m}>
-                                      <span className="flex items-center gap-2">
+                                      <span className="flex min-w-0 items-center gap-2 [&>svg]:shrink-0">
                                         <MethodIcon type={m} />
-                                        {m}
+                                        <span className="min-w-0 truncate">
+                                          {m}
+                                        </span>
                                       </span>
                                     </SelectItem>
                                   ))}

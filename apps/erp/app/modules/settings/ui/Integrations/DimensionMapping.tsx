@@ -703,7 +703,13 @@ function DimensionValueMappingRowForm({
           }}
         />
       </div>
-      <Submit size="sm" variant="secondary" isDisabled={!canUpdate}>
+      <Submit
+        size="sm"
+        variant="secondary"
+        className="shrink-0"
+        isDisabled={!canUpdate}
+        hideShortcutKey
+      >
         <Trans>Save</Trans>
       </Submit>
     </ValidatedForm>

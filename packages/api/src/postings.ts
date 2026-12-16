@@ -896,6 +896,35 @@ export const MES_POSTINGS = {
 
 export type MesPostingName = keyof typeof MES_POSTINGS;
 
+const MES_POSTING_INPUTS = {
+  issue: issueInput,
+  "post-picking": postPickingInput,
+  "post-production-event": postProductionEventInput,
+  "post-maintenance-event": postMaintenanceEventInput,
+  "post-service-job": postServiceJobInput,
+  "post-inventory-adjustment": postInventoryAdjustmentInput,
+  create: createInput,
+  "batch-operations": batchOperationsInput,
+  recalculate: recalculateInput,
+  "trigger-rework": triggerReworkInput,
+  "trigger-correction": triggerCorrectionInput,
+  "reject-inspection": rejectInspectionInput,
+  "save-timesheet-entry": saveTimesheetEntryInput,
+  "submit-timesheet-week": submitTimesheetWeekInput,
+  "post-timesheet": postTimesheetInput
+} satisfies Record<MesPostingName, z.ZodType>;
+
+/**
+ * Whether `input` is what the posting `name` takes, by its schema. The posting
+ * gets `input` itself, not the parse: it parses again only for a caller.
+ */
+export function isMesPostingInput<K extends MesPostingName>(
+  name: K,
+  input: unknown
+): input is z.input<(typeof MES_POSTING_INPUTS)[K]> {
+  return MES_POSTING_INPUTS[name].safeParse(input).success;
+}
+
 /** Whether MES may call `name` with this input. */
 export function isMesPosting(
   name: string,

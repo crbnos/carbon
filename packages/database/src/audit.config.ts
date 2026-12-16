@@ -900,9 +900,7 @@ export const auditConfig = {
  * A single-column list renders as an inline pill in the audit drawer; a
  * multi-column list renders as an expanded section.
  */
-export const fkDisplayRegistry: {
-  [T in TableName]?: readonly ColumnOf<T>[];
-} = {
+export const fkDisplayRegistry = {
   // ability has no name of its own — it displays via the process one hop away
   // (see fkDisplayHops below).
   account: ["number", "name"],
@@ -971,7 +969,14 @@ export const fkDisplayRegistry: {
   user: ["fullName"],
   warehouseTransfer: ["transferId"],
   workCenter: ["name"]
-} as const;
+} as const satisfies { [T in TableName]?: readonly ColumnOf<T>[] };
+
+/** A table `fkDisplayRegistry` names. */
+export type FkDisplayTable = keyof typeof fkDisplayRegistry;
+
+export function isFkDisplayTable(table: string): table is FkDisplayTable {
+  return Object.hasOwn(fkDisplayRegistry, table);
+}
 
 /**
  * Junction FK targets whose display value lives one hop away, keyed by the
