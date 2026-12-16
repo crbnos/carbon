@@ -28,7 +28,11 @@ import {
   outsideProcessingOrder,
   receive
 } from "@tests/helpers/outside-processing";
-import { openLedger, postedOn } from "@tests/helpers/posting-dates";
+import {
+  monthsBefore,
+  openLedger,
+  postedOn
+} from "@tests/helpers/posting-dates";
 import { expect, test } from "@tests/helpers/test";
 import type { claims } from "@tests/helpers/test-context";
 import {
@@ -36,7 +40,8 @@ import {
   getProductionReportExceptions,
   getProductionReportItems,
   getProductionReportJobs,
-  getProductionReportLines
+  getProductionReportLines,
+  getProductionReportTab
 } from "~/modules/accounting/accounting.server";
 import {
   activateAccounting,
@@ -702,6 +707,31 @@ test("the person is named only to a caller who can view employees", async ({
   );
   expect(denied.isErr() && denied.error.category).toBe("forbidden");
 });
+
+for (const page of ["accounting.paymentTerms", "parts.parts"] as const) {
+  test(`the report is refused to a caller who holds ${page} and not Reporting`, async ({
+    as,
+    company
+  }) => {
+    const { first } = monthsBefore(company);
+    const period = { startDate: first.startDate, endDate: first.endDate };
+    for (const caller of [
+      as.employee({ [page]: ["view"] }),
+      as.apiKey({ [page]: ["view"] })
+    ]) {
+      for (const denied of [
+        await getProductionReport(caller, period),
+        await getProductionReportJobs(caller, period),
+        await getProductionReportItems(caller, period),
+        await getProductionReportLines(caller, period),
+        await getProductionReportExceptions(caller, period),
+        await getProductionReportTab(caller, { ...period, tab: "jobs" })
+      ]) {
+        expect(denied.isErr() && denied.error.category).toBe("forbidden");
+      }
+    }
+  });
+}
 
 test("each tab reads one company's jobs", async ({
   as,

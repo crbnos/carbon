@@ -6210,7 +6210,8 @@ export const getSalesDetailReport = defineServiceFn({
  * to `closing`. The tie-out compares both with the Trial Balance, time absorbed
  * with the absorption accounts, and material issued and received with the stock
  * accounts. It is null before accounting is set up and "unavailable" when it
- * could not be read. `cutoverDate` is the day the ledger starts.
+ * could not be read. `cutoverDate` is the day the ledger starts. Needs View on
+ * Reporting.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6221,6 +6222,8 @@ export const getProductionReport = defineServiceFn({
   input: z.object({ startDate: z.iso.date(), endDate: z.iso.date() }),
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     return service.loadProductionReport(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       startDate,
@@ -6235,7 +6238,7 @@ export const getProductionReport = defineServiceFn({
  * @remarks
  * Jobs with a balance at either end of the period or a movement in it, newest
  * first. `daysSinceLastActivity` counts from the job's last posting to
- * `endDate`.
+ * `endDate`. Needs View on Reporting.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6247,6 +6250,8 @@ export const getProductionReportJobs = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { rows } = await service.loadProductionReportJobs(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6262,6 +6267,7 @@ export const getProductionReportJobs = defineServiceFn({
  * @remarks
  * Quantity and cost on each side, with the account across from work in
  * progress. Quantities include issues and receipts that carried no cost.
+ * Needs View on Reporting.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6273,6 +6279,8 @@ export const getProductionReportItems = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { rows } = await service.loadProductionReportItems(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6289,6 +6297,7 @@ export const getProductionReportItems = defineServiceFn({
  * In posting order, with the day the work was done beside the day it posted.
  * The reversal of an edited time entry is one line in the ledger and one row
  * per movement here. People are named only to a caller who can view employees.
+ * Needs View on Reporting.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6300,6 +6309,8 @@ export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { rows } = await service.loadProductionReportLines(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6318,6 +6329,7 @@ export const getProductionReportLines = defineServiceFn({
  * never posted, and scrap with no posting. Time is in hours. A closed job that
  * held WIP at the end of the period and still does is listed with that WIP as
  * its `amount`, dated its last posting in the period or before it. Newest first.
+ * Needs View on Reporting.
  *
  * @param startDate - The first date (YYYY-MM-DD).
  * @param endDate - The last date (YYYY-MM-DD).
@@ -6329,6 +6341,8 @@ export const getProductionReportExceptions = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const { rows } = await service.loadProductionReportExceptions(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6349,6 +6363,8 @@ export const getProductionReportTab = defineServiceFn({
   }),
   permission: { "accounting.reporting": "View" },
   async run(ctx, { tab, startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
     const db = ctx.asSystem.pg;
     const args = { companyId: ctx.company.id, startDate, endDate };
     const page = { limit, offset };
