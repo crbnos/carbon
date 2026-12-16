@@ -152,12 +152,13 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
     ...f,
     ...ids,
     ctx,
-    push: () =>
+    push: (codingIdentityIntegrationId?: string) =>
       pushReadyPaymentRequests({
         db: f.db,
         ramp: f.ramp,
         companyId,
-        userId: USER
+        userId: USER,
+        codingIdentityIntegrationId
       }),
     async request(target: PaymentRequestTarget, amount: number) {
       const { request } = await createPaymentRequest(f.db, {
@@ -311,6 +312,31 @@ describe("pushing Ready requests", () => {
 
     await f.push();
     expect(draftsCreated()).toHaveLength(1);
+  });
+
+  test("codes the draft in the accounts and the account field of the system that holds Ramp's connection", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    await f.mapping.link("account", f.account("payables"), "quickbooks", "33");
+    api.accountFieldId = "QuickbooksCategory";
+    await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+
+    expect(await f.push("quickbooks")).toMatchObject({ failed: [] });
+
+    expect(draftsCreated()[0]!.body).toMatchObject({
+      line_items: [
+        {
+          accounting_field_selections: [
+            {
+              field_external_id: "QuickbooksCategory",
+              field_option_external_id: "33"
+            }
+          ]
+        }
+      ]
+    });
   });
 
   test("adopts the draft Ramp already holds instead of creating another", async ({

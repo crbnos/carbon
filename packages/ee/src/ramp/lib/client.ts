@@ -508,6 +508,22 @@ export class RampClient {
     );
   }
 
+  /**
+   * The external id of Ramp's account field. It depends on the system that
+   * holds the accounting connection: `Category` when that is an API connection
+   * such as Carbon's, `QuickbooksCategory` beside QuickBooks. Every account
+   * names it. Undefined when Ramp offers no accounts.
+   */
+  async readAccountFieldId(): Promise<string | undefined> {
+    const page = await this.request<{
+      data?: { gl_account_category_info?: { id?: string | null } | null }[];
+    }>("GET", "/developer/v1/accounting/accounts", {
+      // Ramp's smallest page.
+      searchParams: new URLSearchParams({ page_size: "2" })
+    });
+    return page.data?.[0]?.gl_account_category_info?.id ?? undefined;
+  }
+
   patchAccountingAccount<T = unknown>(id: string, body: unknown): Promise<T> {
     return this.request<T>("PATCH", `/developer/v1/accounting/accounts/${id}`, {
       body

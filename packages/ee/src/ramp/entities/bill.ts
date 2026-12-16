@@ -201,6 +201,9 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
       delegatedTo ?? "ramp",
       { useExternalIds: Boolean(delegatedTo) }
     );
+    const accountFieldId = delegatedTo
+      ? await this.ramp.readAccountFieldId()
+      : undefined;
     const { lines, currencyCode } = await loadBillPushLines(this.database, {
       companyId: this.companyId,
       billId: local.id,
@@ -238,7 +241,8 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
             costCenterId: line.costCenterId,
             projectId: line.projectId
           },
-          pushed
+          pushed,
+          accountFieldId
         )
       }))
     };

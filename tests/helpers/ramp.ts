@@ -77,6 +77,8 @@ export function rampApi() {
     drafts: [] as { id: string; remote_id?: string }[],
     transactions: [] as RampTransaction[],
     vendors: [] as RampVendorProfile[],
+    /** What Ramp calls its account field; it names it on every account. */
+    accountFieldId: "Category",
     /** People at a vendor, by its id. */
     vendorContacts: new Map<string, RampVendorContact[]>(),
     /** Purchase orders by id, as Ramp returns them. */
@@ -152,6 +154,10 @@ export function rampApi() {
         }
         case "/developer/v1/transactions":
           return Response.json({ data: api.transactions });
+        case "/developer/v1/accounting/accounts":
+          return Response.json({
+            data: [{ gl_account_category_info: { id: api.accountFieldId } }]
+          });
         case "/developer/v1/accounting/syncs":
           return Response.json({});
         default:
