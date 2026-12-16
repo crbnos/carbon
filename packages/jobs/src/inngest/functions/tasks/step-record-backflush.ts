@@ -28,10 +28,13 @@ export type RunStep = <T>(id: string, fn: () => Promise<T>) => Promise<T>;
 const retriable = new Set([409, 429, 500, 503]);
 
 /**
- * Plans the step's issues once, then posts each in its own step. A step that
- * retries reposts against the same plan: the posting issues only what still
- * reaches the plan's `maxQuantityIssued`, so nothing is issued twice. One
- * material's failure never stops the others.
+ * Plans the step's issues once, then posts each in its own step, all at once:
+ * a step is one invocation, so in turn they would cost a round trip each.
+ * Every issue locks the job operation before its material, so they cannot
+ * deadlock, only take turns. A step that retries reposts against the same
+ * plan: the posting issues only what still reaches the plan's
+ * `maxQuantityIssued`, so nothing is issued twice. One material's failure
+ * never stops the others.
  */
 export async function backflushStepRecord(
   db: Kysely<KyselyDatabase>,
@@ -39,17 +42,24 @@ export async function backflushStepRecord(
   run: RunStep
 ) {
   const issues = await run("plan", () => readStepRecordIssues(db, data));
-  const failed: { materialId: string; message: string }[] = [];
-  for (const issue of issues) {
-    try {
-      await run(`issue-${issue.materialId}`, () => issueOne(db, data, issue));
-    } catch (error) {
-      failed.push({
-        materialId: issue.materialId,
-        message: error instanceof Error ? error.message : String(error)
-      });
-    }
-  }
+  const settled = await Promise.allSettled(
+    issues.map((issue) =>
+      run(`issue-${issue.materialId}`, () => issueOne(db, data, issue))
+    )
+  );
+  const failed = settled.flatMap((outcome, i) =>
+    outcome.status === "rejected"
+      ? [
+          {
+            materialId: issues[i]!.materialId,
+            message:
+              outcome.reason instanceof Error
+                ? outcome.reason.message
+                : String(outcome.reason)
+          }
+        ]
+      : []
+  );
   return { issued: issues.length - failed.length, failed };
 }
 

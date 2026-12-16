@@ -133,3 +133,14 @@ test("each recorded unit issues its own worth, and a repeated run issues nothing
   expect(await op.backflush(op.second)).toEqual({ issued: 0, failed: [] });
   expect(await op.issued()).toEqual({ loose: 0, assigned: 2 });
 });
+
+test("a unit with both steps recorded issues both parts in one run", async ({
+  company
+}) => {
+  const op = await twoStepOperation(company);
+
+  await op.record(op.first, 0);
+  await op.record(op.second, 0);
+  expect(await op.backflush(op.second)).toEqual({ issued: 2, failed: [] });
+  expect(await op.issued()).toEqual({ loose: 2, assigned: 1 });
+});
