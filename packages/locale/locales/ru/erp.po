@@ -17409,9 +17409,6 @@ msgstr "Отображается без часов, пока вы не доба�
 msgid "It stays a draft for you to post."
 msgstr "Останется черновиком, пока вы не проведете его."
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "Это остаётся черновиком, который можно изменить до {date}. Затем он проводится и отправляется в соответствии с настройкой выставления счетов в соглашении."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Его удалили после загрузки этой страницы. Перезагрузите страницу и попробуйте снова."
 
@@ -33680,9 +33677,6 @@ msgstr "Новый номер версии процедуры"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Следующая работа {departmentName} на этой площадке начинается {nextWorkDate}."
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "Следующий ежедневный запуск проведет его и отправит согласно настройкам выставления счетов в соглашении."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Следующая запланированная работа на этой площадке начинается {nextWorkDate}."

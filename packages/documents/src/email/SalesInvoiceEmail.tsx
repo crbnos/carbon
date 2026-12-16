@@ -3,8 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Body, Container, Heading, Preview, Section, Text } from "react-email";
-import type { SalesInvoiceEmailSummary } from "../pdf/salesInvoiceSummary";
-import type { Email } from "../types";
+import type { SalesInvoiceEmailSummary } from "../pdf/salesInvoiceEmailSummary";
 import { Logo } from "./components/Logo";
 import { notificationStyles } from "./components/notificationStyles";
 import {
@@ -13,7 +12,9 @@ import {
   HeadStyle
 } from "./components/Theme";
 
-interface SalesInvoiceEmailProps extends Email {
+interface Props {
+  companyName: string;
+  recipientName?: string | null;
   /** The strings the attached PDF prints, after its document edits. */
   summary: SalesInvoiceEmailSummary;
 }
@@ -23,15 +24,9 @@ interface SalesInvoiceEmailProps extends Email {
  * attached. There is no link: the customer has no URL to open, so they answer
  * by replying.
  */
-const SalesInvoiceEmail = ({
-  company,
-  recipient,
-  sender,
-  summary
-}: SalesInvoiceEmailProps) => {
+const SalesInvoiceEmail = ({ companyName, recipientName, summary }: Props) => {
   const themeClasses = getEmailThemeClasses();
   const details = [
-    { label: "Invoice", value: summary.invoiceNumber },
     { label: "Invoice Date", value: summary.dateIssued },
     { label: "Due Date", value: summary.dateDue },
     { label: "Payment Terms", value: summary.paymentTerms },
@@ -46,7 +41,7 @@ const SalesInvoiceEmail = ({
   return (
     <EmailThemeProvider
       preview={
-        <Preview>{`Invoice ${summary.invoiceNumber} from ${company.name}`}</Preview>
+        <Preview>{`Invoice ${summary.invoiceNumber} from ${companyName}`}</Preview>
       }
       additionalHeadContent={<HeadStyle css={notificationStyles} />}
     >
@@ -77,18 +72,18 @@ const SalesInvoiceEmail = ({
           </Heading>
 
           <Section>
-            {recipient.firstName && (
+            {recipientName && (
               <Text
                 className={`text-[15px] leading-[26px] m-0 mb-[16px] ${themeClasses.text}`}
               >
-                Hi {recipient.firstName},
+                Hi {recipientName},
               </Text>
             )}
             <Text
               className={`text-[15px] leading-[26px] m-0 mb-[24px] ${themeClasses.text}`}
             >
-              Invoice {summary.invoiceNumber} from {company.name} is attached.
-              Reply to this email with any question.
+              Invoice {summary.invoiceNumber} from {companyName} is attached.
+              Reply to this email with any questions.
             </Text>
           </Section>
 
@@ -144,13 +139,11 @@ const SalesInvoiceEmail = ({
             </table>
           </Section>
 
-          {sender.firstName && (
-            <Text
-              className={`text-[15px] leading-[26px] m-0 ${themeClasses.text}`}
-            >
-              {sender.firstName}
-            </Text>
-          )}
+          <Text
+            className={`text-[15px] leading-[26px] m-0 ${themeClasses.text}`}
+          >
+            {companyName}
+          </Text>
         </Container>
       </Body>
     </EmailThemeProvider>

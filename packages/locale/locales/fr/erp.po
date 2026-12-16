@@ -17409,9 +17409,6 @@ msgstr "Il s'affiche sans heures tant que vous n'en avez pas ajouté."
 msgid "It stays a draft for you to post."
 msgstr "Il reste un brouillon que vous devrez comptabiliser."
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "Il reste un brouillon modifiable jusqu'au {date}. Il est ensuite comptabilisé et envoyé selon les modalités de Facturation de l'accord."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Il a été supprimé après le chargement de cette page. Rechargez la page et réessayez."
 
@@ -33680,9 +33677,6 @@ msgstr "Le nouveau numéro de version de la procédure"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Le prochain travail du département {departmentName} à ce site commence {nextWorkDate}."
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "La prochaine exécution quotidienne la comptabilisera et l'enverra selon la configuration de Facturation de l'accord."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Le prochain travail planifié à ce site commence {nextWorkDate}."

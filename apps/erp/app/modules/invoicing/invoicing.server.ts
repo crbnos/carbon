@@ -19,7 +19,10 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { classify } from "@carbon/database/database-error";
-import { salesInvoiceSendsViaStripe } from "@carbon/database/invoice-automation";
+import {
+  SALES_INVOICE_SEND_VIAS,
+  salesInvoiceSendsViaStripe
+} from "@carbon/database/invoice-automation";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus
@@ -656,7 +659,7 @@ export const voidSalesInvoice = defineServiceFn({
 export const sendSalesInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
-    via: z.enum(["Email", "Stripe"]).optional(),
+    via: z.enum(SALES_INVOICE_SEND_VIAS).optional(),
     customerContact: z.string().optional(),
     cc: z.array(z.string()).optional(),
     bcc: z.array(z.string()).optional(),
@@ -666,7 +669,7 @@ export const sendSalesInvoice = defineServiceFn({
 
   async run(ctx, { invoiceId, via, customerContact, cc, bcc, locale }) {
     const companyId = ctx.company.id;
-    const invoice = await ctx.asCaller.supabase
+    const read = await ctx.asCaller.supabase
       .from("salesInvoice")
       .select(
         "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
@@ -674,115 +677,102 @@ export const sendSalesInvoice = defineServiceFn({
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .maybeSingle();
-    if (invoice.error) {
+    if (read.error) {
       return new InternalFailure({
         message: "Failed to load sales invoice",
-        cause: invoice.error
+        cause: read.error
       });
     }
-    if (!invoice.data)
+    const invoice = read.data;
+    if (!invoice) {
       return new NotFoundRefusal({ message: "Sales invoice not found" });
+    }
 
     // Posted, as the header reads it: has a posting date and is not voided.
-    if (!invoice.data.postingDate || invoice.data.status === "Voided") {
+    if (!invoice.postingDate || invoice.status === "Voided") {
       return new RuleRefusal({ message: "Only a posted invoice can be sent" });
     }
-    if (invoice.data.sentAt) {
-      return new RuleRefusal({ message: "This invoice has already been sent" });
+    if (invoice.sentAt) {
+      return new RuleRefusal({ message: service.SALES_INVOICE_ALREADY_SENT });
     }
-    const row = invoice.data;
 
-    const choosesRecipients =
-      customerContact !== undefined || cc !== undefined || bcc !== undefined;
-    if (via === "Stripe" && choosesRecipients) {
-      return new ValidationRefusal({
-        message:
-          "A send via Stripe goes to the Stripe customer: it takes no contact, CC or BCC"
+    let viaStripe = via === "Stripe";
+    if (via === undefined) {
+      const sendsViaStripe = await Result.tryPromise({
+        try: () =>
+          salesInvoiceSendsViaStripe(ctx.asSystem.supabase, companyId, invoice),
+        catch: (cause) =>
+          new InternalFailure({
+            message: "Failed to read how the invoice is sent",
+            cause
+          })
       });
+      if (sendsViaStripe.isErr()) return sendsViaStripe.error;
+      viaStripe = sendsViaStripe.value;
     }
-    const viaStripe =
-      via !== undefined
-        ? Result.ok(via === "Stripe")
-        : await Result.tryPromise({
-            try: () =>
-              salesInvoiceSendsViaStripe(ctx.asSystem.supabase, companyId, row),
-            catch: (cause) =>
-              new InternalFailure({
-                message: "Failed to read how the invoice is sent",
-                cause
-              })
+    // A contact would switch a customer who pays through Stripe to an emailed
+    // PDF with no payment link: only an explicit "Email" does that.
+    if (
+      viaStripe &&
+      (customerContact !== undefined || cc !== undefined || bcc !== undefined)
+    ) {
+      return via === "Stripe"
+        ? new ValidationRefusal({
+            message:
+              "A send via Stripe goes to the Stripe customer: it takes no contact, CC or BCC"
+          })
+        : new RuleRefusal({
+            message:
+              'This invoice is sent via Stripe. To email it to a contact instead, send it with via "Email"'
           });
-    if (viaStripe.isErr()) return viaStripe.error;
-    // Its contact would switch a customer who pays through Stripe to email:
-    // only an explicit "Email" does that.
-    if (viaStripe.value && choosesRecipients) {
-      return new RuleRefusal({
-        message:
-          'This invoice is sent via Stripe. To email it to a contact instead, send it with via "Email"'
-      });
     }
     // Refuse here what the job could not send, so Send never reads as done
     // when nothing will go out.
-    const cannotSend = viaStripe.value
+    const cannotSend = viaStripe
       ? await refuseStripeSendInSandbox(ctx)
       : await refuseWithoutEmailDelivery(ctx);
     if (cannotSend) return cannotSend;
 
-    const sender = {
+    const queueArgs = {
       companyId,
       invoiceId,
       locale,
       senderUserId: ctx.auditUserId
     };
-    let started: service.SalesInvoiceSendStart;
-    if (viaStripe.value) {
-      started = await service.queueSalesInvoiceStripeSend(
+    if (viaStripe) {
+      const refused = await service.queueSalesInvoiceStripeSend(
         ctx.asSystem.supabase,
-        sender
+        queueArgs
       );
-    } else {
-      const customerContactId =
-        customerContact ?? invoice.data.invoiceCustomerContactId;
-      if (!customerContactId) {
-        return new RuleRefusal({
-          message: "Choose a contact to email the invoice to"
-        });
+      return refused ?? { invoiceId };
+    }
+
+    const customerContactId =
+      customerContact ?? invoice.invoiceCustomerContactId;
+    if (!customerContactId) {
+      return new RuleRefusal({
+        message: "Choose a contact to email the invoice to"
+      });
+    }
+    const unemailable = await service.refuseUnemailableInvoiceContact(
+      ctx.asSystem.supabase,
+      {
+        companyId,
+        customerContactId,
+        billingCustomerId: invoice.invoiceCustomerId ?? invoice.customerId
       }
-      const refusal = await service.invoiceContactRefusal(
-        ctx.asSystem.supabase,
-        {
-          companyId,
-          customerContactId,
-          invoiceCustomerId:
-            invoice.data.invoiceCustomerId ?? invoice.data.customerId
-        }
-      );
-      if (refusal === "notTheCustomers") {
-        return new RuleRefusal({
-          message: "The contact is not one of the invoice customer's contacts"
-        });
-      }
-      if (refusal === "noEmail") {
-        return new RuleRefusal({
-          message: "The contact has no email address"
-        });
-      }
-      started = await service.queueSalesInvoiceEmail(ctx.asSystem.supabase, {
-        ...sender,
+    );
+    if (unemailable) return unemailable;
+    const refused = await service.queueSalesInvoiceEmail(
+      ctx.asSystem.supabase,
+      {
+        ...queueArgs,
         customerContactId,
         cc: cc ?? null,
         bcc: bcc ?? null
-      });
-    }
-
-    if (started.started) return { invoiceId };
-    if ("refused" in started) {
-      return new RuleRefusal({ message: "This invoice has already been sent" });
-    }
-    return new InternalFailure({
-      message: started.failed,
-      cause: started.cause
-    });
+      }
+    );
+    return refused ?? { invoiceId };
   }
 });
 /**
@@ -954,27 +944,23 @@ export const postSalesInvoice = defineServiceFn({
     }
 
     if (notification === "Email") {
-      const refusal = customerContact
-        ? await service.invoiceContactRefusal(serviceRole, {
+      const unemailable = customerContact
+        ? await service.refuseUnemailableInvoiceContact(serviceRole, {
             companyId,
             customerContactId: customerContact,
-            invoiceCustomerId:
+            billingCustomerId:
               invoiceCustomer.data.invoiceCustomerId ??
               invoiceCustomer.data.customerId
           })
-        : "noEmail";
-      if (refusal === "notTheCustomers") {
+        : new RuleRefusal({
+            message: "the invoice contact has no email address"
+          });
+      if (unemailable instanceof RuleRefusal) {
         return new RuleRefusal({
-          message:
-            "Invoice not posted — the contact is not one of the invoice customer's contacts"
+          message: `Invoice not posted — ${unemailable.message}`
         });
       }
-      if (refusal === "noEmail") {
-        return new RuleRefusal({
-          message:
-            "Invoice not posted — the invoice contact has no email address"
-        });
-      }
+      if (unemailable) return unemailable;
     }
 
     let stripeSend: StripeSendContext | null = null;

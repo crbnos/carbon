@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import type { SalesInvoiceSendFields } from "~/modules/invoicing/invoicing.utils";
+import type { SalesInvoiceStateFields } from "~/modules/invoicing/invoicing.utils";
 import type {
   getRentableFleetAssets,
   getRentalAgreementCharges,
@@ -54,10 +54,7 @@ export type RentableFleetAsset = NonNullable<
  *  `automationHoldReason` is set when the daily run left it as a draft. */
 export type RentalInvoiceLinks = Record<
   string,
-  {
-    id: string;
-    invoiceId: string | null;
-  } & SalesInvoiceSendFields
+  { id: string; invoiceId: string | null } & SalesInvoiceStateFields
 >;
 
 /** What a Draft line is derecognized at, for the Activate preview: the

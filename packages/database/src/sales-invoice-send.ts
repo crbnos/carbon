@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Kysely } from "kysely";
 import { type AdvisoryLock, withAdvisoryLock } from "./advisory-lock.ts";
 import type { KyselyDatabase } from "./client.ts";
+import type { SalesInvoiceSendVia } from "./invoice-automation.ts";
 import type { Database } from "./types.ts";
 
 export type SalesInvoiceSendLock<T> = AdvisoryLock<T>;
@@ -82,93 +83,108 @@ export async function waitForSalesInvoiceSendLock<T>(
 
 // The only writers of an invoice's send state (`sendQueuedAt`, `sentAt`,
 // `sentTo`, `sendError`, `sendVia`), so each guard is written once. They
-// write through the Supabase client, not `db`: a sender holds the send lock on
-// one of `db`'s connections, and a second one per sender could drain the pool.
+// write through the Supabase client, not `db`: a sender holds the send lock
+// on one of `db`'s connections, and a second one per sender could drain the
+// pool. Each returns the query: `{ data, error }`, `data` the rows it changed.
 
 type Client = SupabaseClient<Database>;
 
-export type SalesInvoiceSendVia = "Email" | "Stripe";
+/** Whose send a write ends: a person's queued Send (`sendQueuedAt`), or one
+ *  no queue owns (the daily run, or what a Post itself sends). */
+export type SalesInvoiceSendOwner = { queuedAt: string } | "automatic";
 
 /** A failed send's reason when its error had none: an empty one reads as no error. */
 export const SALES_INVOICE_SEND_FAILED = "The invoice did not go out";
 
-const salesInvoiceRow = (client: Client, invoice: Invoice) => ({
-  update: (values: Database["public"]["Tables"]["salesInvoice"]["Update"]) =>
-    client
-      .from("salesInvoice")
-      .update(values)
-      .eq("id", invoice.invoiceId)
-      .eq("companyId", invoice.companyId)
-});
+/** The reason a failed send records: never empty, which would read as no error. */
+export function salesInvoiceSendFailureReason(sendError: string) {
+  return sendError.trim() || SALES_INVOICE_SEND_FAILED;
+}
 
-/**
- * Starts a person's send: the invoice reads "Sending…" until the job ends this
- * queue (`queuedAt`). `queued` is false when the invoice was sent meanwhile.
- */
-export async function queueSalesInvoiceSend(
+/** A person's email send that failed on every retry, or never started. */
+export const SALES_INVOICE_EMAIL_FAILED = "Failed to send email";
+
+/** A person's Stripe send that failed on every retry, or never started. */
+export const SALES_INVOICE_STRIPE_SEND_FAILED = "Failed to send invoice";
+
+const salesInvoice = (
   client: Client,
   invoice: Invoice,
-  args: { queuedAt: string; sendVia?: SalesInvoiceSendVia }
-): Promise<{ queued: boolean; error: PostgrestError | null }> {
-  const queued = await salesInvoiceRow(client, invoice)
-    .update({
-      sendQueuedAt: args.queuedAt,
-      sendError: null,
-      ...(args.sendVia ? { sendVia: args.sendVia } : {})
-    })
+  values: Database["public"]["Tables"]["salesInvoice"]["Update"]
+) =>
+  client
+    .from("salesInvoice")
+    .update(values)
+    .eq("id", invoice.invoiceId)
+    .eq("companyId", invoice.companyId);
+
+/**
+ * Queues a person's send: the invoice reads "Sending…" until the job ends this
+ * queue (`queuedAt`). No row comes back when the invoice was sent meanwhile.
+ */
+export function queueSalesInvoiceSend(
+  client: Client,
+  invoice: Invoice,
+  args: { queuedAt: string; sendVia: SalesInvoiceSendVia }
+) {
+  return salesInvoice(client, invoice, {
+    sendQueuedAt: args.queuedAt,
+    sendError: null,
+    sendVia: args.sendVia
+  })
     .is("sentAt", null)
     .select("id");
-  return { queued: (queued.data?.length ?? 0) > 0, error: queued.error };
 }
 
 /** Records a send the customer got, and ends any queue. */
-export async function markSalesInvoiceSent(
+export function stampSalesInvoiceSent(
   client: Client,
   invoice: Invoice,
   args: { sentAt: string; sentTo: string; sendVia: SalesInvoiceSendVia }
-): Promise<PostgrestError | null> {
-  const { error } = await salesInvoiceRow(client, invoice).update({
+) {
+  return salesInvoice(client, invoice, {
     sentAt: args.sentAt,
     sentTo: args.sentTo,
     sendVia: args.sendVia,
     sendError: null,
     sendQueuedAt: null
-  });
-  return error;
+  }).select("id");
 }
 
 /**
  * Records a failed send of an unsent invoice, never with an empty reason, and
- * ends its queue. With `queuedAt`, only while that queue is still the
- * invoice's; without it (an automatic send), only while no Send is queued: a
- * person's Send owns the invoice's state until it ends.
+ * ends its queue. A person's Send owns the invoice's state until it ends: its
+ * failure writes only while its queue is still the invoice's, and an
+ * automatic send's only while no Send is queued.
  */
-export async function markSalesInvoiceSendFailed(
+export function stampSalesInvoiceSendFailed(
   client: Client,
   invoice: Invoice,
-  args: { sendError: string; queuedAt?: string; sendVia?: SalesInvoiceSendVia }
-): Promise<PostgrestError | null> {
-  const update = salesInvoiceRow(client, invoice)
-    .update({
-      sendError: args.sendError.trim() || SALES_INVOICE_SEND_FAILED,
-      sendQueuedAt: null,
-      ...(args.sendVia ? { sendVia: args.sendVia } : {})
-    })
-    .is("sentAt", null);
-  const { error } = await (args.queuedAt
-    ? update.eq("sendQueuedAt", args.queuedAt)
-    : update.is("sendQueuedAt", null));
-  return error;
+  args: {
+    sendError: string;
+    owner: SalesInvoiceSendOwner;
+    sendVia?: SalesInvoiceSendVia;
+  }
+) {
+  const failed = salesInvoice(client, invoice, {
+    sendError: salesInvoiceSendFailureReason(args.sendError),
+    sendQueuedAt: null,
+    ...(args.sendVia ? { sendVia: args.sendVia } : {})
+  }).is("sentAt", null);
+  return (
+    args.owner === "automatic"
+      ? failed.is("sendQueuedAt", null)
+      : failed.eq("sendQueuedAt", args.owner.queuedAt)
+  ).select("id");
 }
 
 /** Ends a person's queued send that its run left open; a newer queue stays. */
-export async function endSalesInvoiceSendQueue(
+export function clearSalesInvoiceSendQueue(
   client: Client,
   invoice: Invoice,
   queuedAt: string
-): Promise<PostgrestError | null> {
-  const { error } = await salesInvoiceRow(client, invoice)
-    .update({ sendQueuedAt: null })
-    .eq("sendQueuedAt", queuedAt);
-  return error;
+) {
+  return salesInvoice(client, invoice, { sendQueuedAt: null })
+    .eq("sendQueuedAt", queuedAt)
+    .select("id");
 }

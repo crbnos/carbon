@@ -3,59 +3,81 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { markSalesInvoiceSendFailed } from "@carbon/database/sales-invoice-send";
+import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { getJobDatabaseClient } from "../../../db";
-import { automateInvoice } from "../../../invoicing/automate-invoice";
+import {
+  attachPostedInvoicePdf,
+  emailPostedInvoice,
+  postSalesInvoiceUnattended,
+  resolveInvoiceAutomation,
+  sendPostedInvoiceViaStripe
+} from "../../../invoicing/automate-invoice";
 import { inngest } from "../../client";
 
 /**
  * Posts (and emails, or sends via Stripe) one drafted recurring invoice per
- * its source's invoice automation. Fired by Invoice / Sell to Customer for the invoices they
- * drafted, and by the invoice's Send of a posted invoice that goes through
- * Stripe (with `mode` and `queuedAt`; a Send by email is the
- * sales-invoice-email job's). The daily recurring-billing job runs the same
- * steps inline. One run per invoice at a time; every step is idempotent.
+ * its source's invoice automation. Fired by Invoice / Sell to Customer for the
+ * invoices they drafted; a person's Send is the sales-invoice-email and
+ * sales-invoice-stripe-send jobs'. The daily recurring-billing job runs the
+ * same steps inline. One run per invoice at a time; every step is idempotent.
  */
 export const invoiceAutomateFunction = inngest.createFunction(
   {
     id: "invoice-automate",
     retries: 2,
     concurrency: { key: "event.data.invoiceId", limit: 1 },
-    onFailure: async ({ event, logger }) => {
-      const { companyId, invoiceId, queuedAt } = event.data.event.data;
-      // A person's Send failed on every retry: say so now, rather than read
-      // "Sending…" until it times out. Only its own queue: a newer Send's stays.
-      if (!queuedAt) return;
-      const error = await markSalesInvoiceSendFailed(
-        getCarbonServiceRole(),
-        { companyId, invoiceId },
-        { sendError: "Failed to send invoice", queuedAt }
-      );
-      if (error) {
-        logger.error("Failed to record a failed invoice send", {
-          companyId,
-          invoiceId,
-          error
-        });
-      }
-    },
     triggers: { event: "carbon/invoice.automate" }
   },
-  async ({ event, step }) => {
-    const { companyId, invoiceId, mode, locale, senderUserId, queuedAt } =
-      event.data;
-    return automateInvoice(
-      {
-        client: getCarbonServiceRole(),
+  async ({ event, step, logger }) => {
+    const { companyId, invoiceId } = event.data;
+    const client = getCarbonServiceRole();
+
+    const mode =
+      event.data.mode ??
+      (await step.run("resolve-mode", () =>
+        resolveInvoiceAutomation(client, companyId, invoiceId)
+      ));
+    if (!invoiceAutomationPosts(mode)) return { mode, outcome: "skipped" };
+
+    const posted = await step.run("post", () =>
+      postSalesInvoiceUnattended({
+        client,
         db: getJobDatabaseClient(),
         companyId,
-        invoiceId,
-        mode,
-        locale,
-        senderUserId,
-        queuedAt
-      },
-      step
+        invoiceId
+      })
     );
+    // Every posted invoice gets its PDF, as a manual Post files one — also
+    // under a mode that sends nothing.
+    if (posted.outcome === "posted") {
+      await step.run("pdf", () =>
+        attachPostedInvoicePdf({ client, companyId, invoiceId })
+      );
+    }
+    if (posted.outcome === "posted" && mode === "Post and Send via Stripe") {
+      const sent = await step.run("stripe", () =>
+        sendPostedInvoiceViaStripe({
+          client,
+          db: getJobDatabaseClient(),
+          companyId,
+          invoiceId
+        })
+      );
+      return { mode, posted, sent };
+    }
+    if (posted.outcome !== "posted" || mode !== "Post and Email") {
+      logger.info("Invoice automation finished", { invoiceId, ...posted });
+      return { mode, posted };
+    }
+
+    const emailed = await step.run("email", () =>
+      emailPostedInvoice({
+        client,
+        db: getJobDatabaseClient(),
+        companyId,
+        invoiceId
+      })
+    );
+    return { mode, posted, emailed };
   }
 );

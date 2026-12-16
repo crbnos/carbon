@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { HStack } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
 import { useLingui } from "@lingui/react/macro";
 import { Hyperlink } from "~/components";
 import {
-  type SalesInvoiceSendFields,
+  type SalesInvoiceStateFields,
   salesInvoiceState
 } from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
@@ -19,10 +20,10 @@ import SalesInvoiceStateBadge from "./SalesInvoiceStateBadge";
 export default function SalesInvoiceLink({
   invoice
 }: {
-  invoice: SalesInvoiceSendFields & { id: string; invoiceId: string | null };
+  invoice: SalesInvoiceStateFields & { id: string; invoiceId: string | null };
 }) {
   const { t } = useLingui();
-  const state = salesInvoiceState(invoice);
+  const state = salesInvoiceState(invoice, datetime.timestamp());
   return (
     // Wraps in a narrow table rather than pushing the badge off-screen.
     <HStack spacing={2} className="flex-wrap">

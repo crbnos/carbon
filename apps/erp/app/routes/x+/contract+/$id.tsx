@@ -33,7 +33,7 @@ import type {
 } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
-import { SALES_INVOICE_SEND_COLUMNS } from "~/modules/invoicing/invoicing.utils";
+import { SALES_INVOICE_STATE_COLUMNS } from "~/modules/invoicing/invoicing.utils";
 import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import { previewContractInvoiceTotals } from "~/modules/sales/sales.service";
 import type {
@@ -249,8 +249,8 @@ export async function loader({
   const [salesInvoices, memos, plannedInvoices] = await Promise.all([
     salesInvoiceIds.length > 0
       ? client
-          .from("salesInvoice")
-          .select(`id, invoiceId, ${SALES_INVOICE_SEND_COLUMNS}`)
+          .from("salesInvoices")
+          .select(`id, invoiceId, ${SALES_INVOICE_STATE_COLUMNS}`)
           .eq("companyId", companyId)
           .in("id", salesInvoiceIds)
       : Promise.resolve({ data: [], error: null }),
@@ -287,8 +287,7 @@ export async function loader({
   }
   const invoiceLinks: ContractInvoiceLinks = {};
   for (const invoice of salesInvoices.data ?? []) {
-    // Only a rental agreement's early invoice is scheduled to post.
-    invoiceLinks[invoice.id] = { ...invoice, agreementInvoiceAutomation: null };
+    invoiceLinks[invoice.id] = invoice;
   }
   const creditMemoLinks: ContractCreditMemoLinks = {};
   for (const memo of memos.data ?? []) {

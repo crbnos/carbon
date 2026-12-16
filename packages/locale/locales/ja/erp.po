@@ -17409,9 +17409,6 @@ msgstr "時間が追加されるまで表示されません"
 msgid "It stays a draft for you to post."
 msgstr "転記するまで下書きのままになります。"
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "{date}までは編集可能な下書きのままです。その後、契約の請求条件に従って転記され送信されます。"
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "このページの読み込み後に削除されました。ページを再度読み込んで、もう一度お試しください。"
 
@@ -33680,9 +33677,6 @@ msgstr "手順書の新しいバージョン番号"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "この拠点での次の{departmentName}作業は{nextWorkDate}に開始します。"
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "次回の毎日の実行で転記され、契約の請求設定に従って送信されます。"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "この拠点における次のスケジュール済みの仕事は {nextWorkDate} に開始します。"

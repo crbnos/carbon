@@ -17409,9 +17409,6 @@ msgstr "添加工时后才会显示。"
 msgid "It stays a draft for you to post."
 msgstr "它将保持草稿状态，等待您过账。"
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "它将保持草稿状态，您可在 {date} 之前编辑。之后将按协议中的开票设置过账并发送。"
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "此页面加载后它已被删除。请重新加载页面并重试。"
 
@@ -33680,9 +33677,6 @@ msgstr "程序文件的新版本号"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "此地点下一个 {departmentName} 工作开始于 {nextWorkDate}。"
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "下一次每日运行将其过账，并按协议中的开票设置发送。"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "该地点的下一个排程工作开始于 {nextWorkDate}。"

@@ -30,6 +30,7 @@ export { printJobFunction } from "./print-job";
 export { printJobDeliverFunction } from "./print-job-deliver";
 export { recalculateFunction } from "./recalculate";
 export { salesInvoiceEmailFunction } from "./sales-invoice-email";
+export { salesInvoiceStripeSendFunction } from "./sales-invoice-stripe-send";
 export { salesOrderDeliveryDateCheckFunction } from "./sales-order-delivery-date-check";
 export { tableBulkActionFunction } from "./table-bulk-action";
 export { tableExportFunction } from "./table-export";

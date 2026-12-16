@@ -13,6 +13,16 @@ import type { RunTrigger } from "@carbon/workflows-core";
 
 type ApprovalDocumentType = Database["public"]["Enums"]["approvalDocumentType"];
 
+/** A person's Send of a posted invoice, which its job ends. */
+export type InvoiceSendRequest = {
+  /** The person sending it: the reply address of last resort, and a copy. */
+  senderUserId: string;
+  /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
+  queuedAt: string;
+  /** The person's locale: the PDF and email are formatted in it. */
+  locale: string;
+};
+
 type OnshapeElementSyncData = {
   companyId: string;
   userId: string;
@@ -1191,15 +1201,8 @@ export type Events = {
     data: {
       companyId: string;
       invoiceId: string;
-      /** Absent = the invoice's recurring source's effective mode. A person's
-       *  Send through Stripe names "Post and Send via Stripe". */
+      /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
-      /** The locale of an emailed invoice; absent = en-US. */
-      locale?: string;
-      /** A person's Send: who sent it. */
-      senderUserId?: string;
-      /** A person's Send: the `sendQueuedAt` it ends, sent or failed. */
-      queuedAt?: string;
     };
   };
 
@@ -1213,14 +1216,13 @@ export type Events = {
       /** Exactly the CC the person chose; null: the default CC and receivables. */
       cc: string[] | null;
       /** Exactly the BCC the person chose, beside the sender's own copy;
-       *  null or absent: the company's default BCC. */
-      bcc?: string[] | null;
-      /** The person's locale: the PDF and email are formatted in it. */
-      locale: string;
-      /** The person sending it: the reply address of last resort, and a copy. */
-      senderUserId: string;
-      /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
-      queuedAt: string;
-    };
+       *  null: the company's default BCC. */
+      bcc: string[] | null;
+    } & InvoiceSendRequest;
+  };
+
+  // Send one posted invoice through Stripe, as a person's Send asked.
+  "carbon/sales-invoice.stripe-send": {
+    data: { companyId: string; invoiceId: string } & InvoiceSendRequest;
   };
 };

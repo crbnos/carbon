@@ -642,7 +642,7 @@ test("a send with no contact after a person's failed Stripe send retries through
   expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(
     receivedEvents({ invoiceId, companyId: company.companyId })
-      .filter((event) => event.name === "carbon/invoice.automate")
+      .filter((event) => event.name === "carbon/sales-invoice.stripe-send")
       .map(({ data }) => data)
   ).toEqual([
     {
@@ -650,8 +650,7 @@ test("a send with no contact after a person's failed Stripe send retries through
       invoiceId,
       locale: "en-US",
       senderUserId: USER,
-      queuedAt: expect.any(String),
-      mode: "Post and Send via Stripe"
+      queuedAt: expect.any(String)
     }
   ]);
 });
@@ -675,9 +674,9 @@ async function failedStripeInvoice(company: Company) {
   return invoiceId;
 }
 
-const automateEvents = (company: Company, invoiceId: string) =>
+const stripeSendEvents = (company: Company, invoiceId: string) =>
   receivedEvents({ invoiceId, companyId: company.companyId }).filter(
-    (event) => event.name === "carbon/invoice.automate"
+    (event) => event.name === "carbon/sales-invoice.stripe-send"
   );
 
 // A contact would quietly switch a customer who pays through Stripe to an
@@ -733,7 +732,7 @@ test("a send via Email of an invoice sent via Stripe emails the contact", async 
       bcc: ["owner@seller.com"]
     })
   ]);
-  expect(automateEvents(company, invoiceId)).toEqual([]);
+  expect(stripeSendEvents(company, invoiceId)).toEqual([]);
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     sendVia: "Email",
     sendError: null
@@ -781,8 +780,8 @@ test("a send via Stripe of an emailed invoice goes through Stripe", async ({
 
   expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(emailEvents(company, invoiceId)).toEqual([]);
-  expect(automateEvents(company, invoiceId).map(({ data }) => data)).toEqual([
-    expect.objectContaining({ mode: "Post and Send via Stripe" })
+  expect(stripeSendEvents(company, invoiceId).map(({ data }) => data)).toEqual([
+    expect.objectContaining({ invoiceId, queuedAt: expect.any(String) })
   ]);
 });
 

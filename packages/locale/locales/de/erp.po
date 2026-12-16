@@ -17409,9 +17409,6 @@ msgstr "Es wird ohne Stunden angezeigt, bis Sie einige hinzufügen."
 msgid "It stays a draft for you to post."
 msgstr "Sie bleibt als Entwurf bestehen, damit Sie sie buchen können."
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "Er bleibt bis {date} ein Entwurf, den Sie bearbeiten können. Danach wird er gebucht und gemäß der Fakturierung der Vereinbarung versandt."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Es wurde entfernt, nachdem diese Seite geladen wurde. Laden Sie die Seite neu und versuchen Sie es erneut."
 
@@ -33680,9 +33677,6 @@ msgstr "Die neue Versionsnummer der Verfahrensanweisung"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Die nächste {departmentName} Arbeit an diesem Standort beginnt {nextWorkDate}."
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "Der nächste tägliche Lauf bucht sie und versendet sie wie in der Fakturierung der Vereinbarung festgelegt."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Die nächste geplante Arbeit an diesem Standort beginnt {nextWorkDate}."

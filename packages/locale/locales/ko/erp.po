@@ -17409,9 +17409,6 @@ msgstr "시간을 추가할 때까지 시간이 없이 표시됩니다."
 msgid "It stays a draft for you to post."
 msgstr "초안 상태로 남아 직접 전기할 수 있습니다."
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "{date}까지는 편집할 수 있는 초안으로 남습니다. 이후 계약의 송장 관리 설정에 따라 전기되고 발송됩니다."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "이 페이지를 불러온 후 삭제되었습니다. 페이지를 새로고침하고 다시 시도하세요."
 
@@ -33680,9 +33677,6 @@ msgstr "절차서의 새로운 버전 번호"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "이 사업장에서 다음 {departmentName} 작업은 {nextWorkDate}에 시작합니다."
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "다음 일일 실행 시 전기되고, 계약의 송장 관리 설정에 따라 전송됩니다."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "이 사업장의 다음 예약된 작업은 {nextWorkDate}에 시작됩니다."

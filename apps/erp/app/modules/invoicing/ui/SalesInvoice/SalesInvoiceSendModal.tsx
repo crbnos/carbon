@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidatedForm } from "@carbon/form";
+import { Hidden, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -83,43 +83,28 @@ function SalesInvoiceSendForm({
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
-        {/* Post Invoice's recipients box, without its Send row: this sends
-            by email. CC and BCC start open when they have a default, since a
-            collapsed row posts none of its addresses. */}
+        <Hidden name="via" value="Email" />
+        {/* CC and BCC start open when they have a default, since a collapsed
+            row posts none of its addresses. */}
         <Recipients.Root
           defaultShown={[
             ...(defaultCc.length > 0 ? ["cc"] : []),
             ...(defaultBcc.length > 0 ? ["bcc"] : [])
           ]}
         >
-          <Recipients.Row
-            label={t`To`}
-            end={
-              <>
-                <Recipients.Reveal row="cc">{t`CC`}</Recipients.Reveal>
-                <Recipients.Reveal row="bcc">{t`BCC`}</Recipients.Reveal>
-              </>
+          <Recipients.Email
+            to={
+              <CustomerContact
+                name="customerContact"
+                label=""
+                aria-label={t`To`}
+                customer={customerId ?? undefined}
+                warnIfNoEmail
+                onMissingEmailChange={setContactMissingEmail}
+              />
             }
-          >
-            <CustomerContact
-              name="customerContact"
-              label=""
-              aria-label={t`To`}
-              customer={customerId ?? undefined}
-              warnIfNoEmail
-              onMissingEmailChange={setContactMissingEmail}
-            />
-          </Recipients.Row>
-          <Recipients.Row id="cc" label={t`CC`} htmlFor="cc" collapsed>
-            <Recipients.Input name="cc" customerId={customerId ?? undefined} />
-          </Recipients.Row>
-          <Recipients.Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed>
-            <Recipients.Input
-              name="bcc"
-              placeholder={t`Hidden from the other recipients`}
-              customerId={customerId ?? undefined}
-            />
-          </Recipients.Row>
+            search={{ customerId: customerId ?? undefined }}
+          />
         </Recipients.Root>
       </ModalBody>
       <ModalFooter>

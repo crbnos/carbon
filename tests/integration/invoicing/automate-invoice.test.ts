@@ -16,10 +16,9 @@ import {
   type KyselyDatabase
 } from "@carbon/database/client";
 import { resolveInvoiceAutomation } from "@carbon/database/invoice-automation";
-import { endSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
+import { clearSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
 import {
   attachPostedInvoicePdf,
-  automateInvoice,
   emailPostedInvoice,
   INVOICE_POST_INTERRUPTED,
   INVOICE_SEND_NO_EMAIL,
@@ -1516,7 +1515,7 @@ test("a person's Send that sent nothing ends its own queue, not a newer Send's",
     sendQueuedAt: "2026-12-10T09:00:00Z"
   });
   const end = (queuedAt: string) =>
-    endSalesInvoiceSendQueue(
+    clearSalesInvoiceSendQueue(
       jobClient().client,
       { companyId: company.companyId, invoiceId: invoiceId(company) },
       queuedAt
@@ -1546,19 +1545,15 @@ test("a person's Stripe Send that sends nothing, as for a zero invoice, ends its
   });
   await queueSend(company);
 
-  const run = await automateInvoice(
-    {
-      client: jobClient().client,
-      db: company.db,
-      companyId: company.companyId,
-      invoiceId: invoiceId(company),
-      mode: "Post and Send via Stripe",
-      queuedAt: "2026-12-10T08:00:00Z"
-    },
-    { run: async (_id, fn) => fn() }
-  );
+  const sent = await sendPostedInvoiceViaStripe({
+    client: jobClient().client,
+    db: company.db,
+    companyId: company.companyId,
+    invoiceId: invoiceId(company),
+    queuedAt: "2026-12-10T08:00:00Z"
+  });
 
-  expect(run).toMatchObject({ sent: { emailed: false } });
+  expect(sent).toMatchObject({ emailed: false });
   expect(stripeApi.requests).toEqual([]);
   expect(await invoiceOf(company)).toMatchObject({
     ...NOT_SENT,

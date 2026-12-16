@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type {
   SalesInvoicePostCheckLine,
   SalesInvoicePostFacts,
-  SalesInvoiceSendFields
+  SalesInvoiceStateFields
 } from "./invoicing.utils";
 import {
   canSendSalesInvoice,
@@ -14,8 +14,8 @@ import {
   salesInvoiceLineAmounts,
   salesInvoicePostChecks,
   salesInvoiceSendState,
-  salesInvoiceState,
-  salesInvoiceStateBesideStatus
+  STATUS_SHOWN,
+  salesInvoiceState
 } from "./invoicing.utils";
 
 const line = (
@@ -577,8 +577,8 @@ describe("resolveMemoTaxAmounts", () => {
 // period: a queued send is not Emailed, and a stamped send wins over the rest.
 describe("salesInvoiceState", () => {
   const invoice = (
-    overrides: Partial<SalesInvoiceSendFields> = {}
-  ): SalesInvoiceSendFields => ({
+    overrides: Partial<SalesInvoiceStateFields> = {}
+  ): SalesInvoiceStateFields => ({
     status: "Submitted",
     postingDate: "2026-12-01",
     automationHoldReason: null,
@@ -595,7 +595,7 @@ describe("salesInvoiceState", () => {
   const QUEUED_AT = "2026-12-02T08:00:00Z";
   const AS_OF = "2026-12-02T08:05:00Z";
 
-  const decide = (fields: SalesInvoiceSendFields, asOf = AS_OF) => ({
+  const decide = (fields: SalesInvoiceStateFields, asOf = AS_OF) => ({
     state: salesInvoiceState(fields, asOf),
     sendState: salesInvoiceSendState(fields, asOf),
     canSend: canSendSalesInvoice(fields, asOf)
@@ -634,7 +634,10 @@ describe("salesInvoiceState", () => {
       canSend: false
     });
     expect(
-      salesInvoiceState(invoice({ ...early, automationHoldReason: "Charges" }))
+      salesInvoiceState(
+        invoice({ ...early, automationHoldReason: "Charges" }),
+        AS_OF
+      )
     ).toBe("Needs Review");
   });
 
@@ -649,7 +652,8 @@ describe("salesInvoiceState", () => {
             postingDate: null,
             automateOn: "2027-01-25",
             agreementInvoiceAutomation: mode
-          })
+          }),
+          AS_OF
         )
       ).toBe("Draft");
     }
@@ -738,9 +742,8 @@ describe("salesInvoiceState", () => {
   ] as const)(
     "beside its status, %s adds only what the status does not say",
     (_, fields, beside) => {
-      expect(salesInvoiceStateBesideStatus(invoice(fields), AS_OF)).toBe(
-        beside
-      );
+      const state = salesInvoiceState(invoice(fields), AS_OF);
+      expect(STATUS_SHOWN.has(state) ? null : state).toBe(beside);
     }
   );
 

@@ -61,7 +61,7 @@ import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
 import {
   canSendSalesInvoice,
-  salesInvoiceStateBesideStatus
+  salesInvoiceState
 } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { getPayInvoiceHref } from "~/modules/invoicing/ui/Payment/PaymentForm";
@@ -87,7 +87,7 @@ const SalesInvoiceHeader = () => {
   const voidModal = useDisclosure();
   const deleteModal = useDisclosure();
   const forceDeleteModal = useDisclosure();
-  const sendDisclosure = useDisclosure();
+  const sendModal = useDisclosure();
   const integrations = useIntegrations();
   const canEmail = integrations.has("email");
   const { trigger: auditLogTrigger, drawer: auditLogDrawer } = useAuditLog({
@@ -165,17 +165,19 @@ const SalesInvoiceHeader = () => {
   const isPosted = salesInvoice.postingDate !== null;
   const isVoided = salesInvoice.status === "Voided";
 
+  const billingCustomerId =
+    salesInvoice.invoiceCustomerId ?? salesInvoice.customerId;
   // Invoice automation outcome: a held draft waits for review; a posted
   // invoice was either sent (emailed or via Stripe), is sending, failed to
   // send, or was never sent (the last two can be sent from here).
-  const besideStatus = salesInvoiceStateBesideStatus(
-    salesInvoice,
-    routeData.asOf
-  );
+  const state = salesInvoiceState(salesInvoice, routeData.asOf);
   // A Stripe source's Send retries through Stripe, with no dialog; anything
   // else is emailed to the contact the dialog picks.
   const sendsViaStripe = routeData.sendsViaStripe;
-  const stripeSendFetcher = useAction<typeof sendAction>({
+  const canSend =
+    canSendSalesInvoice(salesInvoice, routeData.asOf) &&
+    (sendsViaStripe || canEmail);
+  const sendFetcher = useAction<typeof sendAction>({
     onSuccess: () => toast.success(t`Sending invoice`)
   });
 
@@ -355,9 +357,11 @@ const SalesInvoiceHeader = () => {
   const statusBadges = (
     <>
       <SalesInvoiceStatus status={salesInvoice.status} />
-      {besideStatus && (
-        <SalesInvoiceStateBadge state={besideStatus} invoice={salesInvoice} />
-      )}
+      <SalesInvoiceStateBadge
+        state={state}
+        invoice={salesInvoice}
+        besideStatus
+      />
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a
           href={routeData.stripeInvoiceUrl}
@@ -471,34 +475,33 @@ const SalesInvoiceHeader = () => {
                 </DropdownMenu>
               </RecordAction>
             )}
-            {canSendSalesInvoice(salesInvoice, routeData.asOf) &&
-              (sendsViaStripe || canEmail) && (
-                <RecordAction slot="overflow">
-                  <Button
-                    variant="secondary"
-                    leftIcon={<LuSend />}
-                    isLoading={stripeSendFetcher.state !== "idle"}
-                    isDisabled={
-                      stripeSendFetcher.state !== "idle" ||
-                      !permissions.has({ "invoicing.salesInvoices": "Edit" })
-                    }
-                    onClick={
-                      sendsViaStripe
-                        ? () =>
-                            stripeSendFetcher.submit(
-                              {},
-                              {
-                                method: "post",
-                                action: path.to.salesInvoiceSend(invoiceId)
-                              }
-                            )
-                        : sendDisclosure.onOpen
-                    }
-                  >
-                    <Trans>Send</Trans>
-                  </Button>
-                </RecordAction>
-              )}
+            {canSend && (
+              <RecordAction slot="overflow">
+                <Button
+                  variant="secondary"
+                  leftIcon={<LuSend />}
+                  isLoading={sendFetcher.state !== "idle"}
+                  isDisabled={
+                    sendFetcher.state !== "idle" ||
+                    !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                  }
+                  onClick={
+                    sendsViaStripe
+                      ? () =>
+                          sendFetcher.submit(
+                            { via: "Stripe" },
+                            {
+                              method: "post",
+                              action: path.to.salesInvoiceSend(invoiceId)
+                            }
+                          )
+                      : sendModal.onOpen
+                  }
+                >
+                  <Trans>Send</Trans>
+                </Button>
+              </RecordAction>
+            )}
             {hasPdfPrinter && (
               <RecordAction slot="overflow">
                 <PrintButton
@@ -578,7 +581,7 @@ const SalesInvoiceHeader = () => {
 
       <SalesInvoicePostModal
         invoiceId={invoiceId}
-        customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
+        customerId={billingCustomerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
         dateIssued={salesInvoice.dateIssued}
         paymentTerm={routeData.paymentTerm}
@@ -592,10 +595,10 @@ const SalesInvoiceHeader = () => {
         defaultBcc={routeData?.defaultBcc ?? []}
       />
       <SalesInvoiceSendModal
-        open={sendDisclosure.isOpen}
-        onClose={sendDisclosure.onClose}
+        open={sendModal.isOpen}
+        onClose={sendModal.onClose}
         invoiceId={invoiceId}
-        customerId={salesInvoice.invoiceCustomerId ?? salesInvoice.customerId}
+        customerId={billingCustomerId}
         customerContactId={salesInvoice.invoiceCustomerContactId}
         defaultCc={routeData?.defaultCc ?? []}
         defaultBcc={routeData?.defaultBcc ?? []}

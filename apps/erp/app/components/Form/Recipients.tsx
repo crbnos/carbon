@@ -213,6 +213,54 @@ function Input({
 }
 
 /**
+ * An email's To row, with CC and BCC behind buttons at its end: inside a
+ * `Root`. `to` is the caller's contact field, drawn bare (`label=""` and an
+ * `aria-label`). Without `copies`, CC and BCC hide, keeping what was typed.
+ */
+function Email({
+  to,
+  search,
+  hidden = false,
+  copies = true
+}: {
+  to: ReactNode;
+  /** Whom CC and BCC suggest. */
+  search?: Pick<ComponentProps<typeof RecipientsInput>, "type" | "customerId">;
+  hidden?: boolean;
+  copies?: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      <Row
+        label={t`To`}
+        hidden={hidden}
+        end={
+          copies && (
+            <>
+              <Reveal row="cc">{t`CC`}</Reveal>
+              <Reveal row="bcc">{t`BCC`}</Reveal>
+            </>
+          )
+        }
+      >
+        {to}
+      </Row>
+      <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={!copies}>
+        <Input name="cc" {...search} />
+      </Row>
+      <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={!copies}>
+        <Input
+          name="bcc"
+          placeholder={t`Hidden from the other recipients`}
+          {...search}
+        />
+      </Row>
+    </>
+  );
+}
+
+/**
  * How a document goes out, and to whom, as one box: a Send row (`options`),
  * then To with CC and BCC behind buttons for Email. Posts `notification`,
  * `cc` and `bcc`; `to` is the caller's contact field, drawn bare
@@ -252,7 +300,6 @@ function Send<V extends string>({
   const shownNote =
     note ??
     (value === "None" ? <Trans>Nothing will be sent.</Trans> : undefined);
-  const isEmail = value === "Email";
   return (
     <>
       <Hidden name="notification" value={value} />
@@ -290,33 +337,15 @@ function Send<V extends string>({
             {shownNote}
           </div>
         )}
-        <Row
-          label={t`To`}
+        <Email
+          to={to}
+          search={search}
           hidden={!!shownNote}
-          end={
-            isEmail && (
-              <>
-                <Reveal row="cc">{t`CC`}</Reveal>
-                <Reveal row="bcc">{t`BCC`}</Reveal>
-              </>
-            )
-          }
-        >
-          {to}
-        </Row>
-        <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={!isEmail}>
-          <Input name="cc" {...search} />
-        </Row>
-        <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={!isEmail}>
-          <Input
-            name="bcc"
-            placeholder={t`Hidden from the other recipients`}
-            {...search}
-          />
-        </Row>
+          copies={value === "Email"}
+        />
       </Root>
     </>
   );
 }
 
-export const Recipients = { Root, Row, Reveal, Input, Send };
+export const Recipients = { Root, Row, Reveal, Input, Email, Send };

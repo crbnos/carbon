@@ -17409,9 +17409,6 @@ msgstr "यह शून्य घंटे के साथ दिखाई द
 msgid "It stays a draft for you to post."
 msgstr "यह आपके पोस्ट करने के लिए ड्राफ्ट ही रहेगा।"
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "यह {date} तक ड्राफ्ट रहेगा, जिसे आप संपादित कर सकते हैं। उसके बाद इसे पोस्ट करके अनुबंध की बिलिंग शर्तों के अनुसार भेजा जाएगा।"
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "इस पृष्ठ के लोड होने के बाद इसे हटा दिया गया। पृष्ठ पुनः लोड करें और फिर से कोशिश करें।"
 
@@ -33680,9 +33677,6 @@ msgstr "कार्यविधि की नई संस्करण सं�
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला {departmentName} कार्य {nextWorkDate} को शुरू होता है।"
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "अगला दैनिक रन इसे पोस्ट करेगा और अनुबंध की बिलिंग सेटिंग के अनुसार भेजेगा।"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला शेड्यूल किया गया काम {nextWorkDate} से शुरू होता है।"

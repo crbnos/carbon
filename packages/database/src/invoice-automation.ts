@@ -5,6 +5,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./types.ts";
 
+/** The ways a person's send reaches the customer: `salesInvoice.sendVia`. */
+export const SALES_INVOICE_SEND_VIAS = ["Email", "Stripe"] as const;
+
+export type SalesInvoiceSendVia = (typeof SALES_INVOICE_SEND_VIAS)[number];
+
 /**
  * The contract an invoice was drafted from, or null.
  *

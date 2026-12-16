@@ -5,15 +5,17 @@
 import { Status } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { isInvoiceSendNotConfigured } from "@carbon/utils/invoice-send";
-import { getLocalTimeZone, today } from "@internationalized/date";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
-import type {
-  SalesInvoiceSendFields,
-  SalesInvoiceState
+import { useCompanyToday } from "~/hooks/useCompanyTimeZone";
+import {
+  isAutomateDayHere,
+  STATUS_SHOWN,
+  type SalesInvoiceState,
+  type SalesInvoiceStateFields
 } from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
 
@@ -49,63 +51,76 @@ const STATE_LABELS: Record<
   Voided: msg`Voided`
 };
 
-/** Its posting day has come: today's run may already be past, so the badge
- *  names the next run rather than a day. */
-const isScheduledDayHere = (invoice: SalesInvoiceSendFields) =>
-  invoice.automateOn !== null &&
-  invoice.automateOn <= today(getLocalTimeZone()).toString();
-
-/** What a state needs said on hover: why it is held or not sent, when it posts,
- *  and who got it when. */
-function useStateTooltip(
+/** What a state reads as, and what it needs said on hover: why it is held or
+ *  not sent, when it posts, and who got it when. */
+function useStateText(
   state: SalesInvoiceState,
-  invoice: SalesInvoiceSendFields
-): string | null {
+  invoice: SalesInvoiceStateFields
+): { label: string; tooltip: string | null } {
   const { t } = useLingui();
+  const today = useCompanyToday();
   // Named as the header named them, so the translations carry over.
   const sentTo = invoice.sentTo ?? "";
   const sentDate = invoice.sentAt ? formatDate(invoice.sentAt) : null;
   const automateOn = invoice.automateOn ? formatDate(invoice.automateOn) : "";
   switch (state) {
-    case "Needs Review":
-      return invoice.automationHoldReason;
     case "Scheduled":
-      return isScheduledDayHere(invoice)
-        ? t`Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner.`
-        : t`Posted automatically on ${automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner.`;
+      // Its posting day has come: today's run may already be past, so the
+      // badge names the next run rather than a day.
+      return isAutomateDayHere(invoice.automateOn, today)
+        ? {
+            label: t`Posts next run`,
+            tooltip: t`Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner.`
+          }
+        : {
+            label: t`Posts ${automateOn}`,
+            tooltip: t`Posted automatically on ${automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner.`
+          };
+    case "Needs Review":
+      return {
+        label: t(STATE_LABELS[state]),
+        tooltip: invoice.automationHoldReason
+      };
     case "Emailed":
-      return sentDate ? t`To ${sentTo} on ${sentDate}` : null;
+      return {
+        label: t(STATE_LABELS[state]),
+        tooltip: sentDate ? t`To ${sentTo} on ${sentDate}` : null
+      };
     case "Sent via Stripe":
-      return sentDate ? t`On ${sentDate}` : null;
+      return {
+        label: t(STATE_LABELS[state]),
+        tooltip: sentDate ? t`On ${sentDate}` : null
+      };
     case "Not sent":
-      // A send that timed out, or failed with no message, has no error to show.
-      return invoice.sendError || t`The email did not go out`;
+      return {
+        label: t(STATE_LABELS[state]),
+        // A send that timed out, or failed with no message, has no error to show.
+        tooltip: invoice.sendError || t`The email did not go out`
+      };
     default:
-      return null;
+      return { label: t(STATE_LABELS[state]), tooltip: null };
   }
 }
 
 /**
- * An invoice's state (`salesInvoiceState`, or `salesInvoiceStateBesideStatus`)
- * as one colored badge, with what the state needs said on hover.
+ * An invoice's state (`salesInvoiceState`) as one colored badge, with what
+ * the state needs said on hover. `besideStatus`: shown beside the status
+ * badge, so none for a state the status already says.
  */
 export default function SalesInvoiceStateBadge({
   state,
-  invoice
+  invoice,
+  besideStatus = false
 }: {
   state: SalesInvoiceState;
-  invoice: SalesInvoiceSendFields;
+  invoice: SalesInvoiceStateFields;
+  besideStatus?: boolean;
 }) {
-  const { t } = useLingui();
-  const tooltip = useStateTooltip(state, invoice);
-  const automateOn = invoice.automateOn ? formatDate(invoice.automateOn) : "";
+  const { label, tooltip } = useStateText(state, invoice);
+  if (besideStatus && STATUS_SHOWN.has(state)) return null;
   const badge = (
     <Status color={STATE_COLORS[state]} tooltip={tooltip}>
-      {state !== "Scheduled"
-        ? t(STATE_LABELS[state])
-        : isScheduledDayHere(invoice)
-          ? t`Posts next run`
-          : t`Posts ${automateOn}`}
+      {label}
     </Status>
   );
   // Not sent because Email isn't set up: the fix is in Settings → Integrations.

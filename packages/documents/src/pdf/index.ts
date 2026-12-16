@@ -34,11 +34,12 @@ import { SAMPLE_PURCHASE_RETURN_ORDER } from "./purchaseReturnOrder.samples";
 import PurchaseReturnOrderPDF from "./PurchaseReturnOrderPDF";
 import PurchasingRfqPDF from "./PurchasingRfqPDF";
 import QuotePDF from "./QuotePDF";
-import SalesInvoicePDF from "./SalesInvoicePDF";
 import {
   type SalesInvoiceEmailSummary,
   salesInvoiceEmailSummary
-} from "./salesInvoiceSummary";
+} from "./salesInvoiceEmailSummary";
+import type { SalesInvoicePDFProps } from "./SalesInvoicePDF";
+import SalesInvoicePDF from "./SalesInvoicePDF";
 import { SAMPLE_SALES_ORDER } from "./salesOrder.samples";
 import SalesOrderPDF from "./SalesOrderPDF";
 import { SAMPLE_SALES_RETURN_ORDER } from "./salesReturnOrder.samples";
@@ -71,6 +72,7 @@ export type {
   ProjectReaderSection,
   PurchaseOrderApproval,
   SalesInvoiceEmailSummary,
+  SalesInvoicePDFProps,
   ServiceJobEstimate,
   ServiceJobEstimateLine
 };

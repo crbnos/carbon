@@ -10,6 +10,7 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo, useState } from "react";
@@ -45,7 +46,7 @@ import type { InfiniteOptions } from "~/components/Table";
 import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { salesInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
-import { salesInvoiceStateBesideStatus } from "~/modules/invoicing/invoicing.utils";
+import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoiceListItem } from "~/modules/invoicing/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -161,13 +162,14 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
           // A held draft needs review; a posted invoice shows whether it went
           // out, as its page does. Held drafts and failed sends filter under
           // "Needs Review".
-          const state = salesInvoiceStateBesideStatus(invoice);
           return (
             <span className="flex items-center gap-1">
               <SalesInvoiceStatus status={invoice.status} />
-              {state && (
-                <SalesInvoiceStateBadge state={state} invoice={invoice} />
-              )}
+              <SalesInvoiceStateBadge
+                state={salesInvoiceState(invoice, datetime.timestamp())}
+                invoice={invoice}
+                besideStatus
+              />
             </span>
           );
         },

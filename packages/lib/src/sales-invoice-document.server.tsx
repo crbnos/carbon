@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { SalesInvoiceEmail } from "@carbon/documents/email";
+import type { SalesInvoicePDFProps } from "@carbon/documents/pdf";
 import {
   ensureFont,
   SalesInvoicePDF,
@@ -23,7 +24,6 @@ import {
   getCompany,
   renderPdfToBuffer,
   resolveSections,
-  withEmailLogos,
   withPdfLogos
 } from "./document-data.server";
 import { getCompanyTemplate, getPrintedTemplate } from "./document-edit.server";
@@ -33,9 +33,7 @@ export { loadTaxSummary };
 
 const logger = getLogger("lib", "sales-invoice-document");
 
-/** The documents package does not export its prop interfaces; derive them. */
-export type SalesInvoicePDFProps = Parameters<typeof SalesInvoicePDF>[0];
-type SalesInvoiceEmailProps = Parameters<typeof SalesInvoiceEmail>[0];
+export type { SalesInvoicePDFProps };
 
 /**
  * Everything needed to render a sales invoice as a PDF and as an email body,
@@ -44,7 +42,7 @@ type SalesInvoiceEmailProps = Parameters<typeof SalesInvoiceEmail>[0];
  */
 export type SalesInvoiceDocument = {
   pdfProps: SalesInvoicePDFProps;
-  email: Omit<SalesInvoiceEmailProps, "recipient" | "sender" | "locale">;
+  email: Omit<Parameters<typeof SalesInvoiceEmail>[0], "recipientName">;
   invoiceReadableId: string;
   fileName: string;
 };
@@ -321,9 +319,6 @@ export async function loadSalesInvoiceDocument(args: {
   const pdfCompany = withPdfLogos(
     company.data
   ) as unknown as SalesInvoicePDFProps["company"];
-  const emailCompany = withEmailLogos(
-    company.data
-  ) as unknown as SalesInvoicePDFProps["company"];
   const lines = salesInvoiceLines.data ?? [];
 
   const pdfProps: SalesInvoicePDFProps = {
@@ -362,7 +357,7 @@ export async function loadSalesInvoiceDocument(args: {
   return {
     pdfProps,
     email: {
-      company: emailCompany,
+      companyName: company.data.name,
       summary: salesInvoiceEmailSummary(pdfProps)
     },
     invoiceReadableId,

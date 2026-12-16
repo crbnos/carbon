@@ -17409,9 +17409,6 @@ msgstr "Saat ekleyene kadar hiçbir saat göstermez."
 msgid "It stays a draft for you to post."
 msgstr "Muhasebeleştirmeniz için taslak olarak kalır."
 
-msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
-msgstr "{date} tarihine kadar düzenleyebileceğiniz taslak olarak kalır. Ardından sözleşmenin Faturalama ayarına göre muhasebeleştirilir ve gönderilir."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Bu sayfa yüklendikten sonra kaldırıldı. Sayfayı yeniden yükleyin ve tekrar deneyin."
 
@@ -33680,9 +33677,6 @@ msgstr "Prosedürün yeni sürüm numarası"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Bu konumdaki sonraki {departmentName} işi {nextWorkDate} başlıyor."
-
-msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
-msgstr "Bir sonraki günlük çalışma onu muhasebeleştirir ve sözleşmedeki Faturalama ayarına göre gönderir."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Bu lokasyonda sonraki planlanan iş {nextWorkDate} başlıyor."

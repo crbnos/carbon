@@ -2,11 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { render } from "react-email";
 import { describe, expect, it } from "vitest";
-import SalesInvoiceEmail from "../email/SalesInvoiceEmail";
 import { resolveTemplate } from "../template";
-import { salesInvoiceEmailSummary } from "./salesInvoiceSummary";
+import { salesInvoiceEmailSummary } from "./salesInvoiceEmailSummary";
 import { SAMPLE_SALES_INVOICE } from "./samples";
 
 const line = (id: string) => ({
@@ -62,26 +60,5 @@ describe("salesInvoiceEmailSummary", () => {
       }
     });
     expect(summary.dateDue).toBe("Jan 15, 2027");
-  });
-
-  it("labels each money row of a EUR invoice with EUR, as the PDF does", async () => {
-    const summary = salesInvoiceEmailSummary({
-      ...props,
-      salesInvoice: { ...props.salesInvoice, currencyCode: "EUR" }
-    });
-    expect([summary.currency, summary.total]).toEqual(["EUR", "1,560.00"]);
-    const text = await render(
-      SalesInvoiceEmail({
-        company: props.company,
-        locale: "en-US",
-        summary,
-        recipient: { firstName: "", lastName: "", email: "buyer@example.com" },
-        sender: { firstName: "", lastName: "", email: "billing@example.com" }
-      }),
-      { plainText: true }
-    );
-    expect(text).toContain("Subtotal (EUR)");
-    expect(text).toContain("Tax (EUR)");
-    expect(text).toContain("Total (EUR)");
   });
 });

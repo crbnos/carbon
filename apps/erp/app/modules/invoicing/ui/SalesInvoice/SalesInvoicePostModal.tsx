@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { SalesInvoiceSendVia } from "@carbon/database/invoice-automation";
 import { ValidatedForm } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import {
@@ -79,7 +80,7 @@ import { useSalesInvoiceTotals } from "./useSalesInvoiceTotals";
 /** What the post action answers: the operation's result, or the violations. */
 export type SalesInvoicePostResult = {
   data?: {
-    sentVia: "Email" | "Stripe" | null;
+    sentVia: SalesInvoiceSendVia | null;
     warning: string | null;
   } | null;
   error?: { message: string } | null;
@@ -481,7 +482,7 @@ const SalesInvoicePostSummary = ({
   );
 };
 
-type SendVia = "Email" | "Stripe" | "None";
+type SendVia = SalesInvoiceSendVia | "None";
 
 const SalesInvoicePostBody = ({
   fetcher,

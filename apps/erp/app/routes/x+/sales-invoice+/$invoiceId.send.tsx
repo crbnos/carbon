@@ -9,28 +9,22 @@ import type { ActionFunctionArgs } from "react-router";
 import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 
 /**
- * Sends a posted invoice to the contact and CC chosen in the Send dialog, by
- * email. With no contact it goes the way the invoice is sent (Stripe's Send,
- * which opens no dialog).
+ * Sends a posted invoice: the Send dialog emails the contact, CC and BCC it
+ * chose; Stripe's Send names no one.
  */
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(
-    salesInvoiceSendValidator.partial({ customerContact: true })
-  ).request(args, { params: ["invoiceId"] });
+  const input = await validator(salesInvoiceSendValidator).request(args, {
+    params: ["invoiceId"]
+  });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
+  // The dialog's CC and BCC replace the defaults: none posted is none chosen.
+  const chosen = input.data.via === "Email" ? [] : undefined;
   return api.invoicing.sendSalesInvoice({
+    ...input.data,
+    cc: input.data.cc ?? chosen,
+    bcc: input.data.bcc ?? chosen,
     invoiceId: input.params.invoiceId,
-    ...(input.data.customerContact
-      ? {
-          // The Send dialog is the email channel, whatever the invoice's own.
-          via: "Email" as const,
-          customerContact: input.data.customerContact,
-          // The dialog always shows CC: none submitted is a list the person cleared.
-          cc: input.data.cc ?? [],
-          bcc: input.data.bcc ?? []
-        }
-      : {}),
     locale: getPreferenceHeaders(args.request).locale
   });
 }
