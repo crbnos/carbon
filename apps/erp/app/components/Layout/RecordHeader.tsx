@@ -411,8 +411,9 @@ export function RecordHeader({
           {toolsPlacement === "end" ? copy : null}
         </HStack>
         <HStack className="min-w-0">
-          {/* When the row is full the actions scroll; Toggle Properties stays put. */}
-          <HStack className="-m-1 min-w-0 overflow-x-auto scrollbar-hide scroll-fade-x p-1 empty:hidden">
+          {/* When the row is full the actions scroll; Toggle Properties stays put.
+              Without scroll-driven animations the fade would always show, so it is off. */}
+          <HStack className="-m-1 min-w-0 overflow-x-auto scrollbar-hide supports-[animation-timeline:scroll()]:scroll-fade-x p-1 empty:hidden">
             {aside}
             {actions}
             {toolsPlacement === "end" ? menuButton : null}
