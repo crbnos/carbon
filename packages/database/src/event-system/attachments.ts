@@ -88,10 +88,7 @@ export const attachments = {
   depreciationRun: { after: ["sync_advance_document_sequence"], events: true },
   depreciationRunLine: { events: true },
   document: {
-    before: [
-      "check_purchase_invoice_document",
-      "sync_edit_document_transaction"
-    ],
+    before: ["sync_edit_document_transaction"],
     after: ["sync_upload_document_transaction"],
     events: true
   },

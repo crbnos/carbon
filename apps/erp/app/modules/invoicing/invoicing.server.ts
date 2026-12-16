@@ -1116,9 +1116,7 @@ export const createPurchaseInvoice = defineServiceFn({
             .company(companyId)
             .copy(documentPath, newStoragePath);
           if (copied.error) return;
-          // As the system: who may create the invoice may give it the file it
-          // was read from. Adding one later needs Edit (`attachGate`).
-          await upsertDocument(ctx.asSystem.supabase, {
+          await upsertDocument(client, {
             path: newStoragePath,
             name: originalFilename,
             size: 0,

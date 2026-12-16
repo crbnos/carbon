@@ -9,7 +9,6 @@ import { flash } from "@carbon/auth/session.server";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
-  attachGate,
   queueRampAttachmentPush,
   upsertDocument
 } from "~/modules/documents/documents.service";
@@ -17,15 +16,12 @@ import { path } from "~/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
+  const { client, companyId, userId } = await authorize(request);
   const formData = await request.formData();
-  const sourceDocument = formData.get("sourceDocument");
-  const { client, companyId, userId } = await authorize(
-    request,
-    attachGate(sourceDocument)
-  );
 
   const documentPath = formData.get("path");
   const name = formData.get("name");
+  const sourceDocument = formData.get("sourceDocument");
   const sourceDocumentId = formData.get("sourceDocumentId");
 
   if (typeof documentPath !== "string") throw new Error("Invalid path");

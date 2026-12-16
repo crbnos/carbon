@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ForbiddenRefusal,
   InternalFailure,
   NotFoundRefusal,
   ValidationRefusal
@@ -11,7 +10,6 @@ import {
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { generateDownloadToken } from "@carbon/auth/download-token.server";
 import type { Database } from "@carbon/database";
-import type { Gate } from "@carbon/database/access";
 import {
   getDocumentType,
   imageTransformErrorMessage,
@@ -335,8 +333,9 @@ export async function insertUploadedDocument(
 
 /**
  * After a file is added to a record Ramp has too, send it there now instead of
- * at the next hourly sync, if the company turned on Invoice files. Best effort: that sync sends the same files, so a
- * lost event delays a file and loses nothing.
+ * at the next hourly sync, if the company turned on Invoice files. Best effort:
+ * that sync sends the same files, so a lost event delays a file and loses
+ * nothing.
  *
  * @param client - The service role: the person adding a file may not be
  * allowed to read the company's integrations.
@@ -493,53 +492,6 @@ export function refuseForeignPath(
   }
   return new ValidationRefusal({
     message: "The file must be in this company's storage"
-  });
-}
-
-/**
- * What adding a file to this kind of record needs besides Documents. The files
- * of a purchase invoice go to its bill in Ramp, which cannot give one back, so
- * they need what the New button of the invoice's Files card needs. In the
- * database, `check_purchase_invoice_document` holds a direct write to the same.
- */
-export function attachGate(sourceDocument: unknown): Gate {
-  return sourceDocument === "Purchase Invoice"
-    ? { "invoicing.purchaseInvoices": "Edit" }
-    : {};
-}
-
-/**
- * Refuses a caller who may not put this file on its record (`attachGate`).
- * With an `id`, the change may leave out the record the document has.
- */
-export async function refuseAttach(
-  ctx: ServiceContext,
-  input: {
-    id?: string;
-    path?: string;
-    sourceDocument?: string;
-    sourceDocumentId?: string;
-  }
-) {
-  let { sourceDocument } = input;
-  if (input.id && !sourceDocument && (input.path || input.sourceDocumentId)) {
-    const document = await ctx.asCaller.supabase
-      .from("document")
-      .select("sourceDocument")
-      .eq("id", input.id)
-      .maybeSingle();
-    if (document.error) {
-      return new InternalFailure({
-        message: "Failed to read the document",
-        cause: document.error
-      });
-    }
-    sourceDocument = document.data?.sourceDocument ?? undefined;
-  }
-  if (ctx.can(attachGate(sourceDocument))) return null;
-  return new ForbiddenRefusal({
-    message:
-      "Adding a file to a purchase invoice needs permission to edit purchase invoices"
   });
 }
 
