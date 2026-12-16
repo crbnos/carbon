@@ -26086,7 +26086,7 @@ export async function getMethod(
             from: { documentType: "quote", documentId: sourceQuoteId },
             to: { documentType: "quote", documentId: newQuoteId },
             userId,
-            valueEdits: (edits) =>
+            mapValueEdits: (edits) =>
               edits &&
               rewriteValueEditRowKeys(edits, (id) => newLineIds.get(id))
           });

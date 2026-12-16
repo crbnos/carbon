@@ -147,9 +147,9 @@ const DOCUMENT_EDIT_TEMPLATE_TYPES: Record<
 
 /** The template type an edit type prints with. */
 export function documentEditTemplateType(
-  type: DocumentEditType
+  documentType: DocumentEditType
 ): DocumentTemplateType {
-  return DOCUMENT_EDIT_TEMPLATE_TYPES[type];
+  return DOCUMENT_EDIT_TEMPLATE_TYPES[documentType];
 }
 
 /** Values an edit type keeps as each record prints them, though its template lets one document change them. */
@@ -161,10 +161,10 @@ const EDIT_TYPE_LOCKED_TOKENS: Partial<
 };
 
 /** The values an edit of this type cannot change: its template's locked ones and its own. */
-export function editLockedTokens(type: DocumentEditType): Set<string> {
+export function editLockedTokens(documentType: DocumentEditType): Set<string> {
   return new Set([
-    ...lockedTokens(documentEditTemplateType(type)),
-    ...(EDIT_TYPE_LOCKED_TOKENS[type] ?? [])
+    ...lockedTokens(documentEditTemplateType(documentType)),
+    ...(EDIT_TYPE_LOCKED_TOKENS[documentType] ?? [])
   ]);
 }
 
@@ -417,18 +417,16 @@ export function isEmptyDocumentEdit(edit: DocumentEdit): boolean {
  * this document cannot fix it, and it must not stop the document's save.
  */
 export function validateDocumentEdit(
-  editType: DocumentEditType,
+  documentType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit
 ): TextProblem[] {
-  // Both from the edit type, so no caller can check an edit without its locks.
-  const documentType = documentEditTemplateType(editType);
-  const locked = editLockedTokens(editType);
+  const templateType = documentEditTemplateType(documentType);
   const printed = applyDocumentEdit(template, edit);
   return [
-    ...layoutProblems(documentType, template, edit),
+    ...layoutProblems(templateType, template, edit),
     ...hiddenBlockProblems(template, edit),
-    ...editTextProblems(documentType, template, edit, printed, locked)
+    ...editTextProblems(documentType, template, edit, printed)
   ];
 }
 
@@ -503,18 +501,21 @@ function layoutProblems(
 }
 
 function editTextProblems(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit,
-  printed: Pick<DocumentTemplate, "blocks" | "settings">,
-  locked: ReadonlySet<string>
+  printed: Pick<DocumentTemplate, "blocks" | "settings">
 ): TextProblem[] {
-  return validateTemplateText({
-    documentType,
-    blocks: printed.blocks,
-    settings: printed.settings,
-    locked
-  }).filter(({ blockId, code, field }) => {
+  // Template type and locks both from the edit type, so no caller can check
+  // an edit without its locks.
+  return validateTemplateText(
+    {
+      documentType: documentEditTemplateType(documentType),
+      blocks: printed.blocks,
+      settings: printed.settings
+    },
+    { locked: editLockedTokens(documentType) }
+  ).filter(({ blockId, code, field }) => {
     if (code === "valueLocked") return true;
     if (blockId === "document") {
       return (

@@ -8,7 +8,6 @@ import { invoiceLinePricing } from "@carbon/database/contract-schedule";
 import { equals, round } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
 import {
-  type DocumentEdit,
   type ValueEdits,
   withoutLockedValueEdits
 } from "@carbon/documents/template";
@@ -20,7 +19,6 @@ import {
   leasePaymentTerms,
   rentalTermMonths
 } from "@carbon/utils/lessor-lease";
-import { rentLinePeriodText } from "@carbon/utils/rental-invoice-plan";
 import type {
   DefaultRentalRates,
   RateUnit,
@@ -1475,8 +1473,17 @@ export type RentalInvoiceEditLine = {
   id: string;
   rentalAgreementLineId: string | null;
   rentalLineType: Database["public"]["Enums"]["rentalInvoiceLineType"] | null;
-  /** Carbon's text for the line: a rent line's period. */
-  description: string | null;
+  /** A rent line's period without its unit (`rentLinePeriodText`); null with
+   *  no period. */
+  periodText: string | null;
+};
+
+/** One line of a rental invoice that is not drafted yet, as its preview prints it. */
+export type RentalInvoicePreviewLine = RentalInvoiceEditLine & {
+  description: string;
+  unitPrice: number;
+  taxPercent: number;
+  taxCodeId: string | null;
 };
 
 /**
@@ -1498,10 +1505,8 @@ export function rentalInvoiceValueEdits(
     // The wording names the unit, so its details are the period alone; a line
     // with no period (a Draft agreement's sample) gets none.
     const period =
-      "line.description" in saved &&
-      !("line.details" in saved) &&
-      line.description
-        ? rentLinePeriodText(line.description)
+      "line.description" in saved && !("line.details" in saved)
+        ? line.periodText
         : null;
     rows[`line:${line.id}`] = period
       ? { ...saved, "line.details": period }
@@ -1511,20 +1516,4 @@ export function rentalInvoiceValueEdits(
     document: edits?.document,
     rows
   });
-}
-
-/** An agreement's invoice edit as one invoice with these lines prints it. */
-export function rentalAgreementInvoiceEdit(
-  edit: DocumentEdit | null,
-  lines: RentalInvoiceEditLine[]
-): DocumentEdit | null {
-  const valueEdits = edit?.settings.valueEdits;
-  if (!edit || !valueEdits) return edit;
-  return {
-    ...edit,
-    settings: {
-      ...edit.settings,
-      valueEdits: rentalInvoiceValueEdits(valueEdits, lines)
-    }
-  };
 }

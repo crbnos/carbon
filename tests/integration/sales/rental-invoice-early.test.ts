@@ -449,7 +449,9 @@ test("an early invoice reads Scheduled while its agreement posts, and Draft once
         ])
         .where("companyId", "=", f.companyId)
         .where("id", "=", invoiceId!)
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
+      // A draft's state reads no clock.
+      "2026-10-01T00:00:00Z"
     );
   expect(await state()).toBe("Scheduled");
 

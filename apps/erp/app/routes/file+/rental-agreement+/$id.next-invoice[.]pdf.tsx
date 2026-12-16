@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { getDocumentEdit } from "@carbon/lib/document-edit.server";
 import { datetime } from "@carbon/utils/datetime";
 import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
@@ -49,33 +48,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
 
-  const lines = invoice.lines.map((line, index) => ({
-    ...line,
-    id: `preview-${index + 1}`
-  }));
-
-  const agreementEdit = await getDocumentEdit(client, {
-    companyId,
-    documentType: "rentalAgreementInvoice",
-    documentId: id
-  });
-
   const { locale } = getPreferenceHeaders(request);
-  const { body, fileName } = await renderRentalInvoicePreviewPdf(client, {
+  return renderRentalInvoicePreviewPdf(client, {
+    id,
     companyId,
     companyGroupId,
     locale,
-    rentalAgreementId: id,
     asOf: next.asOf,
-    lines,
-    agreementEdit
-  });
-
-  return new Response(new Uint8Array(body), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${fileName}"`
-    }
+    lines: invoice.lines.map((line, index) => ({
+      ...line,
+      id: `preview-${index + 1}`
+    }))
   });
 }

@@ -103,6 +103,7 @@ test("the sample invoice has one rent line per unit, keyed by the unit, with its
         rentalLineType: "Rent",
         description:
           "Oct 1, 2026 – Oct 31, 2026 · 31 days — Scissor lift 1 SN-1",
+        periodText: "Oct 1, 2026 – Oct 31, 2026 · 31 days",
         unitPrice: 300,
         taxPercent: 0,
         taxCodeId: null
@@ -113,6 +114,7 @@ test("the sample invoice has one rent line per unit, keyed by the unit, with its
         rentalLineType: "Rent",
         description:
           "Oct 1, 2026 – Oct 31, 2026 · 31 days — Scissor lift 2 SN-2",
+        periodText: "Oct 1, 2026 – Oct 31, 2026 · 31 days",
         unitPrice: 300,
         taxPercent: 0,
         taxCodeId: null

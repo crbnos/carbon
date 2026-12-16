@@ -1610,7 +1610,6 @@ export const rentalAgreementStatuses = [
   "Cancelled"
 ] as const;
 
-/** A Closed or Cancelled agreement's invoice edit is read-only. */
 export function isRentalAgreementLocked(
   status: string | null | undefined
 ): boolean {

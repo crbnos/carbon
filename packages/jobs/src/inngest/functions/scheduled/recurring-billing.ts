@@ -62,6 +62,11 @@ export const recurringBillingFunction = inngest.createFunction(
   },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
+    // The cron is UTC; "due" is judged on the company's own calendar.
+    const companyToday = async (companyId: string) =>
+      datetime
+        .today(await getCompanyTimeZone(serviceRole, companyId))
+        .toString();
 
     /** Reminds each Active lease's owner (assignee, else creator) and the
      *  company's "Also notify" group of a notice or end date within
@@ -72,9 +77,7 @@ export const recurringBillingFunction = inngest.createFunction(
         loadLeaseReminders(
           getJobDatabaseClient(),
           company.id,
-          datetime
-            .today(await getCompanyTimeZone(serviceRole, company.id))
-            .toString()
+          await companyToday(company.id)
         )
       );
       if (due.reminders.length === 0) return;
@@ -249,9 +252,7 @@ export const recurringBillingFunction = inngest.createFunction(
           const rentals = await step.run(
             `rental-billing-${company.id}`,
             async () => {
-              // The cron is UTC; "due" is judged on the company's own calendar.
-              const tz = await getCompanyTimeZone(serviceRole, company.id);
-              const asOf = datetime.today(tz).toString();
+              const asOf = await companyToday(company.id);
 
               const drafted = await postingOrThrow(
                 "create-rental-invoices",
@@ -327,11 +328,7 @@ export const recurringBillingFunction = inngest.createFunction(
           const costPlus = await step.run(
             `cost-plus-items-${company.id}`,
             async () => {
-              const asOf =
-                billedAsOf ??
-                datetime
-                  .today(await getCompanyTimeZone(serviceRole, company.id))
-                  .toString();
+              const asOf = billedAsOf ?? (await companyToday(company.id));
               const result = await generateCostPlusItems(
                 getJobDatabaseClient(),
                 { companyId: company.id, userId: "system", through: asOf }
@@ -360,11 +357,7 @@ export const recurringBillingFunction = inngest.createFunction(
             `project-billing-${company.id}`,
             async () => {
               const asOf =
-                projectAsOf ??
-                billedAsOf ??
-                datetime
-                  .today(await getCompanyTimeZone(serviceRole, company.id))
-                  .toString();
+                projectAsOf ?? billedAsOf ?? (await companyToday(company.id));
 
               const drafted = await postingOrThrow(
                 "create-project-billing-invoices",
@@ -426,11 +419,7 @@ export const recurringBillingFunction = inngest.createFunction(
           const contracts = await step.run(
             `contract-billing-${company.id}`,
             async () => {
-              const asOf =
-                billedAsOf ??
-                datetime
-                  .today(await getCompanyTimeZone(serviceRole, company.id))
-                  .toString();
+              const asOf = billedAsOf ?? (await companyToday(company.id));
 
               const drafted = await postingOrThrow(
                 "create-contract-invoices",
@@ -494,11 +483,7 @@ export const recurringBillingFunction = inngest.createFunction(
             `contract-funding-${company.id}`,
             async () => {
               const asOf =
-                projectAsOf ??
-                billedAsOf ??
-                datetime
-                  .today(await getCompanyTimeZone(serviceRole, company.id))
-                  .toString();
+                projectAsOf ?? billedAsOf ?? (await companyToday(company.id));
               return checkContractFunding(getJobDatabaseClient(), {
                 companyId: company.id,
                 asOf
@@ -541,11 +526,7 @@ export const recurringBillingFunction = inngest.createFunction(
           const leases = await step.run(
             `lease-billing-${company.id}`,
             async () => {
-              const asOf =
-                billedAsOf ??
-                datetime
-                  .today(await getCompanyTimeZone(serviceRole, company.id))
-                  .toString();
+              const asOf = billedAsOf ?? (await companyToday(company.id));
 
               const drafted = await postingOrThrow(
                 "create-lease-invoices",
@@ -610,9 +591,7 @@ export const recurringBillingFunction = inngest.createFunction(
 
         try {
           await step.run(`lease-expiry-${company.id}`, async () => {
-            const today = datetime
-              .today(await getCompanyTimeZone(serviceRole, company.id))
-              .toString();
+            const today = await companyToday(company.id);
             const expired = await expireLeases(
               getJobDatabaseClient(),
               company.id,
@@ -666,10 +645,7 @@ export const recurringBillingFunction = inngest.createFunction(
             findInvoicesToAutomate(
               getJobDatabaseClient(),
               company.id,
-              billedAsOf ??
-                datetime
-                  .today(await getCompanyTimeZone(serviceRole, company.id))
-                  .toString()
+              billedAsOf ?? (await companyToday(company.id))
             )
         );
       } catch (error) {

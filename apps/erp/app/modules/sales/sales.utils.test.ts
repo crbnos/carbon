@@ -1188,10 +1188,6 @@ describe("untaxedContractInvoices", () => {
 });
 
 describe("rentalInvoiceValueEdits", () => {
-  const NOV =
-    "Nov 1, 2026 – Nov 30, 2026 · 30 days · Month rate — Unit A SN-1001";
-  const DEC =
-    "Dec 1, 2026 – Dec 31, 2026 · 31 days · Month rate — Unit A SN-1001";
   const WORDING = { "line.description": "Monthly rental, includes servicing" };
   const NOV_PERIOD = "Nov 1, 2026 – Nov 30, 2026 · 30 days · Month rate";
   const DEC_PERIOD = "Dec 1, 2026 – Dec 31, 2026 · 31 days · Month rate";
@@ -1202,7 +1198,7 @@ describe("rentalInvoiceValueEdits", () => {
     id: "inv-line-1",
     rentalAgreementLineId: "unitA",
     rentalLineType: "Rent",
-    description: NOV,
+    periodText: NOV_PERIOD,
     ...overrides
   });
 
@@ -1210,8 +1206,8 @@ describe("rentalInvoiceValueEdits", () => {
   it("puts Unit A's wording on each of its rent lines, with each line's own period below and the unit not repeated", () => {
     expect(
       rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
-        line({ id: "inv-line-1", description: NOV }),
-        line({ id: "inv-line-2", description: DEC })
+        line({ id: "inv-line-1", periodText: NOV_PERIOD }),
+        line({ id: "inv-line-2", periodText: DEC_PERIOD })
       ])
     ).toEqual({
       rows: {
@@ -1248,7 +1244,7 @@ describe("rentalInvoiceValueEdits", () => {
   it("prints no details under a line with no period, such as a unit's name alone", () => {
     expect(
       rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
-        line({ description: "Skid Steer — Tracked" })
+        line({ periodText: null })
       ])
     ).toEqual({ rows: { "line:inv-line-1": WORDING } });
   });

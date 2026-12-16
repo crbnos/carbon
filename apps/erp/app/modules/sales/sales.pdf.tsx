@@ -22,7 +22,10 @@ import {
   TAX_CODE_SUMMARY_SELECT,
   type TaxCodeSummaryRow
 } from "@carbon/documents/utils";
-import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import {
+  getDocumentEdit,
+  getPrintedTemplate
+} from "@carbon/lib/document-edit.server";
 import {
   loadUnsavedSalesInvoiceDocument,
   renderSalesInvoicePdf
@@ -47,6 +50,7 @@ import {
   resolveSections
 } from "~/modules/settings/settings.service";
 import { getBase64ImageFromSupabase } from "~/modules/shared/shared.service";
+import { getDatabaseClient } from "~/services/database.server";
 import {
   getCustomer,
   getCustomerLocation,
@@ -56,6 +60,7 @@ import {
   getQuotePayment,
   getQuoteShipment,
   getRentalAgreement,
+  getRentalAgreementSampleInvoiceLines,
   getSalesOrder,
   getSalesOrderCustomerDetails,
   getSalesOrderLines,
@@ -66,8 +71,8 @@ import {
 import {
   getQuoteLinePricesByQuoteId,
   getQuoteLines,
-  type RentalInvoiceEditLine,
-  rentalAgreementInvoiceEdit
+  type RentalInvoicePreviewLine,
+  rentalInvoiceValueEdits
 } from "./sales.utils";
 
 // The sales documents as PDFs, read with the caller's client. The file
@@ -665,37 +670,36 @@ export async function renderSalesReturnOrderPdf(
   return new Response(new Uint8Array(body), { status: 200, headers });
 }
 
-/** A rental invoice that is not drafted yet, printed with the given edit. */
+/** A rental agreement's invoice that is not drafted yet, as a PDF response,
+ *  printed with the agreement's invoice edit as each invoice it drafts copies
+ *  it (`rentalInvoiceValueEdits`). */
 export async function renderRentalInvoicePreviewPdf(
   client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    companyGroupId: string;
-    locale: string;
-    rentalAgreementId: string;
-    asOf: string;
-    lines: (RentalInvoiceEditLine & {
-      description: string;
-      unitPrice: number;
-      taxPercent: number;
-      taxCodeId: string | null;
-    })[];
-    /** The agreement's saved invoice edit: printed as each invoice it drafts copies it. */
-    agreementEdit: DocumentEdit | null;
-    valueCollector?: ValueCollector;
-  }
-): Promise<{ body: Uint8Array; fileName: string }> {
-  const { companyId, companyGroupId, locale, rentalAgreementId, asOf, lines } =
-    args;
-  const agreement = await getRentalAgreement(
-    client,
-    rentalAgreementId,
-    companyId
-  );
+  {
+    id,
+    companyId,
+    companyGroupId,
+    locale,
+    edit,
+    valueCollector,
+    asOf,
+    lines
+  }: PdfArgs & { asOf: string; lines: RentalInvoicePreviewLine[] }
+): Promise<Response> {
+  const [agreement, agreementEdit] = await Promise.all([
+    getRentalAgreement(client, id, companyId),
+    edit !== undefined
+      ? edit
+      : getDocumentEdit(client, {
+          companyId,
+          documentType: "rentalAgreementInvoice",
+          documentId: id
+        })
+  ]);
   if (agreement.error || !agreement.data) {
     rentalInvoicePdfLogger.error("Failed to load the rental agreement", {
       companyId,
-      rentalAgreementId,
+      rentalAgreementId: id,
       error: agreement.error
     });
     throw new Response("The rental agreement could not be found.", {
@@ -709,6 +713,7 @@ export async function renderRentalInvoicePreviewPdf(
     companyId
   });
 
+  const valueEdits = agreementEdit?.settings.valueEdits;
   const exchangeRate = agreement.data.exchangeRate ?? 1;
   const { pdfProps, fileName } = await loadUnsavedSalesInvoiceDocument({
     client,
@@ -716,7 +721,16 @@ export async function renderRentalInvoicePreviewPdf(
     companyId,
     companyGroupId,
     locale,
-    edit: rentalAgreementInvoiceEdit(args.agreementEdit, lines),
+    edit:
+      agreementEdit && valueEdits
+        ? {
+            ...agreementEdit,
+            settings: {
+              ...agreementEdit.settings,
+              valueEdits: rentalInvoiceValueEdits(valueEdits, lines)
+            }
+          }
+        : agreementEdit,
     invoice: {
       invoiceId: "Preview",
       customerId: agreement.data.customerId!,
@@ -740,9 +754,32 @@ export async function renderRentalInvoicePreviewPdf(
     }
   });
 
-  const body = await renderSalesInvoicePdf({
-    ...pdfProps,
-    valueCollector: args.valueCollector
+  const body = await renderSalesInvoicePdf({ ...pdfProps, valueCollector });
+  const headers = new Headers({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `inline; filename="${fileName}"`
   });
-  return { body, fileName };
+  return new Response(new Uint8Array(body), { status: 200, headers });
+}
+
+/** The sample of a rental agreement's next invoice its Edit invoice document
+ *  prints: one rent line per unit (`getRentalAgreementSampleInvoiceLines`),
+ *  issued on its next period's start, else today. */
+export async function renderRentalAgreementInvoicePdf(
+  client: SupabaseClient<Database>,
+  args: PdfArgs
+): Promise<Response> {
+  const { asOf, lines } = await getRentalAgreementSampleInvoiceLines(
+    getDatabaseClient(),
+    { companyId: args.companyId, rentalAgreementId: args.id }
+  );
+  return renderRentalInvoicePreviewPdf(client, {
+    ...args,
+    asOf:
+      asOf ??
+      datetime
+        .today(await getCompanyTimeZone(client, args.companyId))
+        .toString(),
+    lines
+  });
 }

@@ -128,6 +128,8 @@ const RentalAgreementCharges = ({
                   const invoice = charge.salesInvoiceLineId
                     ? invoiceLinks[charge.salesInvoiceLineId]
                     : undefined;
+                  const unitId =
+                    charge.rentalAgreementLine?.fixedAsset?.fixedAssetId;
                   return (
                     <Tr key={charge.id}>
                       <Td>
@@ -144,10 +146,9 @@ const RentalAgreementCharges = ({
                         </HStack>
                         {/* The unit under the charge, not a column of its own:
                             the table fits beside the side panels. */}
-                        {charge.rentalAgreementLine?.fixedAsset
-                          ?.fixedAssetId && (
+                        {unitId && (
                           <div className="text-xs text-muted-foreground">
-                            {charge.rentalAgreementLine.fixedAsset.fixedAssetId}
+                            {unitId}
                           </div>
                         )}
                       </Td>

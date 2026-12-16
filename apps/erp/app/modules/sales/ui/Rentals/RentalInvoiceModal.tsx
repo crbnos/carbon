@@ -24,14 +24,15 @@ import {
   VStack
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
-import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
 import { Plural, SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuInfo, LuTriangleAlert } from "react-icons/lu";
 import { useSpinDelay } from "spin-delay";
 import { Hidden, NumberControlled, Submit } from "~/components/Form";
 import Money from "~/components/Money";
-import { useBaseCurrency } from "~/hooks";
+import { useBaseCurrency, useCompanyToday } from "~/hooks";
+import { isAutomateDayHere } from "~/modules/invoicing/invoicing.utils";
 import {
   RENTAL_EARLY_INVOICE_MAX_PERIODS,
   rentalEarlyInvoiceValidator
@@ -111,7 +112,7 @@ function RentalInvoiceBody({
         </ModalTitle>
         <ModalDescription>
           <EarlyInvoiceOutcome
-            automateOn={invoice?.automateOn ?? null}
+            postsOn={invoice?.postsOn ?? null}
             holdReason={invoice?.holdReason ?? null}
           />
         </ModalDescription>
@@ -215,27 +216,28 @@ function RentalInvoiceBody({
 /** What happens to the draft: the daily run posts it on its first period's
  *  due date, or a person posts it (held, or a mode that never posts). */
 function EarlyInvoiceOutcome({
-  automateOn,
+  postsOn,
   holdReason
 }: {
-  automateOn: string | null;
+  postsOn: string | null;
   holdReason: string | null;
 }) {
-  if (automateOn) {
+  const today = useCompanyToday();
+  if (postsOn) {
     // Its day has come: today's run may already be past, so name the next.
-    if (automateOn <= today(getLocalTimeZone()).toString()) {
+    if (isAutomateDayHere(postsOn, today)) {
       return (
         <Trans>
-          The next daily run posts it and sends it as the agreement's Invoicing
-          says.
+          Posted automatically by the next daily run, then sent as the
+          agreement's Invoicing says. Post it yourself to send it sooner.
         </Trans>
       );
     }
-    const date = formatDate(automateOn);
+    const automateOn = formatDate(postsOn);
     return (
       <Trans>
-        It stays a draft you can edit until {date}. Then it is posted and sent
-        as the agreement's Invoicing says.
+        Posted automatically on {automateOn}, then sent as the agreement's
+        Invoicing says. Post it yourself to send it sooner.
       </Trans>
     );
   }

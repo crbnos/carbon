@@ -115,6 +115,30 @@ export function invoiceAutomationPosts(
   return !!mode && mode !== "Draft Only" && mode !== "Manual";
 }
 
+/** The day the daily run takes an invoice a person drafted early: its first
+ *  period's due date, or today once that has come (or when it bills charges
+ *  alone). Stored whatever the mode, as `automateOn`: the run reads the
+ *  agreement's Invoicing on that day, and a draft with no day would fall in
+ *  the run's window for its own drafts when an API caller made it.
+ *  `postsOn` is that day only when the run will post it: a mode that posts
+ *  and no hold; else null, a person posts it. */
+export function earlyInvoiceAutomateOn(args: {
+  dueOns: string[];
+  today: string;
+  mode: InvoiceAutomation;
+  holdReason: string | null;
+}): { automateOn: string; postsOn: string | null } {
+  // YYYY-MM-DD strings compare as dates.
+  const firstDueOn = args.dueOns.filter(Boolean).sort()[0];
+  const automateOn =
+    firstDueOn && firstDueOn > args.today ? firstDueOn : args.today;
+  return {
+    automateOn,
+    postsOn:
+      invoiceAutomationPosts(args.mode) && !args.holdReason ? automateOn : null
+  };
+}
+
 /** One rental invoice line as drafted: a Rent line per billing period, or a
  *  Charge / Purchase Option line per charge. `unitPrice` is base currency. */
 export type RentalInvoiceLineValues = {
@@ -128,6 +152,9 @@ export type RentalInvoiceLineValues = {
   taxCodeId: string | null;
   serviceStartDate: string | null;
   serviceEndDate: string | null;
+  /** A Rent line's period without its unit (`rentLinePeriodText`); null on a
+   *  charge. Not a column: an edited line prints it below its wording. */
+  periodText: string | null;
 };
 
 export type RentalPlanPeriod = {
@@ -157,29 +184,26 @@ export type RentalPlanCharge = {
   voidedSalesInvoiceId: string | null;
 };
 
-/** "Oct 1, 2026 – Oct 28, 2026 · 28 days · 1 × Month rate — Skid Steer 4
- *  SN-1001", "… · 31 days · Month rate — …" (a Monthly unit on a Calendar
- *  Month or Monthly agreement is its month rate prorated by days, so it names
- *  no unit count), or for an early-return credit "Early return credit — 3 days used". */
-export function rentLineDescription(period: {
+/** Between the parts of a rent line's description. */
+const RENT_LINE_UNIT_SEPARATOR = " — ";
+
+type RentLinePeriod = {
   cycle: Enums["rentalBillingCycle"];
   periodStart: string;
   periodEnd: string;
   days: number;
   rateUnitApplied: Enums["rentalRateUnit"] | null;
   isAdjustment: boolean;
-  assetName: string | null;
-  serialNumber: string | null;
-}): string {
-  // A unit capitalized from stock is named "<item> <serial>": its serial is
-  // named once, not twice.
-  const serial =
-    period.serialNumber && !period.assetName?.includes(period.serialNumber)
-      ? period.serialNumber
-      : null;
-  const unit = [period.assetName, serial].filter(Boolean).join(" ");
+};
+
+/** A rent line's period without its unit: "Oct 1, 2026 – Oct 28, 2026 · 28
+ *  days · 1 × Month rate", "… · 31 days · Month rate" (a Monthly unit on a
+ *  Calendar Month or Monthly agreement is its month rate prorated by days, so
+ *  it names no unit count), or for an early-return credit "Early return
+ *  credit — 3 days used". */
+export function rentLinePeriodText(period: RentLinePeriod): string {
   if (period.isAdjustment) {
-    return `Early return credit — ${period.days} days used${unit ? ` — ${unit}` : ""}`;
+    return `Early return credit${RENT_LINE_UNIT_SEPARATOR}${period.days} days used`;
   }
   const tier =
     period.rateUnitApplied === null
@@ -187,19 +211,26 @@ export function rentLineDescription(period: {
       : period.cycle !== "28 Days" && period.rateUnitApplied === "Month"
         ? " · Month rate"
         : ` · ${wholeRateUnits(period.days, period.rateUnitApplied)} × ${period.rateUnitApplied} rate`;
-  return `${formatDate(period.periodStart)} – ${formatDate(period.periodEnd)} · ${period.days} days${tier}${unit ? `${RENT_LINE_UNIT_SEPARATOR}${unit}` : ""}`;
+  return `${formatDate(period.periodStart)} – ${formatDate(period.periodEnd)} · ${period.days} days${tier}`;
 }
 
-/** Between a rent line's period and its unit. The period never holds it. */
-const RENT_LINE_UNIT_SEPARATOR = " — ";
-
-/** A rent line's description without its unit: "Oct 1, 2026 – Oct 28, 2026 ·
- *  28 days · 1 × Month rate". For a line whose unit is named by other words.
- *  Null for any other text, such as a unit's name on a line with no period. */
-export function rentLinePeriodText(description: string): string | null {
-  const [period = ""] = description.split(RENT_LINE_UNIT_SEPARATOR);
-  // Every period `rentLineDescription` writes counts its days.
-  return / · \d+ days( · |$)/.test(period) ? period : null;
+/** A rent line's period and its unit: "Oct 1, 2026 – Oct 28, 2026 · 28 days ·
+ *  1 × Month rate — Skid Steer 4 SN-1001" (`rentLinePeriodText`). */
+export function rentLineDescription(
+  period: RentLinePeriod & {
+    assetName: string | null;
+    serialNumber: string | null;
+  }
+): string {
+  // A unit capitalized from stock is named "<item> <serial>": its serial is
+  // named once, not twice.
+  const serial =
+    period.serialNumber && !period.assetName?.includes(period.serialNumber)
+      ? period.serialNumber
+      : null;
+  const unit = [period.assetName, serial].filter(Boolean).join(" ");
+  const text = rentLinePeriodText(period);
+  return unit ? `${text}${RENT_LINE_UNIT_SEPARATOR}${unit}` : text;
 }
 
 /**
@@ -243,7 +274,11 @@ export function planAgreementRentalInvoices(input: {
           taxPercent: input.taxPercent,
           taxCodeId: input.taxCodeId,
           serviceStartDate: period.periodStart,
-          serviceEndDate: period.periodEnd
+          serviceEndDate: period.periodEnd,
+          periodText: rentLinePeriodText({
+            ...period,
+            cycle: input.billingCycle
+          })
         },
         lineType: "Rent" as const,
         isAdjustment: false,
@@ -261,7 +296,8 @@ export function planAgreementRentalInvoices(input: {
         taxPercent: charge.taxPercent,
         taxCodeId: charge.taxCodeId,
         serviceStartDate: null,
-        serviceEndDate: null
+        serviceEndDate: null,
+        periodText: null
       },
       lineType: charge.chargeType,
       isAdjustment: false,

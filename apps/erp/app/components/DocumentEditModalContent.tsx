@@ -76,6 +76,7 @@ export default function DocumentEditModal({
     else onClose();
   };
   const printed = editor && applyDocumentEdit(editor.template, editor.edit);
+  const templateType = documentEditTemplateType(documentType);
 
   return (
     <Modal
@@ -109,7 +110,7 @@ export default function DocumentEditModal({
         ) : (
           <DocumentTemplateProvider
             key={`${documentType}:${documentId}`}
-            documentType={documentEditTemplateType(documentType)}
+            documentType={templateType}
             actionPath={actionPath}
             initialBlocks={printed.blocks}
             initialTheme={editor.template.theme}

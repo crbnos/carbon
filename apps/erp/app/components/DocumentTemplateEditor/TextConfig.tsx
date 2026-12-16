@@ -5,7 +5,6 @@
 import type { DocumentBlock, TextEntry } from "@carbon/documents/template";
 import {
   allMergeFields,
-  editLockedTokens,
   getTextEntries,
   isHideable
 } from "@carbon/documents/template";
@@ -278,7 +277,7 @@ function WordEditor({
   onShown: (shown: boolean) => void;
 }) {
   const { t } = useLingui();
-  const { documentType, blocks, settings } = useDocumentTemplate();
+  const { blocks, settings } = useDocumentTemplate();
   const locked = useEditorStore((s) => s.document?.locked ?? false);
   const input = useRef<WordInputHandle>(null);
 
@@ -290,26 +289,20 @@ function WordEditor({
   }, [focusNonce]);
 
   // A template's preview has values for its clicks; only a document changes them.
-  const documentValues = useEditorStore((s) =>
-    s.document ? s.documentValues : null
-  );
   const editType = useEditorStore((s) => s.document?.editType);
+  const documentValues = useEditorStore((s) => s.documentValues);
   const [editing, setEditing] = useState<{
     token: string;
     chip: HTMLElement;
   } | null>(null);
   const valuesHere = useMemo(
     () =>
-      documentValues && editType
-        ? valueTargets(
-            documentType,
-            blocks,
-            settings,
-            documentValues,
-            editLockedTokens(editType)
-          ).filter((target) => target.scope === scope)
+      editType && documentValues
+        ? valueTargets(editType, blocks, settings, documentValues).filter(
+            (target) => target.scope === scope
+          )
         : [],
-    [documentValues, documentType, blocks, settings, scope, editType]
+    [editType, documentValues, blocks, settings, scope]
   );
   const editableTokens = useMemo(
     () => new Set(valuesHere.map((target) => target.token)),

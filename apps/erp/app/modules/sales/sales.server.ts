@@ -5671,13 +5671,13 @@ const rentalBooleanTerms = new Set<string>([
 // Read when each invoice is drafted (the Rental Site is its ship-to), so
 // changing them on an Active agreement changes only the invoices not drafted
 // yet.
-const rentalActiveTerms = new Set<string>([
+const rentalActiveTerms = [
   "paymentTermId",
   "customerReference",
   "taxPercent",
   "taxCodeId",
   "customerLocationId"
-]);
+] as const;
 
 /**
  * Set one term of a rental agreement.
@@ -5710,9 +5710,11 @@ export const setRentalAgreementTerm = defineServiceFn({
     const companyId = ctx.company.id;
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
-    const isActiveTerm =
-      agreement.status === "Active" && rentalActiveTerms.has(field);
-    if (agreement.status !== "Draft" && !isActiveTerm) {
+    const activeTerm =
+      agreement.status === "Active"
+        ? rentalActiveTerms.find((term) => term === field)
+        : undefined;
+    if (agreement.status !== "Draft" && !activeTerm) {
       return new RuleRefusal({
         message:
           agreement.status === "Active"
@@ -5833,23 +5835,19 @@ export const setRentalAgreementTerm = defineServiceFn({
 
     // A tax code, its rate, the payment terms, the PO and the Rental Site are read
     // when each invoice is drafted; an Active agreement writes only those.
-    const update = isActiveTerm
+    const update = activeTerm
       ? await service.updateRentalAgreementInvoiceTerms(client, {
           id,
           companyId,
           updatedBy: ctx.auditUserId,
           customerId: agreement.customerId ?? "",
           terms:
-            field === "paymentTermId"
-              ? { paymentTermId: data.paymentTermId ?? null }
-              : field === "customerReference"
-                ? { customerReference: data.customerReference ?? null }
-                : field === "customerLocationId"
-                  ? { customerLocationId: data.customerLocationId ?? null }
-                  : {
-                      taxPercent: data.taxPercent,
-                      taxCodeId: (terms.taxCodeId as string | null) ?? null
-                    }
+            activeTerm === "taxPercent" || activeTerm === "taxCodeId"
+              ? {
+                  taxPercent: data.taxPercent,
+                  taxCodeId: (terms.taxCodeId as string | null) ?? null
+                }
+              : { [activeTerm]: data[activeTerm] ?? null }
         })
       : await service.updateRentalAgreement(client, {
           ...data,

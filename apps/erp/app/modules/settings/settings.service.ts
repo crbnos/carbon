@@ -10984,7 +10984,7 @@ export async function saveDocumentEditRow(
 /**
  * Give a document the edits another carries: a quote revision prints like the
  * quote it revises, and a drafted rental invoice like its agreement's invoice
- * edit. `valueEdits` maps the source's value edits onto the copy's rows.
+ * edit. `mapValueEdits` maps the source's value edits onto the copy's rows.
  * Nothing happens when the source has none.
  */
 export async function copyDocumentEdit(
@@ -10994,7 +10994,7 @@ export async function copyDocumentEdit(
     from: { documentType: DocumentEditType; documentId: string };
     to: { documentType: DocumentEditType; documentId: string };
     userId: string;
-    valueEdits: (edits: ValueEdits | undefined) => ValueEdits | undefined;
+    mapValueEdits: (edits: ValueEdits | undefined) => ValueEdits | undefined;
   }
 ) {
   const source = await db
@@ -11016,7 +11016,7 @@ export async function copyDocumentEdit(
       blocks: jsonb(source.blocks),
       settings: jsonb({
         ...settings,
-        valueEdits: args.valueEdits(settings.valueEdits)
+        valueEdits: args.mapValueEdits(settings.valueEdits)
       }),
       createdBy: args.userId
     })

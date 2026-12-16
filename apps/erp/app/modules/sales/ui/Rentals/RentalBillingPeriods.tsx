@@ -43,7 +43,9 @@ const RentalBillingPeriods = ({
   const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
 
-  const tierLabel = (unit: RentalBillingPeriod["rateUnitApplied"]) => {
+  const tierLabel = (
+    unit: NonNullable<RentalBillingPeriod["rateUnitApplied"]>
+  ) => {
     switch (unit) {
       case "Day":
         return t`Day`;
@@ -51,8 +53,6 @@ const RentalBillingPeriods = ({
         return t`Week`;
       case "Month":
         return t`Month`;
-      default:
-        return "—";
     }
   };
 
@@ -136,8 +136,6 @@ const RentalBillingPeriods = ({
                     <Td>
                       <DateTime value={period.dueOn} variant="date" />
                     </Td>
-                    {/* The invoice's own state, not the period's "Invoiced",
-                        which says only that a draft exists. */}
                     <Td>
                       {invoice ? (
                         <SalesInvoiceLink invoice={invoice} />
