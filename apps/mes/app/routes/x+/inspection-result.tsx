@@ -10,16 +10,15 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { recordInspectionResult } from "@carbon/lib/production/inspection-results";
-import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
 import { getDatabaseClient } from "#/services/database.server";
 import {
   abilityBlockRefusal,
-  backflushUntrackedMaterialsOnStepRecord,
   getCorrectionSuggestion
 } from "#/services/operations.service";
+import { queueStepRecordBackflush } from "#/services/step-record.server";
 
 const json = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => {
@@ -30,8 +29,6 @@ const json = <T extends z.ZodTypeAny>(schema: T) =>
       return value;
     }
   }, schema);
-
-const log = getLogger("mes");
 
 const resultEntryValidator = z.object({
   // Made once per open window, so a double submit records one result.
@@ -128,22 +125,16 @@ export async function action({ request }: ActionFunctionArgs) {
   // record, the step's untracked parts are issued, and a failed unit whose
   // step maps to a correction asks the operator to confirm it.
   const { outcome, replayed, result: row } = recorded.data;
+  // Only a failed unit can match a correction.
   let correction = null;
   if (!replayed && outcome.passed !== null) {
-    const backflush = await backflushUntrackedMaterialsOnStepRecord(
-      serviceRole,
-      { jobOperationStepId, companyId, userId }
-    );
-    if (backflush.error) {
-      log.error("Backflush on an inspection result failed", {
-        error: backflush.error,
-        jobOperationStepId
-      });
-    }
+    await queueStepRecordBackflush([jobOperationStepId], { companyId, userId });
+  }
+  if (!replayed && outcome.passed === false) {
     correction = await getCorrectionSuggestion(serviceRole, {
       jobOperationStepId,
       index: row.unitIndex,
-      booleanValue: outcome.passed,
+      booleanValue: false,
       companyId
     });
   }

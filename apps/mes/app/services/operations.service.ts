@@ -31,7 +31,6 @@ import {
 } from "@carbon/lib/production/occupancy";
 import { netTrackedInputs } from "@carbon/lib/production/required-scans";
 import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
-import { readStepRecordIssues } from "@carbon/lib/production/step-backflush-read";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -1831,50 +1830,6 @@ export async function getJobMaterialsByOperationId(
   }
 }
 
-/**
- * Backflush untracked materials when a job operation STEP is recorded. Units are
- * built one at a time; an untracked (not serial/batch) part is consumed as the
- * step that "owns" it is recorded, so recording that step issues one unit's worth
- * automatically instead of making the operator issue it by hand (tracked parts
- * still require a scan). `planStepBackflush` decides which step owns a part and
- * how much to issue. Eligibility mirrors backflush_job_materials (Material/Part/Consumable,
- * not Make to Order, untracked). Issue failures (e.g. insufficient stock) are
- * collected, not thrown — the part simply stays unissued and manually issuable.
- */
-export async function backflushUntrackedMaterialsOnStepRecord(
-  client: SupabaseClient<Database>,
-  args: { jobOperationStepId: string; companyId: string; userId: string }
-) {
-  const plan = await readStepRecordIssues(client, args);
-  if (plan.error) return { error: plan.error };
-
-  const failures: string[] = [];
-  for (const issue of plan.data) {
-    const issued = await erpPosting(
-      "issue",
-      { client, companyId: args.companyId, userId: args.userId },
-      {
-        id: issue.operationId,
-        type: "partToOperation",
-        itemId: issue.itemId,
-        materialId: issue.materialId,
-        quantity: issue.quantity,
-        adjustmentType: "Negative Adjmt.",
-        maxQuantityIssued: issue.maxQuantityIssued
-      }
-    );
-    if (issued.error) failures.push(issued.error.message || issue.itemId);
-  }
-
-  return {
-    error: failures.length
-      ? new Error(
-          `Backflush failed for ${failures.length} material(s): ${failures.join("; ")}`
-        )
-      : null
-  };
-}
-
 export async function getJobOperationsAssignedToEmployee(
   client: SupabaseClient<Database>,
   employeeId: string,
@@ -2984,7 +2939,11 @@ export async function completeAllStepsForUnit(
   data: {
     count: number;
     skippedForPhotos: number;
-    backflushError: Error | null;
+    /**
+     * A step the override recorded, for the caller to queue the backflush
+     * on: the backflush covers the whole operation, so one is enough.
+     */
+    recordedStepId: string | null;
   } | null;
   error: PostgrestError | null;
 }> {
@@ -3012,7 +2971,7 @@ export async function completeAllStepsForUnit(
   const skippedForPhotos = unrecorded.length - missing.length;
   if (missing.length === 0) {
     return {
-      data: { count: 0, skippedForPhotos, backflushError: null },
+      data: { count: 0, skippedForPhotos, recordedStepId: null },
       error: null
     };
   }
@@ -3028,24 +2987,11 @@ export async function completeAllStepsForUnit(
   );
   if (insert.error) return { data: null, error: insert.error };
 
-  // The override marks steps done without their per-step data capture, so it
-  // must still consume the untracked materials those steps own for this unit —
-  // otherwise recording via the override under-issues vs. recording step by step
-  // (which backflushes on every record). The backflush is idempotent and
-  // operation-wide, so one call after the inserts tops up this unit's shortfall.
-  // Non-blocking: a failure (e.g. insufficient stock) leaves parts manually
-  // issuable, matching the per-step record path.
-  const backflush = await backflushUntrackedMaterialsOnStepRecord(client, {
-    jobOperationStepId: missing[0].id,
-    companyId: args.companyId,
-    userId: args.createdBy
-  });
-
   return {
     data: {
       count: missing.length,
       skippedForPhotos,
-      backflushError: backflush.error ?? null
+      recordedStepId: missing[0].id
     },
     error: null
   };

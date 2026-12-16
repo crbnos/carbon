@@ -161,7 +161,6 @@ import {
   machineBusyMessage
 } from "@carbon/lib/production/occupancy";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
-import { readStepRecordIssues } from "@carbon/lib/production/step-backflush-read";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
   asJobSource,
@@ -34788,46 +34787,24 @@ async function readInChunks<T>(
 }
 
 /**
- * Issues what recording a step calls for (`readStepRecordIssues`). A failed
- * issue (no stock) never fails the record: the part stays manually issuable,
- * and the failure is logged.
+ * Queues the issue of the untracked parts a recorded step owns (the
+ * `step-record-backflush` job). The record has committed: a failed send is
+ * logged and never fails it, and the parts stay manually issuable.
  */
-export async function issueStepRecordMaterials(
+export async function queueStepRecordBackflush(
   ctx: ServiceContext,
   jobOperationStepId: string
 ) {
-  const plan = await readStepRecordIssues(ctx.asSystem.supabase, {
-    jobOperationStepId,
-    companyId: ctx.company.id
-  });
-  if (plan.error) {
-    logger.error("Reading a step's backflush failed", {
+  try {
+    await trigger("step-record-backflush", {
       jobOperationStepId,
-      error: plan.error
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
     });
-    return;
-  }
-  for (const issue of plan.data) {
-    const issued = await invokePosting(
-      ctx,
-      "issue",
-      {
-        id: issue.operationId,
-        type: "partToOperation",
-        itemId: issue.itemId,
-        materialId: issue.materialId,
-        quantity: issue.quantity,
-        adjustmentType: "Negative Adjmt.",
-        maxQuantityIssued: issue.maxQuantityIssued
-      },
-      inventoryPostings.issueMaterial
-    );
-    if (issued.error) {
-      logger.error("Backflush on an inspection result failed", {
-        jobOperationStepId,
-        materialId: issue.materialId,
-        error: issued.error
-      });
-    }
+  } catch (error) {
+    logger.error("Queueing the step record backflush failed", {
+      jobOperationStepId,
+      error
+    });
   }
 }

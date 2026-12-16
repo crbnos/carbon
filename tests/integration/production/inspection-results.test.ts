@@ -6,21 +6,28 @@
 // the step by its key, each attempt is one result, retries are idempotent,
 // and the unit's step record follows its results.
 
+import { registerPostings } from "@carbon/api/postings.server";
 import type { InspectionSpec } from "@carbon/utils/inspection-spec";
 import { deleteStepRecord } from "@mes/services/operations.service";
+import { backflushStepRecord } from "@packages/jobs/src/inngest/functions/tasks/step-record-backflush";
 import {
   inspectionUploadPath,
   resolveInspectionTarget
 } from "@packages/lib/src/production/inspection-results";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
+import { postings } from "~/modules/postings.server";
 import {
   createInspectionResultUploads,
   getInspectionResults,
   recordInspectionResult
 } from "~/modules/production/production.server";
+
+// The backflush job posts its issues in-process, as the ERP registers them.
+registerPostings(postings);
 
 const SEATING: InspectionSpec = {
   source: "device",
@@ -676,7 +683,7 @@ test("uploads land in the step's folder, and a file the spec does not name is re
   ).toBe(`${step.folder}/abc-SN-001_pos_1_num_1_2026.csv`);
 });
 
-test("results that decide a unit issue the parts its step owns, as an operator's record does", async ({
+test("results that decide a unit queue the issue of the parts its step owns, and the job issues them once", async ({
   as,
   company
 }) => {
@@ -691,6 +698,11 @@ test("results that decide a unit issue the parts its step owns, as an operator's
           .executeTakeFirstOrThrow()
       ).quantityIssued
     );
+  const queued = () =>
+    receivedEvents({
+      companyId: company.companyId,
+      jobOperationStepId: step.stepId
+    }).filter((e) => e.name === "carbon/step-record-backflush");
   const api = as.apiKey({ "production.jobs": ["view", "create", "update"] });
   const raw = await step.upload("b1-raw.csv", "text/csv");
   await recordInspectionResult(
@@ -700,8 +712,8 @@ test("results that decide a unit issue the parts its step owns, as an operator's
       files: [{ captureId: "raw", path: raw }]
     }) as never
   );
-  // Undecided: no step record, nothing issued.
-  expect(await issued()).toBe(0);
+  // Undecided: no step record, nothing queued.
+  expect(queued()).toEqual([]);
 
   const raw2 = await step.upload("b2-raw.csv", "text/csv");
   const decided = await recordInspectionResult(
@@ -712,8 +724,23 @@ test("results that decide a unit issue the parts its step owns, as an operator's
     }) as never
   );
   expect(unwrap(decided).outcome.passed).toBe(true);
+  // The request queues the issue; it issues nothing itself.
+  expect(queued()).toHaveLength(1);
+  expect(await issued()).toBe(0);
+
   // The step is the operation's first, so it owns the loose part: one unit's
-  // worth (2) is issued.
+  // worth (2) is issued, and a retried run issues nothing more.
+  const run = <T>(_id: string, fn: () => Promise<T>) => fn();
+  const data = queued()[0]!.data as Parameters<typeof backflushStepRecord>[1];
+  expect(await backflushStepRecord(company.db, data, run)).toEqual({
+    issued: 1,
+    failed: []
+  });
+  expect(await issued()).toBe(2);
+  expect(await backflushStepRecord(company.db, data, run)).toEqual({
+    issued: 0,
+    failed: []
+  });
   expect(await issued()).toBe(2);
 });
 

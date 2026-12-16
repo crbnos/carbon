@@ -8371,7 +8371,7 @@ export const recordInspectionResult = defineServiceFn({
     // A result that decides the unit records its step, which issues the
     // untracked parts the step owns, as an operator's record does.
     if (!recorded.data.replayed && recorded.data.outcome.passed !== null) {
-      await service.issueStepRecordMaterials(
+      await service.queueStepRecordBackflush(
         ctx,
         recorded.data.result.jobOperationStepId
       );
