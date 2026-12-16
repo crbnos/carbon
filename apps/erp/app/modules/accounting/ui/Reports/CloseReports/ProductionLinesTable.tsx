@@ -100,7 +100,7 @@ const ProductionLinesTable = memo(
             <Enumerable value={movementLabels[row.original.movement]} />
           ),
           meta: {
-            mobile: "P3",
+            mobile: "P2",
             icon: <LuArrowLeftRight />,
             filter: {
               type: "static",

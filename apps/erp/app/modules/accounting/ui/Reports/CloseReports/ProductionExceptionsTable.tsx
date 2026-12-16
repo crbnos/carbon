@@ -54,6 +54,19 @@ const ProductionExceptionsTable = memo(
     const pageViews = useReportViews(views);
 
     const columns = useMemo<ColumnDef<ProductionReportException>[]>(() => {
+      const renderQuantity = (row: ProductionReportException) =>
+        row.quantity !== null && (
+          <span className="tabular-nums">
+            {formatQuantity(row.quantity)}{" "}
+            <span className="text-muted-foreground">
+              {row.unitOfMeasureCode}
+            </span>
+          </span>
+        );
+      const renderAmount = (row: ProductionReportException) =>
+        row.amount !== null && (
+          <Money value={row.amount} currency={baseCurrency} />
+        );
       const typeLabels: Record<ProductionExceptionType, string> = {
         "Material Without Cost": t`Material Without Cost`,
         "Receipt Without Cost": t`Receipt Without Cost`,
@@ -78,7 +91,7 @@ const ProductionExceptionsTable = memo(
             <Enumerable value={typeLabels[row.original.type]} />
           ),
           meta: {
-            mobile: "P3",
+            mobile: "P2",
             icon: <LuTriangleAlert />,
             filter: {
               type: "static",
@@ -134,25 +147,20 @@ const ProductionExceptionsTable = memo(
         {
           accessorKey: "quantity",
           header: t`Quantity`,
-          cell: ({ row }) =>
-            row.original.quantity !== null && (
-              <span className="tabular-nums">
-                {formatQuantity(row.original.quantity)}{" "}
-                <span className="text-muted-foreground">
-                  {row.original.unitOfMeasureCode}
-                </span>
-              </span>
-            ),
-          meta: { mobile: "P2", icon: <LuHash /> }
+          cell: ({ row }) => renderQuantity(row.original),
+          meta: {
+            mobile: "P2",
+            // A phone row has room for one number: a closed job's is its WIP.
+            mobileCell: ({ row }) =>
+              renderAmount(row.original) || renderQuantity(row.original),
+            icon: <LuHash />
+          }
         },
         {
           accessorKey: "amount",
           header: t`WIP`,
-          cell: ({ row }) =>
-            row.original.amount !== null && (
-              <Money value={row.original.amount} currency={baseCurrency} />
-            ),
-          meta: { mobile: "P2", icon: <LuCircleDollarSign /> }
+          cell: ({ row }) => renderAmount(row.original),
+          meta: { icon: <LuCircleDollarSign /> }
         },
         exportOnlyColumn<ProductionReportException>({
           id: "itemName",
