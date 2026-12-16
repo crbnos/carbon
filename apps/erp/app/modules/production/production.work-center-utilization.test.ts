@@ -10,8 +10,12 @@ import {
 
 const HOUR = 60 * 60 * 1000;
 const NOW = "2026-01-05T12:00:00Z";
-const CURRENT = { end: NOW, now: NOW };
-const PREVIOUS = { end: "2026-01-05T00:00:00Z", now: NOW };
+const CURRENT = { start: "2026-01-05T00:00:00Z", end: NOW, now: NOW };
+const PREVIOUS = {
+  start: "2026-01-04T00:00:00Z",
+  end: "2026-01-05T00:00:00Z",
+  now: NOW
+};
 
 const workCenters = [
   { id: "wc_lathe", name: "Lathe" },
@@ -128,4 +132,76 @@ describe("getWorkCenterUtilization", () => {
       ).toEqual([{ key: "Lathe", value: 3 * HOUR }]);
     });
   });
+
+  // A period counts the part of each event that falls inside it, so an event
+  // across an edge splits its time between the two periods.
+  it.each([
+    {
+      name: "a finished event across the start",
+      event: {
+        startTime: "2026-01-04T22:00:00Z",
+        endTime: "2026-01-05T02:00:00Z"
+      },
+      period: CURRENT,
+      expected: [{ key: "Lathe", value: 2 * HOUR }]
+    },
+    {
+      name: "an event still running that started before the period",
+      event: { startTime: "2026-01-04T22:00:00Z", endTime: null },
+      period: CURRENT,
+      expected: [{ key: "Lathe", value: 12 * HOUR }]
+    },
+    {
+      name: "a finished event across the end",
+      event: {
+        startTime: "2026-01-04T21:00:00Z",
+        endTime: "2026-01-05T02:00:00Z"
+      },
+      period: PREVIOUS,
+      expected: [{ key: "Lathe", value: 3 * HOUR }]
+    },
+    {
+      name: "an event stopped after the page asked for the period",
+      event: {
+        startTime: "2026-01-05T11:00:00Z",
+        endTime: "2026-01-05T12:30:00Z"
+      },
+      period: { ...CURRENT, now: "2026-01-05T13:00:00Z" },
+      expected: [{ key: "Lathe", value: HOUR }]
+    },
+    {
+      name: "a finished event across both edges",
+      event: {
+        startTime: "2026-01-03T12:00:00Z",
+        endTime: "2026-01-06T00:00:00Z"
+      },
+      period: PREVIOUS,
+      expected: [{ key: "Lathe", value: 24 * HOUR }]
+    },
+    {
+      name: "an event that ends when the period starts",
+      event: {
+        startTime: "2026-01-04T22:00:00Z",
+        endTime: "2026-01-05T00:00:00Z"
+      },
+      period: CURRENT,
+      expected: []
+    },
+    {
+      name: "a finished event that starts when the period ends",
+      event: {
+        startTime: "2026-01-05T00:00:00Z",
+        endTime: "2026-01-05T02:00:00Z"
+      },
+      period: PREVIOUS,
+      expected: []
+    }
+  ])(
+    "counts only the part inside the period of $name",
+    ({ event: times, period, expected }) => {
+      expect(
+        getWorkCenterUtilization([event(times)], workCenters, period)
+      ).toEqual(expected);
+    }
+  );
 });

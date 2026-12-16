@@ -70,15 +70,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .select("id, name")
             .eq("companyId", companyId),
           // Paged: one read stops at PostgREST's 1,000 rows, and a busy
-          // period has more timers than that.
+          // period has more timers than that. Every timer that overlaps the
+          // period, also one that started before it or ended after it.
           fetchAllRecords(() =>
             client
               .from("productionEvent")
               .select("startTime, endTime, workCenterId")
               .eq("companyId", companyId)
-              .gte("startTime", start)
               .lt("startTime", end)
-              .or(`endTime.lte.${end},endTime.is.null`)
+              .or(`endTime.gt.${start},endTime.is.null`)
               .order("id")
           ),
           fetchAllRecords(() =>
@@ -86,20 +86,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
               .from("productionEvent")
               .select("startTime, endTime, workCenterId")
               .eq("companyId", companyId)
-              .gte("startTime", previousStart.toString())
               .lt("startTime", previousEnd.toString())
-              .or(`endTime.lte.${previousEnd.toString()},endTime.is.null`)
+              .or(`endTime.gt.${previousStart.toString()},endTime.is.null`)
               .order("id")
           )
         ]);
 
       const [data, previousPeriodData] = [
-        { events: productionEvents.data ?? [], end: endDate },
-        { events: previousProductionEvents.data ?? [], end: previousEnd }
+        { events: productionEvents.data ?? [], start: startDate, end: endDate },
+        {
+          events: previousProductionEvents.data ?? [],
+          start: previousStart,
+          end: previousEnd
+        }
       ].map((period) =>
         // Instants, as the events' times are: a time without its zone would
         // be read in the server's zone.
         getWorkCenterUtilization(period.events, workCenters.data ?? [], {
+          start: toZoned(period.start, "UTC").toAbsoluteString(),
           end: toZoned(period.end, "UTC").toAbsoluteString(),
           now: now("UTC").toAbsoluteString()
         })

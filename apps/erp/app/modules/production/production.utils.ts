@@ -372,12 +372,12 @@ export type UtilizationEvent = {
 
 /**
  * The time logged at each work center in a period, longest first, for the
- * Work Center Utilization KPI. Overlapping events at one work center count
- * once.
+ * Work Center Utilization KPI. Each event counts only its part between
+ * `start` and `end`, and overlapping events at one work center count once.
  *
  * An event still running counts until `now`, or until `end` for a period that
- * is over; one that starts after that point counts nothing here. `end` and
- * `now` are instants with their zone (`…Z`), as the events' times are.
+ * is over. `start`, `end` and `now` are instants with their zone (`…Z`), as
+ * the events' times are.
  *
  * A work center is labelled by its name whether or not it is active. One
  * missing from `workCenters` keeps its id as the label, so its time still
@@ -386,33 +386,33 @@ export type UtilizationEvent = {
 export function getWorkCenterUtilization(
   events: UtilizationEvent[],
   workCenters: { id: string; name: string }[],
-  period: { end: string; now: string }
+  period: { start: string; end: string; now: string }
 ): { key: string; value: number }[] {
-  const runningUntil =
-    new Date(period.now).getTime() < new Date(period.end).getTime()
-      ? period.now
-      : period.end;
-  const runningUntilTime = new Date(runningUntil).getTime();
+  const periodStart = new Date(period.start).getTime();
+  const periodEnd = new Date(period.end).getTime();
+  const now = new Date(period.now).getTime();
 
   const grouped = events.reduce<
-    Record<string, { startTime: string; endTime: string }[]>
+    Record<string, { startTime: number; endTime: number }[]>
   >((acc, event) => {
     if (!event.workCenterId) return acc;
-    if (
-      event.endTime === null &&
-      new Date(event.startTime).getTime() >= runningUntilTime
-    ) {
-      return acc;
-    }
+    // An event across an edge of the period splits its time between the two
+    // periods, so each counts only the part inside it.
+    const startTime = Math.max(
+      new Date(event.startTime).getTime(),
+      periodStart
+    );
+    const endTime = Math.min(
+      event.endTime === null ? now : new Date(event.endTime).getTime(),
+      periodEnd
+    );
+    if (endTime <= startTime) return acc;
 
     if (!acc[event.workCenterId]) {
       acc[event.workCenterId] = [];
     }
 
-    acc[event.workCenterId].push({
-      startTime: event.startTime,
-      endTime: event.endTime === null ? runningUntil : event.endTime
-    });
+    acc[event.workCenterId].push({ startTime, endTime });
     return acc;
   }, {});
 
@@ -420,20 +420,14 @@ export function getWorkCenterUtilization(
     .map(([workCenterId, events]) => {
       const workCenter = workCenters.find((wc) => wc.id === workCenterId);
 
-      const sortedEvents = [...events].sort((a, b) => {
-        const aStart = new Date(a.startTime).getTime();
-        const bStart = new Date(b.startTime).getTime();
-        if (aStart !== bStart) return aStart - bStart;
-        return new Date(a.endTime).getTime() - new Date(b.endTime).getTime();
-      });
+      const sortedEvents = [...events].sort(
+        (a, b) => a.startTime - b.startTime || a.endTime - b.endTime
+      );
 
       let totalTime = 0;
       let lastEndTime: number | null = null;
 
-      for (const event of sortedEvents) {
-        const startTime = new Date(event.startTime).getTime();
-        const endTime = new Date(event.endTime).getTime();
-
+      for (const { startTime, endTime } of sortedEvents) {
         if (lastEndTime === null) {
           totalTime += endTime - startTime;
         } else {
