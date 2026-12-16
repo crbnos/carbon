@@ -1288,6 +1288,9 @@ msgstr "{missingCount} brakujących dowodów księgowych i {mismatchCount} niedo
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wybierz dostawcę albo odznacz ją.} few {# zaznaczone części wymagają dostawcy. Wybierz dostawcę albo odznacz je.} many {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.} other {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} na {station}"
 
@@ -3333,8 +3336,11 @@ msgstr "Dodaj parametr (tylko procedury)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Dodaj drukarkę w ustawieniach drukowania, aby drukować etykiety bezpośrednio."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Dodaj datę potwierdzoną przed sfinalizowaniem tego zamówienia zakupu."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Dodaj wymaganie"
@@ -6168,6 +6174,9 @@ msgstr "Partie do zwrotu"
 
 msgid "Batching"
 msgstr "Tworzenie Partii Produkcyjnych"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "E-mail UDW"
@@ -12000,6 +12009,9 @@ msgstr "Nie wstrzymuj"
 msgid "Don't see a serial number?"
 msgstr "Nie widzisz numeru seryjnego?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Nie pokazuj tego ponownie"
 
@@ -15764,6 +15776,9 @@ msgstr "Wartość szesnastkowa"
 
 msgid "Hidden"
 msgstr "Ukryte"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "Ukryte na tym kroku"
@@ -22391,6 +22406,9 @@ msgstr "Nic nie zostało zastosowane. Sprawdź zaktualizowaną propozycję i zas
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nic nie zostało zaimportowane. Napraw te pozycje:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nic jeszcze. Krok oferuje wartości dopiero po skonfigurowaniu."
 
@@ -24784,6 +24802,9 @@ msgstr "Opublikowane raz, poprawione 1 raz."
 
 msgid "Posted once, no corrections."
 msgstr "Opublikowane raz, bez korekt."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Księgowanie"
@@ -29193,6 +29214,9 @@ msgstr "Wyszukaj operatory..."
 msgid "Search or create..."
 msgstr "Szukaj lub utwórz..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Wyszukaj części..."
 
@@ -29706,11 +29730,26 @@ msgstr "Wyślij zapotrzebowanie"
 msgid "Send RFQ to Suppliers"
 msgstr "Wyślij zapytanie ofertowe do dostawców"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"
-
-msgid "Send Via"
-msgstr "Wyślij przez"
 
 msgid "Send via email"
 msgstr "Wyślij e-mailem"
@@ -30161,9 +30200,6 @@ msgstr "Udostępnij link do portalu ze swoją marką, aby klienci mogli śledzi�
 
 msgid "Share link"
 msgstr "Udostępnij link"
-
-msgid "Share Link"
-msgstr "Udostępnij Link"
 
 msgid "Share Quote"
 msgstr "Udostępnij Ofertę"
@@ -35752,9 +35788,6 @@ msgstr "Wpisz nazwę, aby utworzyć etykietę."
 
 msgid "Type a value and press Enter…"
 msgstr "Wpisz wartość i naciśnij Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Wpisz adres e-mail i naciśnij Enter, aby dodać zewnętrznego odbiorcy"
 
 msgid "Type of Permission Update"
 msgstr "Typ aktualizacji uprawnień"

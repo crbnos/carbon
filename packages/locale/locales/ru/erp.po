@@ -1288,6 +1288,9 @@ msgstr "{missingCount} не найдено операций и {mismatchCount} �
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# отмеченная деталь требует поставщика. Выберите поставщика или снимите отметку.} few {# отмеченные детали требуют поставщика. Выберите поставщика или снимите отметку с них.} many {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.} other {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} на {station}"
 
@@ -3333,8 +3336,11 @@ msgstr "Добавить параметр (только для процедур)
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Добавьте принтер в настройки печати для прямой печати этикеток."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Добавьте подтвержденную дату до подтверждения этого заказа поставщику."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Добавить требование"
@@ -6168,6 +6174,9 @@ msgstr "Серии для возврата"
 
 msgid "Batching"
 msgstr "Объединение в серии"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "Скрытая копия"
@@ -12000,6 +12009,9 @@ msgstr "Не приостанавливать"
 msgid "Don't see a serial number?"
 msgstr "Не видите серийный номер?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Не показывать снова"
 
@@ -15764,6 +15776,9 @@ msgstr "Шестнадцатеричное значение"
 
 msgid "Hidden"
 msgstr "Скрыто"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "Скрыто на этом шаге"
@@ -22391,6 +22406,9 @@ msgstr "Ничего не применено. Проверьте обновле�
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Ничего не было импортировано. Исправьте эти строки:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Пока ничего. Шаг предоставляет значения только после того, как он будет настроен."
 
@@ -24784,6 +24802,9 @@ msgstr "Опубликовано один раз, исправлено 1 раз.
 
 msgid "Posted once, no corrections."
 msgstr "Опубликовано один раз, без исправлений."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Проведение"
@@ -29193,6 +29214,9 @@ msgstr "Поиск операторов..."
 msgid "Search or create..."
 msgstr "Поиск или создание..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Поиск деталей..."
 
@@ -29706,11 +29730,26 @@ msgstr "Отправить заявку на закупку"
 msgid "Send RFQ to Suppliers"
 msgstr "Отправить РФП поставщикам"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
-
-msgid "Send Via"
-msgstr "Отправить через"
 
 msgid "Send via email"
 msgstr "Отправить по электронной почте"
@@ -30160,9 +30199,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "Поделитесь брендированной ссылкой на портал, чтобы покупатели могли отслеживать свои заказы и документы."
 
 msgid "Share link"
-msgstr "Поделиться ссылкой"
-
-msgid "Share Link"
 msgstr "Поделиться ссылкой"
 
 msgid "Share Quote"
@@ -35752,9 +35788,6 @@ msgstr "Введите название для создания метки."
 
 msgid "Type a value and press Enter…"
 msgstr "Введите значение и нажмите Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Введите адрес электронной почты и нажмите Enter, чтобы добавить внешнего получателя"
 
 msgid "Type of Permission Update"
 msgstr "Тип обновления прав доступа"

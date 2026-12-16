@@ -21153,22 +21153,140 @@ export async function journalLegacyRuns(
 }
 export async function buildLegacySalesInvoiceJournals(
   trx: KyselyTx,
-  {
-    companyId,
-    companyGroupId,
-    cutoverDate,
-    defaults
-  }: {
+  args: {
     companyId: string;
     companyGroupId: string;
     cutoverDate: string;
     defaults: AccountDefaults;
   }
 ): Promise<LegacyJournal[]> {
-  const invoices = await legacySalesInvoices(trx, {
+  const invoices = await legacySalesInvoices(trx, args).execute();
+  return rebuildSalesInvoiceJournals(trx, {
+    ...args,
+    invoices,
+    postingStatus: "Provisional"
+  });
+}
+
+/** The sales invoice columns `rebuildSalesInvoiceJournals` reads. */
+export type RebuiltSalesInvoice = Awaited<
+  ReturnType<ReturnType<typeof legacySalesInvoices>["execute"]>
+>[number];
+
+/**
+ * The journal of a sales invoice dated before the cutover, built again for
+ * its void, with the accounts a posting today uses (Posted: no stand-in).
+ * Like the enable's legacy journals, it books every line as plain revenue,
+ * shipping, tax and receivable; the void refuses an invoice that posted
+ * anything else.
+ */
+export async function rebuildSalesInvoiceJournal(
+  trx: KyselyTx,
+  {
     companyId,
+    invoiceId,
     cutoverDate
-  }).execute();
+  }: { companyId: string; invoiceId: string; cutoverDate: string }
+): Promise<LegacyJournal> {
+  const invoice = await trx
+    .selectFrom("salesInvoice")
+    .select([
+      "id",
+      "invoiceId",
+      "customerId",
+      "customerReference",
+      "currencyCode",
+      "exchangeRate",
+      "postingDate",
+      "dateIssued"
+    ])
+    .where("id", "=", invoiceId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const company = await trx
+    .selectFrom("company")
+    .select("companyGroupId")
+    .where("id", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const companyGroupId = company.companyGroupId;
+  if (!companyGroupId) throw new Error("Company has no company group");
+  const defaults = await trx
+    .selectFrom("accountDefault")
+    .selectAll()
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!defaults) {
+    throw new Error("Accounting defaults are required before posting");
+  }
+  const [journal] = await rebuildSalesInvoiceJournals(trx, {
+    companyId,
+    companyGroupId,
+    cutoverDate,
+    defaults,
+    invoices: [invoice],
+    postingStatus: "Posted"
+  });
+  // Each line's dimension values by dimension id, as insertProvisionalJournals
+  // resolves them.
+  const dimensions = await trx
+    .selectFrom("dimension")
+    .select(["id", "entityType"])
+    .where("companyGroupId", "=", companyGroupId)
+    .where("active", "=", true)
+    .execute();
+  const dimensionIdByEntity = new Map(
+    dimensions.map((dimension) => [dimension.entityType, dimension.id])
+  );
+  return {
+    ...journal!,
+    lines: journal!.lines.map((line) => {
+      const valueByDimension = new Map<string, string>();
+      for (const [entityType, valueId] of Object.entries(line.dimensions)) {
+        const dimensionId = dimensionIdByEntity.get(
+          entityType as DimensionEntityType
+        );
+        if (dimensionId && valueId) valueByDimension.set(dimensionId, valueId);
+      }
+      for (const { dimensionId, valueId } of line.dimensionValues ?? []) {
+        valueByDimension.set(dimensionId, valueId);
+      }
+      return {
+        ...line,
+        dimensions: {},
+        dimensionValues: [...valueByDimension].map(
+          ([dimensionId, valueId]) => ({
+            dimensionId,
+            valueId
+          })
+        )
+      };
+    })
+  };
+}
+
+/**
+ * The journals of sales invoices, built again from their lines: for the
+ * enable's legacy invoices (Provisional, empty defaults take stand-ins) and
+ * for the void of an invoice dated before the cutover (Posted).
+ */
+async function rebuildSalesInvoiceJournals(
+  trx: KyselyTx,
+  {
+    companyId,
+    companyGroupId,
+    cutoverDate,
+    defaults,
+    invoices,
+    postingStatus
+  }: {
+    companyId: string;
+    companyGroupId: string;
+    cutoverDate: string;
+    defaults: AccountDefaults;
+    invoices: RebuiltSalesInvoice[];
+    postingStatus: AutomaticJournalStatus;
+  }
+): Promise<LegacyJournal[]> {
   if (invoices.length === 0) return [];
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
@@ -21283,11 +21401,11 @@ export async function buildLegacySalesInvoiceJournals(
       .execute()
   );
 
-  // The posting's accounts, with the stand-in rule of a posting before the
-  // cutover: the enable writes these journals Provisional. Plain revenue
-  // needs no deferral, rental or contract default; the deferral rows name
-  // their own accounts.
-  const plan = planSalesInvoiceAccounts(defaults, "Provisional", {
+  // The posting's accounts, with the stand-in rule of the status the journal
+  // is written with: Provisional takes stand-ins, Posted refuses an empty
+  // default. Plain revenue needs no deferral, rental or contract default;
+  // the deferral rows name their own accounts.
+  const plan = planSalesInvoiceAccounts(defaults, postingStatus, {
     deferredRevenue: false,
     rental: null,
     contract: false,
@@ -22022,7 +22140,7 @@ export async function insertProvisionalJournals(
 
 /** The tax-ledger rows of the written journals, in base and document
  *  currency at the group's precision for each currency. */
-async function insertTaxLedgers(
+export async function insertTaxLedgers(
   trx: KyselyTx,
   {
     companyId,

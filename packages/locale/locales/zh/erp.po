@@ -1288,6 +1288,9 @@ msgstr "缺少{missingCount}个凭证，{mismatchCount}个月的总计不匹配"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
 
@@ -3333,8 +3336,11 @@ msgstr "添加参数（仅限程序文件）"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "在打印设置中添加打印机以直接打印标签。"
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "完成此采购订单前，请先添加承诺日期。"
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "添加要求"
@@ -6168,6 +6174,9 @@ msgstr "待退货的生产批次"
 
 msgid "Batching"
 msgstr "分批"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "抄送(BCC)电子邮件"
@@ -12000,6 +12009,9 @@ msgstr "不暂停"
 msgid "Don't see a serial number?"
 msgstr "看不到序列号？"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "不再显示"
 
@@ -15764,6 +15776,9 @@ msgstr "十六进制值"
 
 msgid "Hidden"
 msgstr "已隐藏"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "在此步骤中隐藏"
@@ -22391,6 +22406,9 @@ msgstr "未应用任何内容。请检查更新后的方案并重新应用。"
 msgid "Nothing was imported. Fix these lines:"
 msgstr "未导入任何内容。修复这些行："
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "暂无内容。步骤配置后才会提供值。"
 
@@ -24784,6 +24802,9 @@ msgstr "过账一次，已更正1次。"
 
 msgid "Posted once, no corrections."
 msgstr "过账一次，无更正。"
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "过账"
@@ -29193,6 +29214,9 @@ msgstr "搜索操作员..."
 msgid "Search or create..."
 msgstr "搜索或创建..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "搜索零件..."
 
@@ -29706,11 +29730,26 @@ msgstr "发送请购单"
 msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
-
-msgid "Send Via"
-msgstr "通过以下方式发送"
 
 msgid "Send via email"
 msgstr "通过电子邮件发送"
@@ -30160,9 +30199,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "分享品牌门户链接，让客户可以跟踪他们的订单和文档。"
 
 msgid "Share link"
-msgstr "分享链接"
-
-msgid "Share Link"
 msgstr "分享链接"
 
 msgid "Share Quote"
@@ -35752,9 +35788,6 @@ msgstr "输入名称以创建标签。"
 
 msgid "Type a value and press Enter…"
 msgstr "输入值并按 Enter 键…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "输入电子邮件并按 Enter 键以添加外部收件人"
 
 msgid "Type of Permission Update"
 msgstr "权限更新类型"

@@ -859,7 +859,9 @@ export const mapSalesRfqLines = defineServiceFn({
 const documentNotification = {
   notification: z.enum(["Email", "None"]).optional(),
   customerContact: z.string().optional(),
-  cc: z.array(z.string()).optional()
+  cc: z.array(z.string()).optional(),
+  /** Gets a copy the other recipients can't see. */
+  bcc: z.array(z.string()).optional()
 };
 
 // --- Quotes -----------------------------------------------------------------
@@ -1285,7 +1287,7 @@ export const finalizeAndSendQuote = defineServiceFn({
   permission: { "sales.quotes": "Create" },
 
   async run(ctx, input) {
-    const { quoteId, notification, customerContact, cc, locale } = input;
+    const { quoteId, notification, customerContact, cc, bcc, locale } = input;
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -1426,6 +1428,7 @@ export const finalizeAndSendQuote = defineServiceFn({
           quote: quote.data,
           customerContactId: customerContact,
           cc,
+          bcc,
           ...pdf
         }),
       catch: (error) => error
@@ -1562,6 +1565,7 @@ export const convertQuote = defineServiceFn({
             userId,
             recipient: { customerContactId: customerContact },
             cc: input.cc,
+            bcc: input.bcc,
             documentFilePath: pdf.documentFilePath,
             fileName: pdf.fileName,
             serviceRole,
@@ -2530,6 +2534,7 @@ export const confirmSalesOrder = defineServiceFn({
             userId,
             recipient: { customerContactId: customerContact },
             cc: input.cc,
+            bcc: input.bcc,
             documentFilePath: pdf.documentFilePath,
             fileName: pdf.fileName,
             serviceRole,

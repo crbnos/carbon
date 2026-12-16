@@ -415,7 +415,8 @@ export const serviceJobEstimateSendFormValidator = z
   .object({
     notification: z.enum(["Email", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? !!data.customerContact : true),
@@ -430,6 +431,8 @@ export const serviceJobEstimateSendValidator = z.object({
   notification: z.enum(["Email", "None"]).optional(),
   customerContact: z.string().optional(),
   cc: z.array(z.string()).optional(),
+  /** Gets a copy the other recipients can't see. */
+  bcc: z.array(z.string()).optional(),
   locale: z.string().default("en-US")
 });
 

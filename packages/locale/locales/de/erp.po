@@ -1288,6 +1288,9 @@ msgstr "{missingCount} fehlende Buchungssätze und {mismatchCount} nicht überei
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# markiertes Teil benötigt einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.} other {# markierte Teile benötigen einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} an {station}"
 
@@ -3333,8 +3336,11 @@ msgstr "Einen Parameter hinzufügen (nur Verfahrensanweisungen)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Drucker in den Druckeinstellungen hinzufügen, um Etiketten direkt zu drucken."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Füge einen zugesagten Termin hinzu, bevor du diese Bestellung abschließt."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Anforderung hinzufügen"
@@ -6168,6 +6174,9 @@ msgstr "Rückzugebende Lose"
 
 msgid "Batching"
 msgstr "Losbildung"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "BCC E-Mail"
@@ -12000,6 +12009,9 @@ msgstr "Nicht unterbrechen"
 msgid "Don't see a serial number?"
 msgstr "Keine Seriennummer vorhanden?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Nicht wieder anzeigen"
 
@@ -15764,6 +15776,9 @@ msgstr "Hexadezimalwert"
 
 msgid "Hidden"
 msgstr "Ausgeblendet"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "In diesem Schritt ausgeblendet"
@@ -22391,6 +22406,9 @@ msgstr "Nichts wurde übernommen. Prüfen Sie den aktualisierten Vorschlag und �
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nichts wurde importiert. Beheben Sie diese Positionen:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Noch nichts. Ein Schritt bietet Werte erst nach der Konfiguration an."
 
@@ -24784,6 +24802,9 @@ msgstr "Einmal verbucht, 1 mal korrigiert."
 
 msgid "Posted once, no corrections."
 msgstr "Einmal verbucht, keine Korrektionen."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Buchung"
@@ -29193,6 +29214,9 @@ msgstr "Werker suchen..."
 msgid "Search or create..."
 msgstr "Suchen oder erstellen..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Teile durchsuchen..."
 
@@ -29706,11 +29730,26 @@ msgstr "Bestellanforderung senden"
 msgid "Send RFQ to Suppliers"
 msgstr "RFQ an Lieferanten senden"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "An Carbon senden"
-
-msgid "Send Via"
-msgstr "Senden über"
 
 msgid "Send via email"
 msgstr "Per E-Mail senden"
@@ -30160,9 +30199,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "Teilen Sie einen Portallink mit Ihrem Branding, damit Kunden ihre Bestellungen und Dokumente verfolgen können."
 
 msgid "Share link"
-msgstr "Link teilen"
-
-msgid "Share Link"
 msgstr "Link teilen"
 
 msgid "Share Quote"
@@ -35752,9 +35788,6 @@ msgstr "Geben Sie einen Namen ein, um eine Bezeichnung zu erstellen."
 
 msgid "Type a value and press Enter…"
 msgstr "Geben Sie einen Wert ein und drücken Sie die Eingabetaste…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Geben Sie eine E-Mail ein und drücken Sie die Eingabetaste, um einen externen Empfänger hinzuzufügen"
 
 msgid "Type of Permission Update"
 msgstr "Art der Berechtigungsaktualisierung"

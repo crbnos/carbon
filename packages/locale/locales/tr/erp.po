@@ -1288,6 +1288,9 @@ msgstr "{missingCount} eksik muhasebe fişi ve {mismatchCount} uyumsuz ay"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretini kaldırın.} other {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretlerini kaldırın.}}"
 
+msgid "{more} more"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} adlı {station}"
 
@@ -3333,8 +3336,11 @@ msgstr "Bir parametre ekle (yalnızca prosedürler için)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Etiketleri doğrudan yazdırmak için yazdırma ayarlarında bir yazıcı ekleyin."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Bu satın alma siparişini sonuçlandırmadan önce bir taahhüt tarihi ekleyin."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr ""
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr ""
 
 msgid "Add a requirement"
 msgstr "Gereklilik ekle"
@@ -6168,6 +6174,9 @@ msgstr "İade edilecek partiler"
 
 msgid "Batching"
 msgstr "Partileme"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "BCC E-posta"
@@ -12000,6 +12009,9 @@ msgstr "Duraklatma"
 msgid "Don't see a serial number?"
 msgstr "Seri numarası göremiyorsunuz?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Bunu bir daha gösterme"
 
@@ -15764,6 +15776,9 @@ msgstr "Onaltılık değer"
 
 msgid "Hidden"
 msgstr "Gizli"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "Bu adımda gizli"
@@ -22391,6 +22406,9 @@ msgstr "Hiçbir şey uygulanmadı. Güncellenen öneriyi gözden geçirin ve yen
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Hiçbir şey içe aktarılmadı. Bu satırları düzeltin:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Henüz hiçbir şey yok. Bir adım yalnızca yapılandırıldıktan sonra değerleri sunar."
 
@@ -24784,6 +24802,9 @@ msgstr "Bir kez deftere kaydedildi, 1 kez düzeltildi."
 
 msgid "Posted once, no corrections."
 msgstr "Bir kez deftere kaydedildi, düzeltme yok."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Muhasebeleştirme"
@@ -29193,6 +29214,9 @@ msgstr "Operatörleri ara..."
 msgid "Search or create..."
 msgstr "Ara veya Oluştur..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Parça ara..."
 
@@ -29706,11 +29730,26 @@ msgstr "Satın Alma Talebini Gönder"
 msgid "Send RFQ to Suppliers"
 msgstr "Tedarikçilere RFQ Gönder"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
-
-msgid "Send Via"
-msgstr "Gönderim Yolu"
 
 msgid "Send via email"
 msgstr "E-posta ile gönder"
@@ -30161,9 +30200,6 @@ msgstr "Müşterilerin siparişlerini ve belgelerini takip edebilmeleri için ma
 
 msgid "Share link"
 msgstr "Bağlantıyı paylaş"
-
-msgid "Share Link"
-msgstr "Paylaşım Bağlantısı"
 
 msgid "Share Quote"
 msgstr "Teklifi Paylaş"
@@ -35752,9 +35788,6 @@ msgstr "Etiket oluşturmak için bir ad yazın."
 
 msgid "Type a value and press Enter…"
 msgstr "Bir değer yazın ve Enter tuşuna basın…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Harici bir alıcı eklemek için bir e-posta girin ve Enter tuşuna basın"
 
 msgid "Type of Permission Update"
 msgstr "İzin Güncelleme Türü"

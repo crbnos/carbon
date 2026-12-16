@@ -36,6 +36,7 @@ import {
 import type { OperationWithDetails } from "#/services/types";
 import { path } from "#/utils/path";
 import { isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
 
 type UpstreamOperation = {
   id: string;
@@ -142,9 +143,10 @@ export function ReworkModal({
   const corrections = reworkTargets?.corrections ?? [];
 
   const filteredEntities = useMemo(() => {
-    if (!scanInput) return trackedEntities;
+    const listed = bySerialNumber(trackedEntities);
+    if (!scanInput) return listed;
     const search = scanInput.toLowerCase();
-    return trackedEntities.filter(
+    return listed.filter(
       (e) =>
         e.id.toLowerCase().includes(search) ||
         e.readableId?.toLowerCase().includes(search)

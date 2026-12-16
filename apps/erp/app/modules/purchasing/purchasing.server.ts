@@ -841,7 +841,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
   async run(
     ctx,
-    { supplierQuoteId, notification, supplierContact, cc, partFiles }
+    { supplierQuoteId, notification, supplierContact, cc, bcc, partFiles }
   ) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
@@ -978,6 +978,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
             Boolean
           ) as string[],
           cc: cc?.length ? cc : undefined,
+          bcc: bcc?.length ? bcc : undefined,
           from: user.data.email,
           subject: `Supplier Quote ${quote.data.supplierQuoteId} from ${company.data.name}`,
           html: `${body.replace(/\n/g, "<br>")}<br><a href="${url}">${url}</a>${itemFiles.html}<br><br>${signature.replace(/\n/g, "<br>")}`,
@@ -3512,6 +3513,8 @@ const purchaseOrderNotification = {
   notification: z.enum(["Email", "None"]).optional(),
   supplierContact: z.string().optional(),
   cc: z.array(z.string()).optional(),
+  /** Gets a copy the other recipients can't see. */
+  bcc: z.array(z.string()).optional(),
   /** The PDF's and email's locale (BCP 47); en-US when absent. */
   locale: z.string().optional()
 };
@@ -3557,7 +3560,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
 
   async run(
     ctx,
-    { purchaseOrderId, notification, supplierContact, cc, locale }
+    { purchaseOrderId, notification, supplierContact, cc, bcc, locale }
   ) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
@@ -3870,6 +3873,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
               document: true,
               to: email.to,
               cc: cc?.length ? cc : undefined,
+              bcc: bcc?.length ? bcc : undefined,
               from: email.from,
               subject: email.subject,
               html: email.html,
