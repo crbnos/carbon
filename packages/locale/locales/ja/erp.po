@@ -3330,9 +3330,6 @@ msgstr "パラメータを追加（手順書のみ）"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "プリンター設定にプリンターを追加して、ラベルを直接印刷します。"
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "この発注書を確定する前に、回答納期を追加してください。"
-
 msgid "Add a requirement"
 msgstr "要求事項を追加"
 
@@ -6165,6 +6162,9 @@ msgstr "返品するバッチ"
 
 msgid "Batching"
 msgstr "バッチ処理"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "BCC メール"
@@ -11958,6 +11958,9 @@ msgstr "一時停止しない"
 msgid "Don't see a serial number?"
 msgstr "シリアル番号が見つかりませんか?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "今後表示しない"
 
@@ -15707,6 +15710,9 @@ msgstr "16進値"
 
 msgid "Hidden"
 msgstr "非表示"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "このステップで非表示"
@@ -22289,6 +22295,9 @@ msgstr "何も適用されませんでした。更新された提案を確認し
 msgid "Nothing was imported. Fix these lines:"
 msgstr "何もインポートされませんでした。これらの行を修正してください："
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "まだ何もありません。ステップは構成されると値を提供します。"
 
@@ -24670,6 +24679,9 @@ msgstr "1回投稿され、1回訂正されました。"
 
 msgid "Posted once, no corrections."
 msgstr "1回投稿され、訂正はありません。"
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "転記"
@@ -29031,6 +29043,9 @@ msgstr "作業者を検索..."
 msgid "Search or create..."
 msgstr "検索または作成..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "部品を検索..."
 
@@ -29544,11 +29559,26 @@ msgstr "購買依頼を送信"
 msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
-
-msgid "Send Via"
-msgstr "経由で送信"
 
 msgid "Send via email"
 msgstr "メールで送信"
@@ -29998,9 +30028,6 @@ msgid "Share a branded portal link so customers can track their orders and docum
 msgstr "ブランド化されたポータルリンクを共有して、得意先が注文とドキュメントを追跡できるようにします。"
 
 msgid "Share link"
-msgstr "リンクを共有"
-
-msgid "Share Link"
 msgstr "リンクを共有"
 
 msgid "Share Quote"
@@ -35575,9 +35602,6 @@ msgstr "名前を入力してラベルを作成してください。"
 
 msgid "Type a value and press Enter…"
 msgstr "値を入力して Enter キーを押してください…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "メールを入力して Enter キーを押し、社外受取人を追加します"
 
 msgid "Type of Permission Update"
 msgstr "権限更新のタイプ"

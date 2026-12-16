@@ -3330,9 +3330,6 @@ msgstr "Adicionar um parâmetro (apenas procedimentos)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Adicione uma impressora nas configurações de impressão para imprimir etiquetas diretamente."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Adicione uma data prometida antes de finalizar este pedido de compra."
-
 msgid "Add a requirement"
 msgstr "Adicionar um requisito"
 
@@ -6165,6 +6162,9 @@ msgstr "Lotes de produção a devolver"
 
 msgid "Batching"
 msgstr "Lotes de Produção"
+
+msgid "BCC"
+msgstr ""
 
 msgid "BCC Email"
 msgstr "Email com cópia oculta"
@@ -11958,6 +11958,9 @@ msgstr "Não pausar"
 msgid "Don't see a serial number?"
 msgstr "Não vê um número de série?"
 
+msgid "Don't send"
+msgstr ""
+
 msgid "Don't show this again"
 msgstr "Não mostrar novamente"
 
@@ -15707,6 +15710,9 @@ msgstr "Valor hexadecimal"
 
 msgid "Hidden"
 msgstr "Oculto"
+
+msgid "Hidden from the other recipients"
+msgstr ""
 
 msgid "Hidden on this step"
 msgstr "Oculto nesta etapa"
@@ -22289,6 +22295,9 @@ msgstr "Nada foi aplicado. Revise a proposta atualizada e aplique novamente."
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nada foi importado. Corrija estas linhas:"
 
+msgid "Nothing will be sent."
+msgstr ""
+
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nada ainda. Uma etapa só oferece valores após ser configurada."
 
@@ -24670,6 +24679,9 @@ msgstr "Lançado uma vez, corrigido 1 vez."
 
 msgid "Posted once, no corrections."
 msgstr "Lançado uma vez, sem correções."
+
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr ""
 
 msgid "Posting"
 msgstr "Contabilização"
@@ -29031,6 +29043,9 @@ msgstr "Pesquisar operadores..."
 msgid "Search or create..."
 msgstr "Pesquisar ou criar..."
 
+msgid "Search or enter email..."
+msgstr ""
+
 msgid "Search parts..."
 msgstr "Pesquisar peças..."
 
@@ -29544,11 +29559,26 @@ msgstr "Enviar requisição de compra"
 msgid "Send RFQ to Suppliers"
 msgstr "Enviar RFQ para Fornecedores"
 
+msgid "Send the estimate"
+msgstr ""
+
+msgid "Send the invoice"
+msgstr ""
+
+msgid "Send the purchase order"
+msgstr ""
+
+msgid "Send the quote"
+msgstr ""
+
+msgid "Send the sales order"
+msgstr ""
+
+msgid "Send the supplier quote"
+msgstr ""
+
 msgid "Send to Carbon"
 msgstr "Enviar para Carbon"
-
-msgid "Send Via"
-msgstr "Enviar Via"
 
 msgid "Send via email"
 msgstr "Enviar por e-mail"
@@ -29999,9 +30029,6 @@ msgstr "Compartilhe um link de portal personalizado para que os clientes possam 
 
 msgid "Share link"
 msgstr "Compartilhar link"
-
-msgid "Share Link"
-msgstr "Compartilhar Link"
 
 msgid "Share Quote"
 msgstr "Compartilhar Cotação"
@@ -35575,9 +35602,6 @@ msgstr "Digite um nome para criar um rótulo."
 
 msgid "Type a value and press Enter…"
 msgstr "Digite um valor e pressione Enter…"
-
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Digite um email e pressione Enter para adicionar um destinatário externo"
 
 msgid "Type of Permission Update"
 msgstr "Tipo de Atualização de Permissão"

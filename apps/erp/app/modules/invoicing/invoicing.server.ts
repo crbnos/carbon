@@ -572,7 +572,10 @@ export const deleteDraftSalesInvoice = defineServiceFn({
  * Refused for an invoice that was never posted, is already voided, or has a
  * payment applied (reverse the payment first). The `post-sales-invoice`
  * server function reverses its journal, its stock and its order and shipment
- * updates; its refusal is returned as it is.
+ * updates; its refusal is returned as it is. An invoice dated before the
+ * accounting cutover voids only when it booked revenue and tax alone and its
+ * receivable is still what it opened with: its posting is built again and
+ * negated today.
  *
  * @mcp destructive
  */
@@ -996,6 +999,7 @@ export const postSalesInvoice = defineServiceFn({
       notification: sentVia,
       customerContact,
       cc: input.cc,
+      bcc: input.bcc,
       stripeSend,
       stripeDueDate: input.stripeDueDate,
       locale

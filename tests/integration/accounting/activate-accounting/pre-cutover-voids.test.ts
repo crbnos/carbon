@@ -3,9 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Voids of documents dated before the accounting cutover, after the enable.
-// An inventory document or an invoice refuses its void. A payment or a memo
-// builds its posting again and negates it today, so the void nets the
-// opening journal's lines for that document to zero.
+// An inventory document refuses its void. A payment, a memo or a sales
+// invoice that booked only revenue and tax builds its posting again and
+// negates it today, so the void nets the opening journal's lines for that
+// document to zero.
 
 import {
   getCutoverInventory,
@@ -217,7 +218,28 @@ test("a receipt dated before the cutover refuses its void after the enable", asy
   expect(after.status).toBe("Posted");
 });
 
-test("a sales invoice dated before the cutover refuses its void after the enable", async ({
+/** The sales invoice's status. */
+async function invoiceStatus(company: UnbookedCompany, invoiceId: string) {
+  return (
+    await company.db
+      .selectFrom("salesInvoice")
+      .select("status")
+      .where("companyId", "=", company.companyId)
+      .where("id", "=", invoiceId)
+      .executeTakeFirstOrThrow()
+  ).status;
+}
+
+function voidSalesInvoice(company: UnbookedCompany, invoiceId: string) {
+  return invokePosting(
+    handlesOf(company.ctx),
+    "post-sales-invoice",
+    { type: "void", invoiceId },
+    postSalesInvoice
+  );
+}
+
+test("an unpaid sales invoice dated before the cutover voids against its opening line", async ({
   db
 }) => {
   const company = await createUnbookedCompany(db);
@@ -227,33 +249,151 @@ test("a sales invoice dated before the cutover refuses its void after the enable
     { account: "receivables", debit: 100, credit: 0 },
     { account: "retained-earnings", debit: 0, credit: 100 }
   ]);
-  const status = async () =>
-    (
-      await db
-        .selectFrom("salesInvoice")
-        .select("status")
-        .where("companyId", "=", company.companyId)
-        .where("id", "=", invoiceId)
-        .executeTakeFirstOrThrow()
-    ).status;
-  const before = await status();
-  expect(before).not.toBe("Voided");
+  expect(
+    await documentBalance(company, "receivables", "Invoice", invoiceId)
+  ).toBeCloseTo(100, 6);
 
-  const result = await invokePosting(
-    handlesOf(company.ctx),
-    "post-sales-invoice",
+  unwrap(await voidSalesInvoice(company, invoiceId));
+
+  expect(await invoiceStatus(company, invoiceId)).toBe("Voided");
+  // The void nets the opening receivable and takes the revenue back today,
+  // as a credit memo would; Migration Clearing is untouched.
+  expect(
+    await documentBalance(company, "receivables", "Invoice", invoiceId)
+  ).toBeCloseTo(0, 6);
+  expect(await glBalance(company, "receivables")).toBeCloseTo(0, 6);
+  // Natural-balance signed: a debit of 100 to Sales.
+  expect(await glBalance(company, "sales")).toBeCloseTo(-100, 6);
+  expect(await glBalance(company, "migration-clearing")).toBeCloseTo(0, 6);
+
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("startDate", "<=", company.today)
+    .where("endDate", ">=", company.today)
+    .executeTakeFirstOrThrow();
+  const voids = await db
+    .selectFrom("journal")
+    .select(["status", "postingDate", "accountingPeriodId"])
+    .where("companyId", "=", company.companyId)
+    .where("description", "=", "VOID Sales Invoice INV-1")
+    .execute();
+  expect(voids).toEqual([
     {
-      type: "void",
-      invoiceId
-    },
-    postSalesInvoice
-  );
+      status: "Posted",
+      postingDate: company.today,
+      accountingPeriodId: period.id
+    }
+  ]);
+});
+
+test("a sales invoice dated before the cutover refuses its void when its receivable moved since", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const invoiceId = await postServiceInvoice(company);
+  await moveBeforeCutover(company);
+  await enable(company, [
+    { account: "receivables", debit: 100, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 100 }
+  ]);
+  // Rebuilt today, the posting books its receivable on another account
+  // than the opening line: voiding would leave 100 open on a void invoice.
+  await db
+    .updateTable("accountDefault")
+    .set({ receivablesAccount: company.account("bank") })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const before = await invoiceStatus(company, invoiceId);
+
+  const result = await voidSalesInvoice(company, invoiceId);
   expect(result.error?.message).toBe(
-    "This invoice is from before your accounting cutover. Issue a credit memo instead."
+    "This invoice is from before your accounting cutover, and its receivable no longer matches its lines. Issue a credit memo instead."
   );
-  expect(await status()).toBe(before);
+  expect(await invoiceStatus(company, invoiceId)).toBe(before);
   expect(await glBalance(company, "receivables")).toBeCloseTo(100, 6);
 });
+
+test("a sales invoice dated before the cutover that shipped stock refuses its void", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+  const invoiceId = await postDirectPartInvoice(company);
+  await moveBeforeCutover(company);
+  await enable(company, [
+    { account: "receivables", debit: 125, credit: 0 },
+    { account: "grni", debit: 0, credit: 40 },
+    { account: "retained-earnings", debit: 0, credit: 85 }
+  ]);
+  const before = await invoiceStatus(company, invoiceId);
+
+  const result = await voidSalesInvoice(company, invoiceId);
+  expect(result.error?.message).toBe(
+    "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead."
+  );
+  expect(await invoiceStatus(company, invoiceId)).toBe(before);
+  expect(await glBalance(company, "receivables")).toBeCloseTo(125, 6);
+});
+
+/** A posted sales invoice with no sales order, which ships its 5 parts at 25. */
+async function postDirectPartInvoice(
+  company: UnbookedCompany
+): Promise<string> {
+  const invoiceId = `${company.prefix}-direct-invoice`;
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("salesInvoice")
+      .values({
+        id: invoiceId,
+        invoiceId: "INV-2",
+        customerId: company.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "Draft",
+        postingDate: company.today,
+        locationId: company.locationId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesInvoiceShipment")
+      .values({
+        id: invoiceId,
+        shippingCost: 0,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesInvoiceLine")
+      .values({
+        invoiceId,
+        invoiceLineType: "Part",
+        itemId: company.partId,
+        methodType: "Pull from Inventory",
+        quantity: 5,
+        unitPrice: 25,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        locationId: company.locationId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-sales-invoice",
+      { type: "post", invoiceId },
+      postSalesInvoice
+    )
+  );
+  return invoiceId;
+}
 
 test("a charge dated before the cutover refuses its void after the enable", async ({
   db

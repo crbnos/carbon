@@ -1379,6 +1379,7 @@ export async function sendSalesOrderEmail(args: {
   /** A customer contact, or someone who is not one (an online quote acceptor). */
   recipient: { customerContactId: string } | { email: string; name: string };
   cc?: string[];
+  bcc?: string[];
   documentFilePath: string;
   fileName: string;
   serviceRole: SupabaseClient<Database>;
@@ -1391,6 +1392,7 @@ export async function sendSalesOrderEmail(args: {
     userId,
     recipient: recipientArg,
     cc: ccSelections,
+    bcc,
     documentFilePath,
     fileName,
     serviceRole,
@@ -1500,6 +1502,7 @@ export async function sendSalesOrderEmail(args: {
     document: true,
     to: [seller.data.email, recipient.email],
     cc: ccSelections?.length ? ccSelections : undefined,
+    bcc: bcc?.length ? bcc : undefined,
     from: seller.data.email,
     subject: `Order ${salesOrder.data.salesOrderId} from ${company.data.name}`,
     html,
@@ -17098,7 +17101,7 @@ export const INVENTORY_VOID_BEFORE_CUTOVER_ERROR =
   "This document is from before your accounting cutover. Record a return or an inventory adjustment instead.";
 
 export const SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
-  "This invoice is from before your accounting cutover. Issue a credit memo instead.";
+  "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead.";
 
 export const PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
   "This invoice is from before your accounting cutover. Record a debit memo instead.";

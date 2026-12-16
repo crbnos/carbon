@@ -944,7 +944,7 @@ export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
   permission: { "service.jobs": "Edit" },
 
-  async run(ctx, { jobId, notification, customerContact, cc, locale }) {
+  async run(ctx, { jobId, notification, customerContact, cc, bcc, locale }) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -1070,6 +1070,7 @@ export const sendServiceJobEstimate = defineServiceFn({
           serviceJobId: rendered.estimate.serviceJobId,
           customerContactId: customerContact,
           cc,
+          bcc,
           companyName: rendered.companyName,
           total: rendered.estimate.total,
           itemName: rendered.estimate.itemName,
