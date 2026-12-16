@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# componente selezionato richiede un fornitore. Scegline uno o deselezionalo.} other {# componenti selezionati richiedono un fornitore. Scegline uno o deselezionali.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} altri"
 
 msgid "{name} at {station}"
 msgstr "{name} presso {station}"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Aggiungi una stampante nelle impostazioni di stampa per stampare le etichette direttamente."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Aggiungi una data promessa a {list} prima di approvare questo ordine di acquisto."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Aggiungi una data promessa a {list} prima di finalizzare questo ordine di acquisto."
 
 msgid "Add a requirement"
 msgstr "Aggiungi un requisito"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "Raggruppamento in Lotti"
 
 msgid "BCC"
-msgstr ""
+msgstr "CCN"
 
 msgid "BCC Email"
 msgstr "BCC Email"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "Non vedi un numero di serie?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Non inviare"
 
 msgid "Don't show this again"
 msgstr "Non mostrare di nuovo"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "Nascosto"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Nascosto agli altri destinatari"
 
 msgid "Hidden on this step"
 msgstr "Nascosto in questo passo"
@@ -17361,8 +17361,8 @@ msgstr "Elimina definitivamente questo ordine di acquisto e tutte le sue righe, 
 msgid "It shows with no hours until you add some."
 msgstr "Viene visualizzato senza ore fino a quando non ne aggiungi."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "Resta una bozza da registrare: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "Resta una bozza da registrare."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "Resta una bozza che puoi modificare fino al {date}. Poi viene registrata e inviata secondo quanto indicato nella Fatturazione del contratto."
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Nulla è stato importato. Correggi queste righe:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Non verrà inviato nulla."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Non c'è ancora nulla. Un passaggio offre valori solo dopo essere stato configurato."
@@ -24726,6 +24726,9 @@ msgstr "Registrato <0/> da <1/>"
 msgid "Posted At"
 msgstr "Pubblicato il"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Registrata automaticamente dalla prossima esecuzione giornaliera, poi inviata come indicato in Fatturazione dell'accordo. Registrala manualmente per inviarla prima."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "Registrata automaticamente il {automateOn}, poi inviata secondo quanto indicato nella Fatturazione del contratto. Registrala tu per inviarla prima."
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "Registrato una volta, nessuna correzione."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Registrata senza invio. Puoi inviarla dalla fattura in un secondo momento."
 
 msgid "Posting"
 msgstr "Registrazione"
@@ -24773,6 +24776,9 @@ msgstr "Registra il {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Registra una nuova scrittura con il segno di ogni importo invertito, alla data scelta, e contrassegna questa scrittura come Stornata. La data non può essere anteriore alla data di registrazione di questa scrittura né cadere in un periodo chiuso."
+
+msgid "Posts next run"
+msgstr "Registra alla prossima esecuzione"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Registra la fattura e la invia tramite il tuo account Stripe collegato con un link di pagamento. Una fattura per un cliente senza un cliente Stripe collegato viene registrata e contrassegnata come non inviata."
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "Cerca o crea..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Cerca o inserisci email..."
 
 msgid "Search parts..."
 msgstr "Cerca componenti..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Invia RFQ ai Fornitori"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Invia il preventivo"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Invia la fattura"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Invia l'ordine di acquisto"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Invia l'offerta"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Invia l'ordine di vendita"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Invia l'offerta del fornitore"
 
 msgid "Send to Carbon"
 msgstr "Invia a Carbon"
@@ -33548,6 +33554,9 @@ msgstr "Il nuovo numero di versione della procedura"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Il prossimo lavoro di {departmentName} in questa ubicazione inizia {nextWorkDate}."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "La prossima esecuzione giornaliera la registra e la invia come indicato in Fatturazione dell'accordo."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Il lavoro programmato successivo presso questa ubicazione inizia {nextWorkDate}."

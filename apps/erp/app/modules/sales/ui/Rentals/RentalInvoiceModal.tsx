@@ -24,7 +24,7 @@ import {
   VStack
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
-import { parseDate } from "@internationalized/date";
+import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { Plural, SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuInfo, LuTriangleAlert } from "react-icons/lu";
@@ -222,6 +222,15 @@ function EarlyInvoiceOutcome({
   holdReason: string | null;
 }) {
   if (automateOn) {
+    // Its day has come: today's run may already be past, so name the next.
+    if (automateOn <= today(getLocalTimeZone()).toString()) {
+      return (
+        <Trans>
+          The next daily run posts it and sends it as the agreement's Invoicing
+          says.
+        </Trans>
+      );
+    }
     const date = formatDate(automateOn);
     return (
       <Trans>
@@ -231,7 +240,14 @@ function EarlyInvoiceOutcome({
     );
   }
   if (holdReason) {
-    return <Trans>It stays a draft for you to post: {holdReason}</Trans>;
+    // The reason is the server's own text: on its own line, not inside a
+    // translated sentence.
+    return (
+      <>
+        <Trans>It stays a draft for you to post.</Trans>
+        <span className="block">{holdReason}</span>
+      </>
+    );
   }
   return (
     <Trans>The invoice stays a draft. Nothing is posted or emailed.</Trans>

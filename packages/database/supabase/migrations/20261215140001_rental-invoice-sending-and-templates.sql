@@ -246,8 +246,8 @@ CREATE TRIGGER "delete_rental_agreement_invoice_document_edit" AFTER DELETE ON "
 RESET lock_timeout;
 
 -- An agreement's invoice wording for a line is written for that line's unit, so
--- changing a Draft line's unit drops the line's row in the same write: the new
--- unit never prints the old one's wording. Nothing may write documentEdit
+-- changing a line's unit, whatever its status, drops the line's row in the same
+-- write: the new unit never prints the old one's wording. Nothing may write documentEdit
 -- through the API, so the function runs as its owner.
 SET lock_timeout = '5s';
 

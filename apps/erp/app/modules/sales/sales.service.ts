@@ -18305,12 +18305,12 @@ async function planEarlyRentalInvoice(
       first === null || period.dueOn < first ? period.dueOn : first,
     null
   );
+  // The day the daily run takes it, stored whatever the mode: the run reads
+  // the agreement's Invoicing on that day, and a draft with no day would fall
+  // in the run's window for its own drafts when an API caller made it.
+  const postOn = firstDueOn && firstDueOn > today ? firstDueOn : today;
   const automateOn =
-    invoiceAutomationPosts(mode) && !holdReason
-      ? firstDueOn && firstDueOn > today
-        ? firstDueOn
-        : today
-      : null;
+    invoiceAutomationPosts(mode) && !holdReason ? postOn : null;
   if (lines.length === 0 && adjustments.length === 0) {
     throw new RentalEarlyInvoiceRefusal(
       "Nothing is left to invoice on this agreement"
@@ -18333,7 +18333,8 @@ async function planEarlyRentalInvoice(
     agreement,
     lines,
     credit: { adjustments, decimals, taxPercent: agreementTaxPercent },
-    preview
+    preview,
+    postOn
   };
 }
 
@@ -18424,11 +18425,8 @@ export async function draftEarlyRentalInvoice(
     );
   }
   return db.transaction().execute(async (trx) => {
-    const { agreement, lines, credit, preview } = await planEarlyRentalInvoice(
-      trx,
-      args,
-      true
-    );
+    const { agreement, lines, credit, preview, postOn } =
+      await planEarlyRentalInvoice(trx, args, true);
     // Before anything is written, so a refusal also rolls back the cut periods.
     if (credit.adjustments.length > 0 && !args.canDraftCreditMemo) {
       throw new RentalCreditMemoForbidden(
@@ -18449,7 +18447,7 @@ export async function draftEarlyRentalInvoice(
             agreement,
             lines,
             preview.holdReason,
-            preview.automateOn
+            postOn
           )
         : null;
     const creditMemoId =
@@ -18592,7 +18590,8 @@ async function insertRentalInvoice(
   agreement: RentalAgreementRecord,
   lines: LineValues[],
   holdReason: string | null,
-  /** A person's early invoice: the day the daily run posts it. */
+  /** A person's early invoice: the day the daily run takes it, if its
+   *  agreement's Invoicing posts then and it carries no hold. */
   automateOn: string | null = null
 ): Promise<string> {
   const { companyId, asOf, userId } = args;

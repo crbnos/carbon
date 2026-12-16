@@ -1084,6 +1084,36 @@ test("a person's chosen BCC gets the email and is recorded, beside the sender's 
   ]);
 });
 
+// A sandbox records who it delivered to, and, as outside one, not the
+// sender's own copy.
+test("a sandbox records the chosen BCC it kept and the customer it removed, not the sender's own copy", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  const sender = `${f.prefix}-sandbox-sender`;
+  const senderEmail = `${f.prefix}-sandbox-sender@seller.com`.toLowerCase();
+  await put(f, "user", { id: sender, email: senderEmail });
+  await change(f, "company", f.companyId, {
+    isSandbox: true,
+    sandboxRecipients: ["@seller.com"]
+  });
+
+  expect(
+    await email(companies, jobClient(), f, f.db, {
+      senderUserId: sender,
+      recipient: {
+        customerContactId: `${f.prefix}-customer-contact`,
+        cc: [],
+        bcc: ["owner@seller.com"]
+      }
+    })
+  ).toEqual({
+    emailed: true,
+    sentTo: "owner@seller.com (Sandbox: removed ap@buyer.com)"
+  });
+});
+
 test("a send's failure ends only its own queue, not a newer Send's", async ({
   companies,
   company: f

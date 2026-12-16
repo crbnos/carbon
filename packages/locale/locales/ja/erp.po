@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。} other {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "さらに{more}件"
 
 msgid "{name} at {station}"
 msgstr "{name}（{station}）"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "プリンター設定にプリンターを追加して、ラベルを直接印刷します。"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "この発注書を承認する前に、{list} に回答納期を追加してください。"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "この発注書を確定する前に、{list} に回答納期を追加してください。"
 
 msgid "Add a requirement"
 msgstr "要求事項を追加"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "バッチ処理"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "BCC メール"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "シリアル番号が見つかりませんか?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "送信しない"
 
 msgid "Don't show this again"
 msgstr "今後表示しない"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "非表示"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "他の宛先には表示されません"
 
 msgid "Hidden on this step"
 msgstr "このステップで非表示"
@@ -17361,8 +17361,8 @@ msgstr "ステータスや承認状況にかかわらず、この発注書とそ
 msgid "It shows with no hours until you add some."
 msgstr "時間が追加されるまで表示されません"
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "ご自身で転記していただくため下書きのままです: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "転記するまで下書きのままになります。"
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "{date}までは編集可能な下書きのままです。その後、契約の請求条件に従って転記され送信されます。"
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "何もインポートされませんでした。これらの行を修正してください："
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "何も送信されません。"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "まだ何もありません。ステップは構成されると値を提供します。"
@@ -24726,6 +24726,9 @@ msgstr "転記済 <0/>（<1/>による）"
 msgid "Posted At"
 msgstr "投稿日時"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "次回の毎日の実行で自動的に転記され、契約の請求設定に従って送信されます。早く送信したい場合は、ご自身で転記してください。"
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "{automateOn}に自動転記され、その後契約の請求条件に従って送信されます。早く送信するには、ご自身で転記してください。"
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "1回投稿され、訂正はありません。"
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "送信せずに転記されました。後で請求書から送信できます。"
 
 msgid "Posting"
 msgstr "転記"
@@ -24773,6 +24776,9 @@ msgstr "{automateOn}に転記"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "選択した日付で、すべての金額の符号を反転させた新しい仕訳を転記し、この仕訳を反対仕訳済にします。日付は、この仕訳の転記日より前にすることも、クローズ済の期間に含めることもできません。"
+
+msgid "Posts next run"
+msgstr "次回の実行で転記"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "請求書を転記して、接続されたStripeアカウント経由で支払いリンク付きで送信します。Stripe得意先がリンクされていない得意先の請求書は転記され、未送信としてマークされます。"
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "検索または作成..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "メールを検索または入力..."
 
 msgid "Search parts..."
 msgstr "部品を検索..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "見積書を送信"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "請求書を送信"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "発注書を送信"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "見積を送信"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "受注を送信"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "仕入先見積を送信"
 
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
@@ -33548,6 +33554,9 @@ msgstr "手順書の新しいバージョン番号"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "この拠点での次の{departmentName}作業は{nextWorkDate}に開始します。"
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "次回の毎日の実行で転記され、契約の請求設定に従って送信されます。"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "この拠点における次のスケジュール済みの仕事は {nextWorkDate} に開始します。"

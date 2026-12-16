@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# peça marcada precisa de um fornecedor. Escolha um ou desmarque-a.} other {# peças marcadas precisam de um fornecedor. Escolha um ou desmarque-as.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "mais {more}"
 
 msgid "{name} at {station}"
 msgstr "{name} em {station}"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Adicione uma impressora nas configurações de impressão para imprimir etiquetas diretamente."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Adicione uma data prometida a {list} antes de aprovar este pedido de compra."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Adicione uma data prometida a {list} antes de finalizar este pedido de compra."
 
 msgid "Add a requirement"
 msgstr "Adicionar um requisito"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "Lotes de Produção"
 
 msgid "BCC"
-msgstr ""
+msgstr "CCO"
 
 msgid "BCC Email"
 msgstr "Email com cópia oculta"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "Não vê um número de série?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Não enviar"
 
 msgid "Don't show this again"
 msgstr "Não mostrar novamente"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "Oculto"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Oculto dos demais destinatários"
 
 msgid "Hidden on this step"
 msgstr "Oculto nesta etapa"
@@ -17361,8 +17361,8 @@ msgstr "Exclui permanentemente este pedido de compra e todas as suas linhas, ind
 msgid "It shows with no hours until you add some."
 msgstr "Aparece sem horas até você adicionar algumas."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "Continua como rascunho para você contabilizar: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "Continua como rascunho para você contabilizar."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "Continua como rascunho que você pode editar até {date}. Depois, será contabilizado e enviado conforme indicado no Faturamento do contrato."
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Nada foi importado. Corrija estas linhas:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Nada será enviado."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nada ainda. Uma etapa só oferece valores após ser configurada."
@@ -24726,6 +24726,9 @@ msgstr "Contabilizado <0/> por <1/>"
 msgid "Posted At"
 msgstr "Postado em"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Será contabilizada automaticamente na próxima execução diária e enviada conforme a configuração de Faturamento do acordo. Contabilize-a você mesmo para enviá-la antes."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "Contabilizado automaticamente em {automateOn}, depois enviado conforme indicado no Faturamento do contrato. Contabilize-o você mesmo para enviá-lo antes."
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "Lançado uma vez, sem correções."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Contabilizada sem envio. Você pode enviá-la pela fatura depois."
 
 msgid "Posting"
 msgstr "Contabilização"
@@ -24773,6 +24776,9 @@ msgstr "Contabiliza em {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Contabiliza um novo lançamento com todos os valores invertidos, na data escolhida, e marca este lançamento como Estornado. A data não pode ser anterior à data de contabilização deste lançamento nem estar em um período Fechado."
+
+msgid "Posts next run"
+msgstr "Contabiliza na próxima execução"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Contabiliza a fatura e a envia através de sua conta Stripe conectada com um link de pagamento. Uma fatura para um cliente sem cliente Stripe vinculado é contabilizada e marcada como não enviada."
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "Pesquisar ou criar..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Pesquisar ou digitar e-mail..."
 
 msgid "Search parts..."
 msgstr "Pesquisar peças..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Enviar RFQ para Fornecedores"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Enviar a estimativa"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Enviar a fatura"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Enviar o pedido de compra"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Enviar o orçamento"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Enviar o pedido de venda"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Enviar a cotação do fornecedor"
 
 msgid "Send to Carbon"
 msgstr "Enviar para Carbon"
@@ -33548,6 +33554,9 @@ msgstr "O novo número de versão do procedimento"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "O próximo trabalho do {departmentName} neste local começa em {nextWorkDate}."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "A próxima execução diária contabiliza a fatura e a envia conforme a configuração de Faturamento do acordo."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "O próximo trabalho programado neste local começa em {nextWorkDate}."

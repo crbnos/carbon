@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretini kaldırın.} other {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretlerini kaldırın.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} daha"
 
 msgid "{name} at {station}"
 msgstr "{name} adlı {station}"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Etiketleri doğrudan yazdırmak için yazdırma ayarlarında bir yazıcı ekleyin."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Bu satın alma siparişini onaylamadan önce {list} için bir taahhüt tarihi ekleyin."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Bu satın alma siparişini kesinleştirmeden önce {list} için bir taahhüt tarihi ekleyin."
 
 msgid "Add a requirement"
 msgstr "Gereklilik ekle"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "Partileme"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "BCC E-posta"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "Seri numarası göremiyorsunuz?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Gönderme"
 
 msgid "Don't show this again"
 msgstr "Bunu bir daha gösterme"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "Gizli"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Diğer alıcılardan gizlenir"
 
 msgid "Hidden on this step"
 msgstr "Bu adımda gizli"
@@ -17361,8 +17361,8 @@ msgstr "Durumu ya da onay durumu ne olursa olsun bu satın alma siparişini ve t
 msgid "It shows with no hours until you add some."
 msgstr "Saat ekleyene kadar hiçbir saat göstermez."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "Muhasebeleştirmeniz için taslak olarak kalır: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "Muhasebeleştirmeniz için taslak olarak kalır."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "{date} tarihine kadar düzenleyebileceğiniz taslak olarak kalır. Ardından sözleşmenin Faturalama ayarına göre muhasebeleştirilir ve gönderilir."
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Hiçbir şey içe aktarılmadı. Bu satırları düzeltin:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Hiçbir şey gönderilmeyecek."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Henüz hiçbir şey yok. Bir adım yalnızca yapılandırıldıktan sonra değerleri sunar."
@@ -24726,6 +24726,9 @@ msgstr "<0/> tarihinde <1/> tarafından muhasebeleştirildi"
 msgid "Posted At"
 msgstr "Gönderilen Tarih"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Bir sonraki günlük çalışmada otomatik olarak muhasebeleştirilir, ardından sözleşmedeki Faturalama ayarına göre gönderilir. Daha erken göndermek için bunu kendiniz muhasebeleştirin."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "{automateOn} tarihinde otomatik olarak muhasebeleştirilir, ardından sözleşmenin Faturalama ayarına göre gönderilir. Daha erken göndermek için kendiniz muhasebeleştirin."
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "Bir kez deftere kaydedildi, düzeltme yok."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Göndermeden muhasebeleştirildi. Faturayı daha sonra faturadan gönderebilirsiniz."
 
 msgid "Posting"
 msgstr "Muhasebeleştirme"
@@ -24773,6 +24776,9 @@ msgstr "{automateOn} tarihinde muhasebeleştirilir"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Seçtiğiniz tarihte, tüm tutarların işareti ters çevrilmiş yeni bir kaydı muhasebeleştirir ve bu kaydı Ters kayıt yapıldı olarak işaretler. Tarih, bu kaydın muhasebeleştirme tarihinden önce olamaz ve kapalı bir dönemde yer alamaz."
+
+msgid "Posts next run"
+msgstr "Sonraki çalıştırmada muhasebeleştirilir"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Faturayı muhasebeleştirir ve bağlı Stripe hesabınız üzerinden bir ödeme linki ile gönderir. Bağlı Stripe müşterisi olmayan bir müşteri için fatura muhasebeleştirilir ve gönderilmedi olarak işaretlenir."
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "Ara veya Oluştur..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Ara veya e-posta girin..."
 
 msgid "Search parts..."
 msgstr "Parça ara..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Tedarikçilere RFQ Gönder"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Tahmini gönder"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Faturayı gönder"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Satın alma siparişini gönder"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Teklifi gönder"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Satış siparişini gönder"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Tedarikçi teklifini gönder"
 
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
@@ -33548,6 +33554,9 @@ msgstr "Prosedürün yeni sürüm numarası"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Bu konumdaki sonraki {departmentName} işi {nextWorkDate} başlıyor."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "Bir sonraki günlük çalışma onu muhasebeleştirir ve sözleşmedeki Faturalama ayarına göre gönderir."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Bu lokasyonda sonraki planlanan iş {nextWorkDate} başlıyor."

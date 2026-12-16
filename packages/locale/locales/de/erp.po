@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# markiertes Teil benötigt einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.} other {# markierte Teile benötigen einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} weitere"
 
 msgid "{name} at {station}"
 msgstr "{name} an {station}"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Drucker in den Druckeinstellungen hinzufügen, um Etiketten direkt zu drucken."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Fügen Sie {list} einen zugesagten Termin hinzu, bevor Sie diese Bestellung genehmigen."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Fügen Sie {list} einen zugesagten Termin hinzu, bevor Sie diese Bestellung abschließen."
 
 msgid "Add a requirement"
 msgstr "Anforderung hinzufügen"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "Losbildung"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "BCC E-Mail"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "Keine Seriennummer vorhanden?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Nicht senden"
 
 msgid "Don't show this again"
 msgstr "Nicht wieder anzeigen"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "Ausgeblendet"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Für die anderen Empfänger nicht sichtbar"
 
 msgid "Hidden on this step"
 msgstr "In diesem Schritt ausgeblendet"
@@ -17361,8 +17361,8 @@ msgstr "Dies löscht diese Bestellung samt allen Positionen dauerhaft, unabhäng
 msgid "It shows with no hours until you add some."
 msgstr "Es wird ohne Stunden angezeigt, bis Sie einige hinzufügen."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "Er bleibt ein Entwurf, den Sie selbst buchen: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "Sie bleibt als Entwurf bestehen, damit Sie sie buchen können."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "Er bleibt bis {date} ein Entwurf, den Sie bearbeiten können. Danach wird er gebucht und gemäß der Fakturierung der Vereinbarung versandt."
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Nichts wurde importiert. Beheben Sie diese Positionen:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Es wird nichts gesendet."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Noch nichts. Ein Schritt bietet Werte erst nach der Konfiguration an."
@@ -24726,6 +24726,9 @@ msgstr "Gebucht <0/> von <1/>"
 msgid "Posted At"
 msgstr "Gepostet am"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Wird beim nächsten täglichen Lauf automatisch gebucht und danach wie in der Fakturierung der Vereinbarung festgelegt versendet. Buchen Sie sie selbst, um sie früher zu versenden."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "Am {automateOn} automatisch gebucht, danach gemäß der Fakturierung der Vereinbarung versandt. Buchen Sie selbst, um früher zu versenden."
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "Einmal verbucht, keine Korrektionen."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Ohne Versand gebucht. Sie können sie später aus der Rechnung versenden."
 
 msgid "Posting"
 msgstr "Buchung"
@@ -24773,6 +24776,9 @@ msgstr "Bucht am {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Bucht eine neue Buchung mit umgekehrtem Vorzeichen für alle Beträge zu dem von Ihnen gewählten Datum und markiert diese Buchung als Storniert. Das Datum darf nicht vor dem Buchungsdatum dieser Buchung oder in einer abgeschlossenen Periode liegen."
+
+msgid "Posts next run"
+msgstr "Wird beim nächsten Lauf gebucht"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Bucht die Rechnung und versendet sie über Ihr verbundenes Stripe-Konto mit einem Zahlungslink. Eine Rechnung für einen Kunden ohne verbundenen Stripe-Kunden wird gebucht und als nicht versendet markiert."
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "Suchen oder erstellen..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "E-Mail suchen oder eingeben..."
 
 msgid "Search parts..."
 msgstr "Teile durchsuchen..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "RFQ an Lieferanten senden"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Kostenvoranschlag versenden"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Rechnung versenden"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Bestellung versenden"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Angebot versenden"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Kundenauftrag versenden"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Lieferantenangebot versenden"
 
 msgid "Send to Carbon"
 msgstr "An Carbon senden"
@@ -33548,6 +33554,9 @@ msgstr "Die neue Versionsnummer der Verfahrensanweisung"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Die nächste {departmentName} Arbeit an diesem Standort beginnt {nextWorkDate}."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "Der nächste tägliche Lauf bucht sie und versendet sie wie in der Fakturierung der Vereinbarung festgelegt."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Die nächste geplante Arbeit an diesem Standort beginnt {nextWorkDate}."

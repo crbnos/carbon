@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wybierz dostawcę albo odznacz ją.} few {# zaznaczone części wymagają dostawcy. Wybierz dostawcę albo odznacz je.} many {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.} other {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} więcej"
 
 msgid "{name} at {station}"
 msgstr "{name} na {station}"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Dodaj drukarkę w ustawieniach drukowania, aby drukować etykiety bezpośrednio."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "Przed zatwierdzeniem tego zamówienia zakupu dodaj datę potwierdzoną do {list}."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "Przed sfinalizowaniem tego zamówienia zakupu dodaj datę potwierdzoną do {list}."
 
 msgid "Add a requirement"
 msgstr "Dodaj wymaganie"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "Tworzenie Partii Produkcyjnych"
 
 msgid "BCC"
-msgstr ""
+msgstr "UDW"
 
 msgid "BCC Email"
 msgstr "E-mail UDW"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "Nie widzisz numeru seryjnego?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "Nie wysyłaj"
 
 msgid "Don't show this again"
 msgstr "Nie pokazuj tego ponownie"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "Ukryte"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "Ukryte przed pozostałymi odbiorcami"
 
 msgid "Hidden on this step"
 msgstr "Ukryte na tym kroku"
@@ -17361,8 +17361,8 @@ msgstr "Trwale usuwa to zamówienie zakupu wraz ze wszystkimi jego pozycjami, ni
 msgid "It shows with no hours until you add some."
 msgstr "Pokazuje zero godzin, aż dodasz jakieś."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "Pozostaje wersją roboczą do zaksięgowania przez Ciebie: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "Pozostaje wersją roboczą do zaksięgowania przez Ciebie."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "Pozostaje wersją roboczą, którą możesz edytować do {date}. Potem zostanie zaksięgowana i wysłana zgodnie z ustawieniem Fakturowania w umowie."
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "Nic nie zostało zaimportowane. Napraw te pozycje:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "Nic nie zostanie wysłane."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nic jeszcze. Krok oferuje wartości dopiero po skonfigurowaniu."
@@ -24726,6 +24726,9 @@ msgstr "Zaksięgowano <0/> przez <1/>"
 msgid "Posted At"
 msgstr "Opublikowano o"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Zostanie automatycznie zaksięgowana podczas następnego codziennego przebiegu, a następnie wysłana zgodnie z ustawieniem Fakturowania w umowie. Zaksięguj ją samodzielnie, aby wysłać wcześniej."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "Zostanie automatycznie zaksięgowana {automateOn}, a potem wysłana zgodnie z ustawieniem Fakturowania w umowie. Zaksięguj ją samodzielnie, aby wysłać wcześniej."
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "Opublikowane raz, bez korekt."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "Zaksięgowano bez wysyłania. Możesz ją wysłać później z poziomu faktury."
 
 msgid "Posting"
 msgstr "Księgowanie"
@@ -24773,6 +24776,9 @@ msgstr "Zaksięgowanie {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Zaksięguje nowy zapis z odwróconym znakiem wszystkich kwot, na wybrany przez Ciebie dzień, i oznaczy ten zapis jako wystornowany. Data nie może być wcześniejsza niż data księgowania tego zapisu ani przypadać w zamkniętym okresie."
+
+msgid "Posts next run"
+msgstr "Zaksięgowanie w następnym przebiegu"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Zaksięgowuje fakturę i wysyła ją przez powiązane konto Stripe z linkiem do płatności. Faktura dla klienta bez powiązanego klienta Stripe jest zaksięgowana i oznaczona jako niewysłana."
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "Szukaj lub utwórz..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "Szukaj lub wpisz e-mail..."
 
 msgid "Search parts..."
 msgstr "Wyszukaj części..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "Wyślij zapytanie ofertowe do dostawców"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "Wyślij kosztorys"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "Wyślij fakturę"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "Wyślij zamówienie zakupu"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "Wyślij ofertę"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "Wyślij zamówienie sprzedaży"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "Wyślij ofertę dostawcy"
 
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"
@@ -33548,6 +33554,9 @@ msgstr "Nowy numer wersji procedury"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Następna praca {departmentName} w tej lokalizacji rozpoczyna się {nextWorkDate}."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "Podczas następnego codziennego przebiegu zostanie zaksięgowana i wysłana zgodnie z ustawieniem Fakturowania w umowie."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Następna zaplanowana praca na tej lokalizacji rozpoczyna się {nextWorkDate}."

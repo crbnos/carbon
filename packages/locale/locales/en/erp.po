@@ -17361,8 +17361,8 @@ msgstr "It permanently deletes this purchase order and all of its lines, whateve
 msgid "It shows with no hours until you add some."
 msgstr "It shows with no hours until you add some."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "It stays a draft for you to post: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "It stays a draft for you to post."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
@@ -24726,6 +24726,9 @@ msgstr "Posted <0/> by <1/>"
 msgid "Posted At"
 msgstr "Posted At"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 
@@ -24773,6 +24776,9 @@ msgstr "Posts {automateOn}"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+
+msgid "Posts next run"
+msgstr "Posts next run"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
@@ -33548,6 +33554,9 @@ msgstr "The new version number of the procedure"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "The next {departmentName} work at this location starts {nextWorkDate}."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "The next daily run posts it and sends it as the agreement's Invoicing says."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "The next scheduled work at this location starts {nextWorkDate}."

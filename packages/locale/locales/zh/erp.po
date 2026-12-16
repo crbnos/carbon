@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "还有 {more} 个"
 
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "在打印设置中添加打印机以直接打印标签。"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "审批此采购订单前，请先为 {list} 添加承诺日期。"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "确认此采购订单前，请先为 {list} 添加承诺日期。"
 
 msgid "Add a requirement"
 msgstr "添加要求"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "分批"
 
 msgid "BCC"
-msgstr ""
+msgstr "密送"
 
 msgid "BCC Email"
 msgstr "抄送(BCC)电子邮件"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "看不到序列号？"
 
 msgid "Don't send"
-msgstr ""
+msgstr "不发送"
 
 msgid "Don't show this again"
 msgstr "不再显示"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "已隐藏"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "其他收件人不可见"
 
 msgid "Hidden on this step"
 msgstr "在此步骤中隐藏"
@@ -17361,8 +17361,8 @@ msgstr "无论状态或审批情况如何，都将永久删除此采购订单及
 msgid "It shows with no hours until you add some."
 msgstr "添加工时后才会显示。"
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "它将保持为草稿，由您过账：{holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "它将保持草稿状态，等待您过账。"
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "它将保持草稿状态，您可在 {date} 之前编辑。之后将按协议中的开票设置过账并发送。"
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "未导入任何内容。修复这些行："
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "不会发送任何内容。"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "暂无内容。步骤配置后才会提供值。"
@@ -24726,6 +24726,9 @@ msgstr "由 <1/> 过账于 <0/>"
 msgid "Posted At"
 msgstr "过账时间"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "将由下一次每日运行自动过账，然后按协议中“开票”的设定发送。如需更快发送，请自行过账。"
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "将于 {automateOn} 自动过账，之后按协议中的开票设置发送。您可以自行过账，以便更早发送。"
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "过账一次，无更正。"
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "已过账但未发送。您之后可以从发票中发送。"
 
 msgid "Posting"
 msgstr "过账"
@@ -24773,6 +24776,9 @@ msgstr "将于 {automateOn} 过账"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "按您选择的日期过账一条新分录，所有金额取反，并将本分录标记为已冲销。日期不能早于本分录的过账日期，也不能落在已关闭的期间内。"
+
+msgid "Posts next run"
+msgstr "下次运行时过账"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "过账发票并通过您已连接的Stripe账户发送支付链接。没有关联Stripe客户的客户的发票将被过账并标记为未发送。"
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "搜索或创建..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "搜索或输入电子邮件..."
 
 msgid "Search parts..."
 msgstr "搜索零件..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "发送估价单"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "发送发票"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "发送采购订单"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "发送报价单"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "发送销售订单"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "发送供应商报价"
 
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
@@ -33548,6 +33554,9 @@ msgstr "程序文件的新版本号"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "此地点下一个 {departmentName} 工作开始于 {nextWorkDate}。"
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "下一次每日运行将其过账，并按协议中的开票设置发送。"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "该地点的下一个排程工作开始于 {nextWorkDate}。"

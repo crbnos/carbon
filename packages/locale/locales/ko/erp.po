@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {선택한 부품 #개에 공급업체가 필요합니다. 공급업체를 선택하거나 선택을 해제하세요.} other {선택한 부품 #개에 공급업체가 필요합니다. 공급업체를 선택하거나 선택을 해제하세요.}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} 더 보기"
 
 msgid "{name} at {station}"
 msgstr "{name} {station}에서"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "라벨을 직접 출력하려면 인쇄 설정에서 프린터를 추가하세요."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "이 발주서를 승인하기 전에 {list}에 약속일을 추가하세요."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "이 발주서를 확정하기 전에 {list}에 약속일을 추가하세요."
 
 msgid "Add a requirement"
 msgstr "요구사항 추가"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "배치 처리"
 
 msgid "BCC"
-msgstr ""
+msgstr "숨은참조"
 
 msgid "BCC Email"
 msgstr "숨은 참조 이메일"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "시리얼 번호가 보이지 않으세요?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "보내지 않음"
 
 msgid "Don't show this again"
 msgstr "다시 표시하지 않기"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "숨김"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "다른 수신자에게 표시되지 않음"
 
 msgid "Hidden on this step"
 msgstr "이 단계에서 숨김"
@@ -17361,8 +17361,8 @@ msgstr "상태나 승인 여부와 관계없이 이 발주서와 모든 라인�
 msgid "It shows with no hours until you add some."
 msgstr "시간을 추가할 때까지 시간이 없이 표시됩니다."
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "직접 전기할 때까지 초안으로 남습니다: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "초안 상태로 남아 직접 전기할 수 있습니다."
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "{date}까지는 편집할 수 있는 초안으로 남습니다. 이후 계약의 송장 관리 설정에 따라 전기되고 발송됩니다."
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "가져온 것이 없습니다. 다음 라인을 수정하세요:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "아무것도 전송되지 않습니다."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "아직 없습니다. 단계는 구성된 후에만 값을 제공합니다."
@@ -24726,6 +24726,9 @@ msgstr "<1/>에 의해 <0/>에 전기됨"
 msgid "Posted At"
 msgstr "전기 일시"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "다음 일일 실행 때 자동으로 전기된 후, 계약의 송장 관리 설정에 따라 전송됩니다. 더 빨리 보내려면 직접 전기하세요."
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "{automateOn}에 자동으로 전기되고, 이후 계약의 송장 관리 설정에 따라 발송됩니다. 더 빨리 보내려면 직접 전기하세요."
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "한 번 게시되었으며 수정되지 않았습니다."
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "전송 없이 전기되었습니다. 나중에 송장에서 전송할 수 있습니다."
 
 msgid "Posting"
 msgstr "전기"
@@ -24773,6 +24776,9 @@ msgstr "{automateOn} 전기 예정"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "선택한 날짜로 모든 금액의 부호를 반대로 한 새 전표를 전기하고, 이 전표를 역분개됨으로 표시합니다. 날짜는 이 전표의 전기일보다 이전이거나 마감된 기간에 속할 수 없습니다."
+
+msgid "Posts next run"
+msgstr "다음 실행 시 전기"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "송장을 전기하고 연결된 Stripe 계정을 통해 지불 링크와 함께 전송합니다. 연결된 Stripe 고객이 없는 고객의 송장은 전기되고 미발송으로 표시됩니다."
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "검색 또는 생성..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "검색 또는 이메일 입력..."
 
 msgid "Search parts..."
 msgstr "부품 검색..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "공급업체에 RFQ 전송"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "견적서 보내기"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "송장 보내기"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "발주서 보내기"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "견적서 보내기"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "수주 보내기"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "공급업체 견적 보내기"
 
 msgid "Send to Carbon"
 msgstr "Carbon에 보내기"
@@ -33548,6 +33554,9 @@ msgstr "절차서의 새로운 버전 번호"
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "이 사업장에서 다음 {departmentName} 작업은 {nextWorkDate}에 시작합니다."
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "다음 일일 실행 시 전기되고, 계약의 송장 관리 설정에 따라 전송됩니다."
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "이 사업장의 다음 예약된 작업은 {nextWorkDate}에 시작됩니다."

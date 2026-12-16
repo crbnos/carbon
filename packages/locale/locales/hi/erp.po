@@ -1290,7 +1290,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# चिह्नित पार्ट को आपूर्तिकर्ता चाहिए। एक चुनें या उसका चिह्न हटाएँ।} other {# चिह्नित पार्ट्स को आपूर्तिकर्ता चाहिए। उनमें से एक चुनें या उनके चिह्न हटाएँ।}}"
 
 msgid "{more} more"
-msgstr ""
+msgstr "{more} और"
 
 msgid "{name} at {station}"
 msgstr "{name} {station} पर"
@@ -3338,10 +3338,10 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "प्रिंटिंग सेटिंग्स में एक प्रिंटर जोड़ें ताकि लेबल सीधे प्रिंट कर सकें।"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr ""
+msgstr "इस क्रय आदेश को अनुमोदित करने से पहले {list} में वादा की गई तिथि जोड़ें।"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
-msgstr ""
+msgstr "इस क्रय आदेश को अंतिम रूप देने से पहले {list} में वादा की गई तिथि जोड़ें।"
 
 msgid "Add a requirement"
 msgstr "एक आवश्यकता जोड़ें"
@@ -6180,7 +6180,7 @@ msgid "Batching"
 msgstr "बैचिंग"
 
 msgid "BCC"
-msgstr ""
+msgstr "BCC"
 
 msgid "BCC Email"
 msgstr "बीसीसी ईमेल"
@@ -11990,7 +11990,7 @@ msgid "Don't see a serial number?"
 msgstr "सीरियल नंबर नहीं दिख रहा?"
 
 msgid "Don't send"
-msgstr ""
+msgstr "न भेजें"
 
 msgid "Don't show this again"
 msgstr "दोबारा न दिखाएं"
@@ -15755,7 +15755,7 @@ msgid "Hidden"
 msgstr "छिपा हुआ"
 
 msgid "Hidden from the other recipients"
-msgstr ""
+msgstr "अन्य प्राप्तकर्ताओं से छिपा हुआ"
 
 msgid "Hidden on this step"
 msgstr "इस चरण पर छिपा हुआ"
@@ -17361,8 +17361,8 @@ msgstr "इसकी स्थिति या अनुमोदन चाह�
 msgid "It shows with no hours until you add some."
 msgstr "यह शून्य घंटे के साथ दिखाई देता है जब तक आप कुछ न जोड़ें।"
 
-msgid "It stays a draft for you to post: {holdReason}"
-msgstr "यह आपके पोस्ट करने के लिए ड्राफ्ट ही रहेगा: {holdReason}"
+msgid "It stays a draft for you to post."
+msgstr "यह आपके पोस्ट करने के लिए ड्राफ्ट ही रहेगा।"
 
 msgid "It stays a draft you can edit until {date}. Then it is posted and sent as the agreement's Invoicing says."
 msgstr "यह {date} तक ड्राफ्ट रहेगा, जिसे आप संपादित कर सकते हैं। उसके बाद इसे पोस्ट करके अनुबंध की बिलिंग शर्तों के अनुसार भेजा जाएगा।"
@@ -22360,7 +22360,7 @@ msgid "Nothing was imported. Fix these lines:"
 msgstr "कुछ भी आयात नहीं किया गया। ये लाइनें ठीक करें:"
 
 msgid "Nothing will be sent."
-msgstr ""
+msgstr "कुछ भी नहीं भेजा जाएगा।"
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "अभी कुछ नहीं। एक चरण केवल तभी मान प्रदान करता है जब इसे कॉन्फ़िगर किया जाता है।"
@@ -24726,6 +24726,9 @@ msgstr "<1/> द्वारा <0/> पोस्ट किया गया"
 msgid "Posted At"
 msgstr "पोस्ट किया गया"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "अगले दैनिक रन में स्वतः पोस्ट किया जाएगा, फिर अनुबंध की बिलिंग सेटिंग के अनुसार भेजा जाएगा। जल्दी भेजने के लिए इसे स्वयं पोस्ट करें।"
+
 msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
 msgstr "{automateOn} को स्वचालित रूप से पोस्ट किया जाएगा, फिर अनुबंध की बिलिंग शर्तों के अनुसार भेजा जाएगा। इसे जल्दी भेजने के लिए स्वयं पोस्ट करें।"
 
@@ -24751,7 +24754,7 @@ msgid "Posted once, no corrections."
 msgstr "एक बार पोस्ट किया गया, कोई सुधार नहीं।"
 
 msgid "Posted without sending. You can send it from the invoice later."
-msgstr ""
+msgstr "बिना भेजे पोस्ट किया गया। आप बाद में चालान से इसे भेज सकते हैं।"
 
 msgid "Posting"
 msgstr "पोस्टिंग"
@@ -24773,6 +24776,9 @@ msgstr "{automateOn} को पोस्ट होगा"
 
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "चुनी गई तारीख पर, हर राशि का चिह्न उलटकर एक नई प्रविष्टि पोस्ट करता है, और इस प्रविष्टि को प्रतिवर्तित चिह्नित करता है। तारीख इस प्रविष्टि की पोस्टिंग तिथि से पहले या बंद अवधि में नहीं हो सकती।"
+
+msgid "Posts next run"
+msgstr "अगले रन में पोस्ट होगा"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "चालान पोस्ट करता है और इसे आपके जुड़े हुए Stripe खाते के माध्यम से भुगतान लिंक के साथ भेजता है। एक ग्राहक के लिए बिना लिंक किए गए Stripe ग्राहक के साथ एक चालान पोस्ट किया जाता है और अनभेजा के रूप में चिह्नित किया जाता है।"
@@ -29132,7 +29138,7 @@ msgid "Search or create..."
 msgstr "खोजें या बनाएँ..."
 
 msgid "Search or enter email..."
-msgstr ""
+msgstr "ईमेल खोजें या दर्ज करें..."
 
 msgid "Search parts..."
 msgstr "पार्ट्स को खोजें..."
@@ -29654,22 +29660,22 @@ msgid "Send RFQ to Suppliers"
 msgstr "आपूर्तिकर्ताओं को RFQ भेजें"
 
 msgid "Send the estimate"
-msgstr ""
+msgstr "अनुमान भेजें"
 
 msgid "Send the invoice"
-msgstr ""
+msgstr "चालान भेजें"
 
 msgid "Send the purchase order"
-msgstr ""
+msgstr "क्रय आदेश भेजें"
 
 msgid "Send the quote"
-msgstr ""
+msgstr "कोटेशन भेजें"
 
 msgid "Send the sales order"
-msgstr ""
+msgstr "विक्रय आदेश भेजें"
 
 msgid "Send the supplier quote"
-msgstr ""
+msgstr "आपूर्तिकर्ता कोटेशन भेजें"
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
@@ -33548,6 +33554,9 @@ msgstr "कार्यविधि की नई संस्करण सं�
 
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला {departmentName} कार्य {nextWorkDate} को शुरू होता है।"
+
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "अगला दैनिक रन इसे पोस्ट करेगा और अनुबंध की बिलिंग सेटिंग के अनुसार भेजेगा।"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला शेड्यूल किया गया काम {nextWorkDate} से शुरू होता है।"

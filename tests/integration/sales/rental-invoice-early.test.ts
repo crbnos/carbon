@@ -466,19 +466,35 @@ test("an early invoice reads Scheduled while its agreement posts, and Draft once
   );
 });
 
-test("an early invoice under Draft Only stays a draft the daily automation never takes", async ({
+// The day is kept whatever the mode, so a later switch to a mode that posts
+// takes an early invoice on its day: never at once, as the run's own fresh
+// drafts are, though an API caller's draft is `system`'s too.
+test("an early invoice under Draft Only stays a draft, and after a switch to a mode that posts is automated on its day, never before", async ({
   db
 }) => {
   const f = await createRental(db, { invoiceAutomation: "Draft Only" });
-  const drafted = await earlyInvoice(f, 1);
-  expect(await automation(f, drafted.invoiceId)).toEqual({
+  await earlyInvoice(f, 1);
+  const november = await earlyInvoice(f, 1);
+  expect(await automation(f, november.invoiceId)).toEqual({
     status: "Draft",
     automationHoldReason: null,
-    automateOn: null
+    automateOn: "2026-11-01"
   });
-  expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
-    []
-  );
+  const automated = (today: string) =>
+    findInvoicesToAutomate(f.db, f.companyId, today).then((invoices) =>
+      invoices.map((invoice) => invoice.invoiceId)
+    );
+  expect(await automated("2027-01-01")).toEqual([]);
+
+  await f.db
+    .updateTable("rentalAgreement")
+    .set({ invoiceAutomation: "Post and Email" })
+    .where("id", "=", f.agreementId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  expect(await automated("2026-10-31")).not.toContain(november.invoiceId);
+  expect(await automated("2026-11-01")).toContain(november.invoiceId);
 });
 
 test("an early invoice with a charge billed separately is held, as the daily run holds that charge", async ({
@@ -501,7 +517,7 @@ test("an early invoice with a charge billed separately is held, as the daily run
   expect(await automation(f, drafted.invoiceId)).toEqual({
     status: "Draft",
     automationHoldReason: RENTAL_HOLD_CHARGES,
-    automateOn: null
+    automateOn: "2026-10-05"
   });
   expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
     []
