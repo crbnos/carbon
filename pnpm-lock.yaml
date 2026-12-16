@@ -410,7 +410,7 @@ overrides:
   nanoid@3: 3.3.18
   nanoid@5: 5.1.16
   next: 16.4.6
-  postcss: 8.5.29
+  postcss: 8.5.32
   postcss-selector-parser@6: 6.1.5
   protobufjs: 7.6.5
   qs: 6.16.1
@@ -468,9 +468,6 @@ importers:
       '@types/node':
         specifier: '26'
         version: 26.6.11
-      babel-plugin-macros:
-        specifier: 3.1.0
-        version: 3.1.0
       cli-table3:
         specifier: ^0.6.5
         version: 0.6.5
@@ -989,7 +986,7 @@ importers:
         version: 0.44.0
       motion:
         specifier: 'catalog:'
-        version: 12.38.0(react-dom@18.3.1)(react@18.3.1)
+        version: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -1380,7 +1377,7 @@ importers:
         version: 1.10.0
       motion:
         specifier: 'catalog:'
-        version: 12.38.0(react-dom@18.3.1)(react@18.3.1)
+        version: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -1873,7 +1870,7 @@ importers:
         version: 16.15.14(@types/mdx@2.0.14)(@types/react-dom@18.3.7)(@types/react@18.3.28)(fumadocs-core@16.15.14)(next@16.4.6)(react-dom@18.3.1)(react@18.3.1)(tailwindcss@4.3.0)
       motion:
         specifier: ^12
-        version: 12.38.0(react-dom@18.3.1)(react@18.3.1)
+        version: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1)
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.65.1)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@18.3.1)(react@18.3.1)
@@ -2432,8 +2429,8 @@ importers:
         specifier: 18.3.28
         version: 18.3.28
       postcss:
-        specifier: 8.5.29
-        version: 8.5.29
+        specifier: 8.5.32
+        version: 8.5.32
       react-icons:
         specifier: 'catalog:'
         version: 5.6.0(react@18.3.1)
@@ -3562,7 +3559,7 @@ importers:
         version: 8.1.0
       motion:
         specifier: 'catalog:'
-        version: 12.38.0(react-dom@18.3.1)(react@18.3.1)
+        version: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1)
       nprogress:
         specifier: 0.2.0
         version: 0.2.0
@@ -4867,6 +4864,12 @@ packages:
     peerDependencies:
       emoji-mart: ^5.2
       react: 18.3.1
+
+  '@emotion/is-prop-valid@1.4.0':
+    resolution: {integrity: sha512-QgD4fyscGcbbKwJmqNvUMSE02OsHUa+lAWKdEUIJKgqe5IwRSKd7+KhibEWdaKwgjLj0DRSHA9biAIqGBk05lw==}
+
+  '@emotion/memoize@0.9.0':
+    resolution: {integrity: sha512-30FAj7/EoJ5mwVPOWhAyCX+FPfMDrVecJAM+Iw9NRoSl4BBAQeqj4cApHHUXOVvIPgLVDsCFoz/hGD+5QQD1GQ==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -14619,20 +14622,20 @@ packages:
     resolution: {integrity: sha512-hpr+J05B2FVYUAXHeK1YyI267J/dDDhMU6B6civm8hSY1jYJnBXxzKDKDswzJmtLHryrjhnDjqqp/49t8FALew==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
-      postcss: 8.5.29
+      postcss: 8.5.32
 
   postcss-js@4.1.0:
     resolution: {integrity: sha512-oIAOTqgIo7q2EOwbhb8UalYePMvYoIeRY2YKntdpFQXNosSu3vLrniGgmH9OKs/qAkfoj5oB3le/7mINW1LCfw==}
     engines: {node: ^12 || ^14 || >= 16}
     peerDependencies:
-      postcss: 8.5.29
+      postcss: 8.5.32
 
   postcss-load-config@6.0.1:
     resolution: {integrity: sha512-oPtTM4oerL+UXmx+93ytZVN82RrlY/wPUV8IeDxFrzIjXOLF1pN+EmKPLbubvKHT2HC20xXsCAH2Z+CKV6Oz/g==}
     engines: {node: '>= 18'}
     peerDependencies:
       jiti: '>=1.21.0'
-      postcss: 8.5.29
+      postcss: 8.5.32
       yaml: ^2.4.2
     peerDependenciesMeta:
       jiti:
@@ -14646,7 +14649,7 @@ packages:
     resolution: {integrity: sha512-HQbt28KulC5AJzG+cZtj9kvKB93CFCdLvog1WFLf1D+xmMvPGlBstkpTEZfK5+AN9hfJocyBFCNiqyS48bpgzQ==}
     engines: {node: '>=12.0'}
     peerDependencies:
-      postcss: 8.5.29
+      postcss: 8.5.32
 
   postcss-selector-parser@6.1.5:
     resolution: {integrity: sha512-TEHFzb5KRDKaOgJ4TYE+0jyJtFbjLvkdVOu0fZ2b6MTWzoqZd4Le+61aEppWkvTlYePgOX4ATL1wsAIPMLTw6Q==}
@@ -14655,8 +14658,8 @@ packages:
   postcss-value-parser@4.2.0:
     resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
 
-  postcss@8.5.29:
-    resolution: {integrity: sha512-49cGhUbXj8Qenv0iTMxA1cFBzxXoctpC9Ujd77t1WcbJIr6nF/eI7g/8MgxrYldFRuAXvja7xQRwavoW7kgrxQ==}
+  postcss@8.5.32:
+    resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
     engines: {node: ^10 || ^12 || >=14}
 
   postgres-array@2.0.0:
@@ -17688,6 +17691,14 @@ snapshots:
     dependencies:
       emoji-mart: 5.6.0
       react: 18.3.1
+
+  '@emotion/is-prop-valid@1.4.0':
+    dependencies:
+      '@emotion/memoize': 0.9.0
+    optional: true
+
+  '@emotion/memoize@0.9.0':
+    optional: true
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -23100,7 +23111,7 @@ snapshots:
       '@alloc/quick-lru': 5.2.0
       '@tailwindcss/node': 4.3.1
       '@tailwindcss/oxide': 4.3.1
-      postcss: 8.5.29
+      postcss: 8.5.32
       tailwindcss: 4.3.1
 
   '@tailwindcss/typography@0.5.19(tailwindcss@4.3.0)':
@@ -23802,7 +23813,8 @@ snapshots:
     dependencies:
       '@types/node': 26.6.11
 
-  '@types/parse-json@4.0.2': {}
+  '@types/parse-json@4.0.2':
+    optional: true
 
   '@types/pg-pool@2.0.7':
     dependencies:
@@ -24501,6 +24513,7 @@ snapshots:
       '@babel/runtime': 7.29.10
       cosmiconfig: 7.1.0
       resolve: 1.22.13
+    optional: true
 
   bail@2.0.2: {}
 
@@ -24957,6 +24970,7 @@ snapshots:
       parse-json: 5.2.0
       path-type: 4.0.0
       yaml: 1.10.3
+    optional: true
 
   cosmiconfig@8.3.6(typescript@7.1.0-beta):
     dependencies:
@@ -25880,12 +25894,13 @@ snapshots:
 
   forwarded@0.2.0: {}
 
-  framer-motion@12.40.0(react-dom@18.3.1)(react@18.3.1):
+  framer-motion@12.40.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1):
     dependencies:
       motion-dom: 12.40.0
       motion-utils: 12.39.0
       tslib: 2.8.1
     optionalDependencies:
+      '@emotion/is-prop-valid': 1.4.0
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
@@ -27659,11 +27674,12 @@ snapshots:
 
   motion-utils@13.3.0: {}
 
-  motion@12.38.0(react-dom@18.3.1)(react@18.3.1):
+  motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1):
     dependencies:
-      framer-motion: 12.40.0(react-dom@18.3.1)(react@18.3.1)
+      framer-motion: 12.40.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1)
       tslib: 2.8.1
     optionalDependencies:
+      '@emotion/is-prop-valid': 1.4.0
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
@@ -27707,7 +27723,7 @@ snapshots:
       '@swc/helpers': 0.5.23
       baseline-browser-mapping: 2.11.28
       caniuse-lite: 1.0.30001816
-      postcss: 8.5.29
+      postcss: 8.5.32
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
       styled-jsx: 5.1.6(@babel/core@7.29.6)(babel-plugin-macros@3.1.0)(react@18.3.1)
@@ -28162,29 +28178,29 @@ snapshots:
 
   pofile-ts@4.0.3: {}
 
-  postcss-import@15.1.0(postcss@8.5.29):
+  postcss-import@15.1.0(postcss@8.5.32):
     dependencies:
-      postcss: 8.5.29
+      postcss: 8.5.32
       postcss-value-parser: 4.2.0
       read-cache: 1.0.0
       resolve: 1.22.13
 
-  postcss-js@4.1.0(postcss@8.5.29):
+  postcss-js@4.1.0(postcss@8.5.32):
     dependencies:
       camelcase-css: 2.0.1
-      postcss: 8.5.29
+      postcss: 8.5.32
 
-  postcss-load-config@6.0.1(jiti@1.21.7)(postcss@8.5.29)(yaml@2.9.1):
+  postcss-load-config@6.0.1(jiti@1.21.7)(postcss@8.5.32)(yaml@2.9.1):
     dependencies:
       lilconfig: 3.1.3
     optionalDependencies:
       jiti: 1.21.7
-      postcss: 8.5.29
+      postcss: 8.5.32
       yaml: 2.9.1
 
-  postcss-nested@6.2.0(postcss@8.5.29):
+  postcss-nested@6.2.0(postcss@8.5.32):
     dependencies:
-      postcss: 8.5.29
+      postcss: 8.5.32
       postcss-selector-parser: 6.1.5
 
   postcss-selector-parser@6.1.5:
@@ -28194,7 +28210,7 @@ snapshots:
 
   postcss-value-parser@4.2.0: {}
 
-  postcss@8.5.29:
+  postcss@8.5.32:
     dependencies:
       nanoid: 3.3.18
       picocolors: 1.1.1
@@ -29774,11 +29790,11 @@ snapshots:
       normalize-path: 3.0.0
       object-hash: 3.0.0
       picocolors: 1.1.1
-      postcss: 8.5.29
-      postcss-import: 15.1.0(postcss@8.5.29)
-      postcss-js: 4.1.0(postcss@8.5.29)
-      postcss-load-config: 6.0.1(jiti@1.21.7)(postcss@8.5.29)(yaml@2.9.1)
-      postcss-nested: 6.2.0(postcss@8.5.29)
+      postcss: 8.5.32
+      postcss-import: 15.1.0(postcss@8.5.32)
+      postcss-js: 4.1.0(postcss@8.5.32)
+      postcss-load-config: 6.0.1(jiti@1.21.7)(postcss@8.5.32)(yaml@2.9.1)
+      postcss-nested: 6.2.0(postcss@8.5.32)
       postcss-selector-parser: 6.1.5
       resolve: 1.22.13
       sucrase: 3.35.1
@@ -30331,7 +30347,7 @@ snapshots:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
-      postcss: 8.5.29
+      postcss: 8.5.32
       rollup: 4.60.1
       tinyglobby: 0.2.17
     optionalDependencies:
@@ -30345,7 +30361,7 @@ snapshots:
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
-      postcss: 8.5.29
+      postcss: 8.5.32
       rolldown: 1.2.19
       tinyglobby: 0.2.17
     optionalDependencies:
@@ -30500,7 +30516,8 @@ snapshots:
 
   yallist@4.0.0: {}
 
-  yaml@1.10.3: {}
+  yaml@1.10.3:
+    optional: true
 
   yaml@2.9.1: {}
 
