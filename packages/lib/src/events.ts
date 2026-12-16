@@ -107,6 +107,8 @@ export type Events = {
     data: {
       to: string | string[];
       cc?: string | string[];
+      // Gets a copy the other recipients can't see.
+      bcc?: string | string[];
       from?: string;
       subject: string;
       text: string;

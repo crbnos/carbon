@@ -16,7 +16,7 @@ import {
   withFailureMessage
 } from "@carbon/api/refusal";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
-import type { Database, Json } from "@carbon/database";
+import { Constants, type Database, type Json } from "@carbon/database";
 import {
   fetchAllByIds,
   fetchAllFromTable,
@@ -267,7 +267,8 @@ import type {
 import {
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
-  isPurchaseOrderMissingPromisedDate,
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal,
   leaseDetailFields,
   leaseLineColumns,
   leaseLinePaymentFields,
@@ -504,9 +505,7 @@ export async function duplicatePurchaseOrder(
       companyId,
       createdBy: userId
     }));
-    const lineInsert = await client
-      .from("purchaseOrderLine")
-      .insert(lineRows as never);
+    const lineInsert = await client.from("purchaseOrderLine").insert(lineRows);
     if (lineInsert.error) {
       // Best-effort rollback so we don't leave an orphan header.
       await deletePurchaseOrder(client, newId);
@@ -615,12 +614,14 @@ export async function getSupplierBankAccounts(
 export async function upsertSupplierBankAccount(
   db: Kysely<KyselyDatabase>,
   bankAccount:
-    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
+    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id" | "bankCode"> & {
+        bankCode?: string | null;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
+    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id" | "bankCode"> & {
+        bankCode?: string | null;
         id: string;
         companyId: string;
         updatedBy: string;
@@ -733,9 +734,9 @@ export async function getPurchaseOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    status?: (typeof purchaseOrderStatusType)[number] | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -766,7 +767,7 @@ export async function getPurchaseOrders(
   }
 
   if (args.status) {
-    query = query.eq("status", args.status as never);
+    query = query.eq("status", args.status);
   }
 
   query = setGenericQueryFilters(query, args, PURCHASE_ORDERS_PAGING);
@@ -987,7 +988,7 @@ export async function getPurchasingPlanning(
   companyId: string,
   periods: string[],
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** Today on the location's calendar (ISO date): the day each item's
      *  planning horizon is counted from. */
     asOf: string;
@@ -1341,7 +1342,7 @@ export async function getSupplierQuotes(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1614,9 +1615,9 @@ export async function getSuppliers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    type: string | null;
-    status: string | null;
+    search?: string | null;
+    type?: string | null;
+    status?: string | null;
   }
 ) {
   let query = client
@@ -1688,7 +1689,7 @@ export const SUPPLIER_STAGES_PAGING: Paging = {
 export async function getSupplierStages(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("supplierStage")
@@ -1780,7 +1781,7 @@ export const SUPPLIER_TYPES_PAGING: Paging = {
 export async function getSupplierTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("supplierType")
@@ -1825,14 +1826,18 @@ export async function insertSupplierContact(
   supplierContact: {
     supplierId: string;
     companyId: string;
-    contact: z.infer<typeof supplierContactValidator>;
+    contact: Omit<z.infer<typeof supplierContactValidator>, "email"> & {
+      email?: string | null;
+    };
     supplierLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
   const { supplierId, companyId, supplierLocationId, contact } =
     supplierContact;
-  if (!hasContactNameOrEmail(contact)) {
+  if (
+    !hasContactNameOrEmail({ ...contact, email: contact.email ?? undefined })
+  ) {
     return { data: null, error: ruleError(contactNameOrEmailMessage.message) };
   }
   try {
@@ -2263,7 +2268,7 @@ async function insertPurchaseOrderVersion(
       hasDelivery: version.delivery !== null,
       ...delivery,
       createdBy: userId
-    } as never)
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   if (version.lines.length === 0) return;
@@ -2283,8 +2288,11 @@ async function insertPurchaseOrderVersion(
           purchaseOrderVersionId: header.id,
           purchaseOrderLineId: id,
           ...columns,
+          purchaseOrderLineType: z
+            .enum(Constants.public.Enums.purchaseOrderLineType)
+            .parse(line.purchaseOrderLineType),
           createdBy: userId
-        } as never;
+        };
       })
     )
     .execute();
@@ -2448,7 +2456,7 @@ export async function restorePurchaseOrderVersion(
       companyId,
       plan.updates.map(({ id, data }) => ({
         id,
-        data: { ...data, ...stamp } as never
+        data: { ...data, ...stamp }
       }))
     );
     if (version.delivery) {
@@ -2459,7 +2467,7 @@ export async function restorePurchaseOrderVersion(
         }
       }
       await updateRowsById(trx, "purchaseOrderDelivery", companyId, [
-        { id: purchaseOrderId, data: { ...delivery, ...stamp } as never }
+        { id: purchaseOrderId, data: { ...delivery, ...stamp } }
       ]);
     }
 
@@ -3573,7 +3581,7 @@ export async function updateSupplierQuoteStatus(
   update: {
     id: string;
     status: (typeof supplierQuoteStatusType)[number];
-    assignee: null | undefined;
+    assignee?: null;
     updatedBy: string;
   }
 ) {
@@ -3608,7 +3616,8 @@ export async function getSupplierTax(
 
 export async function updateSupplierTax(
   client: SupabaseClient<Database>,
-  supplierTax: z.infer<typeof supplierTaxValidator> & {
+  supplierTax: Omit<z.infer<typeof supplierTaxValidator>, "taxExempt"> & {
+    taxExempt?: boolean;
     companyId: string;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
@@ -3914,12 +3923,14 @@ export async function updatePurchaseOrder(
 export async function upsertPurchaseOrderDelivery(
   client: SupabaseClient<Database>,
   purchaseOrderDelivery:
-    | (z.infer<typeof purchaseOrderDeliveryValidator> & {
+    | (Omit<z.infer<typeof purchaseOrderDeliveryValidator>, "dropShipment"> & {
+        dropShipment?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof purchaseOrderDeliveryValidator> & {
+    | (Omit<z.infer<typeof purchaseOrderDeliveryValidator>, "dropShipment"> & {
+        dropShipment?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -4074,17 +4085,26 @@ async function updatePurchaseOrderLineRestatingCompletion(
   };
 }
 
+/** A null `taxCodeId` clears the line's tax code. */
+type PurchaseOrderLineWrite = Omit<
+  z.infer<typeof purchaseOrderLineValidator>,
+  "id" | "taxCodeId" | "taxPercent"
+> & {
+  taxCodeId?: string | null;
+  taxPercent?: number;
+};
+
 export async function upsertPurchaseOrderLine(
   client: SupabaseClient<Database>,
   purchaseOrderLine:
-    | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
+    | (PurchaseOrderLineWrite & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
         /** Projects Phase 3: a line bought for a planning group (no project). */
         planningGroupId?: string;
       })
-    | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
+    | (PurchaseOrderLineWrite & {
         id: string;
         companyId: string;
         updatedBy: string;
@@ -5140,15 +5160,25 @@ export async function upsertPurchaseOrderPayment(
     .single();
 }
 
+/** A null `partNumberDisplay` falls back to the company default. */
+type SupplierWrite = Omit<
+  z.infer<typeof supplierValidator>,
+  "id" | "partNumberDisplay"
+> & {
+  partNumberDisplay?:
+    | z.infer<typeof supplierValidator>["partNumberDisplay"]
+    | null;
+};
+
 export async function upsertSupplier(
   client: SupabaseClient<Database>,
   supplier:
-    | (Omit<z.infer<typeof supplierValidator>, "id"> & {
+    | (SupplierWrite & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof supplierValidator>, "id"> & {
+    | (SupplierWrite & {
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -5511,7 +5541,7 @@ export async function getPurchasingRFQs(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5816,7 +5846,8 @@ export async function upsertPurchasingRFQSuppliers(
  */
 export async function requiredPromisedDateRefusal(
   ctx: ServiceContext,
-  purchaseOrderId: string
+  purchaseOrderId: string,
+  action: "finalize" | "approve" = "finalize"
 ): Promise<string | null> {
   const companyId = ctx.company.id;
   const settings = await getCompanySettings(ctx.asSystem.supabase, companyId);
@@ -5834,9 +5865,18 @@ export async function requiredPromisedDateRefusal(
   const [lines, delivery] = await Promise.all([
     ctx.asSystem.pg
       .selectFrom("purchaseOrderLine")
-      .select(["purchaseOrderLineType", "promisedDate"])
-      .where("companyId", "=", companyId)
-      .where("purchaseOrderId", "=", purchaseOrderId)
+      .leftJoin("item", "item.id", "purchaseOrderLine.itemId")
+      .select([
+        "purchaseOrderLine.purchaseOrderLineType",
+        "purchaseOrderLine.promisedDate",
+        "purchaseOrderLine.description",
+        "item.readableIdWithRevision as itemReadableId"
+      ])
+      .where("purchaseOrderLine.companyId", "=", companyId)
+      .where("purchaseOrderLine.purchaseOrderId", "=", purchaseOrderId)
+      // The order the lines show in (`getPurchaseOrderLines`).
+      .orderBy("purchaseOrderLine.sortOrder")
+      .orderBy("purchaseOrderLine.createdAt")
       .execute(),
     ctx.asSystem.pg
       .selectFrom("purchaseOrderDelivery")
@@ -5845,12 +5885,10 @@ export async function requiredPromisedDateRefusal(
       .where("id", "=", purchaseOrderId)
       .executeTakeFirst()
   ]);
-  return isPurchaseOrderMissingPromisedDate(
-    lines,
-    delivery?.receiptPromisedDate
-  )
-    ? "Add a promised date before you finalize this purchase order."
-    : null;
+  return missingPromisedDateRefusal(
+    linesMissingPromisedDate(lines, delivery?.receiptPromisedDate),
+    action
+  );
 }
 
 /**
@@ -6494,9 +6532,9 @@ export async function getPurchaseReturnOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    status?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -7982,7 +8020,7 @@ export const LEASES_PAGING: Paging = {
 export async function getLeases(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("leases")
@@ -8199,7 +8237,8 @@ export async function deleteLeaseLine(
  *  paid outside Carbon and is Skipped. */
 export async function upsertLeasePayment(
   client: SupabaseClient<Database>,
-  payment: z.infer<typeof leasePaymentValidator> & {
+  payment: Omit<z.infer<typeof leasePaymentValidator>, "paymentType"> & {
+    paymentType?: z.infer<typeof leasePaymentValidator>["paymentType"];
     companyId: string;
     userId: string;
   }
@@ -10789,12 +10828,14 @@ export async function releaseApprovedPurchaseOrder(
     notification,
     supplierContact,
     cc,
+    bcc,
     locale
   }: {
     purchaseOrderId: string;
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
+    bcc?: string[];
     locale?: string;
   }
 ) {
@@ -10827,6 +10868,7 @@ export async function releaseApprovedPurchaseOrder(
           document: true,
           to: email.to,
           cc: cc?.length ? cc : undefined,
+          bcc: bcc?.length ? bcc : undefined,
           from: email.from,
           subject: email.subject,
           html: email.html,
@@ -10866,6 +10908,7 @@ export async function decidePendingPurchaseOrderRequest(
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
+    bcc?: string[];
     locale?: string;
   }
 ) {
@@ -10889,7 +10932,8 @@ export async function decidePendingPurchaseOrderRequest(
   if (decision === "Approved") {
     const promisedDateRule = await requiredPromisedDateRefusal(
       ctx,
-      purchaseOrderId
+      purchaseOrderId,
+      "approve"
     );
     if (promisedDateRule) {
       return new RuleRefusal({ message: promisedDateRule });

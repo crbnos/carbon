@@ -107,6 +107,8 @@ type HeaderProps<T> = {
   withSidebarTrigger?: boolean;
   titleBadge?: ReactNode;
   withSavedView: boolean;
+  // A page's own saved views menu, in the place of the Save View button.
+  viewMenu?: ReactNode;
   withInlineEditing: boolean;
   forceEditMode: boolean;
   withPagination: boolean;
@@ -156,6 +158,7 @@ const TableHeader = <T extends object>({
   forceEditMode,
   withPagination,
   withSavedView,
+  viewMenu,
   withSearch,
   withSelectableRows,
   withColumnOrdering = true,
@@ -221,6 +224,7 @@ const TableHeader = <T extends object>({
     sort === null &&
     !withColumnOrdering &&
     !canSaveView &&
+    !viewMenu &&
     !withCsvExport &&
     !withPagination &&
     // Forced edit mode hides the Edit/Lock toggle, the only control inline
@@ -452,6 +456,8 @@ const TableHeader = <T extends object>({
                 </Tooltip>
               </>
             )}
+
+            {viewMenu}
 
             {withCsvExport && (
               <Download

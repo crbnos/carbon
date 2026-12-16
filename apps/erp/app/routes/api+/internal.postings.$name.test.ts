@@ -178,4 +178,14 @@ describe("the internal postings endpoint", () => {
     ).toBe(404);
     expect(received).toHaveLength(0);
   });
+
+  it("refuses an input its posting's schema does not take", async () => {
+    received.length = 0;
+    const response = await call("issue", {
+      type: "jobOperation",
+      id: "op1"
+    }).run();
+    expect(response.status).toBe(400);
+    expect(received).toHaveLength(0);
+  });
 });

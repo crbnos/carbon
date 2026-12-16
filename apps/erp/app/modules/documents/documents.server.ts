@@ -260,7 +260,7 @@ export const deleteDocument = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDocument(ctx.asCaller.supabase, input.id as never)
+      await service.deleteDocument(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -276,10 +276,7 @@ export const getDocument = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDocument(
-        ctx.asCaller.supabase,
-        input.documentId as never
-      )
+      await service.getDocument(ctx.asCaller.supabase, input.documentId)
     );
   }
 });
@@ -338,7 +335,7 @@ export const getDocuments = defineServiceFn({
       await service.getDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -396,7 +393,7 @@ export const moveDocumentToTrash = defineServiceFn({
       ctx,
       await service.moveDocumentToTrash(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -419,7 +416,7 @@ export const restoreDocument = defineServiceFn({
       ctx,
       await service.restoreDocument(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -443,8 +440,8 @@ export const createDocument = defineServiceFn({
     labels: z.array(z.string().min(1).max(50)).optional(),
     readGroups: z.array(z.string().min(1)).min(1),
     writeGroups: z.array(z.string().min(1)).min(1),
-    path: z.string().optional(),
-    size: z.number().optional(),
+    path: z.string().min(1).describe("The file's storage path."),
+    size: z.number().min(0).describe("The file's size in bytes."),
     sourceDocument: z
       .enum([
         "Job",
@@ -480,7 +477,7 @@ export const createDocument = defineServiceFn({
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
     await service.queueRampAttachmentPush(
@@ -548,7 +545,7 @@ export const updateDocument = defineServiceFn({
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -581,7 +578,7 @@ export const createDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -643,7 +640,7 @@ export const insertUploadedDocument = defineServiceFn({
       ctx,
       await service.insertUploadedDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
     await service.queueRampAttachmentPush(
@@ -671,7 +668,7 @@ export const updateDocumentFavorite = defineServiceFn({
       ctx,
       await service.updateDocumentFavorite(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -698,7 +695,7 @@ export const updateDocumentLabels = defineServiceFn({
       ctx,
       await service.updateDocumentLabels(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -734,7 +731,7 @@ export const insertDocumentExtraction = defineServiceFn({
       ctx,
       await service.insertDocumentExtraction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
