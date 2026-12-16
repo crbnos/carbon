@@ -10553,6 +10553,9 @@ msgstr "Data wymagalności"
 msgid "Date Due"
 msgstr "Data wymagalności"
 
+msgid "Date format"
+msgstr "Format daty"
+
 msgid "Date from"
 msgstr "Data od"
 
@@ -11951,6 +11954,9 @@ msgstr "Treść dokumentu"
 
 msgid "Document Control"
 msgstr "Kontrola dokumentów"
+
+msgid "Document Language and Formats"
+msgstr "Język i formaty dokumentów"
 
 msgid "Document template"
 msgstr "Szablon dokumentu"
@@ -14963,6 +14969,12 @@ msgstr "Status FLSA"
 msgid "Focus on {label}"
 msgstr "Skoncentruj się na {label}"
 
+msgid "Follow company ({example})"
+msgstr "Jak w firmie ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Jak w szablonie ({example})"
+
 msgid "Follows"
 msgstr "Następuje"
 
@@ -17946,6 +17958,9 @@ msgstr "Gwarancja robocizny wygasa"
 
 msgid "Language"
 msgstr "Język"
+
+msgid "Language and formats"
+msgstr "Język i formaty"
 
 msgid "Large"
 msgstr "Duży"
@@ -22464,6 +22479,9 @@ msgstr "Liczba"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Numeruj każdą partię produkcyjną przyjętą w ramach zamówienia zakupu, z numerem zamówienia i datą przyjęcia, np. PO000123-20261116. Druga dostawa tego samego dnia otrzymuje końcówkę -2."
 
+msgid "Number format"
+msgstr "Format liczb"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Liczba jednostek inwentarza na jednostkę zakupu"
 
@@ -24120,6 +24138,9 @@ msgstr "Podgląd PDF"
 
 msgid "PDF Watermark"
 msgstr "Znak wodny PDF"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "Pliki PDF i e-maile, z którymi są wysyłane, zawierają daty i liczby w tym formacie. Szablon dokumentu lub pojedynczy dokument może mieć własne ustawienia."
 
 msgid "Peg"
 msgstr "Powiązanie"
@@ -36339,6 +36360,9 @@ msgstr "Ustawienia synchronizacji wymiarów zaktualizowane"
 
 msgid "Updated dispatch status"
 msgstr "Zaktualizowany status zlecenia utrzymania ruchu"
+
+msgid "Updated document language and formats"
+msgstr "Zaktualizowano język i formaty dokumentów"
 
 msgid "Updated job status"
 msgstr "Zaktualizowany status zlecenia produkcyjnego"

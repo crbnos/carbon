@@ -10553,6 +10553,9 @@ msgstr "Date due"
 msgid "Date Due"
 msgstr "Date Due"
 
+msgid "Date format"
+msgstr "Date format"
+
 msgid "Date from"
 msgstr "Date from"
 
@@ -11951,6 +11954,9 @@ msgstr "Document content"
 
 msgid "Document Control"
 msgstr "Document Control"
+
+msgid "Document Language and Formats"
+msgstr "Document Language and Formats"
 
 msgid "Document template"
 msgstr "Document template"
@@ -14963,6 +14969,12 @@ msgstr "FLSA Status"
 msgid "Focus on {label}"
 msgstr "Focus on {label}"
 
+msgid "Follow company ({example})"
+msgstr "Follow company ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Follow template ({example})"
+
 msgid "Follows"
 msgstr "Follows"
 
@@ -17946,6 +17958,9 @@ msgstr "Labor Warranty Ends"
 
 msgid "Language"
 msgstr "Language"
+
+msgid "Language and formats"
+msgstr "Language and formats"
 
 msgid "Large"
 msgstr "Large"
@@ -22464,6 +22479,9 @@ msgstr "Number"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 
+msgid "Number format"
+msgstr "Number format"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Number of inventory units per purchase unit"
 
@@ -24120,6 +24138,9 @@ msgstr "PDF Preview"
 
 msgid "PDF Watermark"
 msgstr "PDF Watermark"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
 
 msgid "Peg"
 msgstr "Peg"
@@ -36339,6 +36360,9 @@ msgstr "Updated dimension sync settings"
 
 msgid "Updated dispatch status"
 msgstr "Updated dispatch status"
+
+msgid "Updated document language and formats"
+msgstr "Updated document language and formats"
 
 msgid "Updated job status"
 msgstr "Updated job status"

@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { asWeekNumbering } from "@carbon/database/sequence-tokens";
+import { toCompanyFormats } from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
 import {
   Button,
@@ -31,11 +32,13 @@ import { useCompanySettings, useRouteData } from "~/hooks";
 import { useImplementationReopenItem } from "~/hooks/useImplementationNavItem";
 import {
   companyDetailsValidator,
+  companyFormatsValidator,
   sandboxRecipientsValidator,
   sequenceWeekNumberingValidator
 } from "~/modules/settings/settings.models";
 import type { Company as CompanyType } from "~/modules/settings/types";
 import { CompanyForm } from "~/modules/settings/ui";
+import { DocumentFormatsCard } from "~/modules/settings/ui/Company/DocumentFormatsCard";
 import { SandboxCards } from "~/modules/settings/ui/Company/SandboxCard";
 import { WeekNumberingCard } from "~/modules/settings/ui/Company/WeekNumberingCard";
 import type { Handle } from "~/utils/handle";
@@ -61,6 +64,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 const companySettingsForm = z.discriminatedUnion("intent", [
   companyDetailsValidator.extend({ intent: z.literal("about") }),
+  companyFormatsValidator.extend({ intent: z.literal("formats") }),
   sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") }),
   z.object({ intent: z.literal("sandbox"), enabled: z.string().optional() }),
   sandboxRecipientsValidator.extend({
@@ -72,6 +76,10 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(companySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
+  if (input.data.intent === "formats") {
+    const { intent: _intent, ...formats } = input.data;
+    return api.settings.updateCompanyFormats(formats);
+  }
   if (input.data.intent === "weekNumbering") {
     return api.settings.updateSequenceSettings({
       sequenceWeekNumbering: input.data.sequenceWeekNumbering
@@ -102,9 +110,8 @@ export default function Company() {
   );
 
   const company = routeData?.company;
-  const weekNumbering = asWeekNumbering(
-    useCompanySettings()?.sequenceWeekNumbering
-  );
+  const companySettings = useCompanySettings();
+  const weekNumbering = asWeekNumbering(companySettings?.sequenceWeekNumbering);
   if (!company) throw new Error("Company not found");
 
   // Buried reopen entry for a finished implementation hub — only present once the
@@ -193,6 +200,9 @@ export default function Company() {
             />
           </CardContent>
         </Card>
+        <DocumentFormatsCard
+          formats={toCompanyFormats(companySettings ?? null)}
+        />
         <WeekNumberingCard weekNumbering={weekNumbering} />
         <SandboxCards
           isSandbox={company.isSandbox}

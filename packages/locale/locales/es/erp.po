@@ -10553,6 +10553,9 @@ msgstr "Fecha de vencimiento"
 msgid "Date Due"
 msgstr "Fecha de Vencimiento"
 
+msgid "Date format"
+msgstr "Formato de fecha"
+
 msgid "Date from"
 msgstr "Fecha desde"
 
@@ -11951,6 +11954,9 @@ msgstr "Contenido del documento"
 
 msgid "Document Control"
 msgstr "Control de Documentos"
+
+msgid "Document Language and Formats"
+msgstr "Idioma y formatos de los documentos"
 
 msgid "Document template"
 msgstr "Plantilla de documento"
@@ -14963,6 +14969,12 @@ msgstr "Estado FLSA"
 msgid "Focus on {label}"
 msgstr "Enfoque en {label}"
 
+msgid "Follow company ({example})"
+msgstr "Igual que la empresa ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Igual que la plantilla ({example})"
+
 msgid "Follows"
 msgstr "Sigue"
 
@@ -17946,6 +17958,9 @@ msgstr "Garantía de mano de obra finaliza"
 
 msgid "Language"
 msgstr "Idioma"
+
+msgid "Language and formats"
+msgstr "Idioma y formatos"
 
 msgid "Large"
 msgstr "Grande"
@@ -22464,6 +22479,9 @@ msgstr "Número"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Numere cada lote de producción recibido de una orden de compra con el número de la orden y el día de recepción, por ejemplo PO000123-20261116. Una segunda entrega el mismo día recibe -2."
 
+msgid "Number format"
+msgstr "Formato de número"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Número de unidades de inventario por unidad de compra"
 
@@ -24120,6 +24138,9 @@ msgstr "Vista previa de PDF"
 
 msgid "PDF Watermark"
 msgstr "Marca de agua PDF"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "Los PDF y los correos con los que se envían muestran así las fechas y los números. Una plantilla de documento o un documento concreto puede definir los suyos."
 
 msgid "Peg"
 msgstr "Vinculación"
@@ -36339,6 +36360,9 @@ msgstr "Configuración de sincronización de dimensiones actualizada"
 
 msgid "Updated dispatch status"
 msgstr "Estado de orden de mantenimiento actualizado"
+
+msgid "Updated document language and formats"
+msgstr "Idioma y formatos de los documentos actualizados"
 
 msgid "Updated job status"
 msgstr "Estado de orden de trabajo actualizado"

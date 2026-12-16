@@ -10553,6 +10553,9 @@ msgstr "到期日期"
 msgid "Date Due"
 msgstr "到期日期"
 
+msgid "Date format"
+msgstr "日期格式"
+
 msgid "Date from"
 msgstr "开始日期"
 
@@ -11951,6 +11954,9 @@ msgstr "文件内容"
 
 msgid "Document Control"
 msgstr "文件控制"
+
+msgid "Document Language and Formats"
+msgstr "文档语言和格式"
 
 msgid "Document template"
 msgstr "文档模板"
@@ -14963,6 +14969,12 @@ msgstr "FLSA 状态"
 msgid "Focus on {label}"
 msgstr "专注于 {label}"
 
+msgid "Follow company ({example})"
+msgstr "跟随公司设置（{example}）"
+
+msgid "Follow template ({example})"
+msgstr "跟随模板（{example}）"
+
 msgid "Follows"
 msgstr "跟随"
 
@@ -17946,6 +17958,9 @@ msgstr "人工保修结束"
 
 msgid "Language"
 msgstr "语言"
+
+msgid "Language and formats"
+msgstr "语言和格式"
 
 msgid "Large"
 msgstr "大"
@@ -22464,6 +22479,9 @@ msgstr "数字"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "按采购订单及收货日期为每个生产批次编号，例如 PO000123-20261116。同一天的第二次到货编号加 -2。"
 
+msgid "Number format"
+msgstr "数字格式"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "每个采购件的库存件数"
 
@@ -24120,6 +24138,9 @@ msgstr "PDF 预览"
 
 msgid "PDF Watermark"
 msgstr "PDF 水印"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF 和发送 PDF 的电子邮件按此格式显示日期和数字。文档模板或单个文档可以使用自己的设置。"
 
 msgid "Peg"
 msgstr "需求挂钩"
@@ -36339,6 +36360,9 @@ msgstr "已更新维度同步设置"
 
 msgid "Updated dispatch status"
 msgstr "已更新维护工单状态"
+
+msgid "Updated document language and formats"
+msgstr "已更新文档语言和格式"
 
 msgid "Updated job status"
 msgstr "工单状态已更新"

@@ -12,6 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 import type { PartNumberDisplay } from "../../../utils/part-number";
 
 /** One rental unit on a Delivery Ticket, or one delivered contract line on a
@@ -21,8 +22,9 @@ export type PackingSlipRentalUnit = {
   name: string;
   assetReadableId: string | null;
   serialNumber: string | null;
-  /** The delivered quantity with its unit; a rental unit is always 1. */
-  quantity?: string;
+  /** What a contract line delivered; a rental unit is always 1. */
+  quantity?: number;
+  unitOfMeasure?: string | null;
 };
 
 export type PackingSlipDocumentType =
@@ -37,7 +39,7 @@ export interface PackingSlipData {
   /** The number printed in the header, from the template's document texts. */
   documentNumber?: string;
   company: Company;
-  locale: string;
+  formats: DocumentFormats;
   customer:
     | Database["public"]["Tables"]["customer"]["Row"]
     | Database["public"]["Tables"]["supplier"]["Row"];

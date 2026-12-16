@@ -10553,6 +10553,9 @@ msgstr "Fälligkeitsdatum"
 msgid "Date Due"
 msgstr "Fälligkeitsdatum"
 
+msgid "Date format"
+msgstr "Datumsformat"
+
 msgid "Date from"
 msgstr "Datum von"
 
@@ -11951,6 +11954,9 @@ msgstr "Dokumentinhalt"
 
 msgid "Document Control"
 msgstr "Dokumentenkontrolle"
+
+msgid "Document Language and Formats"
+msgstr "Sprache und Formate von Dokumenten"
 
 msgid "Document template"
 msgstr "Dokumentvorlage"
@@ -14963,6 +14969,12 @@ msgstr "FLSA-Status"
 msgid "Focus on {label}"
 msgstr "Fokus auf {label}"
 
+msgid "Follow company ({example})"
+msgstr "Wie Unternehmen ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Wie Vorlage ({example})"
+
 msgid "Follows"
 msgstr "Folgt"
 
@@ -17946,6 +17958,9 @@ msgstr "Personalgarantie endet"
 
 msgid "Language"
 msgstr "Sprache"
+
+msgid "Language and formats"
+msgstr "Sprache und Formate"
 
 msgid "Large"
 msgstr "Groß"
@@ -22464,6 +22479,9 @@ msgstr "Zahl"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Jedes Los, das zu einer Bestellung eingeht, wird mit der Bestellnummer und dem Eingangstag nummeriert, z. B. PO000123-20261116. Eine zweite Lieferung am selben Tag erhält die Endung -2."
 
+msgid "Number format"
+msgstr "Zahlenformat"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Anzahl der Bestandseinheiten pro Kaufeinheit"
 
@@ -24120,6 +24138,9 @@ msgstr "PDF-Vorschau"
 
 msgid "PDF Watermark"
 msgstr "PDF-Wasserzeichen"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDFs und die E-Mails, mit denen sie versendet werden, geben Datumsangaben und Zahlen so aus. Eine Dokumentvorlage oder ein einzelnes Dokument kann eigene Formate festlegen."
 
 msgid "Peg"
 msgstr "Bindung"
@@ -36339,6 +36360,9 @@ msgstr "Dimension-Synchronisierungseinstellungen aktualisiert"
 
 msgid "Updated dispatch status"
 msgstr "Status des Instandhaltungsauftrags aktualisiert"
+
+msgid "Updated document language and formats"
+msgstr "Sprache und Formate von Dokumenten aktualisiert"
 
 msgid "Updated job status"
 msgstr "Status des Fertigungsauftrags aktualisiert"

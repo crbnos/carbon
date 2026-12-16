@@ -120,6 +120,7 @@ export default function DocumentEditModal({
               (editor.termsSeed ?? undefined) as JSONContent | undefined
             }
             hasWatermark={false}
+            companyFormats={editor.companyFormats}
             document={{
               id: documentId,
               label: editor.label,

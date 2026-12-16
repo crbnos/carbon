@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { type DocumentFormats } from "./utils/formats";
 
 export interface Email {
   company: Company;
@@ -16,13 +17,13 @@ export interface Email {
     lastName: string;
     email: string;
   };
-  locale: string;
+  formats: DocumentFormats;
 }
 
 export interface PDF {
   meta?: Meta;
   company: Company;
-  locale: string;
+  formats: DocumentFormats;
 }
 
 export type Meta = {

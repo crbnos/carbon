@@ -10,6 +10,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 import type { ProductionRecordPdfColumn } from "./layout";
 
 export type ProductionRecordTableKey =
@@ -93,7 +94,7 @@ export interface ProductionRecordPdfData extends Omit<
 > {
   documentTitle: string;
   company: Company;
-  locale?: string;
+  formats: DocumentFormats;
   /** Per visible table block id, its number among the visible tables. */
   sectionNumbers: Record<string, number>;
   theme: DocumentTheme;

@@ -99,11 +99,11 @@ import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   FORCE_DELETE_NO_APPROVER_MESSAGE,
   FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
-  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
   forceDeleteDocumentLabel,
-  forceDeleteStatusRefusal,
   forceDeleteDocumentTypes,
+  forceDeleteNotifiedApproverIds,
+  forceDeleteStatusRefusal,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
 } from "~/modules/shared/shared.models";
@@ -755,9 +755,9 @@ export const checkSalesInvoicePostingDate = defineServiceFn({
  * is emailed to `customerContact` (and `cc`), or with Stripe the invoice is
  * sent through the connected account. A failure after the post keeps the
  * invoice posted, stamps the send error on it and returns `warning`.
- * `locale` formats the PDF.
  *
  * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day an invoice of sales order lines was issued: on or after the accounting cutover, in an open period, it books the revenue journal on that day and sets the date issued to it, with the due date from the payment term and the tax components in force on that day (a line rated on another day is refused). That invoice may not ship stock, sell a fixed asset, or bill a rental, a service job, a project or a customer contract, or defer revenue. `invoicing_checkSalesInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue, and the invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ * @param locale - Ignored: a document prints in the language and formats of the company, its template or the document itself.
  * @param expectedDueDate - The due date confirmed in the preview. If the current payment term gives a different due date at posting, the invoice stays a draft and the refusal names the new date.
  *
  * @mcp
@@ -766,14 +766,15 @@ export const postSalesInvoice = defineServiceFn({
   input: salesInvoicePostOptionsValidator.safeExtend({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
-    locale: z.string().default("en-US"),
+    /** Accepted so a caller that still sends one is not refused. */
+    locale: z.string().optional(),
     postingDate: backdatedPostingDateInput,
     expectedDueDate: z.iso.date().optional()
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
   async run(ctx, input) {
-    const { invoiceId, notification, customerContact, locale } = input;
+    const { invoiceId, notification, customerContact } = input;
     const cannotSend =
       notification === "Email"
         ? await refuseWithoutEmailDelivery(ctx)
@@ -1001,8 +1002,7 @@ export const postSalesInvoice = defineServiceFn({
       cc: input.cc,
       bcc: input.bcc,
       stripeSend,
-      stripeDueDate: input.stripeDueDate,
-      locale
+      stripeDueDate: input.stripeDueDate
     });
     return { invoiceId, sentVia, warning };
   }

@@ -10553,6 +10553,9 @@ msgstr "देय तारीख"
 msgid "Date Due"
 msgstr "देय तारीख"
 
+msgid "Date format"
+msgstr "दिनांक प्रारूप"
+
 msgid "Date from"
 msgstr "तारीख से"
 
@@ -11951,6 +11954,9 @@ msgstr "दस्तावेज़ सामग्री"
 
 msgid "Document Control"
 msgstr "दस्तावेज़ नियंत्रण"
+
+msgid "Document Language and Formats"
+msgstr "दस्तावेज़ की भाषा और प्रारूप"
 
 msgid "Document template"
 msgstr "दस्तावेज़ टेम्पलेट"
@@ -14963,6 +14969,12 @@ msgstr "FLSA स्थिति"
 msgid "Focus on {label}"
 msgstr "{label} पर ध्यान केंद्रित करें"
 
+msgid "Follow company ({example})"
+msgstr "कंपनी के अनुसार ({example})"
+
+msgid "Follow template ({example})"
+msgstr "टेम्पलेट के अनुसार ({example})"
+
 msgid "Follows"
 msgstr "अनुसरण करता है"
 
@@ -17946,6 +17958,9 @@ msgstr "श्रम वारंटी समाप्त"
 
 msgid "Language"
 msgstr "भाषा"
+
+msgid "Language and formats"
+msgstr "भाषा और प्रारूप"
 
 msgid "Large"
 msgstr "बड़ा"
@@ -22464,6 +22479,9 @@ msgstr "संख्या"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "क्रय आदेश के विरुद्ध प्राप्त हर बैच को क्रय आदेश और प्राप्ति की तारीख के साथ नंबर दिया जाता है, जैसे PO000123-20261116। उसी दिन दूसरी डिलीवरी को -2 मिलता है।"
 
+msgid "Number format"
+msgstr "संख्या प्रारूप"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "प्रति क्रय इकाई इन्वेंटरी इकाइयों की संख्या"
 
@@ -24120,6 +24138,9 @@ msgstr "PDF पूर्वावलोकन"
 
 msgid "PDF Watermark"
 msgstr "PDF वॉटरमार्क"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF और उन्हें भेजने वाले ईमेल में दिनांक और संख्याएँ इसी तरह छपती हैं। कोई दस्तावेज़ टेम्पलेट या एक दस्तावेज़ अपने अलग प्रारूप तय कर सकता है।"
 
 msgid "Peg"
 msgstr "खूंटी"
@@ -36339,6 +36360,9 @@ msgstr "आयाम सिंक सेटिंग्स अपडेट क�
 
 msgid "Updated dispatch status"
 msgstr "डिस्पैच स्थिति अपडेट की गई"
+
+msgid "Updated document language and formats"
+msgstr "दस्तावेज़ की भाषा और प्रारूप अपडेट किए गए"
 
 msgid "Updated job status"
 msgstr "जॉब स्थिति अपडेट की गई"

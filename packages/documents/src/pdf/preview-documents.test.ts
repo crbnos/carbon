@@ -15,10 +15,17 @@ import {
   isEditableValue,
   resolveTemplate
 } from "../template";
+import {
+  DEFAULT_DOCUMENT_FORMATS,
+  type DocumentFormats
+} from "../utils/formats";
 import { DOCUMENT_PDFS } from "./preview-documents";
 import { SAMPLE_SIGNATURE } from "./purchaseOrder.samples";
 
 const documentTypes = Object.keys(DOCUMENT_PDFS) as DocumentTemplateType[];
+
+const US_DATE = /[A-Z][a-z]{2}\s\d{1,2},\s\d{4}|\d{4}-\d\d-\d\d/g;
+const US_AMOUNT = /\d,\d{3}\.\d{2}|\d\.\d{2}(?![\d.])/g;
 
 describe("DOCUMENT_PDFS", () => {
   // Every word a document prints, so a refactor that loses a value, changes a
@@ -29,12 +36,36 @@ describe("DOCUMENT_PDFS", () => {
     async (documentType) => {
       const { Component, sample } = DOCUMENT_PDFS[documentType];
       const pdf = await renderToBuffer(
-        createElement(Component, { locale: "en-US", ...sample }) as ReactElement
+        createElement(Component, {
+          formats: DEFAULT_DOCUMENT_FORMATS,
+          ...sample
+        }) as ReactElement
       );
       const { text } = await extractText(new Uint8Array(pdf));
       expect(text).toMatchSnapshot();
     },
     30000
+  );
+
+  // A date or an amount a document formats by itself would stay in US form. The
+  // production record's values arrive as text; its renderer formats them.
+  it.each(documentTypes.filter((type) => type !== "productionRecord"))(
+    "prints every date and amount of the %s in the given formats",
+    async (documentType) => {
+      const formats: DocumentFormats = {
+        language: "de",
+        dateFormat: "dd.MM.yyyy",
+        numberFormat: "1.234,56"
+      };
+      const before = await printed(documentType);
+      const after = await printed(documentType, { formats });
+      expect(after.match(US_DATE) ?? []).toEqual([]);
+      expect(after.match(/\d\d\.\d\d\.\d{4}/g) ?? []).toHaveLength(
+        before.match(US_DATE)?.length ?? 0
+      );
+      expect(after.match(US_AMOUNT) ?? []).toEqual([]);
+    },
+    60000
   );
 
   /** Everything a document prints, with the given props on top of its sample. */
@@ -45,7 +76,7 @@ describe("DOCUMENT_PDFS", () => {
     const { Component, sample } = DOCUMENT_PDFS[documentType];
     const pdf = await renderToBuffer(
       createElement(Component, {
-        locale: "en-US",
+        formats: DEFAULT_DOCUMENT_FORMATS,
         ...sample,
         ...props
       }) as ReactElement
@@ -83,7 +114,8 @@ describe("DOCUMENT_PDFS", () => {
           name: "Flight unit",
           assetReadableId: "FU-1",
           serialNumber: "SN-9",
-          quantity: "3 EA"
+          quantity: 3,
+          unitOfMeasure: "EA"
         }
       ];
       return [
@@ -547,7 +579,8 @@ describe("DOCUMENT_PDFS", () => {
           name: "CLIN 0001 Flight unit",
           assetReadableId: "FU-1",
           serialNumber: "SN-9",
-          quantity: "3 EA"
+          quantity: 3,
+          unitOfMeasure: "EA"
         }
       ]
     });
@@ -563,7 +596,7 @@ describe("DOCUMENT_PDFS", () => {
     const { Component, sample } = DOCUMENT_PDFS.salesReturnOrder;
     const pdf = await renderToBuffer(
       createElement(Component, {
-        locale: "en-US",
+        formats: DEFAULT_DOCUMENT_FORMATS,
         ...sample,
         company: { ...sample.company, logoLight: SAMPLE_SIGNATURE }
       }) as ReactElement

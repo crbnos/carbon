@@ -12,6 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company, CompanySettings } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 
 export type PurchasingRfqPdfLine =
   Database["public"]["Views"]["purchasingRfqLines"]["Row"];
@@ -41,7 +42,7 @@ export interface PurchasingRfqContact {
 export interface PurchasingRfqData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   purchasingRfq: Database["public"]["Views"]["purchasingRfqs"]["Row"];
   purchasingRfqLines: PurchasingRfqPdfLine[];
   /** The receiving location the supplier quotes delivery to. */

@@ -10553,6 +10553,9 @@ msgstr "Son tarih"
 msgid "Date Due"
 msgstr "Vade Tarihi"
 
+msgid "Date format"
+msgstr "Tarih biçimi"
+
 msgid "Date from"
 msgstr "Başlangıç tarihi"
 
@@ -11951,6 +11954,9 @@ msgstr "Belge içeriği"
 
 msgid "Document Control"
 msgstr "Belge Yönetimi"
+
+msgid "Document Language and Formats"
+msgstr "Belge dili ve biçimleri"
 
 msgid "Document template"
 msgstr "Belge şablonu"
@@ -14963,6 +14969,12 @@ msgstr "FLSA Durumu"
 msgid "Focus on {label}"
 msgstr "Şuna odaklan: {label}"
 
+msgid "Follow company ({example})"
+msgstr "Şirketle aynı ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Şablonla aynı ({example})"
+
 msgid "Follows"
 msgstr "Takip eder"
 
@@ -17946,6 +17958,9 @@ msgstr "İşçilik Garantisi Sona Eriyor"
 
 msgid "Language"
 msgstr "Dil"
+
+msgid "Language and formats"
+msgstr "Dil ve biçimler"
 
 msgid "Large"
 msgstr "Büyük"
@@ -22464,6 +22479,9 @@ msgstr "Numara"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Satın alma siparişine karşı teslim alınan her partiyi, satın alma siparişi numarası ve teslim alındığı gün ile numaralandırın; örneğin PO000123-20261116. Aynı gün ikinci bir teslimat -2 alır."
 
+msgid "Number format"
+msgstr "Sayı biçimi"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Satın alma birimi başına envanter birimi sayısı"
 
@@ -24120,6 +24138,9 @@ msgstr "PDF Önizleme"
 
 msgid "PDF Watermark"
 msgstr "PDF Filigranı"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF'ler ve bunları taşıyan e-postalar tarihleri ve sayıları bu şekilde yazar. Bir belge şablonu veya tek bir belge kendi biçimini belirleyebilir."
 
 msgid "Peg"
 msgstr "Talep Bağlaması"
@@ -36339,6 +36360,9 @@ msgstr "Boyut eşitleme ayarları güncellendi"
 
 msgid "Updated dispatch status"
 msgstr "Bakım emri durumu güncellendi"
+
+msgid "Updated document language and formats"
+msgstr "Belge dili ve biçimleri güncellendi"
 
 msgid "Updated job status"
 msgstr "İş emri durumu güncellendi"

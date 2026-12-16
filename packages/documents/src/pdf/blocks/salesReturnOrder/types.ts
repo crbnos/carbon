@@ -12,6 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company, CompanySettings } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 import type { ReturnOrderAddress } from "../returnOrder/vars";
 
 /**
@@ -35,7 +36,7 @@ export type { ReturnOrderAddress };
 export interface SalesReturnOrderData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   salesReturnOrder: Database["public"]["Views"]["salesReturnOrders"]["Row"];
   salesReturnOrderLines: SalesReturnOrderPdfLine[];
   /** Company location the goods return to (the header's `locationId`). */

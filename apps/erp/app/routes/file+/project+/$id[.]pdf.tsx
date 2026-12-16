@@ -8,10 +8,11 @@ import {
   ProjectReaderPDF,
   type ProjectReaderSection
 } from "@carbon/documents/pdf";
+import { numberLocale } from "@carbon/documents/utils";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import { formatQuantity } from "@carbon/utils/format";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {
@@ -65,12 +66,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const searchParams = new URL(request.url).searchParams;
   const { filters, isFiltered } = parseElementFilters(searchParams);
 
-  const [company, project, elements, descriptions] = await Promise.all([
-    api.settings.getCompany({}),
-    api.projects.getProject({ projectId: id }),
-    api.projects.getProjectElements({ projectId: id, ...filters }),
-    api.projects.getProjectElementDescriptions({ projectId: id })
-  ]);
+  const [company, formats, project, elements, descriptions] = await Promise.all(
+    [
+      api.settings.getCompany({}),
+      getCompanyFormats(client, companyId),
+      api.projects.getProject({ projectId: id }),
+      api.projects.getProjectElements({ projectId: id, ...filters }),
+      api.projects.getProjectElementDescriptions({ projectId: id })
+    ]
+  );
 
   const error =
     company.error ?? project.error ?? elements.error ?? descriptions.error;
@@ -125,7 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     (descriptions.data ?? []).map((row) => [row.id, row.description])
   );
 
-  const { locale } = getPreferenceHeaders(request);
+  const locale = numberLocale(formats);
   const { verification: byElement, requirementStatus } = verification.data;
 
   const sections: ProjectReaderSection[] = buildReaderOutline(

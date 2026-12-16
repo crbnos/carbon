@@ -15,6 +15,7 @@ import type {
   Company,
   CompanySettings
 } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 import type { PartNumberDisplay } from "../../../utils/part-number";
 import type { TaxSummaryEntry } from "../../../utils/tax-summary";
 
@@ -28,7 +29,7 @@ export type SalesOrderLocations =
 export interface SalesOrderData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   salesOrder: Database["public"]["Views"]["salesOrders"]["Row"];
   salesOrderLines: Database["public"]["Views"]["salesOrderLines"]["Row"][];
   salesOrderLocations: SalesOrderLocations;

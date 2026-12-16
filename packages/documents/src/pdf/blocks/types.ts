@@ -16,6 +16,7 @@ import type {
   Company,
   CompanySettings
 } from "../../types";
+import { type DocumentFormats } from "../../utils/formats";
 import type { PartNumberDisplay } from "../../utils/part-number";
 import type { TaxSummaryEntry } from "../../utils/tax-summary";
 
@@ -36,7 +37,7 @@ export type SalesInvoiceLocations =
 export interface SalesInvoiceData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   salesInvoice: Database["public"]["Views"]["salesInvoices"]["Row"];
   salesInvoiceLines: Database["public"]["Views"]["salesInvoiceLines"]["Row"][];
   salesInvoiceLocations: SalesInvoiceLocations;

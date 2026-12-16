@@ -86,6 +86,7 @@ import { companyHasFeature } from "@carbon/ee/plan.server";
 import { updateRequireMfaSetting } from "@carbon/ee/two-factor.server";
 import { trigger } from "@carbon/jobs";
 import {
+  getCompanyFormats,
   getCompanyTemplate,
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
@@ -146,6 +147,7 @@ import {
   apiKeyValidator,
   calculatedShelfLifeInputScopes,
   companyDetailsValidator,
+  companyFormatsValidator,
   companyValidator,
   customFieldInputValidator,
   dimensionSlotEntrySchema,
@@ -1021,6 +1023,38 @@ export const updateSequenceSettings = defineServiceFn({
       ctx,
       input,
       "Failed to save the sequence settings"
+    );
+    return saved ?? input;
+  }
+});
+
+/**
+ * Set the language, date format and number format documents print with.
+ *
+ * @remarks
+ * Writes the fields sent and leaves the rest. Every PDF and the email it goes
+ * out with print their dates, amounts and quantities this way, unless the
+ * document's template or the document itself sets its own. Documents already
+ * sent keep the PDF that was saved. Read the current values with
+ * `getCompanySettings`.
+ *
+ * @param language - The language of month names: one of `en`, `fr`, `de`,
+ * `es`, `it`, `pl`, `pt`, `tr`. The words on a document come from its template.
+ * @param dateFormat - How dates print, such as `dd.MM.yyyy` for "16.12.2026".
+ * @param numberFormat - How amounts and quantities print, named by an example.
+ *
+ * @mcp
+ */
+export const updateCompanyFormats = defineServiceFn({
+  input: companyFormatsValidator.partial(),
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = service.nothingSent(ctx, input);
+    if (refused) return refused;
+    const saved = await service.saveCompanySettings(
+      ctx,
+      input,
+      "Failed to save the language and formats"
     );
     return saved ?? input;
   }
@@ -2313,27 +2347,34 @@ export const getDocumentEditor = defineServiceFn({
       });
     }
     const termsField = DOCUMENT_TERMS_FIELD[documentType];
-    const [template, edit, terms, partNumberLines, customFieldSchemas] =
-      await Promise.all([
-        getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
-        getDocumentEdit(client, {
-          companyId: ctx.company.id,
-          documentType,
-          documentId
-        }),
-        termsField ? service.getTerms(client, ctx.company.id) : null,
-        service.getDocumentPartNumberLines(
-          client,
-          ctx.company.id,
-          documentType,
-          documentId
-        ),
-        // A custom field block's panel names the field it prints.
-        getCustomFieldsSchemas(client, {
-          companyId: ctx.company.id,
-          table: documentType
-        })
-      ]);
+    const [
+      companyFormats,
+      template,
+      edit,
+      terms,
+      partNumberLines,
+      customFieldSchemas
+    ] = await Promise.all([
+      getCompanyFormats(client, ctx.company.id),
+      getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
+      getDocumentEdit(client, {
+        companyId: ctx.company.id,
+        documentType,
+        documentId
+      }),
+      termsField ? service.getTerms(client, ctx.company.id) : null,
+      service.getDocumentPartNumberLines(
+        client,
+        ctx.company.id,
+        documentType,
+        documentId
+      ),
+      // A custom field block's panel names the field it prints.
+      getCustomFieldsSchemas(client, {
+        companyId: ctx.company.id,
+        table: documentType
+      })
+    ]);
     if (customFieldSchemas.error) {
       return new InternalFailure({
         message: "Failed to load the custom fields",
@@ -2361,6 +2402,7 @@ export const getDocumentEditor = defineServiceFn({
       partNumberLineCount: partNumberLines.data?.count ?? 0,
       documentType,
       documentId,
+      companyFormats,
       template,
       edit,
       termsSeed,

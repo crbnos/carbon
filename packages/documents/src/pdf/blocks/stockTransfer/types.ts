@@ -11,6 +11,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 
 /** Everything a Stock Transfer block renderer might need. */
 export interface StockTransferData {
@@ -19,7 +20,7 @@ export interface StockTransferData {
   /** The printed document number; absent when the user hid it. */
   documentNumber?: string;
   company: Company;
-  locale: string;
+  formats: DocumentFormats;
   stockTransfer: Database["public"]["Tables"]["stockTransfer"]["Row"];
   stockTransferLines: Database["public"]["Views"]["stockTransferLines"]["Row"][];
   location: Database["public"]["Tables"]["location"]["Row"];

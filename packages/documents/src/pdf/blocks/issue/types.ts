@@ -11,6 +11,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 
 export type ListItem = { id: string; name: string };
 
@@ -57,7 +58,7 @@ export interface IssueData {
   /** The printed document number; absent when the user hid it. */
   documentNumber?: string;
   company: Company;
-  locale?: string;
+  formats: DocumentFormats;
   nonConformance: Database["public"]["Tables"]["nonConformance"]["Row"];
   nonConformanceTypes: Database["public"]["Tables"]["nonConformanceType"]["Row"][];
   actionTasks: ActionTask[];

@@ -8752,6 +8752,7 @@ export type Database = {
           certificationTextNonExempt: string | null;
           consoleEnabled: boolean;
           customerPartNumberDisplay: Database["public"]["Enums"]["partNumberDisplay"];
+          dateFormat: string;
           defaultCustomerCc: string[] | null;
           defaultPlanningHorizonDays: number | null;
           defaultResponsibleEmployee: string | null;
@@ -8776,6 +8777,7 @@ export type Database = {
           invoiceNotificationGroup: string[];
           kanbanLabelSize: Database["public"]["Enums"]["kanbanLabelSize"];
           kanbanOutput: Database["public"]["Enums"]["kanbanOutput"];
+          language: string;
           lastMrpRunStartedAt: string | null;
           leaseDefaultDiscountRate: number;
           leaseIncrementalBorrowingRate: number;
@@ -8786,6 +8788,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup: string[] | null;
           materialGeneratedIds: boolean;
           mrpRunTime: string | null;
+          numberFormat: string;
           operationIdleTimeoutMinutes: number | null;
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
@@ -8866,6 +8869,7 @@ export type Database = {
           certificationTextNonExempt?: string | null;
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
+          dateFormat?: string;
           defaultCustomerCc?: string[] | null;
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
@@ -8890,6 +8894,7 @@ export type Database = {
           invoiceNotificationGroup?: string[];
           kanbanLabelSize?: Database["public"]["Enums"]["kanbanLabelSize"];
           kanbanOutput?: Database["public"]["Enums"]["kanbanOutput"];
+          language?: string;
           lastMrpRunStartedAt?: string | null;
           leaseDefaultDiscountRate?: number;
           leaseIncrementalBorrowingRate?: number;
@@ -8900,6 +8905,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          numberFormat?: string;
           operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
@@ -8979,6 +8985,7 @@ export type Database = {
           certificationTextNonExempt?: string | null;
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
+          dateFormat?: string;
           defaultCustomerCc?: string[] | null;
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
@@ -9003,6 +9010,7 @@ export type Database = {
           invoiceNotificationGroup?: string[];
           kanbanLabelSize?: Database["public"]["Enums"]["kanbanLabelSize"];
           kanbanOutput?: Database["public"]["Enums"]["kanbanOutput"];
+          language?: string;
           lastMrpRunStartedAt?: string | null;
           leaseDefaultDiscountRate?: number;
           leaseIncrementalBorrowingRate?: number;
@@ -9013,6 +9021,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          numberFormat?: string;
           operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;

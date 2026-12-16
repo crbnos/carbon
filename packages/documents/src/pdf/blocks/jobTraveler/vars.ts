@@ -2,9 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import { formatFactor } from "@carbon/utils/duration";
 import type { MergeToken, RowVars } from "../../../template";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
 import { str } from "../textVars";
 import type {
   JobOperationStep,
@@ -24,20 +27,21 @@ export function buildJobTravelerVars(
     | "jobOperations"
     | "batchNumber"
     | "methodRevision"
-    | "locale"
+    | "formats"
   >
 ): Record<MergeToken<"jobTraveler">, string> {
-  const { job, item, customer, company, methodRevision, locale } = data;
+  const { job, item, customer, company, methodRevision, formats } = data;
 
   return {
     "job.number": str(job?.jobId),
-    "job.startDate": formatDate(job?.startDate, undefined, locale),
-    "job.dueDate": formatDate(job?.dueDate, undefined, locale),
+    "job.startDate": formatDocumentDate(job?.startDate, formats),
+    "job.dueDate": formatDocumentDate(job?.dueDate, formats),
     "job.deadlineType": str(job?.deadlineType),
-    "job.quantity": str(
-      data.jobOperations?.[0]?.targetQuantity ?? job?.quantity
+    "job.quantity": formatDocumentQuantity(
+      data.jobOperations?.[0]?.targetQuantity ?? job?.quantity,
+      formats
     ),
-    "job.scrapQuantity": str(job?.scrapQuantity),
+    "job.scrapQuantity": formatDocumentQuantity(job?.scrapQuantity, formats),
     "job.unit": str(job?.unitOfMeasureCode),
     "job.salesOrder": str(job?.salesOrderReadableId),
     // Revision 0 is the method's first version, which prints no revision.
@@ -78,8 +82,9 @@ function getParallelizedOrder(
 export function buildJobTravelerOperationVars(
   operation: JobOperationWithSteps,
   rowNumber: number,
-  data: Pick<JobTravelerData, "jobOperations">
+  data: Pick<JobTravelerData, "jobOperations" | "formats">
 ): RowVars<"jobTraveler", "operation"> {
+  const print = (value: number) => formatDocumentQuantity(value, data.formats);
   return {
     "operation.seq": String(
       getParallelizedOrder(rowNumber - 1, operation, data.jobOperations)
@@ -87,15 +92,18 @@ export function buildJobTravelerOperationVars(
     "operation.description": str(operation.description),
     "operation.setupTime": formatFactor(
       operation.setupTime,
-      operation.setupUnit
+      operation.setupUnit,
+      print
     ),
     "operation.laborTime": formatFactor(
       operation.laborTime,
-      operation.laborUnit
+      operation.laborUnit,
+      print
     ),
     "operation.machineTime": formatFactor(
       operation.machineTime,
-      operation.machineUnit
+      operation.machineUnit,
+      print
     ),
     "operation.batch": str(operation.jobOperationBatch?.readableId)
   };
@@ -108,12 +116,13 @@ export function buildJobTravelerStepVars(
 }
 
 export function buildJobTravelerMaterialVars(
-  material: JobTravelerMaterial
+  material: JobTravelerMaterial,
+  { formats }: Pick<JobTravelerData, "formats">
 ): RowVars<"jobTraveler", "material"> {
   return {
     "material.itemId": str(material.itemReadableId),
     "material.description": str(material.description),
-    "material.quantity": str(material.quantity),
+    "material.quantity": formatDocumentQuantity(material.quantity, formats),
     "material.unit": str(material.unitOfMeasureCode)
   };
 }

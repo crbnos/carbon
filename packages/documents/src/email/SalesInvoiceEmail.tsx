@@ -4,7 +4,6 @@
 
 import type { Database } from "@carbon/database";
 import { formatCityStatePostalCode } from "@carbon/utils/address";
-import { formatDate } from "@carbon/utils/date";
 import { formatPercent } from "@carbon/utils/format";
 import {
   Body,
@@ -17,6 +16,11 @@ import {
   Text
 } from "react-email";
 import type { Email } from "../types";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity,
+  numberLocale
+} from "../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
@@ -51,7 +55,7 @@ interface SalesInvoiceEmailProps extends Email {
 
 const SalesInvoiceEmail = ({
   company,
-  locale,
+  formats,
   salesInvoice,
   salesInvoiceLines,
   salesInvoiceLocations,
@@ -72,12 +76,12 @@ const SalesInvoiceEmail = ({
   } = salesInvoiceLocations;
 
   const currencyCode = salesInvoice.currencyCode ?? company.baseCurrencyCode;
-  const formatter = getMoneyFormatter(locale, currencyDecimals, currencyCode);
+  const formatter = getMoneyFormatter(formats, currencyDecimals, currencyCode);
   // A unit price is a RATE, not a settlement amount: the currency's
   // decimals are its FLOOR, not its ceiling, so a sub-cent price does not
   // print as 0.00. The PDFs already split these two kinds.
   const rateFormatter = getRateFormatter(
-    locale,
+    formats,
     currencyDecimals,
     currencyCode
   );
@@ -192,7 +196,7 @@ const SalesInvoiceEmail = ({
                       </Text>
                       <Text style={detailText}>
                         {salesInvoice.dateDue
-                          ? formatDate(salesInvoice.dateDue, undefined, locale)
+                          ? formatDocumentDate(salesInvoice.dateDue, formats)
                           : "-"}
                       </Text>
                     </Column>
@@ -283,7 +287,7 @@ const SalesInvoiceEmail = ({
                   <Text style={lineTitle}>
                     {line.invoiceLineType === "Comment"
                       ? ""
-                      : `${line.quantity}`}
+                      : `${formatDocumentQuantity(line.quantity, formats)}`}
                   </Text>
                 </Column>
                 <Column className="text-right align-top w-[100px]">
@@ -301,7 +305,10 @@ const SalesInvoiceEmail = ({
                         color: lightStyles.mutedText.color
                       }}
                     >
-                      {formatPercent(-(line.discountPercent ?? 0), locale)}
+                      {formatPercent(
+                        -(line.discountPercent ?? 0),
+                        numberLocale(formats)
+                      )}
                     </Text>
                   ) : null}
                 </Column>

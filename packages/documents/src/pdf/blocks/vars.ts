@@ -2,9 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import { formatPercent } from "@carbon/utils/format";
 import type { MergeToken, RowVars } from "../../template";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity,
+  numberLocale
+} from "../../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
@@ -42,7 +46,7 @@ export function buildSalesInvoiceVars(
     | "shippingTerms"
     | "company"
     | "currencyCode"
-    | "locale"
+    | "formats"
     | "numberFormatter"
     | "sellerRegistration"
   >
@@ -53,7 +57,7 @@ export function buildSalesInvoiceVars(
   const shipment = data.salesInvoiceShipment;
   const money = (v: number) => data.numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   const discount = lines.reduce((sum, line) => sum + getLineDiscount(line), 0);
   const hasAddOns = lines.some(
@@ -154,7 +158,7 @@ export function buildSalesInvoiceLineVars(
   rowNumber: number,
   data: Pick<
     SalesInvoiceData,
-    "numberFormatter" | "rateFormatter" | "locale" | "partNumberDisplayDraft"
+    "numberFormatter" | "rateFormatter" | "formats" | "partNumberDisplayDraft"
   >
 ): RowVars<"salesInvoice", "line"> {
   const money = (v: number) => data.numberFormatter.format(v);
@@ -197,11 +201,13 @@ export function buildSalesInvoiceLineVars(
   return {
     ...common,
     "line.number": String(rowNumber),
-    "line.quantity": str(line.quantity),
+    "line.quantity": formatDocumentQuantity(line.quantity, data.formats),
     "line.unit": line.unitOfMeasureCode ?? "EA",
     "line.unitPrice": data.rateFormatter.format(line.convertedUnitPrice ?? 0),
     "line.discountPercent":
-      discountPercent > 0 ? formatPercent(-discountPercent, data.locale) : "",
+      discountPercent > 0
+        ? formatPercent(-discountPercent, numberLocale(data.formats))
+        : "",
     "line.total": money(getLineTotal(line)),
     "line.shipping": shipping > 0 ? money(shipping) : "",
     "line.addOn": addOn > 0 ? money(addOn) : "",
@@ -209,6 +215,8 @@ export function buildSalesInvoiceLineVars(
     "line.taxAmount":
       taxPercent > 0 ? money(getLineTaxableSubtotal(line) * taxPercent) : "",
     "line.taxPercent":
-      taxPercent > 0 ? formatPercent(taxPercent, data.locale) : ""
+      taxPercent > 0
+        ? formatPercent(taxPercent, numberLocale(data.formats))
+        : ""
   };
 }

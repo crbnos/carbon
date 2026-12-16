@@ -10553,6 +10553,9 @@ msgstr "만기일"
 msgid "Date Due"
 msgstr "만기일"
 
+msgid "Date format"
+msgstr "날짜 형식"
+
 msgid "Date from"
 msgstr "시작 날짜"
 
@@ -11951,6 +11954,9 @@ msgstr "문서 내용"
 
 msgid "Document Control"
 msgstr "문서 관리"
+
+msgid "Document Language and Formats"
+msgstr "문서 언어 및 형식"
 
 msgid "Document template"
 msgstr "문서 템플릿"
@@ -14963,6 +14969,12 @@ msgstr "FLSA 상태"
 msgid "Focus on {label}"
 msgstr "{label}에 초점 맞추기"
 
+msgid "Follow company ({example})"
+msgstr "회사 설정 따르기({example})"
+
+msgid "Follow template ({example})"
+msgstr "템플릿 따르기({example})"
+
 msgid "Follows"
 msgstr "따름"
 
@@ -17946,6 +17958,9 @@ msgstr "노무 보증 종료"
 
 msgid "Language"
 msgstr "언어"
+
+msgid "Language and formats"
+msgstr "언어 및 형식"
 
 msgid "Large"
 msgstr "크게"
@@ -22464,6 +22479,9 @@ msgstr "번호"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "발주서 기준으로 입고된 각 배치에는 발주서 번호와 입고일을 조합한 번호를 매깁니다. 예: PO000123-20261116. 같은 날 두 번째 납품에는 -2를 붙입니다."
 
+msgid "Number format"
+msgstr "숫자 형식"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "구매 단위당 재고 단위 수"
 
@@ -24120,6 +24138,9 @@ msgstr "PDF 미리보기"
 
 msgid "PDF Watermark"
 msgstr "PDF 워터마크"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF와 PDF를 보내는 이메일에 날짜와 숫자가 이 형식으로 표시됩니다. 문서 템플릿이나 개별 문서에서 따로 설정할 수 있습니다."
 
 msgid "Peg"
 msgstr "Peg"
@@ -36339,6 +36360,9 @@ msgstr "차원 동기화 설정 업데이트됨"
 
 msgid "Updated dispatch status"
 msgstr "유지보수 지시 상태 업데이트됨"
+
+msgid "Updated document language and formats"
+msgstr "문서 언어 및 형식이 업데이트되었습니다"
 
 msgid "Updated job status"
 msgstr "작업 지시 상태 업데이트됨"

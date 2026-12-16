@@ -15,6 +15,11 @@ import {
   toDocumentTemplate,
   withoutLockedValues
 } from "@carbon/documents/template";
+import {
+  type DocumentFormats,
+  toCompanyFormats,
+  withFormatOverrides
+} from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -82,11 +87,37 @@ export async function getCompanyTemplate(
 }
 
 /**
- * The template one document prints with: the company's, with this document's
- * edits on top. Pass `edit` to print those instead of the saved ones. Every
- * document renderer reads its template here, so none can forget the edits.
+ * The language and formats set for the company: what a document prints with
+ * until its template, or the document itself, overrides them.
  */
-export async function getPrintedTemplate(
+export async function getCompanyFormats(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<DocumentFormats> {
+  const { data, error } = await client
+    .from("companySettings")
+    .select("language, dateFormat, numberFormat")
+    .eq("id", companyId)
+    .single();
+  if (error) {
+    logger.error("Failed to read the company's formats", { companyId, error });
+    throw new Error("The company's language and formats could not be read.");
+  }
+  return toCompanyFormats(data);
+}
+
+/** What one document prints with. */
+export type PrintedDocument = {
+  template: DocumentTemplate;
+  formats: DocumentFormats;
+};
+
+/**
+ * The template and formats one document prints with: the company's, with this
+ * document's edits on top. Pass `edit` to print those instead of the saved
+ * ones. Every document renderer reads them here, so none can forget the edits.
+ */
+export async function getPrintedDocument(
   client: SupabaseClient<Database>,
   args: {
     companyId: string;
@@ -94,10 +125,15 @@ export async function getPrintedTemplate(
     documentId: string;
   },
   edit?: DocumentEdit | null
-): Promise<DocumentTemplate> {
-  const [template, printedEdit] = await Promise.all([
+): Promise<PrintedDocument> {
+  const [companyFormats, companyTemplate, printedEdit] = await Promise.all([
+    getCompanyFormats(client, args.companyId),
     getCompanyTemplate(client, args),
     edit !== undefined ? edit : getDocumentEdit(client, args)
   ]);
-  return applyDocumentEdit(template, printedEdit);
+  const template = applyDocumentEdit(companyTemplate, printedEdit);
+  return {
+    template,
+    formats: withFormatOverrides(companyFormats, template.settings.formats)
+  };
 }

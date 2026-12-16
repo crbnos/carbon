@@ -24,10 +24,13 @@ type CompanySettings = Partial<
   Pick<
     Database["public"]["Tables"]["companySettings"]["Row"],
     | "allowLowercaseItemIds"
+    | "dateFormat"
     | "digitalQuoteEnabled"
     | "digitalQuoteIncludesPurchaseOrders"
     | "includeSupplierPartFiles"
+    | "language"
     | "mrpRunTime"
+    | "numberFormat"
     | "planningWeekStartDay"
     | "requireBackflushStorageUnit"
     | "requireCustomerContactEmail"

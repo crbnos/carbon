@@ -24,9 +24,14 @@ const factorAbbreviations: Record<Factor, string> = {
   "Seconds/Piece": "sec/pc"
 };
 
-export function formatFactor(value: number, unit: Factor): string {
+/** Time per unit ("0.75 Minutes/Piece"), or nothing for zero. `print` writes the number. */
+export function formatFactor(
+  value: number,
+  unit: Factor,
+  print: (value: number) => string = String
+): string {
   if (value === 0) return "";
-  return `${value} ${factorAbbreviations[unit]}`;
+  return `${print(value)} ${factorAbbreviations[unit]}`;
 }
 
 function dateDifference(date1: Date, date2: Date) {

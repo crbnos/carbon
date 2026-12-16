@@ -18,6 +18,28 @@ Until you pick a record, the preview prints sample data that fills nearly every 
 
 Terms are edited on their own block. A record's notes belong to the record, so a template only sets their heading. The company name and address come from the company record; the Header only chooses whether they print. The header prints the company details left aligned, next to the logo.
 
+## Language and formats
+
+A document prints its dates and numbers the same way for everyone, whatever the language of the browser that opens it. Three settings decide how:
+
+| Setting | What it changes |
+| --- | --- |
+| **Language** | The names of months, such as Dec or déc. English, French, German, Spanish, Italian, Polish, Portuguese or Turkish. |
+| **Date format** | The order and style of a date: Dec 16, 2026, 16 Dec 2026, 16.12.2026, 16/12/2026, 12/16/2026 or 2026-12-16. |
+| **Number format** | The decimal and thousands signs of amounts and quantities: 1,234.56, 1.234,56, 1 234,56, 1'234.56 or 12,34,567.89. Quantities print without a thousands sign. |
+
+Each one is set in three places, and each place follows the one above until you choose there:
+
+1. The company, in **Settings → Company → Document Language and Formats**.
+2. A document template, under **Language and formats** in its editor.
+3. One document, under **Language and formats** in **Edit document**.
+
+Choose **Follow company** or **Follow template** to go back to following. The emails that carry a document use that document's formats. Printouts without a template, such as a service job estimate, use the company's. Tracking labels do not use these settings.
+
+The language does not translate the words on a document. Those come from the template, where you can type them in any language.
+
+A PDF that was already saved or sent keeps the formats it was printed with.
+
 ## Figures stay what the record says
 
 Money and quantities always print from the record. A template or a document can reword what surrounds a figure or hide its column, but it cannot remove a figure from a text that prints one, and a number or a sign typed next to a figure is refused, because `1{line.quantity}` would print 15 for 5.
@@ -35,6 +57,7 @@ This guards the words that come with the template. A Rich Text, Key Value, Field
 - A section only this document has: a Rich Text, Key Value, Spacer or Text field block, or one of the record's custom fields. **Remove** takes it off again.
 - The order of the sections. The header stays first, the Summary stays under the line table, and a production record's identification stays under the header.
 - Which parts of the header print: the logo, the company details and the title.
+- The [language and formats](#language-and-formats) of its dates and numbers.
 
 What you do not change keeps following the template, including words or hidden fields the template changes later. **Reset to template** removes this document's changes, also the added sections, the order and the header switches. Once a record is locked, its document opens read-only and prints what was saved.
 
@@ -43,5 +66,5 @@ On a [production record](/docs/reference/production-record), no value can change
 A revision of a quote starts with the same changes as the quote it revises. A record converted to another document starts clean.
 
 <AgentContext>
-Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). See `packages/documents/docs/document-template-customizer.md`.
+Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). The company's language and formats are `companySettings.language`, `dateFormat` and `numberFormat`, set with `settings_updateCompanyFormats`; a template's and a document's own are in `settings.formats`, which holds only the keys set there. See `packages/documents/docs/document-template-customizer.md`.
 </AgentContext>

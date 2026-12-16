@@ -89,6 +89,7 @@ import {
   getNextSequence as getNextSequenceNumber
 } from "~/modules/settings/settings.service";
 import {
+  IGNORED_LOCALE,
   inspectionPlanRequired,
   optionalTiptapDoc,
   requiredTiptapDoc
@@ -1280,7 +1281,7 @@ export const updateQuoteLine = defineServiceFn({
  * then emailed to `customerContact` (and `cc`); when that fails the quote is
  * still Sent and `warning` says so. The `notification` sent is kept on the
  * quote (`sendViaEmail`: Email true, None false; omitted leaves it), and the
- * Won drawer starts the order's Send Via from it. `locale` formats the PDF.
+ * Won drawer starts the order's Send Via from it.
  *
  * @mcp
  */
@@ -1290,12 +1291,12 @@ export const finalizeAndSendQuote = defineServiceFn({
     acknowledged: z.boolean().default(false),
     emailOrderOnAcceptance: z.boolean().optional(),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.quotes": "Create" },
 
   async run(ctx, input) {
-    const { quoteId, notification, customerContact, cc, bcc, locale } = input;
+    const { quoteId, notification, customerContact, cc, bcc } = input;
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -1381,8 +1382,7 @@ export const finalizeAndSendQuote = defineServiceFn({
         renderQuotePdf(ctx.asCaller.supabase, {
           id: quoteId,
           companyId,
-          companyGroupId: ctx.company.groupId,
-          locale
+          companyGroupId: ctx.company.groupId
         }).then((rendered) =>
           service.attachDocumentPdf(ctx, {
             pdf: rendered,
@@ -1474,7 +1474,7 @@ export const convertQuote = defineServiceFn({
     purchaseOrderNumber: z.string().optional(),
     acknowledged: z.boolean().default(false),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: quoteToSalesOrderPermission,
 
@@ -1561,8 +1561,7 @@ export const convertQuote = defineServiceFn({
     const delivered = await Result.tryPromise({
       try: async () => {
         const pdf = await service.attachSalesOrderPdf(ctx, {
-          salesOrderId,
-          locale: input.locale
+          salesOrderId
         });
         if (pdf instanceof Error) throw pdf;
         if (notification === "Email" && customerContact) {
@@ -1576,8 +1575,7 @@ export const convertQuote = defineServiceFn({
             bcc: input.bcc,
             documentFilePath: pdf.documentFilePath,
             fileName: pdf.fileName,
-            serviceRole,
-            locales: [input.locale]
+            serviceRole
           });
           if (!sent.success) {
             return `Quote converted, but the email was not sent: ${sent.message ?? "unknown error"}`;
@@ -1926,8 +1924,7 @@ export const acceptDigitalQuote = defineServiceFn({
       const attached = await Result.tryPromise({
         try: () =>
           service.attachSalesOrderPdf(ctx, {
-            salesOrderId,
-            locale: "en-US"
+            salesOrderId
           }),
         catch: (error) => error
       });
@@ -2469,7 +2466,7 @@ export const confirmSalesOrder = defineServiceFn({
     salesOrderId: z.string(),
     acknowledged: z.boolean().default(false),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.salesOrders": "Create" },
 
@@ -2536,8 +2533,7 @@ export const confirmSalesOrder = defineServiceFn({
     const attached = await Result.tryPromise({
       try: () =>
         service.attachSalesOrderPdf(ctx, {
-          salesOrderId,
-          locale: input.locale
+          salesOrderId
         }),
       catch: (cause) =>
         new InternalFailure({ message: "Failed to generate PDF", cause })
@@ -2565,8 +2561,7 @@ export const confirmSalesOrder = defineServiceFn({
             bcc: input.bcc,
             documentFilePath: pdf.documentFilePath,
             fileName: pdf.fileName,
-            serviceRole,
-            locales: [input.locale]
+            serviceRole
           }),
         catch: (error) => error
       });
@@ -3271,18 +3266,18 @@ export const updateSalesReturnOrderField = defineServiceFn({
  * quantity is checked, under row locks, against what its source document can
  * still take back, and a line over that refuses the whole confirm. Then the
  * RMA's PDF is filed on it; when that fails the RMA is still confirmed and
- * `warning` says so. `locale` formats the PDF.
+ * `warning` says so.
  *
  * @mcp
  */
 export const confirmReturnOrder = defineServiceFn({
   input: z.object({
     salesReturnOrderId: z.string(),
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.returns": "Edit" },
 
-  async run(ctx, { salesReturnOrderId: id, locale }) {
+  async run(ctx, { salesReturnOrderId: id }) {
     const companyId = ctx.company.id;
     const order = await service.getSalesReturnOrder(ctx.asSystem.supabase, id);
     if (order.error || !order.data) {
@@ -3325,8 +3320,7 @@ export const confirmReturnOrder = defineServiceFn({
         renderSalesReturnOrderPdf(ctx.asCaller.supabase, {
           id,
           companyId,
-          companyGroupId: ctx.company.groupId,
-          locale
+          companyGroupId: ctx.company.groupId
         }).then((rendered) =>
           service.attachDocumentPdf(ctx, {
             pdf: rendered,

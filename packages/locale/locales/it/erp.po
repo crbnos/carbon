@@ -10553,6 +10553,9 @@ msgstr "Data di scadenza"
 msgid "Date Due"
 msgstr "Data di scadenza"
 
+msgid "Date format"
+msgstr "Formato data"
+
 msgid "Date from"
 msgstr "Data da"
 
@@ -11951,6 +11954,9 @@ msgstr "Contenuto documento"
 
 msgid "Document Control"
 msgstr "Controllo Documenti"
+
+msgid "Document Language and Formats"
+msgstr "Lingua e formati dei documenti"
 
 msgid "Document template"
 msgstr "Modello di documento"
@@ -14963,6 +14969,12 @@ msgstr "Stato FLSA"
 msgid "Focus on {label}"
 msgstr "Concentrati su {label}"
 
+msgid "Follow company ({example})"
+msgstr "Come l'azienda ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Come il modello ({example})"
+
 msgid "Follows"
 msgstr "Segue"
 
@@ -17946,6 +17958,9 @@ msgstr "Fine garanzia di manodopera"
 
 msgid "Language"
 msgstr "Lingua"
+
+msgid "Language and formats"
+msgstr "Lingua e formati"
 
 msgid "Large"
 msgstr "Grande"
@@ -22464,6 +22479,9 @@ msgstr "Numero"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Numera ogni lotto di produzione ricevuto su un ordine di acquisto usando il numero dell'ordine di acquisto e il giorno di ricevimento, ad esempio PO000123-20261116. Una seconda consegna nello stesso giorno riceve -2."
 
+msgid "Number format"
+msgstr "Formato numeri"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Numero di unità di inventario per unità di acquisto"
 
@@ -24120,6 +24138,9 @@ msgstr "Anteprima PDF"
 
 msgid "PDF Watermark"
 msgstr "Filigrana PDF"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "I PDF e le e-mail con cui vengono inviati riportano date e numeri in questo modo. Un modello di documento o un singolo documento può impostare i propri."
 
 msgid "Peg"
 msgstr "Collegamento"
@@ -36339,6 +36360,9 @@ msgstr "Impostazioni sincronizzazione dimensione aggiornate"
 
 msgid "Updated dispatch status"
 msgstr "Stato dell'intervento di manutenzione aggiornato"
+
+msgid "Updated document language and formats"
+msgstr "Lingua e formati dei documenti aggiornati"
 
 msgid "Updated job status"
 msgstr "Stato dell'ordine di produzione aggiornato"

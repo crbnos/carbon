@@ -14,7 +14,12 @@ import {
   sectionConfigSchema,
   themeSchema
 } from "@carbon/documents/template";
-import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import {
+  DATE_FORMATS,
+  DOCUMENT_LANGUAGES,
+  NUMBER_FORMATS,
+  PART_NUMBER_DISPLAYS
+} from "@carbon/documents/utils";
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { labelSizes } from "@carbon/utils/labels";
 import type { ThemeName } from "@carbon/utils/themes";
@@ -573,6 +578,13 @@ export {
   type WeekNumbering,
   weekNumberings
 } from "@carbon/database/sequence-tokens";
+
+/** What the company's documents print with, until a template or a document sets its own. */
+export const companyFormatsValidator = z.object({
+  language: z.enum(DOCUMENT_LANGUAGES),
+  dateFormat: z.enum(DATE_FORMATS),
+  numberFormat: z.enum(NUMBER_FORMATS)
+});
 
 export const sequenceWeekNumberingValidator = z.object({
   sequenceWeekNumbering: z.enum(weekNumberings).default("iso")

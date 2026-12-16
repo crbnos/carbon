@@ -10553,6 +10553,9 @@ msgstr "Дата срока"
 msgid "Date Due"
 msgstr "Дата платежа"
 
+msgid "Date format"
+msgstr "Формат даты"
+
 msgid "Date from"
 msgstr "Дата от"
 
@@ -11951,6 +11954,9 @@ msgstr "Содержимое документа"
 
 msgid "Document Control"
 msgstr "Управление документами"
+
+msgid "Document Language and Formats"
+msgstr "Язык и форматы документов"
 
 msgid "Document template"
 msgstr "Шаблон документа"
@@ -14963,6 +14969,12 @@ msgstr "Статус FLSA"
 msgid "Focus on {label}"
 msgstr "Сосредоточиться на {label}"
 
+msgid "Follow company ({example})"
+msgstr "Как в организации ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Как в шаблоне ({example})"
+
 msgid "Follows"
 msgstr "Следует"
 
@@ -17946,6 +17958,9 @@ msgstr "Гарантия труда заканчивается"
 
 msgid "Language"
 msgstr "Язык"
+
+msgid "Language and formats"
+msgstr "Язык и форматы"
 
 msgid "Large"
 msgstr "Большой"
@@ -22464,6 +22479,9 @@ msgstr "Число"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Каждая серия, принятая по заказу поставщику, нумеруется номером заказа и датой приемки, например PO000123-20261116. Вторая поставка в тот же день получает -2."
 
+msgid "Number format"
+msgstr "Формат чисел"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Количество единиц запасов на единицу закупки"
 
@@ -24120,6 +24138,9 @@ msgstr "Предпросмотр PDF"
 
 msgid "PDF Watermark"
 msgstr "Водяной знак PDF"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "Так выводятся даты и числа в PDF и в письмах, с которыми они отправляются. Шаблон документа или отдельный документ может задать свои."
 
 msgid "Peg"
 msgstr "Привязка"
@@ -36339,6 +36360,9 @@ msgstr "Обновлены настройки синхронизации изм�
 
 msgid "Updated dispatch status"
 msgstr "Обновлен статус заявки на техобслуживание"
+
+msgid "Updated document language and formats"
+msgstr "Язык и форматы документов обновлены"
 
 msgid "Updated job status"
 msgstr "Обновлен статус производственного заказа"

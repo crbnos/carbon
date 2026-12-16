@@ -4,6 +4,7 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
+import { formatOverridesSchema } from "../utils/formats";
 
 /**
  * Tiptap document content. We keep validation loose (the editor owns the real
@@ -443,6 +444,8 @@ export const documentSettingsSchema = z.object({
   text: z.record(z.string(), z.string()).optional(),
   /** Hidden columns of tables outside any block (job traveler materials). */
   hidden: z.array(z.string()).optional(),
+  /** The language and formats set here; a missing one follows the company. */
+  formats: formatOverridesSchema.optional(),
   valueEdits: valueEditsSchema.optional(),
   /** One document's header parts; a company template never keeps them (toDocumentTemplate). */
   headerOptions: headerPartsSchema.optional()

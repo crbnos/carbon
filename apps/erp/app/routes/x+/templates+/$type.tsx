@@ -10,6 +10,7 @@ import {
   withBuiltInSections
 } from "@carbon/documents/template";
 import { validator } from "@carbon/form";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -46,7 +47,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     previewEntities,
     terms,
     company,
-    companySettings
+    companySettings,
+    companyFormats
   ] = await Promise.all([
     api.settings.getDocumentTemplate({ documentType }),
     api.settings.getDocumentSections({}),
@@ -67,7 +69,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     api.settings.getTerms({}),
     api.settings.getCompany({}),
     // Company's configured label stock — seeds the label-size preview picker.
-    api.settings.getCompanySettings({})
+    api.settings.getCompanySettings({}),
+    getCompanyFormats(client, companyId)
   ]);
 
   const termsField = DOCUMENT_TERMS_FIELD[documentType];
@@ -112,6 +115,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     customFields,
     previewEntities,
     termsSeed,
+    companyFormats,
     hasWatermark: Boolean(
       (company.data as { logoWatermark?: string | null } | null)?.logoWatermark
     ),
@@ -143,6 +147,7 @@ export default function DocumentTemplateRoute() {
     previewEntities,
     termsSeed,
     hasWatermark,
+    companyFormats,
     initialLabelSizeId
   } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
@@ -162,6 +167,7 @@ export default function DocumentTemplateRoute() {
       previewEntities={previewEntities}
       termsSeed={termsSeed as JSONContent | undefined}
       hasWatermark={hasWatermark}
+      companyFormats={companyFormats}
       initialLabelSizeId={initialLabelSizeId}
       canEdit={permissions.has({ "settings.documentTemplates": "Edit" })}
     />

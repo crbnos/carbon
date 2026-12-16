@@ -10553,6 +10553,9 @@ msgstr "期限"
 msgid "Date Due"
 msgstr "支払期日"
 
+msgid "Date format"
+msgstr "日付形式"
+
 msgid "Date from"
 msgstr "開始日"
 
@@ -11951,6 +11954,9 @@ msgstr "文書の内容"
 
 msgid "Document Control"
 msgstr "文書管理"
+
+msgid "Document Language and Formats"
+msgstr "ドキュメントの言語と形式"
 
 msgid "Document template"
 msgstr "ドキュメントテンプレート"
@@ -14963,6 +14969,12 @@ msgstr "FLSAステータス"
 msgid "Focus on {label}"
 msgstr "{label}に焦点を当てる"
 
+msgid "Follow company ({example})"
+msgstr "会社の設定に従う ({example})"
+
+msgid "Follow template ({example})"
+msgstr "テンプレートに従う ({example})"
+
 msgid "Follows"
 msgstr "フォロー"
 
@@ -17946,6 +17958,9 @@ msgstr "労務保証終了"
 
 msgid "Language"
 msgstr "言語"
+
+msgid "Language and formats"
+msgstr "言語と形式"
 
 msgid "Large"
 msgstr "大"
@@ -22464,6 +22479,9 @@ msgstr "数字"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "発注書に対して受け入れた各バッチには、発注書番号と入荷日を組み合わせて番号を付けます（例: PO000123-20261116）。同じ日に2回目の納品があった場合は -2 が付きます。"
 
+msgid "Number format"
+msgstr "数値形式"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "購買単位あたりの在庫単位数"
 
@@ -24120,6 +24138,9 @@ msgstr "PDFプレビュー"
 
 msgid "PDF Watermark"
 msgstr "PDF透かし"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDFとそれを送るメールでは、日付と数値がこの形式で表示されます。ドキュメントテンプレートや個々のドキュメントで個別に設定できます。"
 
 msgid "Peg"
 msgstr "ペグ"
@@ -36339,6 +36360,9 @@ msgstr "ディメンション同期設定を更新しました"
 
 msgid "Updated dispatch status"
 msgstr "保全指示ステータスが更新されました"
+
+msgid "Updated document language and formats"
+msgstr "ドキュメントの言語と形式を更新しました"
 
 msgid "Updated job status"
 msgstr "製造指図ステータスが更新されました"

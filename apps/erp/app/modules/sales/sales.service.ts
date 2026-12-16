@@ -15711,7 +15711,7 @@ export async function getFinalizedQuotePdf(
 /** Render a sales order's PDF and attach it to its opportunity. */
 export async function attachSalesOrderPdf(
   ctx: ServiceContext,
-  args: { salesOrderId: string; locale: string }
+  args: { salesOrderId: string }
 ) {
   const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
   if (!order.data?.salesOrderId || !order.data.opportunityId) {
@@ -15724,8 +15724,7 @@ export async function attachSalesOrderPdf(
     pdf: await renderSalesOrderPdf(ctx.asCaller.supabase, {
       id: args.salesOrderId,
       companyId: ctx.company.id,
-      companyGroupId: ctx.company.groupId,
-      locale: args.locale
+      companyGroupId: ctx.company.groupId
     }),
     identifier: order.data.salesOrderId,
     folder: `opportunity/${order.data.opportunityId}`,
@@ -16210,8 +16209,7 @@ export async function emailDigitalQuoteOrder(
       recipient: { email, name: args.acceptedBy },
       documentFilePath: args.documentFilePath,
       fileName: args.fileName,
-      serviceRole: ctx.asSystem.supabase,
-      locales: ["en-US"]
+      serviceRole: ctx.asSystem.supabase
     });
     if (!sent.success) throw new Error(sent.message);
   } catch (error) {

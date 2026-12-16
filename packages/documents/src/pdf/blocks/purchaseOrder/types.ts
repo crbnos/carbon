@@ -16,6 +16,7 @@ import type {
   Company,
   CompanySettings
 } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 import type { PartNumberDisplay } from "../../../utils/part-number";
 
 /** Who approved the order, for the `order.approved*` merge fields. */
@@ -31,7 +32,7 @@ export interface PurchaseOrderApproval {
 export interface PurchaseOrderData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   purchaseOrder: Database["public"]["Views"]["purchaseOrders"]["Row"];
   purchaseOrderLines: Database["public"]["Views"]["purchaseOrderLines"]["Row"][];
   purchaseOrderLocations: Database["public"]["Views"]["purchaseOrderLocations"]["Row"];

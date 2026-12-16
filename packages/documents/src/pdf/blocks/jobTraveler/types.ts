@@ -12,6 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import { type DocumentFormats } from "../../../utils/formats";
 
 export type JobOperationStep =
   Database["public"]["Tables"]["jobOperationStep"]["Row"];
@@ -42,7 +43,7 @@ export interface JobTravelerData {
   /** The printed sales order under the number; absent without a sales order. */
   documentSubId?: string;
   company: Company;
-  locale?: string;
+  formats: DocumentFormats;
   job: Database["public"]["Views"]["jobs"]["Row"];
   jobOperations: JobOperationWithSteps[];
   customer: Database["public"]["Tables"]["customer"]["Row"] | null;

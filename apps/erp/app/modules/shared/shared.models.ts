@@ -17,6 +17,13 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
+/**
+ * Describes the `locale` input of the operations that print a document. They
+ * accept it so a caller that still sends one is not refused.
+ */
+export const IGNORED_LOCALE =
+  "Ignored: a document prints in the language and formats of the company, its template or the document itself.";
+
 /** A record's custom field values, as its `customFields` JSON column holds them. */
 export const customFieldValues = z.record(z.string(), z.json());
 
