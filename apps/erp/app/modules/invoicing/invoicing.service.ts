@@ -11,6 +11,7 @@ import {
   isServiceError,
   NotFoundRefusal,
   RuleRefusal,
+  type ServiceError,
   ValidationRefusal
 } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
@@ -6728,7 +6729,7 @@ async function invoiceWrite(
   ids: string[],
   field: string,
   value?: string | null
-): Promise<InvoiceWrite | Error> {
+): Promise<InvoiceWrite | ServiceError> {
   if (table === "salesInvoice" && field === "invoiceCustomerId") {
     if (!value) {
       return new ValidationRefusal({ message: "Invoice customer is required" });
@@ -6778,7 +6779,7 @@ async function invoiceFieldChanges(
   ids: string[],
   field: string,
   value?: string | null
-): Promise<SharedInvoiceChanges | Error | null> {
+): Promise<SharedInvoiceChanges | ServiceError | null> {
   // The panels' issue date is required: a cleared one would keep the due
   // date it set.
   if (field === "dateIssued" && !value) {

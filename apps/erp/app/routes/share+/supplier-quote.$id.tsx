@@ -123,7 +123,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   }
 
-  const ctx = await shareLinkContext(quote.data);
   if (
     quote.data.expirationDate &&
     new Date(quote.data.expirationDate) < new Date() &&
@@ -134,6 +133,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       data: null
     };
   }
+
+  const ctx = await shareLinkContext(quote.data);
 
   // Of companySettings only the amount display preference leaves the server:
   // the row carries internal config (markups, notification groups, printing)

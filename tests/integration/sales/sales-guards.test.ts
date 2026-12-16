@@ -183,6 +183,7 @@ test("a customer bank account takes only its own columns from the body", async (
     bankAddress: "1 Bank Way",
     countryCode: "US",
     accountNumber: "123456789",
+    bankCode: "011000015",
     isPrimary: true,
     active: false,
     createdAt: "2001-01-01T00:00:00Z"
@@ -206,6 +207,7 @@ test("a customer bank account takes only its own columns from the body", async (
     bankAddress: "1 Bank Way",
     countryCode: "US",
     accountNumber: "123456789",
+    bankCode: "011000015",
     isPrimary: true
   });
   expect(updated).toBeOk();
