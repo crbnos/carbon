@@ -402,19 +402,23 @@ export default function InvoicingSettingsRoute() {
                   title={t`CC`}
                   description={t`Copied on every customer email. Customers see these addresses.`}
                 >
-                  <EmailRecipients
-                    name="defaultCustomerCc"
-                    label={t`Default CC Recipients`}
-                  />
+                  <div className="md:col-span-2">
+                    <EmailRecipients
+                      name="defaultCustomerCc"
+                      label={t`Default CC Recipients`}
+                    />
+                  </div>
                 </FormGroup>
                 <FormGroup
                   title={t`BCC`}
                   description={t`Copied on every invoice email. Customers don't see these addresses.`}
                 >
-                  <EmailRecipients
-                    name="defaultInvoiceBcc"
-                    label={t`Default Invoice BCC Recipients`}
-                  />
+                  <div className="md:col-span-2">
+                    <EmailRecipients
+                      name="defaultInvoiceBcc"
+                      label={t`Default Invoice BCC Recipients`}
+                    />
+                  </div>
                 </FormGroup>
               </div>
             </CardContent>
