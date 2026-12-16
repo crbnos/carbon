@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { fetchAllRecords } from "@carbon/database";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 import {
   now,
   parseDateTime,
@@ -62,6 +63,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   switch (kpi.key) {
     case "utilization": {
+      // Instants, as the events' times are: a time without its zone would be
+      // read in the database's or the server's zone. The read and the cut in
+      // getWorkCenterUtilization take the same instants.
+      const [current, previous] = [
+        { start: startDate, end: endDate },
+        { start: previousStart, end: previousEnd }
+      ].map((period) => ({
+        start: toZoned(period.start, "UTC").toAbsoluteString(),
+        end: toZoned(period.end, "UTC").toAbsoluteString()
+      }));
+
       const [workCenters, productionEvents, previousProductionEvents] =
         await Promise.all([
           // Active or not: time logged before a deactivation stays in range.
@@ -77,8 +89,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
               .from("productionEvent")
               .select("startTime, endTime, workCenterId")
               .eq("companyId", companyId)
-              .lt("startTime", end)
-              .or(`endTime.gt.${start},endTime.is.null`)
+              .lt("startTime", current.end)
+              .or(
+                `endTime.gt.${quoteFilterValue(current.start)},endTime.is.null`
+              )
               .order("id")
           ),
           fetchAllRecords(() =>
@@ -86,25 +100,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
               .from("productionEvent")
               .select("startTime, endTime, workCenterId")
               .eq("companyId", companyId)
-              .lt("startTime", previousEnd.toString())
-              .or(`endTime.gt.${previousStart.toString()},endTime.is.null`)
+              .lt("startTime", previous.end)
+              .or(
+                `endTime.gt.${quoteFilterValue(previous.start)},endTime.is.null`
+              )
               .order("id")
           )
         ]);
 
       const [data, previousPeriodData] = [
-        { events: productionEvents.data ?? [], start: startDate, end: endDate },
-        {
-          events: previousProductionEvents.data ?? [],
-          start: previousStart,
-          end: previousEnd
-        }
-      ].map((period) =>
-        // Instants, as the events' times are: a time without its zone would
-        // be read in the server's zone.
-        getWorkCenterUtilization(period.events, workCenters.data ?? [], {
-          start: toZoned(period.start, "UTC").toAbsoluteString(),
-          end: toZoned(period.end, "UTC").toAbsoluteString(),
+        { events: productionEvents.data ?? [], period: current },
+        { events: previousProductionEvents.data ?? [], period: previous }
+      ].map(({ events, period }) =>
+        getWorkCenterUtilization(events, workCenters.data ?? [], {
+          ...period,
           now: now("UTC").toAbsoluteString()
         })
       );
