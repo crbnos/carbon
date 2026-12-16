@@ -1,8 +1,8 @@
 diff --git a/dist/node/chunks/node.js b/dist/node/chunks/node.js
-index cd5be24..e3e96e2 100644
+index 51580d6..70d2872 100644
 --- a/dist/node/chunks/node.js
 +++ b/dist/node/chunks/node.js
-@@ -2489,8 +2489,25 @@ function optimizeSafeRealPathSync() {
+@@ -2491,8 +2491,25 @@ function optimizeSafeRealPathSync() {
  		else safeRealpathSync = windowsMappedRealpathSync;
  	});
  }
@@ -13,8 +13,8 @@ index cd5be24..e3e96e2 100644
 +// A file chokidar reports deleted is added again when it is next loaded.
 +const ensuredWatchedFiles = /* @__PURE__ */ new WeakMap();
  function ensureWatchedFile(watcher, file, root) {
--	if (file && !file.startsWith(withTrailingSlash(root)) && !file.includes("\0") && fs.existsSync(file)) watcher.add(path.resolve(file));
-+	if (!file || file.startsWith(withTrailingSlash(root)) || file.includes("\0")) return;
+-	if (file && !normalizePath(file).startsWith(withTrailingSlash(root)) && !file.includes("\0") && fs.existsSync(file)) watcher.add(path.resolve(file));
++	if (!file || normalizePath(file).startsWith(withTrailingSlash(root)) || file.includes("\0")) return;
 +	let ensured = ensuredWatchedFiles.get(watcher);
 +	if (!ensured) {
 +		const files = /* @__PURE__ */ new Set();
@@ -29,7 +29,7 @@ index cd5be24..e3e96e2 100644
  }
  function joinSrcset(ret) {
  	return ret.map(({ url, descriptor }) => url + (descriptor ? ` ${descriptor}` : "")).join(", ");
-@@ -15847,7 +15864,9 @@ function resolveSourceMapOptions(options) {
+@@ -15797,7 +15814,9 @@ function resolveSourceMapOptions(options) {
  		};
  		return options.sourcemapInterceptor;
  	}
