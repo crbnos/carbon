@@ -1495,6 +1495,9 @@ msgstr "{selectedTotal} seçili — işlemler"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} Carbon'da kaydedilmiş bileşen yok. Stok kartının ürün ağacından inşa edin."
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "Farklı {differingDocuments} belgeden {shownDocuments} tanesi"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# satır atlandı} other {# satır atlandı}}"
 
@@ -6772,6 +6775,9 @@ msgstr "Davetiyeyi kabul ederek, <0>Hizmet Şartları</0> ve <1>Gizlilik Politik
 msgid "By characteristic"
 msgstr "Özelliğe göre"
 
+msgid "By Customer"
+msgstr "Müşteriye göre"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "Varsayılan olarak başlangıç saatinden 30 dakika sonra olacak"
 
@@ -7574,6 +7580,9 @@ msgstr "E-postanızı kontrol edin"
 
 msgid "Checked for each unit once units are added"
 msgstr "Birimler eklendikten sonra her adet için kontrol edilir"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Muhasebe başladığında <0/> tarihinden itibaren kontrol edildi"
 
 msgid "Checked value"
 msgstr "Kontrol edilen değer"
@@ -11783,6 +11792,9 @@ msgstr "İskonto (%)"
 msgid "discount {was} → {now}"
 msgstr "iskonto {was} → {now}"
 
+msgid "Discount %"
+msgstr "İskonto %"
+
 msgid "Discount and tax"
 msgstr "İskonto ve vergi"
 
@@ -11922,6 +11934,9 @@ msgstr "Belge şablonu"
 msgid "Document Templates"
 msgstr "Belge Şablonları"
 
+msgid "Document Total"
+msgstr "Belge toplamı"
+
 msgid "Document Type"
 msgstr "Belge Türü"
 
@@ -11943,8 +11958,14 @@ msgstr "Carbon muhasebe fişi tutmadan önce muhasebeleştirilmiş belgelerin mu
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Belgeler, faturaları, fatura bedelleri ve ödemeleri yerel sağlayıcı belgeleri olarak gönderir; muhasebe fişleri belge tarafından kapsandığı olarak kaydedilir. Ayrıca sağlayıcıda kaydedilen ödemeleri Carbon'a geri çeker, eşleşen faturayı kapatır ve bir Carbon Büyük defter muhasebe fişi muhasebeleştirir. Kapalı, bunları kasıtlı olarak dışarıda bırakılanlar olarak kaydeder."
 
+msgid "Documents That Differ"
+msgstr "Farklı belgeler"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Açtığınız belgeler hızlı erişim için burada görünecektir."
+
+msgid "Does not tie"
+msgstr "Mutabık değil"
 
 msgid "Dollar Utilization"
 msgstr "Dolar Kullanım Oranı"
@@ -13670,6 +13691,9 @@ msgstr "Aralıktaki her giriş ve buna yapılan her değişiklik"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Kapsamdaki her test, yapılandırılmış sisteminizde, verilerinizle geçer."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Bir dönemde muhasebeleştirilen her fatura ve not satırı, büyük defter mutabakatıyla"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}'nin tüm işleri tamamlandı. Bitti mi?"
 
@@ -14567,6 +14591,9 @@ msgstr "Alanlar"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "Tutar"
+
 msgid "File"
 msgstr "Dosya"
 
@@ -15023,6 +15050,9 @@ msgstr "Yeni bir satış siparişine taahhüt edilebilecek her haftanın serbest
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Eski sistemi dondur, yeni işlem yok"
+
+msgid "Freight"
+msgstr "Nakliye ücreti"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Bu satır için müşteriye faturalandırılan navlun, satırın birim fiyatından ayrı."
@@ -17081,6 +17111,9 @@ msgstr "Faturalar"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Muhasebeleştirmeyi etkinleştirdikten sonra faturalar senkronize olur"
 
+msgid "Invoices and Memos"
+msgstr "Faturalar ve notlar"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Faturalar taslak olarak oluşturulur. Siz yapana kadar hiçbir fatura muhasebeleştirilmez veya e-posta ile gönderilmez."
 
@@ -18129,6 +18162,9 @@ msgstr "Bu sayfadan ayrıl"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” özel alanını yazdırmak için Değer'i boş bırakın."
+
+msgid "Ledger"
+msgstr "Büyük defter"
 
 msgid "Left item"
 msgstr "Sol öğe"
@@ -20223,6 +20259,12 @@ msgstr "Net Kullanım Hakkı Varlığı:"
 msgid "Net ROU Asset"
 msgstr "Net ROU Varlığı"
 
+msgid "Net Sales"
+msgstr "Net satış"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Net satış, ek ücretler ve nakliye"
+
 msgid "Net Unit Price"
 msgstr "Net Birim Fiyat"
 
@@ -22298,6 +22340,9 @@ msgstr "Henüz tanınması gereken bir şey yok. Hasılat, faturaların faturala
 msgid "Nothing to review"
 msgstr "İncelenecek bir şey yok"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Muhasebe kurulmadan mutabakat yapılacak bir şey yok"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Hiçbir şey uygulanmadı. Güncellenen öneriyi gözden geçirin ve yeniden uygulayın."
 
@@ -23367,6 +23412,9 @@ msgstr "Satış türü kiralamalarda net kiralama yatırımından elde edilen ay
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Ona fon sağlayan veya iade edilen diğer ödemelerin mahsubu önce ondan kaldırılır; bu ödemeler muhasebeleştirilmiş kalır."
+
+msgid "Other Sources"
+msgstr "Diğer kaynaklar"
 
 msgid "Other Type"
 msgstr "Diğer Tür"
@@ -27293,6 +27341,9 @@ msgstr "Yanıtla E-postası"
 msgid "Report"
 msgstr "Rapor"
 
+msgid "Report to Ledger"
+msgstr "Raporu büyük defterle karşılaştır"
+
 msgid "Reporting"
 msgstr "Raporlama"
 
@@ -27765,6 +27816,9 @@ msgstr "İade Konumu"
 msgid "Return Number"
 msgstr "İade Numarası"
 
+msgid "Return Order"
+msgstr "İade siparişi"
+
 msgid "Return Quantity"
 msgstr "İade Miktarı"
 
@@ -27875,6 +27929,9 @@ msgstr "Hasılat"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Müşterilere yansıtılan kargo için hasılat hesabı"
+
+msgid "Revenue Accounts"
+msgstr "Hasılat hesapları"
 
 msgid "Revenue and expenses over a period"
 msgstr "Bir dönem içinde hasılat ve giderler"
@@ -28429,6 +28486,9 @@ msgstr "Satış ve Teklifler"
 msgid "Sales & Revenue"
 msgstr "Satış & Hasılat"
 
+msgid "Sales by Customer"
+msgstr "Müşteriye göre satış"
+
 msgid "Sales contact"
 msgstr "Satış İlgili kişi"
 
@@ -28437,6 +28497,9 @@ msgstr "Satış İlgili Kişi"
 
 msgid "Sales Dashboard"
 msgstr "Satış gösterge paneli"
+
+msgid "Sales Detail"
+msgstr "Satış detayı"
 
 msgid "Sales Discounts"
 msgstr "Satış İskontoları"
@@ -33296,6 +33359,9 @@ msgstr "Kiralamının"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "Kiralanmış varlık kullanım hakkı varlığına (sabit kıymet) dönüşür ve kullanım tarihinden itibaren amortize edilir. Sonrası ödenecek ödemeleri kaldırılır. Kiralamının diğer varlıkları değişmez."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "Büyük defter okunamadı. Tekrar denemek için sayfayı yenileyin."
+
 msgid "The ledger has entries"
 msgstr "Muhasebe defterinde kayıt var"
 
@@ -34852,6 +34918,9 @@ msgstr "Uzlaştırma kullanılamıyor"
 
 msgid "Tier"
 msgstr "Kademe"
+
+msgid "Ties to Trial Balance"
+msgstr "Mizanla mutabık"
 
 msgid "tight"
 msgstr "dar"

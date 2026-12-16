@@ -1495,6 +1495,9 @@ msgstr "{selectedTotal} selected — actions"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} of {differingDocuments} Documents That Differ"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 
@@ -6772,6 +6775,9 @@ msgstr "By accepting the invite, you agree to the <0>Terms of Service</0> and <1
 msgid "By characteristic"
 msgstr "By characteristic"
 
+msgid "By Customer"
+msgstr "By Customer"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "By default it'll be 30 min post start time"
 
@@ -7574,6 +7580,9 @@ msgstr "Check your email"
 
 msgid "Checked for each unit once units are added"
 msgstr "Checked for each unit once units are added"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Checked from <0/>, when accounting starts"
 
 msgid "Checked value"
 msgstr "Checked value"
@@ -11783,6 +11792,9 @@ msgstr "Discount (%)"
 msgid "discount {was} → {now}"
 msgstr "discount {was} → {now}"
 
+msgid "Discount %"
+msgstr "Discount %"
+
 msgid "Discount and tax"
 msgstr "Discount and tax"
 
@@ -11922,6 +11934,9 @@ msgstr "Document template"
 msgid "Document Templates"
 msgstr "Document Templates"
 
+msgid "Document Total"
+msgstr "Document Total"
+
 msgid "Document Type"
 msgstr "Document Type"
 
@@ -11943,8 +11958,14 @@ msgstr "Documents posted before Carbon kept journals have no journal."
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 
+msgid "Documents That Differ"
+msgstr "Documents That Differ"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Documents you open will show up here for quick access."
+
+msgid "Does not tie"
+msgstr "Does not tie"
 
 msgid "Dollar Utilization"
 msgstr "Dollar Utilization"
@@ -13670,6 +13691,9 @@ msgstr "Every entry in the range and every change made to it"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Every in-scope test passes in your configured system, with your data."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Every invoice and memo line posted in a period, with GL tie-out"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Every job of {name} is complete. Is it done?"
 
@@ -14567,6 +14591,9 @@ msgstr "Fields"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "Figure"
+
 msgid "File"
 msgstr "File"
 
@@ -15023,6 +15050,9 @@ msgstr "Free stock each week that a new sales order could be promised, counting 
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Freeze the old system, no new transactions"
+
+msgid "Freight"
+msgstr "Freight"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Freight billed to the customer for this line, separate from the line's unit price."
@@ -17081,6 +17111,9 @@ msgstr "Invoices"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Invoices and bills sync after you activate accounting"
 
+msgid "Invoices and Memos"
+msgstr "Invoices and Memos"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 
@@ -18129,6 +18162,9 @@ msgstr "Leave this page"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Leave Value empty to print the “{0}” custom field."
+
+msgid "Ledger"
+msgstr "Ledger"
 
 msgid "Left item"
 msgstr "Left item"
@@ -20223,6 +20259,12 @@ msgstr "Net Right-of-Use Asset:"
 msgid "Net ROU Asset"
 msgstr "Net ROU Asset"
 
+msgid "Net Sales"
+msgstr "Net Sales"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Net Sales, Add-Ons and Freight"
+
 msgid "Net Unit Price"
 msgstr "Net Unit Price"
 
@@ -22298,6 +22340,9 @@ msgstr "Nothing to recognize yet. Revenue follows what the invoices bill."
 msgid "Nothing to review"
 msgstr "Nothing to review"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Nothing to tie to before accounting is set up"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Nothing was applied. Review the updated proposal and apply again."
 
@@ -23367,6 +23412,9 @@ msgstr "Other Income GL account for the monthly interest earned on the net inves
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Other payments it funds or refunds are unapplied from it first; they stay posted."
+
+msgid "Other Sources"
+msgstr "Other Sources"
 
 msgid "Other Type"
 msgstr "Other Type"
@@ -27293,6 +27341,9 @@ msgstr "Reply-To Email"
 msgid "Report"
 msgstr "Report"
 
+msgid "Report to Ledger"
+msgstr "Report to Ledger"
+
 msgid "Reporting"
 msgstr "Reporting"
 
@@ -27765,6 +27816,9 @@ msgstr "Return Location"
 msgid "Return Number"
 msgstr "Return Number"
 
+msgid "Return Order"
+msgstr "Return Order"
+
 msgid "Return Quantity"
 msgstr "Return Quantity"
 
@@ -27875,6 +27929,9 @@ msgstr "Revenue"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Revenue account for shipping charged to customers"
+
+msgid "Revenue Accounts"
+msgstr "Revenue Accounts"
 
 msgid "Revenue and expenses over a period"
 msgstr "Revenue and expenses over a period"
@@ -28429,6 +28486,9 @@ msgstr "Sales & Quoting"
 msgid "Sales & Revenue"
 msgstr "Sales & Revenue"
 
+msgid "Sales by Customer"
+msgstr "Sales by Customer"
+
 msgid "Sales contact"
 msgstr "Sales contact"
 
@@ -28437,6 +28497,9 @@ msgstr "Sales Contact"
 
 msgid "Sales Dashboard"
 msgstr "Sales Dashboard"
+
+msgid "Sales Detail"
+msgstr "Sales Detail"
 
 msgid "Sales Discounts"
 msgstr "Sales Discounts"
@@ -33296,6 +33359,9 @@ msgstr "The lease's"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "The ledger could not be read. Reload to try again."
+
 msgid "The ledger has entries"
 msgstr "The ledger has entries"
 
@@ -34852,6 +34918,9 @@ msgstr "Tie-Out unavailable"
 
 msgid "Tier"
 msgstr "Tier"
+
+msgid "Ties to Trial Balance"
+msgstr "Ties to Trial Balance"
 
 msgid "tight"
 msgstr "tight"

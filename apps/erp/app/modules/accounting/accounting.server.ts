@@ -52,6 +52,8 @@ import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
   fixedAssetClassValidator,
+  reportPeriodInput,
+  reportRowsInput,
   taxAuthorityFields,
   taxCodeFields,
   taxCodeReadersGate,
@@ -64,7 +66,11 @@ import {
   getNextPeriodEnd,
   getNextRevenueRecognitionPeriodEnd,
   importChartOfAccountsPermission,
-  monthEndOf
+  monthEndOf,
+  reportPage,
+  salesDetailByCustomer,
+  salesDetailOptions,
+  salesDetailTotals
 } from "./accounting.utils";
 
 const runTypes = ["Revenue Recognition", "Lease"] as const satisfies RunType[];
@@ -2969,7 +2975,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
 });
 
 /**
- * List the saved pivot views of the analytics reports, by name.
+ * List the saved views of the reports, by name.
  *
  * @remarks
  * Private views are visible to their creator only; Company views to every
@@ -2994,12 +3000,13 @@ export const getReportViews = defineServiceFn({
 });
 
 /**
- * Save a named pivot view of an analytics report.
+ * Save a named view of a report.
  *
  * @remarks
  * `visibility` is Private (only the creator sees it) or Company (every
- * employee reads it). `config` holds the pivot settings. Returns the new
- * view.
+ * employee reads it). `config` holds the settings of the report: the pivot of
+ * an analytics report, or the tab, filters, sorts and columns of Sales Detail.
+ * Returns the new view.
  *
  * @mcp
  */
@@ -3026,7 +3033,7 @@ export const createReportView = defineServiceFn({
 });
 
 /**
- * Change the name, visibility and settings of a saved pivot view.
+ * Change the name, visibility and settings of a saved view.
  *
  * @remarks
  * Changes the view with `id`. Only its owner can write it.
@@ -3054,7 +3061,7 @@ export const updateReportView = defineServiceFn({
 });
 
 /**
- * Delete a saved pivot view.
+ * Delete a saved view.
  *
  * @remarks
  * Removes the view with `id`. Refused when the company has no such view.
@@ -6085,5 +6092,105 @@ export const getTaxLiability = defineServiceFn({
   permission: { "accounting.taxLiability": "View" },
   async run(ctx, input) {
     return service.getTaxLiability(ctx.asSystem.pg, ctx.company.id, input);
+  }
+});
+
+/**
+ * List the sales detail of a period, one row per posted invoice line and memo
+ *
+ * @remarks
+ * Dates are posting dates, both inclusive. Amounts are in base currency, as the
+ * posting booked them; `documentTotal` is in the document's own. A credit memo
+ * is negative. A void is its own row with the opposite sign, on the day it
+ * posted. `shipDate` is the latest shipment behind the line and `shipmentCount`
+ * how many there are. `count` is every row that matches, not only the page.
+ * Needs View on Reporting.
+ *
+ * @param startDate - The first posting date (YYYY-MM-DD).
+ * @param endDate - The last posting date (YYYY-MM-DD).
+ * @param search - Matches the document, customer, reference, order, shipment or item.
+ *
+ * @mcp read
+ */
+export const getSalesDetail = defineServiceFn({
+  input: reportRowsInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { rows } = await service.loadSalesDetail(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query
+    );
+    return reportPage(rows, { limit, offset });
+  }
+});
+
+/**
+ * Get the sales detail totals of a period, by customer, and their tie-out
+ *
+ * @remarks
+ * The totals follow the filters. The tie-out is always the whole period's:
+ * sales, tax and the receivable against what the documents' journals posted,
+ * and each revenue, returns, discount, shipping and deferred revenue account
+ * against the Trial Balance, with what other sources posted to it. It is null
+ * before accounting is set up and "unavailable" when it could not be read.
+ * Needs View on Reporting.
+ *
+ * @param startDate - The first posting date (YYYY-MM-DD).
+ * @param endDate - The last posting date (YYYY-MM-DD).
+ *
+ * @mcp read
+ */
+export const getSalesDetailSummary = defineServiceFn({
+  input: reportPeriodInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { rows, tieOut } = await service.loadSalesDetail(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query,
+      true
+    );
+    return {
+      totals: salesDetailTotals(rows),
+      customers: salesDetailByCustomer(rows),
+      tieOut
+    };
+  }
+});
+
+/**
+ * The Sales Detail page's first load: one read of the period for the rows on
+ * screen, the totals, the customers, the filter lists and the tie-out. Later
+ * pages and the downloads call `getSalesDetail` and `getSalesDetailSummary`.
+ */
+export const getSalesDetailReport = defineServiceFn({
+  input: reportRowsInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { all, rows, tieOut } = await service.loadSalesDetail(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query,
+      true
+    );
+    return {
+      ...reportPage(rows, { limit, offset }),
+      totals: salesDetailTotals(rows),
+      customers: salesDetailByCustomer(rows),
+      options: await service.nameFilteredValues(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        salesDetailOptions(all),
+        query.filters
+      ),
+      tieOut
+    };
   }
 });

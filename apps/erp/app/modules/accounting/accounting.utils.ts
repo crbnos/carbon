@@ -18,6 +18,7 @@ import {
   ROLE_NAMES,
   requiredRoles
 } from "@carbon/database/account-import";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { dayBeforeCutover } from "@carbon/database/accounting-cutover";
 import {
   debitSigned,
@@ -25,6 +26,11 @@ import {
   type AccountClass
 } from "@carbon/database/ledger";
 import { applyRate, equals, round } from "@carbon/database/precision";
+import {
+  allocateSalesHeaderShipping,
+  roundSalesPostingAmounts,
+  type SalesPostingAmountsInput
+} from "@carbon/database/sales-posting-amounts";
 import {
   chargedTaxPercent,
   effectiveComponents,
@@ -3121,4 +3127,655 @@ export async function ledgerDrawerDates(
     startDate: report?.startDate ?? defaultReportRange(endDate).startDate,
     endDate
   };
+}
+
+/** The most rows one download of a close report holds. */
+export const REPORT_EXPORT_LIMIT = 100_000;
+
+/** What a Sales Detail row is. A void is the reversal of any of the others. */
+export const salesDetailTypes = [
+  "Invoice",
+  "Credit Memo",
+  "Debit Memo",
+  "Void"
+] as const;
+export type SalesDetailType = (typeof salesDetailTypes)[number];
+
+/** The Sales Detail amounts that add up, in base currency. */
+export const salesDetailAmounts = [
+  "discountAmount",
+  "netSales",
+  "addOns",
+  "freight",
+  "tax",
+  "total"
+] as const;
+export type SalesDetailAmount = (typeof salesDetailAmounts)[number];
+
+const reportCollator = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base"
+});
+
+const isBlank = (value: unknown) =>
+  value === null || value === undefined || value === "";
+
+/** Orders a blank after every value. */
+function compareReportValues(left: unknown, right: unknown): number {
+  if (isBlank(left) || isBlank(right)) {
+    return Number(isBlank(left)) - Number(isBlank(right));
+  }
+  return typeof left === "number" && typeof right === "number"
+    ? left - right
+    : reportCollator.compare(String(left), String(right));
+}
+
+function matchesReportFilter(
+  value: unknown,
+  { operator, value: wanted = "" }: ReportFilter
+): boolean {
+  if (operator === "neq") return String(value ?? "") !== wanted;
+  if (value === null || value === undefined) return false;
+  const compare = (bound: string) =>
+    typeof value === "number"
+      ? value - Number(bound)
+      : // Dates are `YYYY-MM-DD`, so string order is chronological.
+        Number(String(value) > bound) - Number(String(value) < bound);
+  switch (operator) {
+    case "eq":
+      return String(value) === wanted;
+    case "in":
+      return wanted.split(",").includes(String(value));
+    case "gt":
+      return compare(wanted) > 0;
+    case "gte":
+      return compare(wanted) >= 0;
+    case "lt":
+      return compare(wanted) < 0;
+    case "lte":
+      return compare(wanted) <= 0;
+    case "startsWith":
+      return String(value).toLowerCase().startsWith(wanted.toLowerCase());
+    case "between": {
+      const [from, to] = wanted.split(",");
+      return (!from || compare(from) >= 0) && (!to || compare(to) <= 0);
+    }
+    default:
+      return false;
+  }
+}
+
+const REPORT_FILTER_OPERATORS: ReadonlySet<string> = new Set([
+  "eq",
+  "neq",
+  "in",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "startsWith",
+  "between"
+]);
+
+export type ReportFilter = {
+  column: string;
+  operator: string;
+  value?: string;
+};
+export type ReportSort = { sortBy: string; sortAsc: boolean };
+
+/**
+ * The first filter or sort a close report cannot apply, as a message, or
+ * null. A report refuses it: ignoring it would return an unfiltered total.
+ */
+export function reportQueryError(
+  query: { filters?: ReportFilter[]; sorts?: ReportSort[] },
+  columns: readonly string[]
+): string | null {
+  for (const { column, operator, value } of query.filters ?? []) {
+    if (!columns.includes(column)) return `Cannot filter by ${column}`;
+    if (!REPORT_FILTER_OPERATORS.has(operator)) {
+      return `Invalid filter operator: ${operator}`;
+    }
+    if (!value) return `The filter on ${column} has no value`;
+  }
+  const sort = query.sorts?.find(({ sortBy }) => !columns.includes(sortBy));
+  return sort ? `Cannot sort by ${sort.sortBy}` : null;
+}
+
+/**
+ * The rows of a close report that match the search and the filters, in the
+ * order of `sorts`, a row without the value last. Without sorts the rows keep
+ * the order they came in.
+ */
+export function queryReportRows<T extends Record<string, unknown>>(
+  rows: T[],
+  query: {
+    search?: string | null;
+    filters?: ReportFilter[];
+    sorts?: ReportSort[];
+  },
+  searchable: (row: T) => (string | null | undefined)[]
+): T[] {
+  const words = (query.search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const filters = query.filters ?? [];
+  const sorts = query.sorts ?? [];
+  const matching =
+    words.length === 0 && filters.length === 0
+      ? rows
+      : rows.filter((row) => {
+          if (
+            !filters.every((filter) =>
+              matchesReportFilter(row[filter.column], filter)
+            )
+          ) {
+            return false;
+          }
+          if (words.length === 0) return true;
+          const text = searchable(row).join(" ").toLowerCase();
+          return words.every((word) => text.includes(word));
+        });
+  if (sorts.length === 0) return matching;
+  return matching.toSorted((a, b) => {
+    for (const { sortBy, sortAsc } of sorts) {
+      const order = compareReportValues(a[sortBy], b[sortBy]);
+      if (order === 0) continue;
+      const hasBlank = isBlank(a[sortBy]) || isBlank(b[sortBy]);
+      return sortAsc || hasBlank ? order : -order;
+    }
+    return 0;
+  });
+}
+
+/** One page of a close report's rows, with how many match in all. */
+export function reportPage<T>(
+  rows: T[],
+  { limit, offset }: { limit?: number; offset: number }
+): { rows: T[]; count: number } {
+  return {
+    rows: rows.slice(offset, limit === undefined ? undefined : offset + limit),
+    count: rows.length
+  };
+}
+
+export type ReportFilterOption = { value: string; label: string };
+
+/** The distinct values of a column with their labels, for a filter's list. */
+export function reportFilterOptions<T>(
+  rows: T[],
+  value: (row: T) => string | null,
+  label: (row: T) => string | null
+): ReportFilterOption[] {
+  const options = new Map<string, string>();
+  for (const row of rows) {
+    const id = value(row);
+    if (id && !options.has(id)) options.set(id, label(row) ?? id);
+  }
+  return [...options]
+    .map(([id, name]) => ({ value: id, label: name }))
+    .sort((a, b) => reportCollator.compare(a.label, b.label));
+}
+
+/** `-n`, without the negative zero a formatter shows as "-0". */
+const negate = (amount: number) => (amount === 0 ? 0 : -amount);
+
+const sumBy = <T>(rows: T[], amount: (row: T) => number) =>
+  round(rows.reduce((sum, row) => sum + amount(row), 0));
+
+export type SalesDetailShipment = {
+  id: string;
+  shipmentId: string;
+  postingDate: string;
+};
+
+/** A posted sales invoice, as the Sales Detail report reads it. */
+export type SalesDetailInvoice = {
+  id: string;
+  invoiceId: string;
+  customerId: string;
+  customerName: string | null;
+  customerReference: string | null;
+  dateIssued: string | null;
+  postingDate: string;
+  /** The day its void posted; null while the invoice stands. */
+  voidDate: string | null;
+  currencyCode: string;
+  exchangeRate: number;
+  headerShipping: number;
+  lines: SalesDetailInvoiceLine[];
+  /** The shipment it was made from, or that its posting made. */
+  shipments: SalesDetailShipment[];
+};
+
+export type SalesDetailInvoiceLine = SalesPostingAmountsInput & {
+  id: string;
+  invoiceLineType: string;
+  itemId: string | null;
+  itemReadableId: string | null;
+  itemName: string | null;
+  description: string | null;
+  unitOfMeasureCode: string | null;
+  salesOrderId: string | null;
+  salesOrderNumber: string | null;
+  locationId: string | null;
+  locationName: string | null;
+  /** The posted shipments of its order line. */
+  orderShipments: SalesDetailShipment[];
+};
+
+/** A posted customer memo, as the Sales Detail report reads it. */
+export type SalesDetailMemo = {
+  id: string;
+  memoId: string;
+  direction: "Credit" | "Debit";
+  customerId: string;
+  customerName: string | null;
+  reference: string | null;
+  memoDate: string | null;
+  postingDate: string;
+  voidDate: string | null;
+  currencyCode: string;
+  exchangeRate: number;
+  /** In the memo's currency, tax included. */
+  amount: number;
+  taxAmount: number;
+  salesReturnOrderId: string | null;
+  salesReturnOrderNumber: string | null;
+};
+
+export type SalesDetailRow = {
+  id: string;
+  type: SalesDetailType;
+  documentType: "Invoice" | "Memo";
+  documentId: string;
+  documentNumber: string;
+  customerId: string;
+  customerName: string | null;
+  customerReference: string | null;
+  salesOrderId: string | null;
+  salesOrderNumber: string | null;
+  salesReturnOrderId: string | null;
+  salesReturnOrderNumber: string | null;
+  invoiceDate: string | null;
+  postingDate: string;
+  shipDate: string | null;
+  shipmentId: string | null;
+  shipmentNumber: string | null;
+  shipmentCount: number;
+  /** Every shipment behind `shipDate`, as text for the download. */
+  shipments: string | null;
+  lineType: string | null;
+  itemId: string | null;
+  itemReadableId: string | null;
+  itemName: string | null;
+  description: string | null;
+  locationId: string | null;
+  locationName: string | null;
+  quantity: number | null;
+  unitOfMeasureCode: string | null;
+  unitPrice: number | null;
+  discountPercent: number | null;
+  currencyCode: string;
+  exchangeRate: number;
+  /** The row's total in the document's own currency. */
+  documentTotal: number;
+} & Record<SalesDetailAmount, number>;
+
+type ReportPeriod = { startDate: string; endDate: string };
+
+const inPeriod = (date: string | null, period: ReportPeriod) =>
+  date !== null && date >= period.startDate && date <= period.endDate;
+
+/**
+ * The shipments an invoice line bills: the invoice's own when it has one,
+ * else its order line's posted shipments up to the invoice's posting date.
+ * Newest first.
+ */
+export function salesDetailShipments(
+  postingDate: string,
+  invoiceShipments: SalesDetailShipment[],
+  orderShipments: SalesDetailShipment[]
+): SalesDetailShipment[] {
+  const shipments = invoiceShipments.length
+    ? invoiceShipments
+    : orderShipments.filter((shipment) => shipment.postingDate <= postingDate);
+  return shipments.toSorted(
+    (a, b) =>
+      b.postingDate.localeCompare(a.postingDate) ||
+      reportCollator.compare(b.shipmentId, a.shipmentId)
+  );
+}
+
+/** The row that takes `row` back, on the day its void posted. */
+function voidedRow(row: SalesDetailRow, voidDate: string): SalesDetailRow {
+  const reversed = {
+    ...row,
+    id: `void:${row.id}`,
+    type: "Void" as const,
+    postingDate: voidDate,
+    quantity: row.quantity === null ? null : negate(row.quantity),
+    documentTotal: negate(row.documentTotal)
+  };
+  for (const key of salesDetailAmounts) reversed[key] = negate(row[key]);
+  return reversed;
+}
+
+/**
+ * One invoice's rows in the period: a row per line on its posting date, and
+ * the reversal of each on the day it was voided. Amounts are the ones its
+ * posting booked (`roundSalesPostingAmounts`), so they agree to the cent.
+ */
+export function salesDetailInvoiceRows(
+  invoice: SalesDetailInvoice,
+  period: ReportPeriod
+): SalesDetailRow[] {
+  const headerShipping = allocateSalesHeaderShipping(
+    invoice.lines,
+    invoice.lines.some((line) => line.invoiceLineType !== "Comment")
+      ? invoice.headerShipping
+      : 0
+  );
+  return invoice.lines.flatMap((line) => {
+    if (line.invoiceLineType === "Comment") return [];
+    const allocatedHeaderShipping = headerShipping.get(line.id) ?? 0;
+    const posted = roundSalesPostingAmounts({
+      ...line,
+      allocatedHeaderShipping
+    });
+    const merchandise = line.quantity * (line.unitPrice ?? 0);
+    const netSales = round(merchandise * (1 - (line.discountPercent ?? 0)));
+    const shipments = salesDetailShipments(
+      invoice.postingDate,
+      invoice.shipments,
+      line.orderShipments
+    );
+    const row: SalesDetailRow = {
+      id: line.id,
+      type: "Invoice",
+      documentType: "Invoice",
+      documentId: invoice.id,
+      documentNumber: invoice.invoiceId,
+      customerId: invoice.customerId,
+      customerName: invoice.customerName,
+      customerReference: invoice.customerReference,
+      salesOrderId: line.salesOrderId,
+      salesOrderNumber: line.salesOrderNumber,
+      salesReturnOrderId: null,
+      salesReturnOrderNumber: null,
+      invoiceDate: invoice.dateIssued,
+      postingDate: invoice.postingDate,
+      shipDate: shipments[0]?.postingDate ?? null,
+      shipmentId: shipments[0]?.id ?? null,
+      shipmentNumber: shipments[0]?.shipmentId ?? null,
+      shipmentCount: shipments.length,
+      shipments:
+        shipments
+          .map((shipment) => `${shipment.shipmentId} ${shipment.postingDate}`)
+          .join("; ") || null,
+      lineType: line.invoiceLineType,
+      itemId: line.itemId,
+      itemReadableId: line.itemReadableId,
+      itemName: line.itemName,
+      description: line.description,
+      locationId: line.locationId,
+      locationName: line.locationName,
+      quantity: line.quantity,
+      unitOfMeasureCode: line.unitOfMeasureCode,
+      unitPrice: line.unitPrice ?? 0,
+      discountPercent: line.discountPercent ?? 0,
+      discountAmount: round(round(merchandise) - netSales),
+      netSales,
+      // What is left of the posted sales amount, so the two add up to it.
+      addOns: round(posted.salesRevenueBase - netSales),
+      freight: posted.shippingRevenueBase,
+      tax: posted.salesTaxBase,
+      total: posted.grossReceivableBase,
+      currencyCode: invoice.currencyCode,
+      exchangeRate: invoice.exchangeRate,
+      documentTotal: round(posted.grossReceivableBase * invoice.exchangeRate)
+    };
+    return [
+      ...(inPeriod(invoice.postingDate, period) ? [row] : []),
+      ...(invoice.voidDate && inPeriod(invoice.voidDate, period)
+        ? [voidedRow(row, invoice.voidDate)]
+        : [])
+    ];
+  });
+}
+
+/** One memo's rows in the period. A credit memo takes sales back. */
+export function salesDetailMemoRows(
+  memo: SalesDetailMemo,
+  period: ReportPeriod
+): SalesDetailRow[] {
+  const sign = memo.direction === "Credit" ? -1 : 1;
+  const total = toBaseAmount(memo.amount, memo.exchangeRate);
+  const tax = toBaseAmount(memo.taxAmount, memo.exchangeRate);
+  const signed = (amount: number) => (amount === 0 ? 0 : sign * amount);
+  const row: SalesDetailRow = {
+    id: memo.id,
+    type: memo.direction === "Credit" ? "Credit Memo" : "Debit Memo",
+    documentType: "Memo",
+    documentId: memo.id,
+    documentNumber: memo.memoId,
+    customerId: memo.customerId,
+    customerName: memo.customerName,
+    customerReference: memo.reference,
+    salesOrderId: null,
+    salesOrderNumber: null,
+    salesReturnOrderId: memo.salesReturnOrderId,
+    salesReturnOrderNumber: memo.salesReturnOrderNumber,
+    invoiceDate: memo.memoDate,
+    postingDate: memo.postingDate,
+    shipDate: null,
+    shipmentId: null,
+    shipmentNumber: null,
+    shipmentCount: 0,
+    shipments: null,
+    lineType: null,
+    itemId: null,
+    itemReadableId: null,
+    itemName: null,
+    description: null,
+    locationId: null,
+    locationName: null,
+    quantity: null,
+    unitOfMeasureCode: null,
+    unitPrice: null,
+    discountPercent: null,
+    discountAmount: 0,
+    netSales: signed(round(total - tax)),
+    addOns: 0,
+    freight: 0,
+    tax: signed(tax),
+    total: signed(total),
+    currencyCode: memo.currencyCode,
+    exchangeRate: memo.exchangeRate,
+    documentTotal: signed(memo.amount)
+  };
+  return [
+    ...(inPeriod(memo.postingDate, period) ? [row] : []),
+    ...(memo.voidDate && inPeriod(memo.voidDate, period)
+      ? [voidedRow(row, memo.voidDate)]
+      : [])
+  ];
+}
+
+export type SalesDetailTotals = Record<SalesDetailAmount, number>;
+
+/** The rows' amounts, added up in base currency. */
+export function salesDetailTotals(
+  rows: SalesDetailTotals[]
+): SalesDetailTotals {
+  const totals = Object.fromEntries(
+    salesDetailAmounts.map((key) => [key, sumBy(rows, (row) => row[key])])
+  );
+  return totals as SalesDetailTotals;
+}
+
+/** What the Sales Detail filters offer: the values of the whole period. */
+export const salesDetailOptions = (rows: SalesDetailRow[]) => ({
+  customers: reportFilterOptions(
+    rows,
+    (row) => row.customerId,
+    (row) => row.customerName
+  ),
+  items: reportFilterOptions(
+    rows,
+    (row) => row.itemId,
+    (row) => row.itemReadableId
+  ),
+  salesOrders: reportFilterOptions(
+    rows,
+    (row) => row.salesOrderId,
+    (row) => row.salesOrderNumber
+  ),
+  locations: reportFilterOptions(
+    rows,
+    (row) => row.locationId,
+    (row) => row.locationName
+  ),
+  currencies: reportFilterOptions(
+    rows,
+    (row) => row.currencyCode,
+    (row) => row.currencyCode
+  )
+});
+
+export type SalesDetailCustomer = SalesDetailTotals & {
+  customerId: string;
+  customerName: string | null;
+  /** Documents, not rows: an invoice and its void are one. */
+  documents: number;
+};
+
+/** The totals of each customer, by name. */
+export function salesDetailByCustomer(
+  rows: SalesDetailRow[]
+): SalesDetailCustomer[] {
+  return [...Map.groupBy(rows, (row) => row.customerId)]
+    .map(([customerId, customerRows]) => ({
+      customerId,
+      customerName: customerRows[0]!.customerName,
+      documents: new Set(customerRows.map((row) => row.documentId)).size,
+      ...salesDetailTotals(customerRows)
+    }))
+    .sort((a, b) => compareReportValues(a.customerName, b.customerName));
+}
+
+/** A figure of a report against the same figure in the ledger. */
+export type TieOutLine = { report: number; ledger: number; difference: number };
+
+export function tieOutLine(report: number, ledger: number): TieOutLine {
+  return {
+    report: round(report),
+    ledger: round(ledger),
+    difference: round(report - ledger)
+  };
+}
+
+/** Ledger movement on one account from one journal source. */
+export type TieOutSource = { sourceType: string; amount: number };
+
+/** One ledger account: what the report explains of its movement, what other
+ *  journal sources posted to it, and the Trial Balance's own figure. */
+export type TieOutAccount = {
+  accountId: string;
+  number: string | null;
+  name: string;
+  report: number;
+  other: TieOutSource[];
+  trialBalance: number;
+  difference: number;
+};
+
+export function tieOutAccount(
+  account: { accountId: string; number: string | null; name: string },
+  report: number,
+  other: TieOutSource[],
+  trialBalance: number
+): TieOutAccount {
+  return {
+    ...account,
+    report: round(report),
+    other,
+    trialBalance: round(trialBalance),
+    difference: round(
+      trialBalance - report - other.reduce((sum, row) => sum + row.amount, 0)
+    )
+  };
+}
+
+export type SalesDetailDocumentDifference = TieOutLine & {
+  documentType: "Invoice" | "Memo";
+  documentId: string;
+  documentNumber: string;
+};
+
+/**
+ * Each document's total in the report against the receivable its journals
+ * posted in the period: the documents that differ, largest difference first.
+ * A document on one side only differs by its whole amount.
+ */
+export function salesDetailDocumentDifferences(
+  rows: SalesDetailRow[],
+  receivables: {
+    documentType: "Invoice" | "Memo";
+    documentId: string;
+    /** Names a document that is not in the report. */
+    description: string | null;
+    amount: number;
+  }[]
+): SalesDetailDocumentDifference[] {
+  const posted = new Map(receivables.map((row) => [row.documentId, row]));
+  const reported = Map.groupBy(rows, (row) => row.documentId);
+  const differences: SalesDetailDocumentDifference[] = [];
+  for (const [documentId, documentRows] of reported) {
+    const line = tieOutLine(
+      documentRows.reduce((sum, row) => sum + row.total, 0),
+      posted.get(documentId)?.amount ?? 0
+    );
+    if (line.difference === 0) continue;
+    const { documentType, documentNumber } = documentRows[0]!;
+    differences.push({ documentType, documentId, documentNumber, ...line });
+  }
+  for (const [documentId, receivable] of posted) {
+    if (reported.has(documentId)) continue;
+    const line = tieOutLine(0, receivable.amount);
+    if (line.difference === 0) continue;
+    differences.push({
+      documentType: receivable.documentType,
+      documentId,
+      documentNumber: receivable.description ?? documentId,
+      ...line
+    });
+  }
+  return differences.sort(
+    (a, b) => Math.abs(b.difference) - Math.abs(a.difference)
+  );
+}
+
+/** Sales Detail against the ledger, from `startDate` on: the period's first
+ *  day, or the accounting cutover when that is later. */
+export type SalesDetailTieOut = {
+  startDate: string;
+  endDate: string;
+  /** Net sales, add-ons and freight; tax; and the receivable. */
+  sales: TieOutLine;
+  tax: TieOutLine;
+  receivable: TieOutLine;
+  /** The documents that differ, up to a limit, and how many there are. */
+  documents: SalesDetailDocumentDifference[];
+  documentCount: number;
+  accounts: TieOutAccount[];
+};
+
+/** Whether every figure of a tie-out agrees with the ledger. */
+export function salesDetailTies(tieOut: SalesDetailTieOut): boolean {
+  return (
+    tieOut.documentCount === 0 &&
+    [tieOut.sales, tieOut.tax, tieOut.receivable, ...tieOut.accounts].every(
+      (line) => line.difference === 0
+    )
+  );
 }

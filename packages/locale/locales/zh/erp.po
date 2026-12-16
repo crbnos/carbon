@@ -1495,6 +1495,9 @@ msgstr "已选择 {selectedTotal} 项 — 操作"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} 在 Carbon 中无记录的零件。请改用该物料的物料清单来构建。"
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} / {differingDocuments} 份有差异的单据"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 行已跳过} other {# 行已跳过}}"
 
@@ -6772,6 +6775,9 @@ msgstr "通过接受邀请，您同意<0>服务条款</0>和<1>隐私政策</1>�
 msgid "By characteristic"
 msgstr "按特性"
 
+msgid "By Customer"
+msgstr "按客户"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "默认情况下，它将在开始时间后30分钟"
 
@@ -7574,6 +7580,9 @@ msgstr "检查您的电子邮件"
 
 msgid "Checked for each unit once units are added"
 msgstr "添加件数后，检查每个件"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "自 <0/> 起核对，即会计启用之日"
 
 msgid "Checked value"
 msgstr "检查值"
@@ -11783,6 +11792,9 @@ msgstr "折扣 (%)"
 msgid "discount {was} → {now}"
 msgstr "折扣 {was} → {now}"
 
+msgid "Discount %"
+msgstr "折扣 %"
+
 msgid "Discount and tax"
 msgstr "折扣和税"
 
@@ -11922,6 +11934,9 @@ msgstr "文档模板"
 msgid "Document Templates"
 msgstr "文件模板"
 
+msgid "Document Total"
+msgstr "单据总额"
+
 msgid "Document Type"
 msgstr "文件类型"
 
@@ -11943,8 +11958,14 @@ msgstr "Carbon 开始保留凭证前已过账的文档没有对应的凭证。"
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "文档推送发票、账单和付款作为本地提供商文件；其凭证被记录为由该文件覆盖。它还将在提供商中记录的付款拉回到Carbon，关闭匹配的发票或账单并过账一个Carbon总账凭证。关闭时将其记录为故意排除。"
 
+msgid "Documents That Differ"
+msgstr "有差异的单据"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "您打开的文档将显示在此处以便快速访问。"
+
+msgid "Does not tie"
+msgstr "未勾稽一致"
 
 msgid "Dollar Utilization"
 msgstr "美元利用率"
@@ -13670,6 +13691,9 @@ msgstr "范围内的每个条目和对其所做的每项更改"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "您配置的系统中的每项范围内测试都通过了您的数据。"
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "期间内过账的每条发票及备忘录明细行，并与总账勾稽"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name} 的所有工单都已完成。完成了吗？"
 
@@ -14567,6 +14591,9 @@ msgstr "字段"
 msgid "FIFO"
 msgstr "先进先出"
 
+msgid "Figure"
+msgstr "核对金额"
+
 msgid "File"
 msgstr "文件"
 
@@ -15023,6 +15050,9 @@ msgstr "每周可用于承诺给新销售订单的可用库存，仅计入实际
 
 msgid "Freeze the old system, no new transactions"
 msgstr "冻结旧系统，禁止新交易"
+
+msgid "Freight"
+msgstr "运费"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "此行向客户收取的运费，与该行的单价分开。"
@@ -17081,6 +17111,9 @@ msgstr "发票"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "激活会计后，发票和账单将同步"
 
+msgid "Invoices and Memos"
+msgstr "发票与备忘录"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "发票将以草稿形式创建。在您操作之前，不会过账或发送邮件。"
 
@@ -18129,6 +18162,9 @@ msgstr "离开此页面"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "将值留空以打印“{0}”自定义字段。"
+
+msgid "Ledger"
+msgstr "总账"
 
 msgid "Left item"
 msgstr "左项"
@@ -20223,6 +20259,12 @@ msgstr "使用权资产净额:"
 msgid "Net ROU Asset"
 msgstr "净ROU资产"
 
+msgid "Net Sales"
+msgstr "净销售额"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "净销售额、附加费及运费"
+
 msgid "Net Unit Price"
 msgstr "净单价"
 
@@ -22298,6 +22340,9 @@ msgstr "暂无待确认。收入遵循发票开票的内容。"
 msgid "Nothing to review"
 msgstr "无需评审"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "会计启用前无可勾稽数据"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "未应用任何内容。请检查更新后的方案并重新应用。"
 
@@ -23367,6 +23412,9 @@ msgstr "营业外收入总账科目，用于记录销售型租赁净投资每月
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "其所资助或退款的其他付款须先从其中取消核销；这些付款保持已过账状态。"
+
+msgid "Other Sources"
+msgstr "其他来源"
 
 msgid "Other Type"
 msgstr "其他类型"
@@ -27293,6 +27341,9 @@ msgstr "回复电子邮件"
 msgid "Report"
 msgstr "报告"
 
+msgid "Report to Ledger"
+msgstr "报表与总账核对"
+
 msgid "Reporting"
 msgstr "报表"
 
@@ -27765,6 +27816,9 @@ msgstr "退货地点"
 msgid "Return Number"
 msgstr "退货号"
 
+msgid "Return Order"
+msgstr "退货单"
+
 msgid "Return Quantity"
 msgstr "退货数量"
 
@@ -27875,6 +27929,9 @@ msgstr "收入"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "向客户收取的运输费用收入科目"
+
+msgid "Revenue Accounts"
+msgstr "收入科目"
 
 msgid "Revenue and expenses over a period"
 msgstr "期间的收入和费用"
@@ -28429,6 +28486,9 @@ msgstr "销售和报价"
 msgid "Sales & Revenue"
 msgstr "销售与收入"
 
+msgid "Sales by Customer"
+msgstr "按客户的销售"
+
 msgid "Sales contact"
 msgstr "销售联系人"
 
@@ -28437,6 +28497,9 @@ msgstr "销售联系人"
 
 msgid "Sales Dashboard"
 msgstr "销售仪表板"
+
+msgid "Sales Detail"
+msgstr "销售明细"
 
 msgid "Sales Discounts"
 msgstr "销售折扣"
@@ -33296,6 +33359,9 @@ msgstr "该租赁的"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "租赁资产变成固定资产，从行使日期开始折旧。其之后应付的付款被移除。该租赁的其他资产不变。"
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "无法读取总账。请重新加载后重试。"
+
 msgid "The ledger has entries"
 msgstr "总账中已有分录"
 
@@ -34852,6 +34918,9 @@ msgstr "结账检验不可用"
 
 msgid "Tier"
 msgstr "档次"
+
+msgid "Ties to Trial Balance"
+msgstr "与试算平衡表勾稽一致"
 
 msgid "tight"
 msgstr "紧张"

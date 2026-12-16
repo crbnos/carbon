@@ -2687,6 +2687,9 @@ export const path = {
     root: "/",
     routings: `${x}/items/routing`,
     sales: `${x}/sales`,
+    salesDetailReport: `${x}/reports/sales-detail`,
+    salesDetailReportCsv: `${x}/reports/sales-detail.csv`,
+    salesDetailReportExcel: `${x}/reports/sales-detail.xlsx`,
     salesInvoice: (id: string) => generatePath(`${x}/sales-invoice/${id}`),
     salesInvoiceDetails: (id: string) =>
       generatePath(`${x}/sales-invoice/${id}/details`),

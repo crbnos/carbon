@@ -1495,6 +1495,9 @@ msgstr "Zaznaczono: {selectedTotal} — działania"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} nie ma komponentów zarejestrowanych w Carbon. Zamiast tego zbuduj z listy materiałowej artykułu."
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} z {differingDocuments} dokumentów z różnicami"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# wiersz pominięty} other {# wiersze pominięte}}"
 
@@ -6772,6 +6775,9 @@ msgstr "Akceptując zaproszenie, zgadzasz się na <0>Warunki Usługi</0> i <1>Po
 msgid "By characteristic"
 msgstr "Według charakterystyki"
 
+msgid "By Customer"
+msgstr "Według klienta"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "Domyślnie będzie to 30 minut po czasie rozpoczęcia"
 
@@ -7574,6 +7580,9 @@ msgstr "Sprawdź swoją pocztę"
 
 msgid "Checked for each unit once units are added"
 msgstr "Sprawdzane dla każdej sztuki po dodaniu sztuk"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Sprawdzono od <0/>, od momentu uruchomienia księgowości"
 
 msgid "Checked value"
 msgstr "Sprawdzona wartość"
@@ -11783,6 +11792,9 @@ msgstr "Rabat (%)"
 msgid "discount {was} → {now}"
 msgstr "rabat {was} → {now}"
 
+msgid "Discount %"
+msgstr "Rabat %"
+
 msgid "Discount and tax"
 msgstr "Rabat i podatek"
 
@@ -11922,6 +11934,9 @@ msgstr "Szablon dokumentu"
 msgid "Document Templates"
 msgstr "Szablony dokumentów"
 
+msgid "Document Total"
+msgstr "Suma dokumentu"
+
 msgid "Document Type"
 msgstr "Typ dokumentu"
 
@@ -11943,8 +11958,14 @@ msgstr "Dokumenty zaksięgowane zanim Carbon prowadził dowody nie posiadają po
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Dokumenty wysyłają faktury, rachunki i płatności jako natywne dokumenty dostawcy; ich dowody księgowe są zapisywane jako objęte dokumentem. Pobiera również płatności zarejestrowane u dostawcy z powrotem do Carbon, zamykając pasującą fakturę lub rachunek i księgując dowód księgowy w Księdze głównej Carbon. Off je zapisuje jako celowo wykluczone."
 
+msgid "Documents That Differ"
+msgstr "Dokumenty z różnicami"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Dokumenty, które otworzysz, pojawią się tutaj w celu szybkiego dostępu."
+
+msgid "Does not tie"
+msgstr "Brak zgodności"
 
 msgid "Dollar Utilization"
 msgstr "Wykorzystanie dolara"
@@ -13670,6 +13691,9 @@ msgstr "Każdy wpis w zakresie i każda zmiana dokonana na nim"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Każdy test w zakresie przechodzi w Twoim skonfigurowanym systemie, z Twoimi danymi."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Wszystkie pozycje faktur i not zaksięgowane w okresie, z uzgodnieniem z Księgą główną"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Każde zlecenie produkcyjne {name} jest zakończone. Czy jest gotowe?"
 
@@ -14567,6 +14591,9 @@ msgstr "Pola"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "Kwota"
+
 msgid "File"
 msgstr "Plik"
 
@@ -15023,6 +15050,9 @@ msgstr "Wolny zapas w każdym tygodniu, w którym można obiecać nowe zamówien
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Zamroź stary system, brak nowych transakcji"
+
+msgid "Freight"
+msgstr "Koszty transportu"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Koszt frachtu naliczony klientowi za tę pozycję, oddzielnie od ceny jednostkowej tej linii."
@@ -17081,6 +17111,9 @@ msgstr "Faktury"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Faktury są synchronizowane po aktywacji księgowości"
 
+msgid "Invoices and Memos"
+msgstr "Faktury i noty"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Faktury są tworzone jako wersje robocze. Nic nie jest zaksięgowane ani wysłane e-mailem, dopóki tego nie zrobisz."
 
@@ -18129,6 +18162,9 @@ msgstr "Opuść tę stronę"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Pozostaw Wartość pustą, aby wydrukować pole niestandardowe „{0}”."
+
+msgid "Ledger"
+msgstr "Księga"
 
 msgid "Left item"
 msgstr "Element po lewej stronie"
@@ -20223,6 +20259,12 @@ msgstr "Netto prawo do użytkowania aktywów:"
 msgid "Net ROU Asset"
 msgstr "Netto ROU Aktywa"
 
+msgid "Net Sales"
+msgstr "Sprzedaż netto"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Sprzedaż netto, dodatki i transport"
+
 msgid "Net Unit Price"
 msgstr "Cena jednostkowa netto"
 
@@ -22298,6 +22340,9 @@ msgstr "Nic do rozpoznania. Przychody ze sprzedaży wynikają z tego, co faktury
 msgid "Nothing to review"
 msgstr "Nic do przeglądu"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Brak danych do uzgodnienia przed uruchomieniem księgowości"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "Nic nie zostało zastosowane. Sprawdź zaktualizowaną propozycję i zastosuj ponownie."
 
@@ -23367,6 +23412,9 @@ msgstr "Konto księgowe Pozostałych przychodów dla miesięcznych odsetek uzysk
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Inne płatności, które finansują lub zwracają ten dokument, są najpierw od niego odłączane; pozostają zaksięgowane."
+
+msgid "Other Sources"
+msgstr "Inne źródła"
 
 msgid "Other Type"
 msgstr "Inny typ"
@@ -27293,6 +27341,9 @@ msgstr "Email Odpowiedź do"
 msgid "Report"
 msgstr "Raport"
 
+msgid "Report to Ledger"
+msgstr "Porównanie z księgą"
+
 msgid "Reporting"
 msgstr "Raportowanie"
 
@@ -27765,6 +27816,9 @@ msgstr "Lokalizacja zwrotu"
 msgid "Return Number"
 msgstr "Numer zwrotu"
 
+msgid "Return Order"
+msgstr "Zamówienie zwrotu"
+
 msgid "Return Quantity"
 msgstr "Ilość zwrotu"
 
@@ -27875,6 +27929,9 @@ msgstr "Przychody ze sprzedaży"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Konto przychodów ze sprzedaży za wysyłkę naliczaną klientom"
+
+msgid "Revenue Accounts"
+msgstr "Konta przychodów"
 
 msgid "Revenue and expenses over a period"
 msgstr "Przychody ze sprzedaży i wydatki za okres"
@@ -28429,6 +28486,9 @@ msgstr "Sprzedaż i Wycena"
 msgid "Sales & Revenue"
 msgstr "Sprzedaż i przychód"
 
+msgid "Sales by Customer"
+msgstr "Sprzedaż według klienta"
+
 msgid "Sales contact"
 msgstr "Kontakt sprzedaży"
 
@@ -28437,6 +28497,9 @@ msgstr "Kontakt sprzedażowy"
 
 msgid "Sales Dashboard"
 msgstr "Panel sprzedaży"
+
+msgid "Sales Detail"
+msgstr "Szczegóły sprzedaży"
 
 msgid "Sales Discounts"
 msgstr "Rabaty na sprzedaż"
@@ -33296,6 +33359,9 @@ msgstr "Leasingu"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "Aktywo dzierżawione staje się środkiem trwałym, który amortyzuje się od daty wykonania. Płatności należne po tej dacie są usuwane z listy. Inne aktywa leasingu nie zmieniają się."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "Nie udało się odczytać księgi. Odśwież stronę, aby spróbować ponownie."
+
 msgid "The ledger has entries"
 msgstr "Księga główna ma wpisy"
 
@@ -34852,6 +34918,9 @@ msgstr "Uzgodnienie niedostępne"
 
 msgid "Tier"
 msgstr "Poziom"
+
+msgid "Ties to Trial Balance"
+msgstr "Zgodne z bilansem próbnym"
 
 msgid "tight"
 msgstr "ciasne"

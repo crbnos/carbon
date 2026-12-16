@@ -1495,6 +1495,9 @@ msgstr "{selectedTotal} चयनित — क्रियाएँ"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} के पास Carbon में दर्ज किए गए कोई घटक नहीं हैं। इसके बजाय आइटम की सामग्री सूची से बनाएँ।"
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{differingDocuments} में से {shownDocuments} भिन्न दस्तावेज़"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# पंक्ति छोड़ी गई} other {# पंक्तियाँ छोड़ी गईं}}"
 
@@ -6772,6 +6775,9 @@ msgstr "आमंत्रण स्वीकार करके, आप <0>स�
 msgid "By characteristic"
 msgstr "विशेषता के अनुसार"
 
+msgid "By Customer"
+msgstr "ग्राहक के अनुसार"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "डिफ़ॉल्ट रूप से यह शुरुआत के समय के 30 मिनट बाद होगा"
 
@@ -7574,6 +7580,9 @@ msgstr "अपना ईमेल जांचें"
 
 msgid "Checked for each unit once units are added"
 msgstr "एक बार इकाइयाँ जोड़ी जाने के बाद प्रत्येक इकाई के लिए जाँच की जाती है"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "<0/> से जाँचा गया, जब लेखांकन शुरू होता है"
 
 msgid "Checked value"
 msgstr "जांचा गया मान"
@@ -11783,6 +11792,9 @@ msgstr "छूट (%)"
 msgid "discount {was} → {now}"
 msgstr "छूट {was} → {now}"
 
+msgid "Discount %"
+msgstr "छूट %"
+
 msgid "Discount and tax"
 msgstr "छूट और कर"
 
@@ -11922,6 +11934,9 @@ msgstr "दस्तावेज़ टेम्पलेट"
 msgid "Document Templates"
 msgstr "दस्तावेज़ टेम्पलेट"
 
+msgid "Document Total"
+msgstr "दस्तावेज़ कुल"
+
 msgid "Document Type"
 msgstr "दस्तावेज़ प्रकार"
 
@@ -11943,8 +11958,14 @@ msgstr "Carbon द्वारा जर्नल रखे जाने से 
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "दस्तावेज़ चालान, बिल और भुगतान को नेटिव प्रदाता दस्तावेज़ के रूप में पुश करता है; उनकी जर्नल दस्तावेज़ द्वारा कवर किए गए के रूप में रिकॉर्ड की जाती है। यह प्रदाता में रिकॉर्ड किए गए भुगतान को Carbon में वापस पुल करता है, मिलान किए गए चालान या बिल को बंद करता है और एक Carbon सामान्य खाता बही जर्नल की पोस्टिंग करता है। बंद होने पर यह उन्हें जानबूझकर बाहर रखे जाने के रूप में रिकॉर्ड करता है।"
 
+msgid "Documents That Differ"
+msgstr "भिन्न दस्तावेज़"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "जो दस्तावेज़ आप खोलेंगे वह तेज़ पहुंच के लिए यहां दिखाई देंगे।"
+
+msgid "Does not tie"
+msgstr "मेल नहीं खाता"
 
 msgid "Dollar Utilization"
 msgstr "डॉलर उपयोग"
@@ -13670,6 +13691,9 @@ msgstr "सीमा में प्रत्येक प्रविष्ट
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "आपकी कॉन्फ़िगर की गई सिस्टम में, आपके डेटा के साथ, हर स्कोप में आने वाला टेस्ट पास होता है।"
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "किसी अवधि में पोस्ट की गई हर चालान और मेमो पंक्ति, सामान्य खाता बही से मिलान के साथ"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name} का हर जॉब पूर्ण है। क्या यह हो गया है?"
 
@@ -14567,6 +14591,9 @@ msgstr "फील्ड्स"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "राशि"
+
 msgid "File"
 msgstr "फ़ाइल"
 
@@ -15023,6 +15050,9 @@ msgstr "हर सप्ताह का वह उपलब्ध स्टॉ�
 
 msgid "Freeze the old system, no new transactions"
 msgstr "पुरानी प्रणाली को फ्रीज करें, कोई नया लेनदेन नहीं"
+
+msgid "Freight"
+msgstr "माल ढुलाई"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "इस पंक्ति के लिए ग्राहक को बिल किया गया माल भाड़ा, पंक्ति की इकाई मूल्य से अलग।"
@@ -17081,6 +17111,9 @@ msgstr "चालान"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "आप लेखांकन को सक्रिय करने के बाद चालान और बिल सिंक हो जाते हैं"
 
+msgid "Invoices and Memos"
+msgstr "चालान और मेमो"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "चालान ड्राफ्ट के रूप में बनाए जाते हैं। आपके ऐसा करने तक कुछ भी पोस्ट या ईमेल नहीं होता।"
 
@@ -18129,6 +18162,9 @@ msgstr "इस पृष्ठ को छोड़ें"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” कस्टम फ़ील्ड प्रिंट करने के लिए मान खाली छोड़ें।"
+
+msgid "Ledger"
+msgstr "खाता बही"
 
 msgid "Left item"
 msgstr "बाईं ओर की वस्तु"
@@ -20223,6 +20259,12 @@ msgstr "शुद्ध उपयोग का अधिकार संपत�
 msgid "Net ROU Asset"
 msgstr "शुद्ध ROU संपत्ति"
 
+msgid "Net Sales"
+msgstr "शुद्ध बिक्री"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "शुद्ध बिक्री, ऐड-ऑन और माल ढुलाई"
+
 msgid "Net Unit Price"
 msgstr "शुद्ध इकाई मूल्य"
 
@@ -22298,6 +22340,9 @@ msgstr "अभी मान्यता देने के लिए कुछ 
 msgid "Nothing to review"
 msgstr "समीक्षा करने के लिए कुछ भी नहीं"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "लेखांकन सेट अप होने से पहले मिलान के लिए कुछ नहीं"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "कुछ भी लागू नहीं हुआ। अद्यतन प्रस्ताव देखें और फिर से लागू करें।"
 
@@ -23367,6 +23412,9 @@ msgstr "बिक्रय-प्रकार पट्टों में श�
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "इससे फंड होने या रिफंड होने वाले अन्य भुगतान पहले इससे अलग किए जाते हैं; वे पोस्ट किए गए रहते हैं।"
+
+msgid "Other Sources"
+msgstr "अन्य स्रोत"
 
 msgid "Other Type"
 msgstr "अन्य प्रकार"
@@ -27293,6 +27341,9 @@ msgstr "जवाब-प्रेषक ईमेल"
 msgid "Report"
 msgstr "रिपोर्ट"
 
+msgid "Report to Ledger"
+msgstr "खाता बही से रिपोर्ट मिलान"
+
 msgid "Reporting"
 msgstr "रिपोर्टिंग"
 
@@ -27765,6 +27816,9 @@ msgstr "रिटर्न स्थान"
 msgid "Return Number"
 msgstr "रिटर्न संख्या"
 
+msgid "Return Order"
+msgstr "वापसी ऑर्डर"
+
 msgid "Return Quantity"
 msgstr "रिटर्न मात्रा"
 
@@ -27875,6 +27929,9 @@ msgstr "राजस्व"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "ग्राहकों से लिए गए शिपिंग शुल्क का राजस्व खाता"
+
+msgid "Revenue Accounts"
+msgstr "राजस्व खाते"
 
 msgid "Revenue and expenses over a period"
 msgstr "एक अवधि में राजस्व और व्यय"
@@ -28429,6 +28486,9 @@ msgstr "बिक्रय और उद्धरण"
 msgid "Sales & Revenue"
 msgstr "बिक्रय और राजस्व"
 
+msgid "Sales by Customer"
+msgstr "ग्राहक के अनुसार बिक्री"
+
 msgid "Sales contact"
 msgstr "बिक्रय संपर्क"
 
@@ -28437,6 +28497,9 @@ msgstr "बिक्रय संपर्क"
 
 msgid "Sales Dashboard"
 msgstr "बिक्री डैशबोर्ड"
+
+msgid "Sales Detail"
+msgstr "बिक्री विवरण"
 
 msgid "Sales Discounts"
 msgstr "बिक्रय छूट"
@@ -33296,6 +33359,9 @@ msgstr "पट्टे की"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "पट्टे की गई संपत्ति अचल संपत्ति बन जाती है जो व्यायाम तिथि से मूल्यह्रास होती है। इसके बाद की भुगतान देयताएं निकाल दी जाती हैं। पट्टे की अन्य संपत्तियां परिवर्तित नहीं होती हैं।"
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "खाता बही पढ़ी नहीं जा सकी। पुनः प्रयास के लिए दोबारा लोड करें।"
+
 msgid "The ledger has entries"
 msgstr "खाता-बही में प्रविष्टियाँ हैं"
 
@@ -34852,6 +34918,9 @@ msgstr "Tie-Out उपलब्ध नहीं है"
 
 msgid "Tier"
 msgstr "स्तर"
+
+msgid "Ties to Trial Balance"
+msgstr "परीक्षण शेष से मेल खाता है"
 
 msgid "tight"
 msgstr "तंग"

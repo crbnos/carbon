@@ -1495,6 +1495,9 @@ msgstr "{selectedTotal}개 선택됨 — 작업"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel}에 기록된 구성 요소가 없습니다. 대신 품목의 자재 명세서로 빌드하세요."
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "차이가 나는 문서 {differingDocuments}개 중 {shownDocuments}개"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 행이 건너뜀} other {# 행이 건너뜀}}"
 
@@ -6772,6 +6775,9 @@ msgstr "초대를 수락하면 <0>서비스 약관</0> 및 <1>개인정보 처�
 msgid "By characteristic"
 msgstr "특성별"
 
+msgid "By Customer"
+msgstr "고객별"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "기본적으로 시작 시간 후 30분입니다."
 
@@ -7574,6 +7580,9 @@ msgstr "이메일을 확인하세요"
 
 msgid "Checked for each unit once units are added"
 msgstr "단위가 추가되면 각 단위에 대해 확인됨"
+
+msgid "Checked from <0/>, when accounting starts"
+msgstr "회계 시작일인 <0/>부터 확인"
 
 msgid "Checked value"
 msgstr "확인된 값"
@@ -11783,6 +11792,9 @@ msgstr "할인 (%)"
 msgid "discount {was} → {now}"
 msgstr "할인 {was} → {now}"
 
+msgid "Discount %"
+msgstr "할인율"
+
 msgid "Discount and tax"
 msgstr "할인 및 세금"
 
@@ -11922,6 +11934,9 @@ msgstr "문서 템플릿"
 msgid "Document Templates"
 msgstr "문서 템플릿"
 
+msgid "Document Total"
+msgstr "문서 총계"
+
 msgid "Document Type"
 msgstr "문서 유형"
 
@@ -11943,8 +11958,14 @@ msgstr "Carbon이 전표를 보유하기 전에 전기된 문서에는 전표가
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "문서는 송장, 청구서 및 지불을 기본 제공자 문서로 푸시합니다. 해당 전표는 문서로 커버되는 것으로 기록됩니다. 또한 제공자에 기록된 지불을 Carbon으로 다시 가져와 일치하는 송장 또는 청구서를 닫고 Carbon 총계정원장 전표를 전기합니다. 끄기는 이를 의도적으로 제외된 것으로 기록합니다."
 
+msgid "Documents That Differ"
+msgstr "차이가 나는 문서"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "열어본 문서는 빠른 접근을 위해 여기에 표시됩니다."
+
+msgid "Does not tie"
+msgstr "일치하지 않음"
 
 msgid "Dollar Utilization"
 msgstr "달러 활용률"
@@ -13670,6 +13691,9 @@ msgstr "범위의 모든 항목 및 이에 대한 모든 변경"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "설정한 시스템에서 귀사의 데이터로 범위 내 모든 테스트를 통과합니다."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "기간 중 전기된 모든 송장 및 메모 라인, 총계정원장 대사 포함"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}의 모든 작업 지시가 완료 처리되었습니다. 완료되었습니까?"
 
@@ -14567,6 +14591,9 @@ msgstr "필드"
 msgid "FIFO"
 msgstr "선입선출"
 
+msgid "Figure"
+msgstr "금액"
+
 msgid "File"
 msgstr "파일"
 
@@ -15023,6 +15050,9 @@ msgstr "신규 수주에 약속할 수 있는 주별 가용 재고 — 실제 �
 
 msgid "Freeze the old system, no new transactions"
 msgstr "기존 시스템 동결, 신규 거래 없음"
+
+msgid "Freight"
+msgstr "운송비"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "이 라인의 단가와 별도로 고객에게 청구되는 운임입니다."
@@ -17081,6 +17111,9 @@ msgstr "송장"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "회계를 활성화한 후 송장과 청구서가 동기화됩니다"
 
+msgid "Invoices and Memos"
+msgstr "송장 및 메모"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "송장은 초안으로 생성됩니다. 직접 처리하기 전까지는 전기되거나 이메일로 발송되지 않습니다."
 
@@ -18129,6 +18162,9 @@ msgstr "이 페이지 나가기"
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” 사용자 정의 필드를 인쇄하려면 값을 비워 두세요."
+
+msgid "Ledger"
+msgstr "원장"
 
 msgid "Left item"
 msgstr "왼쪽 품목"
@@ -20223,6 +20259,12 @@ msgstr "순 사용권 자산:"
 msgid "Net ROU Asset"
 msgstr "순 사용권 자산"
 
+msgid "Net Sales"
+msgstr "순매출"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "순매출, 부가 항목 및 운송비"
+
 msgid "Net Unit Price"
 msgstr "순 단가"
 
@@ -22298,6 +22340,9 @@ msgstr "아직 인식할 것이 없습니다. 매출은 송장이 청구하는 �
 msgid "Nothing to review"
 msgstr "검토할 것이 없습니다"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "회계 설정 전에는 대사할 대상이 없음"
+
 msgid "Nothing was applied. Review the updated proposal and apply again."
 msgstr "아무것도 적용되지 않았습니다. 업데이트된 제안을 확인한 후 다시 적용하십시오."
 
@@ -23367,6 +23412,9 @@ msgstr "판매형 리스의 순투자에서 발생한 매월 이자에 대한 �
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "이 지불이 자금을 대거나 환불하는 다른 지불은 먼저 적용이 해제되며, 전기 상태로 남습니다."
+
+msgid "Other Sources"
+msgstr "기타 출처"
 
 msgid "Other Type"
 msgstr "기타 유형"
@@ -27293,6 +27341,9 @@ msgstr "회신 주소"
 msgid "Report"
 msgstr "보고서"
 
+msgid "Report to Ledger"
+msgstr "보고서와 원장 대조"
+
 msgid "Reporting"
 msgstr "보고"
 
@@ -27765,6 +27816,9 @@ msgstr "반품 위치"
 msgid "Return Number"
 msgstr "반품 번호"
 
+msgid "Return Order"
+msgstr "반품 주문"
+
 msgid "Return Quantity"
 msgstr "반품 수량"
 
@@ -27875,6 +27929,9 @@ msgstr "매출"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "고객에게 청구한 배송 매출 계정"
+
+msgid "Revenue Accounts"
+msgstr "매출 계정"
 
 msgid "Revenue and expenses over a period"
 msgstr "기간별 매출 및 비용"
@@ -28429,6 +28486,9 @@ msgstr "영업 및 견적"
 msgid "Sales & Revenue"
 msgstr "영업 및 매출"
 
+msgid "Sales by Customer"
+msgstr "고객별 매출"
+
 msgid "Sales contact"
 msgstr "영업 담당자"
 
@@ -28437,6 +28497,9 @@ msgstr "영업 담당자"
 
 msgid "Sales Dashboard"
 msgstr "영업 대시보드"
+
+msgid "Sales Detail"
+msgstr "매출 상세"
 
 msgid "Sales Discounts"
 msgstr "영업 할인"
@@ -33296,6 +33359,9 @@ msgstr "리스의"
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "리스된 자산은 행사일부터 감가상각되는 고정자산이 됩니다. 그 이후의 지불 의무는 제거됩니다. 리스의 다른 자산은 변경되지 않습니다."
 
+msgid "The ledger could not be read. Reload to try again."
+msgstr "원장을 읽을 수 없습니다. 다시 시도하려면 새로고침하세요."
+
 msgid "The ledger has entries"
 msgstr "원장에 항목이 있습니다"
 
@@ -34852,6 +34918,9 @@ msgstr "동적 대조 불가능"
 
 msgid "Tier"
 msgstr "등급"
+
+msgid "Ties to Trial Balance"
+msgstr "시산표와 일치"
 
 msgid "tight"
 msgstr "빠듯함"
