@@ -10714,6 +10714,9 @@ msgstr "Дебеты"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Решите, что видит оператор при попытке выдать партию или серийный номер, срок действия которого уже истек."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Решите, что происходит, когда неотслеживаемой номенклатуры отбирают больше, чем есть в запасе на площадке."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Решите, что происходит, когда оператор нажимает «Завершить» на цехе с еще не отобранным материалом."
 
@@ -22022,6 +22025,9 @@ msgstr "Нет доступных версий"
 msgid "No video added"
 msgstr "Видео не добавлено"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "На складе нет учтённого запаса этой номенклатуры. Её нельзя отобрать, пока остаток не исправлен."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "На складе нет записей о наличии этого товара. Вы все равно можете его отобрать — остаток на руках станет отрицательным до тех пор, пока инвентаризация не будет согласована."
 
@@ -22658,6 +22664,9 @@ msgstr "Наличные остатки"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Минимальный остаток для обслуживания в этом месте"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "Остаток уходит ниже нуля до сверки. Включите, чтобы вместо этого блокировать отбор."
 
 msgid "On-hand inventory remains"
 msgstr "Остаток на складе"
@@ -24424,8 +24433,23 @@ msgstr "Листы отбора при запуске в работу отклю
 msgid "Picking lists on release enabled"
 msgstr "Листы отбора при запуске в работу включены"
 
+msgid "Picking more than is in stock"
+msgstr "Отбор сверх запаса"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Отбор предлагает отслеживаемые товары в первую очередь с наиболее ранним сроком истечения, поэтому запас с ближайшим сроком истечения уходит первым по умолчанию."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Отбор сверх запаса разрешён"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Отбор сверх запаса заблокирован"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Отбор сверх запаса теперь разрешён"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Отбор сверх запаса теперь заблокирован"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Шт на цикл. Оставьте пусто без ограничений."
@@ -33746,6 +33770,9 @@ msgstr "Процент скидки при оплате наличными. Ис
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "Лицо, которому назначено действие планирования: ответственный номенклатуры на этой площадке, иначе ответственный группы номенклатуры, иначе ответственный площадки, иначе ответственный организации по умолчанию."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "Сборщик сначала исправляет остаток или отмечает строку как недостачу с имеющимся количеством."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Запланированные счета-фактуры контракта, вырезанные из его строк по частоте выставления счетов, выравниванию и времени; пока контракт является черновиком, вы можете изменять, добавлять и удалять счета-фактуры, если каждая строка по-прежнему выставляет счет на полную сумму."

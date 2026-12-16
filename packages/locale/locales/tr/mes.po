@@ -2372,6 +2372,9 @@ msgstr "Adet yok"
 msgid "No unit selected"
 msgstr "Adet seçilmedi"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Bu stok kartı için depoda kayıtlı stok yok. Sayım düzeltilene kadar toplanamaz."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Bu ürün için depoda kayıtlı stok bulunmamaktadır. Sayım yeniden yapılana kadar eldeki stok negatif olabilir, ancak yine de alabilirsiniz."
 

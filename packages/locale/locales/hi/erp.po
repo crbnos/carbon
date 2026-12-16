@@ -10714,6 +10714,9 @@ msgstr "नामे"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "तय करें कि यदि कोई ऑपरेटर एक बैच या सीरियल जारी करने का प्रयास करता है जो पहले से ही समाप्त हो गया है तो वह क्या देखता है।"
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "तय करें कि जब कोई बिना ट्रैक किए गए आइटम की पिकिंग उस स्थान के स्टॉक से अधिक करता है तो क्या होता है।"
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "तय करें कि जब ऑपरेटर शॉप फ्लोर पर फिनिश दबाता है तो क्या होता है जब सामग्री अभी भी अनचुनी होती है।"
 
@@ -22022,6 +22025,9 @@ msgstr "कोई संस्करण उपलब्ध नहीं है"
 msgid "No video added"
 msgstr "कोई वीडियो जोड़ा नहीं गया"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "इस आइटम के लिए कोई गोदाम स्टॉक रिकॉर्ड पर नहीं है। गणना ठीक होने तक इसकी पिकिंग नहीं की जा सकती।"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "इस आइटम के लिए कोई गोदाम स्टॉक रिकॉर्ड पर नहीं है। आप इसे अभी भी चुन सकते हैं — गणना के समाधान तक हाथ पर नकारात्मक हो जाएगा।"
 
@@ -22658,6 +22664,9 @@ msgstr "हाथ में मौजूद गिनती"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "इस स्थान पर सेवा उपयोग के लिए बनाए रखने के लिए न्यूनतम स्टॉक स्तर"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "गणना के मिलान तक उपलब्ध मात्रा शून्य से नीचे चली जाती है। इसके बजाय पिकिंग को अवरुद्ध करने के लिए सक्षम करें।"
 
 msgid "On-hand inventory remains"
 msgstr "हाथ में इन्वेंटरी बची है"
@@ -24424,8 +24433,23 @@ msgstr "जारी करने पर पिकिंग सूचिया�
 msgid "Picking lists on release enabled"
 msgstr "जारी करने पर पिकिंग सूचियाँ चालू"
 
+msgid "Picking more than is in stock"
+msgstr "स्टॉक से अधिक की पिकिंग"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "पिकिंग सबसे पहले समाप्त होने वाली ट्रैक की गई वस्तुओं को प्राथमिकता देता है, इसलिए डिफ़ॉल्ट रूप से सबसे जल्द समाप्त होने वाला स्टॉक पहले निकलता है।"
+
+msgid "Picks beyond stock are allowed"
+msgstr "स्टॉक से अधिक की पिकिंग की अनुमति है"
+
+msgid "Picks beyond stock are blocked"
+msgstr "स्टॉक से अधिक की पिकिंग अवरुद्ध है"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "स्टॉक से अधिक की पिकिंग की अब अनुमति है"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "स्टॉक से अधिक की पिकिंग अब अवरुद्ध है"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "प्रति रन पीसेस। कोई सीमा नहीं के लिए खाली छोड़ें।"
@@ -33746,6 +33770,9 @@ msgstr "नकद छूट का प्रतिशत। कोई छूट 
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "वह व्यक्ति जिसे योजना कार्रवाई असाइन की गई है: उस स्थान पर आइटम का स्वामी, अन्यथा आइटम समूह का, अन्यथा स्थान का, अन्यथा कंपनी का डिफ़ॉल्ट।"
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "पिकिंग करने वाला पहले गणना ठीक करता है, या जितना मौजूद है उतने के साथ पंक्ति को कम चिह्नित करता है।"
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "अनुबंध के योजनाबद्ध चालान, बिलिंग आवृत्ति, संरेखण और समय द्वारा इसकी पंक्तियों से काटे गए; जबकि अनुबंध एक ड्राफ्ट है, आप चालान बदल सकते हैं, जोड़ सकते हैं और हटा सकते हैं, जब तक प्रत्येक पंक्ति अभी भी अपनी पूर्ण राशि को बिल करती है।"

@@ -8795,6 +8795,7 @@ export type Database = {
           plmReleaseControl: string;
           postAppliedBurden: boolean;
           preventNegativeBackflush: boolean;
+          preventNegativePicking: boolean;
           printing: Json | null;
           productLabelSize: string | null;
           purchasePriceUpdateTiming: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
@@ -8909,6 +8910,7 @@ export type Database = {
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
+          preventNegativePicking?: boolean;
           printing?: Json | null;
           productLabelSize?: string | null;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
@@ -9022,6 +9024,7 @@ export type Database = {
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
+          preventNegativePicking?: boolean;
           printing?: Json | null;
           productLabelSize?: string | null;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];

@@ -4888,7 +4888,9 @@ const pickingListLineInput = {
  *
  * @remarks
  * Sets the line's picked quantity (0 unpicks); with `markShort` the line is
- * Short at that quantity. The line must be on the list.
+ * Short at that quantity. The line must be on the list. A pick beyond stock
+ * takes on-hand below zero, or is refused when the company's
+ * `preventNegativePicking` setting is on.
  *
  * @mcp
  */

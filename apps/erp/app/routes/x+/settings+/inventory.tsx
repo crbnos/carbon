@@ -103,6 +103,7 @@ const inventorySettingsForm = z.discriminatedUnion("intent", [
   returnPickedMaterialTimingValidator.extend({
     intent: z.literal("returnPickedMaterialTiming")
   }),
+  settingsToggle("preventNegativePicking", "preventNegativePicking"),
   settingsToggle(
     "receiptQuantitiesStartAtZero",
     "receiptQuantitiesStartAtZero"
@@ -299,6 +300,23 @@ export default function InventorySettingsRoute() {
           </ValidatedForm>
         </Card>
 
+        <SettingToggleCard
+          intent="preventNegativePicking"
+          saved={companySettings.preventNegativePicking}
+          title={t`Picking more than is in stock`}
+          description={t`Decide what happens when a picker takes more of an untracked item than the location has in stock.`}
+          on={{
+            status: t`Picks beyond stock are blocked`,
+            detail: t`The picker corrects the count first, or marks the line Short with what is there.`,
+            toast: t`Picks beyond stock are now blocked`
+          }}
+          off={{
+            status: t`Picks beyond stock are allowed`,
+            detail: t`On-hand goes below zero until the count is reconciled. Enable to block the pick instead.`,
+            toast: t`Picks beyond stock are now allowed`
+          }}
+        />
+
         <Card>
           <ValidatedForm
             method="post"
@@ -389,7 +407,7 @@ export default function InventorySettingsRoute() {
 
 type ToggleState = { status: string; detail: string; toast: string };
 
-// A receiving switch saved on change. Each has its own fetcher, so saving one
+// A switch saved on change. Each has its own fetcher, so saving one
 // never disables another.
 function SettingToggleCard({
   intent,
@@ -400,6 +418,7 @@ function SettingToggleCard({
   off
 }: {
   intent:
+    | "preventNegativePicking"
     | "receiptQuantitiesStartAtZero"
     | "receiptBatchNumbersFromPurchaseOrder";
   saved: boolean;

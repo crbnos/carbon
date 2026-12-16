@@ -10714,6 +10714,9 @@ msgstr "Borçlar"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Süresi dolmuş bir Parti veya seri için Malzeme çıkışı yapmaya çalışan Operatörün göreceğini belirleyin."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "İzlenmeyen bir stok kartından lokasyondaki stoktan fazlası toplandığında ne olacağını belirleyin."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Bir operatör atölyede henüz çıkış yapılmamış malzeme varken Bitir'e bastığında ne olacağını belirleyin."
 
@@ -22022,6 +22025,9 @@ msgstr "Kullanılabilir sürüm yok"
 msgid "No video added"
 msgstr "Video eklenmedi"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Bu stok kartı için depoda kayıtlı stok yok. Sayım düzeltilene kadar toplanamaz."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Bu ürün için depoda kayıtlı stok bulunmamaktadır. Sayım yeniden düzenlenene kadar eldeki stok negatif olacaktır, ancak yine de alabilirsiniz."
 
@@ -22658,6 +22664,9 @@ msgstr "Eldeki stok sayıları"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Bu konumdaki servis kullanımı için korunacak minimum stok seviyesi"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "Sayım mutabık kalana kadar eldeki miktar sıfırın altına iner. Bunun yerine toplamayı engellemek için etkinleştirin."
 
 msgid "On-hand inventory remains"
 msgstr "Eldeki envanter kaldı"
@@ -24424,8 +24433,23 @@ msgstr "Serbest bırakıldığında toplama listeleri devre dışı"
 msgid "Picking lists on release enabled"
 msgstr "Serbest bırakmada toplama listeleri açık"
 
+msgid "Picking more than is in stock"
+msgstr "Stoktan fazlasını toplama"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Toplama izlenen varlıkları en yakın son kullanma tarihine göre sunar, bu nedenle en yakında sona erecek stok varsayılan olarak ilk olarak çıkar."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Stoku aşan toplamalara izin veriliyor"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Stoku aşan toplamalar engelleniyor"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Stoku aşan toplamalara artık izin veriliyor"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Stoku aşan toplamalar artık engelleniyor"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Çalışma başına parça. Sınır olmadığında boş bırakın."
@@ -33746,6 +33770,9 @@ msgstr "Peşin ödeme iskontosunun yüzdesi. İskonto yoksa 0 kullanın."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "Planlama aksiyonunun atandığı kişi: o lokasyondaki stok kartının sahibi, değilse stok kartı grubunun, değilse lokasyonun, değilse şirketin varsayılanı."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "Toplayan kişi önce sayımı düzeltir veya satırı eldeki miktarla eksik olarak işaretler."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Bir sözleşmenin planlanan faturaları, satırlarından faturalandırma sıklığı, hizalama ve zamanlama ile kesilen; sözleşme taslak iken faturaları değiştirebilir, ekleyebilir ve silebilirsiniz, her satır yine de tam tutarını faturalandırması koşuluyla."

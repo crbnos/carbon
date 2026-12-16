@@ -123960,6 +123960,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.preventNegativePicking"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -124352,6 +124355,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.preventNegativePicking"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -124696,6 +124702,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.preventNegativePicking"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -205720,7 +205729,8 @@ export default {
         "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob"
+        "requireNextJob",
+        "preventNegativePicking"
       ],
       properties: {
         id: {
@@ -206309,6 +206319,11 @@ export default {
           type: "boolean"
         },
         requireNextJob: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        preventNegativePicking: {
           default: false,
           format: "boolean",
           type: "boolean"
@@ -273537,6 +273552,12 @@ export default {
     },
     "rowFilter.companySettings.requireNextJob": {
       name: "requireNextJob",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.preventNegativePicking": {
+      name: "preventNegativePicking",
       required: false,
       in: "query",
       type: "string"

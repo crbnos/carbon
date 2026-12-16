@@ -2372,6 +2372,9 @@ msgstr "Aucune unité"
 msgid "No unit selected"
 msgstr "Aucune unité sélectionnée"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Aucun stock d'entrepôt n'est enregistré pour cet article. Il ne peut pas être prélevé tant que le comptage n'est pas corrigé."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Aucun stock d'entrepôt n'est enregistré pour cet article. Vous pouvez toujours le prélever — le stock disponible deviendra négatif jusqu'à ce que le décompte soit rapproché."
 

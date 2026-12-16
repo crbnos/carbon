@@ -43,6 +43,7 @@ A user can belong to multiple companies and switch between them with the company
   <Field name="plmReleaseControl" type="text">The release-control policy for item revisions.</Field>
   <Field name="requireBackflushStorageUnit" type="boolean">Strict backflush: each material is backflushed only from the storage unit on its line. Default off. Edited from **Settings → Items**. See [strict backflush](/docs/reference/strict-backflush).</Field>
   <Field name="preventNegativeBackflush" type="boolean">With strict backflush on, stops an operation or job that would take its storage unit below zero. Default on. Edited from **Settings → Items**.</Field>
+  <Field name="preventNegativePicking" type="boolean">Refuses a picking list pick of more untracked stock than the location has, instead of taking on-hand below zero. Default off. Edited from **Settings → Inventory**. See [block picks beyond stock](/docs/reference/picking#block-picks-beyond-stock).</Field>
   <Field name="kanbanOutput" type="enum">What a Kanban card prints: `label`, `qrcode`, or `url`.</Field>
   <Field name="kanbanLabelSize" type="enum">What a kanban label prints on when the output is `label`: `letter` (six to a page, the default), `label4x2` or `label3x2` (one card per thermal label).</Field>
   <Field name="productLabelSize / shelfLabelSize" type="text">Default label sizes.</Field>

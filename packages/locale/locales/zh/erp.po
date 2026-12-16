@@ -10714,6 +10714,9 @@ msgstr "借方"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "决定操作员在尝试发放已过期的批次或序列号时看到的内容。"
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "决定当未追踪物料的拣货数量超过该地点库存时发生的情况。"
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "决定当操作员在车间按下完成时且原材料仍未拣货时发生的情况。"
 
@@ -22022,6 +22025,9 @@ msgstr "没有可用的版本"
 msgid "No video added"
 msgstr "未添加视频"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "此物料没有仓库库存记录。在更正库存数量之前无法拣货。"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "此物料的仓库库存无记录。您仍然可以拣货 — 在手库存将变为负数，直到盘点协调。"
 
@@ -22658,6 +22664,9 @@ msgstr "现有库存数量"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "在此位置维护用于服务的最低库存"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "现有量将低于零，直到库存核对完成。启用后将改为阻止拣货。"
 
 msgid "On-hand inventory remains"
 msgstr "剩余可用库存"
@@ -24424,8 +24433,23 @@ msgstr "下达时生成拣货单：已禁用"
 msgid "Picking lists on release enabled"
 msgstr "下达时生成拣货单：已启用"
 
+msgid "Picking more than is in stock"
+msgstr "拣货数量超过库存"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "拣货按最早有效期优先的方式处理可追踪实体，以便最即将过期的库存首先出库。"
+
+msgid "Picks beyond stock are allowed"
+msgstr "允许超出库存的拣货"
+
+msgid "Picks beyond stock are blocked"
+msgstr "超出库存的拣货会被阻止"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "现在允许超出库存的拣货"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "超出库存的拣货现在会被阻止"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "每批的件数。留空表示无限制。"
@@ -33746,6 +33770,9 @@ msgstr "现金折扣的百分比。使用 0 表示无折扣。"
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "计划行动被分配给的个人：该地点的物料负责人，否则为物料组的负责人，否则为地点的负责人，否则为公司默认值。"
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "拣货员先更正库存数量，或按实有数量将该行标记为短缺。"
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "合同的计划发票，从其行按计费频率、对齐和时间切割；当合同处于草稿状态时，您可以更改、添加和删除发票，只要每行仍然计费其全额。"

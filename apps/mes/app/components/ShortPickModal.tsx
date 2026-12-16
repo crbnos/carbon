@@ -11,7 +11,8 @@ import {
   ModalDescription,
   ModalFooter,
   ModalHeader,
-  ModalTitle
+  ModalTitle,
+  toast
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -63,9 +64,10 @@ function ShortPickBody({
 
   useEffect(() => {
     if (submitted.current && fetcher.state === "idle") {
+      if (fetcher.data?.success === false) toast.error(fetcher.data.message);
       onClose();
     }
-  }, [fetcher.state, onClose]);
+  }, [fetcher.state, fetcher.data, onClose]);
 
   return (
     <ValidatedForm

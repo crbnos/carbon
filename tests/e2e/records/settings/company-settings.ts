@@ -85,6 +85,17 @@ export function companySettings({ app, ui }: RecordContext) {
         policy
       );
     },
+    /** Blocks picking more untracked stock than there is, or allows it. A new
+     *  company allows it. */
+    async blockPicksBeyondStock(on: boolean) {
+      const [before, after] = on
+        ? ["allowed", "blocked"]
+        : ["blocked", "allowed"];
+      await app.goto(inventory);
+      await ui.sees(`Picks beyond stock are ${before}`);
+      await ui.press("Picking more than is in stock", { saves: true });
+      await ui.sees(`Picks beyond stock are ${after}`);
+    },
     /** When material picked to a work center and not used goes back. */
     async returnPickedMaterial(
       timing: "At job completion" | "At operation completion"

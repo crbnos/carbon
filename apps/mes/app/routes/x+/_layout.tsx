@@ -203,7 +203,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     client
       .from("companySettings")
       .select(
-        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes, autoStartOperationTimer"
+        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes, autoStartOperationTimer, preventNegativePicking"
       )
       .eq("id", companyId)
       .single(),
@@ -350,6 +350,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     plan: companyPlan?.planId,
     printing:
       (companySettings.data?.printing as PrintingSettings | null) ?? null,
+    // Only for what the picking page says; the posting decides.
+    preventNegativePicking:
+      companySettings.data?.preventNegativePicking ?? false,
     printerRoutes: printerRoutes.data ?? [],
     timeCardEnabled,
     useMetric: companySettings.data?.useMetric ?? false,
