@@ -161,6 +161,7 @@ import {
   machineBusyMessage
 } from "@carbon/lib/production/occupancy";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
+import { readStepRecordIssues } from "@carbon/lib/production/step-backflush-read";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
   asJobSource,
@@ -34784,4 +34785,49 @@ async function readInChunks<T>(
     rows.push(...(page.data ?? []));
   }
   return rows;
+}
+
+/**
+ * Issues what recording a step calls for (`readStepRecordIssues`). A failed
+ * issue (no stock) never fails the record: the part stays manually issuable,
+ * and the failure is logged.
+ */
+export async function issueStepRecordMaterials(
+  ctx: ServiceContext,
+  jobOperationStepId: string
+) {
+  const plan = await readStepRecordIssues(ctx.asSystem.supabase, {
+    jobOperationStepId,
+    companyId: ctx.company.id
+  });
+  if (plan.error) {
+    logger.error("Reading a step's backflush failed", {
+      jobOperationStepId,
+      error: plan.error
+    });
+    return;
+  }
+  for (const issue of plan.data) {
+    const issued = await invokePosting(
+      ctx,
+      "issue",
+      {
+        id: issue.operationId,
+        type: "partToOperation",
+        itemId: issue.itemId,
+        materialId: issue.materialId,
+        quantity: issue.quantity,
+        adjustmentType: "Negative Adjmt.",
+        maxQuantityIssued: issue.maxQuantityIssued
+      },
+      inventoryPostings.issueMaterial
+    );
+    if (issued.error) {
+      logger.error("Backflush on an inspection result failed", {
+        jobOperationStepId,
+        materialId: issue.materialId,
+        error: issued.error
+      });
+    }
+  }
 }

@@ -10,11 +10,16 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { recordInspectionResult } from "@carbon/lib/production/inspection-results";
+import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
 import { getDatabaseClient } from "#/services/database.server";
-import { abilityBlockRefusal } from "#/services/operations.service";
+import {
+  abilityBlockRefusal,
+  backflushUntrackedMaterialsOnStepRecord,
+  getCorrectionSuggestion
+} from "#/services/operations.service";
 
 const json = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => {
@@ -25,6 +30,8 @@ const json = <T extends z.ZodTypeAny>(schema: T) =>
       return value;
     }
   }, schema);
+
+const log = getLogger("mes");
 
 const resultEntryValidator = z.object({
   // Made once per open window, so a double submit records one result.
@@ -117,8 +124,31 @@ export async function action({ request }: ActionFunctionArgs) {
       await flash(request, error(null, recorded.error.message))
     );
   }
+  // Results that decide the unit record its step: as for an operator's
+  // record, the step's untracked parts are issued, and a failed unit whose
+  // step maps to a correction asks the operator to confirm it.
+  const { outcome, replayed, result: row } = recorded.data;
+  let correction = null;
+  if (!replayed && outcome.passed !== null) {
+    const backflush = await backflushUntrackedMaterialsOnStepRecord(
+      serviceRole,
+      { jobOperationStepId, companyId, userId }
+    );
+    if (backflush.error) {
+      log.error("Backflush on an inspection result failed", {
+        error: backflush.error,
+        jobOperationStepId
+      });
+    }
+    correction = await getCorrectionSuggestion(serviceRole, {
+      jobOperationStepId,
+      index: row.unitIndex,
+      booleanValue: outcome.passed,
+      companyId
+    });
+  }
   return data(
-    { success: true },
+    { success: true, correction },
     await flash(
       request,
       success(

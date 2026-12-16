@@ -716,19 +716,20 @@ export function RecordModal({
               : inspectionWindowSize(attribute.photoCaptures)
         }
       >
-        {recordsResults(attribute.inspectionSpec) ? (
-          <InspectionResultBody
-            step={attribute}
-            activeStep={activeStep}
-            unitId={unitId}
-            onClose={close}
-          />
-        ) : suggestion ? (
+        {suggestion ? (
           <CorrectionPrompt
             suggestion={suggestion}
             onClose={close}
             onScrap={onScrap}
             onQualityIssue={onQualityIssue}
+          />
+        ) : recordsResults(attribute.inspectionSpec) ? (
+          <InspectionResultBody
+            step={attribute}
+            activeStep={activeStep}
+            unitId={unitId}
+            onClose={close}
+            onSuggestCorrection={setSuggestion}
           />
         ) : (
           <RecordBody

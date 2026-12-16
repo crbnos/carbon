@@ -51,6 +51,8 @@
     "./production/serial-numbering": "./src/production/serial-numbering.ts",
     "./production/shop-floor": "./src/production/shop-floor.ts",
     "./production/start-gates": "./src/production/start-gates.ts",
+    "./production/step-backflush": "./src/production/step-backflush.ts",
+    "./production/step-backflush-read": "./src/production/step-backflush-read.ts",
     "./production/step-order": "./src/production/step-order.ts",
     "./production/timer": "./src/production/timer.ts",
     "./production/unit-hold": "./src/production/unit-hold.ts",

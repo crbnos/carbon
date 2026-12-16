@@ -429,9 +429,15 @@ export function checkInspectionResult(args: {
   } else {
     // Without a verdict every limited metric must be sent: a missing reading
     // cannot pass.
-    const unread = spec.metrics.filter(
-      (m) => (m.min !== null || m.max !== null) && !(m.key in metrics)
+    const limited = spec.metrics.filter(
+      (m) => m.min !== null || m.max !== null
     );
+    // With no limits there is nothing to judge by: a result the caller did
+    // not judge passes nothing.
+    if (limited.length === 0) {
+      return refuse("Send a verdict: this step has no metrics with limits");
+    }
+    const unread = limited.filter((m) => !(m.key in metrics));
     if (unread.length > 0) {
       return refuse(
         `Send a verdict or every metric with limits (missing: ${unread.map((m) => m.key).join(", ")})`

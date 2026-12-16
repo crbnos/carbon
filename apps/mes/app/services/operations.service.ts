@@ -31,6 +31,7 @@ import {
 } from "@carbon/lib/production/occupancy";
 import { netTrackedInputs } from "@carbon/lib/production/required-scans";
 import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
+import { readStepRecordIssues } from "@carbon/lib/production/step-backflush-read";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -62,7 +63,6 @@ import type {
   stepRecordValidator
 } from "./models";
 import { inspectionFailedResult } from "./models";
-import { planStepBackflush } from "./step-backflush";
 import type {
   BaseOperationWithDetails,
   Job,
@@ -1845,104 +1845,22 @@ export async function backflushUntrackedMaterialsOnStepRecord(
   client: SupabaseClient<Database>,
   args: { jobOperationStepId: string; companyId: string; userId: string }
 ) {
-  const step = await client
-    .from("jobOperationStep")
-    .select("id, operationId")
-    .eq("id", args.jobOperationStepId)
-    .eq("companyId", args.companyId)
-    .single();
-  if (step.error || !step.data.operationId) return { error: step.error };
-  const operationId = step.data.operationId;
+  const plan = await readStepRecordIssues(client, args);
+  if (plan.error) return { error: plan.error };
 
-  const [steps, operation] = await Promise.all([
-    client
-      .from("jobOperationStep")
-      .select("id")
-      .eq("operationId", operationId)
-      .order("sortOrder", { ascending: true })
-      .order("id", { ascending: true }),
-    client
-      .from("jobOperation")
-      .select("id, jobMakeMethodId")
-      .eq("id", operationId)
-      .single()
-  ]);
-  const firstStepId = steps.data?.[0]?.id;
-  if (steps.error || !firstStepId) return { error: steps.error };
-  if (operation.error || !operation.data?.jobMakeMethodId) {
-    return { error: operation.error };
-  }
-  const stepIds = steps.data.map((s) => s.id);
-
-  const materials = await client
-    .from("jobMaterial")
-    .select("id, itemId, quantity, quantityIssued, methodType, jobOperationId")
-    .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
-    .eq("companyId", args.companyId)
-    .in("itemType", ["Material", "Part", "Consumable"])
-    .neq("methodType", "Make to Order")
-    .eq("requiresSerialTracking", false)
-    .eq("requiresBatchTracking", false);
-  if (materials.error || !materials.data?.length) {
-    return { error: materials.error };
-  }
-
-  // Falls back to the bare links against a pre-migration schema.
-  let stepLinks = await client
-    .from("jobMaterialStep")
-    .select("jobMaterialId, jobOperationStepId, quantity")
-    .in(
-      "jobMaterialId",
-      materials.data.map((m) => m.id)
-    );
-  if (isMissingQuantityColumn(stepLinks.error)) {
-    stepLinks = (await client
-      .from("jobMaterialStep")
-      .select("jobMaterialId, jobOperationStepId")
-      .in(
-        "jobMaterialId",
-        materials.data.map((m) => m.id)
-      )) as unknown as typeof stepLinks;
-  }
-  if (stepLinks.error) return { error: stepLinks.error };
-
-  const records = await client
-    .from("jobOperationStepRecord")
-    .select("jobOperationStepId, index")
-    .in("jobOperationStepId", stepIds);
-  if (records.error) return { error: records.error };
-
-  const issues = planStepBackflush({
-    operationId,
-    stepIds,
-    materials: materials.data,
-    stepLinks: (stepLinks.data ?? []).map((link) => ({
-      jobMaterialId: link.jobMaterialId,
-      jobOperationStepId: link.jobOperationStepId,
-      quantity: link.quantity ?? null
-    })),
-    records: records.data ?? []
-  });
-
-  const issuedById = new Map(
-    materials.data.map((m) => [m.id, m.quantityIssued ?? 0])
-  );
   const failures: string[] = [];
-  for (const issue of issues) {
+  for (const issue of plan.data) {
     const issued = await erpPosting(
       "issue",
       { client, companyId: args.companyId, userId: args.userId },
       {
-        id: operationId,
+        id: issue.operationId,
         type: "partToOperation",
         itemId: issue.itemId,
         materialId: issue.materialId,
         quantity: issue.quantity,
         adjustmentType: "Negative Adjmt.",
-        // quantityIssued was read with no lock: the ERP issues only what
-        // still reaches the step's target under the material's lock.
-        maxQuantityIssued:
-          (issuedById.get(issue.materialId) ?? 0) + issue.quantity
+        maxQuantityIssued: issue.maxQuantityIssued
       }
     );
     if (issued.error) failures.push(issued.error.message || issue.itemId);

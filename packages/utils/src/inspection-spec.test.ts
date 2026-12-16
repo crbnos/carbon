@@ -238,6 +238,25 @@ describe("checkInspectionResult", () => {
     });
   });
 
+  it("refuses a result without a verdict when no metric has limits", () => {
+    const unlimited = inspectionSpecSchema.parse({
+      source: "device",
+      metrics: [{ key: "clamp_torque", label: "Clamp Torque" }],
+      files: [{ id: "curve", label: "Torque curve", accept: "image" }]
+    });
+    expect(
+      checkInspectionResult({
+        spec: unlimited,
+        input: { files: [files[1]!] },
+        stored,
+        pathPrefix: prefix
+      })
+    ).toEqual({
+      ok: false,
+      refusal: "Send a verdict: this step has no metrics with limits"
+    });
+  });
+
   it.each([
     [{ verdict: "Pass" as const, files }, "Name the position"],
     [

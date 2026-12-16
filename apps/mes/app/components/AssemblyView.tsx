@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database, Json } from "@carbon/database";
+import { ownsLooseMaterial } from "@carbon/lib/production/step-backflush";
 import { getLogger } from "@carbon/logger";
 import { PrintButton } from "@carbon/printing/ui";
 import {
@@ -137,7 +138,6 @@ import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useEventTotals } from "#/hooks/useEventTotals";
 import type { MethodVersion } from "#/services/operations.service";
-import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,

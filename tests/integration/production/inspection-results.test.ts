@@ -675,3 +675,136 @@ test("uploads land in the step's folder, and a file the spec does not name is re
     inspectionUploadPath(step.folder, "SN-001_pos_1_num_1 2026.csv", "abc")
   ).toBe(`${step.folder}/abc-SN-001_pos_1_num_1_2026.csv`);
 });
+
+test("results that decide a unit issue the parts its step owns, as an operator's record does", async ({
+  as,
+  company
+}) => {
+  const step = await seatingStep(company);
+  const issued = async () =>
+    Number(
+      (
+        await company.db
+          .selectFrom("jobMaterial")
+          .select("quantityIssued")
+          .where("id", "=", step.materialId)
+          .executeTakeFirstOrThrow()
+      ).quantityIssued
+    );
+  const api = as.apiKey({ "production.jobs": ["view", "create", "update"] });
+  const raw = await step.upload("b1-raw.csv", "text/csv");
+  await recordInspectionResult(
+    api,
+    fire("SN-002", "1", {
+      verdict: "Pass",
+      files: [{ captureId: "raw", path: raw }]
+    }) as never
+  );
+  // Undecided: no step record, nothing issued.
+  expect(await issued()).toBe(0);
+
+  const raw2 = await step.upload("b2-raw.csv", "text/csv");
+  const decided = await recordInspectionResult(
+    api,
+    fire("SN-002", "2", {
+      verdict: "Pass",
+      files: [{ captureId: "raw", path: raw2 }]
+    }) as never
+  );
+  expect(unwrap(decided).outcome.passed).toBe(true);
+  // The step is the operation's first, so it owns the loose part: one unit's
+  // worth (2) is issued.
+  expect(await issued()).toBe(2);
+});
+
+test("a unit that gains a position is undecided again, and its step record is cleared", async ({
+  as,
+  company
+}) => {
+  const step = await seatingStep(company, {
+    ...SEATING,
+    positions: [{ key: "1", label: "Screw 1" }]
+  });
+  const api = as.apiKey({ "production.jobs": ["view", "create", "update"] });
+  const raw = await step.upload("g1-raw.csv", "text/csv");
+  await recordInspectionResult(
+    api,
+    fire("SN-002", "1", {
+      verdict: "Pass",
+      files: [{ captureId: "raw", path: raw }]
+    }) as never
+  );
+  expect(await step.records()).toEqual([
+    expect.objectContaining({ index: 1, booleanValue: true })
+  ]);
+
+  // The engineer adds screw 2 to the job's step; screw 1 is fired again.
+  await company.db
+    .updateTable("jobOperationStep")
+    .set({ inspectionSpec: SEATING })
+    .where("id", "=", step.stepId)
+    .execute();
+  const raw2 = await step.upload("g2-raw.csv", "text/csv");
+  const again = await recordInspectionResult(
+    api,
+    fire("SN-002", "1", {
+      idempotencyKey: "SN-002_pos_1_num_2",
+      verdict: "Fail",
+      files: [{ captureId: "raw", path: raw2 }]
+    }) as never
+  );
+  expect(unwrap(again).outcome.passed).toBeNull();
+  expect(await step.records()).toEqual([]);
+});
+
+test("a job without serials names its unit from 1, and a unit outside the operation is refused", async ({
+  as,
+  company
+}) => {
+  const step = await seatingStep(company);
+  await company.db
+    .updateTable("jobMakeMethod")
+    .set({ requiresSerialTracking: false })
+    .where("id", "=", step.makeMethodId)
+    .execute();
+  const api = as.apiKey({ "production.jobs": ["view", "create", "update"] });
+  const raw = await step.upload("u-raw.csv", "text/csv");
+  const send = (key: string, unit?: number) =>
+    recordInspectionResult(api, {
+      idempotencyKey: key,
+      target: { jobId: step.jobId, stepKey: "seating", unit },
+      position: "1",
+      verdict: "Pass",
+      files: [{ captureId: "raw", path: raw }],
+      source: "kolver-seating"
+    } as never);
+
+  // The operation makes 3: a station must say which.
+  expect(await send("u-none")).toBeRefused({
+    category: "validation",
+    message: "This operation makes 3 units: name the unit, from 1"
+  });
+  expect(await send("u-4", 4)).toBeRefused({
+    category: "validation",
+    message: "Unit 4 is not on this operation: it makes 3"
+  });
+  expect(await send("u-2", 2)).toBeOk();
+  expect(await step.results()).toEqual([
+    expect.objectContaining({
+      position: "1",
+      unitIndex: 1,
+      trackedEntityId: null
+    })
+  ]);
+});
+
+test("only an Inspection step keeps result settings", async ({ company }) => {
+  const step = await seatingStep(company);
+  await expect(
+    company.db
+      .updateTable("jobOperationStep")
+      .set({ type: "Task" })
+      .where("id", "=", step.stepId)
+      .execute()
+  ).rejects.toThrow(/jobOperationStep_inspectionSpec_type_check/);
+});

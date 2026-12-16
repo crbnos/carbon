@@ -33,28 +33,37 @@ type Client = SupabaseClient<Database>;
 
 /**
  * Which step a result is for. A station names the unit by serial number and
- * the step by its key; a job without serials names the job. The MES names the
- * step and unit it shows, and for a part without serials the record set on
- * screen (`unitIndex`), as every MES step record does.
+ * the step by its key; a job without serials names the job and which of its
+ * units (`unitIndex`, from 0). The MES names the step and unit it shows, and
+ * for a part without serials the record set on screen (`unitIndex`), as every
+ * MES step record does.
  */
 export type InspectionResultTarget =
   | { serialNumber: string; stepKey: string }
-  | { jobId: string; stepKey: string }
+  | { jobId: string; stepKey: string; unitIndex?: number | null }
   | {
       jobOperationStepId: string;
       trackedEntityId?: string | null;
       unitIndex?: number | null;
     };
 
-/** The API's target: a unit's serial number, or a job without serials, plus the step's key. */
+/**
+ * The API's target: a unit's serial number, or a job without serials and the
+ * unit's number on it (from 1), plus the step's key.
+ */
 export function inspectionTargetOf(target: {
   serialNumber?: string;
   jobId?: string;
+  unit?: number;
   stepKey: string;
 }): InspectionResultTarget {
   return target.serialNumber
     ? { serialNumber: target.serialNumber, stepKey: target.stepKey }
-    : { jobId: target.jobId ?? "", stepKey: target.stepKey };
+    : {
+        jobId: target.jobId ?? "",
+        stepKey: target.stepKey,
+        unitIndex: target.unit === undefined ? null : target.unit - 1
+      };
 }
 
 export type RecordInspectionResultInput = {
@@ -285,8 +294,9 @@ async function resolveTarget(
  * the result is stored against. A unit the caller named is kept only when it
  * is checked: a unit of this operation, or one the serial lookup found in the
  * company. A part without serials has no unit to look up: its index is the
- * record set the MES names (`recordStep` keys its records the same way), else
- * the first.
+ * one the caller names (the MES's record set on screen, as `recordStep` keys
+ * its records; a station's unit number), within the operation's quantity. A
+ * station must name it once the operation makes more than one.
  */
 async function resolveUnit(
   client: Client,
@@ -334,6 +344,19 @@ async function resolveUnit(
   if (!fact) return refuse("notFound", "Job operation not found");
   if (fact.serial) {
     return refuse("validation", "This part is serial: name the serial number");
+  }
+  const units = fact.operationQuantity ?? 1;
+  if (target.unitIndex === null && channel === "api" && units > 1) {
+    return refuse(
+      "validation",
+      `This operation makes ${units} units: name the unit, from 1`
+    );
+  }
+  if (recordSet + 1 > Math.max(units, 1)) {
+    return refuse(
+      "validation",
+      `Unit ${recordSet + 1} is not on this operation: it makes ${units}`
+    );
   }
   return { data: { unitIndex: recordSet, trackedEntityId: null }, error: null };
 }
@@ -485,9 +508,7 @@ export async function recordInspectionResult(
       trackedEntityId,
       foundBySerial: "serialNumber" in input.target,
       unitIndex:
-        "jobOperationStepId" in input.target
-          ? (input.target.unitIndex ?? null)
-          : null
+        "serialNumber" in input.target ? null : (input.target.unitIndex ?? null)
     },
     channel
   );
@@ -621,6 +642,15 @@ export async function recordInspectionResult(
               updatedAt: now
             })
           )
+          .execute();
+      } else {
+        // Undecided again (the step gained a position since it was decided):
+        // a record left behind would still read as done on every screen.
+        await trx
+          .deleteFrom("jobOperationStepRecord")
+          .where("companyId", "=", companyId)
+          .where("jobOperationStepId", "=", step.id)
+          .where("index", "=", unitIndex)
           .execute();
       }
 

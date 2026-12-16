@@ -62,6 +62,7 @@ import {
 import { DateTime } from "#/components";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import { useUser } from "#/hooks";
+import type { CorrectionSuggestion } from "#/services/operations.service";
 import type { JobOperationStep } from "#/services/types";
 import { getPrivateUrl, path } from "#/utils/path";
 
@@ -548,12 +549,15 @@ export function InspectionResultBody({
   step,
   activeStep,
   unitId,
-  onClose
+  onClose,
+  onSuggestCorrection
 }: {
   step: JobOperationStep;
   activeStep: number;
   unitId?: string;
   onClose: () => void;
+  /** A result that failed the unit, on a step mapped to a correction. */
+  onSuggestCorrection?: (suggestion: CorrectionSuggestion) => void;
 }) {
   const { t } = useLingui();
   const { spec, outcome: listed } = useUnitOutcome(step, activeStep);
@@ -605,6 +609,7 @@ export function InspectionResultBody({
             null
           }
           onClose={onClose}
+          onSuggestCorrection={onSuggestCorrection}
         />
       ) : (
         <ModalFooter>
@@ -824,7 +829,8 @@ function ResultEntry({
   activeStep,
   unitId,
   defaultPosition,
-  onClose
+  onClose,
+  onSuggestCorrection
 }: {
   step: JobOperationStep;
   spec: InspectionSpec;
@@ -832,6 +838,7 @@ function ResultEntry({
   unitId?: string;
   defaultPosition: string | null;
   onClose: () => void;
+  onSuggestCorrection?: (suggestion: CorrectionSuggestion) => void;
 }) {
   const { t } = useLingui();
   // One key per open window: a double submit records one result.
@@ -844,9 +851,16 @@ function ResultEntry({
   const entry: Entry = { position, metrics, verdict, failureReason, files };
   const blocked = useBlockedHint(spec, entry, uploading);
 
-  const action = useAction<{ success: boolean }>({
+  const action = useAction<{
+    success: boolean;
+    correction?: CorrectionSuggestion | null;
+  }>({
     onSuccess: (data) => {
-      if (data?.success) onClose();
+      if (data?.correction && onSuggestCorrection) {
+        onSuggestCorrection(data.correction);
+      } else if (data?.success) {
+        onClose();
+      }
     }
   });
   const busy = action.state !== "idle";

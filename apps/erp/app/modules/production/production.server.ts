@@ -8198,6 +8198,14 @@ const inspectionTargetInput = z
       .min(1)
       .optional()
       .describe("The job's id, for a part without serial numbers."),
+    unit: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        "With jobId: which unit of the operation, from 1. Required when the operation makes more than one."
+      ),
     stepKey: z
       .string()
       .trim()
@@ -8206,6 +8214,9 @@ const inspectionTargetInput = z
   })
   .refine((t) => !!t.serialNumber !== !!t.jobId, {
     message: "Send either serialNumber or jobId"
+  })
+  .refine((t) => t.unit === undefined || !!t.jobId, {
+    message: "unit goes with jobId: a serial number names its unit"
   });
 
 /**
@@ -8220,7 +8231,7 @@ const inspectionTargetInput = z
  * A link expires after 2 hours. A file that is never recorded is deleted by
  * the nightly cleanup.
  *
- * @param target - The unit and step: `serialNumber` (or `jobId`) and `stepKey`.
+ * @param target - The unit and step: `serialNumber` (or `jobId` and `unit`) and `stepKey`.
  * @param files - One entry per file: its `captureId` (a file id of the step's spec) and `fileName`.
  * @returns One `{ captureId, path, signedUrl, token }` per file.
  *
@@ -8298,7 +8309,7 @@ export const createInspectionResultUploads = defineServiceFn({
  * same key with a different request is refused.
  *
  * @param idempotencyKey - Unique per result in the company, up to 200 characters.
- * @param target - The unit and step: `serialNumber` (or `jobId`) and `stepKey`.
+ * @param target - The unit and step: `serialNumber` (or `jobId` and `unit`) and `stepKey`.
  * @param position - A position key of the step; required when the step has positions.
  * @param attempt - The attempt number at this position; left out, the next one.
  * @param metrics - Metric key to number; only keys the step defines.
@@ -8356,6 +8367,14 @@ export const recordInspectionResult = defineServiceFn({
       return refusal(recorded.error.category, {
         message: recorded.error.message
       });
+    }
+    // A result that decides the unit records its step, which issues the
+    // untracked parts the step owns, as an operator's record does.
+    if (!recorded.data.replayed && recorded.data.outcome.passed !== null) {
+      await service.issueStepRecordMaterials(
+        ctx,
+        recorded.data.result.jobOperationStepId
+      );
     }
     return recorded.data;
   }
