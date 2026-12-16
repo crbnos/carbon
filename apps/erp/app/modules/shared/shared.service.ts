@@ -48,6 +48,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   type AnyPostgresClient,
+  Constants,
   type Database,
   getLocationOwnTimeZone,
   getPlanningWeekStartDay,
@@ -252,7 +253,7 @@ import type {
   PostgrestSingleResponse,
   SupabaseClient
 } from "@supabase/supabase-js";
-import type { Selectable } from "kysely";
+import type { Insertable, Selectable } from "kysely";
 import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
@@ -325,6 +326,7 @@ import {
   methodItemType,
   type NoteField,
   type NoteTable,
+  type noteFields,
   operationTypes,
   type standardFactorType,
   toTiptapDoc,
@@ -641,7 +643,7 @@ export const CUSTOMER_PORTALS_PAGING: Paging = {
 export async function getCustomerPortals(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   // Joined for the search, which matches the customer's name. Every portal
   // has its customer (the form requires one), so the inner join drops none.
@@ -696,7 +698,7 @@ export async function upsertSavedView(
     type: "Public" | "Private";
     filters?: string[];
     sorts?: string[];
-    columnPinning?: Record<string, boolean>;
+    columnPinning?: Json;
     columnVisibility?: Record<string, boolean>;
     columnOrder?: string[];
     userId: string;
@@ -801,7 +803,7 @@ export async function getEnforcementRules(
   family: EnforcementRuleFamily,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     targetType?:
       | Database["public"]["Enums"]["enforcementRuleTargetType"]
       | null;
@@ -991,6 +993,184 @@ export async function assign(
     .select("id");
 }
 
+type NotesWrite<T extends NoteTable> = {
+  id: string;
+  companyId: string;
+  values: { [F in (typeof noteFields)[T][number]]?: NonNullable<Json> } & {
+    updatedBy: string;
+    updatedAt: string;
+  };
+};
+
+const notesWriters = {
+  salesRfq: (client, { id, companyId, values }) =>
+    client
+      .from("salesRfq")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesRfqLine: (client, { id, companyId, values }) =>
+    client
+      .from("salesRfqLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  quote: (client, { id, companyId, values }) =>
+    client
+      .from("quote")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  quoteLine: (client, { id, companyId, values }) =>
+    client
+      .from("quoteLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesOrder: (client, { id, companyId, values }) =>
+    client
+      .from("salesOrder")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesOrderLine: (client, { id, companyId, values }) =>
+    client
+      .from("salesOrderLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesInvoice: (client, { id, companyId, values }) =>
+    client
+      .from("salesInvoice")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesInvoiceLine: (client, { id, companyId, values }) =>
+    client
+      .from("salesInvoiceLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchasingRfq: (client, { id, companyId, values }) =>
+    client
+      .from("purchasingRfq")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchasingRfqLine: (client, { id, companyId, values }) =>
+    client
+      .from("purchasingRfqLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  supplierQuote: (client, { id, companyId, values }) =>
+    client
+      .from("supplierQuote")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  supplierQuoteLine: (client, { id, companyId, values }) =>
+    client
+      .from("supplierQuoteLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseOrder: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseOrder")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseOrderLine: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseOrderLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseInvoice: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseInvoice")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseInvoiceLine: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseInvoiceLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  receipt: (client, { id, companyId, values }) =>
+    client
+      .from("receipt")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  shipment: (client, { id, companyId, values }) =>
+    client
+      .from("shipment")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  job: (client, { id, companyId, values }) =>
+    client
+      .from("job")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  item: (client, { id, companyId, values }) =>
+    client
+      .from("item")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  fixedAsset: (client, { id, companyId, values }) =>
+    client
+      .from("fixedAsset")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  pickingList: (client, { id, companyId, values }) =>
+    client
+      .from("pickingList")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  stockTransfer: (client, { id, companyId, values }) =>
+    client
+      .from("stockTransfer")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+} satisfies {
+  [T in NoteTable]: (
+    client: SupabaseClient<Database>,
+    write: NotesWrite<T>
+  ) => PromiseLike<unknown>;
+};
+
 /**
  * Replaces one notes field of a record, as the caller: row-level security
  * decides what they may change. Markdown text becomes the editor's document;
@@ -1008,18 +1188,20 @@ export async function setRecordNotes(
   }
 ) {
   const { table, id, field, text, companyId, userId } = args;
-  // Every notes table has `id`, `companyId` and the audit columns; one stands
-  // in for the union, and `noteFields` pins the field to a column of the table.
-  return client
-    .from(table as "job")
-    .update({
-      [field]: text.trim() ? TiptapText(text).toDocument() : {},
-      updatedBy: userId,
-      updatedAt: datetime.timestamp()
-    } as never)
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id");
+  const doc: NonNullable<Json> = text.trim()
+    ? TiptapText(text).toDocument()
+    : {};
+  const notes =
+    field === "notes"
+      ? { notes: doc }
+      : field === "internalNotes"
+        ? { internalNotes: doc }
+        : { externalNotes: doc };
+  return notesWriters[table](client, {
+    id,
+    companyId,
+    values: { ...notes, updatedBy: userId, updatedAt: datetime.timestamp() }
+  });
 }
 
 type StandardFactor = (typeof standardFactorType)[number];
@@ -1379,6 +1561,7 @@ export async function sendSalesOrderEmail(args: {
   /** A customer contact, or someone who is not one (an online quote acceptor). */
   recipient: { customerContactId: string } | { email: string; name: string };
   cc?: string[];
+  bcc?: string[];
   documentFilePath: string;
   fileName: string;
   serviceRole: SupabaseClient<Database>;
@@ -1391,6 +1574,7 @@ export async function sendSalesOrderEmail(args: {
     userId,
     recipient: recipientArg,
     cc: ccSelections,
+    bcc,
     documentFilePath,
     fileName,
     serviceRole,
@@ -1500,6 +1684,7 @@ export async function sendSalesOrderEmail(args: {
     document: true,
     to: [seller.data.email, recipient.email],
     cc: ccSelections?.length ? ccSelections : undefined,
+    bcc: bcc?.length ? bcc : undefined,
     from: seller.data.email,
     subject: `Order ${salesOrder.data.salesOrderId} from ${company.data.name}`,
     html,
@@ -3106,7 +3291,12 @@ type TableConfig = {
     code?: string | null;
   }) => string[];
   // The columns to read off the mapped record, beyond the audit fields.
-  values: (r: Rec) => Record<string, string | boolean>;
+  values: (r: Rec) => {
+    name: string;
+    code?: string;
+    description?: string;
+    nettable?: boolean;
+  };
   // Set when the table carries a self-referencing parent applied in a second
   // pass (see `applyParents` below).
   parentField?: "parentDepartmentId";
@@ -3147,11 +3337,10 @@ export const CONFIGS: Record<ConfigLookupTable, TableConfig> = {
     },
     keysOf: (r) => [norm(r.name)],
     keysOfExisting: (r) => [norm(r.name ?? "")],
-    values: (r) => {
-      const values: Record<string, string> = { name: r.name!.trim() };
-      if (r.description?.trim()) values.description = r.description.trim();
-      return values;
-    }
+    values: (r) => ({
+      name: r.name!.trim(),
+      ...(r.description?.trim() ? { description: r.description.trim() } : {})
+    })
   },
   storageType: {
     validate: (r) =>
@@ -3162,10 +3351,11 @@ export const CONFIGS: Record<ConfigLookupTable, TableConfig> = {
     keysOf: (r) => [norm(r.name)],
     keysOfExisting: (r) => [norm(r.name ?? "")],
     values: (r) => {
-      const values: Record<string, string | boolean> = { name: r.name!.trim() };
       const nonNettable = parseCsvNonNettable(r.nonNettable);
-      if (typeof nonNettable === "boolean") values.nettable = !nonNettable;
-      return values;
+      return {
+        name: r.name!.trim(),
+        ...(typeof nonNettable === "boolean" ? { nettable: !nonNettable } : {})
+      };
     }
   },
   scrapReason: {
@@ -3237,7 +3427,7 @@ const applyParents = async (
     try {
       await db
         .updateTable(table)
-        .set({ [parentField]: parentId } as never)
+        .set({ [parentField]: parentId })
         .where("id", "=", id)
         .where("companyId", "=", companyId)
         .execute();
@@ -3324,15 +3514,12 @@ export async function importConfigLookups(
     if (accepted.length > 0) {
       const now = datetime.timestamp();
       const inserted = await inChunks(
-        accepted.map(
-          (r) =>
-            ({
-              ...config.values(r),
-              companyId,
-              createdBy: userId,
-              createdAt: now
-            }) as never
-        ),
+        accepted.map((r) => ({
+          ...config.values(r),
+          companyId,
+          createdBy: userId,
+          createdAt: now
+        })),
         (rows) =>
           trx
             .insertInto(table)
@@ -3454,16 +3641,13 @@ const materialPropertyImportCONFIGS: Record<
     insert: async (trx, rows, companyId, userId) => {
       const now = datetime.timestamp();
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              code: r.code!.trim(),
-              companyId,
-              createdBy: userId,
-              createdAt: now
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          code: r.code!.trim(),
+          companyId,
+          createdBy: userId,
+          createdAt: now
+        })),
         (rows) =>
           trx
             .insertInto("materialSubstance")
@@ -3496,16 +3680,13 @@ const materialPropertyImportCONFIGS: Record<
     insert: async (trx, rows, companyId, userId) => {
       const now = datetime.timestamp();
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              code: r.code!.trim(),
-              companyId,
-              createdBy: userId,
-              createdAt: now
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          code: r.code!.trim(),
+          companyId,
+          createdBy: userId,
+          createdAt: now
+        })),
         (rows) =>
           trx
             .insertInto("materialForm")
@@ -3546,14 +3727,11 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              materialSubstanceId: r.materialSubstanceId!.trim(),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          materialSubstanceId: r.materialSubstanceId!.trim(),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialFinish")
@@ -3594,14 +3772,11 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              materialSubstanceId: r.materialSubstanceId!.trim(),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          materialSubstanceId: r.materialSubstanceId!.trim(),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialGrade")
@@ -3665,16 +3840,13 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              code: r.code!.trim(),
-              materialSubstanceId: r.materialSubstanceId!.trim(),
-              materialFormId: r.materialFormId!.trim(),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          code: r.code!.trim(),
+          materialSubstanceId: r.materialSubstanceId!.trim(),
+          materialFormId: r.materialFormId!.trim(),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialType")
@@ -3713,15 +3885,12 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              materialFormId: r.materialFormId!.trim(),
-              isMetric: isMetricValue(r.isMetric),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          materialFormId: r.materialFormId!.trim(),
+          isMetric: isMetricValue(r.isMetric),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialDimension")
@@ -3832,6 +4001,9 @@ const STEP_TYPES = [
   "Inspection"
 ] as const;
 
+const isStepType = (value: string): value is (typeof STEP_TYPES)[number] =>
+  STEP_TYPES.some((type) => type === value);
+
 type Entry = { record: Rec; index: number };
 
 type VersionBucket = {
@@ -3852,9 +4024,9 @@ type Group = {
 
 type ItemInfo = {
   id: string;
-  type: string;
-  defaultMethodType: string | null;
-  sourcingType: string | null;
+  type: Database["public"]["Enums"]["itemType"];
+  defaultMethodType: Database["public"]["Enums"]["methodType"] | null;
+  sourcingType: Database["public"]["Enums"]["sourcingType"] | null;
   revisionStatus: string | null;
   unitOfMeasureCode: string | null;
 };
@@ -3887,6 +4059,12 @@ const num = (s: string | undefined): number | undefined => {
 const bool = (s: string | undefined): boolean =>
   typeof s === "string" && s.trim().toLowerCase() === "true";
 
+// The value of a database enum a cell names, else undefined.
+const oneOf = <T extends string>(values: readonly T[], s: string) =>
+  values.find((v) => v === s);
+
+const enums = Constants.public.Enums;
+
 // Legacy CSV templates may still use the old "Inside"/"Outside" operation types.
 const normalizeOperationType = (value: string): string =>
   value === "Inside"
@@ -3901,7 +4079,7 @@ const normalizeOperationType = (value: string): string =>
 const rowOf = (index: number) => index;
 
 // A step's rich-text description, converted as the step editor converts it.
-function stepDescription(value: string): Record<string, unknown> {
+function stepDescription(value: string): Json {
   return value ? toTiptapDoc(value) : {};
 }
 
@@ -4327,6 +4505,25 @@ function validateGroup(
         reason: `Parent ${partLabel} is a ${parent.type}; only a Part or Tool can own a method`
       });
     }
+  } else {
+    const r = g.partRow.record;
+    for (const [field, label, values] of [
+      [
+        "replenishmentSystem",
+        "Replenishment System",
+        enums.itemReplenishmentSystem
+      ],
+      ["defaultMethodType", "Default Method Type", enums.methodType],
+      ["itemTrackingType", "Tracking Type", enums.itemTrackingType]
+    ] as const) {
+      const value = text(r[field]);
+      if (value && !oneOf(values, value)) {
+        errors.push({
+          row: rowOf(g.partRow.index),
+          reason: `Part ${partLabel}: Invalid ${label} "${value}"; use ${values.join(", ")}`
+        });
+      }
+    }
   }
 
   for (const [version, bucket] of g.versions) {
@@ -4406,7 +4603,7 @@ function validateGroup(
         lk.processMap.get(proc),
         lk.processById
       );
-      if (!(operationTypes as readonly string[]).includes(opType)) {
+      if (!oneOf(operationTypes, opType)) {
         errors.push({
           row: rowOf(e.index),
           reason: `Op ${opNo}: Invalid Operation Type "${opType}"`
@@ -4426,6 +4623,29 @@ function validateGroup(
           errors.push({
             row: rowOf(e.index),
             reason: `Op ${opNo}: ${opType} operations require ${missing.join(", ")} units`
+          });
+        }
+      }
+      const operationOrder = text(e.record.operationOrder);
+      if (
+        operationOrder &&
+        !oneOf(enums.methodOperationOrder, operationOrder)
+      ) {
+        errors.push({
+          row: rowOf(e.index),
+          reason: `Op ${opNo}: Invalid Operation Order "${operationOrder}"; use ${enums.methodOperationOrder.join(" or ")}`
+        });
+      }
+      for (const [field, label] of [
+        ["setupUnit", "Setup Unit"],
+        ["laborUnit", "Labor Unit"],
+        ["machineUnit", "Machine Unit"]
+      ] as const) {
+        const unit = text(e.record[field]);
+        if (unit && !oneOf(enums.factor, unit)) {
+          errors.push({
+            row: rowOf(e.index),
+            reason: `Op ${opNo}: Invalid ${label} "${unit}"; use ${enums.factor.join(", ")}`
           });
         }
       }
@@ -4844,20 +5064,29 @@ async function writeGroup(
             type: "Part",
             companyId,
             active: text(r.active).toLowerCase() !== "false",
-            replenishmentSystem: text(r.replenishmentSystem) || "Buy and Make",
-            defaultMethodType: text(r.defaultMethodType) || undefined,
-            itemTrackingType: text(r.itemTrackingType) || "Inventory",
+            replenishmentSystem:
+              oneOf(
+                enums.itemReplenishmentSystem,
+                text(r.replenishmentSystem)
+              ) ?? "Buy and Make",
+            defaultMethodType: oneOf(
+              enums.methodType,
+              text(r.defaultMethodType)
+            ),
+            itemTrackingType:
+              oneOf(enums.itemTrackingType, text(r.itemTrackingType)) ??
+              "Inventory",
             unitOfMeasureCode: text(r.unitOfMeasureCode) || "EA",
             createdAt: now(),
             createdBy: userId
-          } as never
+          }
         ])
         // Re-running the same file upserts the item rather than duplicating it.
         .onConflict((oc) =>
           oc.constraint("item_unique").doUpdateSet({
             updatedAt: now(),
             updatedBy: userId
-          } as never)
+          })
         )
         // xmax is 0 on a row this statement inserted, not on one it updated.
         .returning([
@@ -4889,7 +5118,7 @@ async function writeGroup(
             approved: true,
             createdAt: now(),
             createdBy: userId
-          } as never
+          }
         ])
         .onConflict((oc) => oc.columns(["id", "companyId"]).doNothing())
         .execute();
@@ -5112,7 +5341,7 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never;
+        };
       });
       await inChunks(materialRows, (rows) =>
         trx.insertInto("methodMaterial").values(rows).execute()
@@ -5128,7 +5357,10 @@ async function writeGroup(
         });
       }
       const bopByIndex = new Map(bucket.bop.map((e) => [e.index, e.record]));
-      const operationRows: { opNo: string; row: never }[] = [];
+      const operationRows: {
+        opNo: string;
+        row: Omit<Insertable<KyselyDatabase["methodOperation"]>, "id">;
+      }[] = [];
       for (const { index, opNo, order } of opPlan.insert) {
         const r = bopByIndex.get(index)!;
         const processId = ctx.processMap.get(text(r.process).toLowerCase())!;
@@ -5152,8 +5384,10 @@ async function writeGroup(
           row: {
             makeMethodId,
             order,
-            operationOrder: text(r.operationOrder) || "After Previous",
-            operationType: opType,
+            operationOrder:
+              oneOf(enums.methodOperationOrder, text(r.operationOrder)) ??
+              "After Previous",
+            operationType: oneOf(operationTypes, opType),
             processId,
             workCenterId,
             // The editor names a new operation after its process.
@@ -5161,11 +5395,11 @@ async function writeGroup(
               text(r.operationDescription) ||
               ctx.processById.get(processId)?.name ||
               "",
-            setupUnit: text(r.setupUnit) || undefined,
+            setupUnit: oneOf(enums.factor, text(r.setupUnit)),
             setupTime: num(r.setupTime) ?? 0,
-            laborUnit: text(r.laborUnit) || undefined,
+            laborUnit: oneOf(enums.factor, text(r.laborUnit)),
             laborTime: num(r.laborTime) ?? 0,
-            machineUnit: text(r.machineUnit) || undefined,
+            machineUnit: oneOf(enums.factor, text(r.machineUnit)),
             machineTime: num(r.machineTime) ?? 0,
             operationSupplierProcessId,
             operationMinimumCost: num(r.operationMinimumCost),
@@ -5176,7 +5410,7 @@ async function writeGroup(
             companyId,
             createdBy: userId,
             createdAt: now()
-          } as never
+          }
         });
       }
       // The ids are drawn first: RETURNING carries no promise of order, and
@@ -5185,11 +5419,7 @@ async function writeGroup(
         const ids = await newIds(trx, "mop", chunk.length);
         await trx
           .insertInto("methodOperation")
-          .values(
-            chunk.map(
-              (o, i) => ({ ...(o.row as object), id: ids[i]! }) as never
-            )
-          )
+          .values(chunk.map((o, i) => ({ ...o.row, id: ids[i]! })))
           .execute();
         for (const [i, o] of chunk.entries()) {
           opIdByNo.set(opKey(o.opNo), ids[i]!);
@@ -5208,7 +5438,7 @@ async function writeGroup(
       );
 
       const sortByOp = new Map(children.maxStepSortOrder);
-      const stepRows: never[] = [];
+      const stepRows: Insertable<KyselyDatabase["methodOperationStep"]>[] = [];
       for (const e of bucket.step) {
         const r = e.record;
         const opNo = text(r.opNo);
@@ -5224,6 +5454,11 @@ async function writeGroup(
         const sortOrder = (sortByOp.get(operationId) ?? 0) + 1;
         sortByOp.set(operationId, sortOrder);
         const stepType = text(r.stepType) || "Task";
+        if (!isStepType(stepType)) {
+          throw new MethodImportRefused([
+            { row: rowOf(e.index), reason: `Invalid Step Type "${stepType}"` }
+          ]);
+        }
         stepRows.push({
           operationId,
           name,
@@ -5242,14 +5477,14 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never);
+        });
       }
       await inChunks(stepRows, (rows) =>
         trx.insertInto("methodOperationStep").values(rows).execute()
       );
       added.steps += stepRows.length;
 
-      const toolRows: never[] = [];
+      const toolRows: Insertable<KyselyDatabase["methodOperationTool"]>[] = [];
       for (const e of bucket.tool) {
         const r = e.record;
         const opNo = text(r.opNo);
@@ -5275,14 +5510,16 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never);
+        });
       }
       await inChunks(toolRows, (rows) =>
         trx.insertInto("methodOperationTool").values(rows).execute()
       );
       added.tools += toolRows.length;
 
-      const paramRows: never[] = [];
+      const paramRows: Insertable<
+        KyselyDatabase["methodOperationParameter"]
+      >[] = [];
       for (const e of bucket.param) {
         const r = e.record;
         const opNo = text(r.opNo);
@@ -5302,7 +5539,7 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never);
+        });
       }
       await inChunks(paramRows, (rows) =>
         trx.insertInto("methodOperationParameter").values(rows).execute()
@@ -5477,7 +5714,7 @@ async function insertDraftMakeMethod(
         status: "Draft",
         createdBy: userId,
         createdAt: datetime.timestamp()
-      } as never
+      }
     ])
     .returning(["id"])
     .execute();
@@ -6642,7 +6879,7 @@ async function resolveMaterialTaxonomyIds(
   const selectMatches = async () => {
     const rows = await trx
       .selectFrom(taxonomyTable)
-      .select(["id", "name", "companyId", scopeColumn] as never)
+      .select(["id", "name", "companyId", scopeColumn])
       .where(trx.dynamic.ref<string>(scopeColumn), "in", scopeIds)
       .where(sql<boolean>`("companyId" = ${cId} OR "companyId" IS NULL)`)
       .$castTo<Record<string, string | null>>()
@@ -6681,7 +6918,7 @@ async function resolveMaterialTaxonomyIds(
       (rows) =>
         trx
           .insertInto(taxonomyTable)
-          .values(rows as never)
+          .values(rows)
           // A concurrent import may have created the same name first; the
           // re-select below picks up whichever row won. The unique constraint is
           // exact-match, so two concurrent imports inserting different CASINGS of
@@ -6691,7 +6928,7 @@ async function resolveMaterialTaxonomyIds(
           // (scope, lower(name), companyId), which requires a migration plus a
           // dedupe of existing case-variant rows.
           .onConflict((oc) =>
-            oc.columns([scopeColumn, "name", "companyId"] as never).doNothing()
+            oc.columns([scopeColumn, "name", "companyId"]).doNothing()
           )
           .execute()
     );
@@ -8312,7 +8549,11 @@ export async function importCsvTable(
           );
 
           if (
-            ["part", "fixture", "tool", "consumable", "service"].includes(table)
+            table === "part" ||
+            table === "fixture" ||
+            table === "tool" ||
+            table === "consumable" ||
+            table === "service"
           ) {
             const specificInserts = insertedItems.map((item) => ({
               id: item.readableId,
@@ -8330,7 +8571,7 @@ export async function importCsvTable(
             await inChunks(specificInserts, (rows) =>
               trx
                 .insertInto(table)
-                .values(rows as unknown as never)
+                .values(rows)
                 // Hard-deleting an item does NOT remove its type row: the type
                 // tables (part/tool/fixture/consumable) key on readableId and have
                 // no FK back to item, so the row is orphaned by (id, companyId).
@@ -8462,7 +8703,7 @@ export async function importCsvTable(
             ) {
               await trx
                 .updateTable(table)
-                .set({ id: newReadableId } as never)
+                .set({ id: newReadableId })
                 .where("id", "=", oldReadableId)
                 .where("companyId", "=", companyId)
                 .execute();
@@ -8901,6 +9142,7 @@ export async function importCsvTable(
             workCenterIds.add(id);
             workCenterInserts.push({
               ...pickColumns("workCenter", rest, WORK_CENTER_COLUMNS),
+              name: rest.name,
               laborRate: rest.laborRate ? parseFloat(rest.laborRate) : 0,
               machineRate: rest.machineRate ? parseFloat(rest.machineRate) : 0,
               overheadRate: rest.overheadRate
@@ -8909,7 +9151,7 @@ export async function importCsvTable(
               companyId,
               createdAt: datetime.timestamp(),
               createdBy: userId
-            } as never);
+            });
             csvIdsForInserts.push(id!);
           }
         }
@@ -8991,8 +9233,17 @@ export async function importCsvTable(
           );
         };
 
-        for (const record of mappedRecords) {
+        for (const [rowIndex, record] of acceptedRows) {
           const { id, ...rest } = record;
+          const factorCell = text(rest.defaultStandardFactor);
+          const defaultStandardFactor = oneOf(enums.factor, factorCell);
+          if (factorCell && !defaultStandardFactor) {
+            summary.errors.push({
+              row: rowIndex,
+              reason: `Invalid Default Standard Factor "${factorCell}"; use ${enums.factor.join(", ")}`
+            });
+            continue;
+          }
           if (externalIdMap.has(id!)) {
             const existingEntityId = externalIdMap.get(id!)!;
             if (isProcessValid(rest) && !processIds.has(id)) {
@@ -9001,6 +9252,7 @@ export async function importCsvTable(
                 id: existingEntityId,
                 data: {
                   ...pickColumns("process", rest, PROCESS_COLUMNS),
+                  defaultStandardFactor,
                   processType: normalizeProcessType(rest.processType),
                   completeAllOnScan:
                     rest.completeAllOnScan?.toLowerCase() === "true",
@@ -9010,16 +9262,25 @@ export async function importCsvTable(
               });
             }
           } else if (isProcessValid(rest) && !processIds.has(id)) {
+            if (!defaultStandardFactor) {
+              summary.errors.push({
+                row: rowIndex,
+                reason: "Default Standard Factor is required"
+              });
+              continue;
+            }
             processIds.add(id);
             processInserts.push({
               ...pickColumns("process", rest, PROCESS_COLUMNS),
+              name: rest.name,
+              defaultStandardFactor,
               processType: normalizeProcessType(rest.processType),
               completeAllOnScan:
                 rest.completeAllOnScan?.toLowerCase() === "true",
               companyId,
               createdAt: datetime.timestamp(),
               createdBy: userId
-            } as never);
+            });
             csvIdsForInserts.push(id!);
           }
         }
@@ -9182,7 +9443,7 @@ export async function importCsvTable(
                   companyId,
                   createdBy: userId,
                   createdAt: datetime.timestamp()
-                } as never)
+                })
                 .returning(["id"])
                 .execute();
               id = created[0]?.id ?? undefined;
@@ -9336,7 +9597,7 @@ export async function importCsvTable(
               companyId,
               createdBy: userId,
               createdAt: datetime.timestamp()
-            } as never);
+            });
             csvIdsForInserts.push(id);
             naturalKeyMap.set(key, newId);
           }
@@ -17098,7 +17359,7 @@ export const INVENTORY_VOID_BEFORE_CUTOVER_ERROR =
   "This document is from before your accounting cutover. Record a return or an inventory adjustment instead.";
 
 export const SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
-  "This invoice is from before your accounting cutover. Issue a credit memo instead.";
+  "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a rental, a service job, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead.";
 
 export const PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
   "This invoice is from before your accounting cutover. Record a debit memo instead.";

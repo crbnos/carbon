@@ -526,16 +526,20 @@ export function rentalEquipmentStatus(
   return back > 0 ? "Returned" : null;
 }
 
-/** A Draft, or one cancelled before it was ever activated: neither has billed
- *  or delivered anything. `deleteRentalAgreement` filters on the same rule. */
+/** A Draft, or a Cancelled agreement with nothing behind it: cancelled before
+ *  activation, or cancelled after it with no units left. Cancelling an Active
+ *  agreement is refused once anything is on rent, sold, invoiced, recognized
+ *  or commenced as a sale (`cancelBlocker`), and it drops the units that
+ *  never left with their periods; what activation wrote hangs off those
+ *  units. `deleteRentalAgreement` checks the same rule. */
 export function canDeleteRentalAgreement(agreement: {
   status: Database["public"]["Enums"]["rentalAgreementStatus"] | null;
   activatedAt: string | null;
+  lineCount: number | null;
 }): boolean {
-  return (
-    agreement.status === "Draft" ||
-    (agreement.status === "Cancelled" && agreement.activatedAt === null)
-  );
+  if (agreement.status === "Draft") return true;
+  if (agreement.status !== "Cancelled") return false;
+  return agreement.activatedAt === null || agreement.lineCount === 0;
 }
 
 /** A deposit or refund still on the books. A voided one holds nothing, so it

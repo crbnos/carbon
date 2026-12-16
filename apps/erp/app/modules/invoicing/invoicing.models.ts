@@ -307,6 +307,7 @@ export const salesInvoicePostOptionsValidator = z
     notification: z.enum(["Email", "Stripe", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     // What the user agreed to do with the connected account's customer list.
     stripeCustomerAction: z.enum(stripeCustomerActions).optional(),
     // The customer to link to, when the user picked one Stripe already had.

@@ -142,6 +142,31 @@ test("an emailed quote is sent to the contact and the sender, with its share lin
   ]);
 });
 
+test("an emailed quote copies the CC and blind-copies the BCC", async ({
+  as,
+  company
+}) => {
+  const quote = await quoteToSend(company);
+
+  const result = await sendSupplierQuoteToSupplier(
+    as.employee(PURCHASING, { userId: quote.ids.sender }),
+    {
+      supplierQuoteId: quote.ids.quote,
+      notification: "Email",
+      supplierContact: quote.ids.supplierContact,
+      cc: ["buyer@ours.test"],
+      bcc: ["records@ours.test"]
+    }
+  );
+
+  expect(result).toBeOk({ supplierQuoteId: quote.ids.quote });
+  expect(
+    receivedEvents({ companyId: company.companyId })
+      .filter((event) => event.name === "carbon/send-email")
+      .map(({ data }) => ({ cc: data.cc, bcc: data.bcc }))
+  ).toEqual([{ cc: ["buyer@ours.test"], bcc: ["records@ours.test"] }]);
+});
+
 test("an email that cannot be queued is refused, and the quote stays sent", async ({
   as,
   company

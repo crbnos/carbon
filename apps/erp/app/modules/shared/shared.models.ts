@@ -17,6 +17,9 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
+/** A record's custom field values, as its `customFields` JSON column holds them. */
+export const customFieldValues = z.record(z.string(), z.json());
+
 export const chartIntervals = [
   { key: "week", label: "Week" },
   { key: "month", label: "Month" },

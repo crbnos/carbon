@@ -1094,8 +1094,8 @@ export async function getConsumables(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -1406,7 +1406,7 @@ export const ITEM_POSTING_GROUPS_PAGING: Paging = {
 export async function getItemPostingGroups(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("itemPostingGroup")
@@ -1734,8 +1734,8 @@ export async function getMaterials(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -1783,7 +1783,7 @@ export const MATERIAL_DIMENSIONS_PAGING: Paging = {
 export async function getMaterialDimensions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; isMetric: boolean }
+  args?: GenericQueryFilters & { search?: string | null; isMetric: boolean }
 ) {
   let query = client
     .from("materialDimensions")
@@ -1837,7 +1837,7 @@ export const MATERIAL_FINISHES_PAGING: Paging = {
 export async function getMaterialFinishes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialFinishes")
@@ -1885,7 +1885,7 @@ export const MATERIAL_FORMS_PAGING: Paging = {
 export async function getMaterialForms(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialForm")
@@ -1926,7 +1926,7 @@ export const MATERIAL_GRADES_PAGING: Paging = {
 export async function getMaterialGrades(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialGrades")
@@ -1981,7 +1981,7 @@ export const MATERIAL_SUBSTANCES_PAGING: Paging = {
 export async function getMaterialSubstances(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialSubstance")
@@ -2028,7 +2028,7 @@ export const METHOD_MATERIALS_PAGING: Paging = { defaultSorts: [] };
 export async function getMethodMaterials(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("methodMaterial")
@@ -2098,7 +2098,7 @@ export const METHOD_OPERATIONS_PAGING: Paging = {
 export async function getMethodOperations(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("methodOperation")
@@ -2457,8 +2457,8 @@ export async function getParts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2671,9 +2671,9 @@ export async function getServices(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    group: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    group?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2787,8 +2787,8 @@ export async function getTools(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2843,7 +2843,7 @@ export const UNIT_OF_MEASURES_PAGING: Paging = {
 export function getUnitOfMeasures(
   client: DatabaseClient,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("unitOfMeasure")
@@ -4027,6 +4027,11 @@ const typedItemTables = {
 } as const;
 
 /** The fields a part, tool or consumable is created with. */
+/** An API call may leave out the shelf-life checkbox a form always posts. */
+type ItemWrite<T> = Omit<T, "shelfLifeCalculateFromBom"> & {
+  shelfLifeCalculateFromBom?: boolean;
+};
+
 type NewTypedItem = Pick<
   z.infer<typeof itemValidator>,
   | "id"
@@ -4043,8 +4048,8 @@ type NewTypedItem = Pick<
   | "shelfLifeDays"
   | "shelfLifeTriggerProcessId"
   | "shelfLifeTriggerTiming"
-  | "shelfLifeCalculateFromBom"
 > & {
+  shelfLifeCalculateFromBom?: boolean;
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
@@ -4173,7 +4178,7 @@ export async function insertTypedItem(
  */
 export async function upsertConsumable(
   client: SupabaseClient<Database>,
-  consumable: z.infer<typeof consumableValidator> & {
+  consumable: ItemWrite<z.infer<typeof consumableValidator>> & {
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -4328,8 +4333,8 @@ export async function resolveItemIdFromExtractedText(
   client: SupabaseClient<Database>,
   companyId: string,
   party:
-    | { type: "customer"; id: string | null | undefined }
-    | { type: "supplier"; id: string | null | undefined },
+    | { type: "customer"; id?: string | null }
+    | { type: "supplier"; id?: string | null },
   candidates: Array<string | null | undefined>
 ): Promise<string | null> {
   if (party.id) {
@@ -4527,7 +4532,7 @@ export async function upsertPart(
  */
 export async function updateItem(
   client: SupabaseClient<Database>,
-  item: z.infer<typeof itemValidator> & {
+  item: ItemWrite<z.infer<typeof itemValidator>> & {
     companyId: string;
     type: Database["public"]["Enums"]["itemType"];
   }
@@ -4939,7 +4944,12 @@ export async function upsertItemCustomerPart(
 
 export async function upsertItemUnitSalePrice(
   client: SupabaseClient<Database>,
-  itemUnitSalePrice: z.infer<typeof itemUnitSalePriceValidator> & {
+  itemUnitSalePrice: Omit<
+    z.infer<typeof itemUnitSalePriceValidator>,
+    "laborWarrantyMonths" | "partsWarrantyMonths"
+  > & {
+    laborWarrantyMonths?: number | null;
+    partsWarrantyMonths?: number | null;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -5195,17 +5205,26 @@ async function resolveMethodMaterialStorageUnitIds(
   return current;
 }
 
+/** An API call may leave out `kit`, and sends `storageUnitIds` unchecked: the write normalizes it. */
+type MethodMaterialWrite = Omit<
+  z.infer<typeof methodMaterialValidator>,
+  "id" | "kit" | "storageUnitIds"
+> & {
+  kit?: boolean;
+  storageUnitIds?: Record<string, unknown> | null;
+};
+
 export async function upsertMethodMaterial(
   client: SupabaseClient<Database>,
 
   methodMaterial:
-    | (Omit<z.infer<typeof methodMaterialValidator>, "id"> & {
+    | (MethodMaterialWrite & {
         id?: string;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof methodMaterialValidator> & {
+    | (MethodMaterialWrite & {
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -5653,7 +5672,12 @@ export async function setMethodCorrectionTrigger(
 export async function upsertMethodOperationStep(
   client: SupabaseClient<Database>,
   methodOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof operationStepValidator>,
+        "id" | "minValue" | "maxValue"
+      > & {
+        minValue?: number | null;
+        maxValue?: number | null;
         companyId: string;
         createdBy: string;
       })
@@ -5662,10 +5686,10 @@ export async function upsertMethodOperationStep(
         "id" | "minValue" | "maxValue"
       > & {
         id: string;
-        minValue: number | null;
-        maxValue: number | null;
+        minValue?: number | null;
+        maxValue?: number | null;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in methodOperationStep) {
@@ -5847,7 +5871,7 @@ export async function upsertMethodOperationStepSlide(
         >["annotations"];
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in slide) {
@@ -5876,7 +5900,7 @@ export async function upsertMethodOperationParameter(
     | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in methodOperationParameter) {
@@ -5905,7 +5929,7 @@ export async function upsertMethodOperationTool(
     | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in methodOperationTool) {
@@ -6421,7 +6445,8 @@ async function getNewMaterialSizes(
 export async function updateMaterial(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  material: z.infer<typeof materialValidator> & {
+  material: Omit<ItemWrite<z.infer<typeof materialValidator>>, "name"> & {
+    name?: string;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -6514,7 +6539,12 @@ export async function updateMaterial(
 
       await trx
         .updateTable("item")
-        .set({ ...itemUpdate, updatedBy, updatedAt })
+        .set({
+          ...itemUpdate,
+          name: itemUpdate.name ?? undefined,
+          updatedBy,
+          updatedAt
+        })
         .where("id", "=", itemId)
         .where("companyId", "=", companyId)
         .execute();
@@ -6582,7 +6612,12 @@ export async function updateMaterial(
 export async function insertMaterial(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  material: z.infer<typeof materialValidator> & {
+  material: Omit<
+    ItemWrite<z.infer<typeof materialValidator>>,
+    "id" | "name"
+  > & {
+    id?: string;
+    name?: string;
     companyId: string;
     createdBy: string;
     customFields?: NonNullable<Json>;
@@ -6941,7 +6976,7 @@ export const MATERIAL_TYPES_PAGING: Paging = { defaultSorts: [] };
 export async function getMaterialTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialTypes")
@@ -7057,12 +7092,12 @@ export async function upsertService(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   service:
-    | (z.infer<typeof serviceValidator> & {
+    | (ItemWrite<z.infer<typeof serviceValidator>> & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof serviceValidator> & {
+    | (ItemWrite<z.infer<typeof serviceValidator>> & {
         companyId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7274,12 +7309,14 @@ export async function updateUnitsOfMeasureActive(
 export function upsertUnitOfMeasure(
   client: DatabaseClient,
   unitOfMeasure:
-    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
+    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id" | "active"> & {
+        active?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
+    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id" | "active"> & {
+        active?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7381,7 +7418,7 @@ export const CHANGE_NOTICES_PAGING: Paging = {
 export async function getChangeNotices(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrders")
@@ -7653,7 +7690,7 @@ export const CHANGE_NOTICE_TYPES_PAGING: Paging = {
 export async function getChangeNoticeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrderType")
@@ -9082,7 +9119,7 @@ export const CHANGE_NOTICE_REQUIRED_ACTIONS_PAGING: Paging = {
 export async function getChangeNoticeRequiredActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrderRequiredAction")

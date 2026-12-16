@@ -513,25 +513,25 @@ export const ItemPlanningChart = ({
     {
       value: "supply",
       dataKey: "supply",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.supply
     },
     {
       value: "planned",
       dataKey: "planned",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.planned
     },
     {
       value: "demand",
       dataKey: "demand",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.demand
     },
     {
       value: "demandForecast",
       dataKey: "demandForecast",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.demandForecast
     }
   ];
@@ -846,7 +846,7 @@ export const ItemPlanningChart = ({
                         disabledSeries={hasSafetyStock ? [] : ["safety"]}
                       />
                     }
-                    payload={legendPayload as never}
+                    payload={legendPayload}
                   />
                 </ComposedChart>
               </ChartContainer>

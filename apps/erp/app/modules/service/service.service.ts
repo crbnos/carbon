@@ -150,7 +150,7 @@ export async function getCustomerAssets(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     customerId?: string | null;
     itemId?: string | null;
     assetType?: CustomerAssetType | null;
@@ -198,11 +198,14 @@ export async function getCustomerAssets(
   >();
   if (page.error) return { ...page, data: null };
 
-  const openJobs = await getOpenServiceJobCounts(
-    client,
-    companyId,
-    page.data.flatMap((row) => (row.assetType === "Sale" ? [row.id] : []))
-  );
+  const openJobs = await getOpenServiceJobCounts(client, companyId, {
+    customerAssetIds: page.data.flatMap((row) =>
+      row.assetType === "Sale" ? [row.id] : []
+    ),
+    rentalAgreementLineIds: page.data.flatMap((row) =>
+      row.assetType === "Rental" ? [row.id] : []
+    )
+  });
   if (openJobs.error) return { ...page, data: null, error: openJobs.error };
   return {
     ...page,
@@ -213,30 +216,41 @@ export async function getCustomerAssets(
   };
 }
 
-/** Open (not `locked`) service jobs per customer asset, for the given assets. */
+/**
+ * Open (not `locked`) service jobs per unit, for the given sold units
+ * (`customerAssetId`) and rented units (`rentalAgreementLineId`).
+ */
 async function getOpenServiceJobCounts(
   client: Client,
   companyId: string,
-  customerAssetIds: string[]
+  units: { customerAssetIds: string[]; rentalAgreementLineIds: string[] }
 ): Promise<
   | { data: Map<string, number>; error: null }
   | { data: null; error: PostgrestError }
 > {
   const counts = new Map<string, number>();
-  for (const ids of chunkArray(customerAssetIds, 100)) {
+  const batches = [
+    ...chunkArray(units.customerAssetIds, 100).map((ids) => ({
+      column: "customerAssetId" as const,
+      ids
+    })),
+    ...chunkArray(units.rentalAgreementLineIds, 100).map((ids) => ({
+      column: "rentalAgreementLineId" as const,
+      ids
+    }))
+  ];
+  for (const { column, ids } of batches) {
     const jobs = await client
       .from("serviceJob")
-      .select("customerAssetId")
+      .select("customerAssetId, rentalAgreementLineId")
       .eq("companyId", companyId)
-      .in("customerAssetId", ids)
+      .in(column, ids)
       .not("status", "in", CLOSED_SERVICE_JOB_STATUSES);
     if (jobs.error) return { data: null, error: jobs.error };
     for (const job of jobs.data) {
-      if (!job.customerAssetId) continue;
-      counts.set(
-        job.customerAssetId,
-        (counts.get(job.customerAssetId) ?? 0) + 1
-      );
+      const unitId = job[column];
+      if (!unitId) continue;
+      counts.set(unitId, (counts.get(unitId) ?? 0) + 1);
     }
   }
   return { data: counts, error: null };
@@ -279,17 +293,35 @@ export async function getSalesReturnLinesByAsset(
 }
 
 /**
- * Every customer asset of the company, for a picker: its serial, item,
- * owner and warranty end dates.
+ * Every unit a service job can be on, for a picker: each sold customer asset
+ * and each rental line On Rent (the `customerAssets` view), with its serial,
+ * item, customer, warranty end dates and rental agreement. Read with the
+ * system client, so a user without rental access still sees rented units.
  */
-export async function getCustomerAssetsList(client: Client, companyId: string) {
+export async function getServiceJobUnits(client: Client, companyId: string) {
   return client
-    .from("customerAsset")
+    .from("customerAssets")
     .select(
-      "id, customerId, customerLocationId, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey!inner(id, readableId), item:item!customerAsset_itemId_fkey(id, readableIdWithRevision, name)"
+      "id, assetType, customerId, serialNumber, itemReadableIdWithRevision, itemName, laborWarrantyEndDate, partsWarrantyEndDate, rentalAgreementId, rentalAgreementReadableId"
     )
     .eq("companyId", companyId)
-    .order("createdAt", { ascending: false });
+    .order("createdAt", { ascending: false })
+    .overrideTypes<
+      Pick<
+        CustomerAssetViewRow,
+        | "id"
+        | "assetType"
+        | "customerId"
+        | "serialNumber"
+        | "itemReadableIdWithRevision"
+        | "itemName"
+        | "laborWarrantyEndDate"
+        | "partsWarrantyEndDate"
+        | "rentalAgreementId"
+        | "rentalAgreementReadableId"
+      >[],
+      { merge: false }
+    >();
 }
 
 /**
@@ -422,13 +454,13 @@ export async function registerCustomerAsset(
 // --- Service jobs: reads -----------------------------------------------------
 
 const SERVICE_JOB_LIST_COLUMNS =
-  "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl)" as const;
+  "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), trackedEntity:trackedEntity!serviceJob_trackedEntityId_fkey(id, readableId), rentalAgreementLine(id, rentalAgreementId), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl)" as const;
 
 /** Lists the company's service jobs, with a search on the job number. */
 export async function getServiceJobs(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("serviceJob")
@@ -453,7 +485,7 @@ export async function getServiceJob(client: Client, id: string) {
   return client
     .from("serviceJob")
     .select(
-      "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, status, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl), salesReturnOrderLine:salesReturnOrderLine!serviceJob_salesReturnOrderLineId_fkey(id, returnType, salesReturnOrder:salesReturnOrder!salesReturnOrderLine_salesReturnOrderId_fkey(id, salesReturnOrderId))"
+      "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, status, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), trackedEntity:trackedEntity!serviceJob_trackedEntityId_fkey(id, readableId), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl), salesReturnOrderLine:salesReturnOrderLine!serviceJob_salesReturnOrderLineId_fkey(id, returnType, salesReturnOrder:salesReturnOrder!salesReturnOrderLine_salesReturnOrderId_fkey(id, salesReturnOrderId))"
     )
     .eq("id", id)
     .single();
@@ -649,6 +681,7 @@ export async function insertServiceJob(
     customerLocationId?: string | null;
     customerContactId?: string | null;
     customerAssetId?: string | null;
+    rentalAgreementLineId?: string | null;
     itemId?: string | null;
     trackedEntityId?: string | null;
     locationId: string;
@@ -703,6 +736,7 @@ export async function insertServiceJob(
       customerLocationId: input.customerLocationId ?? null,
       customerContactId: input.customerContactId ?? null,
       customerAssetId: input.customerAssetId ?? null,
+      rentalAgreementLineId: input.rentalAgreementLineId ?? null,
       itemId: input.itemId ?? null,
       trackedEntityId: input.trackedEntityId ?? null,
       locationId: input.locationId,
@@ -844,6 +878,89 @@ export async function companyCustomerAsset(
   return asset.data;
 }
 
+/** The kind of unit each of a job's unit fields links. */
+const SERVICE_UNIT_TYPE = {
+  customerAssetId: "Sale",
+  rentalAgreementLineId: "Rental"
+} as const satisfies Record<string, CustomerAssetType>;
+
+/**
+ * The unit a job is on, from the `customerAssets` view: a sold customer asset
+ * (`Sale`) or a rental line while On Rent (`Rental`), when it is the
+ * company's and every given customer's. Returns the job columns it sets and
+ * its warranty end dates.
+ */
+export async function companyServiceUnit(
+  ctx: ServiceContext,
+  unit: { assetType: CustomerAssetType; id: string },
+  customerIds: string[]
+) {
+  const row = await ctx.asSystem.supabase
+    .from("customerAssets")
+    .select(
+      "id, customerId, itemId, trackedEntityId, laborWarrantyEndDate, partsWarrantyEndDate"
+    )
+    .eq("id", unit.id)
+    .eq("assetType", unit.assetType)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle()
+    .overrideTypes<
+      Pick<
+        CustomerAssetViewRow,
+        | "id"
+        | "customerId"
+        | "itemId"
+        | "trackedEntityId"
+        | "laborWarrantyEndDate"
+        | "partsWarrantyEndDate"
+      > | null,
+      { merge: false }
+    >();
+  if (row.error) {
+    return new InternalFailure({
+      message: "Failed to load the unit",
+      cause: row.error
+    });
+  }
+  if (!row.data) {
+    return new NotFoundRefusal({
+      message:
+        unit.assetType === "Sale"
+          ? "Customer asset not found"
+          : "The unit is not on rent"
+    });
+  }
+  const found = row.data;
+  if (customerIds.some((customerId) => customerId !== found.customerId)) {
+    return new RuleRefusal({ message: "The unit belongs to another customer" });
+  }
+  return {
+    customerAssetId: unit.assetType === "Sale" ? found.id : null,
+    rentalAgreementLineId: unit.assetType === "Rental" ? found.id : null,
+    itemId: found.itemId,
+    trackedEntityId: found.trackedEntityId,
+    laborWarrantyEndDate: found.laborWarrantyEndDate,
+    partsWarrantyEndDate: found.partsWarrantyEndDate
+  };
+}
+
+/**
+ * The rental agreement a rental line is on: its id and number. Pass the
+ * system client: service access is enough to see it.
+ */
+export async function getRentalAgreementOfLine(
+  client: Client,
+  companyId: string,
+  rentalAgreementLineId: string
+) {
+  return client
+    .from("rentalAgreementLine")
+    .select("rentalAgreement(id, rentalAgreementId)")
+    .eq("id", rentalAgreementLineId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
 /** The header columns `updateServiceJob` may write. */
 export type ServiceJobHeaderUpdate = Partial<
   Pick<
@@ -852,6 +969,7 @@ export type ServiceJobHeaderUpdate = Partial<
     | "customerLocationId"
     | "customerContactId"
     | "customerAssetId"
+    | "rentalAgreementLineId"
     | "itemId"
     | "trackedEntityId"
     | "locationId"
@@ -953,6 +1071,7 @@ export async function serviceJobFieldRefusal(
     customerId: string;
     salesReturnOrderLineId: string | null;
     customerAssetId: string | null;
+    rentalAgreementLineId: string | null;
     estimateStatus: ServiceEstimateStatus | null;
     billingMethod: ServiceBillingMethod;
   }[],
@@ -968,12 +1087,14 @@ export async function serviceJobFieldRefusal(
         jobs.some(
           (job) =>
             job.customerId !== text &&
-            (job.salesReturnOrderLineId || job.customerAssetId)
+            (job.salesReturnOrderLineId ||
+              job.customerAssetId ||
+              job.rentalAgreementLineId)
         )
       ) {
         return new RuleRefusal({
           message:
-            "A job from a return or on a customer asset keeps its customer."
+            "A job from a return or on a customer asset or rental unit keeps its customer."
         });
       }
       return null;
@@ -991,13 +1112,28 @@ export async function serviceJobFieldRefusal(
       }
       return null;
     }
-    case "customerAssetId": {
-      if (!text) return null;
-      const asset = await companyCustomerAsset(ctx, text);
-      if (asset instanceof Error) return asset;
-      if (customerIds.some((customerId) => customerId !== asset.customerId)) {
+    case "customerAssetId":
+    case "rentalAgreementLineId": {
+      if (text) {
+        const unit = await companyServiceUnit(
+          ctx,
+          { assetType: SERVICE_UNIT_TYPE[field], id: text },
+          customerIds
+        );
+        return unit instanceof Error ? unit : null;
+      }
+      // Clearing a unit clears the job's item and serial, so never on a job
+      // the other kind of unit holds.
+      const other =
+        field === "customerAssetId"
+          ? "rentalAgreementLineId"
+          : "customerAssetId";
+      if (jobs.some((job) => job[other])) {
         return new RuleRefusal({
-          message: "The asset belongs to another customer"
+          message:
+            field === "customerAssetId"
+              ? "The job is on a rented unit, not a customer asset"
+              : "The job is on a customer asset, not a rented unit"
         });
       }
       return null;
@@ -1095,16 +1231,27 @@ export async function serviceJobFieldValues(
         : null;
       return refused ?? { customerContactId: text };
     }
-    case "customerAssetId": {
+    case "customerAssetId":
+    case "rentalAgreementLineId": {
       if (!text) {
-        return { customerAssetId: null, itemId: null, trackedEntityId: null };
+        return {
+          customerAssetId: null,
+          rentalAgreementLineId: null,
+          itemId: null,
+          trackedEntityId: null
+        };
       }
-      const asset = await companyCustomerAsset(ctx, text);
-      if (asset instanceof Error) return asset;
+      const unit = await companyServiceUnit(
+        ctx,
+        { assetType: SERVICE_UNIT_TYPE[field], id: text },
+        []
+      );
+      if (unit instanceof Error) return unit;
       return {
-        customerAssetId: asset.id,
-        itemId: asset.itemId,
-        trackedEntityId: asset.trackedEntityId
+        customerAssetId: unit.customerAssetId,
+        rentalAgreementLineId: unit.rentalAgreementLineId,
+        itemId: unit.itemId,
+        trackedEntityId: unit.trackedEntityId
       };
     }
     case "assignee": {
@@ -3283,6 +3430,7 @@ export async function emailServiceJobEstimate(
     serviceJobId: string;
     customerContactId: string;
     cc?: string[];
+    bcc?: string[];
     companyName: string;
     total: string;
     itemName: string | null;
@@ -3321,6 +3469,7 @@ export async function emailServiceJobEstimate(
     document: true,
     to: [user.data.email, recipient.email],
     cc: args.cc?.length ? args.cc : undefined,
+    bcc: args.bcc?.length ? args.bcc : undefined,
     from: user.data.email,
     subject: `Estimate ${args.serviceJobId}`,
     html,

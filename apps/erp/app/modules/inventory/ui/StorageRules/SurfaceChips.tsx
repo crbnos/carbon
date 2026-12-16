@@ -56,7 +56,7 @@ const SURFACE_VISUALS: Record<
 };
 
 type SurfaceChipsProps = {
-  surfaces: TransactionSurface[] | null | undefined;
+  surfaces: readonly TransactionSurface[] | null | undefined;
   /**
    * When provided, the chip rail renders only surfaces valid for this
    * targetType (instead of all 11). Inactive surfaces within the target's

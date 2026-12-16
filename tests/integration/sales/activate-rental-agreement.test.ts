@@ -22,6 +22,7 @@ import {
   createRentalAgreement,
   createRentalAgreementLine,
   deleteRentalAgreement,
+  releaseRentalUnit,
   setRentalAgreementStatus
 } from "~/modules/sales/sales.server";
 
@@ -519,7 +520,7 @@ test.for(["On Rent", "invoiced"] as const)(
   }
 );
 
-test("a Draft or never-activated agreement is deleted; an activated one, or one holding a deposit, is kept", async ({
+test("a Draft, or a cancelled agreement with no unit left, is deleted; one keeping a returned unit, or holding a deposit, is kept", async ({
   company,
   client
 }) => {
@@ -549,15 +550,39 @@ test("a Draft or never-activated agreement is deleted; an activated one, or one 
   unwrap(await remove(draft));
   expect(await exists(draft)).toBe(false);
 
-  // Cancelled after activation: it billed, so it is kept.
+  // Cancelled after activation: the unit never left, so cancelling dropped it
+  // and its periods, and nothing is left to keep.
   const activated = await f.agreement();
   unwrap(await f.addUnit(activated, await f.unit("FA-1"), 1500));
   unwrap(await activateRentalAgreement(f.ctx, { id: activated }));
   unwrap(
     await setRentalAgreementStatus(f.ctx, { id: activated, intent: "cancel" })
   );
-  expect(await refusalOf(activated)).toMatchObject({ category: "rule" });
-  expect(await exists(activated)).toBe(true);
+  unwrap(await remove(activated));
+  expect(await exists(activated)).toBe(false);
+
+  // A released unit stays on the cancelled agreement as its Returned record,
+  // so the agreement is kept.
+  const released = await f.agreement();
+  unwrap(await f.addUnit(released, await f.unit("FA-2"), 1500));
+  unwrap(await activateRentalAgreement(f.ctx, { id: released }));
+  const line = await company.db
+    .selectFrom("rentalAgreementLine")
+    .select("id")
+    .where("rentalAgreementId", "=", released)
+    .executeTakeFirstOrThrow();
+  unwrap(
+    await releaseRentalUnit(f.ctx, {
+      rentalAgreementId: released,
+      rentalAgreementLineId: line.id,
+      returnedAt: "2026-10-07"
+    })
+  );
+  unwrap(
+    await setRentalAgreementStatus(f.ctx, { id: released, intent: "cancel" })
+  );
+  expect(await refusalOf(released)).toMatchObject({ category: "rule" });
+  expect(await exists(released)).toBe(true);
 
   // A Draft holding a deposit is cancelled and kept until the deposit is voided.
   const deposited = await f.agreement();

@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "手持ちの在庫をビンに追加してから、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
 
 msgid "Add to bin"
 msgstr "ビンに追加"
@@ -847,10 +847,10 @@ msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "クリックして出庫、スクラップ、または依頼"
 
 msgid "Click to request"
-msgstr ""
+msgstr "クリックして依頼"
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -1419,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "時間の保存に失敗しました"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "購買への送信に失敗しました"
 
 msgid "Failed to submit the week"
 msgstr "週の提出に失敗しました"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "購買"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "この部品について購買に依頼済みです。"
 
 msgid "Quality"
 msgstr "品質"
@@ -3098,6 +3098,9 @@ msgstr "署名を除去"
 msgid "Rename"
 msgstr "名前変更"
 
+msgid "Rental"
+msgstr "レンタル"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "サブアセンブリを再オープンし、代替品を作成"
 
@@ -3108,7 +3111,7 @@ msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "依頼"
 
 msgid "Request cancelled"
 msgstr "依頼がキャンセルされました"
@@ -3123,7 +3126,7 @@ msgid "Request material"
 msgstr "資材を依頼"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "購買を依頼"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリからの6桁コードが必要です。"
@@ -3473,7 +3476,7 @@ msgid "Send to Carbon"
 msgstr "Carbonに送信"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "購買に送信済み"
 
 msgid "Separate lots"
 msgstr "個別のロット"
@@ -3945,6 +3948,9 @@ msgstr "ロットは「合格」とマークされ、{remaining}個の残りユ�
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
+
+msgid "The serial lookup failed. Try again."
+msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

@@ -1139,3 +1139,23 @@ export const documentSectionValidator = zfd.formData({
   content: jsonField(z.any(), "Invalid section content"),
   config: jsonField(sectionConfigSchema, "Invalid section config").optional()
 });
+
+/** The tables whose records take tags from a properties panel. A
+ *  suggestion has no audit columns. */
+export const taggableTables = [
+  "consumable",
+  "customer",
+  "job",
+  "jobOperation",
+  "material",
+  "methodOperation",
+  "nonConformance",
+  "part",
+  "procedure",
+  "qualityDocument",
+  "service",
+  "suggestion",
+  "supplier",
+  "tool",
+  "training"
+] as const;

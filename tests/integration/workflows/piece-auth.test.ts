@@ -6,6 +6,7 @@
 
 // Which connected account a workflow step may act as. The read is the service
 // role's, so its own company filter is all that keeps another's token out.
+import type { Json } from "@carbon/database";
 import {
   createConnection,
   disconnectConnection
@@ -30,7 +31,7 @@ afterAll(() => vi.unstubAllEnvs());
 async function connect(
   t: TwoCompanies,
   company: Company,
-  metadata: Record<string, unknown> = {}
+  metadata: { [key: string]: Json } = {}
 ) {
   const { id } = await createConnection(t.client, {
     companyId: company.companyId,

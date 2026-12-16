@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Добавить запас в ячейку"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Добавьте имеющийся запас в ячейку, затем выдайте его оттуда. Если запаса нет, запросите его у закупок."
 
 msgid "Add to bin"
 msgstr "Добавить в ячейку"
@@ -847,10 +847,10 @@ msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "Нажмите, чтобы списать в производство, отправить в брак или запросить"
 
 msgid "Click to request"
-msgstr ""
+msgstr "Нажмите, чтобы запросить"
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -1419,7 +1419,7 @@ msgid "Failed to save the hours"
 msgstr "Не удалось сохранить часы"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Не удалось отправить в закупки"
 
 msgid "Failed to submit the week"
 msgstr "Не удалось отправить неделю"
@@ -2911,7 +2911,7 @@ msgid "Purchasing"
 msgstr "Закупки"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Закупкам отправлен запрос на эту деталь."
 
 msgid "Quality"
 msgstr "Качество"
@@ -3098,6 +3098,9 @@ msgstr "Подпись удалена"
 msgid "Rename"
 msgstr "Переименовать"
 
+msgid "Rental"
+msgstr "Аренда"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Открыть заново узел и создать единицу для замены"
 
@@ -3108,7 +3111,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Запрос"
 
 msgid "Request cancelled"
 msgstr "Запрос отменён"
@@ -3123,7 +3126,7 @@ msgid "Request material"
 msgstr "Запросить материал"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Запросить закупку"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Требуется 6-значный код из приложения аутентификации при входе."
@@ -3473,7 +3476,7 @@ msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Отправлено в закупки"
 
 msgid "Separate lots"
 msgstr "Отдельные партии"
@@ -3945,6 +3948,9 @@ msgstr "Партия будет отмечена как Пройдена, и {re
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
+
+msgid "The serial lookup failed. Try again."
+msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
