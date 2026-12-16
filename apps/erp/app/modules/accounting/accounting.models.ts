@@ -960,6 +960,18 @@ export const periodCloseTaskDefinitionValidator = z.object({
   defaultAssigneeId: zfd.text(z.string().optional())
 });
 
+export const journalLineInput = z.object({
+  /** The stored line this one edits; a line without one is inserted. */
+  id: z.string().optional(),
+  accountId: z.string(),
+  description: z.string().optional(),
+  debit: z.number(),
+  credit: z.number(),
+  dimensions: z
+    .array(z.object({ dimensionId: z.string(), valueId: z.string() }))
+    .optional()
+});
+
 export const journalEntryValidator = z.object({
   id: zfd.text(z.string().optional()),
   description: z.string().optional(),

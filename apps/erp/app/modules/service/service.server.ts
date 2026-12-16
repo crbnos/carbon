@@ -120,7 +120,7 @@ export const getCustomerAssets = defineServiceFn({
           search: input.search ?? null,
           warrantyStatus: input.warrantyStatus ?? null,
           today: datetime.today(timeZone).toString()
-        }).build() as never
+        }).build()
       )
     );
   }
@@ -283,7 +283,7 @@ export const getServiceJobs = defineServiceFn({
         payload(ctx, {
           ...input,
           search: input.search ?? null
-        }).build() as never
+        }).build()
       )
     );
   }

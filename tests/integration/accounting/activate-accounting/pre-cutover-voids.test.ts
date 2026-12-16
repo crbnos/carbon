@@ -259,6 +259,16 @@ test("an unpaid sales invoice dated before the cutover voids against its opening
   unwrap(await voidSalesInvoice(company, invoiceId));
 
   expect(await invoiceStatus(company, invoiceId)).toBe("Voided");
+  // Stamped with the moment of the void, not the date at midnight.
+  const stamped = await db
+    .selectFrom("salesInvoice")
+    .select(
+      sql<number>`abs(extract(epoch from now() - "updatedAt"))`.as("seconds")
+    )
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+  expect(Number(stamped.seconds)).toBeLessThan(60);
   // The void nets the opening receivable and takes the revenue back today,
   // as a credit memo would; Migration Clearing is untouched.
   expect(

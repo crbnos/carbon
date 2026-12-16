@@ -48,6 +48,7 @@ import {
 } from "~/modules/sales/sales.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
+import { customFieldValues } from "../shared/shared.models";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
@@ -57,6 +58,7 @@ import {
   taxAuthorityFields,
   taxCodeFields,
   taxCodeReadersGate,
+  journalLineInput,
   taxRegistrationInput
 } from "./accounting.models";
 import * as service from "./accounting.service";
@@ -1476,18 +1478,6 @@ export const copyJournalEntry = defineServiceFn({
   }
 });
 
-const journalLineInput = z.object({
-  /** The stored line this one edits; a line without one is inserted. */
-  id: z.string().optional(),
-  accountId: z.string(),
-  description: z.string().optional(),
-  debit: z.number(),
-  credit: z.number(),
-  dimensions: z
-    .array(z.object({ dimensionId: z.string(), valueId: z.string() }))
-    .optional()
-});
-
 /**
  * Save a Draft manual journal entry with its lines, and post it.
  *
@@ -2418,7 +2408,7 @@ export const getAccountLedger = defineServiceFn({
       ctx,
       await service.getAccountLedger(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2450,7 +2440,7 @@ export const getAccountLedgerSummary = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2484,7 +2474,7 @@ export const getFinancialStatementBalances = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2528,7 +2518,7 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2578,7 +2568,7 @@ export const upsertReportPin = defineServiceFn({
       ctx,
       await service.upsertReportPin(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
@@ -2642,8 +2632,8 @@ export const getAccountsInScope = defineServiceFn({
       await service.getAccountsInScope(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        payload(ctx, input.scope).build() as never,
-        payload(ctx, input.scrapAccountIds).build() as never
+        payload(ctx, input.scope).build(),
+        payload(ctx, input.scrapAccountIds).build()
       )
     );
   }
@@ -2758,7 +2748,7 @@ export const getDimensionPivot = defineServiceFn({
       ctx,
       await service.getDimensionPivot(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().build() as never
+        payload(ctx, input).withGroup().build()
       )
     );
   }
@@ -2863,7 +2853,7 @@ export const getDimensionPivotLines = defineServiceFn({
       ctx,
       await service.getDimensionPivotLines(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().build() as never
+        payload(ctx, input).withGroup().build()
       )
     );
   }
@@ -2929,7 +2919,7 @@ export const getPurchaseLinePivot = defineServiceFn({
       ctx,
       await service.getPurchaseLinePivot(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2975,7 +2965,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
       ctx,
       await service.getPurchaseLinePivotLines(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3000,7 +2990,7 @@ export const getReportViews = defineServiceFn({
       ctx,
       await service.getReportViews(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3022,7 +3012,7 @@ export const createReportView = defineServiceFn({
     reportKey: z.string(),
     name: z.string(),
     visibility: z.enum(["Private", "Company"]),
-    config: z.unknown()
+    config: z.record(z.string(), z.json())
   }),
   permission: { "accounting.reporting": "Create" },
   async run(ctx, input) {
@@ -3033,7 +3023,7 @@ export const createReportView = defineServiceFn({
       ctx,
       await service.upsertReportView(
         ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
@@ -3053,7 +3043,7 @@ export const updateReportView = defineServiceFn({
     reportKey: z.string(),
     name: z.string(),
     visibility: z.enum(["Private", "Company"]),
-    config: z.unknown()
+    config: z.record(z.string(), z.json()).optional()
   }),
   permission: { "accounting.reporting": "Edit" },
   async run(ctx, input) {
@@ -3061,7 +3051,7 @@ export const updateReportView = defineServiceFn({
       ctx,
       await service.upsertReportView(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3083,7 +3073,7 @@ export const deleteReportView = defineServiceFn({
       ctx,
       await service.deleteReportView(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3128,10 +3118,7 @@ export const deleteAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteAccount(
-        ctx.asCaller.supabase,
-        input.accountId as never
-      )
+      await service.deleteAccount(ctx.asCaller.supabase, input.accountId)
     );
   }
 });
@@ -3153,7 +3140,7 @@ export const deletePaymentTerm = defineServiceFn({
       ctx,
       await service.deletePaymentTerm(
         ctx.asCaller.supabase,
-        input.paymentTermId as never
+        input.paymentTermId
       )
     );
   }
@@ -3170,7 +3157,7 @@ export const getAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAccount(ctx.asCaller.supabase, input.accountId as never)
+      await service.getAccount(ctx.asCaller.supabase, input.accountId)
     );
   }
 });
@@ -3206,7 +3193,7 @@ export const getAccountsList = defineServiceFn({
       await service.getAccountsList(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3273,7 +3260,7 @@ export const getChartOfAccounts = defineServiceFn({
       await service.getChartOfAccounts(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3292,10 +3279,7 @@ export const getCurrency = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCurrency(
-        ctx.asCaller.supabase,
-        input.currencyId as never
-      )
+      await service.getCurrency(ctx.asCaller.supabase, input.currencyId)
     );
   }
 });
@@ -3316,7 +3300,7 @@ export const getCurrencyByCode = defineServiceFn({
       await service.getCurrencyByCode(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        input.currencyCode as never
+        input.currencyCode
       )
     );
   }
@@ -3343,7 +3327,7 @@ export const getExchangeRate = defineServiceFn({
       await service.getExchangeRate(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.currencyCode as never
+        input.currencyCode
       )
     );
   }
@@ -3394,7 +3378,7 @@ export const getCurrencies = defineServiceFn({
       await service.getCurrencies(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3462,7 +3446,7 @@ export const getAccountingPeriodDeletability = defineServiceFn({
       ctx,
       await service.getAccountingPeriodDeletability(
         ctx.asCaller.supabase,
-        input.periodId as never,
+        input.periodId,
         ctx.company.id
       )
     );
@@ -3486,7 +3470,7 @@ export const deleteAccountingPeriod = defineServiceFn({
   async run(ctx, input) {
     return await service.deleteAccountingPeriod(
       ctx.asCaller.supabase,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
   }
 });
@@ -3539,7 +3523,7 @@ export const createFiscalYearPeriods = defineServiceFn({
       ctx,
       await service.createFiscalYearPeriods(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never,
+        payload(ctx, input).withUser().forUpsert(),
         ctx.asSystem.supabase
       )
     );
@@ -3569,7 +3553,7 @@ export const getPeriodCloseChecklist = defineServiceFn({
       await service.getPeriodCloseChecklist(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withGroup().withUser().build() as never
+        payload(ctx, input).withGroup().withUser().build()
       )
     );
   }
@@ -3643,10 +3627,7 @@ export const getPaymentTerm = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getPaymentTerm(
-        ctx.asCaller.supabase,
-        input.paymentTermId as never
-      )
+      await service.getPaymentTerm(ctx.asCaller.supabase, input.paymentTermId)
     );
   }
 });
@@ -3673,7 +3654,7 @@ export const getPaymentTerms = defineServiceFn({
       await service.getPaymentTerms(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3779,7 +3760,7 @@ export const updateDefaultAccounts = defineServiceFn({
       ctx,
       await service.updateDefaultAccounts(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3830,7 +3811,7 @@ export const updateFiscalYearSettings = defineServiceFn({
       ctx,
       await service.updateFiscalYearSettings(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3883,7 +3864,7 @@ export const createAccount = defineServiceFn({
       incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
       class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
       consolidatedRate: z.enum(["Average", "Current", "Historical"]),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("Leave out. The id is generated.").optional()
     })
     .refine(accountClassMatchesIncomeBalance, {
@@ -3897,7 +3878,7 @@ export const createAccount = defineServiceFn({
       ctx,
       await service.upsertAccount(
         ctx.asCaller.supabase,
-        payload(ctx, input).withoutCompany().withGroup().forCreate() as never
+        payload(ctx, input).withoutCompany().withGroup().forCreate()
       )
     );
   }
@@ -3948,7 +3929,7 @@ export const updateAccount = defineServiceFn({
       incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
       class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
       consolidatedRate: z.enum(["Average", "Current", "Historical"]),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The account to change.").optional()
     })
     .required({ id: true })
@@ -3963,7 +3944,7 @@ export const updateAccount = defineServiceFn({
       ctx,
       await service.upsertAccount(
         ctx.asCaller.supabase,
-        payload(ctx, input).withoutCompany().withGroup().forUpdate() as never
+        payload(ctx, input).withoutCompany().withGroup().forUpdate()
       )
     );
   }
@@ -3986,7 +3967,7 @@ export const createPaymentTerm = defineServiceFn({
     daysDiscount: z.number().min(0),
     discountPercentage: z.number().min(0).max(100),
     calculationMethod: z.enum(["Net", "End of Month", "Day of Month"]),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z.string().describe("Leave out. The id is generated.").optional()
   }),
   permission: { "accounting.paymentTerms": "Create" },
@@ -3995,7 +3976,7 @@ export const createPaymentTerm = defineServiceFn({
       ctx,
       await service.upsertPaymentTerm(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4017,7 +3998,7 @@ export const updatePaymentTerm = defineServiceFn({
       daysDiscount: z.number().min(0),
       discountPercentage: z.number().min(0).max(100),
       calculationMethod: z.enum(["Net", "End of Month", "Day of Month"]),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The payment term to change.").optional()
     })
     .required({ id: true }),
@@ -4027,7 +4008,7 @@ export const updatePaymentTerm = defineServiceFn({
       ctx,
       await service.upsertPaymentTerm(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4048,10 +4029,7 @@ export const deleteCostCenter = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteCostCenter(
-        ctx.asCaller.supabase,
-        input.costCenterId as never
-      )
+      await service.deleteCostCenter(ctx.asCaller.supabase, input.costCenterId)
     );
   }
 });
@@ -4067,10 +4045,7 @@ export const getCostCenter = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCostCenter(
-        ctx.asCaller.supabase,
-        input.costCenterId as never
-      )
+      await service.getCostCenter(ctx.asCaller.supabase, input.costCenterId)
     );
   }
 });
@@ -4124,7 +4099,7 @@ export const createCostCenter = defineServiceFn({
     name: z.string().min(1),
     parentCostCenterId: z.string().optional(),
     ownerId: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z.string().describe("Leave out. The id is generated.").optional()
   }),
   permission: { "accounting.costCenters": "Create" },
@@ -4133,7 +4108,7 @@ export const createCostCenter = defineServiceFn({
       ctx,
       await service.upsertCostCenter(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4153,7 +4128,7 @@ export const updateCostCenter = defineServiceFn({
       name: z.string().min(1),
       parentCostCenterId: z.string().optional(),
       ownerId: z.string().min(1),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The cost center to change.").optional()
     })
     .required({ id: true }),
@@ -4163,7 +4138,7 @@ export const updateCostCenter = defineServiceFn({
       ctx,
       await service.upsertCostCenter(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4191,7 +4166,7 @@ export const getDimensions = defineServiceFn({
       await service.getDimensions(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4208,10 +4183,7 @@ export const getDimension = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDimension(
-        ctx.asCaller.supabase,
-        input.dimensionId as never
-      )
+      await service.getDimension(ctx.asCaller.supabase, input.dimensionId)
     );
   }
 });
@@ -4258,14 +4230,8 @@ export const createDimension = defineServiceFn({
       ctx,
       await service.upsertDimension(
         ctx.asCaller.supabase,
-        payload(ctx, dimension)
-          .withoutCompany()
-          .withGroup()
-          .forCreate() as never,
-        payload(ctx, dimensionValues)
-          .withoutCompany()
-          .withGroup()
-          .forCreate() as never
+        payload(ctx, dimension).withoutCompany().withGroup().forCreate(),
+        dimensionValues
       )
     );
   }
@@ -4314,14 +4280,8 @@ export const updateDimension = defineServiceFn({
       ctx,
       await service.upsertDimension(
         ctx.asCaller.supabase,
-        payload(ctx, dimension)
-          .withoutCompany()
-          .withGroup()
-          .forUpdate() as never,
-        payload(ctx, dimensionValues)
-          .withoutCompany()
-          .withGroup()
-          .forUpdate() as never
+        payload(ctx, dimension).withoutCompany().withGroup().forUpdate(),
+        dimensionValues
       )
     );
   }
@@ -4342,10 +4302,7 @@ export const deleteDimension = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDimension(
-        ctx.asCaller.supabase,
-        input.dimensionId as never
-      )
+      await service.deleteDimension(ctx.asCaller.supabase, input.dimensionId)
     );
   }
 });
@@ -4394,7 +4351,7 @@ export const getJournalLineDimensions = defineServiceFn({
       ctx,
       await service.getJournalLineDimensions(
         ctx.asCaller.supabase,
-        payload(ctx, input.journalLineIds).build() as never
+        payload(ctx, input.journalLineIds).build()
       )
     );
   }
@@ -4425,9 +4382,9 @@ export const saveJournalLineDimensions = defineServiceFn({
       ctx,
       await service.saveJournalLineDimensions(
         ctx.asCaller.supabase,
-        input.journalLineId as never,
+        input.journalLineId,
         ctx.company.id,
-        payload(ctx, input.dimensions).build() as never
+        payload(ctx, input.dimensions).build()
       )
     );
   }
@@ -4472,10 +4429,10 @@ export const translateCompanyBalances = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        input.targetCurrency as never,
-        input.periodEnd as never,
-        input.periodStart as never,
-        payload(ctx, input.balances).build() as never
+        input.targetCurrency,
+        input.periodEnd,
+        input.periodStart,
+        payload(ctx, input.balances).build()
       )
     );
   }
@@ -4508,7 +4465,7 @@ export const getIntercompanyTransactions = defineServiceFn({
       await service.getIntercompanyTransactions(
         ctx.asCaller.supabase,
         ctx.company.groupId,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4546,7 +4503,7 @@ export const createIntercompanyTransaction = defineServiceFn({
       ctx,
       await service.createIntercompanyTransaction(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never
+        payload(ctx, input).withGroup().withUser().forUpsert()
       )
     );
   }
@@ -4600,7 +4557,7 @@ export const generateEliminations = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.auditUserId,
-        input.regenerate as never
+        input.regenerate
       )
     );
   }
@@ -4625,7 +4582,7 @@ export const getExchangeRateHistory = defineServiceFn({
       ctx,
       await service.getExchangeRateHistory(
         ctx.asCaller.supabase,
-        input.currencyCode as never
+        input.currencyCode
       )
     );
   }
@@ -4657,7 +4614,7 @@ export const getJournalEntries = defineServiceFn({
       await service.getJournalEntries(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4676,7 +4633,7 @@ export const getJournalEntry = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getJournalEntry(ctx.asCaller.supabase, input.id as never)
+      await service.getJournalEntry(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4699,7 +4656,7 @@ export const deleteJournalEntry = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteJournalEntry(ctx.asCaller.supabase, input.id as never)
+      await service.deleteJournalEntry(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4725,7 +4682,7 @@ export const postJournalEntry = defineServiceFn({
       ctx,
       await service.postJournalEntry(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -4761,8 +4718,8 @@ export const reverseJournalEntry = defineServiceFn({
       await service.reverseJournalEntry(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        input.id as never,
-        payload(ctx, input.data).withUser().build() as never
+        input.id,
+        payload(ctx, input.data).withUser().build()
       )
     );
   }
@@ -4790,7 +4747,7 @@ export const getFixedAssetClasses = defineServiceFn({
       await service.getFixedAssetClasses(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4807,7 +4764,7 @@ export const getFixedAssetClass = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getFixedAssetClass(ctx.asCaller.supabase, input.id as never)
+      await service.getFixedAssetClass(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4848,7 +4805,7 @@ export const createFixedAssetClass = defineServiceFn({
       ctx,
       await service.upsertFixedAssetClass(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4870,7 +4827,7 @@ export const updateFixedAssetClass = defineServiceFn({
       ctx,
       await service.upsertFixedAssetClass(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4890,10 +4847,7 @@ export const deleteFixedAssetClass = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteFixedAssetClass(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteFixedAssetClass(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4932,7 +4886,7 @@ export const getFixedAssets = defineServiceFn({
       await service.getFixedAssets(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4951,7 +4905,7 @@ export const getFixedAsset = defineServiceFn({
       ctx,
       await service.getFixedAsset(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4998,7 +4952,7 @@ export const insertFixedAsset = defineServiceFn({
       ctx,
       await service.insertFixedAsset(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -5047,7 +5001,7 @@ export const updateFixedAsset = defineServiceFn({
       ctx,
       await service.updateFixedAsset(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -5068,7 +5022,7 @@ export const deleteFixedAsset = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteFixedAsset(ctx.asCaller.supabase, input.id as never)
+      await service.deleteFixedAsset(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -5088,10 +5042,7 @@ export const deleteDepreciationRun = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDepreciationRun(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteDepreciationRun(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -5121,7 +5072,7 @@ export const getDepreciationRuns = defineServiceFn({
       await service.getDepreciationRuns(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5138,7 +5089,7 @@ export const getDepreciationRun = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDepreciationRun(ctx.asCaller.supabase, input.id as never)
+      await service.getDepreciationRun(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -5161,7 +5112,7 @@ export const getDepreciationRunLines = defineServiceFn({
       ctx,
       await service.getDepreciationRunLines(
         ctx.asCaller.supabase,
-        input.depreciationRunId as never
+        input.depreciationRunId
       )
     );
   }
@@ -5180,7 +5131,7 @@ export const getRevenueRecognitionRun = defineServiceFn({
       ctx,
       await service.getRevenueRecognitionRun(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -5202,7 +5153,7 @@ export const getRevenueRecognitionRunLines = defineServiceFn({
       ctx,
       await service.getRevenueRecognitionRunLines(
         ctx.asCaller.supabase,
-        input.runId as never,
+        input.runId,
         ctx.company.id
       )
     );
@@ -5231,8 +5182,8 @@ export const getPeriodRunRelatedItems = defineServiceFn({
     return await service.getPeriodRunRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.periodEnd as never,
-      payload(ctx, input.journalIds).build() as never
+      input.periodEnd,
+      payload(ctx, input.journalIds).build()
     );
   }
 });
@@ -5258,7 +5209,7 @@ export const getDeferredRevenueWaterfall = defineServiceFn({
       await service.getDeferredRevenueWaterfall(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5292,7 +5243,7 @@ export const getRentalUtilization = defineServiceFn({
       await service.getRentalUtilization(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5319,7 +5270,7 @@ export const getLeaseNetInvestment = defineServiceFn({
       await service.getLeaseNetInvestment(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5351,7 +5302,7 @@ export const getLeaseLiabilities = defineServiceFn({
       await service.getLeaseLiabilities(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5372,7 +5323,7 @@ export const getAssetDepreciationHistory = defineServiceFn({
       ctx,
       await service.getAssetDepreciationHistory(
         ctx.asCaller.supabase,
-        input.fixedAssetId as never
+        input.fixedAssetId
       )
     );
   }
@@ -5396,7 +5347,7 @@ export const getFixedAssetDisposal = defineServiceFn({
       ctx,
       await service.getFixedAssetDisposal(
         ctx.asCaller.supabase,
-        input.fixedAssetId as never
+        input.fixedAssetId
       )
     );
   }
@@ -5430,7 +5381,7 @@ export const getFleetAssets = defineServiceFn({
       await service.getFleetAssets(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5451,7 +5402,7 @@ export const getFixedAssetTransfers = defineServiceFn({
       ctx,
       await service.getFixedAssetTransfers(
         ctx.asCaller.supabase,
-        input.fixedAssetId as never,
+        input.fixedAssetId,
         ctx.company.id
       )
     );
@@ -5473,7 +5424,7 @@ export const getFixedAssetCipCosts = defineServiceFn({
       ctx,
       await service.getFixedAssetCipCosts(
         ctx.asCaller.supabase,
-        input.fixedAssetId as never,
+        input.fixedAssetId,
         ctx.company.id
       )
     );
@@ -5500,7 +5451,7 @@ export const getWorkCenterCapitalCost = defineServiceFn({
       ctx,
       await service.getWorkCenterCapitalCost(
         ctx.asCaller.supabase,
-        input.workCenterId as never,
+        input.workCenterId,
         ctx.company.id
       )
     );
@@ -5525,7 +5476,7 @@ export const invokeAssetTransfer = defineServiceFn({
       await service.invokeAssetTransfer(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -5562,7 +5513,7 @@ export const getAccountingSyncTieOut = defineServiceFn({
       await service.getAccountingSyncTieOut(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5591,7 +5542,7 @@ export const getAccountingSyncTieOutCell = defineServiceFn({
       await service.getAccountingSyncTieOutCell(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.cellId as never
+        input.cellId
       )
     );
   }
@@ -5645,7 +5596,7 @@ export const getTaxCodes = defineServiceFn({
       await service.getTaxCodes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5864,7 +5815,7 @@ export const getTaxAuthorities = defineServiceFn({
       await service.getTaxAuthorities(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5988,7 +5939,7 @@ export const getTaxRegistrations = defineServiceFn({
       await service.getTaxRegistrations(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }

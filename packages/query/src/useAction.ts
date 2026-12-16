@@ -17,9 +17,12 @@ import { toastServiceFailure } from "./toastServiceError";
 export { actionOutcome, serviceErrorMessage };
 
 type ActionData<T> = NonNullable<ReturnType<typeof useFetcher<T>>["data"]>;
-/** What `onSuccess` / `onError` can receive: never a 422 with field errors,
- *  which the form shows itself. */
-type ActionResult<T> = Exclude<ActionData<T>, { fieldErrors: unknown }>;
+/** What `onSuccess` / `onError` can receive: never a 422 with field errors
+ *  or a refused save (`respond`'s `{ formError }`), which the form shows itself. */
+type ActionResult<T> = Exclude<
+  ActionData<T>,
+  { fieldErrors: unknown } | { formError: unknown }
+>;
 
 /**
  * A fetcher for a mutation, with the result delivered to a callback instead of

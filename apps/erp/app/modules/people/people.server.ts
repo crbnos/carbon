@@ -349,10 +349,7 @@ export const deleteAttribute = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteAttribute(
-        ctx.asCaller.supabase,
-        input.attributeId as never
-      )
+      await service.deleteAttribute(ctx.asCaller.supabase, input.attributeId)
     );
   }
 });
@@ -374,7 +371,7 @@ export const deleteAttributeCategory = defineServiceFn({
       ctx,
       await service.deleteAttributeCategory(
         ctx.asCaller.supabase,
-        input.attributeCategoryId as never
+        input.attributeCategoryId
       )
     );
   }
@@ -395,10 +392,7 @@ export const deleteDepartment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDepartment(
-        ctx.asCaller.supabase,
-        input.departmentId as never
-      )
+      await service.deleteDepartment(ctx.asCaller.supabase, input.departmentId)
     );
   }
 });
@@ -419,10 +413,7 @@ export const deleteHoliday = defineServiceFn({
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
-      await service.deleteHoliday(
-        ctx.asCaller.supabase,
-        input.holidayId as never
-      )
+      await service.deleteHoliday(ctx.asCaller.supabase, input.holidayId)
     );
     if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
@@ -451,7 +442,7 @@ export const deleteShift = defineServiceFn({
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
-      await service.deleteShift(ctx.asCaller.supabase, input.shiftId as never)
+      await service.deleteShift(ctx.asCaller.supabase, input.shiftId)
     );
     if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
@@ -475,10 +466,7 @@ export const getAttribute = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAttribute(
-        ctx.asCaller.supabase,
-        input.attributeId as never
-      )
+      await service.getAttribute(ctx.asCaller.supabase, input.attributeId)
     );
   }
 });
@@ -508,7 +496,7 @@ export const getAttributeCategories = defineServiceFn({
       await service.getAttributeCategories(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -527,10 +515,7 @@ export const getAttributeCategory = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAttributeCategory(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getAttributeCategory(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -566,10 +551,7 @@ export const getDepartment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDepartment(
-        ctx.asCaller.supabase,
-        input.departmentId as never
-      )
+      await service.getDepartment(ctx.asCaller.supabase, input.departmentId)
     );
   }
 });
@@ -624,7 +606,7 @@ export const getEmployeeJob = defineServiceFn({
       ctx,
       await service.getEmployeeJob(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -646,7 +628,7 @@ export const getEmployeeSummary = defineServiceFn({
       ctx,
       await service.getEmployeeSummary(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -664,7 +646,7 @@ export const getHoliday = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getHoliday(ctx.asCaller.supabase, input.holidayId as never)
+      await service.getHoliday(ctx.asCaller.supabase, input.holidayId)
     );
   }
 });
@@ -694,7 +676,7 @@ export const getHolidays = defineServiceFn({
       await service.getHolidays(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -742,7 +724,7 @@ export const getPeople = defineServiceFn({
       await service.getPeople(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -759,7 +741,7 @@ export const getShift = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getShift(ctx.asCaller.supabase, input.shiftId as never)
+      await service.getShift(ctx.asCaller.supabase, input.shiftId)
     );
   }
 });
@@ -789,7 +771,7 @@ export const getShifts = defineServiceFn({
       await service.getShifts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -811,7 +793,7 @@ export const getShiftsList = defineServiceFn({
       await service.getShiftsList(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -869,7 +851,7 @@ export const getShiftsWithTimes = defineServiceFn({
       await service.getShiftsWithTimes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -903,7 +885,7 @@ export const insertAttribute = defineServiceFn({
       ctx,
       await service.insertAttribute(
         ctx.asCaller.supabase,
-        payload(ctx, input).withoutCompany().forCreate() as never
+        payload(ctx, input).withoutCompany().forCreate()
       )
     );
   }
@@ -930,7 +912,7 @@ export const insertAttributeCategory = defineServiceFn({
       ctx,
       await service.insertAttributeCategory(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -955,7 +937,7 @@ export const insertEmployeeJob = defineServiceFn({
       ctx,
       await service.insertEmployeeJob(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -985,7 +967,7 @@ export const updateAttribute = defineServiceFn({
       ctx,
       await service.updateAttribute(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -1012,7 +994,7 @@ export const updateAttributeCategory = defineServiceFn({
       ctx,
       await service.updateAttributeCategory(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -1039,7 +1021,11 @@ export const updateAttributeSortOrder = defineServiceFn({
       ctx,
       ...(await service.updateAttributeSortOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
+        input.updates.map(({ id, sortOrder }) => ({
+          id,
+          sortOrder,
+          updatedBy: ctx.auditUserId
+        }))
       ))
     );
   }
@@ -1060,7 +1046,7 @@ export const createDepartment = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     parentDepartmentId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "people.departments": "Create" },
   async run(ctx, input) {
@@ -1071,7 +1057,7 @@ export const createDepartment = defineServiceFn({
       ctx,
       await service.upsertDepartment(
         ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
@@ -1093,7 +1079,7 @@ export const updateDepartment = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       parentDepartmentId: z.string().optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The department to change.").optional()
     })
     .required({ id: true }),
@@ -1103,7 +1089,7 @@ export const updateDepartment = defineServiceFn({
       ctx,
       await service.upsertDepartment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -1126,7 +1112,7 @@ export const createHoliday = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     date: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe("Leave out. The new holiday gets its own id.")
@@ -1138,7 +1124,7 @@ export const createHoliday = defineServiceFn({
       ctx,
       await service.upsertHoliday(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
     if (isServiceError(saved)) return saved;
@@ -1168,7 +1154,7 @@ export const updateHoliday = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       date: z.string().min(1),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The holiday to change.").optional()
     })
     .required({ id: true }),
@@ -1178,7 +1164,7 @@ export const updateHoliday = defineServiceFn({
       ctx,
       await service.upsertHoliday(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
     if (isServiceError(saved)) return saved;
@@ -1217,7 +1203,7 @@ export const createTimeCardEntry = defineServiceFn({
       ctx,
       await service.createTimeCardEntry(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -1238,10 +1224,7 @@ export const deleteTimeCardEntry = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteTimeCardEntry(
-        ctx.asCaller.supabase,
-        input.entryId as never
-      )
+      await service.deleteTimeCardEntry(ctx.asCaller.supabase, input.entryId)
     );
   }
 });
@@ -1264,7 +1247,7 @@ export const getOpenClockEntry = defineServiceFn({
       ctx,
       await service.getOpenClockEntry(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -1282,10 +1265,7 @@ export const getTimeCardEntry = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getTimeCardEntry(
-        ctx.asCaller.supabase,
-        input.entryId as never
-      )
+      await service.getTimeCardEntry(ctx.asCaller.supabase, input.entryId)
     );
   }
 });
@@ -1311,7 +1291,7 @@ export const getTimeCardEntries = defineServiceFn({
       ctx,
       await service.getTimeCardEntries(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1342,7 +1322,7 @@ export const getTimecardEntries = defineServiceFn({
       await service.getTimecardEntries(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1373,7 +1353,7 @@ export const getPayrollPeriodTotals = defineServiceFn({
       await service.getPayrollPeriodTotals(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1403,7 +1383,7 @@ export const updateTimeCardEntry = defineServiceFn({
       ctx,
       await service.updateTimeCardEntry(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }

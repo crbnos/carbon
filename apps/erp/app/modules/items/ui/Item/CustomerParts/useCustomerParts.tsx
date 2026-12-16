@@ -4,7 +4,6 @@
 
 import { useCarbon } from "@carbon/auth";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { unchecked } from "@carbon/utils/object";
 import { useCallback } from "react";
 import { usePermissions } from "~/hooks";
 import type { CustomerPart } from "../../../types";
@@ -19,12 +18,16 @@ export default function useCustomerParts() {
   const onCellEdit = useCallback(
     async (id: string, value: unknown, row: CustomerPart) => {
       if (!carbon) throw new Error("Carbon client not found");
+      if (typeof value !== "string") throw new Error(`Invalid ${id}`);
+      if (id !== "customerPartId" && id !== "customerPartRevision") {
+        throw new Error(`${id} cannot be edited`);
+      }
       return await carbon
         .from("customerPartToItem")
         .update(
-          unchecked({
-            [id]: value
-          })
+          id === "customerPartId"
+            ? { customerPartId: value }
+            : { customerPartRevision: value }
         )
         .eq("id", row.id);
     },

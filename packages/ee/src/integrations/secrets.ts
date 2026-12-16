@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database, Json as DatabaseJson } from "@carbon/database";
+import { isJson } from "@carbon/database/json";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -88,6 +89,7 @@ export class IntegrationSecretUnavailableError extends Error {
 }
 
 type Json = Record<string, unknown>;
+type JsonObject = { [key: string]: DatabaseJson | undefined };
 type CompanyIntegrationRow =
   Database["public"]["Tables"]["companyIntegration"]["Row"];
 
@@ -174,6 +176,16 @@ export function deletePath(obj: Json, path: string): void {
   delete cur[parts[parts.length - 1]!];
 }
 
+/** A deep copy of `metadata` when it is an object, else `{}`. */
+function jsonObjectCopy(metadata: unknown): JsonObject {
+  if (typeof metadata !== "object" || metadata === null) return {};
+  const copy = structuredClone(metadata);
+  if (!isJson(copy) || Array.isArray(copy)) {
+    throw new TypeError("Integration metadata is not a JSON object");
+  }
+  return copy;
+}
+
 /**
  * Split a metadata object into the non-secret `config` (a deep copy with every
  * SECRET_KEYS path removed) and a flat `secrets` bag (`{ [path]: value }`,
@@ -183,18 +195,15 @@ export function deletePath(obj: Json, path: string): void {
 export function splitSecrets(
   integrationId: string,
   metadata: unknown
-): { config: Json; secrets: Record<string, unknown> } {
-  const config: Json =
-    typeof metadata === "object" && metadata !== null
-      ? (structuredClone(metadata) as Json)
-      : {};
-  const secrets: Record<string, unknown> = {};
+): { config: JsonObject; secrets: JsonObject } {
+  const config = jsonObjectCopy(metadata);
+  const secrets: JsonObject = {};
   for (const path of SECRET_KEYS[integrationId] ?? []) {
     const value = getPath(config, path);
     // Anti-overwrite (D4a): an empty/absent value is "unchanged, don't write" —
     // never persist it, so saving a form whose masked secret field was left
     // untouched (submitted as "" or omitted) cannot clobber the vaulted secret.
-    if (value !== undefined && value !== "") {
+    if (value !== undefined && value !== "" && isJson(value)) {
       secrets[path] = value;
     }
     // Always strip the path from config so the plaintext column never keeps a
@@ -225,7 +234,7 @@ export async function persistIntegrationSecrets(
     const { error } = await serviceClient.rpc("upsert_integration_secret", {
       p_company_id: companyId,
       p_integration_id: integrationId,
-      p_secret: secrets as never
+      p_secret: secrets
     });
     if (error)
       throw new IntegrationSecretUnavailableError(companyId, integrationId);
@@ -233,7 +242,7 @@ export async function persistIntegrationSecrets(
 
   const { error: updateError } = await serviceClient
     .from("companyIntegration")
-    .update({ metadata: config as never })
+    .update({ metadata: config })
     .eq("companyId", companyId)
     .eq("id", integrationId);
   if (updateError) throw updateError;

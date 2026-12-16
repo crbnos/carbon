@@ -218,7 +218,6 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { formatDate, getDateNYearsAgo } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { earnsInterest } from "@carbon/utils/lessor-lease";
-import { unchecked } from "@carbon/utils/object";
 import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { requireAffected } from "@carbon/utils/require-affected";
 import {
@@ -1663,7 +1662,7 @@ export async function translateCompanyPeriodSeries(
   companyGroupId: string,
   companyId: string,
   targetCurrency: string,
-  buckets: ReportPeriodBucket[],
+  buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[],
   series: Array<{
     id: string;
     consolidatedRate: string | null;
@@ -1722,7 +1721,7 @@ export async function getFinancialStatementPeriodSeries(
   companyGroupId: string,
   companyId: string,
   args: {
-    buckets: ReportPeriodBucket[];
+    buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[];
     // Balance sheet only: append a computed "Net Income" equity line per bucket.
     includeCurrentYearEarnings?: boolean;
     // When set, per-bucket translated balances are overlaid before the root
@@ -2834,7 +2833,7 @@ export async function upsertReportView(
         reportKey: string;
         name: string;
         visibility: Database["public"]["Enums"]["reportViewVisibility"];
-        config: NonNullable<Json>;
+        config?: NonNullable<Json>;
         companyId: string;
         updatedBy: string;
       }
@@ -2915,7 +2914,7 @@ export async function getAccounts(
   client: SupabaseClient<Database>,
   companyGroupId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -3228,7 +3227,7 @@ export async function getCurrencies(
   client: SupabaseClient<Database>,
   companyGroupId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5868,7 +5867,7 @@ export async function getPaymentTerms(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5904,7 +5903,11 @@ export async function getPaymentTermsList(
  */
 export async function updateDefaultAccounts(
   client: SupabaseClient<Database>,
-  defaultAccounts: z.infer<typeof defaultAccountValidator> & {
+  defaultAccounts: Omit<
+    z.infer<typeof defaultAccountValidator>,
+    "warrantyExpenseAccount"
+  > & {
+    warrantyExpenseAccount?: string;
     companyId: string;
     updatedBy: string;
   }
@@ -5931,7 +5934,10 @@ export async function updateDefaultAccounts(
 /** Validate the effective shipping mapping before either defaults section saves. */
 export async function validateDefaultIncomeAccounts(
   client: SupabaseClient<Database>,
-  defaultAccounts: z.infer<typeof defaultIncomeAcountValidator> & {
+  defaultAccounts: Pick<
+    z.infer<typeof defaultIncomeAcountValidator>,
+    "salesAccount" | "salesShippingRevenueAccount"
+  > & {
     companyId: string;
   }
 ) {
@@ -6000,12 +6006,14 @@ export async function updateFiscalYearSettings(
 export async function upsertAccount(
   client: SupabaseClient<Database>,
   account:
-    | (Omit<z.infer<typeof accountValidator>, "id"> & {
+    | (Omit<z.infer<typeof accountValidator>, "id" | "isGroup"> & {
+        isGroup?: boolean;
         companyGroupId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof accountValidator>, "id"> & {
+    | (Omit<z.infer<typeof accountValidator>, "id" | "isGroup"> & {
+        isGroup?: boolean;
         id: string;
         companyGroupId?: string;
         updatedBy: string;
@@ -6106,7 +6114,7 @@ export async function getCostCenter(
 export async function getCostCenters(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("costCenter")
@@ -6183,7 +6191,7 @@ export async function getDimensions(
   client: SupabaseClient<Database>,
   companyGroupId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -6216,11 +6224,21 @@ export async function getDimension(
 export async function upsertDimension(
   client: SupabaseClient<Database>,
   dimension:
-    | (Omit<z.infer<typeof dimensionValidator>, "id" | "dimensionValues"> & {
+    | (Omit<
+        z.infer<typeof dimensionValidator>,
+        "id" | "dimensionValues" | "active" | "required"
+      > & {
+        active?: boolean;
+        required?: boolean;
         companyGroupId: string;
         createdBy: string;
       })
-    | (Omit<z.infer<typeof dimensionValidator>, "id" | "dimensionValues"> & {
+    | (Omit<
+        z.infer<typeof dimensionValidator>,
+        "id" | "dimensionValues" | "active" | "required"
+      > & {
+        active?: boolean;
+        required?: boolean;
         id: string;
         companyGroupId?: string;
         updatedBy: string;
@@ -7131,7 +7149,7 @@ export const INTERCOMPANY_TRANSACTIONS_PAGING: Paging = {
 export async function getIntercompanyTransactions(
   client: SupabaseClient<Database>,
   companyGroupId: string,
-  args: GenericQueryFilters & { status: string | null }
+  args: GenericQueryFilters & { status?: string | null }
 ) {
   let query = client
     .from("intercompanyTransaction")
@@ -7335,7 +7353,7 @@ export const JOURNAL_ENTRIES_PAGING: Paging = {
 export async function getJournalEntries(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null; status: string | null }
+  args: GenericQueryFilters & { search?: string | null; status?: string | null }
 ) {
   let query = client
     .from("journalEntries")
@@ -8521,7 +8539,7 @@ export const FIXED_ASSET_CLASSES_PAGING: Paging = {
 export async function getFixedAssetClasses(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("fixedAssetClass")
@@ -8571,20 +8589,21 @@ export async function getFixedAssetClassesList(
 export async function upsertFixedAssetClass(
   client: SupabaseClient<Database>,
   data:
-    | (Record<string, any> & { companyId: string; createdBy: string })
-    | (Record<string, any> & { id: string; updatedBy: string })
+    | (Database["public"]["Tables"]["fixedAssetClass"]["Insert"] & {
+        createdBy: string;
+      })
+    | (Omit<
+        Database["public"]["Tables"]["fixedAssetClass"]["Update"],
+        "createdBy"
+      > & { id: string; updatedBy: string })
 ) {
   if ("createdBy" in data) {
-    return client
-      .from("fixedAssetClass")
-      .insert([data as any])
-      .select("id")
-      .single();
+    return client.from("fixedAssetClass").insert([data]).select("id").single();
   }
   const { id, ...rest } = data;
   return client
     .from("fixedAssetClass")
-    .update(unchecked(sanitize(rest)))
+    .update(sanitize(rest))
     .eq("id", id)
     .select("id")
     .single();
@@ -8614,8 +8633,8 @@ export async function getFixedAssets(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: Database["public"]["Enums"]["fixedAssetStatus"] | null;
+    search?: string | null;
+    status?: Database["public"]["Enums"]["fixedAssetStatus"] | null;
   }
 ) {
   let query = client
@@ -8799,33 +8818,6 @@ export async function updateFixedAsset(
 
   if (result.error) return { data: null, error: result.error };
   return { data: { id: result.data.id }, error: null };
-}
-
-/** @deprecated Use insertFixedAsset for new assets, updateFixedAsset for existing assets */
-export async function upsertFixedAsset(
-  client: SupabaseClient<Database>,
-  data:
-    | (Record<string, any> & {
-        fixedAssetId: string;
-        companyId: string;
-        createdBy: string;
-      })
-    | (Record<string, any> & { id: string; updatedBy: string })
-) {
-  if ("createdBy" in data) {
-    return client
-      .from("fixedAsset")
-      .insert([data as any])
-      .select("id")
-      .single();
-  }
-  const { id, ...rest } = data;
-  return client
-    .from("fixedAsset")
-    .update(unchecked(sanitize(rest)))
-    .eq("id", id)
-    .select("id")
-    .single();
 }
 
 export async function deleteFixedAsset(
@@ -9216,7 +9208,7 @@ export const DEPRECIATION_RUNS_PAGING: Paging = {
 export async function getDepreciationRuns(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("depreciationRun")
@@ -9269,7 +9261,7 @@ export async function getRevenueRecognitionRuns(
   client: SupabaseClient<Database>,
   companyId: string,
   type: Database["public"]["Enums"]["runType"],
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("revenueRecognitionRun")
@@ -9363,8 +9355,8 @@ export async function getRevenueSchedules(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    status: Database["public"]["Enums"]["revenueScheduleStatus"] | null;
-    type: Database["public"]["Enums"]["revenueScheduleType"] | null;
+    status?: Database["public"]["Enums"]["revenueScheduleStatus"] | null;
+    type?: Database["public"]["Enums"]["revenueScheduleType"] | null;
   }
 ) {
   let query = client
@@ -10310,8 +10302,8 @@ export async function getFleetAssets(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    fleetStatus: string | null;
+    search?: string | null;
+    fleetStatus?: string | null;
   }
 ) {
   let query = client
@@ -24919,7 +24911,7 @@ const TAX_CODE_COMPONENT_COLUMNS =
 export async function getTaxCodes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("taxCode")
@@ -25418,7 +25410,7 @@ export async function resolveLineTaxes(
 export async function getTaxAuthorities(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("taxAuthority")
@@ -25531,7 +25523,7 @@ export async function deleteTaxAuthority(
 export async function getTaxRegistrations(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("taxRegistration")

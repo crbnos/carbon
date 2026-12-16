@@ -150,7 +150,7 @@ export async function getCustomerAssets(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     customerId?: string | null;
     itemId?: string | null;
     assetType?: CustomerAssetType | null;
@@ -460,7 +460,7 @@ const SERVICE_JOB_LIST_COLUMNS =
 export async function getServiceJobs(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("serviceJob")
