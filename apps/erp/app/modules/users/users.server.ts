@@ -1226,7 +1226,7 @@ export const deleteGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGroup(ctx.asCaller.supabase, input.groupId as never)
+      await service.deleteGroup(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
@@ -1258,7 +1258,7 @@ export const getCustomers = defineServiceFn({
       await service.getCustomers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1277,11 +1277,7 @@ export const getEmployee = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployee(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
+      await service.getEmployee(ctx.asCaller.supabase, input.id, ctx.company.id)
     );
   }
 });
@@ -1355,7 +1351,7 @@ export const getEmployees = defineServiceFn({
       await service.getEmployees(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1389,7 +1385,7 @@ export const getConsoleOperators = defineServiceFn({
       await service.getConsoleOperators(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1408,10 +1404,7 @@ export const getEmployeeType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployeeType(
-        ctx.asCaller.supabase,
-        input.employeeTypeId as never
-      )
+      await service.getEmployeeType(ctx.asCaller.supabase, input.employeeTypeId)
     );
   }
 });
@@ -1441,7 +1434,7 @@ export const getEmployeeTypes = defineServiceFn({
       await service.getEmployeeTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1496,7 +1489,7 @@ export const getGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGroup(ctx.asCaller.supabase, input.groupId as never)
+      await service.getGroup(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
@@ -1517,10 +1510,7 @@ export const getGroupMembers = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGroupMembers(
-        ctx.asCaller.supabase,
-        input.groupId as never
-      )
+      await service.getGroupMembers(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
@@ -1553,7 +1543,7 @@ export const getGroups = defineServiceFn({
       await service.getGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1576,7 +1566,7 @@ export const getGroupEmails = defineServiceFn({
   async run(ctx, input) {
     return await service.getGroupEmails(
       ctx.asCaller.supabase,
-      payload(ctx, input.groupIds).build() as never
+      payload(ctx, input.groupIds).build()
     );
   }
 });
@@ -1610,7 +1600,7 @@ export const getUserSelectGroups = defineServiceFn({
       await service.getUserSelectGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1632,7 +1622,7 @@ export const getUserSelectGroupMembers = defineServiceFn({
       await service.getUserSelectGroupMembers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.groupId as never
+        input.groupId
       )
     );
   }
@@ -1666,7 +1656,7 @@ export const searchUsersForSelect = defineServiceFn({
       await service.searchUsersForSelect(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -1691,7 +1681,7 @@ export const resolveUserSelectIds = defineServiceFn({
     return await service.resolveUserSelectIds(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.ids).build() as never
+      payload(ctx, input.ids).build()
     );
   }
 });
@@ -1723,7 +1713,7 @@ export const getSuppliers = defineServiceFn({
       await service.getSuppliers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2005,7 +1995,7 @@ export const upsertNotificationPreference = defineServiceFn({
       ctx,
       await service.upsertNotificationPreference(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -2024,7 +2014,7 @@ export const getAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAccount(ctx.asCaller.supabase, input.id as never)
+      await service.getAccount(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2088,7 +2078,7 @@ export const getAttributeCategoryWithValues = defineServiceFn({
       ctx,
       await service.getAttributeCategoryWithValues(
         ctx.asCaller.supabase,
-        input.categoryId as never,
+        input.categoryId,
         ctx.auditUserId,
         ctx.company.id
       )
@@ -2119,7 +2109,7 @@ export const updatePublicAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.updatePublicAccount(ctx.asCaller.supabase, input as never)
+      await service.updatePublicAccount(ctx.asCaller.supabase, input)
     );
   }
 });

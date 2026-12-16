@@ -81,7 +81,8 @@ export type Filter = {
 };
 
 export interface GenericQueryFilters {
-  limit: number;
+  /** Rows per page; left out, the read is not paged. */
+  limit?: number;
   /**
    * The last row of the previous page (`?after=`); null on the first page.
    * Set (even to null) by every list loader: it turns on cursor paging.
@@ -110,7 +111,12 @@ export interface GenericQueryFilters {
 
 export function getGenericQueryFilters(
   params: URLSearchParams
-): GenericQueryFilters {
+): GenericQueryFilters & {
+  limit: number;
+  cursor: Cursor | null;
+  sorts: Sort[];
+  filters: Filter[];
+} {
   const limit = PAGE_SIZE;
   const exactCount = params.get("count") === "exact";
   const cursor = exactCount ? null : decodeCursor(params.get("after"));

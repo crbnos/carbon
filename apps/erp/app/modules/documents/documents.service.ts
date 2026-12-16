@@ -70,7 +70,7 @@ export async function getDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     favorite?: boolean;
     recent?: boolean;
     createdBy?: string;

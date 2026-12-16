@@ -125,7 +125,7 @@ export const ATTRIBUTE_CATEGORIES_PAGING: Paging = {
 export async function getAttributeCategories(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("userAttributeCategory")
@@ -183,7 +183,7 @@ export async function getDepartment(
 export async function getDepartments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("department")
@@ -267,7 +267,7 @@ export const HOLIDAYS_PAGING: Paging = {
 export async function getHolidays(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("holiday")
@@ -317,7 +317,7 @@ export async function getPeople(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   const employees = await getEmployees(client, companyId, args);
@@ -391,7 +391,7 @@ export async function getContacts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -438,7 +438,7 @@ export const SHIFTS_PAGING: Paging = {
 export async function getShifts(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("shifts")
@@ -1080,7 +1080,7 @@ export const TIMECARD_ENTRIES_PAGING: Paging = {
 export async function getTimecardEntries(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("timeCardEntries")

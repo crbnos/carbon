@@ -63,7 +63,6 @@ import Money from "~/components/Money";
 import { CompanySettingsProvider, CurrenciesProvider } from "~/hooks";
 import { getCurrenciesList } from "~/modules/accounting/accounting.server";
 import { externalSupplierQuoteValidator } from "~/modules/purchasing/purchasing.models";
-import { recordSupplierQuoteLinkVisit } from "~/modules/purchasing/purchasing.server";
 import {
   getItemSupplierFiles,
   getSupplierQuoteByExternalLinkId,
@@ -125,12 +124,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   }
 
   const ctx = await shareLinkContext(quote.data);
-  if (ctx && quote.data.externalLinkId) {
-    await recordSupplierQuoteLinkVisit(ctx, {
-      externalLinkId: quote.data.externalLinkId
-    });
-  }
-
   if (
     quote.data.expirationDate &&
     new Date(quote.data.expirationDate) < new Date() &&
