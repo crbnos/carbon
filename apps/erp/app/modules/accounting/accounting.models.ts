@@ -1262,6 +1262,10 @@ export const fixedAssetCapitalizeCipValidator = z.object({
   inServiceDate: z.string().min(1, { message: "In-service date is required" })
 });
 
+export const fixedAssetPlaceInServiceValidator = z.object({
+  inServiceDate: z.iso.date({ message: "In-service date is required" })
+});
+
 export const fixedAssetOutOfServiceValidator = z.object({
   reason: z.string().trim().min(1, { message: "Reason is required" })
 });

@@ -11616,6 +11616,9 @@ msgstr "折旧开始"
 msgid "Depreciation Start Date"
 msgstr "折旧开始日期"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "折旧从此日期所在月份开始计提。资产投入使用之前，其账面价值仍按成本记录。"
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "从其组件的最短保质期推导该物料的保质期，忽略上面的天数字段。"
 
@@ -16468,6 +16471,9 @@ msgstr "在选定的时间段内"
 
 msgid "In Service"
 msgstr "服务中"
+
+msgid "In service since <0/>"
+msgstr "自 <0/> 起投入使用"
 
 msgid "In stock"
 msgstr "有库存"
@@ -22204,6 +22210,9 @@ msgstr "不适用于有真实账目的公司"
 
 msgid "Not funded"
 msgstr "未拨款"
+
+msgid "Not in service"
+msgstr "未投入使用"
 
 msgid "Not job time"
 msgstr "不是工单时间"
@@ -34931,8 +34940,8 @@ msgid "This week"
 msgstr "本周"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "这将为期末为 {0} 的期间创建草稿折旧运行。所有启用的固定资产将自动计算。"
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "这将为截至 {0} 的期间创建一份草稿折旧运行。所有已启用且已投入使用的资产将自动计算。"
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

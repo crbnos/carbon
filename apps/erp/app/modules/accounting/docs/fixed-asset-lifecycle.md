@@ -11,6 +11,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.utils.tes
   app/modules/projects/project-cip.test.ts app/modules/sales/sales.rental-lessor.test.ts
 # Capitalization and cost adjustment, CIP across the cutover, the lessee purchase option
 cd tests && pnpm exec vitest list integration/accounting/asset-capitalization.test.ts \
+  integration/accounting/depreciation-run.test.ts \
   integration/accounting/activate-accounting/fixed-asset-cip.test.ts integration/accounting/post-lease
 # Depreciation and disposal journals
 cd packages/database && pnpm exec vitest list src/run-journals.test.ts
@@ -34,6 +35,7 @@ cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 - Every inventory ↔ asset move: `postAssetTransfer` (`accounting.service.ts`).
 - What a depreciation run holds: `buildDepreciationRunLines`; posting and reversal: the `postDepreciationRun` and `reverseDepreciationRun` operations (`accounting.server.ts`).
 - Manual registration and scrap: `registerFixedAsset`, `disposeFixedAsset`.
+- A bought asset's in-service date and what refuses it: `placeFixedAssetInService` (`accounting.service.ts`).
 - Capital projects: `writeProjectCipRows` (`projects.service.ts`), `ensureCapitalAssets`.
 - Leases: `buildCommencementLines`, `netInvestmentAt` (sales); `purchaseLines` (purchasing).
 
@@ -48,6 +50,7 @@ cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 - Make to Asset — a job with `fixedAssetClassId` or `fixedAssetId` completes inside `complete_job_to_inventory`, so every completion path gets it. The units never enter stock.
 - purchase option — two different things. On a lessee lease, `post-lease` purchase books the leased asset as a new Active fixed asset (`purchaseLines`). On a sales-type lease, the option invoice line settles the net investment and creates no asset (`purchaseOptionSettlement`).
 - Sales-type lease — disposes the fleet asset at activation. A residual return to the fleet creates a new asset; it never revives the disposed one.
+- In service — an Active asset with a `depreciationStartDate` (`fixedAssetInServiceDate`). A receipt or a purchase invoice leaves it null: the asset is on the books at cost and no run depreciates it until `placeFixedAssetInService` sets the date. Every other way in (registration, capitalize from stock, CIP capitalization, a lease purchase option, Make to Asset) sets the date itself.
 - Out of service — changes the fleet status only; the asset keeps depreciating.
 
 ## Never

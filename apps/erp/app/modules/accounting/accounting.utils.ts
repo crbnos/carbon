@@ -578,6 +578,17 @@ function remainingLifeStraightLine(args: {
   return total;
 }
 
+/**
+ * The day an asset went into service, from which it depreciates, or null
+ * while it is not in service: bought or under construction, on the books at
+ * cost, and not yet depreciating.
+ */
+export function fixedAssetInServiceDate(asset: {
+  depreciationStartDate: string | null;
+}): string | null {
+  return asset.depreciationStartDate;
+}
+
 export function calculateDepreciation(
   asset: {
     acquisitionCost: number;
@@ -609,10 +620,10 @@ export function calculateDepreciation(
 
   if (remainingDepreciable <= 0) return 0;
 
+  const inService = fixedAssetInServiceDate(asset);
+  if (!inService) return 0;
   const periodEndDate = toCalendarDate(periodEnd);
-  const startDate = toCalendarDate(
-    asset.depreciationStartDate ?? asset.acquisitionDate!
-  );
+  const startDate = toCalendarDate(inService);
 
   if (startDate.compare(periodEndDate) > 0) return 0;
 
@@ -703,7 +714,8 @@ export function calculateTaxDepreciation(
 
   const cost = Number(asset.acquisitionCost);
   const accumulatedTax = Number(asset.accumulatedTaxDepreciation);
-  const startDate = asset.depreciationStartDate ?? asset.acquisitionDate!;
+  const startDate = fixedAssetInServiceDate(asset);
+  if (!startDate) return null;
 
   if (taxMethod === "MACRS") {
     const propertyClass = asset.macrsPropertyClass! as MacrsPropertyClass;
@@ -890,7 +902,8 @@ export function buildDepreciationLines(
   const lines: DepreciationLine[] = [];
 
   for (const asset of assets) {
-    const start = asset.depreciationStartDate ?? asset.acquisitionDate;
+    const start = fixedAssetInServiceDate(asset);
+    if (!start) continue;
     const afterLastPosted = lastPostedPeriodEnd
       ? endOfMonth(parseDate(lastPostedPeriodEnd).add({ months: 1 }))
       : null;

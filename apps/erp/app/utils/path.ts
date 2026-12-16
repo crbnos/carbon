@@ -1562,6 +1562,8 @@ export const path = {
     fixedAssetImport: `${x}/accounting/fixed-asset-import`,
     fixedAssetOutOfService: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/out-of-service`),
+    fixedAssetPlaceInService: (id: string) =>
+      generatePath(`${x}/fixed-asset/${id}/place-in-service`),
     fixedAssetPurchase: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/purchase`),
     fixedAssetRegister: (id: string) =>

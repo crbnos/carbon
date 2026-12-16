@@ -11616,6 +11616,9 @@ msgstr "Début d'amortissement"
 msgid "Depreciation Start Date"
 msgstr "Date de Début de l'Amortissement"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "L'amortissement commence au mois de cette date. Tant qu'une immobilisation n'est pas mise en service, elle reste à l'actif à son coût."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Dériver la durée de conservation de cet article à partir de la durée de conservation la plus courte de ses composants, en ignorant le champ Jours ci-dessus."
 
@@ -16468,6 +16471,9 @@ msgstr "dans la période sélectionnée"
 
 msgid "In Service"
 msgstr "En Prestation"
+
+msgid "In service since <0/>"
+msgstr "En service depuis <0/>"
 
 msgid "In stock"
 msgstr "En stock"
@@ -22204,6 +22210,9 @@ msgstr "Déconseillé pour une société dont la comptabilité est réelle"
 
 msgid "Not funded"
 msgstr "Non financé"
+
+msgid "Not in service"
+msgstr "Non mis en service"
 
 msgid "Not job time"
 msgstr "Pas du temps de production"
@@ -34931,8 +34940,8 @@ msgid "This week"
 msgstr "Cette semaine"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Cela créera une exécution d'amortissement en brouillon pour la période se terminant {0}. Toutes les immobilisations actives seront calculées automatiquement."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Cela créera un brouillon d'exécution d'amortissement pour la période se terminant le {0}. Chaque immobilisation mise en service est calculée automatiquement."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

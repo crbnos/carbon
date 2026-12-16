@@ -11616,6 +11616,9 @@ msgstr "Начало амортизации"
 msgid "Depreciation Start Date"
 msgstr "Дата начала амортизации"
 
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "Амортизация начисляется начиная с месяца этой даты. Пока актив не введён в эксплуатацию, он остаётся на балансе по себестоимости."
+
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Рассчитать срок хранения этой номенклатуры на основе кратчайшего срока хранения её компонентов, игнорируя поле «Дни» выше."
 
@@ -16468,6 +16471,9 @@ msgstr "в выбранном периоде"
 
 msgid "In Service"
 msgstr "В обслуживании"
+
+msgid "In service since <0/>"
+msgstr "В эксплуатации с <0/>"
 
 msgid "In stock"
 msgstr "В наличии"
@@ -22204,6 +22210,9 @@ msgstr "Не для организации с реальным учётом"
 
 msgid "Not funded"
 msgstr "Не финансировано"
+
+msgid "Not in service"
+msgstr "Не введён в эксплуатацию"
 
 msgid "Not job time"
 msgstr "Не время задания"
@@ -34931,8 +34940,8 @@ msgid "This week"
 msgstr "На этой неделе"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Это создаст черновик расчета амортизации на период, заканчивающийся {0}. Все активные активы будут рассчитаны автоматически."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Будет создан черновик расчёта амортизации за период, заканчивающийся {0}. Для каждого активного актива, введённого в эксплуатацию, расчёт выполняется автоматически."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."
