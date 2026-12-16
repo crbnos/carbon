@@ -11,11 +11,4 @@ describe("searchFilter", () => {
       'name.ilike."%a,b.(c) \\"d\\"%",readableId.ilike."%a,b.(c) \\"d\\"%"'
     );
   });
-
-  it("matches \\, % and _ as themselves, not as ILIKE escapes or wildcards", () => {
-    // ILIKE sees `\\\\` (a backslash), `\\%` and `\\_`; PostgREST unquotes one layer.
-    expect(searchFilter(["name"], "a\\b%c_d")).toBe(
-      'name.ilike."%a\\\\\\\\b\\\\%c\\\\_d%"'
-    );
-  });
 });

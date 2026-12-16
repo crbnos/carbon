@@ -15,7 +15,8 @@ import {
   createCompany,
   createJob,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { addPart } from "@tests/helpers/method";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -434,7 +435,7 @@ test.for([
   "a quote converted to a job preserves $label step quantities in the successor's units",
   async ({ sourceQuantity, expectedQuantity }) => {
     const successorId = await addPart(f, "successor");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const material = await trx
         .selectFrom("methodMaterial")
         .select(["id", "methodOperationId"])
@@ -469,7 +470,7 @@ test.for([
     await copyToQuoteLine("a");
 
     const { jobId } = await createJob(f, "superseded");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("itemSupersession")
         .values({

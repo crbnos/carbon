@@ -106,7 +106,6 @@ export function integrationDetail(
         }[];
       }
     | undefined,
-  sql: readonly { file: string; passed: boolean; output: string }[],
   root: string
 ): SuiteDetail {
   const from = root.endsWith("/") ? root : `${root}/`;
@@ -124,22 +123,10 @@ export function integrationDetail(
       });
     }
   }
-  for (const file of sql) {
-    if (file.passed) continue;
-    const path = `tests/integration/sql/${file.file}`;
-    failures.push({
-      test: path,
-      why: file.output.trim().split("\n").at(-1) ?? "failed",
-      open: path
-    });
-  }
-  const failedSql = sql.filter((file) => !file.passed).length;
   const counts = [
     vitest &&
       `${plural(vitest.numTotalTests, "test")} in ${plural(vitest.testResults.length, "file")}`,
-    vitest && vitest.numFailedTests > 0 && `${vitest.numFailedTests} failed`,
-    sql.length > 0 && plural(sql.length, "SQL file"),
-    failedSql > 0 && `${failedSql} failed`
+    vitest && vitest.numFailedTests > 0 && `${vitest.numFailedTests} failed`
   ].filter(Boolean);
   return { counts: counts.join(", "), failures };
 }

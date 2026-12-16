@@ -312,6 +312,8 @@ for (const status of ["Planned", "Paid"] as const) {
 test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
   demo: { db, company, other, wipe, apply }
 }) => {
+  // Every tier: tier 9 posts the documents' journals, and this is the suite's
+  // one run of a whole dataset.
   await apply();
   const taxRow = async (companyId: string, journalId: string) =>
     db

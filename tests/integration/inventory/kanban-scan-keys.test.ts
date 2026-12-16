@@ -7,7 +7,12 @@
 // creates its job as the system, and a Buy card writes a purchase order.
 
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import {
@@ -21,7 +26,7 @@ const KANBANS: Held = { "inventory.kanbans": ["update"] };
 
 async function kanban(company: Company, row: object) {
   const id = `${company.prefix}-kanban`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("kanban")
       .values({
@@ -56,7 +61,7 @@ const madeBy = async (company: Company) => ({
     .execute()
 });
 
-const COLLISION = { data: { type: "collision" }, error: null };
+const COLLISION = { type: "collision" };
 
 describe("a key's scan of a Make card", () => {
   test("needs Edit on Kanbans and Create on Jobs", async ({ as, company }) => {
@@ -68,7 +73,7 @@ describe("a key's scan of a Make card", () => {
 
     for (const held of refused) {
       const result = await scanKanban(as.apiKey(held), { kanbanId });
-      expect(result.error?.category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
     expect(await madeBy(company)).toEqual({ jobs: [], lines: [] });
   });
@@ -81,7 +86,7 @@ describe("a key's scan of a Make card", () => {
         as.apiKey({ ...KANBANS, "production.jobs": ["create"] }),
         { kanbanId }
       )
-    ).toEqual(COLLISION);
+    ).toBeOk(COLLISION);
   });
 
   // The release runs as the system and moves the job to Ready, which the
@@ -96,8 +101,8 @@ describe("a key's scan of a Make card", () => {
         kanbanId
       });
 
-    expect((await scan(["create"])).error?.category).toBe("forbidden");
-    expect(await scan(["create", "update"])).toEqual(COLLISION);
+    expect(await scan(["create"])).toBeRefused({ category: "forbidden" });
+    expect(await scan(["create", "update"])).toBeOk(COLLISION);
   });
 
   test("finds no card of another company", async ({ as, otherCompany }) => {
@@ -105,7 +110,7 @@ describe("a key's scan of a Make card", () => {
 
     const result = await scanKanban(as.system(), { kanbanId });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -115,7 +120,7 @@ describe("a key's scan of a Buy card", () => {
     company
   }) => {
     const purchaseOrderId = `${company.prefix}-po`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       const interaction = await trx
         .insertInto("supplierInteraction")
         .values({
@@ -151,12 +156,12 @@ describe("a key's scan of a Buy card", () => {
         { kanbanId }
       );
 
-    expect((await scan(["view"])).error?.category).toBe("forbidden");
+    expect(await scan(["view"])).toBeRefused({ category: "forbidden" });
     expect((await madeBy(company)).lines).toEqual([]);
 
-    expect(await scan(["view", "create"])).toEqual({
-      data: { type: "purchaseOrder", purchaseOrderId },
-      error: null
+    expect(await scan(["view", "create"])).toBeOk({
+      type: "purchaseOrder",
+      purchaseOrderId
     });
     expect((await madeBy(company)).lines).toEqual([
       { purchaseOrderId, itemId: company.partId, purchaseQuantity: 4 }
@@ -172,7 +177,7 @@ describe("posting an inventory count", () => {
   }) => {
     const count = async (company: Company, status: "Draft" | "Pending") => {
       const id = `${company.prefix}-count`;
-      await seed(company, (trx) =>
+      await seedBatch(company, (trx) =>
         trx
           .insertInto("inventoryCount")
           .values({
@@ -204,7 +209,7 @@ describe("posting an inventory count", () => {
         as.employee({ "inventory.inventoryCount": "all" }),
         { inventoryCountId }
       );
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
     }
     expect(await statusOf(ours)).toBe("Draft");
     expect(await statusOf(otherCompany)).toBe("Pending");

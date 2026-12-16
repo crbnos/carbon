@@ -11,9 +11,11 @@ import { zfd } from "zod-form-data";
 import { path } from "~/utils/path";
 
 // The post modal's form: `acknowledged` is set when the user accepts the
-// rule violations shown to them, `postingDate` dates a rental return.
+// rule violations shown to them, with the `acknowledgement` those violations
+// came with, and `postingDate` dates a rental return.
 const postForm = z.object({
   acknowledged: zfd.checkbox({ trueValue: "true" }),
+  acknowledgement: zfd.text(z.string().optional()),
   postingDate: zfd.text(z.string().optional())
 });
 

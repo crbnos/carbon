@@ -5,7 +5,7 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
-import { seed } from "./company";
+import { seedBatch } from "./company";
 
 type Db = Kysely<KyselyDatabase>;
 
@@ -31,7 +31,7 @@ export async function seedLot(
     stock: LotStockRow[];
   }
 ) {
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("trackedEntity")
       .values({

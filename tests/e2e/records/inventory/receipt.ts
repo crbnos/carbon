@@ -32,6 +32,37 @@ export class Receipt extends TestRecord<{ id: string }> {
     await this.ui.type(`Batch number for ${part.readableId}`, batch);
   }
 
+  /** Opens Import serial numbers on the receipt and picks a CSV of `csv`;
+   *  recognized columns go straight to the preview. */
+  async chooseSerialFile(csv: string, name = "serials.csv") {
+    await this.app.goto(this.page);
+    await this.ui.press("Import serial numbers");
+    await this.attachSerialFile(csv, name);
+  }
+
+  /** Picks a CSV of `csv` in the open import wizard. */
+  async attachSerialFile(csv: string, name = "serials.csv") {
+    await this.ui.in("dialog").attach("Choose a CSV file", {
+      name,
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv)
+    });
+  }
+
+  /** Applies the reviewed file to the draft. The
+   *  page is not left: what the receipt shows next is what Apply refreshed. */
+  async applySerialFile() {
+    const dialog = this.ui.in("dialog");
+    await dialog.press("Apply to draft", { saves: true });
+    await this.ui.sees(/\d+ serial numbers? added/);
+  }
+
+  /** Imports the serial numbers of a CSV of `csv` onto the draft. */
+  async importSerials(csv: string, name?: string) {
+    await this.chooseSerialFile(csv, name);
+    await this.applySerialFile();
+  }
+
   async post() {
     await this.app.goto(this.page);
     await this.ui.action("receipt.post").tap();

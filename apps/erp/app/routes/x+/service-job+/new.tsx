@@ -4,17 +4,21 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validator } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import { msg } from "@lingui/core/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { NewRecordPage } from "~/components/NewRecordPage";
 import { serviceJobValidator } from "~/modules/service/service.models";
-import { getCustomerAssetsList } from "~/modules/service/service.service";
+import { getServiceJobUnits } from "~/modules/service/service.service";
 import ServiceJobForm from "~/modules/service/ui/ServiceJob/ServiceJobForm";
 import { getUserDefaults } from "~/modules/users/users.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
+
+const logger = getLogger("erp", "service");
 
 export const handle: Handle = {
   breadcrumb: msg`Jobs`,
@@ -28,16 +32,27 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const searchParams = new URL(request.url).searchParams;
 
-  const [assets, defaults] = await Promise.all([
-    getCustomerAssetsList(client, companyId),
+  // Read as the system: a service user picks a rented unit without rental
+  // agreement access.
+  const [units, defaults] = await Promise.all([
+    getServiceJobUnits(getCarbonServiceRole(), companyId),
     getUserDefaults(client, userId, companyId)
   ]);
+  if (units.error) {
+    logger.error("Failed to load the service job units", {
+      companyId,
+      error: units.error
+    });
+    throw new Response("Failed to load the customer assets", { status: 500 });
+  }
 
   return {
-    assets: assets.data ?? [],
+    units: units.data,
     defaultLocationId: defaults.data?.locationId ?? undefined,
     customerId: searchParams.get("customerId") ?? undefined,
-    customerAssetId: searchParams.get("customerAssetId") ?? undefined
+    customerAssetId: searchParams.get("customerAssetId") ?? undefined,
+    rentalAgreementLineId:
+      searchParams.get("rentalAgreementLineId") ?? undefined
   };
 }
 
@@ -53,12 +68,18 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function NewServiceJobRoute() {
-  const { assets, defaultLocationId, customerId, customerAssetId } =
-    useLoaderData<typeof loader>();
+  const {
+    units,
+    defaultLocationId,
+    customerId,
+    customerAssetId,
+    rentalAgreementLineId
+  } = useLoaderData<typeof loader>();
 
   const initialValues = {
     customerId: customerId ?? "",
     customerAssetId,
+    rentalAgreementLineId,
     locationId: defaultLocationId ?? "",
     workSite: "Depot" as const,
     billingMethod: "Time and Materials" as const,
@@ -67,7 +88,7 @@ export default function NewServiceJobRoute() {
 
   return (
     <NewRecordPage>
-      <ServiceJobForm initialValues={initialValues} assets={assets} />
+      <ServiceJobForm initialValues={initialValues} units={units} />
     </NewRecordPage>
   );
 }

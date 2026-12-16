@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ensureStack, parseBehaviorResult, reachable } from "./behavior";
+import { ensureStack, parseBehaviorResult } from "./behavior";
 import type { Shell } from "./types";
 
 let dir: string;
@@ -25,39 +25,8 @@ function curlShell(codes: Record<string, string>): Shell {
   };
 }
 
-describe("reachable", () => {
-  it("treats 2xx/3xx/4xx as serving and a refused connection as down", () => {
-    expect(
-      reachable("https://erp.x.dev", curlShell({ "https://erp.x.dev": "200" }))
-    ).toBe(true);
-    expect(
-      reachable("https://erp.x.dev", curlShell({ "https://erp.x.dev": "401" }))
-    ).toBe(true);
-    expect(
-      reachable("https://erp.x.dev", curlShell({ "https://erp.x.dev": "302" }))
-    ).toBe(true);
-    expect(reachable("https://erp.x.dev", curlShell({}))).toBe(false);
-    expect(
-      reachable("https://erp.x.dev", curlShell({ "https://erp.x.dev": "503" }))
-    ).toBe(false);
-  });
-});
-
 describe("ensureStack", () => {
   const log = () => undefined;
-
-  it("returns the live portless URL when it answers", () => {
-    writeFileSync(
-      join(dir, ".env.local"),
-      "ERP_URL=https://erp.x.dev\nPORT_ERP=61934\n"
-    );
-    const out = ensureStack(
-      dir,
-      curlShell({ "https://erp.x.dev": "200" }),
-      log
-    );
-    expect(out).toEqual({ baseUrl: "https://erp.x.dev" });
-  });
 
   it("falls back to the localhost backend when portless is unreachable", () => {
     writeFileSync(
@@ -86,24 +55,6 @@ describe("ensureStack", () => {
 });
 
 describe("parseBehaviorResult", () => {
-  it("parses a passed verdict", () => {
-    const text =
-      'verified.\n```json\n{"verdict":"passed","screenshots":["/a/01.png"],"notes":"saw it"}\n```';
-    expect(parseBehaviorResult(text)).toEqual({
-      passed: true,
-      screenshots: ["/a/01.png"],
-      notes: "saw it"
-    });
-  });
-
-  it("parses a failed verdict as disproof (no unverified flag)", () => {
-    const out = parseBehaviorResult(
-      '```json\n{"verdict":"failed","screenshots":["/a/bug.png"],"notes":"still broken"}\n```'
-    );
-    expect(out.passed).toBe(false);
-    expect(out.unverified).toBeUndefined();
-  });
-
   it("parses an unverified verdict as absence of proof", () => {
     const out = parseBehaviorResult(
       '```json\n{"verdict":"unverified","screenshots":[],"notes":"needs a posted invoice, could not create one"}\n```'

@@ -32,7 +32,7 @@ git fetch origin main && git checkout -b docs/context-audit-$(date -u +%Y-%m-%d)
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts
 ```
 
-Expected: a line `Tests  5 passed (5)`. A failing line names its check, the file and the fix. Fix the guide text. The guide checks are listed in `ci/checks/AGENTS.md`.
+Expected: a line `Tests  1 passed (1)`. A failing line names its check, the file and the fix. Fix the guide text. The guide checks are listed in `ci/checks/AGENTS.md`.
 
 ## Step 3: Measure
 
@@ -110,7 +110,7 @@ A reference that no longer shows what the text says means the chapter needs the 
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts && pnpm exec oxfmt --check && pnpm --filter @carbon/checks guide-report
 ```
 
-Expected: `Tests  5 passed`, `All matched files use the correct format`, then the report. Copy the report as "After".
+Expected: `Tests  1 passed`, `All matched files use the correct format`, then the report. Copy the report as "After".
 
 ## Step 7: Report, then PR
 

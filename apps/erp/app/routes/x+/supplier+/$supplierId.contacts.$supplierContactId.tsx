@@ -21,7 +21,6 @@ import {
   SUPPLIER_CONTACT_EMAIL_REQUIRED,
   supplierContactValidator
 } from "~/modules/purchasing/purchasing.models";
-import { updateSupplierContact } from "~/modules/purchasing/purchasing.service";
 import SupplierContactForm from "~/modules/purchasing/ui/Supplier/SupplierContactForm";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
@@ -53,7 +52,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
+  const { api } = await authorize(request, {
     "purchasing.suppliers": "Edit"
   });
 
@@ -78,8 +77,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (contactId === undefined)
     throw badRequest("contactId is undefined from form data");
 
-  const update = await updateSupplierContact(client, {
-    companyId,
+  const update = await api.purchasing.updateSupplierContact({
     contactId,
     contact,
     supplierLocationId,

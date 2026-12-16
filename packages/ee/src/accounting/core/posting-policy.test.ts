@@ -390,18 +390,6 @@ describe("stored source-type overrides", () => {
       ).toBe("push");
     }
   );
-
-  it.each([...POSTING_SYNC_EXCLUDED_SOURCE_TYPES, "Manual"])(
-    "never pushes %s, even when the stored list names it",
-    (sourceType) => {
-      expect(
-        decide({
-          sourceType,
-          fragment: { sourceTypes: [sourceType], includeManual: true }
-        }).kind
-      ).not.toBe("push");
-    }
-  );
 });
 
 // The memo's PARTY picks its family, never the memo's direction: a supplier

@@ -5,21 +5,17 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
-import { z } from "zod";
-import { zfd } from "zod-form-data";
-
-const postForm = z.object({
-  skipReceiptPost: zfd.checkbox({ trueValue: "true" })
-});
+import { purchaseInvoicePostValidator } from "~/modules/invoicing/invoicing.models";
 
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(postForm).request(args, {
+  const input = await validator(purchaseInvoicePostValidator).request(args, {
     params: ["invoiceId"]
   });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   return api.invoicing.postPurchaseInvoice({
     invoiceId: input.params.invoiceId,
-    skipReceiptPost: input.data.skipReceiptPost
+    skipReceiptPost: input.data.skipReceiptPost,
+    postingDate: input.data.postingDate
   });
 }

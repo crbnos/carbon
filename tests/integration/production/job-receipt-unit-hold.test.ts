@@ -11,8 +11,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
@@ -47,7 +47,7 @@ async function terminalJob(company: Company, quantity: number) {
   await stockPart(company, 20);
   const job = await serialJob(company, 3);
   await holdUnits(company, true);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ quantity })
@@ -89,7 +89,7 @@ function postSerial(
 }
 
 async function closeIssue(company: Company, issueId: string) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("nonConformance")
       .set({ status: "Closed" })
@@ -236,7 +236,7 @@ describe("job receipt with a unit on hold", () => {
       const job = await serialJob(f, 3);
       await holdUnits(f, true);
       const seedId = `${f.prefix}-unit-1`;
-      await seed(f, async (trx) => {
+      await seedBatch(f, async (trx) => {
         await trx
           .deleteFrom("trackedEntity")
           .where("companyId", "=", f.companyId)
@@ -288,7 +288,7 @@ describe("job receipt with a unit on hold", () => {
           .where("id", "=", seedId)
           .executeTakeFirstOrThrow()
       ).toMatchObject({ quantity: 2, status: "Reserved" });
-      await seed(f, (trx) =>
+      await seedBatch(f, (trx) =>
         trx
           .updateTable("job")
           .set({ status: "In Progress" })
@@ -315,7 +315,7 @@ describe("job receipt with a unit on hold", () => {
     const job = await serialJob(f, 4);
     await holdUnits(f, true);
     await raiseIssue(f, 1);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({ status: "Rejected" })
@@ -582,7 +582,7 @@ describe("job receipt with a unit on hold", () => {
       const f = await createCompany(db);
       const job = await terminalJob(f, 2);
       const ambiguous = historical === "multi-unit Produce";
-      await seed(f, async (trx) => {
+      await seedBatch(f, async (trx) => {
         const activity = await trx
           .insertInto("trackedActivity")
           .values({
@@ -651,7 +651,7 @@ describe("job receipt with a unit on hold", () => {
         .where("companyId", "=", f.companyId)
         .where("id", "in", [f.prefix + "-unit-2", f.prefix + "-unit-3"])
         .execute();
-      await seed(f, async (trx) => {
+      await seedBatch(f, async (trx) => {
         await trx
           .deleteFrom("trackedEntity")
           .where(
@@ -676,7 +676,7 @@ describe("job receipt with a unit on hold", () => {
           .execute()
       ).toEqual([{ trackedEntityId: seedId, quantity: 2 }]);
 
-      await seed(f, async (trx) => {
+      await seedBatch(f, async (trx) => {
         await trx
           .updateTable("job")
           .set({ status: "In Progress" })
@@ -772,7 +772,7 @@ describe("job receipt with a unit on hold", () => {
     const job = await terminalJob(f, 2);
     await completeToInventory(f, job.jobId, 1);
     expect(await received(f, job.jobId)).toEqual(["SN-001"]);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ status: "In Progress" })
@@ -849,7 +849,7 @@ describe("job receipt with a unit on hold", () => {
   }) => {
     const f = await createCompany(db);
     const job = await terminalJob(f, 2);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const final = await trx
         .selectFrom("jobOperation")
         .select("processId")
@@ -1038,7 +1038,7 @@ test("MES Finish refuses an all-held job when its worked serial is also Rejected
   );
   expect(worked.error).toBeNull();
   for (const number of [1, 2, 3]) await raiseIssue(company, number);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("trackedEntity")
       .set({ status: "Rejected" })
@@ -1086,7 +1086,7 @@ for (const disposition of ["Scrap", "Return to Supplier"] as const) {
     await holdUnits(company, true);
     const issueId = await raiseIssue(company, 1);
     const unitId = `${company.prefix}-unit-1`;
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .updateTable("nonConformance")
         .set({ status: "In Progress" })
@@ -1217,7 +1217,7 @@ for (const disposition of ["Scrap", "Return to Supplier"] as const) {
 
     // Older MES completions could reset the rejected serial to Available.
     // Its recorded disposition must still keep it out of the job receipt.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({ status: "Available" })
@@ -1229,7 +1229,7 @@ for (const disposition of ["Scrap", "Return to Supplier"] as const) {
     expect((await jobQuantities(company, job.jobId)).quantityComplete).toBe(1);
 
     // The rejection belongs to the serial, not to one unit of job capacity.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({
@@ -1279,7 +1279,7 @@ for (const decision of ["Use As Is", "Scrap", "Return to Supplier"] as const) {
     const unitId = `${company.prefix}-unit-1`;
     const materialIssue = await raiseIssue(company, 1);
     const headerIssue = await raiseIssue(company, 1, 2);
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       await trx
         .updateTable("trackedEntity")
         .set({ status: "Rejected" })

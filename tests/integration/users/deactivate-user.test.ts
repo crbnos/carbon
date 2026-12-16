@@ -8,8 +8,11 @@ import {
   deactivateCustomer,
   deactivateEmployee,
   deactivateSupplier,
-  deactivateUser
+  deactivateUser,
+  getPermissionCacheKey
 } from "@carbon/auth/users.server";
+import { setEmployeePin, verifyEmployeePin } from "@carbon/ee/console.server";
+import { redis } from "@carbon/kv";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed as write, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -321,6 +324,44 @@ for (const role of ["employee", "customer", "supplier"] as const) {
   });
 }
 
+// A console PIN signs in as its person. Kept through deactivation, it would
+// come back with a re-invite, however old or widely known it had become.
+test("deactivating an employee removes their console PIN in our company only", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  for (const f of [company, otherCompany]) {
+    await setEmployeePin(f.db, {
+      employeeId: id,
+      companyId: f.companyId,
+      pin: "4821",
+      updatedBy: USER
+    });
+  }
+
+  const result = await deactivateUser(client, id, company.companyId, USER);
+
+  expect(result.success).toBe(true);
+  expect({
+    ours: await verifyEmployeePin(company.db, {
+      employeeId: id,
+      companyId: company.companyId,
+      pin: "4821"
+    }),
+    other: await verifyEmployeePin(otherCompany.db, {
+      employeeId: id,
+      companyId: otherCompany.companyId,
+      pin: "4821"
+    })
+  }).toEqual({
+    ours: { hasPin: false, valid: false },
+    other: { hasPin: true, valid: true }
+  });
+});
+
 // The create*Account rollbacks call these directly, not `deactivateUser`.
 for (const [role, deactivate] of [
   ["employee", deactivateEmployee],
@@ -418,4 +459,26 @@ test("a person of two companies with no invite is deactivated in the one that as
   expect(result.success).toBe(true);
   expect((await held(company, id)).membership).toEqual([]);
   expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
+});
+
+// requirePermissions reads this cache before the database for an hour.
+test("deactivating an employee clears their cached claims, in every company", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  const bystander = `${id}-2`;
+  for (const companyId of [company.companyId, otherCompany.companyId])
+    await redis.hset(getPermissionCacheKey(id), companyId, "{}");
+  await redis.hset(getPermissionCacheKey(bystander), company.companyId, "{}");
+
+  const result = await deactivateEmployee(client, id, company.companyId);
+
+  expect(result.success).toBe(true);
+  expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);
+  expect(
+    await redis.hget(getPermissionCacheKey(bystander), company.companyId)
+  ).toBe("{}");
 });

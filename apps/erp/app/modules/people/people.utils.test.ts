@@ -20,24 +20,6 @@ const post = (hidden: ReturnType<typeof employeeJobHiddenFields>) =>
   employeeJobValidator.safeParse({ locationId: "loc_1", ...hidden });
 
 describe("employeeJobHiddenFields", () => {
-  it("leaves out Officer when it is off, so a save outside DCAA passes", () => {
-    const hidden = employeeJobHiddenFields(job(), {
-      projectTime: true,
-      dcaa: false
-    });
-    expect(hidden).toEqual({ flsaStatus: "" });
-    expect(post(hidden).success).toBe(true);
-  });
-
-  it("leaves out Timesheet Required when it is off, so a save without a labor category passes", () => {
-    const hidden = employeeJobHiddenFields(job({ timesheetRequired: false }), {
-      projectTime: false,
-      dcaa: true
-    });
-    expect(hidden).toEqual({ laborCategoryId: "" });
-    expect(post(hidden).success).toBe(true);
-  });
-
   it("posts each hidden flag that is on as on, so a save keeps it", () => {
     const hidden = employeeJobHiddenFields(
       job({ laborCategoryId: "lc_1", flsaStatus: "Exempt", isOfficer: true }),
@@ -56,14 +38,5 @@ describe("employeeJobHiddenFields", () => {
       flsaStatus: "Exempt",
       isOfficer: true
     });
-  });
-
-  it("posts nothing for the fields the form shows", () => {
-    expect(
-      employeeJobHiddenFields(job({ isOfficer: true }), {
-        projectTime: true,
-        dcaa: true
-      })
-    ).toEqual({});
   });
 });

@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/accounting
 cd apps/erp && pnpm exec vitest list app/modules/accounting
 ```
 
-- Browser flows: none. The module has no `tests/e2e/` folder and no records. Browser tests are run by hand, not in CI, so add database tests first.
+- Browser flows: `tests/e2e/accounting/`; what a test can make and do: `tests/e2e/records/accounting/`. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request, so add database tests first.
 - SQL rules (balances, cutover guards, eliminations): `tests/integration/sql/accounting-*.test.sql` and `tests/integration/sql/intercompany-elimination.test.sql`.
 - The pure posting, cutover, tax and import planners are tested in `packages/database/src/` (`accounting-cutover.test.ts`, `journal-posting-status.test.ts`, `tax-components.test.ts`, `account-import.test.ts`).
 - Project and contract revenue runs: `tests/integration/projects/`. Invoice and payment postings: `tests/integration/invoicing/`.
@@ -21,7 +21,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Journal posting and reversal, period lock and close, and depreciation runs are refused before the cutover (`requireAccountingCutover`); matching and eliminations need every company of the group (`requireGroupAccountingCutover`).
 - A run's journal is reversed only through its run (`reverseJournalEntry`, `RUN_JOURNAL_SOURCES`).
 - Only the latest posted depreciation run can be reversed (`reverseDepreciationRun`).
-- A depreciation run is refused when a later posted run covers its months, or when it has nothing to depreciate (`createDepreciationRun`).
+- A depreciation run is refused when it has nothing to depreciate (`createDepreciationRun`).
 - The figures of the Net Investment in Leases and Rental Utilization reports (`getLeaseNetInvestment`, `getRentalUtilization`).
 
 ## Where to start reading
@@ -54,7 +54,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Create a Net Income account. It is computed (`NET_INCOME_ACCOUNT_ID`).
 - Find a special account by its number. Read it from `accountDefault`.
 - Scope the chart by company. Accounts belong to the `companyGroupId`; journals belong to the `companyId`.
-- Lock a revenue run or its schedule rows before `lockContractPositions` (`shared.service.ts`). Every writer takes it first; opposite orders deadlock (`post-sales-invoice/contract-posting.test.ts`).
+- Lock a revenue run or its schedule rows before `lockContractPositions` (`shared.service.ts`). Every writer takes it first; opposite orders deadlock (`tests/integration/invoicing/post-sales-invoice/contract-posting.test.ts`).
 
 ## How it connects
 
@@ -75,10 +75,10 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Cutover: `.ai/specs/implemented/2026-10-08-accounting-cutover.md`
-- Lessee leases and run types: `.ai/specs/2026-10-11-lessee-leases.md`
-- Chart import: `.ai/specs/2026-10-12-chart-of-accounts-import.md`
+- Lessee leases and run types: `.ai/specs/implemented/2026-10-11-lessee-leases.md`
+- Chart import: `.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md`
 - Tax: `.ai/specs/2026-10-16-multi-jurisdiction-tax.md`
-- Eliminations: `.ai/specs/2026-08-17-intercompany-elimination-engine.md`
+- Eliminations: `.ai/specs/implemented/2026-08-17-intercompany-elimination-engine.md`
 - Fixed assets: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
 - Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 

@@ -13,7 +13,7 @@ import {
   SELECT_UNIT_FIRST
 } from "@mes/services/work-unit.server";
 import { createClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import {
   holdUnits,
   raiseIssue,
@@ -41,7 +41,7 @@ async function setIssueStatus(
   issueId: string,
   status: "Closed" | "In Progress"
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("nonConformance")
       .set({ status })
@@ -151,7 +151,7 @@ test("only an operation of the same make method before it makes an operation lat
     message: SELECT_UNIT_FIRST
   });
   // A subassembly that finishes first is another make method.
-  await seed(otherCompany, async (trx) => {
+  await seedBatch(otherCompany, async (trx) => {
     const subassembly = await trx
       .insertInto("jobMakeMethod")
       .values({
@@ -451,7 +451,7 @@ test("each unit's holding issues come oldest first, with what the operator sees"
   const second = await raiseIssueOnUnit(company, unit(1), 1);
   const first = await raiseIssueOnUnit(company, unit(1), 2);
   const started = await raiseIssueOnUnit(company, unit(2), 3);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     for (const [id, createdAt] of [
       [first, "2026-01-01T00:00:00+00:00"],
       [second, "2026-01-02T00:00:00+00:00"],

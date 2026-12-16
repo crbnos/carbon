@@ -12,6 +12,7 @@ import {
   type PageGate,
   pageById
 } from "@carbon/database/access";
+import { consolePinSchema } from "@carbon/ee/console-pin";
 import { supportedLanguages } from "@carbon/locale";
 import { NotificationTopic } from "@carbon/notifications";
 import { z } from "zod";
@@ -170,11 +171,18 @@ export const itarUserCertificationValidator = z.object({
     .min(1, { message: "Full legal name is required" })
 });
 
+/** A console PIN the admin may choose; left empty, Carbon generates one. */
+const chosenConsolePin = zfd.text(consolePinSchema.optional());
+
 export const createOperatorValidator = z.object({
   firstName: z.string().min(1, { message: "First name is required" }),
   lastName: z.string().min(1, { message: "Last name is required" }),
-  locationId: z.string().min(1, { message: "Location is required" })
+  locationId: z.string().min(1, { message: "Location is required" }),
+  pin: chosenConsolePin
 });
+
+/** The Reset PIN / Set Console PIN form: a chosen PIN, or none to generate one. */
+export const consolePinValidator = z.object({ pin: chosenConsolePin });
 
 export const convertOperatorValidator = z.object({
   email: z

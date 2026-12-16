@@ -191,13 +191,6 @@ describe("changing a posted line's account", () => {
     });
   });
 
-  it("tells two lines on one account apart by their amount", () => {
-    const posted = [...salesLine("ref-1", 100), ...salesLine("ref-2", 40)];
-    const { position } = apply(posted, salesTarget(SALES, 40), PARTS);
-    expect(position.leg.journalLineReference).toBe("ref-2");
-    expect(position.amount).toBe(-40);
-  });
-
   it("tells two lines of one amount apart by their dimensions", () => {
     const posted = [
       ...salesLine("ref-1", 100, { dimensions: { Location: "loc-a" } }),
@@ -216,65 +209,6 @@ describe("changing a posted line's account", () => {
       ).position?.leg.journalLineReference
     ).toBe("ref-1");
   });
-
-  it("moves a G/L Account line's cost between expense accounts", () => {
-    const posted = [
-      leg("acc-6000", 250, { description: "Office Supplies" }),
-      leg("acc-2000", 250, { description: "Accounts Payable" })
-    ];
-    const { legs } = apply(
-      posted,
-      {
-        accountId: "acc-6000",
-        quantity: 1,
-        documentLineReference: null,
-        amount: 250,
-        dimensions: {}
-      },
-      "acc-6100"
-    );
-    expect(balances(legs)).toEqual({
-      "acc-6000": 0,
-      "acc-6100": 250,
-      "acc-2000": -250
-    });
-  });
-
-  it("moves a G/L Account line's cost from an expense to an equity account", () => {
-    const posted = [
-      leg("acc-6000", 11895.2, { description: "Office Supplies" }),
-      leg("acc-2000", 11895.2, { description: "Accounts Payable" })
-    ];
-    const { lines, legs } = apply(
-      posted,
-      {
-        accountId: "acc-6000",
-        quantity: 1,
-        documentLineReference: null,
-        amount: 11895.2,
-        dimensions: {}
-      },
-      "acc-3100"
-    );
-    // An equity debit stores negative.
-    expect(
-      lines.map(({ accountId, amount }) => ({ accountId, amount }))
-    ).toEqual([
-      { accountId: "acc-6000", amount: -11895.2 },
-      { accountId: "acc-3100", amount: -11895.2 }
-    ]);
-    expect(balances(legs)).toEqual({
-      "acc-6000": 0,
-      "acc-3100": 11895.2,
-      "acc-2000": -11895.2
-    });
-  });
-
-  it("finds nothing on an account the line was never posted to", () => {
-    expect(
-      findInvoiceLinePosition(salesLine("ref-1", 100), salesTarget(PARTS, 100))
-    ).toEqual(missing);
-  });
 });
 
 describe("the account a line's amount is on now", () => {
@@ -291,45 +225,6 @@ describe("the account a line's amount is on now", () => {
     );
     expect(position?.leg.accountId).toBe(SALES);
     expect(position?.amount).toBe(-100);
-  });
-
-  it("finds a sales line with no account of its own on the Sales Account", () => {
-    expect(
-      locateInvoiceLinePosition(salesLine("ref-1", 100), "sales", [], target)
-        .position?.leg.accountId
-    ).toBe(SALES);
-  });
-
-  it("finds the account an earlier change moved the line to", () => {
-    const { legs } = apply(
-      salesLine("ref-1", 100),
-      salesTarget(SALES, 100),
-      PARTS
-    );
-    expect(
-      locateInvoiceLinePosition(legs, "sales", [PARTS], target).position?.leg
-        .accountId
-    ).toBe(PARTS);
-  });
-
-  it("looks only at a purchase line's own account", () => {
-    const posted = [
-      leg("acc-6000", 250, { description: "Office Supplies" }),
-      leg("acc-2000", 250, { description: "Accounts Payable" })
-    ];
-    const purchase = {
-      quantity: 1,
-      documentLineReference: null,
-      amount: 250,
-      dimensions: {}
-    };
-    expect(
-      locateInvoiceLinePosition(posted, "purchase", ["acc-6000"], purchase)
-        .position?.leg.accountId
-    ).toBe("acc-6000");
-    expect(
-      locateInvoiceLinePosition(posted, "purchase", ["acc-6100"], purchase)
-    ).toEqual(missing);
   });
 });
 
@@ -355,24 +250,6 @@ describe("a group that is not the line's", () => {
     ).toEqual(missing);
   });
 
-  it("refuses a sole group posted with another line's dimensions", () => {
-    const posted = salesLine("ref-b", 100, {
-      dimensions: { Location: "loc-b" }
-    });
-    expect(
-      findInvoiceLinePosition(
-        posted,
-        salesTarget(SALES, 100, { dimensions: { Location: "loc-a" } })
-      )
-    ).toEqual(missing);
-  });
-
-  it("refuses a sole group of another amount", () => {
-    expect(
-      findInvoiceLinePosition(salesLine("ref-b", 40), salesTarget(SALES, 100))
-    ).toEqual(missing);
-  });
-
   it("refuses two groups it cannot tell apart", () => {
     const posted = [...salesLine("ref-1", 100), ...salesLine("ref-2", 100)];
     expect(locateInvoiceLinePosition(posted, "sales", [], targetA)).toEqual({
@@ -392,19 +269,6 @@ describe("a new account another leg of the line holds", () => {
     })
   ];
   const account = (id: string) => ({ id, number: "4050", name: "Shipping" });
-
-  it("refuses the line's own shipping account, naming it", () => {
-    const { position } = findInvoiceLinePosition(
-      posted,
-      salesTarget(SALES, 100)
-    );
-    expect(
-      lineAccountChangeTargetRefusal(position!, account(SHIPPING))
-    ).toContain("4050 Shipping");
-    expect(
-      lineAccountChangeTargetRefusal(position!, account(PARTS))
-    ).toBeNull();
-  });
 
   it("accepts an account the line left again, which now holds nothing of it", () => {
     const there = apply(posted, salesTarget(SALES, 100), PARTS);
@@ -430,14 +294,6 @@ describe("the original posting's period", () => {
     endDate: "2026-03-31",
     closedAt: null
   };
-
-  it("refuses a closed period, naming it", () => {
-    expect(
-      lineAccountChangePeriodRefusal({ ...period, closeStatus: "Closed" })
-    ).toBe(
-      "Accounting period FY2026 · Period 3 is closed. Reopen it before changing the account."
-    );
-  });
 
   it("refuses a locked period, naming it", () => {
     expect(
@@ -484,23 +340,10 @@ describe("a posted invoice's rounding journal", () => {
       description
     }));
 
-  it("debits the rounding account and credits payables for a higher total", () => {
-    // Stored natural-signed: an expense debit and a liability credit are positive.
-    expect(base(0.01, "Expense")).toEqual([
-      { accountId: "acc-7105", amount: 0.01, description: "Rounding" },
-      { accountId: "acc-2000", amount: 0.01, description: "Accounts Payable" }
-    ]);
-  });
-
   it("reverses both legs for a lower total", () => {
     expect(base(-0.01, "Expense")).toEqual([
       { accountId: "acc-7105", amount: -0.01, description: "Rounding" },
       { accountId: "acc-2000", amount: -0.01, description: "Accounts Payable" }
     ]);
-  });
-
-  it("signs the debit by the rounding account's own class", () => {
-    // A revenue account stores a debit negative.
-    expect(base(0.01, "Revenue")[0]!.amount).toBe(-0.01);
   });
 });

@@ -10,9 +10,9 @@ import {
   createJob,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -318,7 +318,7 @@ for (const status of ["Closed", "Cancelled"] as const) {
 /** A Ready job whose one operation, its last, is Ready to be marked Done. */
 async function readyJob(company: Company) {
   const job = await createJob(company, "1");
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready" })

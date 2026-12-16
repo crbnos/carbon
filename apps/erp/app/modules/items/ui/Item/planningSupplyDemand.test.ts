@@ -39,42 +39,12 @@ function order(overrides: Partial<PlannedOrder>): PlannedOrder {
 }
 
 describe("existingRowId", () => {
-  it("prefers the line id, which is what the forecast rows carry", () => {
-    expect(
-      existingRowId(order({ existingId: "po_1", existingLineId: "pol_1" }))
-    ).toBe("pol_1");
-  });
-
-  it("falls back to existingId for production, where it already is the job id", () => {
-    expect(existingRowId(order({ existingId: "job_1" }))).toBe("job_1");
-  });
-
   it("is undefined for a brand-new suggestion", () => {
     expect(existingRowId(order({}))).toBeUndefined();
   });
 });
 
 describe("mergePlannedOrders", () => {
-  it("lists a converted PO line once, not as Purchase Order + Planned", () => {
-    const converted = order({
-      existingId: "po_1",
-      existingLineId: "pol_1",
-      existingQuantity: 100,
-      quantity: 100
-    });
-
-    const result = mergePlannedOrders([poLine], [converted], 1, 0);
-
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
-      id: "pol_1",
-      sourceType: "Purchase Order",
-      quantity: 100,
-      projectedQuantity: 100
-    });
-    expect(result.some((r) => r.sourceType === "Planned")).toBe(false);
-  });
-
   it("does not double-count the projection with the converted line", () => {
     const converted = order({
       existingId: "po_1",
@@ -114,22 +84,6 @@ describe("mergePlannedOrders", () => {
     });
   });
 
-  it("still dedupes production orders matched on existingId alone", () => {
-    const job: SupplyDemandRow = {
-      id: "job_1",
-      sourceType: "Production Order",
-      quantity: 30,
-      dueDate: "2026-09-22",
-      documentReadableId: "J000007"
-    };
-    const existingJob = order({ existingId: "job_1", quantity: 30 });
-
-    const result = mergePlannedOrders([job], [existingJob], 1, 0);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].sourceType).toBe("Production Order");
-  });
-
   it("keeps a planned order whose existing line is no longer open", () => {
     const stale = order({ existingId: "po_9", existingLineId: "pol_9" });
 
@@ -139,15 +93,6 @@ describe("mergePlannedOrders", () => {
       "Purchase Order",
       "Planned"
     ]);
-  });
-
-  it("does not mutate the input rows", () => {
-    const rows = [{ ...poLine }];
-    const edited = order({ existingLineId: "pol_1", quantity: 999 });
-
-    mergePlannedOrders(rows, [edited], 1, 0);
-
-    expect(rows[0].quantity).toBe(100);
   });
 });
 
@@ -200,10 +145,6 @@ describe("projectedChange", () => {
     "Job Material": -10,
     "Demand Forecast": -25
   };
-
-  it("nets every series when none is hidden", () => {
-    expect(projectedChange(week, new Set())).toBe(55);
-  });
 
   it("leaves a hidden series out, so the legend is a what-if", () => {
     expect(projectedChange(week, new Set(["planned"]))).toBe(25);

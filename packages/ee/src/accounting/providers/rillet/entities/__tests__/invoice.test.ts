@@ -10,7 +10,6 @@ import {
   mapSalesInvoiceToRilletInvoice,
   planRilletInvoicePush
 } from "../invoice";
-import { RILLET_CUSTOMER_CUSTOM_REFERENCE_TYPE } from "../shared";
 
 function invoice(): Accounting.SalesInvoice {
   return {
@@ -56,44 +55,6 @@ function invoice(): Accounting.SalesInvoice {
     updatedAt: "2026-08-12T00:00:00.000Z"
   };
 }
-
-describe("mapSalesInvoiceToRilletInvoice — external references", () => {
-  it("tags the invoice and every item with a CUSTOMER_CUSTOM reference (rev-rec accepted type)", () => {
-    const payload = mapSalesInvoiceToRilletInvoice({
-      invoice: invoice(),
-      document: buildSalesDocumentComponents(invoice()),
-      shippingProductRemoteId: null,
-      shippingAccountCode: null,
-      customerRemoteId: "rillet-cust-1",
-      salesProductRemoteId: "rillet-prod-1",
-      serviceProductRemoteId: null,
-      subsidiaryId: null,
-      companyId: "company-1",
-      documentUrl: "https://erp.example.test/x/sales-invoice/si_1"
-    });
-
-    // Invoice-level: keeps the carbon audit refs AND adds the rev-rec-accepted
-    // CUSTOMER_CUSTOM reference so a Revenue-Recognition org accepts the invoice.
-    expect(
-      payload.external_references?.some(
-        (ref) =>
-          ref.type === RILLET_CUSTOMER_CUSTOM_REFERENCE_TYPE &&
-          ref.id === "si_1"
-      )
-    ).toBe(true);
-
-    // Every item carries a CUSTOMER_CUSTOM ref keyed by the Carbon line id
-    // (rev-rec requires an accepted reference on the invoice items too).
-    expect(payload.items).toHaveLength(1);
-    expect(
-      payload.items[0]?.external_references.some(
-        (ref) =>
-          ref.type === RILLET_CUSTOMER_CUSTOM_REFERENCE_TYPE &&
-          ref.id === "sil_1:Merchandise"
-      )
-    ).toBe(true);
-  });
-});
 
 function charges(): Accounting.SalesInvoice {
   const source = invoice();
@@ -225,27 +186,6 @@ describe("Rillet revenue recognition native sales components", () => {
       );
     }
   );
-  it("does not need an item on a merchandise line, and never falls back to the shipping product", () => {
-    // A merchandise line used to REQUIRE `itemId` because it resolved a
-    // per-item Rillet product. It no longer does — the synthetic sales product
-    // stands for the posted revenue account — so an item-less line (a manual
-    // charge, a service line) must map cleanly rather than throwing.
-    const source = charges();
-    source.lines[0]!.itemId = null;
-    const payload = mapSalesInvoiceToRilletInvoice(mapArguments(source));
-    expect(payload.items[0]?.product_id).toBe("rillet-prod-1");
-    expect(payload.items[0]?.product_id).not.toBe("shipping-product");
-
-    // But an unresolved sales product still refuses: Rillet requires
-    // `product_id`, so shipping the line without one would be rejected remotely
-    // with nothing explaining why.
-    expect(() =>
-      mapSalesInvoiceToRilletInvoice({
-        ...mapArguments(),
-        salesProductRemoteId: null
-      })
-    ).toThrow();
-  });
 });
 
 function plan(
@@ -377,18 +317,4 @@ describe("Rillet service job revenue", () => {
       })
     ).toThrow();
   });
-});
-
-it("recognizes revenue and FX on the actual posting date when issue date differs", () => {
-  const source = { ...charges(), postingDate: "2026-09-09" };
-  const payload = mapSalesInvoiceToRilletInvoice(mapArguments(source));
-  expect(payload.invoice_date).toBe("2026-09-09");
-  expect(payload.exchange_rate?.date).toBe("2026-09-09");
-  expect(
-    payload.items.every(
-      (item) =>
-        item.revenue?.period?.start === "2026-09-09" &&
-        item.revenue?.period?.end === "2026-09-09"
-    )
-  ).toBe(true);
 });

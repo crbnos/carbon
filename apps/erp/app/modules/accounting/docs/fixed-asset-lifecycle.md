@@ -75,7 +75,7 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Fleet, rentals, sales-type leases: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
-- Lessee leases: `.ai/specs/2026-10-11-lessee-leases.md`
+- Lessee leases: `.ai/specs/implemented/2026-10-11-lessee-leases.md`
 - Module guides: `apps/erp/app/modules/accounting/AGENTS.md`, `apps/erp/app/modules/purchasing/AGENTS.md`
 - Capital projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 - A returned unit's cost layer: `apps/erp/app/modules/inventory/docs/inventory-system.md`

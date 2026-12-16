@@ -14,7 +14,12 @@ import {
   resolveTemplate
 } from "@packages/documents/src/template";
 import { getPrintedTemplate } from "@packages/lib/src/document-edit.server";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -52,7 +57,7 @@ async function jobWithStatus(
 }
 
 const setStatus = (f: Company, jobId: string, status: "Completed" | "Closed") =>
-  seed(f, (trx) =>
+  seedBatch(f, (trx) =>
     trx
       .updateTable("job")
       .set({ status })
@@ -73,7 +78,7 @@ const reviewOn = (ctx: ServiceContext, jobId: string) =>
 
 /** Review, then Confirm, version 1 of the job's record. */
 async function confirmedVersion(f: Company, jobId: string) {
-  expect((await reviewOn(contextOn(f, f.db), jobId)).error).toBeNull();
+  expect(await reviewOn(contextOn(f, f.db), jobId)).toBeOk();
   const [v1] = await getProductionRecordVersions(f.db, f.companyId, jobId);
   const row = await f.db
     .selectFrom("productionRecord")
@@ -81,7 +86,7 @@ async function confirmedVersion(f: Company, jobId: string) {
     .where("id", "=", v1!.id)
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  const { error } = await contextOn(f, f.db).transaction((tx) =>
+  const settled = await contextOn(f, f.db).transaction((tx) =>
     confirmProductionRecordVersion(tx, {
       jobId,
       recordId: v1!.id,
@@ -90,7 +95,7 @@ async function confirmedVersion(f: Company, jobId: string) {
       now: NOW
     })
   );
-  expect(error).toBeNull();
+  expect(settled).toBeOk();
   return v1!.id;
 }
 
@@ -176,7 +181,7 @@ test("a Confirmed version prints the company template with the edit saved after 
     visible: id !== "recordSteps",
     ...(id === "recordMaterials" ? { text: { heading: "Company words" } } : {})
   }));
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("documentTemplate")
       .values({
@@ -200,7 +205,7 @@ test("deleting the job deletes its Production Record edit", async ({
   const jobId = await jobWithStatus(f, "record-edit-delete");
   expect(await save(f, jobId, EDIT)).toBe("saved");
 
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .deleteFrom("job")
       .where("id", "=", jobId)
@@ -264,7 +269,7 @@ describe("saving a Production Record edit through the operation", () => {
         as.employee(JOBS),
         draft(jobId, blocks() as DocumentBlock[])
       );
-      expect(result.error?.category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
       expect(await editOf(f, jobId)).toBeUndefined();
     }
   );
@@ -281,7 +286,7 @@ describe("saving a Production Record edit through the operation", () => {
         valueEdits: { document: { "job.number": "JOB-9" } }
       })
     );
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await editOf(f, jobId)).toBeUndefined();
   });
 
@@ -291,7 +296,7 @@ describe("saving a Production Record edit through the operation", () => {
       as.employee({ "production.jobs": ["view"] }),
       draft(jobId, withBlock("recordScrap", { visible: false }))
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(await editOf(f, jobId)).toBeUndefined();
   });
 
@@ -308,7 +313,7 @@ describe("saving a Production Record edit through the operation", () => {
       as.employee(JOBS),
       draft(jobId, blocks)
     );
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await editOf(f, jobId)).toEqual({
       blocks: { recordMaterials: { text: { heading: "Parts used" } } },
       settings: { added: [words] }

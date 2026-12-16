@@ -52,9 +52,9 @@ export const assemblyPlanFunction = inngest.createFunction(
         { modelUploadId, kind: "plan", statuses: ["Queued", "Processing"] },
         { status: "Failed", error: event.data.error.message }
       );
-    }
+    },
+    triggers: { event: "carbon/assembly-plan" }
   },
-  { event: "carbon/assembly-plan" },
   async ({ event, step, logger }) => {
     const {
       modelUploadId,

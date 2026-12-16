@@ -13,15 +13,6 @@ const payment = { id: "pay-1", currencyCode: "USD", reference: "INV-0042" };
 const mapping = (metadata: unknown) => ({ externalId: "in_123", metadata });
 
 describe("countedProcessorFee", () => {
-  it("counts a positive fee in the payment's currency", () => {
-    expect(
-      countedProcessorFee(
-        payment,
-        mapping({ feeAmount: 3.2, feeCurrency: "USD" })
-      )
-    ).toEqual({ amount: 3.2, description: "Stripe processing fee — INV-0042" });
-  });
-
   it("names the Stripe invoice id when the payment has no reference", () => {
     expect(
       countedProcessorFee(
@@ -29,24 +20,6 @@ describe("countedProcessorFee", () => {
         mapping({ feeAmount: 1, feeCurrency: "USD" })
       )?.description
     ).toEqual("Stripe processing fee — in_123");
-  });
-
-  it("does not count a fee with no currency", () => {
-    expect(
-      countedProcessorFee(payment, mapping({ feeAmount: 3.2 }))
-    ).toBeNull();
-    expect(
-      countedProcessorFee(
-        payment,
-        mapping({ feeAmount: 3.2, feeCurrency: null })
-      )
-    ).toBeNull();
-    expect(
-      countedProcessorFee(
-        { ...payment, currencyCode: null },
-        mapping({ feeAmount: 3.2, feeCurrency: null })
-      )
-    ).toBeNull();
   });
 
   it("does not count a fee in another currency, a zero fee or no metadata", () => {

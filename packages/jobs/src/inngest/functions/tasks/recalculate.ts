@@ -9,8 +9,7 @@ import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 
 export const recalculateFunction = inngest.createFunction(
-  { id: "recalculate", retries: 3 },
-  { event: "carbon/recalculate" },
+  { id: "recalculate", retries: 3, triggers: { event: "carbon/recalculate" } },
   async ({ event, step, logger }) => {
     const payload = event.data;
 

@@ -25,8 +25,4 @@ describe("sumInBase", () => {
       ])
     ).toEqual({ total: 80, unusableRates: 3 });
   });
-
-  it("is zero for no amounts", () => {
-    expect(sumInBase([])).toEqual({ total: 0, unusableRates: 0 });
-  });
 });

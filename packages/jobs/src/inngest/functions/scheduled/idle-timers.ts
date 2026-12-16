@@ -13,8 +13,12 @@ import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 
 export const idleTimersFunction = inngest.createFunction(
-  { id: "idle-timers", retries: 2, concurrency: { limit: 1 } },
-  { cron: "* * * * *" },
+  {
+    id: "idle-timers",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { cron: "* * * * *" }
+  },
   async ({ step, logger }) => {
     // Each step is memoized: a retry of the posting never ends time again.
     const ended = await step.run("end-abandoned-timers", () =>

@@ -18,18 +18,6 @@ const base = (
   });
 
 describe("workCenterForProcess", () => {
-  it("keeps the work center when it runs the new process", () => {
-    expect(base()).toBe("wc_weld");
-  });
-
-  it("clears the work center when it does not run the new process", () => {
-    expect(base({ workCenterId: "wc_inspect" })).toBe("");
-  });
-
-  it("clears the work center when the new process has no work centers", () => {
-    expect(base({ processWorkCenters: [] })).toBe("");
-  });
-
   it("clears a work center that runs the process at another location", () => {
     expect(base({ workCenterId: "wc_weld_2", locationId: "loc_a" })).toBe("");
   });

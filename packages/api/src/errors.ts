@@ -2,185 +2,160 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getLogger } from "@carbon/logger";
+import {
+  classify,
+  isNetworkFailure,
+  rawDatabaseError
+} from "@carbon/database/database-error";
 import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
-
-const logger = getLogger("api");
-
-/** `message` is empty when the failure came from the data layer, so raw
- *  constraint text never reaches a toast. `body` carries structured extras. */
-export class ServerFnError extends Error {
-  readonly status: number;
-  readonly body: Record<string, unknown>;
-
-  constructor(
-    message: string,
-    status = 500,
-    body: Record<string, unknown> = {},
-    options?: { cause?: unknown }
-  ) {
-    super(message, options);
-    this.name = new.target.name;
-    this.status = status;
-    this.body = body;
-  }
-}
-
-export class InvalidInputError extends ServerFnError {
-  constructor(message: string, body?: Record<string, unknown>) {
-    super(message, 400, body);
-  }
-}
-
-export class ForbiddenError extends ServerFnError {
-  constructor(message = "Insufficient permissions") {
-    super(message, 403);
-  }
-}
-
-export class NotFoundError extends ServerFnError {
-  constructor(message: string) {
-    super(message, 404);
-  }
-}
-
-/** SQLSTATE of a plpgsql `RAISE EXCEPTION`: a message our own SQL wrote for
- *  the person (e.g. "Job J000343 has 6 serial unit(s) left to receive…"). */
-export const RAISED_EXCEPTION = "P0001";
-
-/** The text of a RAISE in our own SQL, written for the person; else null. */
-export function raisedMessage(error: unknown): string | null {
-  const raised = error as { code?: unknown; message?: unknown } | null;
-  return raised?.code === RAISED_EXCEPTION &&
-    typeof raised.message === "string" &&
-    raised.message !== ""
-    ? raised.message
-    : null;
-}
-
-/** SQLSTATE classes that are the server's failure, never the request's:
- *  connection, transaction rollback (deadlock, serialization), insufficient
- *  resources, operator intervention, system, internal. */
-const SERVER_SQLSTATE_CLASSES = new Set(["08", "40", "53", "57", "58", "XX"]);
-
-/** The plain `Error`s `pg` and `pg-pool` throw when the database cannot be
- *  reached or stops answering. */
-const CONNECTION_FAILURES = new Set([
-  "timeout exceeded when trying to connect",
-  "timeout expired",
-  "Connection terminated",
-  "Connection terminated unexpectedly",
-  "Connection terminated due to connection timeout",
-  "Cannot use a pool after calling end on the pool",
-  "Client has encountered a connection error and is not queryable",
-  "Client was closed and is not queryable",
-  "Query read timeout",
-  "The server does not support SSL connections",
-  "There was an error establishing an SSL connection"
-]);
+import { databaseRefusal } from "./database-refusal";
+import { categoryOfStatus } from "./error-status";
+import {
+  InternalFailure,
+  isServiceError,
+  refusal,
+  type ServiceError,
+  ValidationRefusal
+} from "./refusal";
 
 /**
- * A failure of the database or the network under it, not of the request: a
- * Node system error (`connect ECONNREFUSED 10.0.0.5:5432`), a `pg` connection
- * failure, a SQLSTATE of a server class, or Kysely's `NoResultError` (a
- * `…OrThrow` read our code expected to find a row). Its text is for the log.
+ * A failure of the database or a network, not of the request (the database
+ * `unavailable`, or `contention` a retry can get past; a Node network error
+ * from any service), or Kysely's `NoResultError` (a `…OrThrow` read our code
+ * expected to find a row). Its text is for the log.
  */
-export function isServerFailure(err: unknown): boolean {
-  if (err === null || typeof err !== "object") return false;
-  const e = err as Record<string, unknown>;
-  // Node's system errors (ECONNREFUSED, ETIMEDOUT, ENOTFOUND, …) name their syscall.
-  if (typeof e.syscall === "string") return true;
-  // A connect to every address of a host failing at once.
-  if (err instanceof AggregateError) return err.errors.some(isServerFailure);
-  if (typeof e.code === "string" && typeof e.severity === "string") {
-    return SERVER_SQLSTATE_CLASSES.has(e.code.slice(0, 2));
-  }
-  if (!(err instanceof Error)) return false;
+export function isServerFailure(error: unknown): boolean {
+  const kind = classify(error)?.kind;
+  if (kind === "unavailable" || kind === "contention") return true;
+  const err = rawDatabaseError(error);
+  if (isNetworkFailure(err)) return true;
   // Kysely's NoResultError keeps the default name; its query node marks it.
-  if (err.message === "no result" && "node" in err) return true;
-  return CONNECTION_FAILURES.has(err.message);
+  return err instanceof Error && err.message === "no result" && "node" in err;
 }
 
-/** Structural (plus `pg`'s fixed connection messages): an authored message
- *  naming a table is still shown. */
-export function isDataLayerError(err: unknown): boolean {
+/** Whether a failure's text is the data layer's, not written for the person:
+ *  every database failure but a RAISE in our SQL. */
+export function isDataLayerError(error: unknown): boolean {
+  const failure = classify(error);
+  if (failure) return failure.kind !== "raised";
+  if (isServerFailure(error)) return true;
+  // supabase-js's error for a request that got no answer has no database
+  // code (`ECONNREFUSED`, or none): its documented keys say whose it is.
+  const err = rawDatabaseError(error);
   if (err === null || typeof err !== "object") return false;
   const e = err as Record<string, unknown>;
-  if (e.code === RAISED_EXCEPTION) return false;
-  if (isServerFailure(err)) return true;
-  // supabase-js PostgrestError: exactly these documented keys.
-  if (
+  return (
     typeof e.code === "string" &&
     "details" in e &&
     "hint" in e &&
     "message" in e
-  ) {
-    return true;
-  }
-  // node-postgres DatabaseError (SQLSTATE plus protocol fields), thrown by Kysely.
-  return typeof e.code === "string" && typeof e.severity === "string";
+  );
 }
 
-export function toServerFnError(
-  name: string,
-  err: unknown,
-  defaultStatus = 500
-): ServerFnError {
-  const error = toError(err, defaultStatus);
-  // A refusal the caller caused (bad input, missing record, no permission) is
-  // expected traffic; only a server failure is an error.
-  if (error.status >= 500) logger.error("{name} failed", { name, error: err });
-  else
-    logger.warning("{name} refused", {
-      name,
-      status: error.status,
-      error: err
-    });
-  return error;
+/**
+ * Whether a failure is the server's to watch: a 5xx, or contention (a
+ * deadlock, a serialization failure, a lock timeout), which answers 409 but
+ * whose rate is ours, as the service functions' log reads it (`logLevel`).
+ */
+export function failedOnServer(
+  error: { status: number },
+  cause: unknown
+): boolean {
+  return error.status >= 500 || classify(cause)?.kind === "contention";
 }
 
 /** A defect, not a refusal: its message is about our code, never the caller's. */
 const PROGRAMMING_ERRORS = [TypeError, ReferenceError, RangeError, SyntaxError];
 
 /**
- * A failure that is ours keeps its status and loses its message (logged by
- * `toServerFnError`): a programming error, or a thrown status of 500 or
- * more. A server failure ({@link isServerFailure}) is a 500 with no message,
- * whatever `defaultStatus` says. Any other plain `Error` with no status of its
- * own is an authored refusal and keeps its message at `defaultStatus`, as the
- * engines rely on.
+ * What a posting engine's throw stands for: the refusal its caller gets, and
+ * the status its failure is logged at.
+ *
+ * - A refusal the engine threw goes back as it is, but an internal one loses
+ *   its message, as any failure of ours does (next).
+ * - A database failure a retry, a wait or a sign-in gets past answers with its
+ *   own category: 409, 503 or 401.
+ * - A programming error, a server failure, a thrown 5xx, or the data layer's
+ *   own text is internal, with no message: the operation that reads it names
+ *   the failure (`withFailureMessage`, or its own words), and the log has the
+ *   cause.
+ * - An error with its own 4xx `status` is the refusal that status names, with
+ *   its message: `MoveRefusedError` and the others from packages that cannot
+ *   import the refusals.
+ * - Any other plain `Error` (or string) is an authored refusal, and its
+ *   message is shown as a validation refusal. `defaultStatus` says only
+ *   whether the engine expects one: 400 logs it as a warning, 500 as an error.
  */
-function toError(err: unknown, defaultStatus: number): ServerFnError {
-  // The blanked error keeps the original as its `cause`: callers never see
-  // it, but the log and an operator's own report can.
-  if (err instanceof ServerFnError) {
-    return err.status >= 500 && err.message
-      ? new ServerFnError("", err.status, err.body, { cause: err })
-      : err;
+export function engineRefusal(
+  err: unknown,
+  defaultStatus = 500
+): { error: ServiceError; status: number } {
+  if (isServiceError(err)) {
+    return err.category === "internal" && err.message
+      ? internal(err, err.status)
+      : { error: err, status: err.status };
   }
-  if (isZodError(err)) return new InvalidInputError(summarizeZodIssues(err));
+  if (isZodError(err)) {
+    return refused(
+      new ValidationRefusal({ message: summarizeZodIssues(err), cause: err })
+    );
+  }
+  const kind = classify(err)?.kind;
+  if (
+    kind === "contention" ||
+    kind === "unavailable" ||
+    kind === "unauthenticated"
+  ) {
+    const known = databaseRefusal(err);
+    if (known) {
+      return refused(
+        refusal(known.category, {
+          message: known.message,
+          reason: known.reason,
+          cause: rawDatabaseError(err)
+        })
+      );
+    }
+  }
   if (
     PROGRAMMING_ERRORS.some((type) => err instanceof type) ||
     isServerFailure(err)
   ) {
-    return new ServerFnError("", 500, {}, { cause: err });
+    return internal(err, 500);
   }
 
   const { status, message } = (err ?? {}) as {
     status?: unknown;
     message?: unknown;
   };
-  if (isHttpErrorStatus(status) && status >= 500) {
-    return new ServerFnError("", status, {}, { cause: err });
-  }
+  const own = isHttpErrorStatus(status) ? status : null;
+  if (own !== null && own >= 500) return internal(err, own);
   const text = typeof err === "string" ? err : message;
-  const shown = typeof text === "string" && !isDataLayerError(err);
-  return new ServerFnError(
-    shown ? text : "",
-    isHttpErrorStatus(status) ? status : defaultStatus,
-    {},
-    shown ? undefined : { cause: err }
-  );
+  if (typeof text !== "string" || text === "" || isDataLayerError(err)) {
+    return internal(err, own ?? defaultStatus);
+  }
+  return {
+    error: refusal(own === null ? "validation" : categoryOfStatus(own), {
+      message: text,
+      cause: err
+    }),
+    status: own ?? defaultStatus
+  };
+}
+
+function refused(error: ServiceError) {
+  return { error, status: error.status };
+}
+
+/**
+ * Internal, with no message, logged at `status` (a 400 the engine expects
+ * stays a warning). The engines' callers name such a failure themselves.
+ */
+function internal(cause: unknown, status: number) {
+  return {
+    error: new InternalFailure({ message: "", cause }),
+    status
+  };
 }
 
 function isHttpErrorStatus(status: unknown): status is number {

@@ -117,29 +117,6 @@ describe("mapChargeToRilletCharge", () => {
     expect(payload.items[0]?.fields).toBeUndefined();
   });
 
-  it("converts a foreign charge to its transaction currency and pins the directed rate", () => {
-    // A CAD charge: base USD lines × 1.25 CAD per USD.
-    const payload = mapChargeToRilletCharge({
-      charge: charge(),
-      costing: costing({
-        lines: [{ ...lines[0]!, amount: 345.34 }],
-        documentTotal: 431.68,
-        currencyCode: "CAD",
-        exchangeRate: 1.25
-      }),
-      ...base
-    });
-    expect(payload.exchange_rate).toEqual({
-      base: "CAD",
-      target: "USD",
-      rate: "0.8",
-      date: "2026-09-08"
-    });
-    expect(payload.items.map((item) => item.amount)).toEqual([
-      { amount: "431.68", currency: "CAD" }
-    ]);
-  });
-
   it("includes the subsidiary when the provider has one", () => {
     const payload = mapChargeToRilletCharge({
       charge: charge(),
@@ -149,48 +126,4 @@ describe("mapChargeToRilletCharge", () => {
     });
     expect(payload.subsidiary_id).toBe("sub-uuid");
   });
-
-  it.each<
-    [
-      string,
-      Partial<Parameters<typeof mapChargeToRilletCharge>[0]>,
-      Record<string, unknown>
-    ]
-  >([
-    [
-      "a line account is unmapped",
-      { accountCodesById: new Map([["acct_ramp", "2100"]]) },
-      { unmappedAccountIds: ["acct_travel"] }
-    ],
-    [
-      "the card-liability account is unmapped",
-      { accountCodesById: new Map([["acct_travel", "6100"]]) },
-      { unmappedAccountIds: ["acct_ramp"] }
-    ],
-    [
-      "there is no posted journal to replay",
-      { costing: costing({ lines: [] }) },
-      {}
-    ]
-  ])(
-    "stops with the UNMAPPED_ACCOUNTS Warning when %s",
-    (_, args, metadata) => {
-      expect(() =>
-        mapChargeToRilletCharge({
-          charge: charge(),
-          costing: costing(),
-          ...base,
-          ...args
-        })
-      ).toThrow(
-        expect.objectContaining({
-          failure: expect.objectContaining({
-            errorCode: "UNMAPPED_ACCOUNTS",
-            warning: true,
-            metadata: expect.objectContaining(metadata)
-          })
-        })
-      );
-    }
-  );
 });

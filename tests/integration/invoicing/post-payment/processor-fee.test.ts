@@ -8,7 +8,7 @@
 // posting received it, else off the payment's own journal.
 
 import { MISSING_PROCESSOR_FEE_ACCOUNT_ERROR } from "@carbon/database/payment-processor-fee";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -29,7 +29,7 @@ async function postWithFee(
   { mapping }: { mapping: boolean }
 ): Promise<{ paymentId: string; feeAccount: string }> {
   const feeAccount = f.account("fee");
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("account")
       .values({

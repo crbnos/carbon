@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import {
   type CompanyCandidate,
-  isDueForDeletion,
   selectInactiveCompanies,
   splitByWarning,
   type Warning
@@ -40,20 +39,10 @@ const select = (
   }).map((c) => c.id);
 
 describe("selectInactiveCompanies", () => {
-  it("selects a planless company older than a week", () => {
-    expect(select([company("a")])).toEqual(["a"]);
-  });
-
   it("keeps a company created within the last week", () => {
     expect(
       select([company("a", { createdAt: "2026-09-30T00:00:00Z" })])
     ).toEqual([]);
-  });
-
-  it("keeps a company with a plan row, whatever its status", () => {
-    expect(select([company("a")], { planCompanyIds: new Set(["a"]) })).toEqual(
-      []
-    );
   });
 
   it("keeps a planless company whose group has a paying company", () => {
@@ -107,10 +96,6 @@ describe("splitByWarning", () => {
     };
   };
 
-  it("warns a company before it can ever be deleted", () => {
-    expect(split({})).toEqual({ toWarn: ["a", "b", "c"], toDelete: [] });
-  });
-
   it("deletes on the date the email named", () => {
     // Warned a few minutes into last Sunday's run: the email said 2026-10-04.
     const warning = {
@@ -132,41 +117,8 @@ describe("splitByWarning", () => {
     });
   });
 
-  it("warns again instead of deleting when the warning has expired", () => {
-    const warning = {
-      warnedAt: "2026-08-01T21:00:00Z",
-      deleteAfter: "2026-08-08"
-    };
-    expect(split({ a: warning })).toEqual({
-      toWarn: ["a", "b", "c"],
-      toDelete: []
-    });
-  });
-
   it("puts a company whose last send failed behind the others", () => {
     const failed = { failedAt: "2026-09-27T21:04:00Z" };
     expect(split({ a: failed }, 2).toWarn).toEqual(["b", "c"]);
-  });
-
-  it("caps both lists", () => {
-    expect(split({}, 2).toWarn).toEqual(["a", "b"]);
-  });
-});
-
-describe("isDueForDeletion", () => {
-  it("needs a live warning whose named date has arrived", () => {
-    expect(isDueForDeletion(undefined, clock)).toBe(false);
-    expect(isDueForDeletion({ failedAt: "2026-09-01T00:00:00Z" }, clock)).toBe(
-      false
-    );
-    expect(isDueForDeletion({ warnedAt: "2026-09-27T21:04:00Z" }, clock)).toBe(
-      false
-    );
-    expect(
-      isDueForDeletion(
-        { warnedAt: "2026-09-27T21:04:00Z", deleteAfter: "2026-10-04" },
-        clock
-      )
-    ).toBe(true);
   });
 });

@@ -5,7 +5,7 @@
 // An inspector saves one cell of the shop floor's inspection grid.
 
 import { action } from "@mes/routes/x+/inspection-lot.$id.measurement";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { inspectionLot, readLot } from "@tests/helpers/inspection-lot";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
@@ -96,7 +96,7 @@ test("a reading named for another lot than the page's is saved on neither", asyn
 
 test("a reading on a closed lot is refused", async ({ company }) => {
   const { lotId, boreId } = await inspectionLot(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("inspection")
       .set({ status: "Passed" })

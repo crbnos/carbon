@@ -12,9 +12,9 @@
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -38,7 +38,7 @@ describe("shipment create source bins", () => {
     quarantine = `${f.prefix}-q`;
     otherBin = `${f.prefix}-other`;
     otherEmptyBin = `${f.prefix}-other-empty`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values([
@@ -72,7 +72,7 @@ describe("shipment create source bins", () => {
 
   const newItem = async (key: string) => {
     const id = `${f.prefix}-item-${key}`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("item")
         .values({
@@ -99,7 +99,7 @@ describe("shipment create source bins", () => {
       projectId?: string;
     }[]
   ) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values(
@@ -135,7 +135,7 @@ describe("shipment create source bins", () => {
     lines: { itemId: string; quantity: number; fromStorageUnitId?: string }[]
   ) => {
     const warehouseTransferId = `${f.prefix}-wt-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("warehouseTransfer")
         .values({
@@ -180,7 +180,7 @@ describe("shipment create source bins", () => {
   ) => {
     const returnId = `${f.prefix}-pro-${key}`;
     const returnLineIds = lines.map((_, i) => `${returnId}-line-${i}`);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("purchaseReturnOrder")
         .values({
@@ -236,7 +236,7 @@ describe("shipment create source bins", () => {
   ) => {
     const inspectionId = `${f.prefix}-lot-${key}`;
     const ncrId = `${f.prefix}-ncr-${key}`;
-    return seed(f, async (trx) => {
+    return seedBatch(f, async (trx) => {
       const type = await trx
         .insertInto("nonConformanceType")
         .values({
@@ -330,7 +330,7 @@ describe("shipment create source bins", () => {
     lines: { itemId: string; quantityReceived: number }[]
   ) => {
     const returnId = `${f.prefix}-rma-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("salesReturnOrder")
         .values({
@@ -378,7 +378,7 @@ describe("shipment create source bins", () => {
     by: "order" | "line" = "order"
   ) => {
     const salesOrderId = `${f.prefix}-so-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("salesOrder")
         .values({
@@ -491,7 +491,7 @@ describe("shipment create source bins", () => {
       { storageUnitId: binA, quantity: 3 }
     ]);
     // An open lot of another receipt holds all 10 in quarantine.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("inspection")
         .values({
@@ -542,7 +542,7 @@ describe("shipment create source bins", () => {
     const projectId = `${f.prefix}-project`;
     const purchaseOrderId = `${f.prefix}-po-project`;
     const purchaseOrderLineId = `${f.prefix}-pol-project`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("project")
         .values({

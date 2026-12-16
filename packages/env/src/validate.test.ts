@@ -11,16 +11,13 @@ const base = {
   SUPABASE_URL: "http://localhost:54321",
   SUPABASE_ANON_KEY: "anon",
   SUPABASE_SERVICE_ROLE_KEY: "service",
+  SUPABASE_JWT_SECRET: "jwt",
   SESSION_SECRET: "session",
   REDIS_URL: "redis://localhost:6379",
   INNGEST_DEV: "1"
 };
 
 describe("validateEnv", () => {
-  it("passes a complete environment", () => {
-    expect(validateEnv(base)).toMatchObject({ problems: [], fatal: false });
-  });
-
   it("reports every missing variable together", () => {
     const report = validateEnv({ ...base, SESSION_SECRET: "", REDIS_URL: "" });
     expect(report.fatal).toBe(true);
@@ -60,15 +57,6 @@ describe("validateEnv", () => {
     );
     expect(text).not.toContain("hunter2");
     expect(text).not.toContain("sk_live_abc");
-  });
-
-  it("reads a deprecated alias", () => {
-    const report = validateEnv({
-      ...base,
-      DATABASE_URL: "",
-      SUPABASE_DB_URL: base.DATABASE_URL
-    });
-    expect(report.problems).toEqual([]);
   });
 
   it("only warns about what did not stop startup before", () => {

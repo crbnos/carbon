@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { insertCompany, newCompany, seed } from "./company";
+import { insertCompany, newCompany, seedBatch } from "./company";
 import type { Db } from "./database";
 
 export async function createReimbursement(
@@ -23,7 +23,7 @@ export async function createReimbursement(
   const costCenterDimensionId = `${prefix}-dimension-cc`;
   const projectDimensionId = `${prefix}-dimension-pj`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: {
         payable: "Liability",

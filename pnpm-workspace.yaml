@@ -91,8 +91,6 @@ supportedArchitectures:
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'
-  # GHSA-ghv9-86vm-4v8m. Exact versions only; drop from 2026-12-02, when they are 3 days old.
-  - cross-spawn@6.0.7 || 7.1.0
   # tsrs 7.1.0-beta.tsrs9 and its binaries, published 2026-12-03. Exact versions only; drop from 2026-12-06.
   - tsrs@7.1.0-beta.tsrs9
   - '@tsrs/darwin-arm64@7.1.0-beta.tsrs9'
@@ -144,9 +142,9 @@ overrides:
   "brace-expansion@1": 1.1.21
   "brace-expansion@2": 2.1.7
   "brace-expansion@5": 5.0.12
-  "cross-spawn@6": 6.0.7
-  "cross-spawn@7": 7.1.0
-  engine.io: 6.6.12
+  "cross-spawn@6": 6.0.8
+  "cross-spawn@7": 7.1.1
+  engine.io: 6.6.13
   fast-uri: 3.1.9
   fast-xml-parser: 5.12.1
   follow-redirects: 1.16.2
@@ -184,6 +182,7 @@ overrides:
   tar: 7.5.21
   tmp: 0.2.7
   turbo-stream: 3.0.0
+  unzipper: 0.12.5
   "uuid@8": 11.1.1
   "undici@5": 7.30.1
   "undici@7": 7.30.1
@@ -273,10 +272,12 @@ catalog:
   '@vercel/react-router': 1.2.6
   ai: 7.0.116
   axios: 1.20.0
+  better-result: 3.0.1
   botid: 1.5.11
   class-variance-authority: 0.7.1
   cookie: 1.1.1
-  dompurify: 3.4.17
+  dompurify: 3.5.1
+  fast-check: 4.11.0
   fastify: 5.12.6
   intl-parse-accept-language: 1.0.0
   isbot: '5'
