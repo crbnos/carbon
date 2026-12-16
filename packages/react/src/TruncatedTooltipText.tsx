@@ -17,9 +17,14 @@ type TruncatedTooltipTextProps = {
   enabled?: boolean;
 };
 
+// The label can be a badge that fits this element and cuts its own text, so the
+// descendants are measured too.
 const isTextTruncated = (element: HTMLElement) =>
   element.scrollWidth > element.clientWidth ||
-  element.scrollHeight > element.clientHeight;
+  element.scrollHeight > element.clientHeight ||
+  Array.from(element.querySelectorAll("span, div, p")).some(
+    (child) => child.clientWidth > 0 && child.scrollWidth > child.clientWidth
+  );
 
 function TruncatedTooltipText({
   children,

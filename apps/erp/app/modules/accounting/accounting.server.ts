@@ -69,6 +69,13 @@ import {
   getNextRevenueRecognitionPeriodEnd,
   importChartOfAccountsPermission,
   monthEndOf,
+  productionExceptionOptions,
+  productionItemOptions,
+  productionItemTotals,
+  productionJobOptions,
+  productionJobTotals,
+  productionLineOptions,
+  productionLineTotals,
   reportPage,
   salesDetailByCustomer,
   salesDetailOptions,
@@ -2995,8 +3002,8 @@ export const getReportViews = defineServiceFn({
  * @remarks
  * `visibility` is Private (only the creator sees it) or Company (every
  * employee reads it). `config` holds the settings of the report: the pivot of
- * an analytics report, or the tab, filters, sorts and columns of Sales Detail.
- * Returns the new view.
+ * an analytics report, or the tab, filters, sorts and columns of Sales Detail
+ * and Production. Returns the new view.
  *
  * @mcp
  */
@@ -6143,5 +6150,248 @@ export const getSalesDetailReport = defineServiceFn({
       ),
       tieOut
     };
+  }
+});
+
+/**
+ * Get a period's opening to closing work in progress by movement
+ *
+ * @remarks
+ * From posted journals, by posting date. The movements add up from `opening`
+ * to `closing`. The tie-out compares both with the Trial Balance, time absorbed
+ * with the absorption accounts, and material issued and received with the stock
+ * accounts. It is null before accounting is set up and "unavailable" when it
+ * could not be read. `cutoverDate` is the day the ledger starts. Needs View on
+ * Reporting.
+ *
+ * @param startDate - The first posting date (YYYY-MM-DD).
+ * @param endDate - The last posting date (YYYY-MM-DD).
+ *
+ * @mcp read
+ */
+export const getProductionReport = defineServiceFn({
+  input: z.object({ startDate: z.iso.date(), endDate: z.iso.date() }),
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    return service.loadProductionReport(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      startDate,
+      endDate
+    });
+  }
+});
+
+/**
+ * List the work in progress of each job in a period, by movement
+ *
+ * @remarks
+ * Jobs with a balance at either end of the period or a movement in it, newest
+ * first. `daysSinceLastActivity` counts from the job's last posting to
+ * `endDate`. Needs View on Reporting.
+ *
+ * @param startDate - The first posting date (YYYY-MM-DD).
+ * @param endDate - The last posting date (YYYY-MM-DD).
+ * @param search - Matches the job, item, customer or sales order.
+ *
+ * @mcp read
+ */
+export const getProductionReportJobs = defineServiceFn({
+  input: reportRowsInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { rows } = await service.loadProductionReportJobs(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query
+    );
+    return reportPage(rows, { limit, offset });
+  }
+});
+
+/**
+ * List what jobs consumed and produced in a period, by item
+ *
+ * @remarks
+ * Quantity and cost on each side, with the account across from work in
+ * progress. Quantities include issues and receipts that carried no cost.
+ * Needs View on Reporting.
+ *
+ * @param startDate - The first posting date (YYYY-MM-DD).
+ * @param endDate - The last posting date (YYYY-MM-DD).
+ * @param search - Matches the item or the account.
+ *
+ * @mcp read
+ */
+export const getProductionReportItems = defineServiceFn({
+  input: reportRowsInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { rows } = await service.loadProductionReportItems(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query
+    );
+    return reportPage(rows, { limit, offset });
+  }
+});
+
+/**
+ * List the ledger lines behind a period's work in progress movements
+ *
+ * @remarks
+ * In posting order, with the day the work was done beside the day it posted.
+ * The reversal of an edited time entry is one line in the ledger and one row
+ * per movement here. People are named only to a caller who can view employees.
+ * Needs View on Reporting.
+ *
+ * @param startDate - The first posting date (YYYY-MM-DD).
+ * @param endDate - The last posting date (YYYY-MM-DD).
+ * @param search - Matches the job, journal entry, item, operation or customer.
+ *
+ * @mcp read
+ */
+export const getProductionReportLines = defineServiceFn({
+  input: reportRowsInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { rows } = await service.loadProductionReportLines(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query,
+      ctx.can({ "people.employees": "View" })
+    );
+    return reportPage(rows, { limit, offset });
+  }
+});
+
+/**
+ * List the production of a period that left no cost in the ledger, and closed jobs that hold WIP
+ *
+ * @remarks
+ * Material issued or goods received at no cost, finished time with no cost or
+ * never posted, and scrap with no posting. Time is in hours. A closed job that
+ * held WIP at the end of the period and still does is listed with that WIP as
+ * its `amount`, dated its last posting in the period or before it. Newest first.
+ * Needs View on Reporting.
+ *
+ * @param startDate - The first date (YYYY-MM-DD).
+ * @param endDate - The last date (YYYY-MM-DD).
+ * @param search - Matches the job, item, operation or work center.
+ *
+ * @mcp read
+ */
+export const getProductionReportExceptions = defineServiceFn({
+  input: reportRowsInput,
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const { rows } = await service.loadProductionReportExceptions(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, startDate, endDate },
+      query
+    );
+    return reportPage(rows, { limit, offset });
+  }
+});
+
+/**
+ * The first load of a Production list: one read of the period for the rows on
+ * screen, their totals and the filter lists. Later pages and the downloads
+ * call the list's own operation.
+ */
+export const getProductionReportTab = defineServiceFn({
+  input: reportRowsInput.extend({
+    tab: z.enum(["jobs", "items", "lines", "exceptions"])
+  }),
+  permission: { "accounting.reporting": "View" },
+  async run(ctx, { tab, startDate, endDate, limit, offset, ...query }) {
+    const refused = service.refuseWithoutReporting(ctx);
+    if (refused) return refused;
+    const db = ctx.asSystem.pg;
+    const args = { companyId: ctx.company.id, startDate, endDate };
+    const page = { limit, offset };
+    switch (tab) {
+      case "jobs": {
+        const { all, rows } = await service.loadProductionReportJobs(
+          db,
+          args,
+          query
+        );
+        return {
+          tab,
+          ...reportPage(rows, page),
+          totals: productionJobTotals(rows),
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionJobOptions(all),
+            query.filters
+          )
+        };
+      }
+      case "items": {
+        const { all, rows } = await service.loadProductionReportItems(
+          db,
+          args,
+          query
+        );
+        return {
+          tab,
+          ...reportPage(rows, page),
+          totals: productionItemTotals(rows),
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionItemOptions(all),
+            query.filters
+          )
+        };
+      }
+      case "lines": {
+        const { all, rows } = await service.loadProductionReportLines(
+          db,
+          args,
+          query,
+          ctx.can({ "people.employees": "View" })
+        );
+        return {
+          tab,
+          ...reportPage(rows, page),
+          totals: productionLineTotals(rows),
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionLineOptions(all),
+            query.filters
+          )
+        };
+      }
+      case "exceptions": {
+        const { all, rows } = await service.loadProductionReportExceptions(
+          db,
+          args,
+          query
+        );
+        return {
+          tab,
+          ...reportPage(rows, page),
+          options: await service.nameFilteredValues(
+            db,
+            ctx.company.id,
+            productionExceptionOptions(all),
+            query.filters
+          )
+        };
+      }
+    }
   }
 });

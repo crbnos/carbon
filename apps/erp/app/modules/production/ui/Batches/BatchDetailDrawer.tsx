@@ -537,7 +537,10 @@ export function BatchDetailDrawer({
                     label={t`Process`}
                     value={
                       batch.process?.name ? (
-                        <Enumerable value={batch.process.name} />
+                        <Enumerable
+                          value={batch.process.name}
+                          className="max-w-full"
+                        />
                       ) : (
                         "—"
                       )
@@ -549,7 +552,10 @@ export function BatchDetailDrawer({
                     label={t`Location`}
                     value={
                       batch.location?.name ? (
-                        <Enumerable value={batch.location.name} />
+                        <Enumerable
+                          value={batch.location.name}
+                          className="max-w-full"
+                        />
                       ) : (
                         "—"
                       )
@@ -853,7 +859,7 @@ function WorkCenterFact({ batch }: { batch: JobOperationBatchDetail }) {
         label={t`Work center`}
         value={
           batch.workCenterName ? (
-            <Enumerable value={batch.workCenterName} />
+            <Enumerable value={batch.workCenterName} className="max-w-full" />
           ) : (
             "—"
           )
@@ -872,6 +878,7 @@ function WorkCenterFact({ batch }: { batch: JobOperationBatchDetail }) {
         <Combobox
           aria-label={t`Work center`}
           size="sm"
+          className="w-full min-w-0"
           value={batch.workCenterId ?? ""}
           options={options}
           placeholder={t`Auto-assigned on release`}

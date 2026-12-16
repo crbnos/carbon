@@ -846,12 +846,6 @@ msgstr "清除工作站默认值"
 msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
 
-msgid "Click to issue, scrap or request"
-msgstr "点击领料、报废或申请"
-
-msgid "Click to request"
-msgstr "点击申请"
-
 msgid "Clock In"
 msgstr "开工"
 

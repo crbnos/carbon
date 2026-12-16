@@ -6800,6 +6800,9 @@ msgstr "По номенклатуре"
 msgid "By Item"
 msgstr "По товару"
 
+msgid "By Job"
+msgstr "По производственным заказам"
+
 msgid "By Location"
 msgstr "По местоположению"
 
@@ -7511,6 +7514,9 @@ msgstr "Подлежит списанию"
 msgid "Charged on each rent invoice line"
 msgstr "Начисляется на каждую строку счета-фактуры аренды"
 
+msgid "Charged to WIP"
+msgstr "Отнесено на незавершенное производство"
+
 msgid "Charges"
 msgstr "Списания"
 
@@ -7980,11 +7986,17 @@ msgstr "Закрыто пользователем"
 msgid "Closed Date"
 msgstr "Дата закрытия"
 
+msgid "Closed Job With WIP"
+msgstr "Закрытый производственный заказ с незавершенным производством"
+
 msgid "Closing"
 msgstr "Закрытие"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Закрытие завершает договор. Каждая единица должна быть возвращена или продана и по каждому периоду выставлен счет."
+
+msgid "Closing WIP"
+msgstr "Незавершенное производство на конец"
 
 msgid "Closure blocked"
 msgstr "Закрытие заблокировано"
@@ -9298,6 +9310,9 @@ msgstr "Себестоимость, отнесенная на проекты с 
 msgid "Cost charged to Expense projects"
 msgstr "Затраты, отнесенные на проекты расходов"
 
+msgid "Cost Consumed"
+msgstr "Себестоимость израсходованного"
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Затраты входят в пул. База — это то, к чему применяется ставка пула."
 
@@ -9348,6 +9363,9 @@ msgstr "Cost Plus и Percent Complete требуют обновления."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Выставление счетов Cost Plus и доход Percent Complete требуют обновления. Выставление счетов Time & Materials и доход Right to Invoice включены."
+
+msgid "Cost Produced"
+msgstr "Себестоимость выпуска"
 
 msgid "Cost Rate"
 msgstr "Ставка затрат"
@@ -10626,6 +10644,9 @@ msgstr "Дни просрочки"
 
 msgid "Days Remaining"
 msgstr "Дней осталось"
+
+msgid "Days Since Last Activity"
+msgstr "Дней с последней активности"
 
 msgid "DCAA rules"
 msgstr "Правила DCAA"
@@ -13789,11 +13810,17 @@ msgstr "Превышает {PO_EMAIL_ATTACHMENT_LIMIT_MB} МБ всего — у
 msgid "Excepted"
 msgstr "Исключённый"
 
+msgid "Exception"
+msgstr "Исключение"
+
 msgid "Exception project"
 msgstr "Проект-исключение"
 
 msgid "Exception Project"
 msgstr "Проект исключения"
+
+msgid "Exceptions"
+msgstr "Исключения"
 
 msgid "Excess Rule"
 msgstr "Правило избытка"
@@ -17533,11 +17560,20 @@ msgstr "Производственный заказ успешно заверш�
 msgid "Job completions"
 msgstr "Завершение производственных заказов"
 
+msgid "Job cost starts on <0/>"
+msgstr "Себестоимость производственных заказов учитывается с <0/>"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "Себестоимость производственных заказов учитывается с момента настройки бухгалтерии"
+
 msgid "Job ID"
 msgstr "ID задания"
 
 msgid "Job in progress"
 msgstr "Задание в работе"
+
+msgid "Job Item"
+msgstr "Номенклатура производственного заказа"
 
 msgid "Job Location"
 msgstr "Местоположение задания"
@@ -17592,6 +17628,9 @@ msgstr "Производственный заказ запущен"
 
 msgid "Job reopened"
 msgstr "Производственный заказ переоткрыт"
+
+msgid "Job Status"
+msgstr "Статус производственного заказа"
 
 msgid "Job Traveler"
 msgstr "Маршрутный лист работы"
@@ -17829,6 +17868,9 @@ msgstr "Отклонение трудозатрат и времени станк
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Отклонение трудозатрат и времени станка (по умолчанию)"
+
+msgid "Labor and Overhead Absorption"
+msgstr "Распределение труда и накладных расходов"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Труд и детали на платежных и контрактных заказах услуг. Переходит на себестоимость продаж."
@@ -19354,6 +19396,9 @@ msgstr "Параметр ID материалов обновлен"
 msgid "Material is pre-selected"
 msgstr "Материал предварительно выбран"
 
+msgid "Material Issued and Goods Received"
+msgstr "Отпущено материалов и принято товаров"
+
 msgid "material item"
 msgstr "номенклатура материала"
 
@@ -19441,6 +19486,9 @@ msgstr "Отклонение использования материала (по
 msgid "Material Variance"
 msgstr "Отклонение по материалам"
 
+msgid "Material Without Cost"
+msgstr "Материал без себестоимости"
+
 msgid "materials"
 msgstr "Материалы"
 
@@ -19452,6 +19500,9 @@ msgstr "Материалы включены"
 
 msgid "Materials are not included"
 msgstr "Материалы не включены"
+
+msgid "Materials Issued"
+msgstr "Отпущено материалов"
 
 msgid "Materials missing a Pull From"
 msgstr "Материалы без источника"
@@ -20029,6 +20080,9 @@ msgstr "перемещено в {0}"
 #. placeholder {0}: created.stockTransferId
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Перемещено. Записано в <0>{0}</0>"
+
+msgid "Movement"
+msgstr "Движение"
 
 msgid "Movements"
 msgstr "Движения"
@@ -22168,6 +22222,9 @@ msgstr "Не требуется"
 msgid "Not now"
 msgstr "Не сейчас"
 
+msgid "Not on a Job"
+msgstr "Не по производственному заказу"
+
 msgid "Not on the page"
 msgstr "Нет на странице"
 
@@ -23101,14 +23158,23 @@ msgstr "Открыт"
 msgid "Opening"
 msgstr "Открытие"
 
+msgid "Opening at Cutover"
+msgstr "Начальный остаток на дату перехода"
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Начальный остаток амортизации, уже учтенный до добавления этого актива в Carbon (используйте 0 для новых приобретений)."
 
 msgid "Opening balances as of"
 msgstr "Открывающие остатки на"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "Незавершенное производство от начала до конца периода по производственным заказам, со сверкой с главной книгой"
+
 msgid "Opening Value"
 msgstr "Открывающая стоимость"
+
+msgid "Opening WIP"
+msgstr "Незавершенное производство на начало"
 
 msgid "Operating"
 msgstr "Операционный"
@@ -25148,6 +25214,9 @@ msgstr "Процессы (только для поставщиков)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Статус снабжения — требуется заказ, запланировано, заказано или получено. Тот же индикатор, что показан в дереве BoM."
 
+msgid "Produced"
+msgstr "Выпущено"
+
 msgid "produced item"
 msgstr "произведенная номенклатура"
 
@@ -25170,6 +25239,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "Производство"
 
+msgid "Production by Item"
+msgstr "Производство по номенклатуре"
+
+msgid "Production by Job"
+msgstr "Производство по производственным заказам"
+
 msgid "Production Dashboard"
 msgstr "Панель производства"
 
@@ -25187,6 +25262,12 @@ msgstr "События производства"
 
 msgid "Production Events"
 msgstr "События производства"
+
+msgid "Production Exceptions"
+msgstr "Исключения производства"
+
+msgid "Production Lines"
+msgstr "Строки производства"
 
 msgid "Production planning"
 msgstr "Планирование производства"
@@ -25857,6 +25938,9 @@ msgstr "Полное количество"
 msgid "Quantity Completed"
 msgstr "Завершено количество"
 
+msgid "Quantity Consumed"
+msgstr "Израсходованное количество"
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "Количество для серии {0}"
@@ -25896,6 +25980,9 @@ msgstr "Количество на изделие"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Количество товара, находящееся физически в выделенной единице хранения (полке). Становится красным, когда оно ниже необходимого количества для обеспечения."
+
+msgid "Quantity Produced"
+msgstr "Выпущенное количество"
 
 msgid "Quantity Range"
 msgstr "Диапазон количества"
@@ -26335,6 +26422,9 @@ msgstr "Запрошенная дата получения"
 msgid "Receipt voided"
 msgstr "Поступление аннулировано"
 
+msgid "Receipt Without Cost"
+msgstr "Поступление без себестоимости"
+
 msgid "Receipts"
 msgstr "Квитанции"
 
@@ -26421,6 +26511,9 @@ msgstr "Полученное количество для {itemName}"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Полученное количество еще не зачислено. Кредит-нота создана как черновик."
+
+msgid "Received to Stock"
+msgstr "Принято на склад"
 
 msgid "Received: {assetName}"
 msgstr "Получено: {assetName}"
@@ -28963,6 +29056,9 @@ msgstr "Брак / Себестоимость качества"
 msgid "scrap +{scrap}"
 msgstr "брак +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "Брак не проведен"
+
 msgid "Scrap Percent"
 msgstr "Процент брака"
 
@@ -29001,6 +29097,9 @@ msgstr "Единица брака"
 
 msgid "Scrapped"
 msgstr "Списано"
+
+msgid "Scrapped Quantity"
+msgstr "Количество брака"
 
 msgid "Search"
 msgstr "Поиск"
@@ -35001,6 +35100,9 @@ msgstr "Учтенное время будет сохранено. Операт�
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Время переведено между номерами счета с причиной и утверждающим"
 
+msgid "Time Not Posted"
+msgstr "Время не проведено"
+
 msgid "Time not posted yet"
 msgstr "Время еще не проведено"
 
@@ -35021,6 +35123,9 @@ msgstr "Параметры времени обновлены"
 
 msgid "Time Utilization"
 msgstr "Использование времени"
+
+msgid "Time Without Cost"
+msgstr "Время без себестоимости"
 
 msgid "Timecard"
 msgstr "Табель учета рабочего времени"
@@ -35542,6 +35647,9 @@ msgstr "Передать право собственности"
 
 msgid "Transfer ownership of this company to another user"
 msgstr "Передайте право собственности на эту организацию другому пользователю"
+
+msgid "Transferred to Asset"
+msgstr "Передано в основные средства"
 
 msgid "Transfers"
 msgstr "Перемещения"
@@ -36631,6 +36739,9 @@ msgstr "Переменные"
 
 msgid "Variance"
 msgstr "Отклонение"
+
+msgid "Variance at Close"
+msgstr "Отклонение при закрытии"
 
 msgid "Variance at completion"
 msgstr "Отклонение при завершении"
@@ -37951,11 +38062,17 @@ msgstr "Работа завершена"
 msgid "Work Complete"
 msgstr "Работа завершена"
 
+msgid "Work Date"
+msgstr "Дата работ"
+
 msgid "Work in process (WIP)"
 msgstr "Незавершенное производство (WIP)"
 
 msgid "Work in progress"
 msgstr "Работа в процессе"
+
+msgid "Work in Progress"
+msgstr "Незавершенное производство"
 
 msgid "Work in Progress (default)"
 msgstr "Незавершенное производство (по умолчанию)"

@@ -389,6 +389,12 @@ import {
   summarizeLeaseLiabilities,
   closeIncomeStatement,
   getTrialBalanceRows,
+  type ProductionExceptionType,
+  type ProductionReportException,
+  type ProductionReportItem,
+  type ProductionReportLine,
+  type ProductionTieOut,
+  productionReportJobs,
   queryReportRows,
   type ReportFilter,
   type ReportFilterOption,
@@ -402,9 +408,16 @@ import {
   salesDetailInvoiceRows,
   salesDetailMemoRows,
   salesDetailTotals,
+  splitWipTimeReversals,
   tieOutAccount,
   tieOutLine,
-  trialBalanceLedgerSummary
+  trialBalanceLedgerSummary,
+  type WipActivity,
+  type WipTimePart,
+  wipLineUnits,
+  wipMovementColumns,
+  wipMovementOf,
+  wipRollForward
 } from "./accounting.utils";
 import type {
   AccountLedgerLine,
@@ -26433,7 +26446,10 @@ async function readTieOutContext(
       "defaults.salesDiscountAccount",
       "defaults.salesShippingRevenueAccount",
       "defaults.deferredRevenueAccount",
-      "defaults.contractAssetAccount"
+      "defaults.contractAssetAccount",
+      "defaults.workInProgressAccount",
+      "defaults.laborAbsorptionAccount",
+      "defaults.overheadAbsorptionAccount"
     ])
     .where("company.id", "=", companyId)
     .executeTakeFirst();
@@ -27087,6 +27103,798 @@ export async function loadSalesDetail(
   });
 }
 
+type WipArgs = ReportPeriodArgs & {
+  wipAccountId: string;
+  /** The period's first day with a ledger. Stock and time move before the
+   *  accounting cutover too, and the opening journal holds their cost. */
+  ledgerStartDate: string;
+};
+
+const PRODUCTION_EVENT_REVERSAL = "Production Event Reversal";
+
+/** `closeJob` leaves a balance below this where it is. */
+const CLOSED_JOB_WIP_TOLERANCE = 0.01;
+
+/**
+ * The lines on the WIP account through the period's end, or all of them when
+ * `endDate` is null, each with the job it belongs to: the rule of
+ * `job_wip_balance` (the job's own lines and those of its outside processing
+ * receipts). A line that charged a project in place of WIP is not the job's,
+ * unless the job keeps WIP for the asset it builds.
+ */
+function selectWipLines(
+  db: Kysely<KyselyDatabase>,
+  {
+    companyId,
+    endDate,
+    wipAccountId
+  }: Pick<WipArgs, "companyId" | "wipAccountId"> & { endDate: string | null }
+) {
+  return db
+    .selectFrom("journalLine as line")
+    .innerJoin("journal", (join) =>
+      join
+        .onRef("journal.id", "=", "line.journalId")
+        .onRef("journal.companyId", "=", "line.companyId")
+    )
+    .leftJoin("journal as original", (join) =>
+      join
+        .onRef("original.id", "=", "journal.reversalOfId")
+        .onRef("original.companyId", "=", "journal.companyId")
+    )
+    .leftJoin("job as documentJob", (join) =>
+      join
+        .onRef("documentJob.id", "=", "line.documentId")
+        .onRef("documentJob.companyId", "=", "line.companyId")
+    )
+    .leftJoin(
+      sql<{
+        jobId: string;
+        documentLineReference: string;
+      }>`job_receipt_line_references(${companyId})`.as("receiptJob"),
+      (join) =>
+        join.onRef(
+          "receiptJob.documentLineReference",
+          "=",
+          "line.documentLineReference"
+        )
+    )
+    .leftJoin("job", (join) =>
+      join
+        .on(
+          "job.id",
+          "=",
+          sql<string>`coalesce("documentJob"."id", "receiptJob"."jobId")`
+        )
+        .onRef("job.companyId", "=", "line.companyId")
+    )
+    .where("line.companyId", "=", companyId)
+    .where("line.accountId", "=", wipAccountId)
+    .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
+    .$if(endDate !== null, (query) =>
+      query.where("journal.postingDate", "<=", endDate)
+    );
+}
+
+const wipLineJobId = (companyId: string) => sql<string | null>`CASE
+  WHEN NOT ("job"."fixedAssetId" IS NOT NULL AND NOT "job"."consumeToProject")
+    AND "line"."id" IN (
+      SELECT "journalLineId" FROM "projectLedger"
+      WHERE "companyId" = ${companyId} AND "journalLineId" IS NOT NULL
+    )
+  THEN NULL ELSE "job"."id" END`;
+
+// The journal names the entry's type when it posted; the entry may have
+// changed since, or be deleted. A manual reversal's own name does not say.
+const wipLineEventType = sql<string | null>`CASE
+  WHEN "line"."documentType" = 'Production Event'
+  THEN substring(coalesce("original"."description", "journal"."description")
+    from '^(Setup|Labor|Machine) Time') END`;
+
+// A project's job names its overhead apart, and can post it to this account:
+// a new company has one account for job and project WIP.
+const wipLineIsOverhead = sql<boolean>`coalesce("line"."description" IN ('WIP Account (Overhead)', 'Project Overhead'), false)`;
+
+const wipLineSourceType = sql<
+  string | null
+>`CASE WHEN "journal"."sourceType" = 'Opening Balance' THEN 'Opening Balance' END`;
+
+/** What each reversal line of a time entry takes back, for the lines posted in
+ *  the period (`splitWipTimeReversals`), with the job of each. */
+async function readWipTimeReversals(
+  db: Kysely<KyselyDatabase>,
+  args: WipArgs
+): Promise<Map<string, WipTimePart[]>> {
+  const lines = await selectWipLines(db, args)
+    .select([
+      "line.id",
+      "line.journalId",
+      "journal.reversalOfId",
+      "line.documentLineReference as eventReference",
+      wipLineEventType.as("eventType"),
+      sql<boolean>`coalesce("line"."description" = ${PRODUCTION_EVENT_REVERSAL}, false)`.as(
+        "isReversal"
+      ),
+      wipLineIsOverhead.as("isOverhead"),
+      "line.amount"
+    ])
+    .where("line.documentType", "=", "Production Event")
+    .where("line.documentLineReference", "in", (eb) =>
+      eb
+        .selectFrom("journalLine as reversal")
+        .innerJoin("journal as reversalJournal", (join) =>
+          join
+            .onRef("reversalJournal.id", "=", "reversal.journalId")
+            .onRef("reversalJournal.companyId", "=", "reversal.companyId")
+        )
+        .select("reversal.documentLineReference")
+        .where("reversal.companyId", "=", args.companyId)
+        .where("reversal.accountId", "=", args.wipAccountId)
+        .where("reversal.description", "=", PRODUCTION_EVENT_REVERSAL)
+        .where("reversalJournal.postingDate", ">=", args.startDate)
+        .where("reversalJournal.postingDate", "<=", args.endDate)
+    )
+    .orderBy("journal.createdAt")
+    .orderBy("journal.id")
+    // A repost writes the reversal first, then the new amounts.
+    .orderBy("isReversal", "desc")
+    .orderBy("line.id")
+    .execute();
+  return splitWipTimeReversals(
+    lines.map((line) => ({
+      ...line,
+      eventReference: line.eventReference ?? ""
+    }))
+  );
+}
+
+/** The WIP account's lines added up by job and by what posted them. */
+async function readWipActivity(
+  db: Kysely<KyselyDatabase>,
+  args: WipArgs
+): Promise<WipActivity[]> {
+  const jobId = wipLineJobId(args.companyId);
+  const inPeriod = sql<boolean>`"journal"."postingDate" >= ${args.startDate}::date`;
+  const isReversal = sql<boolean>`coalesce("line"."description" = ${PRODUCTION_EVENT_REVERSAL}, false)`;
+  const rows = await db
+    .with("wip", (cte) =>
+      selectWipLines(cte as Kysely<KyselyDatabase>, args).select([
+        "line.id",
+        jobId.as("jobId"),
+        "line.documentType",
+        wipLineSourceType.as("sourceType"),
+        wipLineEventType.as("eventType"),
+        wipLineIsOverhead.as("isOverhead"),
+        // Left as a row of its own: its split is worked out below.
+        sql<
+          string | null
+        >`CASE WHEN ${inPeriod} AND ${isReversal} THEN "line"."id" END`.as(
+          "reversalId"
+        ),
+        inPeriod.as("inPeriod"),
+        "line.amount",
+        "journal.postingDate"
+      ])
+    )
+    .selectFrom("wip")
+    .select([
+      "jobId",
+      "documentType",
+      "sourceType",
+      "eventType",
+      "isOverhead",
+      "reversalId",
+      sql<number>`coalesce(sum("amount") FILTER (WHERE NOT "inPeriod"), 0)`.as(
+        "opening"
+      ),
+      sql<number>`coalesce(sum("amount") FILTER (WHERE "inPeriod"), 0)`.as(
+        "amount"
+      ),
+      sql<string | null>`max("postingDate")`.as("lastPostingDate")
+    ])
+    .groupBy([
+      "jobId",
+      "documentType",
+      "sourceType",
+      "eventType",
+      "isOverhead",
+      "reversalId"
+    ])
+    .execute();
+
+  const splits = rows.some((row) => row.reversalId)
+    ? await readWipTimeReversals(db, args)
+    : new Map<string, WipTimePart[]>();
+  return rows.flatMap(({ reversalId, ...row }) => {
+    const activity = {
+      ...row,
+      opening: Number(row.opening),
+      amount: Number(row.amount)
+    };
+    const parts = reversalId ? splits.get(reversalId) : undefined;
+    return parts ? parts.map((part) => ({ ...activity, ...part })) : [activity];
+  });
+}
+
+/** What jobs received and scrapped in the period, in units. Received from the
+ *  stock ledger, which also has the receipts that carried no cost. Scrap has
+ *  no date of its own: it posts on the company's day. */
+async function readJobQuantities(
+  db: Kysely<KyselyDatabase>,
+  { companyId, ledgerStartDate, endDate }: WipArgs
+) {
+  const received = await db
+    .selectFrom("itemLedger")
+    .select([
+      "documentId as jobId",
+      sql<number>`sum("quantity")`.as("quantity")
+    ])
+    .where("companyId", "=", companyId)
+    .where("documentType", "=", "Job Receipt")
+    .where("postingDate", ">=", ledgerStartDate)
+    .where("postingDate", "<=", endDate)
+    .where("documentId", "is not", null)
+    .groupBy("documentId")
+    .execute();
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  const scrapDay = sql<string>`("productionQuantity"."createdAt" AT TIME ZONE ${timeZone})::date`;
+  const scrapped = await db
+    .selectFrom("productionQuantity")
+    .innerJoin("jobOperation", (join) =>
+      join
+        .onRef("jobOperation.id", "=", "productionQuantity.jobOperationId")
+        .onRef("jobOperation.companyId", "=", "productionQuantity.companyId")
+    )
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "jobOperation.jobId")
+        .onRef("job.companyId", "=", "jobOperation.companyId")
+    )
+    .select([
+      "job.id as jobId",
+      sql<number>`sum("productionQuantity"."quantity")`.as("quantity")
+    ])
+    .where("productionQuantity.companyId", "=", companyId)
+    .where("productionQuantity.type", "=", "Scrap")
+    .where(scrapDay, ">=", ledgerStartDate)
+    .where(scrapDay, "<=", endDate)
+    .groupBy("job.id")
+    .execute();
+  const byJob = (rows: { jobId: string | null; quantity: number }[]) =>
+    new Map(rows.map((row) => [row.jobId!, round(Number(row.quantity))]));
+  return { received: byJob(received), scrapped: byJob(scrapped) };
+}
+
+type JobQuantities = Awaited<ReturnType<typeof readJobQuantities>>;
+
+async function readReportJobs(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobIds: string[],
+  quantities: JobQuantities
+) {
+  if (jobIds.length === 0) return [];
+  const jobs = await db
+    .selectFrom("job")
+    .innerJoin("item", (join) =>
+      join
+        .onRef("item.id", "=", "job.itemId")
+        .onRef("item.companyId", "=", "job.companyId")
+    )
+    .leftJoin("itemCost", (join) =>
+      join
+        .onRef("itemCost.itemId", "=", "job.itemId")
+        .onRef("itemCost.companyId", "=", "job.companyId")
+    )
+    .leftJoin(
+      "itemPostingGroup as group",
+      "group.id",
+      "itemCost.itemPostingGroupId"
+    )
+    .leftJoin("salesOrder as order", (join) =>
+      join
+        .onRef("order.id", "=", "job.salesOrderId")
+        .onRef("order.companyId", "=", "job.companyId")
+    )
+    .leftJoin("customer", (join) =>
+      join
+        .on(
+          "customer.id",
+          "=",
+          sql<string>`coalesce("job"."customerId", "order"."customerId")`
+        )
+        .onRef("customer.companyId", "=", "job.companyId")
+    )
+    .leftJoin("location", "location.id", "job.locationId")
+    .select([
+      "job.id",
+      "job.jobId as jobNumber",
+      "job.status",
+      sql<
+        string | null
+      >`("job"."completedDate" AT TIME ZONE "location"."timezone")::date`.as(
+        "completedDate"
+      ),
+      "job.itemId",
+      "item.readableIdWithRevision as itemReadableId",
+      "item.name as itemName",
+      "itemCost.itemPostingGroupId",
+      "group.name as itemPostingGroupName",
+      "job.unitOfMeasureCode",
+      "customer.id as customerId",
+      "customer.name as customerName",
+      "job.salesOrderId",
+      "order.salesOrderId as salesOrderNumber",
+      "job.locationId",
+      "location.name as locationName"
+    ])
+    .where("job.companyId", "=", companyId)
+    .where(sql<boolean>`"job"."id" = ANY(${jobIds}::text[])`)
+    .orderBy("job.jobId", "desc")
+    .execute();
+  return jobs.map((job) => ({
+    ...job,
+    jobId: job.id,
+    quantityReceived: quantities.received.get(job.id) ?? 0,
+    quantityScrapped: quantities.scrapped.get(job.id) ?? 0
+  }));
+}
+
+/** The units of a job's stock line, with the sign of its amount: a return is
+ *  booked at a positive quantity. None on a reversal made by hand, which does
+ *  not copy the quantity of the line it reverses. */
+const wipLineQuantity = sql<
+  number | null
+>`CASE WHEN "journal"."reversalOfId" IS NULL THEN abs("line"."quantity") * sign("line"."amount") END`;
+
+/** The accounts across from WIP on job issues and receipts, with the item of
+ *  each line: the job's for a receipt, the Item dimension's for an issue. */
+async function readJobStockLines(
+  db: Kysely<KyselyDatabase>,
+  { companyId, ledgerStartDate, endDate, wipAccountId }: WipArgs
+) {
+  const rows = await db
+    .selectFrom("journal")
+    .innerJoin("journalLine as line", (join) =>
+      join
+        .onRef("line.journalId", "=", "journal.id")
+        .onRef("line.companyId", "=", "journal.companyId")
+    )
+    .innerJoin("account", "account.id", "line.accountId")
+    .leftJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "line.documentId")
+        .onRef("job.companyId", "=", "line.companyId")
+    )
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("journalLineDimension as value")
+          .innerJoin("dimension", "dimension.id", "value.dimensionId")
+          .select(["value.journalLineId", "value.valueId as itemId"])
+          .where("value.companyId", "=", companyId)
+          .where("dimension.entityType", "=", "Item")
+          .as("tag"),
+      (join) => join.onRef("tag.journalLineId", "=", "line.id")
+    )
+    .select([
+      "line.documentType",
+      "account.id as accountId",
+      "account.number",
+      "account.name",
+      "account.class",
+      sql<
+        string | null
+      >`CASE WHEN "line"."documentType" = 'Job Receipt' THEN "job"."itemId" ELSE "tag"."itemId" END`.as(
+        "movedItemId"
+      ),
+      sql<number>`sum("line"."amount")`.as("amount"),
+      sql<number>`sum(${wipLineQuantity})`.as("quantity")
+    ])
+    .where("journal.companyId", "=", companyId)
+    .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
+    .where("journal.postingDate", ">=", ledgerStartDate)
+    .where("journal.postingDate", "<=", endDate)
+    .where("line.documentType", "in", ["Job Consumption", "Job Receipt"])
+    .where("line.accountId", "<>", wipAccountId)
+    // The project's side of a job that charges its project in place of WIP.
+    // Stock the project paid for at receipt has a ledger row on both sides.
+    .where(
+      sql<boolean>`"line"."id" NOT IN (
+        SELECT "pl"."journalLineId" FROM "projectLedger" "pl"
+        WHERE "pl"."companyId" = ${companyId} AND "pl"."journalLineId" IS NOT NULL
+          AND NOT ("pl"."relocatesReceiptCharge" AND ${onInventoryAccount("pl")})
+      )`
+    )
+    .groupBy([
+      "line.documentType",
+      "account.id",
+      "account.number",
+      "account.name",
+      "account.class",
+      sql.ref("movedItemId")
+    ])
+    .execute();
+  return rows.map(({ class: accountClass, movedItemId, ...row }) => ({
+    ...row,
+    itemId: movedItemId,
+    // Cost out of the account for an issue, into it for a receipt.
+    cost: round(
+      (row.documentType === "Job Receipt" ? 1 : -1) *
+        debitSigned(accountClass ?? "Asset", Number(row.amount))
+    ),
+    quantity:
+      (row.documentType === "Job Receipt" ? 1 : -1) * Number(row.quantity)
+  }));
+}
+
+const sumOf = <T>(rows: T[], value: (row: T) => number) =>
+  rows.reduce((sum, row) => sum + value(row), 0);
+
+/**
+ * What jobs consumed and produced in the period, by item. Cost is the cost
+ * ledger's and quantity the stock ledger's, which also has the movements that
+ * carried no cost. A non-inventory item has neither: its figures are its
+ * journal lines'.
+ */
+async function readProductionItems(
+  db: Kysely<KyselyDatabase>,
+  args: WipArgs
+): Promise<{
+  items: ProductionReportItem[];
+  stock: ProductionTieOut["stock"];
+}> {
+  const { companyId, ledgerStartDate, endDate } = args;
+  const stockLines = await readJobStockLines(db, args);
+  const costed = await db
+    .selectFrom("costLedger")
+    .select(["itemId", "documentType", sql<number>`sum("cost")`.as("cost")])
+    .where("companyId", "=", companyId)
+    .where("documentType", "in", ["Job Consumption", "Job Receipt"])
+    .where("postingDate", ">=", ledgerStartDate)
+    .where("postingDate", "<=", endDate)
+    .groupBy(["itemId", "documentType"])
+    .execute();
+  const moved = await db
+    .selectFrom("itemLedger")
+    .select([
+      "itemId",
+      "documentType",
+      sql<number>`sum("quantity")`.as("quantity")
+    ])
+    .where("companyId", "=", companyId)
+    .where("documentType", "in", ["Job Consumption", "Job Receipt"])
+    .where("postingDate", ">=", ledgerStartDate)
+    .where("postingDate", "<=", endDate)
+    .groupBy(["itemId", "documentType"])
+    .execute();
+
+  const keyOf = (row: { documentType: string | null; itemId: string | null }) =>
+    `${row.documentType}:${row.itemId}`;
+  const costOf = new Map(
+    costed.map((row) => [keyOf(row), round(Number(row.cost))])
+  );
+  const quantityOf = new Map(
+    moved.map((row) => [keyOf(row), round(Number(row.quantity))])
+  );
+  const linesOf = Map.groupBy(stockLines, keyOf);
+  const itemIds = [
+    ...new Set(
+      [...costed, ...moved, ...stockLines]
+        .map((row) => row.itemId)
+        .filter((id): id is string => !!id)
+    )
+  ];
+  if (itemIds.length === 0) {
+    return { items: [], stock: [] };
+  }
+
+  const defaults = await db
+    .selectFrom("accountDefault")
+    .select(["rawMaterialsAccount", "finishedGoodsAccount"])
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const accounts = new Map(
+    (
+      await db
+        .selectFrom("account")
+        .select(["id", "number", "name"])
+        .where("id", "in", [
+          ...new Set([
+            defaults.rawMaterialsAccount,
+            defaults.finishedGoodsAccount,
+            ...stockLines.map((line) => line.accountId)
+          ])
+        ])
+        .execute()
+    ).map((account) => [account.id, account])
+  );
+  const details = await db
+    .selectFrom("item")
+    .leftJoin("itemCost", (join) =>
+      join
+        .onRef("itemCost.itemId", "=", "item.id")
+        .onRef("itemCost.companyId", "=", "item.companyId")
+    )
+    .leftJoin(
+      "itemPostingGroup as group",
+      "group.id",
+      "itemCost.itemPostingGroupId"
+    )
+    .select([
+      "item.id",
+      "item.readableIdWithRevision as itemReadableId",
+      "item.name as itemName",
+      "item.replenishmentSystem",
+      "item.itemTrackingType",
+      "item.unitOfMeasureCode",
+      "itemCost.itemPostingGroupId",
+      "group.name as itemPostingGroupName"
+    ])
+    .where("item.companyId", "=", companyId)
+    .where(sql<boolean>`"item"."id" = ANY(${itemIds}::text[])`)
+    .orderBy("item.readableIdWithRevision")
+    .execute();
+
+  const items = details.flatMap(
+    ({ id: itemId, replenishmentSystem, itemTrackingType, ...item }) => {
+      const stockAccount = resolveInventoryAccount(
+        replenishmentSystem,
+        defaults
+      ).account;
+      const rows = new Map<string, ProductionReportItem>();
+      const rowOf = (accountId: string) => {
+        const existing = rows.get(accountId);
+        if (existing) return existing;
+        const account = accounts.get(accountId);
+        const row: ProductionReportItem = {
+          ...item,
+          id: `${itemId}:${accountId}`,
+          itemId,
+          accountId,
+          accountNumber: account?.number ?? null,
+          accountName: account?.name ?? null,
+          quantityConsumed: 0,
+          costConsumed: 0,
+          quantityProduced: 0,
+          costProduced: 0
+        };
+        rows.set(accountId, row);
+        return row;
+      };
+
+      for (const [documentType, sign, quantity, cost] of [
+        ["Job Consumption", -1, "quantityConsumed", "costConsumed"],
+        ["Job Receipt", 1, "quantityProduced", "costProduced"]
+      ] as const) {
+        const key = keyOf({ documentType, itemId });
+        // The accounts its lines posted to, which the item's setup or the
+        // account defaults may no longer name.
+        const posted = linesOf.get(key) ?? [];
+        const total =
+          itemTrackingType === "Non-Inventory"
+            ? {
+                quantity: sumOf(posted, (line) => line.quantity),
+                cost: sumOf(posted, (line) => line.cost)
+              }
+            : {
+                quantity: sign * (quantityOf.get(key) ?? 0),
+                cost: sign * (costOf.get(key) ?? 0)
+              };
+        if (posted.length === 0 && !total.quantity && !total.cost) continue;
+        // The stock ledgers name no account. With several, each has what its
+        // lines posted and the first the rest, so a difference shows once.
+        const [first, ...others] = posted;
+        for (const line of others) {
+          const row = rowOf(line.accountId);
+          row[quantity] = line.quantity;
+          row[cost] = line.cost;
+        }
+        const row = rowOf(first?.accountId ?? stockAccount);
+        row[quantity] = round(
+          total.quantity - sumOf(others, (line) => line.quantity)
+        );
+        row[cost] = round(total.cost - sumOf(others, (line) => line.cost));
+      }
+      return [...rows.values()];
+    }
+  );
+
+  const stock = (["Consumed", "Produced"] as const).flatMap((direction) => {
+    const documentType =
+      direction === "Consumed" ? "Job Consumption" : "Job Receipt";
+    const reported = (item: ProductionReportItem) =>
+      direction === "Consumed" ? item.costConsumed : item.costProduced;
+    const accountIds = new Set([
+      ...stockLines
+        .filter((line) => line.documentType === documentType)
+        .map((line) => line.accountId),
+      ...items
+        .filter((item) => reported(item) !== 0)
+        .map((item) => item.accountId!)
+    ]);
+    return [...accountIds].map((accountId) => ({
+      accountId,
+      number: accounts.get(accountId)?.number ?? null,
+      name: accounts.get(accountId)?.name ?? "",
+      direction,
+      ...tieOutLine(
+        items
+          .filter((item) => item.accountId === accountId)
+          .reduce((sum, item) => sum + reported(item), 0),
+        stockLines
+          .filter(
+            (line) =>
+              line.documentType === documentType && line.accountId === accountId
+          )
+          .reduce((sum, line) => sum + line.cost, 0)
+      )
+    }));
+  });
+  return { items, stock };
+}
+
+/**
+ * Production against the ledger: WIP at both ends and time absorbed against
+ * the Trial Balance, and the By Item costs against the job lines of the stock
+ * accounts.
+ */
+async function readProductionTieOut(
+  db: Kysely<KyselyDatabase>,
+  args: WipArgs,
+  context: Awaited<ReturnType<typeof readTieOutContext>>,
+  activities: WipActivity[]
+): Promise<ProductionTieOut> {
+  const { companyId } = args;
+  const absorptionIds = [
+    ...new Set(
+      [
+        context.laborAbsorptionAccount,
+        context.overheadAbsorptionAccount
+      ].filter((id): id is string => !!id)
+    )
+  ];
+  const balances = await readTrialBalanceAccounts(db, {
+    ...args,
+    companyGroupId: context.companyGroupId,
+    accountIds: [args.wipAccountId, ...absorptionIds]
+  });
+  const wip = balances.find((row) => row.accountId === args.wipAccountId);
+  const { opening, closing } = wipRollForward(activities);
+
+  // Time charged to a project never reached WIP: it is listed with the other
+  // sources, told apart by having no line on the WIP account. An edit's journal
+  // takes back the old amount and posts the new one, and the job can have moved
+  // to a project in between, so each half is matched to its own WIP line.
+  const absorbed = absorptionIds.length
+    ? await db
+        .selectFrom("journal")
+        .innerJoin("journalLine as line", (join) =>
+          join
+            .onRef("line.journalId", "=", "journal.id")
+            .onRef("line.companyId", "=", "journal.companyId")
+        )
+        .innerJoin("account", "account.id", "line.accountId")
+        .select([
+          "line.accountId",
+          "account.class",
+          sql<string>`CASE
+        WHEN "line"."documentType" = 'Production Event' AND NOT EXISTS (
+          SELECT 1 FROM "journalLine" "wipLine"
+          WHERE "wipLine"."journalId" = "line"."journalId"
+            AND "wipLine"."companyId" = "line"."companyId"
+            AND "wipLine"."accountId" = ${args.wipAccountId}
+            AND ("wipLine"."description" IS NOT DISTINCT FROM ${PRODUCTION_EVENT_REVERSAL})
+              = ("line"."description" IS NOT DISTINCT FROM ${PRODUCTION_EVENT_REVERSAL})
+        ) THEN 'Project Time'
+        WHEN "line"."documentType" = 'Production Event' THEN 'Production Event'
+        ELSE coalesce("journal"."sourceType"::text, 'Manual')
+      END`.as("source"),
+          sql<number>`sum("line"."amount")`.as("amount")
+        ])
+        .where("journal.companyId", "=", companyId)
+        .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
+        .where("journal.postingDate", ">=", args.startDate)
+        .where("journal.postingDate", "<=", args.endDate)
+        .where("line.accountId", "in", absorptionIds)
+        .groupBy(["line.accountId", "account.class", sql.ref("source")])
+        .orderBy("source")
+        .execute()
+    : [];
+  // What the report shows as time, whether or not the line is a job's.
+  const time = activities.filter(
+    (activity) => activity.documentType === "Production Event"
+  );
+  const charged = (isOverhead: boolean) =>
+    time
+      .filter((activity) => activity.isOverhead === isOverhead)
+      .reduce((sum, activity) => sum + activity.amount, 0);
+  const { stock } = await readProductionItems(db, args);
+
+  return {
+    openingWip: tieOutLine(
+      opening,
+      Number(wip?.balanceAtDate ?? 0) - Number(wip?.netChange ?? 0)
+    ),
+    closingWip: tieOutLine(closing, Number(wip?.balanceAtDate ?? 0)),
+    absorption: balances
+      .filter((row) => absorptionIds.includes(row.accountId))
+      .map(({ accountId, number, name, class: accountClass, netChange }) => {
+        const credited = (amount: number) =>
+          round(-debitSigned(accountClass ?? "Expense", Number(amount)));
+        return tieOutAccount(
+          { accountId, number, name },
+          (accountId === context.laborAbsorptionAccount ? charged(false) : 0) +
+            (accountId === context.overheadAbsorptionAccount
+              ? charged(true)
+              : 0),
+          absorbed
+            .filter(
+              (row) =>
+                row.accountId === accountId && row.source !== "Production Event"
+            )
+            .map((row) => ({
+              sourceType: row.source,
+              amount: credited(row.amount)
+            })),
+          credited(netChange)
+        );
+      }),
+    stock
+  };
+}
+
+/** The company's WIP account and whether its ledger has started. */
+async function readWipArgs(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs
+): Promise<{
+  context: Awaited<ReturnType<typeof readTieOutContext>>;
+  cutoverDate: string | null;
+  wip: WipArgs | null;
+}> {
+  const context = await readTieOutContext(db, args.companyId);
+  const cutoverDate = context.accountingCutoverDate;
+  return {
+    context,
+    cutoverDate,
+    // Null before accounting is set up: no line is on the ledger yet.
+    wip:
+      cutoverDate && context.workInProgressAccount
+        ? {
+            ...args,
+            wipAccountId: context.workInProgressAccount,
+            ledgerStartDate:
+              args.startDate < cutoverDate ? cutoverDate : args.startDate
+          }
+        : null
+  };
+}
+
+/**
+ * The Production report's opening to closing WIP, with its tie-out:
+ * "unavailable" when it could not be read, null before accounting is set up.
+ */
+export async function loadProductionReport(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs
+) {
+  return readReportSnapshot(db, args, async (trx) => {
+    const { context, cutoverDate, wip } = await readWipArgs(trx, args);
+    if (!wip) {
+      return { cutoverDate, ...wipRollForward([]), tieOut: null };
+    }
+    const activities = await readWipActivity(trx, wip);
+    return {
+      cutoverDate,
+      ...wipRollForward(activities),
+      tieOut: await readTieOut("production", args, () =>
+        readProductionTieOut(trx, wip, context, activities)
+      )
+    };
+  });
+}
+
 function refuseReportQuery(query: ReportQuery, columns: readonly string[]) {
   const invalid = reportQueryError(query, columns);
   if (invalid) throw new ValidationRefusal({ message: invalid });
@@ -27107,9 +27915,32 @@ const REPORT_FILTER_RECORDS = {
     column: "itemId",
     records: sql`SELECT "id", "companyId", "readableIdWithRevision" AS "name" FROM "item"`
   },
+  jobItems: {
+    column: "jobItemId",
+    records: sql`SELECT "id", "companyId", "readableIdWithRevision" AS "name" FROM "item"`
+  },
+  itemPostingGroups: {
+    column: "itemPostingGroupId",
+    records: sql`SELECT "id", "companyId", "name" FROM "itemPostingGroup"`
+  },
+  jobs: {
+    column: "jobId",
+    records: sql`SELECT "id", "companyId", "jobId" AS "name" FROM "job"`
+  },
   locations: {
     column: "locationId",
     records: sql`SELECT "id", "companyId", "name" FROM "location"`
+  },
+  employees: {
+    column: "employeeId",
+    records: sql`SELECT "employee"."id", "employee"."companyId", "user"."fullName" AS "name"
+      FROM "employee" JOIN "user" ON "user"."id" = "employee"."id"`
+  },
+  accounts: {
+    column: "accountId",
+    records: sql`SELECT "account"."id", "company"."id" AS "companyId",
+        concat_ws(' ', "account"."number", "account"."name") AS "name"
+      FROM "account" JOIN "company" ON "company"."companyGroupId" = "account"."companyGroupId"`
   }
 } as const;
 
@@ -27146,4 +27977,676 @@ export async function nameFilteredValues<
     )
   );
   return { ...options, ...Object.fromEntries(named.flat()) };
+}
+
+const PRODUCTION_JOB_COLUMNS = [
+  "jobId",
+  "jobNumber",
+  "status",
+  "completedDate",
+  "itemId",
+  "itemReadableId",
+  "itemPostingGroupId",
+  "itemPostingGroupName",
+  "customerId",
+  "customerName",
+  "salesOrderId",
+  "salesOrderNumber",
+  "locationId",
+  "locationName",
+  "quantityReceived",
+  "quantityScrapped",
+  "openingWip",
+  ...Object.values(wipMovementColumns),
+  "closingWip",
+  "lastActivityDate",
+  "daysSinceLastActivity"
+];
+
+/** The By Job rows, newest job first: all of the period's, and those the query
+ *  keeps. */
+export async function loadProductionReportJobs(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs,
+  query: ReportQuery
+) {
+  refuseReportQuery(query, PRODUCTION_JOB_COLUMNS);
+  const all = await readReportSnapshot(db, args, async (trx) => {
+    const { wip } = await readWipArgs(trx, args);
+    if (!wip) return [];
+    const activities = await readWipActivity(trx, wip);
+    const quantities = await readJobQuantities(trx, wip);
+    const jobIds = new Set([
+      ...activities.flatMap(({ jobId }) => (jobId ? [jobId] : [])),
+      ...quantities.received.keys(),
+      ...quantities.scrapped.keys()
+    ]);
+    return productionReportJobs(
+      activities,
+      await readReportJobs(trx, args.companyId, [...jobIds], quantities),
+      args.endDate
+    );
+  });
+  const rows = queryReportRows(all, query, (row) => [
+    row.jobNumber,
+    row.itemReadableId,
+    row.itemName,
+    row.customerName,
+    row.salesOrderNumber
+  ]);
+  return { all, rows };
+}
+
+const PRODUCTION_ITEM_COLUMNS = [
+  "itemId",
+  "itemReadableId",
+  "itemName",
+  "itemPostingGroupId",
+  "itemPostingGroupName",
+  "accountId",
+  "accountNumber",
+  "quantityConsumed",
+  "costConsumed",
+  "quantityProduced",
+  "costProduced"
+];
+
+export async function loadProductionReportItems(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs,
+  query: ReportQuery
+) {
+  refuseReportQuery(query, PRODUCTION_ITEM_COLUMNS);
+  const all = await readReportSnapshot(db, args, async (trx) => {
+    const { wip } = await readWipArgs(trx, args);
+    return wip ? (await readProductionItems(trx, wip)).items : [];
+  });
+  const rows = queryReportRows(all, query, (row) => [
+    row.itemReadableId,
+    row.itemName,
+    row.accountNumber,
+    row.accountName
+  ]);
+  return { all, rows };
+}
+
+/** The operations, work days and people behind the WIP lines of a period. */
+async function readWipLineSources(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  references: string[]
+) {
+  const idsOf = (prefix: string) =>
+    references.flatMap((reference) =>
+      reference.startsWith(prefix) ? [reference.slice(prefix.length)] : []
+    );
+  const events = await db
+    .selectFrom("productionEvent as event")
+    .innerJoin("jobOperation", (join) =>
+      join
+        .onRef("jobOperation.id", "=", "event.jobOperationId")
+        .onRef("jobOperation.companyId", "=", "event.companyId")
+    )
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "jobOperation.jobId")
+        .onRef("job.companyId", "=", "jobOperation.companyId")
+    )
+    .innerJoin("location", "location.id", "job.locationId")
+    .leftJoin("user", "user.id", "event.employeeId")
+    .select([
+      "event.id",
+      "event.employeeId",
+      "user.fullName as employeeName",
+      "jobOperation.description as operation",
+      sql<string>`("event"."startTime" AT TIME ZONE "location"."timezone")::date`.as(
+        "workDate"
+      )
+    ])
+    .where("event.companyId", "=", companyId)
+    .where(
+      sql<boolean>`"event"."id" = ANY(${idsOf(journalReference.to.productionEvent(""))}::text[])`
+    )
+    .execute();
+  const operations = await db
+    .selectFrom("jobOperation")
+    .select(["id", "description as operation"])
+    .where("companyId", "=", companyId)
+    .where(
+      sql<boolean>`"id" = ANY(${[
+        ...idsOf(journalReference.to.materialIssue("")),
+        ...idsOf("jobOperationScrap:")
+      ]}::text[])`
+    )
+    .execute();
+  const receipts = await db
+    .selectFrom("purchaseOrderLine as line")
+    .innerJoin("jobOperation", (join) =>
+      join
+        .onRef("jobOperation.id", "=", "line.jobOperationId")
+        .onRef("jobOperation.companyId", "=", "line.companyId")
+    )
+    .select(["line.id", "jobOperation.description as operation"])
+    .where("line.companyId", "=", companyId)
+    .where(
+      sql<boolean>`"line"."id" = ANY(${idsOf(journalReference.to.receipt(""))}::text[])`
+    )
+    .execute();
+  type Source = {
+    operation: string | null;
+    workDate?: string;
+    employeeId?: string | null;
+    employeeName?: string | null;
+  };
+  return new Map<string, Source>([
+    ...events.map(({ id, ...event }): [string, Source] => [
+      journalReference.to.productionEvent(id),
+      event
+    ]),
+    ...operations.flatMap(({ id, operation }): [string, Source][] => [
+      [journalReference.to.materialIssue(id), { operation }],
+      [`jobOperationScrap:${id}`, { operation }]
+    ]),
+    ...receipts.map(({ id, operation }): [string, Source] => [
+      journalReference.to.receipt(id),
+      { operation }
+    ])
+  ]);
+}
+
+async function readProductionLines(
+  db: Kysely<KyselyDatabase>,
+  args: WipArgs
+): Promise<ProductionReportLine[]> {
+  const { companyId, startDate } = args;
+  const lines = await selectWipLines(db, args)
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("journalLineDimension as value")
+          .innerJoin("dimension", "dimension.id", "value.dimensionId")
+          .select(["value.journalLineId", "value.valueId as itemId"])
+          .where("value.companyId", "=", companyId)
+          .where("dimension.entityType", "=", "Item")
+          .as("tag"),
+      (join) => join.onRef("tag.journalLineId", "=", "line.id")
+    )
+    .select([
+      "line.id",
+      "line.journalId",
+      "journal.journalEntryId as journalNumber",
+      "journal.description",
+      "journal.postingDate",
+      wipLineJobId(companyId).as("jobId"),
+      "line.documentType",
+      "line.documentLineReference",
+      wipLineSourceType.as("sourceType"),
+      wipLineEventType.as("eventType"),
+      wipLineIsOverhead.as("isOverhead"),
+      "tag.itemId",
+      wipLineQuantity.as("quantity"),
+      "line.amount"
+    ])
+    .where("journal.postingDate", ">=", startDate)
+    .orderBy("journal.postingDate")
+    .orderBy("journal.journalEntryId")
+    .orderBy("line.id")
+    .execute();
+  const splits = await readWipTimeReversals(db, args);
+  const sources = await readWipLineSources(db, companyId, [
+    ...new Set(
+      lines.flatMap(({ documentLineReference }) =>
+        documentLineReference ? [documentLineReference] : []
+      )
+    )
+  ]);
+  const jobs = new Map(
+    (
+      await readReportJobs(
+        db,
+        companyId,
+        [...new Set(lines.flatMap(({ jobId }) => (jobId ? [jobId] : [])))],
+        { received: new Map(), scrapped: new Map() }
+      )
+    ).map((job) => [job.id, job])
+  );
+  const items = new Map(
+    (
+      await db
+        .selectFrom("item")
+        .select(["id", "readableIdWithRevision as itemReadableId", "name"])
+        .where("companyId", "=", companyId)
+        .where(
+          sql<boolean>`"id" = ANY(${[...new Set(lines.flatMap(({ itemId }) => (itemId ? [itemId] : [])))]}::text[])`
+        )
+        .execute()
+    ).map((item) => [item.id, item])
+  );
+
+  return lines.flatMap((line) => {
+    const job = line.jobId ? jobs.get(line.jobId) : undefined;
+    const source = sources.get(line.documentLineReference ?? "");
+    const tagged = line.itemId ? items.get(line.itemId) : undefined;
+    // An issue's item is the material; every other line moves the job's.
+    const item =
+      tagged ??
+      (job && line.documentType !== "Job Consumption"
+        ? {
+            id: job.itemId,
+            itemReadableId: job.itemReadableId,
+            name: job.itemName
+          }
+        : undefined);
+    const movement = wipMovementOf(line);
+    const row = {
+      journalId: line.journalId,
+      journalNumber: line.journalNumber,
+      jobId: line.jobId,
+      jobNumber: job?.jobNumber ?? null,
+      jobStatus: job?.status ?? null,
+      operation: source?.operation ?? null,
+      itemId: item?.id ?? null,
+      itemReadableId: item?.itemReadableId ?? null,
+      itemName: item?.name ?? null,
+      jobItemId: job?.itemId ?? null,
+      jobItemReadableId: job?.itemReadableId ?? null,
+      itemPostingGroupId: job?.itemPostingGroupId ?? null,
+      itemPostingGroupName: job?.itemPostingGroupName ?? null,
+      customerId: job?.customerId ?? null,
+      customerName: job?.customerName ?? null,
+      locationId: job?.locationId ?? null,
+      locationName: job?.locationName ?? null,
+      description: line.description,
+      // A time line's quantity is always 1, which counts nothing.
+      quantity:
+        line.documentType === "Production Event" || line.quantity === null
+          ? null
+          : wipLineUnits(movement, Number(line.quantity)),
+      workDate: source?.workDate ?? null,
+      postingDate: line.postingDate,
+      employeeId: source?.employeeId ?? null,
+      employeeName: source?.employeeName ?? null
+    };
+    const parts = splits.get(line.id);
+    return parts
+      ? parts.map((part, index) => ({
+          ...row,
+          id: `${line.id}:${index}`,
+          movement: wipMovementOf({ ...line, ...part }),
+          amount: part.amount
+        }))
+      : [
+          {
+            ...row,
+            id: line.id,
+            movement,
+            amount: round(Number(line.amount))
+          }
+        ];
+  });
+}
+
+const PRODUCTION_LINE_COLUMNS = [
+  "movement",
+  "journalNumber",
+  "jobId",
+  "jobNumber",
+  "jobStatus",
+  "operation",
+  "itemId",
+  "itemReadableId",
+  "jobItemId",
+  "jobItemReadableId",
+  "itemPostingGroupId",
+  "itemPostingGroupName",
+  "customerId",
+  "customerName",
+  "locationId",
+  "locationName",
+  "quantity",
+  "amount",
+  "workDate",
+  "postingDate"
+];
+
+/**
+ * The WIP lines of a period, in posting order. Without `withEmployee` the
+ * people are blank, and a filter or sort by them is refused.
+ */
+export async function loadProductionReportLines(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs,
+  query: ReportQuery,
+  withEmployee: boolean
+) {
+  const columns = [...PRODUCTION_LINE_COLUMNS, "employeeId", "employeeName"];
+  refuseReportQuery(query, columns);
+  // A colleague's company view can name the employee.
+  if (!withEmployee && reportQueryError(query, PRODUCTION_LINE_COLUMNS)) {
+    throw new ValidationRefusal({
+      message: "Filtering or sorting by employee needs View on Employees"
+    });
+  }
+  const all = await readReportSnapshot(db, args, async (trx) => {
+    const { wip } = await readWipArgs(trx, args);
+    if (!wip) return [];
+    const lines = await readProductionLines(trx, wip);
+    return withEmployee
+      ? lines
+      : lines.map((line) => ({
+          ...line,
+          employeeId: null,
+          employeeName: null
+        }));
+  });
+  const rows = queryReportRows(all, query, (row) => [
+    row.jobNumber,
+    row.journalNumber,
+    row.itemReadableId,
+    row.itemName,
+    row.operation,
+    row.customerName,
+    row.employeeName
+  ]);
+  return { all, rows };
+}
+
+/**
+ * The closed jobs that held WIP at the period's end and still do. `closeJob`
+ * writes a job's WIP off, so one that holds any has cost no one will clear: the
+ * write-off failed, or something posted after it. Both dates count because a
+ * job has no closed date: one that held WIP at the period's end can have been
+ * closed, and written off, since.
+ */
+async function readClosedJobsWithWip(
+  db: Kysely<KyselyDatabase>,
+  { companyId, endDate, wipAccountId }: WipArgs
+) {
+  const atEnd = sql<number>`coalesce(sum("line"."amount") FILTER (WHERE "journal"."postingDate" <= ${endDate}::date), 0)`;
+  const balance = sql<number>`sum("line"."amount")`;
+  return selectWipLines(db, { companyId, endDate: null, wipAccountId })
+    .select([
+      "job.id as jobId",
+      "job.itemId",
+      sql<string>`max("journal"."postingDate") FILTER (WHERE "journal"."postingDate" <= ${endDate}::date)`.as(
+        "date"
+      ),
+      balance.as("amount")
+    ])
+    .where("job.status", "=", "Closed")
+    .where(wipLineJobId(companyId), "is not", null)
+    .groupBy(["job.id", "job.itemId"])
+    .having(sql<boolean>`abs(${atEnd}) >= ${CLOSED_JOB_WIP_TOLERANCE}`)
+    .having(sql<boolean>`abs(${balance}) >= ${CLOSED_JOB_WIP_TOLERANCE}`)
+    .$narrowType<{ jobId: string }>()
+    .execute();
+}
+
+/**
+ * What production left out of the ledger in the period (stock issued to or
+ * received from a job at no cost, time with no cost or never posted, scrap with
+ * no posting), and the closed jobs that still hold WIP. Newest first.
+ */
+async function readProductionExceptions(
+  db: Kysely<KyselyDatabase>,
+  args: WipArgs
+): Promise<ProductionReportException[]> {
+  const { companyId, ledgerStartDate, endDate } = args;
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  const { rows: movements } = await sql<{
+    type: ProductionExceptionType;
+    id: string;
+    date: string;
+    jobId: string;
+    itemId: string | null;
+    operation: string | null;
+    workCenter: string | null;
+    quantity: number;
+  }>`
+    WITH "moved" AS (
+      SELECT "documentType", "documentId" AS "jobId", "itemId", "postingDate",
+             sum("quantity") AS "quantity"
+      FROM "itemLedger"
+      WHERE "companyId" = ${companyId}
+        AND "documentType" IN ('Job Consumption', 'Job Receipt')
+        AND "postingDate" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
+      GROUP BY 1, 2, 3, 4
+    ),
+    "costed" AS (
+      SELECT "documentType", "documentId" AS "jobId", "itemId", "postingDate",
+             sum("quantity") AS "quantity"
+      FROM "costLedger"
+      WHERE "companyId" = ${companyId}
+        AND "documentType" IN ('Job Consumption', 'Job Receipt')
+        AND "postingDate" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
+        AND "cost" <> 0
+      GROUP BY 1, 2, 3, 4
+    ),
+    "uncosted" AS (
+      SELECT "moved"."documentType", "moved"."jobId", "moved"."itemId", "moved"."postingDate",
+             round("moved"."quantity" - coalesce("costed"."quantity", 0), 5) AS "quantity"
+      FROM "moved"
+      LEFT JOIN "costed" ON "costed"."documentType" = "moved"."documentType"
+                        AND "costed"."jobId" = "moved"."jobId"
+                        AND "costed"."itemId" = "moved"."itemId"
+                        AND "costed"."postingDate" = "moved"."postingDate"
+    ),
+    "work" AS (
+      SELECT "operation"."id" AS "jobOperationId", "operation"."description" AS "operation",
+             "job"."id" AS "jobId", "job"."itemId", "location"."timezone"
+      FROM "jobOperation" "operation"
+      JOIN "job" ON "job"."id" = "operation"."jobId"
+                AND "job"."companyId" = "operation"."companyId"
+      JOIN "location" ON "location"."id" = "job"."locationId"
+      WHERE "operation"."companyId" = ${companyId}
+    ),
+    "entry" AS (
+      SELECT "event"."id", "event"."postedToGL", "event"."workCenterId",
+             "event"."duration", "work".*,
+             ("event"."endTime" AT TIME ZONE "work"."timezone")::date AS "date"
+      FROM "productionEvent" "event"
+      JOIN "work" ON "work"."jobOperationId" = "event"."jobOperationId"
+      WHERE "event"."companyId" = ${companyId}
+        AND "event"."endTime" IS NOT NULL
+        AND "event"."duration" > 0
+    )
+    SELECT CASE "documentType" WHEN 'Job Receipt'
+             THEN 'Receipt Without Cost' ELSE 'Material Without Cost' END AS "type",
+           "documentType" || ':' || "jobId" || ':' || "itemId" || ':' ||
+             "postingDate" AS "id",
+           "postingDate" AS "date", "jobId", "itemId",
+           NULL AS "operation", NULL AS "workCenter",
+           CASE "documentType" WHEN 'Job Receipt'
+             THEN "quantity" ELSE -"quantity" END AS "quantity"
+    FROM "uncosted"
+    WHERE "quantity" <> 0
+    UNION ALL
+    SELECT CASE WHEN "entry"."postedToGL"
+             THEN 'Time Without Cost' ELSE 'Time Not Posted' END,
+           "entry"."id", "entry"."date", "entry"."jobId", "entry"."itemId",
+           "entry"."operation", "workCenter"."name", "entry"."duration" / 3600.0
+    FROM "entry"
+    LEFT JOIN "workCenter" ON "workCenter"."id" = "entry"."workCenterId"
+    WHERE "entry"."date" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
+      AND (
+        NOT "entry"."postedToGL"
+        OR NOT EXISTS (
+          SELECT 1 FROM "journalLine"
+          WHERE "journalLine"."companyId" = ${companyId}
+            AND "journalLine"."documentType" = 'Production Event'
+            AND "journalLine"."documentId" = "entry"."jobId"
+            AND "journalLine"."documentLineReference" = 'production-event:' || "entry"."id"
+        )
+        -- Labor a certified timesheet carries: the timesheet posts its cost.
+        AND NOT EXISTS (
+          SELECT 1 FROM "timesheetEntry"
+          WHERE "timesheetEntry"."productionEventId" = "entry"."id"
+            AND "timesheetEntry"."companyId" = ${companyId}
+        )
+      )
+    UNION ALL
+    SELECT 'Scrap Not Posted',
+           'Scrap:' || "scrap"."jobOperationId" || ':' || "scrap"."date",
+           "scrap"."date", "scrap"."jobId", "scrap"."itemId",
+           "scrap"."operation", NULL,
+           "scrap"."quantity" - coalesce("posted"."quantity", 0)
+    FROM (
+      SELECT "work"."jobOperationId", "work"."jobId", "work"."itemId", "work"."operation",
+             ("recorded"."createdAt" AT TIME ZONE ${timeZone})::date AS "date",
+             sum("recorded"."quantity") AS "quantity"
+      FROM "productionQuantity" "recorded"
+      JOIN "work" ON "work"."jobOperationId" = "recorded"."jobOperationId"
+      WHERE "recorded"."companyId" = ${companyId} AND "recorded"."type" = 'Scrap'
+      GROUP BY 1, 2, 3, 4, 5
+    ) "scrap"
+    LEFT JOIN (
+      SELECT "reference", "date", sum("quantity") AS "quantity"
+      FROM (
+        -- Both lines of a scrap journal carry the units.
+        SELECT "line"."documentLineReference" AS "reference",
+               "journal"."postingDate" AS "date", max("line"."quantity") AS "quantity"
+        FROM "journal"
+        JOIN "journalLine" "line" ON "line"."journalId" = "journal"."id"
+                                 AND "line"."companyId" = "journal"."companyId"
+        WHERE "journal"."companyId" = ${companyId}
+          AND "journal"."status" = ANY(${[...GL_JOURNAL_STATUSES]}::"journalEntryStatus"[])
+          AND "journal"."postingDate" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
+          AND "journal"."reversalOfId" IS NULL
+          AND "line"."documentType" = 'Scrap'
+        GROUP BY "journal"."id", 1, 2
+      ) "scrapJournal"
+      GROUP BY 1, 2
+    ) "posted" ON "posted"."reference" = 'jobOperationScrap:' || "scrap"."jobOperationId"
+              AND "posted"."date" = "scrap"."date"
+    WHERE "scrap"."date" BETWEEN ${ledgerStartDate}::date AND ${endDate}::date
+      AND "scrap"."quantity" > coalesce("posted"."quantity", 0)
+      -- Scrap takes out the material of its operation and those before it. With
+      -- no material that has a cost there is nothing to post.
+      AND EXISTS (
+        SELECT 1
+        FROM "jobOperation" "scrapped"
+        JOIN "jobOperation" "reached"
+          ON "reached"."jobMakeMethodId" = "scrapped"."jobMakeMethodId"
+         AND "reached"."companyId" = "scrapped"."companyId"
+         AND ("reached"."id" = "scrapped"."id" OR "reached"."order" < "scrapped"."order")
+        JOIN "jobMaterial" "material"
+          ON "material"."jobOperationId" = "reached"."id"
+         AND "material"."companyId" = "reached"."companyId"
+        LEFT JOIN "jobMakeMethod" "kit"
+          ON "material"."kit" AND "kit"."parentMaterialId" = "material"."id"
+         AND "kit"."companyId" = "material"."companyId"
+        LEFT JOIN "jobMaterial" "kitted"
+          ON "kitted"."jobMakeMethodId" = "kit"."id"
+         AND "kitted"."companyId" = "kit"."companyId"
+        JOIN "itemCost" "cost"
+          ON "cost"."itemId" = coalesce("kitted"."itemId", "material"."itemId")
+         AND "cost"."companyId" = "material"."companyId"
+        WHERE "scrapped"."id" = "scrap"."jobOperationId"
+          AND "scrapped"."companyId" = ${companyId}
+          AND coalesce("kitted"."methodType", "material"."methodType") <> 'Make to Order'
+          AND greatest("cost"."unitCost", "cost"."standardCost") > 0
+      )
+  `.execute(db);
+  const closedJobs = await readClosedJobsWithWip(db, args);
+  const rows = [
+    ...movements.map((row) => ({ ...row, amount: null })),
+    ...closedJobs.map((row) => ({
+      ...row,
+      type: "Closed Job With WIP" as const,
+      id: `Closed Job:${row.jobId}`,
+      operation: null,
+      workCenter: null,
+      quantity: null,
+      amount: round(Number(row.amount))
+    }))
+  ].toSorted(
+    (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)
+  );
+
+  const jobs = new Map(
+    (
+      await readReportJobs(
+        db,
+        companyId,
+        [...new Set(rows.map((row) => row.jobId))],
+        { received: new Map(), scrapped: new Map() }
+      )
+    ).map((job) => [job.id, job])
+  );
+  const items = new Map(
+    (
+      await db
+        .selectFrom("item")
+        .select([
+          "id",
+          "readableIdWithRevision as itemReadableId",
+          "name",
+          "unitOfMeasureCode"
+        ])
+        .where("companyId", "=", companyId)
+        .where(
+          sql<boolean>`"id" = ANY(${[...new Set(rows.map((row) => row.itemId))]}::text[])`
+        )
+        .execute()
+    ).map((item) => [item.id, item])
+  );
+  return rows.flatMap((row) => {
+    const job = jobs.get(row.jobId);
+    if (!job) return [];
+    const item = row.itemId ? items.get(row.itemId) : undefined;
+    const isTime =
+      row.type === "Time Without Cost" || row.type === "Time Not Posted";
+    return [
+      {
+        ...row,
+        jobNumber: job.jobNumber,
+        itemReadableId: item?.itemReadableId ?? null,
+        itemName: item?.name ?? null,
+        quantity: row.quantity === null ? null : round(Number(row.quantity)),
+        unitOfMeasureCode:
+          row.quantity === null
+            ? null
+            : isTime
+              ? "HUR"
+              : (item?.unitOfMeasureCode ?? null),
+        locationId: job.locationId,
+        customerId: job.customerId
+      }
+    ];
+  });
+}
+
+const PRODUCTION_EXCEPTION_COLUMNS = [
+  "type",
+  "date",
+  "jobId",
+  "jobNumber",
+  "itemId",
+  "itemReadableId",
+  "operation",
+  "workCenter",
+  "quantity",
+  "amount",
+  "locationId",
+  "customerId"
+];
+
+export async function loadProductionReportExceptions(
+  db: Kysely<KyselyDatabase>,
+  args: ReportPeriodArgs,
+  query: ReportQuery
+) {
+  refuseReportQuery(query, PRODUCTION_EXCEPTION_COLUMNS);
+  const all = await readReportSnapshot(db, args, async (trx) => {
+    const { wip } = await readWipArgs(trx, args);
+    return wip ? readProductionExceptions(trx, wip) : [];
+  });
+  const rows = queryReportRows(all, query, (row) => [
+    row.jobNumber,
+    row.itemReadableId,
+    row.itemName,
+    row.operation,
+    row.workCenter
+  ]);
+  return { all, rows };
 }

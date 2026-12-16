@@ -846,12 +846,6 @@ msgstr "Effacer la station par défaut"
 msgid "Click or drop to replace"
 msgstr "Cliquer ou déposer pour remplacer"
 
-msgid "Click to issue, scrap or request"
-msgstr "Cliquer pour faire une sortie de stock, un rebut ou une demande"
-
-msgid "Click to request"
-msgstr "Cliquez pour demander"
-
 msgid "Clock In"
 msgstr "Pointage début"
 
