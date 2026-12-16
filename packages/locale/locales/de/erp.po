@@ -25049,6 +25049,9 @@ msgstr "Seriennummern-Etikett dieses Artikels drucken, wenn der letzte Arbeitsga
 msgid "Print travelers at the pick"
 msgstr "Laufkarten bei der Kommissionierung drucken"
 
+msgid "Printed on every invoice"
+msgstr "Wird auf jeder Rechnung gedruckt"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Gedruckt auf den Bestellungen, die Sie genehmigen."
 

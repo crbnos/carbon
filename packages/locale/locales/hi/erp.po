@@ -25049,6 +25049,9 @@ msgstr "जब किसी जॉब का अंतिम ऑपरेशन 
 msgid "Print travelers at the pick"
 msgstr "पिकिंग पर ट्रैवलर प्रिंट करें"
 
+msgid "Printed on every invoice"
+msgstr "हर चालान पर छपता है"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "उन क्रय आदेशों पर प्रिंट किया गया जिन्हें आप अनुमोदित करते हैं।"
 

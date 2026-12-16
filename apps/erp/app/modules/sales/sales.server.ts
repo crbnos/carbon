@@ -5673,6 +5673,7 @@ const rentalBooleanTerms = new Set<string>([
 // yet.
 const rentalActiveTerms = new Set<string>([
   "paymentTermId",
+  "customerReference",
   "taxPercent",
   "taxCodeId",
   "customerLocationId"
@@ -5683,7 +5684,7 @@ const rentalActiveTerms = new Set<string>([
  *
  * @remarks
  * A Draft agreement takes any term. An Active one takes only the payment
- * terms, the tax code, the tax percent and the Rental Site: they apply to the
+ * terms, the customer PO, the tax code, the tax percent and the Rental Site: they apply to the
  * invoices drafted from then on, and invoices already drafted keep theirs.
  * The Rental Site must be a location of the agreement's customer. The terms are checked as a whole (an end date after the start, a purchase
  * option reasonably certain needs an end date), so the stored terms are
@@ -5715,7 +5716,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       return new RuleRefusal({
         message:
           agreement.status === "Active"
-            ? "Only the payment terms, tax and Rental Site of an Active rental agreement can be changed"
+            ? "Only the payment terms, customer PO, tax and Rental Site of an Active rental agreement can be changed"
             : "Only a Draft rental agreement's terms can be edited"
       });
     }
@@ -5725,6 +5726,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       unknown
     > = {
       customerId: agreement.customerId,
+      customerReference: agreement.customerReference,
       customerLocationId: agreement.customerLocationId,
       customerContactId: agreement.customerContactId,
       salesPersonId: agreement.salesPersonId,
@@ -5829,7 +5831,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       ...data
     } = validation.data;
 
-    // A tax code, its rate, the payment terms and the Rental Site are read
+    // A tax code, its rate, the payment terms, the PO and the Rental Site are read
     // when each invoice is drafted; an Active agreement writes only those.
     const update = isActiveTerm
       ? await service.updateRentalAgreementInvoiceTerms(client, {
@@ -5840,12 +5842,14 @@ export const setRentalAgreementTerm = defineServiceFn({
           terms:
             field === "paymentTermId"
               ? { paymentTermId: data.paymentTermId ?? null }
-              : field === "customerLocationId"
-                ? { customerLocationId: data.customerLocationId ?? null }
-                : {
-                    taxPercent: data.taxPercent,
-                    taxCodeId: (terms.taxCodeId as string | null) ?? null
-                  }
+              : field === "customerReference"
+                ? { customerReference: data.customerReference ?? null }
+                : field === "customerLocationId"
+                  ? { customerLocationId: data.customerLocationId ?? null }
+                  : {
+                      taxPercent: data.taxPercent,
+                      taxCodeId: (terms.taxCodeId as string | null) ?? null
+                    }
         })
       : await service.updateRentalAgreement(client, {
           ...data,

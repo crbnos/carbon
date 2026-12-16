@@ -25049,6 +25049,9 @@ msgstr "製造指図の最終工程が完了したら、その品目のシリア
 msgid "Print travelers at the pick"
 msgstr "ピッキング時に現品票を印刷"
 
+msgid "Printed on every invoice"
+msgstr "すべての請求書に印刷されます"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "あなたが承認した発注書に印刷されています。"
 

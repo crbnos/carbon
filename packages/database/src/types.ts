@@ -71077,6 +71077,7 @@ export type Database = {
           customerContactId: string | null;
           customerId: string;
           customerLocationId: string | null;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -71115,6 +71116,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate: number;
@@ -71152,6 +71154,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId?: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate?: number;
@@ -107636,6 +107639,7 @@ export type Database = {
           customerId: string;
           customerLocationId: string | null;
           customerName: string;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;

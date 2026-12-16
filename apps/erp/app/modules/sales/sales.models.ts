@@ -1687,6 +1687,8 @@ export const rentalAgreementValidator = z
     id: zfd.text(z.string().optional()),
     rentalAgreementId: zfd.text(z.string().optional()),
     customerId: z.string().min(1, { message: "Customer is required" }),
+    /** The customer's PO: every invoice drafted copies it. */
+    customerReference: zfd.text(z.string().trim().max(255).optional()),
     customerLocationId: zfd.text(z.string().optional()),
     /** The primary contact: the contact on every invoice drafted. */
     customerContactId: zfd.text(z.string().optional()),
@@ -1946,6 +1948,7 @@ export const contractTermFields = [
  */
 export const rentalTermFields = [
   "customerId",
+  "customerReference",
   "customerLocationId",
   "salesPersonId",
   "locationId",

@@ -25049,6 +25049,9 @@ msgstr "작업 지시의 마지막 공정이 완료 처리되면 이 품목의 �
 msgid "Print travelers at the pick"
 msgstr "피킹 시 작업 이동표 인쇄"
 
+msgid "Printed on every invoice"
+msgstr "모든 송장에 인쇄됩니다"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "승인하는 발주서에 인쇄됩니다."
 

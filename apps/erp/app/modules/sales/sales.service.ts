@@ -9834,6 +9834,7 @@ function rentalAgreementTerms(
 ) {
   return {
     customerId: terms.customerId,
+    customerReference: terms.customerReference ?? null,
     customerLocationId: terms.customerLocationId,
     customerContactId: terms.customerContactId,
     salesPersonId: terms.salesPersonId,
@@ -9990,8 +9991,8 @@ export async function updateRentalAgreement(
     .single();
 }
 
-/** The payment terms, the tax code and percent, or the Rental Site of a
- *  Draft or Active agreement. Each invoice copies them when it is drafted, so
+/** The payment terms, the customer PO, the tax code and percent, or the
+ *  Rental Site of a Draft or Active agreement. Each invoice copies them when it is drafted, so
  *  a change reaches only the invoices drafted after it; drafted and posted
  *  invoices keep theirs. Writes the given field only — every other term stays
  *  locked once Active. The Rental Site must be the customer's. */
@@ -10003,6 +10004,7 @@ export async function updateRentalAgreementInvoiceTerms(
     updatedBy: string;
     terms:
       | { paymentTermId: string | null }
+      | { customerReference: string | null }
       | { taxPercent: number; taxCodeId: string | null }
       | { customerLocationId: string | null };
     /** The agreement's customer, which the Rental Site must belong to. */
@@ -18622,6 +18624,7 @@ async function insertRentalInvoice(
       invoiceCustomerLocationId: agreement.customerLocationId,
       locationId: agreement.locationId,
       paymentTermId: agreement.paymentTermId,
+      customerReference: agreement.customerReference,
       currencyCode: agreement.currencyCode,
       exchangeRate: agreement.exchangeRate,
       dateIssued: asOf,

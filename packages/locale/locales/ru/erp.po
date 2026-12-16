@@ -25049,6 +25049,9 @@ msgstr "Печать серийной этикетки изделия при з�
 msgid "Print travelers at the pick"
 msgstr "Печатать маршрутные листы при отборе"
 
+msgid "Printed on every invoice"
+msgstr "Печатается на каждом счете-фактуре"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Напечатано на заказы поставщику, которые вы утверждаете."
 

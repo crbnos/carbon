@@ -25049,6 +25049,9 @@ msgstr "Imprimer l’étiquette de numéro de série de cet article lorsque la d
 msgid "Print travelers at the pick"
 msgstr "Imprimer les fiches suiveuses au prélèvement"
 
+msgid "Printed on every invoice"
+msgstr "Imprimé sur chaque facture"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Imprimé sur les bons de commande que vous approuvez."
 

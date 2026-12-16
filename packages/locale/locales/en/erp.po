@@ -25049,6 +25049,9 @@ msgstr "Print this item's serial label when its job's last operation completes."
 msgid "Print travelers at the pick"
 msgstr "Print travelers at the pick"
 
+msgid "Printed on every invoice"
+msgstr "Printed on every invoice"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Printed on the purchase orders you approve."
 
