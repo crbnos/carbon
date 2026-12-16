@@ -6799,6 +6799,9 @@ msgstr "आइटम के अनुसार"
 msgid "By Item"
 msgstr "आइटम के अनुसार"
 
+msgid "By Job"
+msgstr "जॉब के अनुसार"
+
 msgid "By Location"
 msgstr "स्थान के अनुसार"
 
@@ -7510,6 +7513,9 @@ msgstr "शुल्क योग्य"
 msgid "Charged on each rent invoice line"
 msgstr "प्रत्येक किराया चालान पंक्ति पर लगाया गया"
 
+msgid "Charged to WIP"
+msgstr "WIP में जोड़ी गई"
+
 msgid "Charges"
 msgstr "शुल्क"
 
@@ -7979,11 +7985,17 @@ msgstr "द्वारा बंद"
 msgid "Closed Date"
 msgstr "बंद तारीख"
 
+msgid "Closed Job With WIP"
+msgstr "WIP वाला बंद जॉब"
+
 msgid "Closing"
 msgstr "समापन"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "बंद करना समझौते को समाप्त करता है। हर इकाई को वापस किया या बेचा जाना चाहिए और हर बिलिंग अवधि को चालान किया गया होना चाहिए।"
+
+msgid "Closing WIP"
+msgstr "समापन WIP"
 
 msgid "Closure blocked"
 msgstr "बंद करना अवरुद्ध"
@@ -9297,6 +9309,9 @@ msgstr "अनुबंध WIP परियोजनाओं पर लगा�
 msgid "Cost charged to Expense projects"
 msgstr "व्यय परियोजनाओं को दी गई लागत"
 
+msgid "Cost Consumed"
+msgstr "उपयोग की गई लागत"
+
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "लागत पूल में जाती है। आधार वह है जिस पर पूल की दर लागू होती है।"
 
@@ -9347,6 +9362,9 @@ msgstr "Cost Plus और Percent Complete को अपग्रेड की �
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Cost Plus बिलिंग और Percent Complete राजस्व को अपग्रेड की आवश्यकता है। समय और सामग्री बिलिंग और चालान के लिए अधिकार राजस्व शामिल हैं।"
+
+msgid "Cost Produced"
+msgstr "उत्पादित लागत"
 
 msgid "Cost Rate"
 msgstr "लागत दर"
@@ -10625,6 +10643,9 @@ msgstr "देय तिथि से बीते दिन"
 
 msgid "Days Remaining"
 msgstr "शेष दिन"
+
+msgid "Days Since Last Activity"
+msgstr "अंतिम गतिविधि के बाद के दिन"
 
 msgid "DCAA rules"
 msgstr "DCAA नियम"
@@ -13785,11 +13806,17 @@ msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MB कुल से अधिक है �
 msgid "Excepted"
 msgstr "छोड़ा गया"
 
+msgid "Exception"
+msgstr "अपवाद"
+
 msgid "Exception project"
 msgstr "अपवाद परियोजना"
 
 msgid "Exception Project"
 msgstr "अपवाद प्रोजेक्ट"
+
+msgid "Exceptions"
+msgstr "अपवाद"
 
 msgid "Excess Rule"
 msgstr "अतिरिक्त नियम"
@@ -17523,11 +17550,20 @@ msgstr "जॉब सफलतापूर्वक पूर्ण हुआ"
 msgid "Job completions"
 msgstr "जॉब समाप्ति"
 
+msgid "Job cost starts on <0/>"
+msgstr "जॉब लागत <0/> से शुरू होती है"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "लेखांकन सेट अप होने पर जॉब लागत शुरू होती है"
+
 msgid "Job ID"
 msgstr "जॉब आईडी"
 
 msgid "Job in progress"
 msgstr "प्रगति में जॉब"
+
+msgid "Job Item"
+msgstr "जॉब आइटम"
 
 msgid "Job Location"
 msgstr "जॉब स्थान"
@@ -17582,6 +17618,9 @@ msgstr "जॉब जारी"
 
 msgid "Job reopened"
 msgstr "जॉब पुनः खोला गया"
+
+msgid "Job Status"
+msgstr "जॉब स्थिति"
 
 msgid "Job Traveler"
 msgstr "जॉब ट्रैवलर"
@@ -17819,6 +17858,9 @@ msgstr "श्रम और मशीन विचलन"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "श्रम और मशीन विचलन (डिफ़ॉल्ट)"
+
+msgid "Labor and Overhead Absorption"
+msgstr "श्रम और उपरिव्यय अवशोषण"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "बिल योग्य और अनुबंध सेवा जॉब पर श्रम और पार्ट्स। बेचे गए माल की लागत पर वापस आता है।"
@@ -19344,6 +19386,9 @@ msgstr "सामग्री ID सेटिंग अपडेट की ग�
 msgid "Material is pre-selected"
 msgstr "सामग्री पूर्व-चयनित है"
 
+msgid "Material Issued and Goods Received"
+msgstr "सामग्री जारी और माल प्राप्त"
+
 msgid "material item"
 msgstr "सामग्री आइटम"
 
@@ -19431,6 +19476,9 @@ msgstr "सामग्री उपयोग विचलन (डिफ़ॉ�
 msgid "Material Variance"
 msgstr "सामग्री विचलन"
 
+msgid "Material Without Cost"
+msgstr "लागत रहित सामग्री"
+
 msgid "materials"
 msgstr "सामग्रियां"
 
@@ -19442,6 +19490,9 @@ msgstr "सामग्री शामिल है"
 
 msgid "Materials are not included"
 msgstr "सामग्री शामिल नहीं है"
+
+msgid "Materials Issued"
+msgstr "जारी की गई सामग्री"
 
 msgid "Materials missing a Pull From"
 msgstr "Pull From के बिना सामग्री"
@@ -20019,6 +20070,9 @@ msgstr "{0} में स्थानांतरित"
 #. placeholder {0}: created.stockTransferId
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "स्थानांतरित किया गया। <0>{0}</0> पर दर्ज किया गया"
+
+msgid "Movement"
+msgstr "परिवर्तन"
 
 msgid "Movements"
 msgstr "मूवमेंट्स"
@@ -22158,6 +22212,9 @@ msgstr "आवश्यक नहीं"
 msgid "Not now"
 msgstr "अभी नहीं"
 
+msgid "Not on a Job"
+msgstr "किसी जॉब में नहीं"
+
 msgid "Not on the page"
 msgstr "पृष्ठ पर नहीं"
 
@@ -23091,14 +23148,23 @@ msgstr "खुला हुआ"
 msgid "Opening"
 msgstr "शुरुआती"
 
+msgid "Opening at Cutover"
+msgstr "कटओवर पर आरंभिक शेष"
+
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "इस संपत्ति को Carbon में जोड़े जाने से पहले दर्ज मूल्यह्रास का प्रारंभिक शेष (नई खरीद के लिए 0 का उपयोग करें)।"
 
 msgid "Opening balances as of"
 msgstr "के अनुसार प्रारंभिक शेष राशि"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "जॉब के अनुसार आरंभिक से समापन कार्य प्रगति, सामान्य खाता बही से मिलान के साथ"
+
 msgid "Opening Value"
 msgstr "प्रारंभिक मूल्य"
+
+msgid "Opening WIP"
+msgstr "आरंभिक WIP"
 
 msgid "Operating"
 msgstr "परिचालन"
@@ -25123,6 +25189,9 @@ msgstr "प्रक्रिया (केवल आपूर्तिकर्
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "खरीद स्थिति — ऑर्डर करने की आवश्यकता, नियोजित, ऑर्डर पर, या प्राप्त। वही संकेतक जो BoM ट्री में दिखाया जाता है।"
 
+msgid "Produced"
+msgstr "उत्पादित"
+
 msgid "produced item"
 msgstr "उत्पादित आइटम"
 
@@ -25145,6 +25214,12 @@ msgctxt "provider environment"
 msgid "Production"
 msgstr "उत्पादन"
 
+msgid "Production by Item"
+msgstr "आइटम के अनुसार उत्पादन"
+
+msgid "Production by Job"
+msgstr "जॉब के अनुसार उत्पादन"
+
 msgid "Production Dashboard"
 msgstr "उत्पादन डैशबोर्ड"
 
@@ -25162,6 +25237,12 @@ msgstr "उत्पादन इवेंट"
 
 msgid "Production Events"
 msgstr "उत्पादन इवेंट"
+
+msgid "Production Exceptions"
+msgstr "उत्पादन अपवाद"
+
+msgid "Production Lines"
+msgstr "उत्पादन पंक्तियाँ"
 
 msgid "Production planning"
 msgstr "उत्पादन योजना"
@@ -25832,6 +25913,9 @@ msgstr "पूर्ण मात्रा"
 msgid "Quantity Completed"
 msgstr "पूर्ण मात्रा"
 
+msgid "Quantity Consumed"
+msgstr "उपयोग की गई मात्रा"
+
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
 msgstr "बैच {0} के लिए मात्रा"
@@ -25871,6 +25955,9 @@ msgstr "प्रति पैरेंट मात्रा"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "सामग्री की निर्दिष्ट भंडारण इकाई (शेल्फ) पर भौतिक रूप से मौजूद मात्रा। जब यह उस इकाई द्वारा आपूर्ति की जाने वाली मात्रा से कम हो जाती है तो लाल हो जाती है।"
+
+msgid "Quantity Produced"
+msgstr "उत्पादित मात्रा"
 
 msgid "Quantity Range"
 msgstr "मात्रा श्रृंखला"
@@ -26310,6 +26397,9 @@ msgstr "प्राप्ति अनुरोधित तिथि"
 msgid "Receipt voided"
 msgstr "प्राप्ति अमान्य की गई"
 
+msgid "Receipt Without Cost"
+msgstr "लागत रहित प्राप्ति"
+
 msgid "Receipts"
 msgstr "रसीदें"
 
@@ -26396,6 +26486,9 @@ msgstr "{itemName} के लिए प्राप्त मात्रा"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "प्राप्त मात्रा अभी तक जमा नहीं की गई। क्रेडिट नोट को ड्राफ्ट के रूप में बनाया गया है।"
+
+msgid "Received to Stock"
+msgstr "स्टॉक में प्राप्त"
 
 msgid "Received: {assetName}"
 msgstr "प्राप्त: {assetName}"
@@ -28938,6 +29031,9 @@ msgstr "स्क्रैप / गुणवत्ता की लागत"
 msgid "scrap +{scrap}"
 msgstr "स्क्रैप +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "स्क्रैप पोस्ट नहीं हुआ"
+
 msgid "Scrap Percent"
 msgstr "स्क्रैप प्रतिशत"
 
@@ -28976,6 +29072,9 @@ msgstr "स्क्रैप इकाई"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
+
+msgid "Scrapped Quantity"
+msgstr "स्क्रैप मात्रा"
 
 msgid "Search"
 msgstr "खोजें"
@@ -34961,6 +35060,9 @@ msgstr "अब तक दर्ज किया गया समय सहेज
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "चार्ज नंबरों के बीच स्थानांतरित समय, कारण और अनुमोदक के साथ"
 
+msgid "Time Not Posted"
+msgstr "समय पोस्ट नहीं हुआ"
+
 msgid "Time not posted yet"
 msgstr "अभी पोस्ट नहीं किया गया समय"
 
@@ -34981,6 +35083,9 @@ msgstr "समय सेटिंग्स अपडेट की गईं"
 
 msgid "Time Utilization"
 msgstr "समय उपयोग"
+
+msgid "Time Without Cost"
+msgstr "लागत रहित समय"
 
 msgid "Timecard"
 msgstr "टाइमकार्ड"
@@ -35502,6 +35607,9 @@ msgstr "स्वामित्व हस्तांतरित करें"
 
 msgid "Transfer ownership of this company to another user"
 msgstr "इस कंपनी की स्वामित्व किसी अन्य उपयोगकर्ता को स्थानांतरित करें"
+
+msgid "Transferred to Asset"
+msgstr "परिसंपत्ति में स्थानांतरित"
 
 msgid "Transfers"
 msgstr "स्थानांतरण"
@@ -36591,6 +36699,9 @@ msgstr "चर"
 
 msgid "Variance"
 msgstr "विचलन"
+
+msgid "Variance at Close"
+msgstr "समापन पर विचलन"
 
 msgid "Variance at completion"
 msgstr "समापन पर विचलन"
@@ -37911,11 +38022,17 @@ msgstr "कार्य पूर्ण"
 msgid "Work Complete"
 msgstr "कार्य पूर्ण"
 
+msgid "Work Date"
+msgstr "कार्य तिथि"
+
 msgid "Work in process (WIP)"
 msgstr "प्रक्रिया में कार्य (WIP)"
 
 msgid "Work in progress"
 msgstr "प्रगति में कार्य"
+
+msgid "Work in Progress"
+msgstr "कार्य प्रगति में"
 
 msgid "Work in Progress (default)"
 msgstr "प्रगति में कार्य (डिफ़ॉल्ट)"

@@ -3152,6 +3152,38 @@ export const salesDetailAmounts = [
 ] as const;
 export type SalesDetailAmount = (typeof salesDetailAmounts)[number];
 
+/**
+ * What moved work in progress, in the order the Production report shows it.
+ * Every line of the WIP account has exactly one.
+ */
+export const wipMovements = [
+  "Materials Issued",
+  "Labor",
+  "Machine",
+  "Overhead",
+  "Outside Processing",
+  "Received to Stock",
+  "Transferred to Asset",
+  "Scrapped",
+  "Variance at Close",
+  "Opening at Cutover",
+  "Other",
+  "Not on a Job"
+] as const;
+export type WipMovement = (typeof wipMovements)[number];
+
+/** Why a job, its movement or a time entry is on the Production exceptions
+ *  list. */
+export const productionExceptionTypes = [
+  "Material Without Cost",
+  "Receipt Without Cost",
+  "Time Without Cost",
+  "Time Not Posted",
+  "Scrap Not Posted",
+  "Closed Job With WIP"
+] as const;
+export type ProductionExceptionType = (typeof productionExceptionTypes)[number];
+
 const reportCollator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base"
@@ -3778,4 +3810,568 @@ export function salesDetailTies(tieOut: SalesDetailTieOut): boolean {
       (line) => line.difference === 0
     )
   );
+}
+
+type JournalDocumentType =
+  Database["public"]["Enums"]["journalLineDocumentType"];
+
+/** Where a job's line on the WIP account belongs, by what posted it.
+ *  "Time" is split by the kind of time. A document type with no entry here
+ *  does not compile, so a new one is placed before it can post. */
+const WIP_MOVEMENT_BY_DOCUMENT: Record<
+  JournalDocumentType,
+  WipMovement | "Time"
+> = {
+  "Job Consumption": "Materials Issued",
+  "Production Event": "Time",
+  Receipt: "Outside Processing",
+  "Purchase Receipt": "Outside Processing",
+  Invoice: "Outside Processing",
+  "Purchase Invoice": "Outside Processing",
+  "Job Receipt": "Received to Stock",
+  "Asset Transfer": "Transferred to Asset",
+  Scrap: "Scrapped",
+  "Job Close": "Variance at Close",
+  "Credit Memo": "Other",
+  "Blanket Order": "Other",
+  "Return Order": "Other",
+  "Sales Shipment": "Other",
+  "Transfer Shipment": "Other",
+  "Batch Split": "Other",
+  "Maintenance Consumption": "Other",
+  Payment: "Other",
+  Memo: "Other",
+  "Inventory Adjustment": "Other",
+  "Inventory Count": "Other",
+  "Non-Conformance": "Other",
+  "Inbound Inspection": "Other",
+  "Batch Merge": "Other",
+  Charge: "Other",
+  Reimbursement: "Other",
+  "Maintenance Event": "Other",
+  "Rental Agreement": "Other",
+  Contract: "Other",
+  Lease: "Other",
+  "Project Issue": "Other",
+  Timesheet: "Other",
+  "Project Expense": "Other",
+  "Service Order": "Other",
+  "Project Transfer": "Other",
+  Burden: "Other",
+  "Project Close": "Other",
+  "Service Job Consumption": "Other",
+  "Service Job": "Other"
+};
+
+/** What a line on the WIP account says about itself. */
+export type WipLineKey = {
+  /** Null when the line is no job's cost, or is a project's. */
+  jobId: string | null;
+  documentType: JournalDocumentType | null;
+  sourceType: string | null;
+  /** The time entry's type when it posted: Setup, Labor or Machine. */
+  eventType: string | null;
+  isOverhead: boolean;
+};
+
+/** The one movement a line on the WIP account belongs to. */
+export function wipMovementOf(line: WipLineKey): WipMovement {
+  if (line.jobId === null) return "Not on a Job";
+  if (line.sourceType === "Opening Balance") return "Opening at Cutover";
+  if (line.documentType === null) return "Other";
+  const movement = WIP_MOVEMENT_BY_DOCUMENT[line.documentType];
+  if (movement !== "Time") return movement;
+  if (line.isOverhead) return "Overhead";
+  return line.eventType === "Machine" ? "Machine" : "Labor";
+}
+
+const WIP_MOVEMENTS_OUT: ReadonlySet<WipMovement> = new Set([
+  "Received to Stock",
+  "Transferred to Asset",
+  "Scrapped",
+  "Variance at Close"
+]);
+
+/**
+ * The units a line on the WIP account moved, from its quantity signed as its
+ * amount: above zero the way its movement goes, below for one taken back. Null
+ * when the line counts none, as a close does.
+ */
+export function wipLineUnits(
+  movement: WipMovement,
+  signedQuantity: number
+): number | null {
+  if (signedQuantity === 0) return null;
+  return WIP_MOVEMENTS_OUT.has(movement) ? -signedQuantity : signedQuantity;
+}
+
+/** A line a time entry posted on the WIP account, oldest first. */
+export type WipTimeLine = {
+  id: string;
+  journalId: string;
+  reversalOfId: string | null;
+  eventReference: string;
+  eventType: string | null;
+  /** Takes back everything the entry had posted, in one line. */
+  isReversal: boolean;
+  isOverhead: boolean;
+  amount: number;
+};
+
+/** Part of a time entry's line: what it moved and how much. */
+export type WipTimePart = {
+  eventType: string | null;
+  isOverhead: boolean;
+  amount: number;
+};
+
+/**
+ * What each reversal line of an edited or deleted time entry takes back. The
+ * posting nets the entry's labor or machine time and its overhead into one
+ * line, so the split comes from what the entry had posted until then. The
+ * parts always add up to the line.
+ */
+export function splitWipTimeReversals(
+  lines: WipTimeLine[]
+): Map<string, WipTimePart[]> {
+  const splits = new Map<string, WipTimePart[]>();
+  for (const [, entryLines] of Map.groupBy(
+    lines,
+    (line) => line.eventReference
+  )) {
+    const posted = new Map<string, WipTimePart>();
+    const splitOfJournal = new Map<string, WipTimePart[]>();
+    const add = (part: WipTimePart) => {
+      const key = `${part.isOverhead ? "Overhead" : (part.eventType ?? "")}`;
+      const current = posted.get(key);
+      posted.set(key, {
+        ...part,
+        amount: round((current?.amount ?? 0) + part.amount)
+      });
+    };
+    for (const line of entryLines) {
+      if (!line.isReversal) {
+        add(line);
+        continue;
+      }
+      // A manual reversal of the journal gives back what the line took.
+      const undone = line.reversalOfId
+        ? splitOfJournal.get(line.reversalOfId)
+        : undefined;
+      const parts = (undone ?? [...posted.values()])
+        .filter((part) => part.amount !== 0)
+        .map((part) => ({ ...part, amount: negate(part.amount) }));
+      const rest = round(
+        line.amount - parts.reduce((sum, part) => sum + part.amount, 0)
+      );
+      if (rest !== 0) {
+        const largest = parts.toSorted(
+          (a, b) => Math.abs(b.amount) - Math.abs(a.amount)
+        )[0];
+        if (largest) largest.amount = round(largest.amount + rest);
+        else {
+          parts.push({
+            eventType: line.eventType,
+            isOverhead: false,
+            amount: rest
+          });
+        }
+      }
+      for (const part of parts) add(part);
+      splitOfJournal.set(line.journalId, parts);
+      splits.set(line.id, parts);
+    }
+  }
+  return splits;
+}
+
+/** The WIP account's lines of one kind on one job, added up. */
+export type WipActivity = WipLineKey & {
+  /** Posted before the period. */
+  opening: number;
+  /** Posted in it. */
+  amount: number;
+  lastPostingDate: string | null;
+};
+
+export type WipMovementAmounts = Record<WipMovement, number>;
+
+const noWipMovements = () =>
+  Object.fromEntries(
+    wipMovements.map((movement) => [movement, 0])
+  ) as WipMovementAmounts;
+
+export type WipRollForward = {
+  opening: number;
+  movements: WipMovementAmounts;
+  closing: number;
+};
+
+/** Opening to closing WIP: every activity in one movement. */
+export function wipRollForward(activities: WipActivity[]): WipRollForward {
+  const movements = noWipMovements();
+  for (const activity of activities) {
+    movements[wipMovementOf(activity)] += activity.amount;
+  }
+  for (const movement of wipMovements) {
+    movements[movement] = round(movements[movement]);
+  }
+  const opening = sumBy(activities, (activity) => activity.opening);
+  return {
+    opening,
+    movements,
+    closing: round(
+      opening + wipMovements.reduce((sum, key) => sum + movements[key], 0)
+    )
+  };
+}
+
+/** The column names of the movements in a By Job row, and in its filters. */
+export const wipMovementColumns = {
+  "Materials Issued": "materialsIssued",
+  Labor: "labor",
+  Machine: "machine",
+  Overhead: "overhead",
+  "Outside Processing": "outsideProcessing",
+  "Received to Stock": "receivedToStock",
+  "Transferred to Asset": "transferredToAsset",
+  Scrapped: "scrapped",
+  "Variance at Close": "varianceAtClose",
+  "Opening at Cutover": "openingAtCutover",
+  Other: "otherMovements",
+  "Not on a Job": "notOnAJob"
+} as const satisfies Record<WipMovement, string>;
+
+type WipMovementColumn = (typeof wipMovementColumns)[WipMovement];
+
+/** What the report shows of a job besides its amounts. Blank on the row of the
+ *  cost that is no job's. */
+export type ProductionReportJobDetails = {
+  id: string;
+  jobId: string | null;
+  jobNumber: string | null;
+  status: Database["public"]["Enums"]["jobStatus"] | null;
+  completedDate: string | null;
+  itemId: string | null;
+  itemReadableId: string | null;
+  itemName: string | null;
+  itemPostingGroupId: string | null;
+  itemPostingGroupName: string | null;
+  unitOfMeasureCode: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  salesOrderId: string | null;
+  salesOrderNumber: string | null;
+  locationId: string | null;
+  locationName: string | null;
+  quantityReceived: number;
+  quantityScrapped: number;
+};
+
+export type ProductionReportJob = ProductionReportJobDetails &
+  Record<WipMovementColumn, number> & {
+    openingWip: number;
+    closingWip: number;
+    lastActivityDate: string | null;
+    daysSinceLastActivity: number | null;
+  };
+
+/** The row that keeps By Job equal to the WIP account: projects, service work
+ *  and manual entries on it. */
+const NOT_ON_A_JOB: ProductionReportJobDetails = {
+  id: "not-on-a-job",
+  jobId: null,
+  jobNumber: null,
+  status: null,
+  completedDate: null,
+  itemId: null,
+  itemReadableId: null,
+  itemName: null,
+  itemPostingGroupId: null,
+  itemPostingGroupName: null,
+  unitOfMeasureCode: null,
+  customerId: null,
+  customerName: null,
+  salesOrderId: null,
+  salesOrderNumber: null,
+  locationId: null,
+  locationName: null,
+  quantityReceived: 0,
+  quantityScrapped: 0
+};
+
+/**
+ * The By Job rows: each job with WIP at either end of the period or a line in
+ * it, then one row for what is on no job. `daysSinceLastActivity` counts from
+ * the last posting to `endDate`.
+ */
+export function productionReportJobs(
+  activities: WipActivity[],
+  jobs: ProductionReportJobDetails[],
+  endDate: string
+): ProductionReportJob[] {
+  const activitiesOfJob = Map.groupBy(activities, (activity) => activity.jobId);
+  const end = parseDate(endDate);
+  return [...jobs, NOT_ON_A_JOB].flatMap((job) => {
+    const own = activitiesOfJob.get(job.jobId) ?? [];
+    const { opening, movements, closing } = wipRollForward(own);
+    const lastActivityDate = own.reduce<string | null>(
+      (latest, { lastPostingDate }) =>
+        lastPostingDate && (!latest || lastPostingDate > latest)
+          ? lastPostingDate
+          : latest,
+      null
+    );
+    if (
+      opening === 0 &&
+      closing === 0 &&
+      wipMovements.every((movement) => movements[movement] === 0) &&
+      job.quantityReceived === 0 &&
+      job.quantityScrapped === 0
+    ) {
+      return [];
+    }
+    return [
+      {
+        ...job,
+        openingWip: opening,
+        ...(Object.fromEntries(
+          wipMovements.map((movement) => [
+            wipMovementColumns[movement],
+            movements[movement]
+          ])
+        ) as Record<WipMovementColumn, number>),
+        closingWip: closing,
+        lastActivityDate,
+        daysSinceLastActivity: lastActivityDate
+          ? end.compare(parseDate(lastActivityDate))
+          : null
+      }
+    ];
+  });
+}
+
+/** What jobs consumed and produced of one item in the period. */
+export type ProductionReportItem = {
+  /** The item and the account, as one key. */
+  id: string;
+  itemId: string;
+  itemReadableId: string | null;
+  itemName: string | null;
+  itemPostingGroupId: string | null;
+  itemPostingGroupName: string | null;
+  unitOfMeasureCode: string | null;
+  accountId: string | null;
+  accountNumber: string | null;
+  accountName: string | null;
+  quantityConsumed: number;
+  costConsumed: number;
+  quantityProduced: number;
+  costProduced: number;
+};
+
+/** One movement of the WIP account: a ledger line, or a part of one when the
+ *  line takes back labor and overhead together. */
+export type ProductionReportLine = {
+  id: string;
+  journalId: string;
+  journalNumber: string;
+  movement: WipMovement;
+  jobId: string | null;
+  jobNumber: string | null;
+  jobStatus: Database["public"]["Enums"]["jobStatus"] | null;
+  operation: string | null;
+  itemId: string | null;
+  itemReadableId: string | null;
+  itemName: string | null;
+  jobItemId: string | null;
+  jobItemReadableId: string | null;
+  itemPostingGroupId: string | null;
+  itemPostingGroupName: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  locationId: string | null;
+  locationName: string | null;
+  description: string | null;
+  quantity: number | null;
+  amount: number;
+  workDate: string | null;
+  postingDate: string;
+  employeeId: string | null;
+  employeeName: string | null;
+};
+
+/** A movement that left no cost, work that never reached the ledger, or a
+ *  closed job that still holds WIP. */
+export type ProductionReportException = {
+  id: string;
+  type: ProductionExceptionType;
+  date: string;
+  jobId: string;
+  jobNumber: string;
+  itemId: string | null;
+  itemReadableId: string | null;
+  itemName: string | null;
+  operation: string | null;
+  workCenter: string | null;
+  /** Null for a closed job: it is listed for its cost. */
+  quantity: number | null;
+  unitOfMeasureCode: string | null;
+  /** The WIP a closed job holds, in base currency. Null for the others. */
+  amount: number | null;
+  locationId: string | null;
+  customerId: string | null;
+};
+
+/** What the By Job filters offer: the values of the whole period. */
+export const productionJobOptions = (rows: ProductionReportJob[]) => ({
+  jobs: reportFilterOptions(
+    rows,
+    (row) => row.jobId,
+    (row) => row.jobNumber
+  ),
+  items: reportFilterOptions(
+    rows,
+    (row) => row.itemId,
+    (row) => row.itemReadableId
+  ),
+  itemPostingGroups: reportFilterOptions(
+    rows,
+    (row) => row.itemPostingGroupId,
+    (row) => row.itemPostingGroupName
+  ),
+  customers: reportFilterOptions(
+    rows,
+    (row) => row.customerId,
+    (row) => row.customerName
+  ),
+  locations: reportFilterOptions(
+    rows,
+    (row) => row.locationId,
+    (row) => row.locationName
+  )
+});
+
+/** The rows' balances and movements, added up: the summary of a filtered list. */
+export const productionJobTotals = (
+  rows: ProductionReportJob[]
+): WipRollForward => ({
+  opening: sumBy(rows, (row) => row.openingWip),
+  movements: Object.fromEntries(
+    wipMovements.map((movement) => [
+      movement,
+      sumBy(rows, (row) => row[wipMovementColumns[movement]])
+    ])
+  ) as WipMovementAmounts,
+  closing: sumBy(rows, (row) => row.closingWip)
+});
+
+/** What the By Item filters offer: the values of the whole period. */
+export const productionItemOptions = (rows: ProductionReportItem[]) => ({
+  items: reportFilterOptions(
+    rows,
+    (row) => row.itemId,
+    (row) => row.itemReadableId
+  ),
+  itemPostingGroups: reportFilterOptions(
+    rows,
+    (row) => row.itemPostingGroupId,
+    (row) => row.itemPostingGroupName
+  ),
+  accounts: reportFilterOptions(
+    rows,
+    (row) => row.accountId,
+    (row) => [row.accountNumber, row.accountName].filter(Boolean).join(" ")
+  )
+});
+
+export const productionItemTotals = (rows: ProductionReportItem[]) => ({
+  costConsumed: sumBy(rows, (row) => row.costConsumed),
+  costProduced: sumBy(rows, (row) => row.costProduced)
+});
+
+/** What the Lines filters offer: the values of the whole period. */
+export const productionLineOptions = (rows: ProductionReportLine[]) => ({
+  jobs: reportFilterOptions(
+    rows,
+    (row) => row.jobId,
+    (row) => row.jobNumber
+  ),
+  items: reportFilterOptions(
+    rows,
+    (row) => row.itemId,
+    (row) => row.itemReadableId
+  ),
+  jobItems: reportFilterOptions(
+    rows,
+    (row) => row.jobItemId,
+    (row) => row.jobItemReadableId
+  ),
+  itemPostingGroups: reportFilterOptions(
+    rows,
+    (row) => row.itemPostingGroupId,
+    (row) => row.itemPostingGroupName
+  ),
+  customers: reportFilterOptions(
+    rows,
+    (row) => row.customerId,
+    (row) => row.customerName
+  ),
+  locations: reportFilterOptions(
+    rows,
+    (row) => row.locationId,
+    (row) => row.locationName
+  ),
+  employees: reportFilterOptions(
+    rows,
+    (row) => row.employeeId,
+    (row) => row.employeeName
+  )
+});
+
+export const productionLineTotals = (rows: ProductionReportLine[]) => ({
+  amount: sumBy(rows, (row) => row.amount)
+});
+
+/** What the Exceptions filters offer: the values of the whole period. */
+export const productionExceptionOptions = (
+  rows: ProductionReportException[]
+) => ({
+  jobs: reportFilterOptions(
+    rows,
+    (row) => row.jobId,
+    (row) => row.jobNumber
+  ),
+  items: reportFilterOptions(
+    rows,
+    (row) => row.itemId,
+    (row) => row.itemReadableId
+  )
+});
+
+/** Production against the ledger. */
+export type ProductionTieOut = {
+  openingWip: TieOutLine;
+  closingWip: TieOutLine;
+  /** Labor and overhead absorption: time charged to WIP, and what else
+   *  posted to the account. Absorbed cost is positive. */
+  absorption: TieOutAccount[];
+  /** The accounts across from WIP: the By Item costs and the job issue and
+   *  receipt lines of each. */
+  stock: (TieOutLine & {
+    accountId: string;
+    number: string | null;
+    name: string;
+    direction: "Consumed" | "Produced";
+  })[];
+};
+
+/** Whether every figure of a tie-out agrees with the ledger. */
+export function productionTies(tieOut: ProductionTieOut): boolean {
+  return [
+    tieOut.openingWip,
+    tieOut.closingWip,
+    ...tieOut.absorption,
+    ...tieOut.stock
+  ].every((line) => line.difference === 0);
 }

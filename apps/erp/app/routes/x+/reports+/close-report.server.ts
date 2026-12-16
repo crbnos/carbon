@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A close report reads the same URL on the page and in its downloads: the
-// period, the tab and the table's search, filters and sorts.
+// Sales Detail and Production read the same URL on the page and in their
+// downloads: the period, the tab and the table's search, filters and sorts.
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
@@ -61,7 +61,7 @@ export async function resolveCloseReportRequest<K extends CloseReportKey>(
 
 type CloseReportRequest = Awaited<ReturnType<typeof resolveCloseReportRequest>>;
 
-/** What the page shows around the report: its saved views and the period's
+/** What both pages show around the report: its saved views and the period's
  *  presets. */
 export async function closeReportFrame(
   {
