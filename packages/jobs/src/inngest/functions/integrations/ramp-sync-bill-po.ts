@@ -129,7 +129,6 @@ export async function buildRampBillPurchaseOrderLines(
       locationId: delivery?.locationId,
       shippingMethodId: delivery?.shippingMethodId,
       shippingTermId: delivery?.shippingTermId,
-      deliveryDate: delivery?.deliveryDate,
       ...(delivery?.incoterm ? { incoterm: delivery.incoterm } : {}),
       ...(delivery?.incotermLocation
         ? { incotermLocation: delivery.incotermLocation }

@@ -401,7 +401,7 @@ export function resolvePaymentSource(
   }
   if (!deps.statementBankAccountId) {
     return {
-      error: "Set the Ramp statement bank account to sync bank-paid bills"
+      error: "Set the Ramp bank account to sync bank-paid bills"
     };
   }
   return { bankAccount: deps.statementBankAccountId, cardTransactionIds: [] };

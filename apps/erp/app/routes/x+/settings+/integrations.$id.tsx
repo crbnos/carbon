@@ -622,6 +622,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     dynamicOptions.statementBankAccountId = assetOptions;
     dynamicOptions.cashbackIncomeAccountId = optionsForClass("Revenue");
     dynamicOptions.reimbursementBankAccountId = assetOptions;
+    dynamicOptions.billPaymentBankAccountId = assetOptions;
+    dynamicOptions.billPaymentCardAccountId = optionsForClass("Liability");
   }
 
   // A failed read still opens the page, with no Gmail accounts to pick.

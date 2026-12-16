@@ -11,6 +11,7 @@ export * from "./connection-status";
 export * from "./models";
 export * from "./modes";
 export * from "./money";
+export * from "./order-bills";
 export * from "./payment-requests";
 export * from "./provider";
 export * from "./service";

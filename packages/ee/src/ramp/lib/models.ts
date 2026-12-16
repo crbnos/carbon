@@ -211,6 +211,8 @@ export const RampBillSchema = z
     currency_code: z.string().optional(),
     entity_id: z.string().nullish(),
     purchase_order_ids: z.array(z.string()).optional(),
+    purchase_order_id: z.string().nullish(),
+    archived_at: z.string().nullish(),
     invoice_urls: z.array(z.string()).optional(),
     payment: RampBillPaymentSchema.nullish(),
     vendor: z.unknown().optional(),
@@ -440,7 +442,13 @@ export const RampSyncFlagsSchema = z
     pullBills: z.boolean().default(true),
     pullReimbursements: z.boolean().default(true),
     pushPurchaseOrders: z.boolean().default(true),
-    pushInvoices: z.boolean().default(true)
+    pushInvoices: z.boolean().default(true),
+    // Push-only switches. Off unless stored as on, so an install that never
+    // saw them keeps syncing as it did.
+    pullOrderBills: z.boolean().default(false),
+    pushBillAdjustments: z.boolean().default(false),
+    pullPaidBills: z.boolean().default(false),
+    pullVendors: z.boolean().default(false)
   })
   .prefault({});
 
@@ -476,12 +484,25 @@ function flatSyncFlagEnabled(
   return value !== "false" && value !== false;
 }
 
+/** A switch that counts as off until someone turns it on. */
+function flatSyncFlagTurnedOn(
+  raw: Record<string, unknown>,
+  key: string
+): boolean {
+  const value = raw[key];
+  return value === "true" || value === true;
+}
+
 const flatSyncFlags = (raw: Record<string, unknown>) => ({
   pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
   pullBills: flatSyncFlagEnabled(raw, "pullBills"),
   pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
   pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
-  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
+  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices"),
+  pullOrderBills: flatSyncFlagTurnedOn(raw, "pullOrderBills"),
+  pushBillAdjustments: flatSyncFlagTurnedOn(raw, "pushBillAdjustments"),
+  pullPaidBills: flatSyncFlagTurnedOn(raw, "pullPaidBills"),
+  pullVendors: flatSyncFlagTurnedOn(raw, "pullVendors")
 });
 
 /**
@@ -508,6 +529,9 @@ export const RampIntegrationMetadataSchema = z
     statementBankAccountId: z.string().optional(),
     cashbackIncomeAccountId: z.string().optional(),
     reimbursementBankAccountId: z.string().optional(),
+    /** Push-only: the accounts a bill paid in Ramp is paid from in Carbon. */
+    billPaymentBankAccountId: z.string().optional(),
+    billPaymentCardAccountId: z.string().optional(),
     entityId: z.string().optional(),
     /**
      * The install mode, stamped from the signed OAuth state at connect time.

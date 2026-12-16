@@ -31,4 +31,33 @@ describe("RampIntegrationMetadataSchema — flat sync flags → runtime sync", (
     });
     expect(parsed.sync.pullBills).toBe(false);
   });
+
+  it("keeps the push-only switches off when nothing is stored for them", () => {
+    const parsed = RampIntegrationMetadataSchema.parse({
+      credentials,
+      syncMode: "push-only"
+    });
+    expect(parsed.sync).toMatchObject({
+      pullOrderBills: false,
+      pushBillAdjustments: false,
+      pullPaidBills: false,
+      pullVendors: false
+    });
+  });
+
+  it("turns a push-only switch on only for a stored true", () => {
+    const parsed = RampIntegrationMetadataSchema.parse({
+      credentials,
+      pullOrderBills: "true",
+      pullPaidBills: true,
+      pullVendors: "false",
+      pushBillAdjustments: "yes"
+    });
+    expect(parsed.sync).toMatchObject({
+      pullOrderBills: true,
+      pullPaidBills: true,
+      pullVendors: false,
+      pushBillAdjustments: false
+    });
+  });
 });

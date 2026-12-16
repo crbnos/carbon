@@ -11761,14 +11761,6 @@ export async function startIntegrationConnect(
     "oauth" in integration ? integration.oauth : undefined;
   if (!oauth) return refused("not-oauth");
 
-  // Before consent, as the install action does: a direct link must not install
-  // past the plan.
-  const planRefusal = await integrationPlanRefusal(caller.client, {
-    companyId,
-    integrationId
-  });
-  if (planRefusal) return refused(planRefusal);
-
   if (
     await isIntegrationInstallWithheld(caller.client, {
       companyId,

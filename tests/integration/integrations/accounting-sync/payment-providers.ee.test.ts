@@ -258,6 +258,76 @@ describe.each(
   }
 );
 
+/** What QuickBooks answers for the payment `272:273`, decided against `rows`. */
+async function pullsQboPayment(
+  db: Db,
+  rows: Pick<MappingRow, "entityType" | "entityId" | "externalId">[],
+  remote: Row
+) {
+  const companyId = await insertCompanyId(db);
+  for (const row of rows) {
+    await map(db, {
+      ...row,
+      entityId: `${companyId}-${row.entityId}`,
+      integration: ProviderID.QUICKBOOKS,
+      companyId
+    });
+  }
+  const syncer = paymentSyncer(
+    db,
+    companyId,
+    ProviderID.QUICKBOOKS
+  ) as unknown as {
+    shouldSync(context: ShouldSyncContext<unknown, unknown>): Promise<unknown>;
+  };
+  return syncer.shouldSync({
+    direction: "pull",
+    entityId: "272:273",
+    remoteEntity: { Id: "273", ...remote },
+    isFirstSync: false
+  });
+}
+
+// A QuickBooks payment whose first line settled a QuickBooks-only invoice was
+// deleted there: its stub has no lines, and the Carbon payment stayed Posted.
+test("QuickBooks: takes a payment Carbon recorded, whatever its first line", async ({
+  db
+}) => {
+  expect(
+    await pullsQboPayment(
+      db,
+      [{ entityType: "payment", entityId: "payment", externalId: "272:273" }],
+      {}
+    )
+  ).toBe(true);
+});
+
+test("QuickBooks: takes a payment whose second line settles a Carbon invoice, and only then", async ({
+  db
+}) => {
+  const line = (TxnId: string, Amount: number) => ({
+    Amount,
+    LinkedTxn: [{ TxnId, TxnType: "Invoice" }]
+  });
+  const invoice = {
+    entityType: "invoice",
+    entityId: "invoice",
+    externalId: "269"
+  };
+  expect(
+    await pullsQboPayment(db, [invoice], {
+      TotalAmt: 335,
+      Line: [line("272", 60), line("269", 275)]
+    })
+  ).toBe(true);
+  expect(
+    await pullsQboPayment(db, [invoice], {
+      TotalAmt: 60,
+      Line: [line("272", 60)]
+    })
+  ).toMatch(/has no Carbon mapping/);
+});
+
 // ---------------------------------------------------------------------------
 // Push: what a provider is sent for a Carbon payment
 // ---------------------------------------------------------------------------
@@ -296,6 +366,7 @@ vi.stubGlobal(
       status: "SUCCESSFUL",
       Payment: { Id: "remote-pay" },
       BillPayment: { Id: "remote-pay" },
+      JournalEntry: { Id: "remote-entry" },
       Payments: [{ PaymentID: "remote-pay" }]
     });
   }
@@ -366,6 +437,7 @@ async function pushSetup(
       sourceAmount?: number;
       fxGainLossAmount?: number;
       discountAmount?: number;
+      targetExchangeRate?: number;
     };
     families?: Row;
     /** Entity types whose mapping is missing. */
@@ -474,6 +546,33 @@ async function pushSetup(
 
   return {
     paymentId,
+    /** Maps payables and the supplier discount account too. */
+    mapAccounts: async () => {
+      await f.db
+        .updateTable("accountDefault")
+        .set({ supplierPaymentDiscountAccount: f.account("discount") })
+        .where("companyId", "=", companyId)
+        .execute();
+      await upsertAccountMappings(f.db, {
+        companyId,
+        integration: provider,
+        userId: "system",
+        mappings: [
+          {
+            accountId: f.account("employee-payable"),
+            externalId: "remote-payable",
+            externalCode: "2000",
+            externalName: "Payables"
+          },
+          {
+            accountId: f.account("discount"),
+            externalId: "remote-discount",
+            externalCode: "4500",
+            externalName: "Discounts"
+          }
+        ]
+      });
+    },
     push: () =>
       paymentSyncer(
         f.db,
@@ -498,7 +597,7 @@ describe.each(Object.keys(providers) as Provider[])(
       ["sync is disabled", { enabled: false }],
       ["the payment is a Draft", { payment: { status: "Draft" } }],
       ["the family is in journals mode", { families: { ap: "journals" } }],
-      ["the plan parks it", { settlement: { discountAmount: 5 } }]
+      ["the plan parks it", { settlement: { targetExchangeRate: 1.1 } }]
     ])("sends nothing while %s", async ([, overrides], { db }) => {
       const { push, mapping } = await pushSetup(
         db,
@@ -594,3 +693,61 @@ test.for<[Provider, Row]>([
     ]);
   }
 );
+
+// A QuickBooks payment has no discount of its own: cash alone left the bill
+// open for the difference.
+test("QuickBooks is sent a supplier discount as an entry the payment applies beside the bill", async ({
+  db
+}) => {
+  const { push, paymentId, mapAccounts } = await pushSetup(
+    db,
+    ProviderID.QUICKBOOKS,
+    "bill",
+    {
+      payment: { totalAmount: 95 },
+      settlement: { appliedAmount: 95, sourceAmount: 95, discountAmount: 5 }
+    }
+  );
+  expect(await push()).toMatchObject({
+    status: "error",
+    error: { errorCode: "UNMAPPED_ACCOUNTS", warning: true }
+  });
+  expect(writes()).toEqual([]);
+
+  await mapAccounts();
+  expect(await push()).toMatchObject({ status: "success" });
+
+  const [entry, payment] = writes();
+  expect(entry![1]).toMatch(/\/journalentry$/);
+  expect(entry![2]).toMatchObject({
+    Line: expect.arrayContaining([
+      expect.objectContaining({
+        Amount: 5,
+        JournalEntryLineDetail: expect.objectContaining({
+          PostingType: "Debit",
+          AccountRef: expect.objectContaining({ value: "remote-payable" })
+        })
+      }),
+      expect.objectContaining({
+        Amount: 5,
+        JournalEntryLineDetail: expect.objectContaining({
+          PostingType: "Credit",
+          AccountRef: expect.objectContaining({ value: "remote-discount" })
+        })
+      })
+    ])
+  });
+  expect(payment![1]).toMatch(/\/billpayment$/);
+  expect(payment![2]).toMatchObject({
+    TotalAmt: 95,
+    PrivateNote: `Carbon payment ${paymentId}`,
+    Line: expect.arrayContaining([
+      expect.objectContaining({
+        LinkedTxn: [{ TxnId: "remote-doc", TxnType: "Bill" }]
+      }),
+      expect.objectContaining({
+        LinkedTxn: [{ TxnId: "remote-entry", TxnType: "JournalEntry" }]
+      })
+    ])
+  });
+});

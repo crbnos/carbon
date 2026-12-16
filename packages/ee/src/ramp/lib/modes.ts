@@ -30,9 +30,11 @@ export type RampInboundFamily =
   | "bills"
   | "billPayments"
   | "reimbursements"
-  | "repayments";
+  | "repayments"
+  | "vendors";
 
-const ALL_INBOUND_FAMILIES: readonly RampInboundFamily[] = [
+/** What Ramp sends the system holding its accounting connection. */
+const SEAT_HOLDER_FAMILIES: readonly RampInboundFamily[] = [
   "transactions",
   "transfers",
   "cashbacks",
@@ -66,12 +68,14 @@ export const RAMP_MODE_PROFILES: Record<SpendInstallMode, RampModeProfile> = {
       requiresPartyContactAndLocation: ["supplier"]
     },
     outboundCeiling: { purchaseOrder: true, bill: true },
-    inboundCeiling: new Set(ALL_INBOUND_FAMILIES)
+    inboundCeiling: new Set(SEAT_HOLDER_FAMILIES)
   },
 
   /**
    * Another system holds the seat. Carbon pushes documents in and takes back
-   * only what tells a Carbon invoice it was paid.
+   * what tells a Carbon invoice it was paid, and, each behind a switch that is
+   * off until someone turns it on, the bills for Carbon's own purchase orders
+   * and the vendors added in Ramp.
    */
   "push-only": {
     capabilities: {
@@ -90,9 +94,15 @@ export const RAMP_MODE_PROFILES: Record<SpendInstallMode, RampModeProfile> = {
       requiresPartyContactAndLocation: ["supplier"]
     },
     outboundCeiling: { purchaseOrder: true, bill: true },
-    // Bill payments ONLY. Every other family is the seat-holder's to post, and
-    // pulling one here would double-count against the ledger they already own.
-    inboundCeiling: new Set<RampInboundFamily>(["billPayments"])
+    // Every other family is the seat-holder's to post, and pulling one here
+    // would double-count against the ledger they already own. An order's bill
+    // does not: the `ap` family is delegated above, so Carbon's invoice for it
+    // never reaches that ledger as a second bill.
+    inboundCeiling: new Set<RampInboundFamily>([
+      "billPayments",
+      "bills",
+      "vendors"
+    ])
   }
 };
 
@@ -145,6 +155,32 @@ export function rampOwnsCodingSurface(
 }
 
 /**
+ * The accounts a bill paid in Ramp comes out of. An install that does not hold
+ * the seat posts no card journal, so it names these two on their own; without
+ * them it falls back to the seat holder's pair, which is what it read before.
+ */
+export function rampBillPaymentAccounts(
+  metadata: Pick<
+    RampIntegrationMetadata,
+    | "syncMode"
+    | "billPaymentBankAccountId"
+    | "billPaymentCardAccountId"
+    | "statementBankAccountId"
+    | "cardLiabilityAccountId"
+  >
+): { bankAccountId: string | undefined; cardAccountId: string | undefined } {
+  const own = !rampOwnsCodingSurface(metadata);
+  return {
+    bankAccountId:
+      (own && metadata.billPaymentBankAccountId) ||
+      metadata.statementBankAccountId,
+    cardAccountId:
+      (own && metadata.billPaymentCardAccountId) ||
+      metadata.cardLiabilityAccountId
+  };
+}
+
+/**
  * Whether an inbound family runs: the mode's ceiling AND the customer's toggle.
  *
  * The ceiling is checked FIRST and independently — a toggle cannot turn on a
@@ -166,14 +202,18 @@ export function isRampInboundFamilyEnabled(
   }
 
   const { sync } = metadata;
+  const ownsSeat = rampOwnsCodingSurface(metadata);
   switch (family) {
     case "transactions":
     case "transfers":
     case "cashbacks":
       return sync.pullTransactions;
     case "bills":
+      return ownsSeat ? sync.pullBills : sync.pullOrderBills;
     case "billPayments":
       return sync.pullBills;
+    case "vendors":
+      return sync.pullVendors;
     case "reimbursements":
     case "repayments":
       return sync.pullReimbursements;

@@ -23,6 +23,7 @@ import {
 } from "@carbon/ee/ramp.server";
 import type { RampSyncContext } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
 import { postings } from "~/modules/postings.server";
 import { createCompany, seedBatch, USER } from "./company";
 import type { Db } from "./database";
@@ -96,12 +97,25 @@ export function rampApi() {
         url.pathname.split("/").at(-1)!
       );
       const remoteId = url.searchParams.get("remote_id");
+      const approval = url.searchParams.get("approval_status");
+      const paymentStatus = url.searchParams.get("payment_status");
+      const billId = url.pathname.match(
+        /^\/developer\/v1\/bills\/([^/]+)$/
+      )?.[1];
+      if (billId && billId !== "drafts") {
+        return billById(billId);
+      }
       switch (url.pathname) {
         case "/developer/v1/bills":
           return Response.json({
-            data: remoteId
-              ? api.bills.filter((bill) => bill.remote_id === remoteId)
-              : api.bills
+            data: api.bills.filter(
+              (bill) =>
+                (!remoteId || bill.remote_id === remoteId) &&
+                // As Ramp does, a filtered list leaves out what is archived.
+                (!approval ||
+                  (bill.approval_status === approval && !bill.archived_at)) &&
+                (!paymentStatus || bill.status === paymentStatus)
+            )
           });
         case "/developer/v1/bills/drafts": {
           if ((init?.method ?? "GET") === "POST") {
@@ -128,6 +142,12 @@ export function rampApi() {
     }) as typeof fetch
   };
   const realFetch = globalThis.fetch;
+  function billById(id: string): Response {
+    const bill = api.bills.find((candidate) => candidate.id === id);
+    return bill
+      ? Response.json(bill)
+      : new Response("not found", { status: 404 });
+  }
   return api;
 }
 
@@ -208,7 +228,11 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
       pullBills: true,
       pullReimbursements: true,
       pushPurchaseOrders: true,
-      pushInvoices: true
+      pushInvoices: true,
+      pullOrderBills: false,
+      pushBillAdjustments: false,
+      pullPaidBills: false,
+      pullVendors: false
     }
   } as RampIntegrationMetadata;
 
@@ -235,6 +259,16 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
       metadata,
       ...overrides
     }),
+    /** The install when another system holds Ramp's accounting connection. */
+    pushOnly: (
+      sync: Partial<RampIntegrationMetadata["sync"]> = {},
+      settings: Partial<RampIntegrationMetadata> = {}
+    ): RampIntegrationMetadata => ({
+      ...metadata,
+      ...settings,
+      syncMode: "push-only",
+      sync: { ...metadata.sync, ...sync }
+    }),
     /** The journals a document posted. */
     async journalsOf(documentId: string) {
       const rows = await f.db
@@ -250,3 +284,18 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
 }
 
 export type Ramp = Awaited<ReturnType<typeof createRamp>>;
+
+/** Adds settings to the stored install, as the integration's form saves them. */
+export async function storeRampSettings(
+  { db, companyId }: { db: Db; companyId: string },
+  settings: Record<string, string>
+) {
+  await db
+    .updateTable("companyIntegration")
+    .set({
+      metadata: sql`"metadata"::jsonb || ${JSON.stringify(settings)}::jsonb`
+    })
+    .where("companyId", "=", companyId)
+    .where("id", "=", "ramp")
+    .execute();
+}

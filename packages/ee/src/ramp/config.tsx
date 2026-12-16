@@ -74,7 +74,14 @@ const RampSettingsSchema = z.object({
   pullBills: z.string().optional(),
   pullReimbursements: z.string().optional(),
   pushPurchaseOrders: z.string().optional(),
-  pushInvoices: z.string().optional()
+  pushInvoices: z.string().optional(),
+  // Offered only while another system holds Ramp's accounting connection.
+  billPaymentBankAccountId: z.string().optional(),
+  billPaymentCardAccountId: z.string().optional(),
+  pullOrderBills: z.string().optional(),
+  pushBillAdjustments: z.string().optional(),
+  pullPaidBills: z.string().optional(),
+  pullVendors: z.string().optional()
 });
 
 export const Ramp = defineIntegration({
@@ -192,13 +199,13 @@ export const Ramp = defineIntegration({
       id: "push-only",
       label: "Another system posts my ledger",
       description:
-        // Purchase orders and bills, and nothing else: the mode's
+        // Outbound is purchase orders and bills, and nothing else: the mode's
         // `outboundCeiling` is `{ purchaseOrder: true, bill: true }` and
         // `rampSyncerRegistry` registers exactly those two. Item-receipt push was
         // designed and dropped (2026-09-25), so `RAMP_PUSH_ONLY_SCOPES` does not
         // ask for `item_receipts:write` — and this copy is shown BEFORE consent,
         // for a choice that cannot be changed without reinstalling.
-        "Carbon pushes purchase orders and provisional bills into Ramp but never claims Ramp's accounting connection — your other accounting system keeps it, and codes and posts the spend.",
+        "Carbon pushes purchase orders and provisional bills into Ramp but never claims Ramp's accounting connection. Your other accounting system keeps it, and codes and posts the spend. Carbon can also read back the bills for its purchase orders, what was paid, and new vendors.",
       shortDescription:
         "Push purchase orders and bills to Ramp; another system posts the ledger.",
       scopes: [...RAMP_PUSH_ONLY_OAUTH_SCOPES]
@@ -214,15 +221,12 @@ export const Ramp = defineIntegration({
    * offering a card-liability account or a "Charges" switch there would promise
    * posting Carbon must not do.
    *
-   * Note this hides the bill toggle too, which in push-only still gates the one
-   * inbound family that survives (bill payments — what tells a Carbon invoice it
-   * was paid). That is deliberate: `pullBills` is ONE stored toggle covering
-   * bills AND their payments, and its label describes the bills half, which
-   * push-only never does. Showing "Pull Ramp bills into Carbon as purchase
-   * invoices" to the customer who chose "another system posts my ledger" would
-   * read as the exact double-posting they installed this mode to avoid. The
-   * cost is that push-only's bill-payment pull is not customer-toggleable;
-   * splitting the toggle in two is the follow-up.
+   * Note this hides the bill toggle too, which in push-only still gates bill
+   * payments (what tells a Carbon invoice it was paid). `pullBills` is ONE
+   * stored toggle covering all bills and their payments, and its label promises
+   * bills that mode must not import. The bills that mode can import, the ones
+   * for Carbon's own purchase orders, have their own switch (`pullOrderBills`),
+   * off until someone turns it on.
    */
   settingGroups: [
     {
@@ -299,6 +303,30 @@ export const Ramp = defineIntegration({
       value: ""
     },
     {
+      name: "billPaymentBankAccountId",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Bill payment bank account",
+      description:
+        "The bank account Ramp pays bills from. Carbon records a bank-paid bill's payment from it. Leave blank to record no bank payments.",
+      group: "Accounts",
+      type: "options" as const,
+      listOptions: [],
+      required: false,
+      value: ""
+    },
+    {
+      name: "billPaymentCardAccountId",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Bill payment card account",
+      description:
+        "The Credit Card account for bills paid with a Ramp card. Leave blank to record no card payments.",
+      group: "Accounts",
+      type: "options" as const,
+      listOptions: [],
+      required: false,
+      value: ""
+    },
+    {
       name: "pullTransactions",
       availableWhen: (c) => c.ownsRemoteCodingSurface,
       label: "Charges",
@@ -345,6 +373,50 @@ export const Ramp = defineIntegration({
       type: "switch" as const,
       required: false,
       value: "true"
+    },
+    {
+      name: "pullOrderBills",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Bills for purchase orders",
+      description:
+        "Bring approved Ramp bills that are matched to a Carbon purchase order into Carbon as posted purchase invoices. Other bills stay in Ramp.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
+    },
+    {
+      name: "pushBillAdjustments",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Bill adjustments",
+      description:
+        "Send your accounting system a journal for the difference between how Ramp coded a purchase order's bill and how Carbon posted it, such as a price variance.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
+    },
+    {
+      name: "pullPaidBills",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "All paid bills",
+      description:
+        "Record payments for every paid bill Carbon knows, including those already synced to your accounting system, and void a payment that Ramp reverses.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
+    },
+    {
+      name: "pullVendors",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Vendors",
+      description:
+        "Add vendors created in Ramp to Carbon as suppliers. A vendor that matches a supplier is linked to it.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
     }
   ],
   schema: RampSettingsSchema
@@ -384,9 +456,9 @@ function SetupInstructions({
             <span className="font-medium text-foreground">
               Keep your accounting system connected in Ramp.
             </span>{" "}
-            Carbon does not take Ramp's accounting connection in this mode —
-            your other accounting system keeps it, and codes and posts the
-            spend. Carbon never writes to Ramp's accounting surface.
+            Carbon does not take Ramp's accounting connection in this mode. Your
+            other accounting system keeps it, and codes and posts the spend.
+            Carbon never writes to Ramp's accounting surface.
           </li>
         ) : (
           <li>
@@ -400,11 +472,11 @@ function SetupInstructions({
         {pushOnly ? (
           <li>
             <span className="font-medium text-foreground">
-              Choose what pushes
+              Choose what syncs
             </span>{" "}
-            under Sync — purchase orders and invoices go out to Ramp as draft
-            bills. Nothing is pulled into Carbon's ledger; your other accounting
-            system posts it.
+            under Sync. Purchase orders and draft bills go out to Ramp. Bills
+            for your purchase orders, paid bills and new vendors come back only
+            when you turn them on. If invoices start in Ramp, turn off Invoices.
           </li>
         ) : (
           <li>

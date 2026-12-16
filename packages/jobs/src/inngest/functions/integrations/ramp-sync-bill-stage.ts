@@ -7,15 +7,18 @@ import { round } from "@carbon/database/precision";
 import { createMappingService } from "@carbon/ee/accounting";
 import {
   isPostedRampBill,
+  RAMP_VOIDED_BILL_ENTITY,
   rampBillMatchesInvoice
 } from "@carbon/ee/ramp.server";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { buildRampBillPurchaseOrderLines } from "./ramp-sync-bill-po";
 
 export type RampBillLine = {
-  accountId: string;
+  /** Null on an order line whose type takes no account. */
+  accountId: string | null;
   costCenterId: string | null;
   projectId: string | null;
+  projectElementId?: string | null;
   amount: number;
   description: string | null;
   purchaseOrderLineId?: string;
@@ -38,6 +41,8 @@ export type RampBillDraft = {
   memo?: string;
   /** The bill's remote id, when it is not a payment request's. */
   carbonBornInvoiceId?: string | null;
+  /** What the bill's mapping remembers once this invoice is the bill's. */
+  mappingMetadata?: Record<string, unknown>;
 };
 
 /**
@@ -99,6 +104,21 @@ export async function stageOrResumeRampBill(
         .where("companyId", "=", args.companyId)
         .where("supplierId", "=", args.supplierId)
         .where("supplierReference", "=", args.supplierReference)
+        // An invoice voided because this bill changed is not the bill's.
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("externalIntegrationMapping as voided")
+                .select("voided.id")
+                .whereRef("voided.entityId", "=", "purchaseInvoice.id")
+                .whereRef("voided.companyId", "=", "purchaseInvoice.companyId")
+                .where("voided.integration", "=", "ramp")
+                .where("voided.entityType", "=", RAMP_VOIDED_BILL_ENTITY)
+                .where("voided.externalId", "=", args.sourceId)
+            )
+          )
+        )
         .limit(2)
         .forUpdate()
         .execute();
@@ -238,7 +258,8 @@ export async function stageOrResumeRampBill(
       // its marker here, so it cannot be removed once the sync accepts it
       // (`unlinkRampBillFromInvoice`).
       await mapping.link("bill", existing.id, "ramp", args.sourceId, {
-        createdBy: "system"
+        createdBy: "system",
+        metadata: args.mappingMetadata
       });
       return {
         invoiceRowId: existing.id,
@@ -305,6 +326,7 @@ export async function stageOrResumeRampBill(
         accountId: line.accountId,
         costCenterId: line.costCenterId,
         projectId: line.projectId,
+        projectElementId: line.projectElementId ?? null,
         description: line.description,
         quantity: po?.lines[index]?.quantity ?? 1,
         supplierUnitPrice: po?.lines[index]?.supplierUnitPrice ?? line.amount,
@@ -329,7 +351,8 @@ export async function stageOrResumeRampBill(
       );
     }
     await mapping.link("bill", invoice.id, "ramp", args.sourceId, {
-      createdBy: "system"
+      createdBy: "system",
+      metadata: args.mappingMetadata
     });
     return {
       invoiceRowId: invoice.id,

@@ -16,6 +16,8 @@ import {
   RAMP_BILL_LINK_UNCONFIRMED,
   type RampBill,
   type RampClient,
+  rampBillPaymentAccounts,
+  rampOwnsCodingSurface,
   resolveRampSupplier
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
@@ -28,6 +30,15 @@ import {
   stageOrResumeRampBill
 } from "./ramp-sync-bill-stage";
 import { recordRampFamilyError } from "./ramp-sync-observability";
+import {
+  clearReversedMark,
+  findPaymentsVoidedByHand,
+  keepKnownBills,
+  paidBillQuery,
+  readsEveryPaidBill,
+  StandingPayments,
+  voidReversedRampPayments
+} from "./ramp-sync-paid-bills";
 import {
   finishedRampBillPayment,
   groupRampBillsByPayment,
@@ -69,7 +80,8 @@ const logger = getLogger("jobs", "ramp-sync");
 /** Ramp bill status that means the bill has been fully paid. */
 const BILL_PAID_STATUS = "PAID";
 
-type BuiltInvoiceLine = RampBillLine;
+/** A line of a bill Carbon codes itself always names its account. */
+type BuiltInvoiceLine = RampBillLine & { accountId: string };
 
 /**
  * GET /bills exposes vendor.id/name; retain legacy business_name compatibility.
@@ -310,7 +322,7 @@ export function observedPost(
  * Attach a bill's `invoice_urls` PDFs to the invoice's private bucket + document
  * rows. Non-fatal by contract — any failure is logged and skipped.
  */
-async function attachBillDocuments(
+export async function attachBillDocuments(
   ctx: RampSyncContext,
   args: { invoiceRowId: string; urls: string[] }
 ): Promise<void> {
@@ -376,7 +388,10 @@ async function attachBillDocuments(
  * The payment requests a page of Ramp bills was made from, by `remote_id`, in
  * one query. A page is at most Ramp's page size, so the id list is bounded.
  */
-function findBillPaymentRequests(ctx: RampSyncContext, bills: RampBill[]) {
+export function findBillPaymentRequests(
+  ctx: RampSyncContext,
+  bills: RampBill[]
+) {
   const ids = bills.flatMap((bill) =>
     bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)
       ? [bill.remote_id]
@@ -386,7 +401,7 @@ function findBillPaymentRequests(ctx: RampSyncContext, bills: RampBill[]) {
 }
 
 /** A synced bill, with the note for a bill whose own date was refused. */
-type DatedSyncItem = SyncItem & { datedToday?: string };
+export type DatedSyncItem = SyncItem & { datedToday?: string };
 
 /** Sync Activity entity of a bill that posted today, not on its own date. */
 export const RAMP_BILL_DATE_ENTITY = "billPostingDate";
@@ -576,7 +591,13 @@ export async function syncRampBills(
 ): Promise<FamilyResult> {
   const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
-  if (!isRampInboundFamilyEnabled("bills", metadata)) return result;
+  // Bills of an install that does not hold the seat are `syncRampOrderBills`'s.
+  if (
+    !rampOwnsCodingSurface(metadata) ||
+    !isRampInboundFamilyEnabled("bills", metadata)
+  ) {
+    return result;
+  }
 
   const successful: DatedSyncItem[] = [];
   const failed: FailItem[] = [];
@@ -614,7 +635,20 @@ export async function syncRampBills(
     recordRampFamilyError(result, familyError);
     await recordRampFamilyFailure(ctx, "bills", familyError);
   }
+  return finishRampBills(ctx, result, { successful, failed, reconfirmed });
+}
 
+/** Report a bill run's outcomes to Ramp, where Carbon may, and to Sync Activity. */
+export async function finishRampBills(
+  ctx: RampSyncContext,
+  result: FamilyResult,
+  outcomes: {
+    successful: DatedSyncItem[];
+    failed: FailItem[];
+    reconfirmed: number;
+  }
+): Promise<FamilyResult> {
+  const { successful, failed, reconfirmed } = outcomes;
   await confirmRampSyncs(ctx, result, {
     syncType: "BILL_SYNC",
     successful,
@@ -654,10 +688,11 @@ export async function syncRampBills(
  */
 async function resolveRampCardPaymentAccount(
   ctx: RampSyncContext,
-  accountId: string | undefined
+  accountId: string | undefined,
+  setting: string
 ): Promise<RampCardPaymentAccount> {
   // Card bill payments are skipped while no card account is named.
-  if (!accountId) return { error: "No Ramp card liability account is set" };
+  if (!accountId) return { error: `No Ramp ${setting} is set` };
   const account = await ctx.db
     .selectFrom("account")
     .innerJoin("company", "company.companyGroupId", "account.companyGroupId")
@@ -667,8 +702,7 @@ async function resolveRampCardPaymentAccount(
     .executeTakeFirst();
   if (account?.accountType !== "Credit Card") {
     return {
-      error:
-        "The Ramp card liability account must be a Credit Card account. Move it into the Credit Cards group in the chart of accounts."
+      error: `The Ramp ${setting} must be a Credit Card account. Move it into the Credit Cards group in the chart of accounts.`
     };
   }
   return { accountId };
@@ -681,6 +715,8 @@ async function resolveRampCardPaymentAccount(
  */
 export type RampBillPaymentsResult = FamilyResult & {
   cardTransactionIds: string[] | null;
+  /** Payments voided in Carbon because Ramp took them back. */
+  reversed?: number;
 };
 
 export async function syncRampBillPayments(
@@ -696,9 +732,18 @@ export async function syncRampBillPayments(
     return { ...result, cardTransactionIds: [] };
   }
   const cardTransactionIds = new Set<string>();
+  const accounts = rampBillPaymentAccounts(metadata);
+  const everyPaidBill = readsEveryPaidBill(metadata);
+  const accountSettings = rampOwnsCodingSurface(metadata)
+    ? { bank: "statement bank account", card: "card liability account" }
+    : {
+        bank: "bill payment bank account",
+        card: "bill payment card account"
+      };
   const card = await resolveRampCardPaymentAccount(
     ctx,
-    metadata.cardLiabilityAccountId
+    accounts.cardAccountId,
+    accountSettings.card
   );
 
   // `successful`/`failed` are keyed by the Ramp payment, as the Sync Activity
@@ -713,11 +758,13 @@ export async function syncRampBillPayments(
   // Paid bills this run cannot book, keyed by the bill. Not failed to Ramp:
   // each is read again next run, and its row clears when its payment syncs.
   const unbooked: FailItem[] = [];
+  /** Ramp payments this run voided because Ramp took them back. */
+  const reversed: string[] = [];
   const requestWarnings: FailItem[] = [];
   const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
     companyId: ctx.companyId,
     baseCurrency: ctx.baseCurrency,
-    statementBankAccountId: metadata.statementBankAccountId ?? null,
+    statementBankAccountId: accounts.bankAccountId ?? null,
     card,
     db: ctx.db,
     client: ctx.client,
@@ -732,12 +779,15 @@ export async function syncRampBillPayments(
   try {
     // Drain first: one Ramp payment can pay bills on different pages.
     const pending: RampBill[] = [];
-    for await (const page of ramp.listBills({
-      sync_ready: true,
-      sync_status: "BILL_SYNCED"
-    })) {
-      for (const bill of page as RampBill[]) {
-        if (!isRampEntityInScope(entityId, bill.entity_id)) continue;
+    const standing = new StandingPayments();
+    for await (const page of ramp.listBills(paidBillQuery(metadata))) {
+      const inScope = (page as RampBill[]).filter((bill) =>
+        isRampEntityInScope(entityId, bill.entity_id)
+      );
+      for (const bill of everyPaidBill
+        ? await keepKnownBills(ctx, inScope)
+        : inScope) {
+        standing.add(bill);
         const route = rampBillPaymentRoute(bill.payment?.payment_method);
         if (route === "card") {
           for (const id of bill.payment?.details?.transaction_ids ?? []) {
@@ -756,20 +806,47 @@ export async function syncRampBillPayments(
         // A rail whose account the integration does not name is left for a
         // later run: neither confirmed nor failed to Ramp.
         if (
-          (route === "bank" && !metadata.statementBankAccountId) ||
-          (route === "card" && !metadata.cardLiabilityAccountId)
+          (route === "bank" && !accounts.bankAccountId) ||
+          (route === "card" && !accounts.cardAccountId)
         ) {
           unbooked.push({
             id: bill.id,
             message:
               route === "bank"
-                ? "Ramp paid this bill from a bank account, but the Ramp integration has no statement bank account. Set one in the Ramp settings."
-                : "Ramp paid this bill by card, but the Ramp integration has no card liability account. Set one in the Ramp settings."
+                ? `Ramp paid this bill from a bank account, but the Ramp integration has no ${accountSettings.bank}. Set one in the Ramp settings.`
+                : `Ramp paid this bill by card, but the Ramp integration has no ${accountSettings.card}. Set one in the Ramp settings.`
           });
           continue;
         }
         pending.push(bill);
       }
+    }
+
+    if (everyPaidBill) {
+      // Before recording: a replacement payment settles an invoice only once
+      // the payment it replaces is off it.
+      const reversal = await voidReversedRampPayments(ctx, ramp, standing);
+      failed.push(...reversal.failed);
+      reversed.push(...reversal.voided);
+      const voidedByHand = await findPaymentsVoidedByHand(
+        ctx,
+        pending.flatMap((bill) => (bill.payment?.id ? [bill.payment.id] : []))
+      );
+      for (const [id, readableId] of voidedByHand) {
+        failed.push({
+          id,
+          message: `Ramp shows this bill as paid, but its payment ${readableId} was voided in Carbon. Record the payment again in Carbon if the void was a mistake.`
+        });
+      }
+      const left = new Set([
+        ...voidedByHand.keys(),
+        ...reversal.failed.map((item) => item.id)
+      ]);
+      pending.splice(
+        0,
+        pending.length,
+        ...pending.filter((bill) => !left.has(bill.payment?.id ?? ""))
+      );
     }
 
     const [requests, state] = await Promise.all([
@@ -852,6 +929,12 @@ export async function syncRampBillPayments(
         confirmFailed.push(...perBill(outcome.fail));
       }
     }
+    if (everyPaidBill) {
+      await clearReversedMark(
+        ctx,
+        successful.map((item) => item.id)
+      );
+    }
     await resolveRampFamilyFailure(ctx, "billPayments");
   } catch (familyError) {
     logger.error("Ramp bill payments drain failed", {
@@ -887,10 +970,14 @@ export async function syncRampBillPayments(
     entityType: "billPayment",
     direction: "pull-from-accounting",
     // By payment, as a failure is recorded, and by bill, as `unbooked` is.
-    entityIds: [...successful, ...confirmSuccessful].map((item) => item.id)
+    entityIds: [
+      ...[...successful, ...confirmSuccessful].map((item) => item.id),
+      ...reversed
+    ]
   });
   return {
     ...result,
+    ...(reversed.length > 0 ? { reversed: reversed.length } : {}),
     cardTransactionIds: result.error ? null : [...cardTransactionIds]
   };
 }

@@ -167,6 +167,11 @@ async function orderBilled(t: BillFixture) {
     })
     .returning("id")
     .executeTakeFirstOrThrow();
+  // Every order made in the app has its delivery row.
+  await db
+    .insertInto("purchaseOrderDelivery")
+    .values({ id: po.id, companyId, deliveryDate: "2026-09-12" })
+    .execute();
   const poLines = await db
     .insertInto("purchaseOrderLine")
     .values(

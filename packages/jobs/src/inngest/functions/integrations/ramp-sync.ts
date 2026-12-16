@@ -20,7 +20,8 @@ import {
   getRampIntegration,
   pushChartOfAccounts,
   pushCostCenters,
-  pushProjects
+  pushProjects,
+  rampOwnsCodingSurface
 } from "@carbon/ee/ramp.server";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
@@ -35,6 +36,7 @@ import {
   syncRampTransfers
 } from "./ramp-sync-card";
 import { countRampSyncFailures } from "./ramp-sync-observability";
+import { syncRampOrderBills } from "./ramp-sync-order-bills";
 import {
   loadRampOutboundCandidates,
   OUTBOUND_RECONCILE_BATCH_SIZE
@@ -306,9 +308,18 @@ export const rampSyncFunction = inngest.createFunction(
 
     // Bill payments run before charges: a card-paid bill's payment claims its
     // card transactions, so the charge sync does not book them again.
-    const billResult = await step.run("ramp-bills", () =>
-      syncRampBills(ctx, ramp, entityId)
-    );
+    const billResult = await step.run("ramp-bills", async () => {
+      if (rampOwnsCodingSurface(metadata)) {
+        return syncRampBills(ctx, ramp, entityId);
+      }
+      const topology = await loadIntegrationTopology(client, companyId);
+      return syncRampOrderBills(
+        ctx,
+        ramp,
+        entityId,
+        topology.accounting?.integrationId
+      );
+    });
     const billPaymentResult = await step.run("ramp-bill-payments", () =>
       syncRampBillPayments(ctx, ramp, entityId)
     );

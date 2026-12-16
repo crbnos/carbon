@@ -16,7 +16,11 @@ const sync: RampIntegrationMetadata["sync"] = {
   pullBills: false,
   pullReimbursements: true,
   pushPurchaseOrders: true,
-  pushInvoices: true
+  pushInvoices: true,
+  pullOrderBills: false,
+  pushBillAdjustments: false,
+  pullPaidBills: false,
+  pullVendors: false
 };
 
 /** Metadata carrying a mode and a toggle set. */
@@ -34,15 +38,16 @@ const ALL_FAMILIES: RampInboundFamily[] = [
   "bills",
   "billPayments",
   "reimbursements",
-  "repayments"
+  "repayments",
+  "vendors"
 ];
 
 describe("install mode is a ceiling over the toggles", () => {
-  it("pulls ONLY bill payments in push-only, whatever the toggles say", () => {
-    // Every toggle forced ON: the mode must still refuse six of seven. If a
-    // toggle could widen this, a settings save would silently re-enable an
-    // inbound pull whose OAuth scope the install never requested — and for AP
-    // that recreates the double-count fixed on 2026-09-10.
+  it("pulls ONLY bill payments in push-only until a push-only switch is turned on", () => {
+    // Every seat-holder toggle forced ON: the mode must still refuse the rest.
+    // If one of them could widen this, a settings save would silently re-enable
+    // an inbound pull whose OAuth scope the install never requested, and for AP
+    // that recreates the double-count.
     const allOn = meta("push-only", {
       pullTransactions: true,
       pullBills: true,
@@ -55,6 +60,45 @@ describe("install mode is a ceiling over the toggles", () => {
         `push-only must ${family === "billPayments" ? "allow" : "refuse"} ${family}`
       ).toBe(family === "billPayments");
     }
+  });
+
+  it("adds order bills and vendors in push-only, each with its own switch", () => {
+    const orderBills = meta("push-only", { pullOrderBills: true });
+    expect(isRampInboundFamilyEnabled("bills", orderBills)).toBe(true);
+    expect(isRampInboundFamilyEnabled("vendors", orderBills)).toBe(false);
+
+    const vendors = meta("push-only", { pullVendors: true });
+    expect(isRampInboundFamilyEnabled("bills", vendors)).toBe(false);
+    expect(isRampInboundFamilyEnabled("vendors", vendors)).toBe(true);
+  });
+
+  it("never pulls what the other system posts, even with every switch on", () => {
+    const everything = meta("push-only", {
+      pullTransactions: true,
+      pullReimbursements: true,
+      pullOrderBills: true,
+      pushBillAdjustments: true,
+      pullPaidBills: true,
+      pullVendors: true
+    });
+    for (const family of [
+      "transactions",
+      "transfers",
+      "cashbacks",
+      "reimbursements",
+      "repayments"
+    ] as const) {
+      expect(isRampInboundFamilyEnabled(family, everything)).toBe(false);
+    }
+  });
+
+  it("ignores the push-only switches in provider mode", () => {
+    const providerMode = meta("provider", {
+      pullOrderBills: true,
+      pullVendors: true
+    });
+    expect(isRampInboundFamilyEnabled("bills", providerMode)).toBe(false);
+    expect(isRampInboundFamilyEnabled("vendors", providerMode)).toBe(false);
   });
 
   it("still lets the toggle narrow inside the push-only ceiling", () => {
