@@ -10714,6 +10714,9 @@ msgstr "借方"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "作業者が既に期限切れのバッチまたはシリアルを出庫しようとした場合に何が表示されるかを決定します。"
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "追跡対象外の品目を拠点の在庫より多くピッキングしたときの動作を決定します。"
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "作業者が製造現場で完了を押したときに、ピック待ちの材料がある場合に何が起こるかを決定します。"
 
@@ -22022,6 +22025,9 @@ msgstr "利用可能なバージョンがありません"
 msgid "No video added"
 msgstr "ビデオが追加されていません"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "この品目の倉庫在庫は記録されていません。在庫数が修正されるまでピッキングできません。"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "このアイテムの倉庫在庫は記録されていません。それでも選択できます。実在庫がマイナスになり、数量が調整されるまで続きます。"
 
@@ -22658,6 +22664,9 @@ msgstr "手持在庫数"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "このロケーションでのサービス使用のために維持する最小在庫数"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "在庫数が調整されるまで、現在庫数はマイナスになります。有効にすると、代わりにピッキングをブロックします。"
 
 msgid "On-hand inventory remains"
 msgstr "現在庫が残っています"
@@ -24427,8 +24436,23 @@ msgstr "リリース時のピッキングリスト：無効"
 msgid "Picking lists on release enabled"
 msgstr "リリース時のピッキングリスト：有効"
 
+msgid "Picking more than is in stock"
+msgstr "在庫を超えるピッキング"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "ピッキングは追跡対象品目を使用期限が最も近い順に提供するため、期限切れが最も近い在庫がデフォルトで最初に出荷されます。"
+
+msgid "Picks beyond stock are allowed"
+msgstr "在庫を超えるピッキングは許可されます"
+
+msgid "Picks beyond stock are blocked"
+msgstr "在庫を超えるピッキングはブロックされます"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "在庫を超えるピッキングを許可するようになりました"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "在庫を超えるピッキングをブロックするようになりました"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "ラン当たりの個数。制限なしの場合は空白のままにしてください。"
@@ -33749,6 +33773,9 @@ msgstr "現金割引の割合。割引がない場合は0を使用してくだ�
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "計画提案が割り当てられる個人：その拠点での品目の責任者。該当なければアイテムグループの責任者。該当なければ拠点の責任者。該当なければ会社のデフォルト。"
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "担当者は先に在庫数を修正するか、実際にある数量で明細を不足としてマークします。"
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "契約の計画請求書。契約の明細から請求頻度、調整、タイミングに基づいて作成されます。契約が下書きの間、各明細が全額を請求する限り、請求書を変更、追加、削除できます。"

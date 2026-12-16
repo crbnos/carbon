@@ -34,7 +34,7 @@ cd packages/api && pnpm exec vitest list src/stock-stripes
 
 ### Live bins
 
-A picking list line's `storageUnitId` is the bin suggested when the list was made, then the bin of its first pick. Pages show live bins instead (above). A pick posts from the ledger, not the saved bin: an untracked pick locks the draw, reads the bins again and splits across them. A stock transfer pick posts from its From bin and is refused when that bin holds less common stock than the picks of the item take together (`untrackedPickShortfall`). An unpick returns to the bins the pick drew from, newest first.
+A picking list line's `storageUnitId` is the bin suggested when the list was made, then the bin of its first pick. Pages show live bins instead (above). A pick posts from the ledger, not the saved bin: an untracked pick locks the draw, reads the bins again and splits across them. What they do not hold takes the preferred bin below zero, unless `companySettings.preventNegativePicking` is on: then the pick is refused (`assertPickWithinStock`). A stock transfer pick posts from its From bin and is refused when that bin holds less common stock than the picks of the item take together (`untrackedPickShortfall`). An unpick returns to the bins the pick drew from, newest first.
 
 ## Domain terms
 

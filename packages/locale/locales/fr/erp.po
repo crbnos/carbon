@@ -10714,6 +10714,9 @@ msgstr "Débits"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Décidez ce qu'un opérateur voit s'il essaie d'émettre un lot ou un numéro de série qui a déjà expiré."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Décidez ce qui se passe lorsqu'un préparateur prélève plus d'un article non suivi que le stock du site."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Décidez ce qui se passe lorsqu'un opérateur appuie sur Terminer à l'atelier avec du matériel non prélevé."
 
@@ -22022,6 +22025,9 @@ msgstr "Aucune version disponible"
 msgid "No video added"
 msgstr "Aucune vidéo ajoutée"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Aucun stock d'entrepôt n'est enregistré pour cet article. Il ne peut pas être prélevé tant que le comptage n'est pas corrigé."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Aucun stock d'entrepôt n'est enregistré pour cet article. Vous pouvez toujours le prélever — le stock disponible deviendra négatif jusqu'à ce que le décompte soit rapproché."
 
@@ -22658,6 +22664,9 @@ msgstr "Stocks disponibles"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Plancher disponible à maintenir pour utilisation en service à cet emplacement"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "Le stock passe en dessous de zéro jusqu'au rapprochement du comptage. Activez pour bloquer le prélèvement."
 
 msgid "On-hand inventory remains"
 msgstr "Stock en main disponible"
@@ -24427,8 +24436,23 @@ msgstr "Listes de prélèvement au lancement désactivées"
 msgid "Picking lists on release enabled"
 msgstr "Listes de prélèvement au lancement activées"
 
+msgid "Picking more than is in stock"
+msgstr "Prélever plus que le stock"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Le prélèvement propose d'abord les articles suivis ayant la péremption la plus proche, donc le stock arrivant à expiration le plus tôt quitte en premier par défaut."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Les prélèvements au-delà du stock sont autorisés"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Les prélèvements au-delà du stock sont bloqués"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Les prélèvements au-delà du stock sont maintenant autorisés"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Les prélèvements au-delà du stock sont maintenant bloqués"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Pièces par passage. Laissez vide pour pas de limite."
@@ -33749,6 +33773,9 @@ msgstr "Le pourcentage de remise en trésorerie. Utilisez 0 pour aucune remise."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "La personne à qui l'action de planification est attribuée : le propriétaire de l'article sur ce site, sinon celui du groupe d'articles, sinon celui du site, sinon la valeur par défaut de la société."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "Le préparateur corrige d'abord le comptage, ou marque la ligne comme manquante avec la quantité présente."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Les factures prévues d'un contrat, découpées à partir de ses lignes par la fréquence, l'alignement et le calendrier de facturation ; tant que le contrat est un brouillon, vous pouvez modifier, ajouter et supprimer les factures, tant que chaque ligne facture toujours son montant intégral."

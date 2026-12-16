@@ -10714,6 +10714,9 @@ msgstr "Dare"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Decidi cosa vede un operatore se tenta di emettere un lotto o un numero seriale già scaduto."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Decidi cosa accade quando si preleva più di un articolo non tracciato di quanto l'ubicazione ha in giacenza."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Decidi cosa accade quando un operatore preme Fine in officina con materiale ancora non prelevato."
 
@@ -22022,6 +22025,9 @@ msgstr "Nessuna versione disponibile"
 msgid "No video added"
 msgstr "Nessun video aggiunto"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Non c'è giacenza in deposito registrata per questo articolo. Non può essere prelevato finché il conteggio non viene corretto."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Non c'è giacenza in deposito registrata per questo articolo. Puoi comunque farne un prelievo — la giacenza andrà negativa fino a quando il conteggio non sarà riconciliato."
 
@@ -22658,6 +22664,9 @@ msgstr "Conteggi disponibili"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Quantità minima da mantenere per uso in servizio presso questa ubicazione"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "La giacenza scende sotto zero fino alla riconciliazione del conteggio. Attiva per bloccare invece il prelievo."
 
 msgid "On-hand inventory remains"
 msgstr "L'inventario disponibile rimane"
@@ -24427,8 +24436,23 @@ msgstr "Liste di prelievo al rilascio disattivate"
 msgid "Picking lists on release enabled"
 msgstr "Liste di prelievo al rilascio attivate"
 
+msgid "Picking more than is in stock"
+msgstr "Prelevare più della giacenza"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Il prelievo offre le entità tracciate con scadenza più prossima per prima, quindi la giacenza prossima alla scadenza esce per prima per impostazione predefinita."
+
+msgid "Picks beyond stock are allowed"
+msgstr "I prelievi oltre la giacenza sono consentiti"
+
+msgid "Picks beyond stock are blocked"
+msgstr "I prelievi oltre la giacenza sono bloccati"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "I prelievi oltre la giacenza ora sono consentiti"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "I prelievi oltre la giacenza ora sono bloccati"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Pezzi per corsa. Lasciare vuoto per nessun limite."
@@ -33749,6 +33773,9 @@ msgstr "La percentuale dello sconto di cassa. Utilizza 0 per nessuno sconto."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "La persona a cui è assegnata una proposta di pianificazione: il responsabile dell'articolo in quella ubicazione, altrimenti il responsabile del gruppo articoli, altrimenti il responsabile dell'ubicazione, altrimenti il valore predefinito dell'azienda."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "L'addetto corregge prima il conteggio, oppure segna la riga come incompleta con la quantità presente."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Le fatture pianificate di un contratto, ricavate dalle sue righe in base alla frequenza di fatturazione, all'allineamento e ai tempi; mentre il contratto è in bozza puoi modificare, aggiungere ed eliminare fatture, purché ogni riga continui a fatturare l'importo totale."

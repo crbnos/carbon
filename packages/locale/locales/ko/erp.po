@@ -10714,6 +10714,9 @@ msgstr "차변"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "작업자가 이미 만료된 배치 또는 직렬 번호를 불출하려고 할 때 표시되는 항목을 결정합니다."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "추적하지 않는 품목을 사업장 재고보다 많이 피킹할 때의 동작을 결정합니다."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "작업자가 아직 선택되지 않은 재료가 있는 상태에서 현장에서 완료를 누를 때 발생할 사항을 결정하십시오."
 
@@ -22022,6 +22025,9 @@ msgstr "가용한 버전이 없습니다"
 msgid "No video added"
 msgstr "추가된 비디오 없음"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "이 품목에 대한 창고 재고 기록이 없습니다. 재고 수량을 수정할 때까지 피킹할 수 없습니다."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "이 품목에 대한 창고 재고 기록이 없습니다. 그래도 피킹할 수 있으며, 실사로 수량이 조정될 때까지 보유수량이 음수로 표시됩니다."
 
@@ -22658,6 +22664,9 @@ msgstr "보유 재고 실사"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "이 위치에서 서비스용으로 유지해야 할 최소 보유 재고 수량입니다."
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "수량이 조정될 때까지 현재고가 0 미만이 됩니다. 활성화하면 대신 피킹을 차단합니다."
 
 msgid "On-hand inventory remains"
 msgstr "보유 재고가 남아 있습니다"
@@ -24427,8 +24436,23 @@ msgstr "릴리스 시 피킹 리스트 사용 안 함"
 msgid "Picking lists on release enabled"
 msgstr "릴리스 시 피킹 리스트 사용"
 
+msgid "Picking more than is in stock"
+msgstr "재고보다 많은 피킹"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "피킹 시 추적 개체를 유효기한이 빠른 순으로 제시하여, 기본적으로 유효기한이 가장 임박한 재고가 먼저 출고됩니다."
+
+msgid "Picks beyond stock are allowed"
+msgstr "재고를 초과하는 피킹이 허용됩니다"
+
+msgid "Picks beyond stock are blocked"
+msgstr "재고를 초과하는 피킹이 차단됩니다"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "이제 재고를 초과하는 피킹이 허용됩니다"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "이제 재고를 초과하는 피킹이 차단됩니다"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "실행당 개수. 제한이 없으면 비워두세요."
@@ -33749,6 +33773,9 @@ msgstr "현금 할인 비율입니다. 할인이 없으면 0을 사용하세요.
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "계획 조치가 할당되는 사람입니다: 해당 사업장의 품목 책임자, 없으면 품목 그룹의 책임자, 없으면 사업장의 책임자, 없으면 회사 기본 책임자입니다."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "피킹 담당자는 먼저 재고 수량을 수정하거나, 실제 있는 수량으로 라인을 부족으로 표시합니다."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "계약의 계획된 송장으로, 청구 빈도, 정렬 및 타이밍에 따라 라인에서 분할됩니다. 계약이 초안인 동안 각 라인이 전체 금액을 청구하는 한, 송장을 변경, 추가, 삭제할 수 있습니다."

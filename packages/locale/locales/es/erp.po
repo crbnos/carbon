@@ -10714,6 +10714,9 @@ msgstr "Débitos"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Decide qué ve el operario si intenta hacer una salida de material de un lote o número de serie que ya está vencido."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Decide qué ocurre cuando se recoge más de un artículo sin trazabilidad de lo que hay en existencias en la ubicación."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Decide qué ocurre cuando un operario presiona Finalizar en la planta con material aún no recolectado."
 
@@ -22022,6 +22025,9 @@ msgstr "No hay versiones disponibles"
 msgid "No video added"
 msgstr "Sin video agregado"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "No hay existencias de almacén registradas para este artículo. No se puede recoger hasta que se corrija el recuento."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "No hay stock de almacén registrado para este artículo. Aún puedes recogerlo — el disponible se volverá negativo hasta que se reconcilie el recuento."
 
@@ -22658,6 +22664,9 @@ msgstr "Conteos disponibles"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Piso de existencias a mantener para uso de servicio en esta ubicación"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "Las existencias quedan por debajo de cero hasta que se concilie el recuento. Actívalo para bloquear el picking."
 
 msgid "On-hand inventory remains"
 msgstr "El inventario disponible permanece"
@@ -24427,8 +24436,23 @@ msgstr "Listas de picking al liberar desactivadas"
 msgid "Picking lists on release enabled"
 msgstr "Listas de picking al liberar: activado"
 
+msgid "Picking more than is in stock"
+msgstr "Picking de más de lo que hay en existencias"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Picking ofrece entidades rastreadas ordenadas por vencimiento más próximo, de modo que el stock que vence más pronto se retira primero de forma predeterminada."
+
+msgid "Picks beyond stock are allowed"
+msgstr "El picking por encima de las existencias está permitido"
+
+msgid "Picks beyond stock are blocked"
+msgstr "El picking por encima de las existencias está bloqueado"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "El picking por encima de las existencias ahora está permitido"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "El picking por encima de las existencias ahora está bloqueado"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Piezas por pasada. Deje en blanco para sin límite."
@@ -33749,6 +33773,9 @@ msgstr "El porcentaje del descuento en efectivo. Utiliza 0 para sin descuento."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "La persona a quien se asigna una acción de planificación: el propietario del artículo en esa ubicación; en su defecto, el del grupo de artículos; en su defecto, el de la ubicación; en su defecto, el valor predeterminado de la empresa."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "Primero se corrige el recuento, o se marca la línea como faltante con lo que hay."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Las facturas previstas de un contrato, generadas a partir de sus líneas según la frecuencia de facturación, alineación y calendario; mientras el contrato esté en borrador puede cambiar, agregar y eliminar facturas, siempre que cada línea siga facturando el monto completo."

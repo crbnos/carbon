@@ -10714,6 +10714,9 @@ msgstr "Debits"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 
@@ -22022,6 +22025,9 @@ msgstr "No versions available"
 msgid "No video added"
 msgstr "No video added"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 
@@ -22658,6 +22664,9 @@ msgstr "On-hand counts"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "On-hand floor to maintain for service use at this location"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
 
 msgid "On-hand inventory remains"
 msgstr "On-hand inventory remains"
@@ -24427,8 +24436,23 @@ msgstr "Picking lists on release disabled"
 msgid "Picking lists on release enabled"
 msgstr "Picking lists on release enabled"
 
+msgid "Picking more than is in stock"
+msgstr "Picking more than is in stock"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Picks beyond stock are allowed"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Picks beyond stock are blocked"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Picks beyond stock are now allowed"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Picks beyond stock are now blocked"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Pieces per run. Leave empty for no limit."
@@ -33749,6 +33773,9 @@ msgstr "The percentage of the cash discount. Use 0 for no discount."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "The picker corrects the count first, or marks the line Short with what is there."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."

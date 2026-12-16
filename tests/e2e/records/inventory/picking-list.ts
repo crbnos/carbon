@@ -85,6 +85,31 @@ export class PickingList extends TestRecord<Made<typeof create>> {
       await ui.in("dialog").press("Select");
       await ui.in("dialog").sees("No available tracked entities found");
     },
+    /** A pick of its first line is refused, saying `refusal`. */
+    cannotPick: async (refusal: string) => {
+      await this.app.goto(this.page);
+      await this.ui.press("Pick", { saves: true });
+      await this.ui.sees(refusal);
+    },
+    /** The MES refuses to pick `item`, saying `refusal`. */
+    cannotPickInMes: async (item: string, refusal: string) => {
+      await this.app.goto(this.onTheFloor);
+      await this.ui.press(`Pick ${item}`, { saves: true });
+      await this.ui.sees(refusal);
+    },
+    /** The MES refuses to mark `item` short at `quantity`, saying `refusal`. */
+    cannotMarkShortInMes: async (
+      item: string,
+      quantity: number,
+      refusal: string
+    ) => {
+      const { ui } = this;
+      await this.app.goto(this.onTheFloor);
+      await ui.press(`Mark ${item} short`);
+      await ui.in("dialog").type("Picked quantity (EA)", quantity);
+      await ui.in("dialog").press("Mark Short", { saves: true });
+      await ui.sees(refusal);
+    },
     hasStatus: async (status: string) => {
       await this.app.goto(this.page);
       await this.ui.status().sees(status);

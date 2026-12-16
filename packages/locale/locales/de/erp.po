@@ -10714,6 +10714,9 @@ msgstr "Soll"
 msgid "Decide what an operator sees if they try to issue a batch or serial that's already expired."
 msgstr "Entscheiden Sie, was ein Werker sieht, wenn er versucht, ein abgelaufenes Los oder eine abgelaufene Seriennummer zu verbrauchen."
 
+msgid "Decide what happens when a picker takes more of an untracked item than the location has in stock."
+msgstr "Entscheiden Sie, was passiert, wenn von einem nicht rückverfolgten Artikel mehr kommissioniert wird, als am Standort im Bestand ist."
+
 msgid "Decide what happens when an operator presses Finish on the shop floor with material still unpicked."
 msgstr "Entscheiden Sie, was passiert, wenn ein Werker in der Werkstatt „Fertig\" drückt, während Material noch nicht kommissioniert wurde."
 
@@ -22022,6 +22025,9 @@ msgstr "Keine Versionen verfügbar"
 msgid "No video added"
 msgstr "Kein Video hinzugefügt"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "Für diesen Artikel ist kein Lagerbestand erfasst. Er kann erst kommissioniert werden, wenn der Bestand korrigiert ist."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Kein Lagerbestand für diesen Artikel ist erfasst. Sie können ihn trotzdem kommissionieren — der verfügbare Bestand wird negativ, bis die Inventur abgestimmt ist."
 
@@ -22658,6 +22664,9 @@ msgstr "Verfügbare Bestände"
 
 msgid "On-hand floor to maintain for service use at this location"
 msgstr "Mindestbestand zur Wartung für die Nutzung an diesem Standort"
+
+msgid "On-hand goes below zero until the count is reconciled. Enable to block the pick instead."
+msgstr "Der Bestand wird negativ, bis die Zählung abgestimmt ist. Aktivieren, um die Kommissionierung stattdessen zu sperren."
 
 msgid "On-hand inventory remains"
 msgstr "Bestandsinventar vorhanden"
@@ -24427,8 +24436,23 @@ msgstr "Kommissionierlisten bei Freigabe deaktiviert"
 msgid "Picking lists on release enabled"
 msgstr "Kommissionierlisten bei Freigabe aktiviert"
 
+msgid "Picking more than is in stock"
+msgstr "Mehr kommissionieren, als im Bestand ist"
+
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Die Kommissionierung priorisiert verfolgbare Entitäten nach frühestem Verfallsdatum, sodass der bald verfallende Bestand standardmäßig zuerst entnommen wird."
+
+msgid "Picks beyond stock are allowed"
+msgstr "Kommissionierung über den Bestand hinaus ist erlaubt"
+
+msgid "Picks beyond stock are blocked"
+msgstr "Kommissionierung über den Bestand hinaus ist gesperrt"
+
+msgid "Picks beyond stock are now allowed"
+msgstr "Kommissionierung über den Bestand hinaus ist jetzt erlaubt"
+
+msgid "Picks beyond stock are now blocked"
+msgstr "Kommissionierung über den Bestand hinaus ist jetzt gesperrt"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Teile pro Durchlauf. Leer lassen für keine Begrenzung."
@@ -33749,6 +33773,9 @@ msgstr "Der Prozentsatz des Kassenrabatts. Verwenden Sie 0 für keinen Rabatt."
 
 msgid "The person a planning action is assigned to: the item's owner at that location, else the item group's, else the location's, else the company default."
 msgstr "Die Person, der eine Planungsaktion zugewiesen ist: der Verantwortliche des Artikels an diesem Standort, sonst der Verantwortliche der Artikelgruppe, sonst der Verantwortliche des Standorts, sonst der Standard des Unternehmens."
+
+msgid "The picker corrects the count first, or marks the line Short with what is there."
+msgstr "Der Kommissionierer korrigiert zuerst den Bestand oder markiert die Position mit der vorhandenen Menge als kurz."
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Die geplanten Rechnungen eines Vertrags, die aus seinen Positionen nach Abrechnungshäufigkeit, Ausrichtung und Zeitpunkt erstellt werden; während der Vertrag ein Entwurf ist, können Sie Rechnungen ändern, hinzufügen und löschen, solange jede Position ihren vollen Betrag abrechnet."

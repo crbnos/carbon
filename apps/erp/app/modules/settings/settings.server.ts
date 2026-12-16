@@ -313,7 +313,9 @@ export const writeMissingJournals = defineServiceFn({
  * warning in days, null to turn the badges off; the default shelf life of a
  * new item; which inputs a calculated expiry reads; and what consuming an
  * expired entity does), whether finishing a picking list with unpicked
- * material warns or refuses, and when unconsumed picked material is returned
+ * material warns or refuses, whether a pick of more untracked stock than the
+ * location has is refused instead of taking on-hand below zero, when
+ * unconsumed picked material is returned
  * (when the job completes, or when each operation is done), and whether a
  * new receipt's lines start at a received quantity of 0 instead of the
  * quantity still to receive, and whether a purchase order receipt numbers
@@ -336,6 +338,7 @@ export const updateInventorySettings = defineServiceFn({
     incompletePickingListPolicy: z
       .enum(incompletePickingListPolicies)
       .optional(),
+    preventNegativePicking: z.boolean().optional(),
     returnPickedMaterialTiming: z.enum(returnPickedMaterialTimings).optional(),
     receiptQuantitiesStartAtZero: z.boolean().optional(),
     receiptBatchNumbersFromPurchaseOrder: z.boolean().optional()

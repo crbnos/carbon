@@ -2372,6 +2372,9 @@ msgstr "Нет единицы"
 msgid "No unit selected"
 msgstr "Единица не выбрана"
 
+msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
+msgstr "На складе нет учтённого запаса этой номенклатуры. Её нельзя отобрать, пока остаток не исправлен."
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "На складе нет записей о наличии этого товара. Вы все равно можете его подобрать — количество в наличии станет отрицательным до тех пор, пока инвентаризация не будет согласована."
 
