@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Adicionar estoque a um compartimento"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Adicione o estoque disponível a um compartimento e depois entregue-o a partir dele. Se não houver nenhum, peça-o às Compras."
 
 msgid "Add to bin"
 msgstr "Adicionar ao compartimento"
@@ -845,12 +845,6 @@ msgstr "Limpar padrão da estação"
 
 msgid "Click or drop to replace"
 msgstr "Clique ou arraste para substituir"
-
-msgid "Click to issue, scrap or request"
-msgstr ""
-
-msgid "Click to request"
-msgstr ""
 
 msgid "Clock In"
 msgstr "Apontar início"
@@ -1419,7 +1413,7 @@ msgid "Failed to save the hours"
 msgstr "Falha ao salvar as horas"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Falha ao enviar para Compras"
 
 msgid "Failed to submit the week"
 msgstr "Falha ao enviar a semana"
@@ -2911,7 +2905,7 @@ msgid "Purchasing"
 msgstr "Compras"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "A área de Compras foi acionada para esta peça."
 
 msgid "Quality"
 msgstr "Qualidade"
@@ -3098,6 +3092,9 @@ msgstr "Assinatura removida"
 msgid "Rename"
 msgstr "Renomear"
 
+msgid "Rental"
+msgstr "Locação"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reabrir o subconjunto e criar uma unidade de substituição"
 
@@ -3108,7 +3105,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Reposição solicitada: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Solicitar"
 
 msgid "Request cancelled"
 msgstr "Solicitação cancelada"
@@ -3123,7 +3120,7 @@ msgid "Request material"
 msgstr "Solicitar material"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Solicitar compra"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Exigir um código de 6 dígitos de um aplicativo autenticador ao fazer login."
@@ -3473,7 +3470,7 @@ msgid "Send to Carbon"
 msgstr "Enviar para Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Enviado para Compras"
 
 msgid "Separate lots"
 msgstr "Lotes separados"
@@ -3945,6 +3942,9 @@ msgstr "O lote será marcado como Aprovado e {remaining} unidade(s) restante(s) 
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "O lote ainda será disposicionado, mas um NCR não pode ser criado até que pelo menos um Tipo de Problema seja configurado."
+
+msgid "The serial lookup failed. Try again."
+msgstr "A consulta de número de série falhou. Tente novamente."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

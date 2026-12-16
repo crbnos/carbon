@@ -2,12 +2,10 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PendingOAuthApp } from "../../../integrations/pending-app";
+import { RampClient } from "../client";
 import {
-  buildRampClient,
   exchangeRampOAuthCode,
   planRampCallbackApp,
   resolveRampOAuthApp
@@ -89,10 +87,7 @@ describe("The Ramp app a connection uses", () => {
 describe("Ramp token calls follow the stored connection", () => {
   it("refreshes an own-app sandbox token at the sandbox with the own app", async () => {
     const calls = stubRamp();
-    const persisted = vi.fn(async () => ({ data: {}, error: null }));
-    const client = buildRampClient(
-      { rpc: persisted } as unknown as SupabaseClient<Database>,
-      "company-1",
+    const client = new RampClient(
       {
         type: "oauth2",
         accessToken: "stale",
@@ -100,7 +95,8 @@ describe("Ramp token calls follow the stored connection", () => {
         expiresAt: new Date(Date.now() - 1000).toISOString(),
         environment: "sandbox",
         ...ownApp
-      }
+      },
+      { oauthApp: ownApp }
     );
 
     for await (const _page of client.listTransactions()) {

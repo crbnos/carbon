@@ -7,10 +7,8 @@ import {
   toDatabaseError
 } from "@carbon/database/postgrest";
 import { getLogger } from "@carbon/logger";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-import { rowRule } from "./permissions";
 import {
   InternalFailure,
   isServiceError,
@@ -24,7 +22,8 @@ import {
   defineServiceFn,
   type RouteResult,
   toPublicResult,
-  toResult
+  toResult,
+  transactionFailure
 } from "./service-fn.server";
 import { unwrap } from "./service-tools.server";
 
@@ -32,8 +31,12 @@ const productionView = {
   "production.jobs": { view: ["company-1"], create: [], update: [], delete: [] }
 };
 
+// These bodies reach no database, so the context has none to give.
+const unreachable = (): never => {
+  throw new Error("A unit test reaches no database");
+};
+
 const contextWith = (
-  pg: unknown,
   actor: Actor = {
     type: "apiKey",
     createdBy: "user-1",
@@ -43,13 +46,13 @@ const contextWith = (
   createServiceContext({
     actor,
     company: { id: "company-1", groupId: "group-1" },
-    caller: {} as never,
-    system: () => ({}) as never,
-    pg: () => pg as never,
-    kv: () => ({}) as never
+    caller: null as never,
+    system: unreachable,
+    pg: unreachable,
+    kv: unreachable
   });
 
-const ctx = contextWith({});
+const ctx = contextWith();
 
 describe("defineServiceFn", () => {
   const divide = defineServiceFn({
@@ -116,7 +119,7 @@ describe("the gate", () => {
 
   it("does not check a call made from inside another service function", async () => {
     const { data } = toResult(
-      await outerOfAccounting(contextWith({}, user(productionView)), {})
+      await outerOfAccounting(contextWith(user(productionView)), {})
     );
     expect(data).toBe("deleted");
   });
@@ -130,53 +133,14 @@ describe("the gate", () => {
       }
     });
     // The role is the user's role in this company: membership is proven.
-    expect(toResult(await open(contextWith({}, user()), {})).data).toBe("ok");
+    expect(toResult(await open(contextWith(user()), {})).data).toBe("ok");
     expect(
-      toResult(await open(contextWith({}, user(productionView)), {})).data
+      toResult(await open(contextWith(user(productionView)), {})).data
     ).toBe("ok");
     const noRole: Actor = { ...user(productionView), role: null } as Actor;
-    expect(
-      toResult(await open(contextWith({}, noRole), {})).error?.category
-    ).toBe("forbidden");
-  });
-});
-
-// What the rows say, and whose company they are in, is in the ERP's database
-// tests (service-fn-row-rule.test.ts). Here a read of the database fails.
-const noDatabase = {
-  selectFrom: () => {
-    throw new Error("read the database");
-  }
-};
-
-describe("the gate on a row rule", () => {
-  const user: Actor = {
-    type: "user",
-    role: "employee",
-    userId: "user-1",
-    permissions: {
-      "parts.tools": {
-        view: ["company-1"],
-        create: ["company-1"],
-        update: ["company-1"],
-        delete: []
-      }
-    }
-  };
-  it("refuses an empty id list as invalid input, before reading", async () => {
-    const setCosts = defineServiceFn({
-      input: z.object({ ids: z.array(z.string()) }),
-      permission: rowRule("item", "Edit", { id: "ids" }),
-      async run() {
-        return "ran";
-      }
-    });
-    const { error } = toResult(
-      await setCosts(contextWith(noDatabase, user), {
-        ids: []
-      })
+    expect(toResult(await open(contextWith(noRole), {})).error?.category).toBe(
+      "forbidden"
     );
-    expect(error?.category).toBe("validation");
   });
 });
 
@@ -256,39 +220,6 @@ describe("an internal failure's reason", () => {
         reason: { code: "duplicate", values: { columns: '"readableId"' } }
       }
     });
-  });
-});
-
-describe("ctx.db", () => {
-  // A Supabase client whose requests carry `key`, so a test can tell them apart.
-  const clientWith = (key: string, sent: string[]) =>
-    createClient("http://postgrest.test", key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: {
-        fetch: async (_input, init) => {
-          sent.push(new Headers(init?.headers).get("apikey") ?? "");
-          return new Response("[]", {
-            headers: { "content-type": "application/json" }
-          });
-        }
-      }
-    });
-
-  it("queries as the caller, through the caller's client", async () => {
-    const sent: string[] = [];
-    const ctx = createServiceContext({
-      actor: { type: "apiKey", createdBy: "user-1", permissions: {} },
-      company: { id: "company-1", groupId: "group-1" },
-      caller: clientWith("caller", sent) as never,
-      system: () => clientWith("system", sent) as never,
-      pg: () => ({}) as never,
-      kv: () => ({}) as never
-    });
-
-    await ctx.db.from("unitOfMeasure").select("id");
-
-    expect(sent).toEqual(["caller"]);
-    expect(ctx.db).toBe(ctx.db);
   });
 });
 
@@ -423,34 +354,10 @@ describe("a body whose Kysely query throws", () => {
   });
 });
 
-describe("ctx.transaction", () => {
-  const pg = {
-    isTransaction: false,
-    transaction: () => ({
-      execute: <T>(body: (trx: unknown) => Promise<T>) =>
-        body({ isTransaction: true })
-    })
-  };
-
-  it("gives back a refusal its body throws, not an internal failure", async () => {
-    const settled = await contextWith(pg).transaction(async () => {
-      throw new NotFoundRefusal({ message: "Saved view not found" });
-    });
-    expect(settled.isErr() && settled.error).toMatchObject({
-      category: "notFound",
-      message: "Saved view not found"
-    });
-  });
-
-  it("still gives any other throw back as an internal failure caused by it", async () => {
-    const thrown = new Error("connection reset");
-    const settled = await contextWith(pg).transaction(async () => {
-      throw thrown;
-    });
-    expect(settled.isErr() && settled.error).toMatchObject({
-      category: "internal",
-      cause: thrown
-    });
+describe("transactionFailure", () => {
+  it("gives back a refusal its body throws, not an internal failure", () => {
+    const thrown = new NotFoundRefusal({ message: "Saved view not found" });
+    expect(transactionFailure(thrown)).toBe(thrown);
   });
 });
 

@@ -136,8 +136,8 @@ export default function MaterialSalesRoute() {
       />
       <SalesRuleAssignmentsList
         itemId={itemId}
-        assignments={salesRuleAssignments as never}
-        library={salesRuleLibrary as never}
+        assignments={salesRuleAssignments}
+        library={salesRuleLibrary}
       />
     </VStack>
   );

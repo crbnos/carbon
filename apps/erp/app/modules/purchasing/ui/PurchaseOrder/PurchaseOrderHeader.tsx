@@ -77,7 +77,7 @@ import { path } from "~/utils/path";
 import {
   canCreatePurchaseOrderRevision,
   isPurchaseOrderLocked,
-  isPurchaseOrderMissingPromisedDate
+  linesMissingPromisedDate
 } from "../../purchasing.models";
 import type { PurchaseOrder, PurchaseOrderLine } from "../../types";
 import ApprovalSignatureModal from "./ApprovalSignatureModal";
@@ -120,7 +120,7 @@ const PurchaseOrderHeader = () => {
   const { company } = useUser();
   const { toggleExplorer, toggleProperties } = usePanels();
 
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const supplierApprovalRequired = useSupplierApprovalRequired();
   const companySettings = useCompanySettings();
   const routeData = useRouteData<{
@@ -199,6 +199,30 @@ const PurchaseOrderHeader = () => {
   const repriceModal = useDisclosure();
   const moveLinesModal = useDisclosure();
   const approval = useDrawerItem<ApprovalDecision>();
+  // The server checks the same rule on finalize and on approve; this is its
+  // refusal in the user's language.
+  const missingPromisedDates =
+    companySettings?.requirePromisedDateToFinalizePurchaseOrder
+      ? linesMissingPromisedDate(
+          routeData?.lines ?? [],
+          routeData?.purchaseOrder?.receiptPromisedDate,
+          (position) => t`line ${position}`
+        )
+      : [];
+  const promisedDateRefusal = (action: "finalize" | "approve") => {
+    if (missingPromisedDates.length === 0) return null;
+    const more = missingPromisedDates.length - 3;
+    const list = new Intl.ListFormat(i18n.locale, {
+      type: "conjunction"
+    }).format(
+      more > 0
+        ? [...missingPromisedDates.slice(0, 3), t`${more} more`]
+        : missingPromisedDates
+    );
+    return action === "approve"
+      ? t`Add a promised date to ${list} before you approve this purchase order.`
+      : t`Add a promised date to ${list} before you finalize this purchase order.`;
+  };
   const [isSignaturePromptOpen, setIsSignaturePromptOpen] = useState(false);
 
   const relatedDocsErrorMessage = t`Couldn't load related documents. Refresh before creating a new one to avoid duplicates.`;
@@ -768,15 +792,7 @@ const PurchaseOrderHeader = () => {
         onClose={finalizeDisclosure.onClose}
         defaultCc={routeData?.defaultCc ?? []}
         resolvedAttachments={resolvedAttachments}
-        refusal={
-          companySettings?.requirePromisedDateToFinalizePurchaseOrder &&
-          isPurchaseOrderMissingPromisedDate(
-            routeData?.lines ?? [],
-            routeData?.purchaseOrder?.receiptPromisedDate
-          )
-            ? t`Add a promised date before you finalize this purchase order.`
-            : null
-        }
+        refusal={promisedDateRefusal("finalize")}
       />
       <ConfirmDelete
         action={path.to.deletePurchaseOrder(orderId)}
@@ -835,6 +851,7 @@ const PurchaseOrderHeader = () => {
           open={approval.isOpen}
           onClose={approval.close}
           defaultCc={routeData?.defaultCc ?? []}
+          refusal={promisedDateRefusal("approve")}
         />
       )}
       <RepriceOutsideProcessingModal

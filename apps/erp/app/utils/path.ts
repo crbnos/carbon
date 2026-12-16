@@ -1562,6 +1562,8 @@ export const path = {
     fixedAssetImport: `${x}/accounting/fixed-asset-import`,
     fixedAssetOutOfService: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/out-of-service`),
+    fixedAssetPlaceInService: (id: string) =>
+      generatePath(`${x}/fixed-asset/${id}/place-in-service`),
     fixedAssetPurchase: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/purchase`),
     fixedAssetRegister: (id: string) =>
@@ -2325,6 +2327,9 @@ export const path = {
     productionPlanning: `${x}/production/planning`,
     productionPlanningItem: (itemId: string) =>
       generatePath(`${x}/production/planning/${itemId}`),
+    productionReport: `${x}/reports/production`,
+    productionReportCsv: `${x}/reports/production.csv`,
+    productionReportExcel: `${x}/reports/production.xlsx`,
     productionSettings: `${x}/settings/production`,
     profile: `${x}/account/profile`,
     project: (id: string) => generatePath(`${x}/project/${id}`),
@@ -2691,6 +2696,9 @@ export const path = {
     root: "/",
     routings: `${x}/items/routing`,
     sales: `${x}/sales`,
+    salesDetailReport: `${x}/reports/sales-detail`,
+    salesDetailReportCsv: `${x}/reports/sales-detail.csv`,
+    salesDetailReportExcel: `${x}/reports/sales-detail.xlsx`,
     salesInvoice: (id: string) => generatePath(`${x}/sales-invoice/${id}`),
     salesInvoiceDetails: (id: string) =>
       generatePath(`${x}/sales-invoice/${id}/details`),

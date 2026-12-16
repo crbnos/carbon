@@ -96,6 +96,75 @@ export async function getOpenServiceJobsCount(
     .not("status", "in", CLOSED_STATUSES);
 }
 
+/**
+ * The units a serial names, for a new job: sold customer assets and units On
+ * Rent (the `customerAssets` view). It matches the serial or a tracked
+ * entity id. Pass the system client so rented units show without rental
+ * agreement access.
+ */
+export async function getServiceUnitsBySerial(
+  client: Client,
+  companyId: string,
+  serial: string
+) {
+  const columns =
+    "id, assetType, customerId, customerName, serialNumber, itemName, itemReadableIdWithRevision, laborWarrantyEndDate, partsWarrantyEndDate, rentalAgreementReadableId";
+  const [bySerial, byEntity] = await Promise.all([
+    client
+      .from("customerAssets")
+      .select(columns)
+      .eq("companyId", companyId)
+      .eq("serialNumber", serial),
+    client
+      .from("customerAssets")
+      .select(columns)
+      .eq("companyId", companyId)
+      .eq("trackedEntityId", serial)
+  ]);
+  if (bySerial.error) return { data: null, error: bySerial.error };
+  if (byEntity.error) return { data: null, error: byEntity.error };
+  const units = new Map(
+    [...bySerial.data, ...byEntity.data].map((unit) => [unit.id, unit])
+  );
+  return { data: [...units.values()], error: null };
+}
+
+/**
+ * The unit a new job is on (the `customerAssets` view): a sold customer asset
+ * (`Sale`), or a rental line while it is On Rent (`Rental`). Pass the system
+ * client, as the serial lookup does.
+ */
+export async function getServiceUnit(
+  client: Client,
+  companyId: string,
+  unit: { assetType: "Sale" | "Rental"; id: string }
+) {
+  return client
+    .from("customerAssets")
+    .select("id, assetType, customerId, itemId, trackedEntityId")
+    .eq("id", unit.id)
+    .eq("assetType", unit.assetType)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/**
+ * The number of the rental agreement a rental line is on. Pass the system
+ * client: a technician sees it without rental agreement access.
+ */
+export async function getRentalAgreementNumber(
+  client: Client,
+  companyId: string,
+  rentalAgreementLineId: string
+) {
+  return client
+    .from("rentalAgreementLine")
+    .select("rentalAgreement(rentalAgreementId)")
+    .eq("id", rentalAgreementLineId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
 /** One job, with its customer, asset (and warranty dates), item and serial. */
 export async function getServiceJob(
   client: Client,
@@ -153,6 +222,7 @@ export async function insertServiceJob(
   args: {
     customerId: string;
     customerAssetId: string | null;
+    rentalAgreementLineId: string | null;
     itemId: string | null;
     trackedEntityId: string | null;
     locationId: string;
@@ -191,6 +261,7 @@ export async function insertServiceJob(
       status: "In Progress",
       customerId: args.customerId,
       customerAssetId: args.customerAssetId,
+      rentalAgreementLineId: args.rentalAgreementLineId,
       itemId: args.itemId,
       trackedEntityId: args.trackedEntityId,
       locationId: args.locationId,

@@ -41,7 +41,7 @@ import {
 import { withRefusedWrites, type Connect } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
-import { type Insertable, PostgresDriver, sql, type Updateable } from "kysely";
+import { type Insertable, sql, type Updateable } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
@@ -473,6 +473,33 @@ async function expectHeld(t: TwoCompanies, reason: string) {
   expect(await momentsOf(t.company)).toEqual([]);
 }
 
+/** A sales rule on the company's service: not sold to Iran. */
+async function embargoRule(company: Company, message: string) {
+  const ruleId = `${company.prefix}-rule`;
+  const by = { companyId: company.companyId, createdBy: USER };
+  await put(company, "enforcementRule", {
+    id: ruleId,
+    family: "sales",
+    name: message,
+    message,
+    severity: "error",
+    conditionAst: JSON.stringify({
+      kind: "all",
+      conditions: [
+        { field: "customer.location.countryCode", op: "notIn", value: ["IR"] }
+      ]
+    }),
+    surfaces: ["salesInvoiceLine"],
+    targetType: "item",
+    ...by
+  } as never);
+  await put(company, "enforcementRuleItemAssignment", {
+    ruleId,
+    itemId: company.serviceId,
+    ...by
+  });
+}
+
 test("a sales rule that objects holds the draft", async ({
   as,
   companies,
@@ -480,40 +507,51 @@ test("a sales rule that objects holds the draft", async ({
   otherCompany
 }) => {
   await draft(company);
-  const rule = async (company: Company, message: string) => {
-    const ruleId = `${company.prefix}-rule`;
-    const by = { companyId: company.companyId, createdBy: USER };
-    await put(company, "enforcementRule", {
-      id: ruleId,
-      family: "sales",
-      name: message,
-      message,
-      severity: "error",
-      conditionAst: JSON.stringify({
-        kind: "all",
-        conditions: [
-          { field: "customer.location.countryCode", op: "notIn", value: ["IR"] }
-        ]
-      }),
-      surfaces: ["salesInvoiceLine"],
-      targetType: "item",
-      ...by
-    } as never);
-    // Both name our item.
-    await put(company, "enforcementRuleItemAssignment", {
-      ruleId,
-      itemId: company.serviceId,
-      ...by
-    });
-  };
-  await rule(otherCompany, "Another company's rule");
-  await rule(company, "Not sold without a country");
+  // Both name our item.
+  await embargoRule(otherCompany, "Another company's rule");
+  await embargoRule(company, "Not sold without a country");
 
   const result = await post(companies);
   if (result.outcome !== "held") throw new Error(JSON.stringify(result));
   expect(result.reason).toMatch(/^Sales rule: /);
   expect(result.reason).not.toContain("Another company's");
   await expectHeld(companies, result.reason);
+});
+
+// The bill-to is a different address, often in another country: it never
+// stands in for where the goods go.
+test("a sales rule judges where the invoice ships, never its bill-to", async ({
+  companies,
+  company
+}) => {
+  await draft(company);
+  await embargoRule(company, "Not sold to an embargoed country");
+  const site = async (countryCode: string) => {
+    const id = `${company.prefix}-site-${countryCode}`;
+    await put(company, "address", {
+      id,
+      countryCode,
+      companyId: company.companyId
+    });
+    await put(company, "customerLocation", {
+      id,
+      name: countryCode,
+      customerId: company.customerId,
+      addressId: id,
+      companyId: company.companyId
+    });
+    return id;
+  };
+  await change(company, "salesInvoice", invoiceId(company), {
+    invoiceCustomerLocationId: await site("US")
+  });
+  await change(company, "salesInvoiceShipment", invoiceId(company), {
+    customerLocationId: await site("IR")
+  });
+
+  const reason = "Sales rule: Not sold to an embargoed country";
+  expect(await post(companies)).toEqual({ outcome: "held", reason });
+  await expectHeld(companies, reason);
 });
 
 test("a customer without the contact the company requires holds the draft", async ({
@@ -600,8 +638,7 @@ test("a post that cannot reach its database goes back to Draft, held with the re
 }) => {
   await draft(company);
   const unreachable = getPostgresClient(
-    new Pool({ host: "127.0.0.1", port: 1 }),
-    PostgresDriver
+    new Pool({ host: "127.0.0.1", port: 1 })
   );
   const result = await post(companies, company, unreachable);
   expect(result).toMatchObject({ outcome: "held" });

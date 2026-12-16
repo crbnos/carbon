@@ -309,7 +309,8 @@ function ElementGraphCanvas({
           targetHandle: "link-in",
           type: "link",
           selectable: false,
-          zIndex: 1,
+          // Same z as the cards (React Flow adds the card's z), so cards paint over the line.
+          zIndex: 0,
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: link.suspectSince ? "rgb(245 158 11)" : "hsl(var(--primary))"

@@ -315,6 +315,8 @@ export const path = {
     serviceJobDetail: (id: string) => `${getAppUrl()}${x}/service-job/${id}`,
     serviceSettings: `${ERP_URL}/x/settings/service`,
     serviceTime: `${x}/service-time`,
+    serviceUnits: (serial: string) =>
+      `${api}/service-units?${new URLSearchParams({ serial })}`,
     setupRequired: "/setup-required",
     startOperation: (id: string) => generatePath(`${x}/start/${id}`),
     suggestion: `${x}/suggestion`,

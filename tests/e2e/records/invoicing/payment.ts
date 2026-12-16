@@ -60,13 +60,25 @@ export class Payment extends TestRecord<{
     await ui.press("Save applications", { saves: true });
   }
 
-  /** Voids it: what it paid is owed again. */
-  async void() {
+  /** Dates the Draft payment, the day it posts on (YYYY-MM-DD). */
+  async dateOn(paymentDate: string) {
+    await this.app.goto(this.page);
+    // A Draft's form also has Save and Post: `ui.save` would not know which.
+    const form = this.ui.form("payment");
+    await form.type("Payment Date", paymentDate);
+    await form.press("Save", { saves: true });
+  }
+
+  /** Voids it: what it paid is owed again. With `postingDate` (YYYY-MM-DD)
+   *  its reversal posts on that day instead of today. */
+  async void({ postingDate }: { postingDate?: string } = {}) {
     const { ui } = this;
     await this.app.goto(this.page);
     await ui.press("More options");
     await ui.press("Void");
-    await ui.press("Void", { saves: true });
+    const dialog = ui.dialog("payment.void");
+    if (postingDate) await dialog.type("Posting Date", postingDate);
+    await dialog.submit();
   }
 
   /** Opens the void dialog and leaves it by Cancel. */
@@ -114,6 +126,14 @@ export class Payment extends TestRecord<{
     hasStatus: async (status: string) => {
       await this.app.goto(`/x/payments/${this.made.id}`);
       await this.ui.status().sees(status);
+    },
+    /** Its void's journal posted on `date` (YYYY-MM-DD). */
+    voidedOn: async (date: string) => {
+      const { app, ui } = this;
+      await app.goto(this.page);
+      const payment = await ui.title();
+      await app.goto(`/x/accounting/journals?search=${payment}`);
+      await ui.sees(`VOID Payment ${payment}`, date);
     }
   };
 }

@@ -186,7 +186,7 @@ test("close needs every unit back and everything billed", () => {
   ).toContain("charge");
 });
 
-test("a Draft always cancels; an Active one only before delivery and billing", () => {
+test("a Draft cancels only while it holds a deposit; an Active one only before delivery and billing", () => {
   expect(
     cancelBlocker({
       status: "Draft",
@@ -194,7 +194,19 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 0,
       billedCharges: 0,
       recognizedRows: 0,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
+    })
+  ).toContain("deleted");
+  expect(
+    cancelBlocker({
+      status: "Draft",
+      lineStatuses: ["Pending"],
+      invoicedPeriods: 0,
+      billedCharges: 0,
+      recognizedRows: 0,
+      commencedSalesTypeLines: 0,
+      liveDeposits: 1
     })
   ).toEqual(null);
   expect(
@@ -204,6 +216,7 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 0,
       billedCharges: 0,
       recognizedRows: 0,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
     })
   ).toEqual(null);
@@ -214,6 +227,7 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 0,
       billedCharges: 0,
       recognizedRows: 0,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
     }) ?? ""
   ).toContain("on rent");
@@ -224,6 +238,7 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 1,
       billedCharges: 0,
       recognizedRows: 0,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
     }) ?? ""
   ).toContain("invoiced");
@@ -234,6 +249,7 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 0,
       billedCharges: 1,
       recognizedRows: 0,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
     }) ?? ""
   ).toContain("invoiced");
@@ -244,6 +260,7 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 0,
       billedCharges: 0,
       recognizedRows: 0,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
     }) ?? ""
   ).toContain("Closed");
@@ -254,6 +271,7 @@ test("a Draft always cancels; an Active one only before delivery and billing", (
       invoicedPeriods: 0,
       billedCharges: 0,
       recognizedRows: 1,
+      liveDeposits: 0,
       commencedSalesTypeLines: 0
     }) ?? ""
   ).toContain("recognized");
@@ -269,6 +287,7 @@ test("a commenced sales-type line cannot be cancelled: early termination is a ma
       invoicedPeriods: 0,
       billedCharges: 0,
       recognizedRows: 36,
+      liveDeposits: 0,
       commencedSalesTypeLines: 1
     })
   ).toEqual("Ending a rental treated as a sale early is a manual journal");

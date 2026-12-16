@@ -869,3 +869,18 @@ export function isOAuthPopupResult(data: unknown): data is OAuthPopupResult {
     typeof message.ok === "boolean"
   );
 }
+
+/**
+ * The company's integrations as the app shell hands them to this user.
+ * `installed` is every row, read past RLS: an employee without Settings view
+ * can read none, so Email, Stripe, Jira and Linear all looked off to them and
+ * Post Invoice offered no email. `readableIds` are the rows the user may
+ * read; every other row keeps its id and active flag but not its settings.
+ */
+export function integrationsForShell<
+  T extends { id: string; metadata: unknown; secretRef?: string | null }
+>(installed: T[], readableIds: ReadonlySet<string>): T[] {
+  return installed.map((row) =>
+    readableIds.has(row.id) ? row : { ...row, metadata: {}, secretRef: null }
+  );
+}

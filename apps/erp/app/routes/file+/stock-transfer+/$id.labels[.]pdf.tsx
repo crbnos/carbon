@@ -68,7 +68,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       items={items}
       labelSize={labelSize}
       template={template}
-      company={company.data as never}
+      company={company.data}
       logo={logo}
     />
   );

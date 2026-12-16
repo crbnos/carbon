@@ -115,4 +115,13 @@ test("a receipt of a fixed asset on an approved order posts and receives its ord
     1,
     true
   ]);
+  // On the books at cost, and not in service: it does not depreciate yet.
+  expect(
+    await db
+      .selectFrom("fixedAsset")
+      .select(["status", "depreciationStartDate"])
+      .where("fixedAssetId", "=", `${company.prefix}-FA`)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Active", depreciationStartDate: null });
 });

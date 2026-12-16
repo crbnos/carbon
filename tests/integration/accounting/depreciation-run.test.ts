@@ -16,8 +16,11 @@ import {
 import type { Db } from "@tests/helpers/database";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import { vi } from "vitest";
 import {
   createDepreciationRun,
+  placeFixedAssetInService,
   postDepreciationRun,
   recalculateDepreciationRun,
   reverseDepreciationRun
@@ -40,6 +43,8 @@ type Asset = {
   accumulated?: number;
   /** Straight line for tax, over these months. */
   taxMonths?: number;
+  /** Null for an asset bought and not yet placed in service. */
+  inService?: string | null;
 };
 
 /** A company whose books and whose `assets`, all straight line, start in
@@ -121,7 +126,8 @@ async function createRegister(
           residualValuePercent: asset.residualPercent ?? 0,
           acquisitionCost: asset.cost,
           acquisitionDate: "2026-01-15",
-          depreciationStartDate: "2026-01-15",
+          depreciationStartDate:
+            asset.inService === undefined ? "2026-01-15" : asset.inService,
           accumulatedDepreciation: asset.accumulated ?? 0,
           taxDepreciationMethod: asset.taxMonths
             ? ("Straight Line" as const)
@@ -223,6 +229,16 @@ async function createRegister(
       }
       return balances;
     },
+    /** The day the asset went into service, or null. */
+    inService: async (key: string) =>
+      (
+        await db
+          .selectFrom("fixedAsset")
+          .select("depreciationStartDate")
+          .where("id", "=", assetId(key))
+          .where("companyId", "=", companyId)
+          .executeTakeFirstOrThrow()
+      ).depreciationStartDate,
     asset: async (key: string) => {
       const asset = await db
         .selectFrom("fixedAsset")
@@ -456,4 +472,144 @@ test("a run posts once, and never for another company", async ({
   const again = await postDepreciationRun(f.ctx, { depreciationRunId: id });
   expect(again).toBeRefused({ category: "conflict" });
   expect(await f.balances()).toEqual({ accumulated: -300, depreciation: 300 });
+});
+
+// 12,000 over 40 months: 300 a month.
+const LATHE = { cost: 12000, months: 40, inService: null };
+
+test("an asset bought but not in service does not depreciate; placed in service, it depreciates from that month", async ({
+  db,
+  client
+}) => {
+  const f = await createRegister(db, client, { lathe: LATHE });
+
+  // Nothing to depreciate is no run at all.
+  expect(
+    await createDepreciationRun(f.ctx, { periodEnd: "2026-03-31" })
+  ).toBeRefused({ category: "rule" });
+
+  const placed = {
+    fixedAssetId: f.assetId("lathe"),
+    inServiceDate: "2026-02-20"
+  };
+  expect(unwrap(await placeFixedAssetInService(f.ctx, placed))).toEqual(placed);
+  // A retry of the same request changes nothing and succeeds.
+  expect(unwrap(await placeFixedAssetInService(f.ctx, placed))).toEqual(placed);
+  expect(await f.inService("lathe")).toBe("2026-02-20");
+
+  const { id } = unwrap(
+    await createDepreciationRun(f.ctx, { periodEnd: "2026-03-31" })
+  );
+  expect((await f.run(id)).lines).toEqual([
+    ["lathe", "2026-02-28", 300, null],
+    ["lathe", "2026-03-31", 300, null]
+  ]);
+});
+
+test("place in service refuses what would lose or double depreciation", async ({
+  db,
+  client
+}) => {
+  const f = await createRegister(db, client, {
+    press: PRESS,
+    lathe: LATHE,
+    draft: { ...LATHE, status: "Draft" }
+  });
+  const place = (key: string, inServiceDate: string) =>
+    placeFixedAssetInService(f.ctx, {
+      fixedAssetId: f.assetId(key),
+      inServiceDate
+    });
+
+  expect(await place("lathe", "2999-01-01")).toBeRefused({
+    category: "validation"
+  });
+  // Acquired 2026-01-15.
+  expect(await place("lathe", "2026-01-14")).toBeRefused({
+    category: "validation"
+  });
+  expect(await place("draft", "2026-02-20")).toBeRefused({ category: "rule" });
+  expect(await place("press", "2026-02-20")).toBeRefused({ category: "rule" });
+  expect(await place("missing", "2026-02-20")).toBeRefused({
+    category: "notFound"
+  });
+
+  // A Draft run for February was calculated without the lathe.
+  const { id } = unwrap(
+    await createDepreciationRun(f.ctx, { periodEnd: "2026-02-28" })
+  );
+  expect(await place("lathe", "2026-02-20")).toBeRefused({ category: "rule" });
+  // Posted, the run never goes back for February.
+  unwrap(await postDepreciationRun(f.ctx, { depreciationRunId: id }));
+  expect(await place("lathe", "2026-02-28")).toBeRefused({ category: "rule" });
+  expect(await f.inService("lathe")).toBe(null);
+
+  unwrap(await place("lathe", "2026-03-01"));
+  expect(await f.inService("lathe")).toBe("2026-03-01");
+});
+
+test("place in service waits for a run post in flight and is refused by what it committed", async ({
+  db,
+  client,
+  connect
+}) => {
+  const f = await createRegister(db, client, { press: PRESS, lathe: LATHE });
+  const { id } = unwrap(
+    await createDepreciationRun(f.ctx, { periodEnd: "2026-02-28" })
+  );
+  const poster = await connect();
+  // The poster's one connection is held by its transaction.
+  const monitor = await connect();
+  const locked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  // What a post does to its run: lock it, then mark it Posted.
+  const posting = poster.transaction().execute(async (trx) => {
+    await trx
+      .selectFrom("depreciationRun")
+      .select("id")
+      .where("id", "=", id)
+      .where("companyId", "=", f.companyId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    locked.resolve();
+    await release.promise;
+    await trx
+      .updateTable("depreciationRun")
+      .set({ status: "Posted" })
+      .where("id", "=", id)
+      .where("companyId", "=", f.companyId)
+      .execute();
+  });
+  await locked.promise;
+
+  let settled = false;
+  const placing = placeFixedAssetInService(f.ctx, {
+    fixedAssetId: f.assetId("lathe"),
+    inServiceDate: "2026-02-20"
+  }).finally(() => {
+    settled = true;
+  });
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ waiting: boolean }>`
+        SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE cardinality(pg_blocking_pids(pid)) > 0
+            AND query ILIKE '%depreciationRun%'
+        ) AS waiting
+      `.execute(monitor);
+      return rows[0]?.waiting;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
+  expect(settled).toBe(false);
+
+  release.resolve();
+  await posting;
+  const refused = await placing;
+  expect(refused).toBeRefused({
+    category: "rule",
+    message: expect.stringContaining("is posted")
+  });
+  expect(await f.inService("lathe")).toBe(null);
 });

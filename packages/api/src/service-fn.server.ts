@@ -178,6 +178,18 @@ function outcomeOf(out: unknown): Result<unknown, unknown> {
   return isServiceError(out) ? Result.err(out) : Result.ok(out);
 }
 
+/**
+ * The refusal a transaction that threw gives back: a refused body's own
+ * refusal, a refusal a building block threw as it is, and any other throw as
+ * an `InternalFailure` caused by it.
+ */
+export function transactionFailure(err: unknown): ServiceError {
+  if (err instanceof Rollback) return refusal(err.error);
+  return isServiceError(err)
+    ? err
+    : new InternalFailure({ message: INTERNAL_MESSAGE, cause: err });
+}
+
 // Classes, not object literals with getters: a context is built for every
 // request, and this way it costs a few field writes, with the accessors and
 // methods shared on the prototype instead of allocated per context.
@@ -298,12 +310,7 @@ class Context implements ServiceContext {
           if (out.isErr()) throw new Rollback(out.error);
           return out.value;
         }),
-      catch: (err) =>
-        err instanceof Rollback
-          ? refusal(err.error)
-          : isServiceError(err)
-            ? err
-            : new InternalFailure({ message: INTERNAL_MESSAGE, cause: err })
+      catch: transactionFailure
     })) as Settled<R>;
   }
 }

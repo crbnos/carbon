@@ -7,12 +7,18 @@
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  USER,
+  seedBatch,
+  withEmail
+} from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
   postSuppliesInvoice
 } from "@tests/helpers/documents";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { createReimbursement } from "@tests/helpers/reimbursement";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -240,6 +246,64 @@ test("an Email post whose contact has no email is refused before anything posts"
     postingDate: null,
     sendError: null
   });
+});
+
+test("an Email post copies the CC and blind-copies the BCC, and records both", async ({
+  client,
+  company
+}) => {
+  await withEmail(company);
+  const invoiceId = await salesInvoice(company, "1");
+  const customerContactId = `${company.prefix}-contact-ap`;
+  await seedBatch(company, async (trx) => {
+    const contact = await trx
+      .insertInto("contact")
+      .values({
+        firstName: "Accounts",
+        lastName: "Payable",
+        email: "ap@buyer.test",
+        isCustomer: true,
+        companyId: company.companyId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("customerContact")
+      .values({
+        id: customerContactId,
+        customerId: company.customerId,
+        contactId: contact.id,
+        companyId: company.companyId
+      })
+      .execute();
+  });
+
+  const result = await postSalesInvoice(contextOf(company), {
+    invoiceId,
+    notification: "Email",
+    customerContact: customerContactId,
+    cc: ["ops@seller.test"],
+    bcc: ["ar@seller.test"]
+  });
+
+  expect(result).toBeOk({ invoiceId, sentVia: "Email", warning: null });
+  const emails = receivedEvents({ companyId: company.companyId })
+    .filter((event) => event.name === "carbon/send-email")
+    .map(({ data }) => ({ to: data.to, cc: data.cc, bcc: data.bcc }));
+  // The sender is on `to` too, as before.
+  expect(emails).toEqual([
+    {
+      to: [expect.any(String), "ap@buyer.test"],
+      cc: ["ops@seller.test"],
+      bcc: ["ar@seller.test"]
+    }
+  ]);
+  const sent = await company.db
+    .selectFrom("salesInvoice")
+    .select("sentTo")
+    .where("id", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+  expect(sent.sentTo).toBe("ap@buyer.test, ops@seller.test, ar@seller.test");
 });
 
 test("a send that fails after the post keeps the invoice posted, stamps the error and warns", async ({

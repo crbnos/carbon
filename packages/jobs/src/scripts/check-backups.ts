@@ -34,7 +34,7 @@ import {
   type KyselyDatabase
 } from "@carbon/database/client";
 import { now } from "@internationalized/date";
-import { type Kysely, PostgresDriver, sql } from "kysely";
+import { type Kysely, sql } from "kysely";
 import pg from "pg";
 import type { Catalog, Manifest } from "../backups/schema";
 import {
@@ -80,7 +80,7 @@ function connect(): { db: Kysely<KyselyDatabase>; pool: pg.Pool } {
   }
   const pool = new pg.Pool({ connectionString, max: 1 });
   return {
-    db: getPostgresClient(pool, PostgresDriver),
+    db: getPostgresClient(pool),
     pool
   };
 }
