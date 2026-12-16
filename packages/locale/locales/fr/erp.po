@@ -24073,6 +24073,9 @@ msgstr "Calendrier de paiement"
 msgid "Payment to Supplier"
 msgstr "Paiement au fournisseur"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "Paiements"
 
@@ -37068,9 +37071,11 @@ msgid "Void"
 msgstr "Invalider"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Invalider {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "Invalider le débit"

@@ -24073,6 +24073,9 @@ msgstr "Payment Timing"
 msgid "Payment to Supplier"
 msgstr "Payment to Supplier"
 
+msgid "Payment voided"
+msgstr "Payment voided"
+
 msgid "Payments"
 msgstr "Payments"
 
@@ -37068,9 +37071,11 @@ msgid "Void"
 msgstr "Void"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Void {0}"
+
+msgid "Void {readableId}"
+msgstr "Void {readableId}"
 
 msgid "Void Charge"
 msgstr "Void Charge"

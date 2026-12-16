@@ -24073,6 +24073,9 @@ msgstr "भुगतान समय"
 msgid "Payment to Supplier"
 msgstr "आपूर्तिकर्ता को भुगतान"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "भुगतान"
 
@@ -37068,9 +37071,11 @@ msgid "Void"
 msgstr "अमान्य करें"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "अमान्य करें {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "शुल्क अमान्य करें"

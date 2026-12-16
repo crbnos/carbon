@@ -24073,6 +24073,9 @@ msgstr "График платежей"
 msgid "Payment to Supplier"
 msgstr "Платеж Поставщику"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "Платежи"
 
@@ -37068,9 +37071,11 @@ msgid "Void"
 msgstr "Аннулировать"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Аннулировать {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "Аннулировать списание"

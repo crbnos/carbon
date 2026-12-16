@@ -24073,6 +24073,9 @@ msgstr "付款时间"
 msgid "Payment to Supplier"
 msgstr "向供应商付款"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "付款"
 
@@ -37068,9 +37071,11 @@ msgid "Void"
 msgstr "作废"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "作废 {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "作废卡消费"

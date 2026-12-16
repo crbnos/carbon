@@ -24073,6 +24073,9 @@ msgstr "支払タイミング"
 msgid "Payment to Supplier"
 msgstr "仕入先への支払"
 
+msgid "Payment voided"
+msgstr ""
+
 msgid "Payments"
 msgstr "支払い"
 
@@ -37068,9 +37071,11 @@ msgid "Void"
 msgstr "取消"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "取消 {0}"
+
+msgid "Void {readableId}"
+msgstr ""
 
 msgid "Void Charge"
 msgstr "カード請求を取消"
