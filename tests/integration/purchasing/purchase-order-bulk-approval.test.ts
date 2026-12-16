@@ -7,7 +7,7 @@
 // Approving several purchase orders at once decides each as a single approval
 // does, and skips what the caller may not, or no longer needs to, approve.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -26,7 +26,7 @@ test("approves a pending order, and a retry skips it", async ({ db }) => {
       purchaseOrderIds: [f.ids.order]
     });
 
-  expect((await approve()).data).toEqual({
+  expect(await approve()).toBeOk({
     approved: [f.ids.order],
     skipped: [],
     failed: []
@@ -34,7 +34,7 @@ test("approves a pending order, and a retry skips it", async ({ db }) => {
   expect((await f.order())?.status).toBe("To Receive and Invoice");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Approved"]);
 
-  expect((await approve()).data).toEqual({
+  expect(await approve()).toBeOk({
     approved: [],
     skipped: [{ purchaseOrderId: f.ids.order, readableId: "PO-T" }],
     failed: []
@@ -51,7 +51,7 @@ test("skips an order above the caller's tier", async ({ db }) => {
     purchaseOrderIds: [f.ids.order]
   });
 
-  expect(result.data).toEqual({
+  expect(result).toBeOk({
     approved: [],
     skipped: [{ purchaseOrderId: f.ids.order, readableId: "PO-T" }],
     failed: []
@@ -71,7 +71,7 @@ test("ignores another company's order", async ({ db }) => {
     { purchaseOrderIds: [f.ids.order] }
   );
 
-  expect(result.data).toEqual({ approved: [], skipped: [], failed: [] });
+  expect(result).toBeOk({ approved: [], skipped: [], failed: [] });
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });
 
@@ -86,7 +86,7 @@ test("skips an order resubmitted since the caller saw it", async ({ db }) => {
     approvalRequestIds: ["an-earlier-request"]
   });
 
-  expect(result.data).toEqual({
+  expect(result).toBeOk({
     approved: [],
     skipped: [{ purchaseOrderId: f.ids.order, readableId: "PO-T" }],
     failed: []
@@ -106,7 +106,7 @@ test("fails an order the approval refuses, with the reason", async ({ db }) => {
     approver,
     pendingRequest: true
   });
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ requirePurchaseOrderApprovalSignature: true })
@@ -118,7 +118,7 @@ test("fails an order the approval refuses, with the reason", async ({ db }) => {
     purchaseOrderIds: [f.ids.order]
   });
 
-  expect(result.data).toEqual({
+  expect(result).toBeOk({
     approved: [],
     skipped: [],
     failed: [

@@ -68,7 +68,7 @@ const PlanningGroupsTable = memo(
           id: "location",
           header: t`Location`,
           cell: ({ row }) => (
-            <span className="line-clamp-1">
+            <span className="block truncate">
               {row.original.location?.name ?? ""}
             </span>
           ),

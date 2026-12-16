@@ -222,9 +222,9 @@ export const embeddingQueueFunction = inngest.createFunction(
     id: "embedding-queue",
     retries: 2,
     concurrency: 1,
-    singleton: { mode: "skip" }
+    singleton: { mode: "skip" },
+    triggers: { event: "carbon/embedding-queue.process" }
   },
-  { event: "carbon/embedding-queue.process" },
   async ({ step, logger }) => {
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       const { read, failed } = await step.run(`drain-${pass}`, async () => {
@@ -304,9 +304,9 @@ export type EmbeddingPayload = z.infer<typeof EmbeddingPayloadSchema>;
 export const embeddingFunction = inngest.createFunction(
   {
     id: "event-handler-embedding",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/event-embedding" }
   },
-  { event: "carbon/event-embedding" },
   async ({ event, step, logger }) => {
     return await step.run("process-embeddings", async () => {
       const payload = EmbeddingPayloadSchema.parse(event.data);

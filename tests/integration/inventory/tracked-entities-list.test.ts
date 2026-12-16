@@ -7,7 +7,7 @@
 
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { serialJob } from "@tests/helpers/job-unit-hold";
 import { expect, test } from "@tests/helpers/test";
 import { getTrackedEntities } from "~/modules/inventory/inventory.service";
@@ -19,7 +19,7 @@ import type { Filter } from "~/utils/query";
  */
 async function unitsOfTwoItems(f: Company) {
   await serialJob(f, 2);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("trackedEntity")
       .values([

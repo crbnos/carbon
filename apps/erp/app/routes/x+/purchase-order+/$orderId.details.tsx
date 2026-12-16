@@ -91,7 +91,7 @@ export async function action(args: ActionFunctionArgs) {
     customFields: input.formData && setCustomFields(input.formData)
   });
   return respond(args.request, result).redirect(
-    path.to.purchaseOrder(params.orderId),
+    path.to.purchaseOrderDetails(params.orderId),
     { message: "Updated purchase order" }
   );
 }

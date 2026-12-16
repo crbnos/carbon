@@ -571,7 +571,7 @@ export async function getAttemptedEntityIds(
   if (!first) return { data: attempted, error: null };
 
   // Paged: an entity re-enqueued many times has many rows, and a read cut
-  // at the row cap would treat the entities past it as never attempted.
+  // at the row cap would treat the entities past it attempted.
   const earlier = await fetchAllRecords<{ entityId: string }>(() =>
     syncOperationTable(client)
       .select("entityId")

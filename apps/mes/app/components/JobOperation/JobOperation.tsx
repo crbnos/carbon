@@ -170,6 +170,7 @@ import {
   type WorkType
 } from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -422,15 +423,17 @@ export const JobOperation = ({
     )
   );
   const serialIndex = recordIndex ?? 0;
+  const listedUnits = bySerialNumber(trackedEntities);
   const shownSteps = (steps: JobOperationStep[]) =>
     recordIndex === null
       ? steps.map((step) => ({ ...step, jobOperationStepRecord: [] }))
       : steps;
   // `serialIndex` keys the step records, so it counts every unit of the job.
   // The "N of M" heading counts only the units this operation works: a
-  // correction or rework operation works the units sent into it.
+  // correction or rework operation works the units sent into it. It counts them
+  // as listed, by serial number.
   const unitPosition = Math.max(
-    units.findIndex((entity) => entity.id === shownUnitId),
+    bySerialNumber(units).findIndex((entity) => entity.id === shownUnitId),
     0
   );
 
@@ -1222,7 +1225,10 @@ export const JobOperation = ({
         {renderJobMenu({ className: "max-md:hidden", align: "start" })}
       </HStack>
 
-      <HStack className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink">
+      <HStack
+        spacing={0}
+        className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink"
+      >
         {scope === "batch" && batchFacts
           ? batchFacts.customers.length > 0 && (
               <HStack className="min-w-0 justify-start space-x-2 max-md:order-3">
@@ -2450,7 +2456,7 @@ export const JobOperation = ({
                                   </Td>
                                 </Tr>
                               ) : (
-                                trackedEntities?.map((entity) => (
+                                listedUnits.map((entity) => (
                                   <Tr
                                     key={`serial-${entity.id}`}
                                     className={cn(
@@ -2737,7 +2743,7 @@ export const JobOperation = ({
                                               <Trans>No unit selected</Trans>
                                             ) : (
                                               <Trans>
-                                                {serialIndex + 1} of{" "}
+                                                {unitPosition + 1} of{" "}
                                                 {operation.operationQuantity}
                                               </Trans>
                                             )}

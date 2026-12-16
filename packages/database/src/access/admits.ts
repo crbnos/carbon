@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ACTIONS } from "./levels";
-import { type AnyGate, type ExpandedClaims, holdsGate } from "./resolve";
+import {
+  type AnyGate,
+  type ExpandedClaims,
+  holdsGate,
+  needsAGrant
+} from "./resolve";
 
 /** Who is asking, and what they hold, as every gate sees them. */
 export type AccessActor =
@@ -50,9 +55,15 @@ function holdsAnything(
   expanded: ExpandedClaims | null | undefined,
   companyId: string
 ): boolean {
-  return Object.values(expanded ?? {}).some((permission) =>
-    ACTIONS.some((action) => permission[action]?.includes(companyId))
-  );
+  // Claims hold every page (179) and V8 keeps them as a dictionary: a for…in
+  // stops at the first grant, where Object.values copies them all first.
+  for (const page in expanded) {
+    const permission = expanded[page]!;
+    for (const action of ACTIONS) {
+      if (permission[action]?.includes(companyId)) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -72,11 +83,19 @@ export function admits(
   if (actor.type === "system") return true;
   if (requirement === "system") return false;
   if (requirement === "authenticated") return true;
-  const member =
-    actor.type === "apiKey"
-      ? holdsAnything(actor.permissions, companyId)
-      : actor.role === "employee" || allowPortalAccounts;
-  if (!member) return false;
+  if (actor.type === "apiKey") {
+    // A key belongs to the company by holding a grant there. Passing a gate
+    // that takes one proves it, so only a gate that asks for no page reads
+    // every page of the claims (about 10 µs, against 60 ns for the gate).
+    if (requirement === "employee") {
+      return holdsAnything(actor.permissions, companyId);
+    }
+    return (
+      holdsGate(actor.permissions ?? {}, requirement, companyId) &&
+      (needsAGrant(requirement) || holdsAnything(actor.permissions, companyId))
+    );
+  }
+  if (actor.role !== "employee" && !allowPortalAccounts) return false;
   if (requirement === "employee") return true;
   return holdsGate(actor.permissions ?? {}, requirement, companyId);
 }

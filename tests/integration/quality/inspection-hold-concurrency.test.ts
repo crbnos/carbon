@@ -6,9 +6,9 @@ import { dispositionInspection } from "@carbon/database/quality";
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   draftReceiptFromPurchaseOrder,
@@ -30,7 +30,7 @@ describe("concurrent inspection decisions", () => {
     f = await createCompany(db);
     inspectionUnit = `${f.prefix}-qc`;
     rejectedUnit = `${f.prefix}-mrb`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values(
@@ -195,7 +195,7 @@ describe("concurrent inspection decisions", () => {
     connect
   }) => {
     const receiptId = await draftReceiptFromPurchaseOrder(f, "race");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("receiptLine")
         .set({ storageUnitId: inspectionUnit })
@@ -231,7 +231,7 @@ describe("concurrent inspection decisions", () => {
       ).rows[0]!.held
     );
     const on = await onHandNow();
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({

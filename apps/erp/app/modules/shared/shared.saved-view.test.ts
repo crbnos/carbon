@@ -42,7 +42,7 @@ describe("upsertSavedView", () => {
     "%s a view keeping its createdBy/updatedBy column visibility",
     async (_, id) => {
       const { writes, result } = saveView(id);
-      expect((await result).error).toBeNull();
+      expect(await result).toBeOk();
       expect(writes).toHaveLength(1);
       expect(writes[0]!.value.columnVisibility).toEqual({
         createdBy: false,
@@ -55,7 +55,7 @@ describe("upsertSavedView", () => {
   // The service stores visibility as sent, so a value that is not a boolean is refused.
   it("refuses a column visibility that is not a boolean", async () => {
     const { writes, result } = saveView(undefined, { name: "user-1" });
-    expect((await result).error?.category).toBe("validation");
+    expect(await result).toBeRefused({ category: "validation" });
     expect(writes).toEqual([]);
   });
 });

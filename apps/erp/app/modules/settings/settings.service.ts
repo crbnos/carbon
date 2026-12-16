@@ -4,13 +4,17 @@
 
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
-import { NotFoundError } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  Actor,
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
@@ -448,7 +452,7 @@ export const API_KEYS_PAGING: Paging = {
 export async function getApiKeys(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   // Every column but `keyHash`: the hash never leaves the server.
   let query = client
@@ -684,7 +688,7 @@ export async function getCustomFieldsTables(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -983,9 +987,21 @@ export async function isIntegrationInstallWithheld(
       integrationId,
       error: existing.error
     });
-    return true;
   }
-  return existing.data?.active !== true;
+  return isWithheldByInstall(existing);
+}
+
+/**
+ * Whether the company's install of a withheld integration still withholds it:
+ * where it was installed, its own admins can still reconnect it. A failed
+ * read withholds.
+ */
+export function isWithheldByInstall(install: {
+  data: { active: boolean | null } | null;
+  error: unknown;
+}): boolean {
+  if (install.error) return true;
+  return install.data?.active !== true;
 }
 
 export async function getIntegrations(
@@ -1049,7 +1065,7 @@ export async function getSequences(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1088,7 +1104,7 @@ export async function getItemSerialSequences(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1486,7 +1502,7 @@ export const WEBHOOKS_PAGING: Paging = {
 export async function getWebhooks(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("webhook")
@@ -1760,7 +1776,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundError("Company not found");
+  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -2529,34 +2545,100 @@ export interface PreviewEntity {
   label: string;
 }
 
-/**
- * Document types that support previewing against a real record.
- *
- * `hasRevision` marks the types whose records are revised — two revisions share
- * a readable id, so the picker must label them apart. It also gates selecting
- * `revisionId`, which only some of these views carry. Sales orders are NOT
- * revised (the column exists but nothing writes it), so they stay off.
- */
-const LIST_CONFIG: Record<
-  string,
-  { view: string; idColumn: string; hasRevision?: boolean } | undefined
-> = {
-  salesInvoice: { view: "salesInvoices", idColumn: "invoiceId" },
-  salesOrder: { view: "salesOrders", idColumn: "salesOrderId" },
-  purchaseOrder: {
-    view: "purchaseOrders",
-    idColumn: "purchaseOrderId",
-    hasRevision: true
-  },
-  quote: { view: "quotes", idColumn: "quoteId", hasRevision: true },
-  stockTransfer: { view: "stockTransfer", idColumn: "stockTransferId" }
+/** A recent record for the preview picker; `revisionId` only on revised types. */
+type PreviewRow = {
+  id: string | null;
+  readableId: string | null;
+  revisionId?: number | null;
 };
 
-/** Shape `listPreviewEntities` reads back; `revisionId` only when requested. */
-type PreviewRow = {
-  id: string;
-  revisionId?: number | null;
-} & Record<string, string | number | null | undefined>;
+/**
+ * The latest handful of records of a document type that supports previewing
+ * against a real record; null for any other type. The picker is for sampling,
+ * not browsing.
+ *
+ * Purchase orders and quotes are revised: two revisions share a readable id,
+ * so they read `revisionId` for the picker to label them apart. Sales orders
+ * are NOT revised (the column exists but nothing writes it).
+ */
+async function recentPreviewRows(
+  client: Client,
+  companyId: string,
+  documentType: string
+): Promise<PreviewRow[] | null> {
+  const latest = { ascending: false };
+  switch (documentType) {
+    case "salesInvoice": {
+      const { data, error } = await client
+        .from("salesInvoices")
+        .select("id, invoiceId")
+        .eq("companyId", companyId)
+        .order("createdAt", latest)
+        .limit(6);
+      if (error) throw error;
+      return data.map((row) => ({
+        id: row.id,
+        readableId: row.invoiceId
+      }));
+    }
+    case "salesOrder": {
+      const { data, error } = await client
+        .from("salesOrders")
+        .select("id, salesOrderId")
+        .eq("companyId", companyId)
+        .order("createdAt", latest)
+        .limit(6);
+      if (error) throw error;
+      return data.map((row) => ({
+        id: row.id,
+        readableId: row.salesOrderId
+      }));
+    }
+    case "purchaseOrder": {
+      const { data, error } = await client
+        .from("purchaseOrders")
+        .select("id, purchaseOrderId, revisionId")
+        .eq("companyId", companyId)
+        .order("createdAt", latest)
+        .limit(6);
+      if (error) throw error;
+      return data.map((row) => ({
+        id: row.id,
+        readableId: row.purchaseOrderId,
+        revisionId: row.revisionId
+      }));
+    }
+    case "quote": {
+      const { data, error } = await client
+        .from("quotes")
+        .select("id, quoteId, revisionId")
+        .eq("companyId", companyId)
+        .order("createdAt", latest)
+        .limit(6);
+      if (error) throw error;
+      return data.map((row) => ({
+        id: row.id,
+        readableId: row.quoteId,
+        revisionId: row.revisionId
+      }));
+    }
+    case "stockTransfer": {
+      const { data, error } = await client
+        .from("stockTransfer")
+        .select("id, stockTransferId")
+        .eq("companyId", companyId)
+        .order("createdAt", latest)
+        .limit(6);
+      if (error) throw error;
+      return data.map((row) => ({
+        id: row.id,
+        readableId: row.stockTransferId
+      }));
+    }
+    default:
+      return null;
+  }
+}
 
 /** Recent records of a document type, to populate the preview record picker. */
 export async function listPreviewEntities(
@@ -2564,34 +2646,10 @@ export async function listPreviewEntities(
   companyId: string,
   documentType: string
 ): Promise<PreviewEntity[]> {
-  const cfg = LIST_CONFIG[documentType];
-  if (!cfg) return [];
-
-  const { data } = await client
-    .from(cfg.view as never)
-    .select(
-      cfg.hasRevision
-        ? `id, ${cfg.idColumn}, revisionId`
-        : `id, ${cfg.idColumn}`
-    )
-    .eq("companyId", companyId)
-    .order("createdAt", { ascending: false })
-    // Just the latest handful — the picker is for sampling, not browsing.
-    .limit(6);
-
-  return ((data ?? []) as PreviewRow[])
-    .filter((row) => row.id)
-    .map((row) => {
-      const readableId = row[cfg.idColumn];
-      return {
-        id: row.id,
-        label:
-          withRevisionSuffix(
-            typeof readableId === "string" ? readableId : null,
-            row.revisionId
-          ) || row.id
-      };
-    });
+  const rows = await recentPreviewRows(client, companyId, documentType);
+  return (rows ?? []).flatMap(({ id, readableId, revisionId }) =>
+    id ? [{ id, label: withRevisionSuffix(readableId, revisionId) || id }] : []
+  );
 }
 
 const emptyThumbnails: Record<string, string | null> = {};
@@ -3467,7 +3525,7 @@ export async function upsertCompanyIntegration(
       {
         p_company_id: update.companyId,
         p_integration_id: update.id,
-        p_secret: secrets as never
+        p_secret: secrets
       }
     );
     if (vaultError) {
@@ -3839,7 +3897,7 @@ export async function updateIntegrationMetadata(
     const { error } = await serviceRole.rpc("upsert_integration_secret", {
       p_company_id: companyId,
       p_integration_id: integrationId,
-      p_secret: secrets as never
+      p_secret: secrets
     });
     if (error) {
       return { data: null, error };
@@ -4240,10 +4298,78 @@ export function sentFields<T extends object>(fields: T): Partial<T> {
 export function nothingSent(
   ctx: ServiceContext,
   input: object
-): CarbonError | null {
+): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? ctx.error("validation", "Send at least one setting to change")
+    ? new ValidationRefusal({ message: "Send at least one setting to change" })
     : null;
+}
+
+const sandboxLog = getLogger("erp", "settings", "sandbox");
+
+/** Why a person who is not Carbon staff cannot change the sandbox flag. */
+const SANDBOX_STAFF_ONLY =
+  "Only Carbon staff can change whether a company is a sandbox";
+
+/**
+ * Refuses anyone but Carbon staff: a signed-in user with an internal email.
+ * An API key or a job is never staff.
+ */
+export async function refuseUnlessCarbonStaff(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  if (ctx.actor.type !== "user") {
+    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+  }
+  const user = await ctx.asSystem.supabase
+    .from("user")
+    .select("email")
+    .eq("id", ctx.actor.userId)
+    .single();
+  if (user.error) {
+    return new InternalFailure({
+      message: "Failed to read the user",
+      cause: user.error
+    });
+  }
+  return isInternalEmail(user.data.email)
+    ? null
+    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+}
+
+/**
+ * Records who changed whether the company is a sandbox. The audit log has no
+ * company entity, so the server log keeps the record.
+ */
+export function recordSandboxChange(
+  ctx: ServiceContext,
+  change: { old: boolean; new: boolean }
+) {
+  sandboxLog.info("Company sandbox flag changed", {
+    companyId: ctx.company.id,
+    actorId: ctx.auditUserId,
+    from: change.old,
+    to: change.new
+  });
+}
+
+/**
+ * Writes the company row's sandbox columns. Bypasses row-level security, and
+ * the service role passes the `guard_company_sandbox_flag` trigger: the
+ * operation's gate is the only check, so call it only after that gate.
+ */
+export async function saveCompanySandbox(
+  ctx: ServiceContext,
+  fields: { isSandbox?: boolean; sandboxRecipients?: string[] },
+  failure: string
+): Promise<ServiceError | null> {
+  const { error } = await requireAffected(
+    ctx.asSystem.supabase
+      .from("company")
+      .update(fields)
+      .eq("id", ctx.company.id)
+      .select("id")
+  );
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4256,7 +4382,7 @@ export async function saveCompanySettings(
   ctx: ServiceContext,
   fields: CompanySettingsUpdate,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const changes = sentFields(fields);
   if (Object.keys(changes).length === 0) return null;
   const { error } = await requireAffected(
@@ -4266,7 +4392,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? ctx.error("internal", failure, error) : null;
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4558,7 +4684,7 @@ export async function dcaaTimekeepingRefusal(
     certificationTextExempt?: string | null;
     certificationTextNonExempt?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asCaller.supabase;
   const companyId = ctx.company.id;
   const current = await client
@@ -4573,11 +4699,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to read the timekeeping settings",
-      current.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the timekeeping settings",
+      cause: current.error
+    });
   }
 
   const exempt =
@@ -4585,20 +4710,18 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return ctx.error(
-      "validation",
-      "DCAA mode needs the certification text for exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for exempt staff"
+    });
   }
   const nonExempt =
     sent.certificationTextNonExempt !== undefined
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return ctx.error(
-      "validation",
-      "DCAA mode needs the certification text for non-exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for non-exempt staff"
+    });
   }
 
   if (current.data?.timekeepingControls === "DCAA") return null;
@@ -4615,11 +4738,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to check the projects' cost objectives",
-      missing.error
-    );
+    return new InternalFailure({
+      message: "Failed to check the projects' cost objectives",
+      cause: missing.error
+    });
   }
   const count = missing.count ?? 0;
   if (count > 0) {
@@ -4630,12 +4752,11 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return ctx.error(
-      "rule",
-      `Set a cost objective on ${count} ${
+    return new RuleRefusal({
+      message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
-    );
+    });
   }
   return null;
 }
@@ -4660,28 +4781,26 @@ const BASE_CURRENCY_BLOCKER_MESSAGES: Record<
 export async function refuseBaseCurrencyChange(
   ctx: ServiceContext,
   companyId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const blockers = await getBaseCurrencyChangeBlockers(
     ctx.asSystem.pg,
     companyId
   );
   if (blockers.length === 0) return null;
-  return ctx.error(
-    "rule",
-    `The base currency can't change: ${blockers
+  return new RuleRefusal({
+    message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
-  );
+  });
 }
 
 /** Multi-company management: Carbon staff, and the companies the `multi-company-management` flag turns it on for. */
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
-): Promise<CarbonError | null> {
-  const refused = ctx.error(
-    "forbidden",
-    "Managing companies is not available to this account"
-  );
+): Promise<ServiceError | null> {
+  const refused = new ForbiddenRefusal({
+    message: "Managing companies is not available to this account"
+  });
   if (ctx.actor.type !== "user") return refused;
   const { data } = await ctx.asSystem.supabase
     .from("user")
@@ -4704,7 +4823,7 @@ export async function createHeadquarters(
   ctx: ServiceContext,
   companyId: string,
   location: Omit<z.output<typeof companyValidator>, "baseCurrencyCode">
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asSystem.supabase;
 
   // Controlled environments (ITAR/CUI, NIST 800-171 3.3.1) capture audit from
@@ -4726,11 +4845,10 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return ctx.error(
-      "internal",
-      "Failed to create headquarters location",
-      headquarters.error
-    );
+    return new InternalFailure({
+      message: "Failed to create headquarters location",
+      cause: headquarters.error
+    });
   }
 
   // No claims clear: the cache holds one field per company, and a company
@@ -4741,11 +4859,10 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create employee job record",
-      job.error
-    );
+    return new InternalFailure({
+      message: "Failed to create employee job record",
+      cause: job.error
+    });
   }
   return null;
 }
@@ -4789,7 +4906,7 @@ export async function saveIntegrationMetadata(
   active: boolean,
   metadata: Record<string, unknown>,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const update = await upsertCompanyIntegration(ctx.asCaller.supabase, {
     id: integrationId,
     active,
@@ -4797,7 +4914,8 @@ export async function saveIntegrationMetadata(
     companyId: ctx.company.id,
     updatedBy: ctx.auditUserId
   });
-  if (update.error) return ctx.error("internal", failure, update.error);
+  if (update.error)
+    return new InternalFailure({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }
@@ -4887,7 +5005,8 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data) throw new NotFoundError("Company not found");
+  if (!company.data)
+    throw new NotFoundRefusal({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller
@@ -10835,7 +10954,7 @@ export async function saveDocumentEditRow(
           [record.notesColumn]: jsonb(args.notes ?? {}),
           updatedBy: userId,
           updatedAt: now
-        } as never)
+        })
         .where("id", "=", documentId)
         .where("companyId", "=", companyId)
         .execute();

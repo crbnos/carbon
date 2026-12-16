@@ -8,7 +8,7 @@
 // with a message for the user. The lines themselves are pinned by
 // packages/database/src/run-journals.test.ts.
 
-import { InvalidInputError } from "@carbon/api/errors";
+import { ValidationRefusal } from "@carbon/api/refusal";
 import { describe, expect, test } from "vitest";
 import {
   buildLegacyDepreciationJournals,
@@ -209,7 +209,7 @@ describe("buildLegacyRecognitionJournals", () => {
         sources,
         classes
       );
-    expect(build).toThrow(InvalidInputError);
+    expect(build).toThrow(ValidationRefusal);
     expect(build).toThrow(
       "Account unknown on the revenue schedule has no class. Set its class in Accounting → Chart of Accounts."
     );

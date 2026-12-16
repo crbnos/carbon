@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { PostgrestError } from "@supabase/postgrest-js";
 import { describe, expect, it } from "vitest";
-import { fetchAllByIds, fetchAllRecords } from "./utils";
+import { fetchAllPagesByIds, fetchAllRecordPages } from "./utils";
 
 // `fetchAllRecords` is the only thing standing between a >1000-row read and a
 // silently truncated one, and the local dev stack does not enforce `max_rows`, so
@@ -13,64 +14,48 @@ import { fetchAllByIds, fetchAllRecords } from "./utils";
 // server that ignores `Range` tripping the backstop rather than hanging.
 
 type Row = { id: number };
+type PageOf<T> = { data: T[] | null; error: PostgrestError | null };
 
-/**
- * Mimics the two calls fetchAllRecords makes: the factory produces a fresh
- * builder, then `.range(from, to)` resolves to a PostgREST-shaped result. A
- * single shared builder would be wrong — the real one is mutable, which is why
- * the function takes a factory at all.
- */
-function fakeTable(
+const boom = { message: "boom" } as PostgrestError;
+
+/** A table of `rows` that answers the range it is asked for, a tick later. */
+function table(
   rows: Row[],
   opts: { ignoreRange?: boolean; errorOnPage?: number } = {}
 ) {
-  const ranges: [number, number][] = [];
-  let inFlight = 0;
-  let maxInFlight = 0;
-
-  const build = () =>
-    ({
-      range: (from: number, to: number) => {
-        ranges.push([from, to]);
-        inFlight++;
-        maxInFlight = Math.max(maxInFlight, inFlight);
-        return new Promise((resolve) => {
-          setTimeout(() => {
-            inFlight--;
-            if (opts.errorOnPage === from / 1000) {
-              resolve({ data: null, error: { message: "boom" } });
-              return;
-            }
-            resolve({
-              data: opts.ignoreRange
-                ? rows.slice(0, to - from + 1)
-                : rows.slice(from, to + 1),
-              error: null
-            });
-          }, 0);
+  return (from: number, to: number) =>
+    new Promise<PageOf<Row>>((resolve) => {
+      setTimeout(() => {
+        if (opts.errorOnPage === from / 1000) {
+          resolve({ data: null, error: boom });
+          return;
+        }
+        resolve({
+          data: opts.ignoreRange
+            ? rows.slice(0, to - from + 1)
+            : rows.slice(from, to + 1),
+          error: null
         });
-      }
-    }) as any;
-
-  return { build, ranges, maxInFlight: () => maxInFlight };
+      }, 0);
+    });
 }
 
 const rowsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i }));
 
 describe("fetchAllRecords", () => {
   it("propagates an error rather than returning a partial read", async () => {
-    const { build } = fakeTable(rowsOf(4500), { errorOnPage: 2 });
-
-    const result = await fetchAllRecords<Row>(build);
+    const result = await fetchAllRecordPages<Row>(
+      table(rowsOf(4500), { errorOnPage: 2 })
+    );
 
     expect(result.data).toBeNull();
     expect(result.error?.message).toBe("boom");
   });
 
   it("refuses to return a partial read when the server ignores Range", async () => {
-    const { build } = fakeTable(rowsOf(1000), { ignoreRange: true });
-
-    const result = await fetchAllRecords<Row>(build);
+    const result = await fetchAllRecordPages<Row>(
+      table(rowsOf(1000), { ignoreRange: true })
+    );
 
     expect(result.data).toBeNull();
     expect(result.error?.message).toContain("exceeded");
@@ -82,32 +67,27 @@ describe("fetchAllRecords", () => {
 // group must stay small, every group must be paged past the row cap, and a
 // failed group must fail the read instead of dropping its rows.
 describe("fetchAllByIds", () => {
-  /** Rows per id; the factory records each group it is asked for. */
-  function fakeById(rowsPerId: number, opts: { failGroup?: number } = {}) {
+  /** Rows per id; records each group it is asked for. */
+  function byId(rowsPerId: number, opts: { failGroup?: number } = {}) {
     const groups: string[][] = [];
-    const build = (batch: string[]) => {
-      groups.push(batch);
+    const fetchPage = async (batch: string[], from: number, to: number) => {
+      if (from === 0) groups.push(batch);
       const group = groups.length - 1;
       const rows = batch.flatMap((id) =>
         Array.from({ length: rowsPerId }, (_, i) => ({ id: `${id}:${i}` }))
       );
-      return {
-        range: (from: number, to: number) =>
-          Promise.resolve(
-            opts.failGroup === group
-              ? { data: null, error: { message: "boom" } }
-              : { data: rows.slice(from, to + 1), error: null }
-          )
-      } as any;
+      return opts.failGroup === group
+        ? { data: null, error: boom }
+        : { data: rows.slice(from, to + 1), error: null };
     };
-    return { build, groups };
+    return { fetchPage, groups };
   }
 
   const idsOf = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
 
   it("sends at most 100 ids per request and returns every row", async () => {
-    const { build, groups } = fakeById(3);
-    const result = await fetchAllByIds(idsOf(250), build);
+    const { fetchPage, groups } = byId(3);
+    const result = await fetchAllPagesByIds(idsOf(250), fetchPage);
 
     expect(groups.map((g) => g.length)).toEqual([100, 100, 50]);
     expect(result.error).toBeNull();
@@ -115,15 +95,15 @@ describe("fetchAllByIds", () => {
   });
 
   it("pages a group whose rows pass the row cap", async () => {
-    const { build } = fakeById(30);
-    const result = await fetchAllByIds(idsOf(100), build);
+    const { fetchPage } = byId(30);
+    const result = await fetchAllPagesByIds(idsOf(100), fetchPage);
 
     expect(result.data).toHaveLength(3000);
   });
 
   it("fails the whole read when one group fails", async () => {
-    const { build } = fakeById(1, { failGroup: 1 });
-    const result = await fetchAllByIds(idsOf(250), build);
+    const { fetchPage } = byId(1, { failGroup: 1 });
+    const result = await fetchAllPagesByIds(idsOf(250), fetchPage);
 
     expect(result.data).toBeNull();
     expect(result.error?.message).toBe("boom");

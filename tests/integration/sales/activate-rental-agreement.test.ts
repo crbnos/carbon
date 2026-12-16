@@ -7,7 +7,13 @@
 // takes the unit off the register. Cancelling frees the units again.
 
 import { endOfMonth, parseDate } from "@internationalized/date";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  USER,
+  unwrap,
+  seedBatch
+} from "@tests/helpers/company";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -15,6 +21,8 @@ import {
   activateRentalAgreement,
   createRentalAgreement,
   createRentalAgreementLine,
+  deleteRentalAgreement,
+  releaseRentalUnit,
   setRentalAgreementStatus
 } from "~/modules/sales/sales.server";
 
@@ -228,11 +236,11 @@ test("an agreement with a unit at no rate stays a Draft, and none of its units a
 
   const result = await activateRentalAgreement(f.ctx, { id });
 
-  expect(result.error).toMatchObject({
+  expect(result).toBeRefused({
     category: "rule",
     message: expect.stringContaining("FA-2")
   });
-  expect(result.error?.message).not.toContain("FA-1");
+  expect(result.isErr() && result.error.message).not.toContain("FA-1");
   expect(await f.state(id)).toEqual({
     status: "Draft",
     lines: [DRAFT_LINE, DRAFT_LINE],
@@ -248,7 +256,7 @@ test("activating cuts every month of the term from the start date's day, due in 
   const id = await f.agreement();
   unwrap(await f.addUnit(id, await f.unit("FA-1"), 1500));
 
-  expect((await activateRentalAgreement(f.ctx, { id })).error).toBeNull();
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeOk();
 
   expect(await f.state(id)).toEqual({
     status: "Active",
@@ -300,7 +308,7 @@ test("activating cuts every month of the term from the start date's day, due in 
   expect(journals).toEqual([]);
 
   // Active once: the periods are not cut again.
-  expect((await activateRentalAgreement(f.ctx, { id })).error).toMatchObject({
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeRefused({
     category: "conflict"
   });
 });
@@ -312,7 +320,7 @@ test("an agreement with no unit is not activated", async ({
   const f = await fleet(company, client);
   const id = await f.agreement();
 
-  expect((await activateRentalAgreement(f.ctx, { id })).error).toMatchObject({
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeRefused({
     category: "rule"
   });
   expect((await f.state(id)).status).toBe("Draft");
@@ -332,7 +340,7 @@ test("a unit taken out of service since it was added is not activated", async ({
     .where("id", "=", unit)
     .execute();
 
-  expect((await activateRentalAgreement(f.ctx, { id })).error).toMatchObject({
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeRefused({
     category: "rule",
     message: expect.stringContaining("Repair")
   });
@@ -359,7 +367,7 @@ test("a rental that is a sale takes the unit off the register and books the sale
   const unit = await f.unit("FA-1");
   unwrap(await f.addUnit(id, unit, 1000, { fairValue: 1440 }));
 
-  expect((await activateRentalAgreement(f.ctx, { id })).error).toBeNull();
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeOk();
 
   expect(await f.state(id)).toMatchObject({
     status: "Active",
@@ -433,8 +441,8 @@ test("a rental that is a sale takes the unit off the register and books the sale
 
   // Ending a sale early is a manual journal.
   expect(
-    (await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" })).error
-  ).toMatchObject({ category: "rule" });
+    await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" })
+  ).toBeRefused({ category: "rule" });
 });
 
 test("one of two agreements that take the same unit at once gets it", async ({
@@ -449,14 +457,14 @@ test("one of two agreements that take the same unit at once gets it", async ({
     agreements.map((id) => f.addUnit(id, unit, 1500))
   );
 
-  expect(results.filter(({ error }) => error === null)).toHaveLength(1);
+  expect(results.filter((result) => result.isOk())).toHaveLength(1);
   const lines = await company.db
     .selectFrom("rentalAgreementLine")
     .select("rentalAgreementId")
     .where("fixedAssetId", "=", unit)
     .execute();
   expect(lines).toEqual([
-    { rentalAgreementId: agreements[results[0]!.error ? 1 : 0] }
+    { rentalAgreementId: agreements[results[0]!.isErr() ? 1 : 0] }
   ]);
 });
 
@@ -478,7 +486,7 @@ test("cancelling drops the units that never left and their periods, so they can 
     periods: 0
   });
   expect(await f.fleetStatus(unit)).toBe("Available");
-  expect((await f.addUnit(await f.agreement(), unit, 1500)).error).toBeNull();
+  expect(await f.addUnit(await f.agreement(), unit, 1500)).toBeOk();
 });
 
 test.for(["On Rent", "invoiced"] as const)(
@@ -488,7 +496,7 @@ test.for(["On Rent", "invoiced"] as const)(
     const id = await f.agreement();
     unwrap(await f.addUnit(id, await f.unit("FA-1"), 1500));
     unwrap(await activateRentalAgreement(f.ctx, { id }));
-    await seed(company, async (trx) => {
+    await seedBatch(company, async (trx) => {
       if (state === "On Rent") {
         await trx
           .updateTable("rentalAgreementLine")
@@ -506,8 +514,115 @@ test.for(["On Rent", "invoiced"] as const)(
     });
 
     expect(
-      (await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" })).error
-    ).toMatchObject({ category: "rule" });
+      await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" })
+    ).toBeRefused({ category: "rule" });
     expect(await f.state(id)).toMatchObject({ status: "Active", periods: 12 });
   }
 );
+
+test("a Draft, or a cancelled agreement with no unit left, is deleted; one keeping a returned unit, or holding a deposit, is kept", async ({
+  company,
+  client
+}) => {
+  const f = await fleet(company, client);
+  const remove = (rentalAgreementId: string) =>
+    deleteRentalAgreement(f.ctx, { rentalAgreementId });
+  const refusalOf = async (rentalAgreementId: string) => {
+    const removed = await remove(rentalAgreementId);
+    return removed.isErr() ? removed.error : null;
+  };
+  const exists = async (id: string) =>
+    (await company.db
+      .selectFrom("rentalAgreement")
+      .select("id")
+      .where("id", "=", id)
+      .executeTakeFirst()) !== undefined;
+
+  // A Draft with no deposit is deleted, not cancelled.
+  const draft = await f.agreement();
+  const cancelled = await setRentalAgreementStatus(f.ctx, {
+    id: draft,
+    intent: "cancel"
+  });
+  expect(cancelled.isErr() && cancelled.error).toMatchObject({
+    category: "rule"
+  });
+  unwrap(await remove(draft));
+  expect(await exists(draft)).toBe(false);
+
+  // Cancelled after activation: the unit never left, so cancelling dropped it
+  // and its periods, and nothing is left to keep.
+  const activated = await f.agreement();
+  unwrap(await f.addUnit(activated, await f.unit("FA-1"), 1500));
+  unwrap(await activateRentalAgreement(f.ctx, { id: activated }));
+  unwrap(
+    await setRentalAgreementStatus(f.ctx, { id: activated, intent: "cancel" })
+  );
+  unwrap(await remove(activated));
+  expect(await exists(activated)).toBe(false);
+
+  // A released unit stays on the cancelled agreement as its Returned record,
+  // so the agreement is kept.
+  const released = await f.agreement();
+  unwrap(await f.addUnit(released, await f.unit("FA-2"), 1500));
+  unwrap(await activateRentalAgreement(f.ctx, { id: released }));
+  const line = await company.db
+    .selectFrom("rentalAgreementLine")
+    .select("id")
+    .where("rentalAgreementId", "=", released)
+    .executeTakeFirstOrThrow();
+  unwrap(
+    await releaseRentalUnit(f.ctx, {
+      rentalAgreementId: released,
+      rentalAgreementLineId: line.id,
+      returnedAt: "2026-10-07"
+    })
+  );
+  unwrap(
+    await setRentalAgreementStatus(f.ctx, { id: released, intent: "cancel" })
+  );
+  expect(await refusalOf(released)).toMatchObject({ category: "rule" });
+  expect(await exists(released)).toBe(true);
+
+  // A Draft holding a deposit is cancelled and kept until the deposit is voided.
+  const deposited = await f.agreement();
+  const paymentId = `${company.prefix}-deposit`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("payment")
+      .values({
+        id: paymentId,
+        paymentId: "PAY-1",
+        paymentType: "Receipt",
+        customerId: company.customerId,
+        paymentDate: "2026-10-01",
+        currencyCode: "USD",
+        totalAmount: 500,
+        exchangeRate: 1,
+        bankAccount: f.account("fleet"),
+        status: "Posted",
+        rentalAgreementId: deposited,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  expect(await refusalOf(deposited)).toMatchObject({
+    category: "rule",
+    message: expect.stringContaining("deposit")
+  });
+  unwrap(
+    await setRentalAgreementStatus(f.ctx, { id: deposited, intent: "cancel" })
+  );
+  expect(await refusalOf(deposited)).toMatchObject({ category: "rule" });
+
+  await seed(company, (trx) =>
+    trx
+      .updateTable("payment")
+      .set({ status: "Voided" })
+      .where("id", "=", paymentId)
+      .execute()
+  );
+  unwrap(await remove(deposited));
+  expect(await exists(deposited)).toBe(false);
+});

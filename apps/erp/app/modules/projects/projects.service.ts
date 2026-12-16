@@ -3,11 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
-import {
-  InvalidInputError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostTimesheetResult,
@@ -18,10 +13,15 @@ import {
   submitTimesheetWeekInput
 } from "@carbon/api/postings";
 import type { PostProjectBurdenResult } from "@carbon/api/postings.server";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import {
   assertEntitiesInStripes,
   loadDemandStripes,
@@ -119,7 +119,12 @@ import {
 } from "@carbon/utils/wbs-templates";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { type Selectable, sql, type Transaction } from "kysely";
+import {
+  type Insertable,
+  type Selectable,
+  sql,
+  type Transaction
+} from "kysely";
 import { customAlphabet, nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
@@ -184,6 +189,7 @@ import {
   type ChangeRequestConflict,
   type ChangeRequestItem,
   canLink,
+  changeRequestAddPayloadValidators,
   chargeableByDefault,
   computeVerification,
   diffPlanSnapshots,
@@ -212,8 +218,6 @@ import {
   type ProjectBorrowStatus,
   type ProjectChangeOperation,
   type ProjectChangeRequestStatus,
-  type ProjectCopyElement,
-  type ProjectCopySource,
   type ProjectCostTreatment,
   type ProjectCostType,
   type ProjectElementEditableField,
@@ -293,7 +297,8 @@ function refusal(message: string) {
 }
 
 /** Purchase order statuses whose lines still count as open commitments. */
-const CLOSED_PURCHASE_ORDER_STATUSES = ["Completed", "Closed", "Rejected"];
+const CLOSED_PURCHASE_ORDER_STATUSES: Database["public"]["Enums"]["purchaseOrderStatus"][] =
+  ["Completed", "Closed", "Rejected"];
 
 /** Job statuses that no longer take charges. */
 const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
@@ -307,11 +312,13 @@ const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
 export function refuseWithout(
   ctx: ServiceContext,
   required: PageGate
-): CarbonError | null {
+): ServiceError | null {
   const keyRefused = refuseKeyWithout(ctx, required);
   if (keyRefused) return keyRefused;
   if (ctx.can(required)) return null;
-  return ctx.error("forbidden", "You do not have permission to do this");
+  return new ForbiddenRefusal({
+    message: "You do not have permission to do this"
+  });
 }
 
 // --- Projects ----------------------------------------------------------------
@@ -384,7 +391,7 @@ export async function getProjects(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     status?: ProjectStatus[] | null;
     costTreatment?: ProjectCostTreatment[] | null;
     ownerId?: string | null;
@@ -514,11 +521,7 @@ export async function updateProjectStatus(
         .select((eb) => eb.fn.countAll<number>().as("count"))
         .where("purchaseOrderLine.projectId", "=", args.id)
         .where("purchaseOrderLine.companyId", "=", args.companyId)
-        .where(
-          "purchaseOrder.status",
-          "not in",
-          CLOSED_PURCHASE_ORDER_STATUSES as never
-        )
+        .where("purchaseOrder.status", "not in", CLOSED_PURCHASE_ORDER_STATUSES)
         .executeTakeFirstOrThrow(),
       client
         .from("job")
@@ -2955,7 +2958,7 @@ export async function deleteProjectElementCost(
 export async function getLaborCategories(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("laborCategory")
@@ -3452,7 +3455,7 @@ const PLANNING_GROUP_COLUMNS =
 export async function getPlanningGroups(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("planningGroup")
@@ -4570,7 +4573,7 @@ export async function getProjectStockTransfers(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     projectId?: string | null;
   }
 ) {
@@ -5592,9 +5595,9 @@ export const TIMESHEET_CERTIFICATION_MISSING =
   "Set the certification text in Settings → Time before you submit";
 
 /** A refusal the caller can fix: returned as a 422 with its message. */
-class TimesheetRefusal extends ServerFnError {
+class TimesheetRefusal extends RuleRefusal {
   constructor(message: string) {
-    super(message, 422);
+    super({ message });
   }
 }
 
@@ -6141,7 +6144,8 @@ async function assertProjectTakesTime(trx: Transaction<DB>, input: SaveInput) {
     .where("id", "=", input.projectId)
     .where("companyId", "=", input.companyId)
     .executeTakeFirst();
-  if (!project) throw new NotFoundError("The project does not exist");
+  if (!project)
+    throw new NotFoundRefusal({ message: "The project does not exist" });
   const refusal = heldProjectRefusal(project, input.entryDate);
   if (refusal) throw new TimesheetRefusal(refusal);
 }
@@ -6177,9 +6181,10 @@ async function checkDcaaEntry(
         : Promise.resolve(null),
     () => getCompanyTimeZone(trx, companyId)
   ]);
-  if (!project) throw new NotFoundError("The project does not exist");
+  if (!project)
+    throw new NotFoundRefusal({ message: "The project does not exist" });
   if (input.projectElementId && !element) {
-    throw new NotFoundError("The element does not exist");
+    throw new NotFoundRefusal({ message: "The element does not exist" });
   }
 
   // 1–2. The entry window.
@@ -7377,7 +7382,8 @@ export async function postProjectExpense(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!entry) throw new NotFoundError("Expense entry not found");
+    if (!entry)
+      throw new NotFoundRefusal({ message: "Expense entry not found" });
 
     const alreadyPosted = await trx
       .selectFrom("projectLedger")
@@ -7405,7 +7411,8 @@ export async function postProjectExpense(
     const context = contexts.get(
       projectPostingKey(entry.projectId, entry.projectElementId)
     );
-    if (!context) throw new NotFoundError("Project element not found");
+    if (!context)
+      throw new NotFoundRefusal({ message: "Project element not found" });
     assertChargeable(context, isReversal ? "commitment" : "new");
 
     // The original's open ledger row: not reversed by a later row, with the
@@ -7633,9 +7640,9 @@ async function planProjectIssueDraw(
     stripes
   });
   if (args.refuseShort && planned.available < round(quantity)) {
-    throw new InvalidInputError(
-      `${args.itemLabel} has ${planned.available} on hand in the storage units it can be taken from, not ${quantity}. Prevent negative stock is on.`
-    );
+    throw new ValidationRefusal({
+      message: `${args.itemLabel} has ${planned.available} on hand in the storage units it can be taken from, not ${quantity}. Prevent negative stock is on.`
+    });
   }
   return planned.draws.map((draw) => ({
     stripe: draw.projectId,
@@ -7732,7 +7739,7 @@ export async function postProjectIssue(
   const isIssue = direction === "Issue";
   // A quantity that rounds to 0 books nothing.
   if (round(quantity) <= 0) {
-    throw new InvalidInputError("Enter a quantity above 0");
+    throw new ValidationRefusal({ message: "Enter a quantity above 0" });
   }
 
   // The ids come from the caller: re-read them under companyId.
@@ -7846,9 +7853,9 @@ export async function postProjectIssue(
     itemResult.data.itemTrackingType === "Serial" ||
     itemResult.data.itemTrackingType === "Batch";
   if (isTracked && !trackedEntityId) {
-    throw new InvalidInputError(
-      `Select the ${itemResult.data.itemTrackingType === "Serial" ? "serial number" : "batch"} to ${isIssue ? "issue" : "return"}`
-    );
+    throw new ValidationRefusal({
+      message: `Select the ${itemResult.data.itemTrackingType === "Serial" ? "serial number" : "batch"} to ${isIssue ? "issue" : "return"}`
+    });
   }
 
   // Only the fields this function reads.
@@ -7906,11 +7913,11 @@ export async function postProjectIssue(
           );
     // A serial or batch is one real unit: it never goes below zero.
     if (round(quantity) > round(source?.quantity ?? 0)) {
-      throw new InvalidInputError(
-        `${itemLabel} has ${round(source?.quantity ?? 0)} of this ${
+      throw new ValidationRefusal({
+        message: `${itemLabel} has ${round(source?.quantity ?? 0)} of this ${
           itemResult.data.itemTrackingType === "Serial" ? "serial" : "batch"
         } on hand, not ${quantity}`
-      );
+      });
     }
     if (!stripes.includes(stripe)) {
       const entity = await single(
@@ -7969,11 +7976,11 @@ export async function postProjectIssue(
         const onHand = round(
           available.reduce((sum, stripe) => sum + stripe.quantity, 0)
         );
-        throw new InvalidInputError(
-          `${itemLabel} has ${onHand} on hand ${
+        throw new ValidationRefusal({
+          message: `${itemLabel} has ${onHand} on hand ${
             storageUnitId ? "in this storage unit" : "outside a storage unit"
           }, not ${quantity}. Prevent negative stock is on.`
-        );
+        });
       }
     }
     // One stripe (no project stock) books the quantity as given; with
@@ -8015,7 +8022,8 @@ export async function postProjectIssue(
     const context = contexts.get(
       projectPostingKey(projectId, projectElementId)
     );
-    if (!context) throw new NotFoundError("Project element not found");
+    if (!context)
+      throw new NotFoundRefusal({ message: "Project element not found" });
     assertChargeable(context, isIssue ? "new" : "commitment");
 
     const resolved = resolveProjectPostingAccount(context, postingDate);
@@ -8221,11 +8229,11 @@ export async function postProjectIssue(
       const stockAtZero =
         (costingMethod === "FIFO" || costingMethod === "LIFO") &&
         Number(unitCost ?? 0) > 0;
-      throw new InvalidInputError(
-        stockAtZero
+      throw new ValidationRefusal({
+        message: stockAtZero
           ? `${itemLabel} has no cost: its stock on hand came in at no cost and keeps that cost, even with a Unit Cost set.`
           : `${itemLabel} has no cost. Set Unit Cost on the item's Accounting tab (Costing & Posting), then issue it.`
-      );
+      });
     }
 
     let projectLedgerId: string | null = null;
@@ -8449,11 +8457,14 @@ export async function postProjectStockTransfer(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!header) throw new NotFoundError("Project stock transfer not found");
+    if (!header)
+      throw new NotFoundRefusal({
+        message: "Project stock transfer not found"
+      });
     if (header.status !== "Approved") {
-      throw new InvalidInputError(
-        `Only an approved transfer can be posted; this one is ${header.status}`
-      );
+      throw new ValidationRefusal({
+        message: `Only an approved transfer can be posted; this one is ${header.status}`
+      });
     }
 
     const lines = await trx
@@ -8465,7 +8476,9 @@ export async function postProjectStockTransfer(
       .orderBy("id")
       .execute();
     if (lines.length === 0) {
-      throw new InvalidInputError("Add a line before you post the transfer");
+      throw new ValidationRefusal({
+        message: "Add a line before you post the transfer"
+      });
     }
 
     // The owners. A Payback runs from the borrower back to the lender of
@@ -8479,24 +8492,28 @@ export async function postProjectStockTransfer(
         .where("id", "=", header.settlesBorrowId!)
         .where("companyId", "=", companyId)
         .executeTakeFirst();
-      if (!borrow) throw new NotFoundError("Borrow not found");
+      if (!borrow) throw new NotFoundRefusal({ message: "Borrow not found" });
       if (borrow.status !== "Open") {
-        throw new InvalidInputError("The borrow is already paid back");
+        throw new ValidationRefusal({
+          message: "The borrow is already paid back"
+        });
       }
       if (
         (header.fromProjectId &&
           header.fromProjectId !== borrow.borrowerProjectId) ||
         (header.toProjectId && header.toProjectId !== borrow.lenderProjectId)
       ) {
-        throw new InvalidInputError(
-          "A payback runs from the borrower back to the lender"
-        );
+        throw new ValidationRefusal({
+          message: "A payback runs from the borrower back to the lender"
+        });
       }
       fromProjectId = borrow.borrowerProjectId;
       toProjectId = borrow.lenderProjectId;
     }
     if (fromProjectId === toProjectId) {
-      throw new InvalidInputError("The transfer needs two different owners");
+      throw new ValidationRefusal({
+        message: "The transfer needs two different owners"
+      });
     }
 
     // Government-furnished stock stays with its customer.
@@ -8526,11 +8543,11 @@ export async function postProjectStockTransfer(
         !fromProject.customerId ||
         toProject.customerId !== fromProject.customerId
       ) {
-        throw new InvalidInputError(
-          `Government-furnished stock of project ${
+        throw new ValidationRefusal({
+          message: `Government-furnished stock of project ${
             fromProject.identifier || fromProject.name
           } can only move to a project of the same customer`
-        );
+        });
       }
     }
 
@@ -8589,14 +8606,16 @@ export async function postProjectStockTransfer(
     for (const line of lines) {
       const item = itemById.get(line.itemId);
       if (!item || item.itemTrackingType === "Non-Inventory") {
-        throw new InvalidInputError("Only stocked items can be transferred");
+        throw new ValidationRefusal({
+          message: "Only stocked items can be transferred"
+        });
       }
       const tracked =
         item.itemTrackingType === "Serial" || item.itemTrackingType === "Batch";
       if (tracked && !line.trackedEntityId) {
-        throw new InvalidInputError(
-          "Select the lot or serial number of every tracked line"
-        );
+        throw new ValidationRefusal({
+          message: "Select the lot or serial number of every tracked line"
+        });
       }
       const key = slotKey(
         line.itemId,
@@ -8607,13 +8626,13 @@ export async function postProjectStockTransfer(
     }
     for (const [key, quantity] of requested) {
       if (round(quantity) > round(available.get(key) ?? 0)) {
-        throw new InvalidInputError(
-          `Insufficient quantity in the ${
+        throw new ValidationRefusal({
+          message: `Insufficient quantity in the ${
             fromProject
               ? `stock of project ${fromProject.identifier || fromProject.name}`
               : "unassigned stock"
           } to transfer`
-        );
+        });
       }
     }
 
@@ -9013,9 +9032,10 @@ export async function postProjectBurden(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!period) throw new NotFoundError("Accounting period not found");
+    if (!period)
+      throw new NotFoundRefusal({ message: "Accounting period not found" });
     if (period.closeStatus === "Closed" || period.closedAt !== null) {
-      throw new ServerFnError(ACCOUNTING_PERIOD_CLOSED, 422);
+      throw new RuleRefusal({ message: ACCOUNTING_PERIOD_CLOSED });
     }
 
     const run = await trx
@@ -9024,7 +9044,8 @@ export async function postProjectBurden(
       .where("id", "=", input.indirectRateRunId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!run) throw new NotFoundError("Indirect rate run not found");
+    if (!run)
+      throw new NotFoundRefusal({ message: "Indirect rate run not found" });
 
     if (rows.length === 0) {
       return { success: true, journalId: null, projectLedgerIds: [] };
@@ -9049,7 +9070,7 @@ export async function postProjectBurden(
           .execute()
     ]);
     if (pools.length !== poolIds.length) {
-      throw new NotFoundError("Indirect pool not found");
+      throw new NotFoundRefusal({ message: "Indirect pool not found" });
     }
     const poolById = new Map(pools.map((pool) => [pool.id, pool]));
 
@@ -9060,7 +9081,8 @@ export async function postProjectBurden(
       const context = contexts.get(
         projectPostingKey(row.projectId, row.projectElementId)
       );
-      if (!context) throw new NotFoundError("Project element not found");
+      if (!context)
+        throw new NotFoundRefusal({ message: "Project element not found" });
       return context;
     };
 
@@ -9205,7 +9227,8 @@ async function postAppliedBurdenJournal(
   );
   const accountType = (accountId: string) => {
     const accountClass = classById.get(accountId);
-    if (!accountClass) throw new NotFoundError("Account not found");
+    if (!accountClass)
+      throw new NotFoundRefusal({ message: "Account not found" });
     return accountTypeFromClass(accountClass);
   };
 
@@ -9780,6 +9803,67 @@ const makeCopyId = (() => {
   return (prefix: string) => `${prefix}_${base58()}`;
 })();
 
+/** The tables a project copy inserts into. */
+type ProjectCopyTable =
+  | "projectMilestone"
+  | "projectElement"
+  | "projectElementLabel"
+  | "projectElementLink"
+  | "projectElementMaterial"
+  | "projectElementLabor"
+  | "projectElementCost";
+
+/** Every column of the rows of a project that a copy or a build reads, one query per table. */
+function projectCopyReads(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  args: { companyId: string; projectId: string }
+) {
+  return {
+    milestones: () =>
+      db
+        .selectFrom("projectMilestone")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    elements: () =>
+      db
+        .selectFrom("projectElement")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    links: () =>
+      db
+        .selectFrom("projectElementLink")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    materials: () =>
+      db
+        .selectFrom("projectElementMaterial")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    labor: () =>
+      db
+        .selectFrom("projectElementLabor")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute(),
+    costs: () =>
+      db
+        .selectFrom("projectElementCost")
+        .selectAll()
+        .where("projectId", "=", args.projectId)
+        .where("companyId", "=", args.companyId)
+        .execute()
+  };
+}
+
 /**
  * Creates a Draft project as a copy of another project of the company, in
  * one transaction: its milestones, elements (renumbered from 1), element
@@ -9808,24 +9892,10 @@ export async function copyProject(
       throw new Error("The project to copy from was not found");
     }
 
-    const ofSource = <
-      T extends
-        | "projectMilestone"
-        | "projectElement"
-        | "projectElementLink"
-        | "projectElementMaterial"
-        | "projectElementLabor"
-        | "projectElementCost"
-    >(
-      table: T
-    ) =>
-      trx
-        .selectFrom(table as "projectMilestone")
-        .selectAll()
-        .where("projectId", "=", sourceProjectId)
-        .where("companyId", "=", companyId)
-        .execute();
-
+    const source = projectCopyReads(trx, {
+      companyId,
+      projectId: sourceProjectId
+    });
     const [
       milestones,
       elements,
@@ -9836,12 +9906,12 @@ export async function copyProject(
       elementLabels,
       identifierRow
     ] = await Promise.all([
-      ofSource("projectMilestone"),
-      ofSource("projectElement"),
-      ofSource("projectElementLink"),
-      ofSource("projectElementMaterial"),
-      ofSource("projectElementLabor"),
-      ofSource("projectElementCost"),
+      source.milestones(),
+      source.elements(),
+      source.links(),
+      source.materials(),
+      source.labor(),
+      source.costs(),
       trx
         .selectFrom("projectElementLabel as el")
         .innerJoin("projectElement as e", (join) =>
@@ -9864,15 +9934,7 @@ export async function copyProject(
 
     const projectId = makeCopyId("prj");
     const plan = planProjectCopy(
-      {
-        milestones,
-        elements: elements as unknown as ProjectCopyElement[],
-        elementLabels,
-        links: links as unknown as ProjectCopySource["links"],
-        materials: materials as unknown as ProjectCopySource["materials"],
-        labor: labor as unknown as ProjectCopySource["labor"],
-        costs: costs as unknown as ProjectCopySource["costs"]
-      },
+      { milestones, elements, elementLabels, links, materials, labor, costs },
       projectId,
       identifierRow.identifier,
       makeCopyId
@@ -9910,21 +9972,22 @@ export async function copyProject(
     // FK order: milestones before the elements that point at them; elements
     // (parents first) before labels, links and plan lines. Every row of one
     // insert has the same keys.
-    const audit = { companyId, createdBy: userId };
-    const insertRows = async (table: string, rows: object[]) => {
+    const withAudit = <R extends object>(rows: R[]) =>
+      rows.map((row) => ({ ...row, companyId, createdBy: userId }));
+    const insertRows = async <T extends ProjectCopyTable>(
+      table: T,
+      rows: Insertable<DB[T]>[]
+    ) => {
       if (rows.length === 0) return;
-      await trx
-        .insertInto(table as "projectMilestone")
-        .values(rows.map((row) => ({ ...row, ...audit })) as never)
-        .execute();
+      await trx.insertInto(table).values(rows).execute();
     };
-    await insertRows("projectMilestone", plan.milestones);
-    await insertRows("projectElement", plan.elements);
-    await insertRows("projectElementLabel", plan.elementLabels);
-    await insertRows("projectElementLink", plan.links);
-    await insertRows("projectElementMaterial", plan.materials);
-    await insertRows("projectElementLabor", plan.labor);
-    await insertRows("projectElementCost", plan.costs);
+    await insertRows("projectMilestone", withAudit(plan.milestones));
+    await insertRows("projectElement", withAudit(plan.elements));
+    await insertRows("projectElementLabel", withAudit(plan.elementLabels));
+    await insertRows("projectElementLink", withAudit(plan.links));
+    await insertRows("projectElementMaterial", withAudit(plan.materials));
+    await insertRows("projectElementLabor", withAudit(plan.labor));
+    await insertRows("projectElementCost", withAudit(plan.costs));
 
     return projectId;
   });
@@ -9947,7 +10010,8 @@ export async function loadPlanSnapshot(
       .select(
         (table === "projectElement"
           ? [...PLAN_LAYER_FIELDS[table], "startDate", "targetDate"]
-          : PLAN_LAYER_FIELDS[table]) as never
+          : PLAN_LAYER_FIELDS[table]
+        ).map((field) => db.dynamic.ref(field))
       )
       .where("projectId", "=", args.projectId)
       .where("companyId", "=", args.companyId)
@@ -10003,7 +10067,7 @@ export async function insertProjectBaseline(
       milestoneId: args.milestoneId ?? null,
       changeRequestId: args.changeRequestId ?? null,
       formatVersion: PROJECT_BASELINE_FORMAT_VERSION,
-      snapshot: toJson(snapshot) as never,
+      snapshot: toJson(snapshot),
       elementCount: snapshot.elements.length,
       linkCount: snapshot.links.length,
       createdBy: args.userId
@@ -10195,7 +10259,9 @@ export async function upsertChangeRequestItems(
       [...firstTouch.entries()].map(async ([table, ids]) => {
         const rows = (await trx
           .selectFrom(table as "projectElement")
-          .select(PLAN_LAYER_FIELDS[table] as never)
+          .select(
+            PLAN_LAYER_FIELDS[table].map((field) => trx.dynamic.ref(field))
+          )
           .where("id", "in", [...ids])
           .where("projectId", "=", args.projectId)
           .where("companyId", "=", args.companyId)
@@ -10279,8 +10345,8 @@ export async function upsertChangeRequestItems(
             operation: item.operation,
             targetTable: item.targetTable,
             targetId: item.targetId,
-            payload: (item.payload ? toJson(item.payload) : null) as never,
-            baseRow: (item.baseRow ? toJson(item.baseRow) : null) as never,
+            payload: item.payload ? toJson(item.payload) : null,
+            baseRow: item.baseRow ? toJson(item.baseRow) : null,
             createdBy: args.userId
           }))
         )
@@ -10702,24 +10768,27 @@ export async function deletePlanLineInChangeRequest(
 export async function planLineWriteRefusal(
   ctx: ServiceContext,
   args: { projectId: string; changeRequestId: string | null }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const project = await getProject(
     ctx.asCaller.supabase,
     ctx.company.id,
     args.projectId
   );
   if (project.error || !project.data) {
-    return ctx.error("internal", "Failed to load the project", project.error);
+    return new InternalFailure({
+      message: "Failed to load the project",
+      cause: project.error
+    });
   }
   if (project.data.status === "Closed") {
-    return ctx.error("rule", "A Closed project cannot change");
+    return new RuleRefusal({ message: "A Closed project cannot change" });
   }
   const locked = await requireProjectPlanEditable(ctx.asCaller.supabase, {
     projectId: args.projectId,
     companyId: ctx.company.id,
     changeRequestId: args.changeRequestId
   });
-  return locked ? ctx.error("rule", locked) : null;
+  return locked ? new RuleRefusal({ message: locked }) : null;
 }
 
 /**
@@ -10735,7 +10804,7 @@ export async function stagePlanLineChange(
     | { id: string; remove: true }
   ),
   fallback: string
-): Promise<{ id: string } | CarbonError> {
+): Promise<{ id: string } | ServiceError> {
   const write = {
     companyId: ctx.company.id,
     userId: ctx.auditUserId,
@@ -10760,13 +10829,12 @@ export async function stagePlanLineChange(
     });
   } catch (err) {
     if (err instanceof ProjectChangeRequestError) {
-      return ctx.error("rule", err.message);
+      return new RuleRefusal({ message: err.message });
     }
-    return ctx.error(
-      "internal",
-      err instanceof Error ? err.message : fallback,
-      err
-    );
+    return new InternalFailure({
+      message: err instanceof Error ? err.message : fallback,
+      cause: err
+    });
   }
 }
 
@@ -11009,7 +11077,7 @@ export async function createChangeRequest(
         projectId: args.projectId,
         readableId,
         title: args.title,
-        reason: (args.reason == null ? null : toJson(args.reason)) as never,
+        reason: args.reason == null ? null : toJson(args.reason),
         createdBy: args.userId
       })
       .returning("id")
@@ -11182,16 +11250,19 @@ export class ProjectChangeConflictError extends Error {
   }
 }
 
-/** The element columns an Add may set: the plan layer and the progress fields. */
-const ADDED_ELEMENT_FIELDS = [
-  ...PLAN_LAYER_FIELDS.projectElement.filter((field) => field !== "readableId"),
-  "stateId",
-  "ownerId",
-  "priority",
-  "milestoneId",
-  "startDate",
-  "targetDate"
-];
+/** The columns an Add item inserts, from its stored payload. */
+function addedValues<S extends z.ZodType<object>>(
+  validator: S,
+  item: ChangeRequestItemRow
+): z.output<S> {
+  const parsed = validator.safeParse(item.payload);
+  if (!parsed.success) {
+    throw new ProjectChangeRequestError(
+      `The added ${item.targetTable} ${item.targetId} is not valid: ${z.prettifyError(parsed.error)}`
+    );
+  }
+  return parsed.data;
+}
 
 /** Columns an Update never writes: identity and the project. */
 const FIXED_PLAN_FIELDS = new Set(["id", "readableId", "projectId"]);
@@ -11302,7 +11373,10 @@ export async function applyChangeRequest(
         .insertInto("projectElement")
         .values(
           ordered.map((item, index) => {
-            const values = presentFields(item.payload, ADDED_ELEMENT_FIELDS);
+            const values = addedValues(
+              changeRequestAddPayloadValidators.projectElement,
+              item
+            );
             return {
               ...values,
               description:
@@ -11313,7 +11387,7 @@ export async function applyChangeRequest(
               readableId: `${project.identifier}-${project.start + index}`,
               sequence: project.start + index,
               createdBy: args.userId
-            } as never;
+            };
           })
         )
         .execute();
@@ -11348,26 +11422,24 @@ export async function applyChangeRequest(
     };
     await updateRows("projectElement");
 
-    const insertRows = async (
-      table: Exclude<ProjectPlanTable, "projectElement">
+    type LineTable = Exclude<ProjectPlanTable, "projectElement">;
+    const addedRows = <S extends z.ZodType<object>>(
+      table: LineTable,
+      validator: S
+    ) =>
+      ofTable(table, "Add").map((item) => ({
+        ...addedValues(validator, item),
+        id: item.targetId,
+        projectId,
+        companyId: args.companyId,
+        createdBy: args.userId
+      }));
+    const insertRows = async <T extends LineTable>(
+      table: T,
+      rows: Insertable<DB[T]>[]
     ) => {
-      const adds = ofTable(table, "Add");
-      if (adds.length === 0) return;
-      await trx
-        .insertInto(table as "projectElementCost")
-        .values(
-          adds.map(
-            (item) =>
-              ({
-                ...presentFields(item.payload, PLAN_LAYER_FIELDS[table]),
-                id: item.targetId,
-                projectId,
-                companyId: args.companyId,
-                createdBy: args.userId
-              }) as never
-          )
-        )
-        .execute();
+      if (rows.length === 0) return;
+      await trx.insertInto(table).values(rows).execute();
     };
     const lineTables = [
       "projectElementLink",
@@ -11375,10 +11447,27 @@ export async function applyChangeRequest(
       "projectElementLabor",
       "projectElementCost"
     ] as const;
-    for (const table of lineTables) {
-      await insertRows(table);
-      await updateRows(table);
-    }
+    const validators = changeRequestAddPayloadValidators;
+    await insertRows(
+      "projectElementLink",
+      addedRows("projectElementLink", validators.projectElementLink)
+    );
+    await updateRows("projectElementLink");
+    await insertRows(
+      "projectElementMaterial",
+      addedRows("projectElementMaterial", validators.projectElementMaterial)
+    );
+    await updateRows("projectElementMaterial");
+    await insertRows(
+      "projectElementLabor",
+      addedRows("projectElementLabor", validators.projectElementLabor)
+    );
+    await updateRows("projectElementLabor");
+    await insertRows(
+      "projectElementCost",
+      addedRows("projectElementCost", validators.projectElementCost)
+    );
+    await updateRows("projectElementCost");
 
     // 4. Link and plan-line Deletes.
     for (const table of lineTables) {
@@ -11921,7 +12010,7 @@ export async function createProjectJob(
     /** The CLIN whose part the job builds. */
     customerContractLineId?: string | null;
   }
-): Promise<CarbonError | { jobId: string }> {
+): Promise<ServiceError | { jobId: string }> {
   const { projectId, elementId } = args;
   const companyId = ctx.company.id;
   const serviceRole = ctx.asSystem.supabase;
@@ -11934,7 +12023,10 @@ export async function createProjectJob(
     .eq("companyId", companyId)
     .maybeSingle();
   if (item.error || !item.data) {
-    return ctx.error("notFound", "The part could not be found", item.error);
+    return new NotFoundRefusal({
+      message: "The part could not be found",
+      cause: item.error
+    });
   }
 
   const target = await getJobChargeTarget(db, {
@@ -11942,13 +12034,14 @@ export async function createProjectJob(
     projectId,
     projectElementId: elementId
   });
-  if (!target) return ctx.error("notFound", "The project does not exist");
+  if (!target)
+    return new NotFoundRefusal({ message: "The project does not exist" });
   const isCapital = target.costTreatment === "Capitalize";
   if (isCapital && !target.fixedAssetId) {
-    return ctx.error(
-      "rule",
-      "Release the project first: its assets under construction are created on release"
-    );
+    return new RuleRefusal({
+      message:
+        "Release the project first: its assets under construction are created on release"
+    });
   }
   const consumeToProject =
     target.costTreatment === "Expense" || target.costTreatment === "Contract";
@@ -11970,7 +12063,8 @@ export async function createProjectJob(
     projectElementId: elementId,
     consumeToProject
   });
-  if (chargeError) return ctx.error("validation", chargeError.message);
+  if (chargeError)
+    return new ValidationRefusal({ message: chargeError.message });
 
   // Build adds the plan line the job reports to. The service role: making a
   // job needs no right to edit the plan, but a locked plan still refuses.
@@ -11982,7 +12076,7 @@ export async function createProjectJob(
       companyId,
       changeRequestId: null
     });
-    if (locked) return ctx.error("rule", locked);
+    if (locked) return new RuleRefusal({ message: locked });
     const cost = await serviceRole
       .from("itemCost")
       .select("unitCost")
@@ -12005,11 +12099,10 @@ export async function createProjectJob(
       createdBy: ctx.auditUserId
     });
     if (line.error || !line.data) {
-      return ctx.error(
-        "internal",
-        "Failed to add the plan line for the job",
-        line.error
-      );
+      return new InternalFailure({
+        message: "Failed to add the plan line for the job",
+        cause: line.error
+      });
     }
     materialId = line.data.id;
     addedMaterialId = line.data.id;
@@ -12051,7 +12144,10 @@ export async function createProjectJob(
         });
       }
     }
-    return ctx.error("internal", "Failed to create the job", job.error);
+    return new InternalFailure({
+      message: "Failed to create the job",
+      cause: job.error
+    });
   }
 
   const stamp = await serviceRole
@@ -12767,25 +12863,6 @@ async function loadItemBuildNodes(
   return { nodes, skippedLines };
 }
 
-/** One table of a template project, every column. */
-function ofTemplate(
-  db: Kysely<KyselyDatabase> | KyselyTx,
-  table:
-    | "projectElement"
-    | "projectElementLink"
-    | "projectElementMaterial"
-    | "projectElementLabor"
-    | "projectElementCost",
-  args: { companyId: string; templateProjectId: string }
-) {
-  return db
-    .selectFrom(table as "projectElement")
-    .selectAll()
-    .where("projectId", "=", args.templateProjectId)
-    .where("companyId", "=", args.companyId)
-    .execute();
-}
-
 /** A preview row of Build from part: one element it would create. */
 export type BuildFromPartPreviewRow = {
   id: string;
@@ -12797,7 +12874,19 @@ export type BuildFromPartPreviewRow = {
   trackedEntityId: string | null;
 };
 
-type BuildRow = Record<string, unknown> & {
+/** The tables Build from part inserts into. */
+type BuildTable = Exclude<
+  ProjectCopyTable,
+  "projectMilestone" | "projectElementLabel"
+>;
+
+/** A row Build from part inserts; the insert adds the project and audit columns. */
+type BuildInsert<T extends BuildTable> = Omit<
+  Insertable<DB[T]>,
+  "companyId" | "projectId" | "createdBy"
+>;
+
+type BuildRow = BuildInsert<"projectElement"> & {
   id: string;
   parentId: string | null;
   type: ProjectElementType;
@@ -12824,11 +12913,11 @@ async function planBuildFromPart(
   args: BuildFromPartArgs & BuildTarget
 ): Promise<{
   rows: BuildRow[];
-  links: Record<string, unknown>[];
+  links: BuildInsert<"projectElementLink">[];
   planLines?: {
-    materials: Record<string, unknown>[];
-    labor: Record<string, unknown>[];
-    costs: Record<string, unknown>[];
+    materials: BuildInsert<"projectElementMaterial">[];
+    labor: BuildInsert<"projectElementLabor">[];
+    costs: BuildInsert<"projectElementCost">[];
   };
   skippedLines: number;
 }> {
@@ -12851,19 +12940,16 @@ async function planBuildFromPart(
       .where("companyId", "=", args.companyId)
       .executeTakeFirst();
     if (!template?.isTemplate) throw new Error("The template was not found");
-    const noRows = Promise.resolve([] as Record<string, unknown>[]);
+    const templateRows = projectCopyReads(db, {
+      companyId: args.companyId,
+      projectId: source.templateProjectId
+    });
     const [elements, links, materials, labor, costs] = await Promise.all([
-      ofTemplate(db, "projectElement", source),
-      ofTemplate(db, "projectElementLink", source),
-      args.includePlanLines
-        ? ofTemplate(db, "projectElementMaterial", source)
-        : noRows,
-      args.includePlanLines
-        ? ofTemplate(db, "projectElementLabor", source)
-        : noRows,
-      args.includePlanLines
-        ? ofTemplate(db, "projectElementCost", source)
-        : noRows
+      templateRows.elements(),
+      templateRows.links(),
+      args.includePlanLines ? templateRows.materials() : [],
+      args.includePlanLines ? templateRows.labor() : [],
+      args.includePlanLines ? templateRows.costs() : []
     ]);
 
     // Keep the template's elements down to `depth` levels.
@@ -12886,12 +12972,12 @@ async function planBuildFromPart(
     const plan = planProjectCopy(
       {
         milestones: [],
-        elements: keptElements as unknown as ProjectCopyElement[],
+        elements: keptElements,
         elementLabels: [],
-        links: links as unknown as ProjectCopySource["links"],
-        materials: materials as unknown as ProjectCopySource["materials"],
-        labor: labor as unknown as ProjectCopySource["labor"],
-        costs: costs as unknown as ProjectCopySource["costs"]
+        links,
+        materials,
+        labor,
+        costs
       },
       args.projectId,
       args.identifier,
@@ -12899,7 +12985,7 @@ async function planBuildFromPart(
       args.startSequence
     );
     let rootSort = args.startSortOrder;
-    const rows = plan.elements.map((element) => {
+    const rows = plan.elements.map((element): BuildRow => {
       const isRoot = element.parentId === null;
       return {
         ...element,
@@ -12910,10 +12996,8 @@ async function planBuildFromPart(
         stateId: stateIds.has(element.stateId)
           ? element.stateId
           : defaultStateId,
-        sortOrder: isRoot
-          ? ++rootSort
-          : (element as Record<string, unknown>).sortOrder
-      } as unknown as BuildRow;
+        sortOrder: isRoot ? ++rootSort : element.sortOrder
+      };
     });
     return {
       rows,
@@ -13034,9 +13118,8 @@ export async function previewBuildFromPart(
       type: row.type,
       name: row.name,
       readableId: row.readableId,
-      itemId: (row.itemId as string | null | undefined) ?? null,
-      trackedEntityId:
-        (row.trackedEntityId as string | null | undefined) ?? null
+      itemId: row.itemId ?? null,
+      trackedEntityId: row.trackedEntityId ?? null
     })),
     skippedLines: plan.skippedLines
   };
@@ -13078,37 +13161,33 @@ export async function insertElementsFromPart(
     return { count: 0, skippedLines: plan.skippedLines };
   }
 
-  const audit = {
-    companyId: args.companyId,
-    projectId: args.projectId,
-    createdBy: args.userId
-  };
-  const insertRows = async (
-    table:
-      | "projectElement"
-      | "projectElementLink"
-      | "projectElementMaterial"
-      | "projectElementLabor"
-      | "projectElementCost",
-    rows: Record<string, unknown>[]
+  const withAudit = <R extends object>(rows: R[]) =>
+    rows.map((row) => ({
+      ...row,
+      companyId: args.companyId,
+      projectId: args.projectId,
+      createdBy: args.userId
+    }));
+  const insertRows = async <T extends BuildTable>(
+    table: T,
+    rows: Insertable<DB[T]>[]
   ) => {
     for (let i = 0; i < rows.length; i += BUILD_INSERT_CHUNK) {
       await trx
-        .insertInto(table as "projectElement")
-        .values(
-          rows
-            .slice(i, i + BUILD_INSERT_CHUNK)
-            .map((row) => ({ ...row, ...audit })) as never
-        )
+        .insertInto(table)
+        .values(rows.slice(i, i + BUILD_INSERT_CHUNK))
         .execute();
     }
   };
-  await insertRows("projectElement", plan.rows);
-  await insertRows("projectElementLink", plan.links);
+  await insertRows("projectElement", withAudit(plan.rows));
+  await insertRows("projectElementLink", withAudit(plan.links));
   if (plan.planLines) {
-    await insertRows("projectElementMaterial", plan.planLines.materials);
-    await insertRows("projectElementLabor", plan.planLines.labor);
-    await insertRows("projectElementCost", plan.planLines.costs);
+    await insertRows(
+      "projectElementMaterial",
+      withAudit(plan.planLines.materials)
+    );
+    await insertRows("projectElementLabor", withAudit(plan.planLines.labor));
+    await insertRows("projectElementCost", withAudit(plan.planLines.costs));
   }
 
   await trx
@@ -13328,9 +13407,13 @@ export async function requireOpenProject(
     projectId
   );
   if (project.error || !project.data) {
-    return ctx.error("notFound", "Failed to load the project", project.error);
+    return new NotFoundRefusal({
+      message: "Failed to load the project",
+      cause: project.error
+    });
   }
-  if (project.data.status === "Closed") return ctx.error("rule", closedMessage);
+  if (project.data.status === "Closed")
+    return new RuleRefusal({ message: closedMessage });
   return project.data;
 }
 
@@ -15820,7 +15903,9 @@ export function refuseContractBilling(
     ctx.can({ "projects.approvals": level }) && ctx.can(CONTRACT_READ_GATE);
   return allowed
     ? null
-    : ctx.error("forbidden", "You do not have permission to do this");
+    : new ForbiddenRefusal({
+        message: "You do not have permission to do this"
+      });
 }
 
 // Peg transfer plan
@@ -16494,9 +16579,9 @@ export function planBorrowMatching(
     0
   );
   if (round(quantity) > round(owed)) {
-    throw new InvalidInputError(
-      `The payback of ${round(quantity)} is more than the ${round(owed)} still borrowed`
-    );
+    throw new ValidationRefusal({
+      message: `The payback of ${round(quantity)} is more than the ${round(owed)} still borrowed`
+    });
   }
   const settlements: BorrowSettlement[] = [];
   let left = quantity;

@@ -407,6 +407,14 @@ export function holdsGate(
 }
 
 /**
+ * Whether passing the gate takes a grant: every gate it accepts names a page at
+ * a level. Then passing it proves the caller holds something in the company.
+ */
+export function needsAGrant(gate: AnyGate): boolean {
+  return alternatives(gate).every((one) => Object.values(one).some(Boolean));
+}
+
+/**
  * Where a module's link takes a person: the first page of the module, in
  * sidebar order, that they can view and whose first path has no `$param`.
  * Undefined when there is none. `path` is the page's first path.

@@ -3,7 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getJobRequestItems } from "@mes/services/material-request.service";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
 /** A job whose operation calls for two lines of one part, a tool, a kit of a
@@ -150,7 +156,7 @@ test("a kit offers no component line of another company", async ({
   otherCompany
 }) => {
   const { jobId, operationId, kitMethodId } = await requestJob(company);
-  await seed(otherCompany, async (trx) => {
+  await seedBatch(otherCompany, async (trx) => {
     await trx
       .insertInto("jobMaterial")
       .values({

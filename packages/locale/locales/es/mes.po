@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Agregar existencias a un contenedor"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Agregue las existencias que tiene a un contenedor y entréguelas desde allí. Si no hay existencias, solicítelas a Compras."
 
 msgid "Add to bin"
 msgstr "Agregar al contenedor"
@@ -495,7 +495,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "Otra aplicación está usando la cámara. Ciérrela e inténtelo de nuevo, o elija un archivo en su lugar."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Se guardó otro cambio al mismo tiempo. Inténtelo de nuevo."
 
 msgid "another job"
 msgstr "otra orden de trabajo"
@@ -1413,7 +1413,7 @@ msgid "Failed to save the hours"
 msgstr "Error al guardar las horas"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "No se pudo enviar a Compras"
 
 msgid "Failed to submit the week"
 msgstr "Error al enviar la semana"
@@ -1720,7 +1720,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Aún lo usa un registro de «{table}»; quítelo primero."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Todavía lo usa otro registro; quite ese primero."
 
 msgid "Italic"
 msgstr "Cursiva"
@@ -2360,6 +2360,9 @@ msgstr "Sin stock"
 msgid "No stock at this location"
 msgstr "No hay existencias en esta ubicación"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "No se puede registrar tiempo en esta orden de trabajo hasta que se reanude."
+
 msgid "No time entries for this week"
 msgstr "No hay registros de tiempo para esta semana"
 
@@ -2902,7 +2905,7 @@ msgid "Purchasing"
 msgstr "Compras"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Se ha solicitado a Compras esta pieza."
 
 msgid "Quality"
 msgstr "Calidad"
@@ -3089,6 +3092,9 @@ msgstr "Firma eliminada"
 msgid "Rename"
 msgstr "Renombrar"
 
+msgid "Rental"
+msgstr "Alquiler"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Reabrir el subensamble y crear una unidad de reemplazo"
 
@@ -3099,7 +3105,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Reposición solicitada: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Solicitud"
 
 msgid "Request cancelled"
 msgstr "Solicitud cancelada"
@@ -3114,7 +3120,7 @@ msgid "Request material"
 msgstr "Solicitar material"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Solicitar compra"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Requiere un código de 6 dígitos de una aplicación autenticadora al iniciar sesión."
@@ -3464,7 +3470,7 @@ msgid "Send to Carbon"
 msgstr "Enviar a Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Enviado a Compras"
 
 msgid "Separate lots"
 msgstr "Lotes separados"
@@ -3885,7 +3891,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "La cantidad completada para esta operación es menor que la cantidad requerida de {targetQuantity}."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "La base de datos no está disponible en este momento. Inténtelo de nuevo en un momento."
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "La fecha es anterior a la ventana de entrada. La razón se mantiene con la entrada."
@@ -3936,6 +3942,9 @@ msgstr "El lote será marcado como Superado y {remaining} unidades restantes se 
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "El lote seguirá siendo disposicionado, pero no se puede crear un NCR hasta que se configure al menos un tipo de problema."
+
+msgid "The serial lookup failed. Try again."
+msgstr "No se pudo completar la búsqueda del número de serie. Inténtelo de nuevo."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4018,6 +4027,9 @@ msgstr "Esta orden de trabajo no tiene una tarifa de facturación. Pida a la ofi
 
 msgid "This job has no operations"
 msgstr "Esta orden de trabajo no tiene operaciones"
+
+msgid "This job is paused"
+msgstr "Esta orden de trabajo está en pausa"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Esta etiqueta no pertenece a una unidad de esta empresa"
@@ -4471,7 +4483,7 @@ msgid "Your profile could not be loaded."
 msgstr "Tu perfil no se pudo cargar."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Su sesión ha finalizado. Inicie sesión de nuevo."
 
 msgid "Your session was locked after inactivity."
 msgstr "Su sesión fue bloqueada después de la inactividad."

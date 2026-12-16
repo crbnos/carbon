@@ -47,6 +47,21 @@ describe("createInngestLogger", () => {
     expect(recorder.records[0]?.properties).toEqual({ error: boom });
   });
 
+  it("logs the SDK's object-first line as a value, its err as error", () => {
+    const boom = new Error("boom");
+    createInngestLogger().debug(
+      { err: boom, runId: "r1" },
+      "Failed to write {metadata}"
+    );
+    const record = recorder.records[0];
+    expect(record?.message.join("")).toBe("Failed to write {metadata}");
+    expect(record?.properties).toEqual({
+      runId: "r1",
+      error: boom,
+      message: "Failed to write {metadata}"
+    });
+  });
+
   it("logs any other call as a value with its arguments", () => {
     createInngestLogger().info("step", 1, "two");
     const record = recorder.records[0];

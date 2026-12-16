@@ -32,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Period close and its snapshot: `closeAccountingPeriod` (`accounting.service.ts`).
 - The tax a written line takes: `decideWrittenLineTax` (`accounting.utils.ts`).
 - Every inventory to asset move: `postAssetTransfer` (`accounting.service.ts`).
+- The Sales Detail and Production reports: `loadSalesDetail`, `loadProductionReport` (`accounting.service.ts`). The page, the download and the published operation all call them.
 - Loading open AR/AP before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` in `shared.service.ts`; rules in `tests/integration/accounting/backdated-posting-date.test.ts`.
 
 ## Domain terms
@@ -44,6 +45,8 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Run types — one engine, two runs (`runTypeFilter`). A Lease run claims rows of a rental agreement or a lessee lease. A Revenue Recognition run claims the rest: service-dated invoice lines, contracts, projects, service jobs.
 - Sales-type leases — a rental line classified `Sale`. Each schedule line spawns an Interest row, DR `netInvestmentInLeasesAccount` / CR `leaseInterestIncomeAccount`, posted by the Lease run.
 - Lessee leases — leases the company pays (purchasing module). Each month has an Interest row, CR `leaseLiabilityAccount`, and an Amortization row, CR `accumulatedRightOfUseAmortizationAccount`. An Operating lease debits `operatingLeaseExpenseAccount` for both. A Finance lease debits `leaseInterestExpenseAccount` and `rightOfUseAmortizationExpenseAccount` (`scheduleRowAccounts`).
+- Tie-out — a report's figures beside the ledger's, for the whole period whatever the filters.
+- WIP movement — what moved the WIP account (`wipMovements`). Every line has exactly one.
 - Lease Liabilities report — `getLeaseLiabilities`. The figures are the schedule's, not the ledger's, so they tie only when the lease run is posted. The reader needs View on both accounting reports and purchasing leases.
 - Lessee cutover — a lessee lease commenced before the cutover opens with three items per asset: liability, right-of-use asset at cost, accumulated amortization (`getLeaseLiabilityItems`).
 

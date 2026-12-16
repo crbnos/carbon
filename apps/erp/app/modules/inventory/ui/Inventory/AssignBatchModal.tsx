@@ -188,7 +188,10 @@ function AssignBatchBody({
                             selected && "border-primary"
                           )}
                         >
-                          <VStack spacing={0} className="min-w-0">
+                          <VStack
+                            spacing={0}
+                            className="min-w-0 [&>*]:max-w-full"
+                          >
                             <p className="truncate text-base font-medium">
                               {batch.readableId}
                             </p>

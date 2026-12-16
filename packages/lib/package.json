@@ -10,7 +10,7 @@
     "@carbon/utils": "workspace:*",
     "@react-pdf/renderer": "catalog:",
     "@slack/web-api": "catalog:",
-    "inngest": "3.54.2",
+    "inngest": "4.27.0",
     "nanoid": "catalog:",
     "nodemailer": "10.1.4",
     "resend": "3.5.0",

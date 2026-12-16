@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "手持ちの在庫をビンに追加してから、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
 
 msgid "Add to bin"
 msgstr "ビンに追加"
@@ -495,7 +495,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "同時に別の変更が保存されました。もう一度お試しください。"
 
 msgid "another job"
 msgstr "別の製造指図"
@@ -1413,7 +1413,7 @@ msgid "Failed to save the hours"
 msgstr "時間の保存に失敗しました"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "購買への送信に失敗しました"
 
 msgid "Failed to submit the week"
 msgstr "週の提出に失敗しました"
@@ -1720,7 +1720,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "まだ「{table}」レコードで使用されています。最初にそれを除去してください。"
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "別のレコードで引き続き使用されています。先にそれを除去してください。"
 
 msgid "Italic"
 msgstr "斜体"
@@ -2360,6 +2360,9 @@ msgstr "在庫なし"
 msgid "No stock at this location"
 msgstr "この拠点に在庫はありません"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "再開するまで、この製造指図に作業時間を記録することはできません。"
+
 msgid "No time entries for this week"
 msgstr "今週のタイムエントリーはありません"
 
@@ -2902,7 +2905,7 @@ msgid "Purchasing"
 msgstr "購買"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "この部品について購買に依頼済みです。"
 
 msgid "Quality"
 msgstr "品質"
@@ -3089,6 +3092,9 @@ msgstr "署名を除去"
 msgid "Rename"
 msgstr "名前変更"
 
+msgid "Rental"
+msgstr "レンタル"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "サブアセンブリを再オープンし、代替品を作成"
 
@@ -3099,7 +3105,7 @@ msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "依頼"
 
 msgid "Request cancelled"
 msgstr "依頼がキャンセルされました"
@@ -3114,7 +3120,7 @@ msgid "Request material"
 msgstr "資材を依頼"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "購買を依頼"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリからの6桁コードが必要です。"
@@ -3464,7 +3470,7 @@ msgid "Send to Carbon"
 msgstr "Carbonに送信"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "購買に送信済み"
 
 msgid "Separate lots"
 msgstr "個別のロット"
@@ -3885,7 +3891,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "この工程の完了数量が必要数量 {targetQuantity} を下回っています。"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "データベースは現在利用可能ではありません。しばらくしてからもう一度お試しください。"
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日付がエントリー期間前です。理由はエントリーと共に保持されます。"
@@ -3936,6 +3942,9 @@ msgstr "ロットは「合格」とマークされ、{remaining}個の残りユ�
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
+
+msgid "The serial lookup failed. Try again."
+msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4018,6 +4027,9 @@ msgstr "この製造指図には請求レートがありません。時間が請
 
 msgid "This job has no operations"
 msgstr "この製造指図には工程がありません"
+
+msgid "This job is paused"
+msgstr "この製造指図は一時停止中です"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "このラベルは、この会社のユニットに属していません"
@@ -4471,7 +4483,7 @@ msgid "Your profile could not be loaded."
 msgstr "プロフィールを読み込めませんでした。"
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "セッションが終了しました。もう一度サインインしてください。"
 
 msgid "Your session was locked after inactivity."
 msgstr "非アクティビティ後、セッションはロック中になりました。"

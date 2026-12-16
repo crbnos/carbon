@@ -289,6 +289,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           workCenterId: row?.workCenterId ?? null,
           jobOperationBatchId: jobOperationBatchId ?? null
         },
+        jobStatus: row?.jobStatus ?? null,
         hasTime: !!events.error || (events.data ?? []).length > 0,
         settings: settings.data,
         workCenter: workCenter?.data ?? null,

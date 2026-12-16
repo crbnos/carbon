@@ -11,7 +11,7 @@ import { mergeConfig, type ViteUserConfig } from "vitest/config";
 // its own environment, or spies or fakes timers in a way a later file could
 // inherit. Sharing a worker, a module another file loaded first would ignore
 // the mock, or keep the stub. A file that undoes stubs or mocks counts too:
-// a helper it imports made them (`xero-push-test-fixture.ts` stubs `fetch`).
+// a helper it imports may have made them.
 // Fixture text that only looks like one of these isolates its file too:
 // slower, never wrong.
 const LOADS_OWN_MODULES =

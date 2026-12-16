@@ -7,49 +7,16 @@ import {
   isNetworkFailure,
   rawDatabaseError
 } from "@carbon/database/database-error";
-import { getLogger } from "@carbon/logger";
 import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
 import { databaseRefusal } from "./database-refusal";
-import { ERROR_STATUS } from "./error-status";
-
-const logger = getLogger("api");
-
-/** `message` is empty when the failure came from the data layer, so raw
- *  constraint text never reaches a toast. `body` carries structured extras. */
-export class ServerFnError extends Error {
-  readonly status: number;
-  readonly body: Record<string, unknown>;
-
-  constructor(
-    message: string,
-    status = 500,
-    body: Record<string, unknown> = {},
-    options?: { cause?: unknown }
-  ) {
-    super(message, options);
-    this.name = new.target.name;
-    this.status = status;
-    this.body = body;
-  }
-}
-
-export class InvalidInputError extends ServerFnError {
-  constructor(message: string, body?: Record<string, unknown>) {
-    super(message, 400, body);
-  }
-}
-
-export class ForbiddenError extends ServerFnError {
-  constructor(message = "Insufficient permissions") {
-    super(message, 403);
-  }
-}
-
-export class NotFoundError extends ServerFnError {
-  constructor(message: string) {
-    super(message, 404);
-  }
-}
+import { categoryOfStatus } from "./error-status";
+import {
+  InternalFailure,
+  isServiceError,
+  refusal,
+  type ServiceError,
+  ValidationRefusal
+} from "./refusal";
 
 /**
  * A failure of the database or a network, not of the request (the database
@@ -85,29 +52,6 @@ export function isDataLayerError(error: unknown): boolean {
   );
 }
 
-export function toServerFnError(
-  name: string,
-  err: unknown,
-  defaultStatus = 500
-): ServerFnError {
-  const error = toError(err, defaultStatus);
-  // What a database failure means, so the log groups by it.
-  const kind = classify(err)?.kind;
-  // A refusal the caller caused (bad input, missing record, no permission) is
-  // expected traffic; only a server failure is an error.
-  if (failedOnServer(error, err)) {
-    logger.error("{name} failed", { name, kind, error: err });
-  } else {
-    logger.warning("{name} refused", {
-      name,
-      status: error.status,
-      kind,
-      error: err
-    });
-  }
-  return error;
-}
-
 /**
  * Whether a failure is the server's to watch: a 5xx, or contention (a
  * deadlock, a serialization failure, a lock timeout), which answers 409 but
@@ -124,37 +68,52 @@ export function failedOnServer(
 const PROGRAMMING_ERRORS = [TypeError, ReferenceError, RangeError, SyntaxError];
 
 /**
- * A failure that is ours keeps its status and loses its message (logged by
- * `toServerFnError`): a programming error, or a thrown status of 500 or
- * more. A server failure ({@link isServerFailure}) is a 500 with no message,
- * whatever `defaultStatus` says. Any other plain `Error` with no status of its
- * own is an authored refusal and keeps its message at `defaultStatus`, as the
- * engines rely on.
+ * What a posting engine's throw stands for: the refusal its caller gets, and
+ * the status its failure is logged at.
+ *
+ * - A refusal the engine threw goes back as it is, but an internal one loses
+ *   its message, as any failure of ours does (next).
+ * - A database failure a retry, a wait or a sign-in gets past answers with its
+ *   own category: 409, 503 or 401.
+ * - A programming error, a server failure, a thrown 5xx, or the data layer's
+ *   own text is internal, with no message: the operation that reads it names
+ *   the failure (`withFailureMessage`, or its own words), and the log has the
+ *   cause.
+ * - An error with its own 4xx `status` is the refusal that status names, with
+ *   its message: `MoveRefusedError` and the others from packages that cannot
+ *   import the refusals.
+ * - Any other plain `Error` (or string) is an authored refusal, and its
+ *   message is shown as a validation refusal. `defaultStatus` says only
+ *   whether the engine expects one: 400 logs it as a warning, 500 as an error.
  */
-function toError(err: unknown, defaultStatus: number): ServerFnError {
-  // The blanked error keeps the original as its `cause`: callers never see
-  // it, but the log and an operator's own report can.
-  if (err instanceof ServerFnError) {
-    return err.status >= 500 && err.message
-      ? new ServerFnError("", err.status, err.body, { cause: err })
-      : err;
+export function engineRefusal(
+  err: unknown,
+  defaultStatus = 500
+): { error: ServiceError; status: number } {
+  if (isServiceError(err)) {
+    return err.category === "internal" && err.message
+      ? internal(err, err.status)
+      : { error: err, status: err.status };
   }
-  if (isZodError(err)) return new InvalidInputError(summarizeZodIssues(err));
-  // A database failure a retry, a wait or a sign-in gets past answers with
-  // its own status and says which: 409, 503 or 401.
+  if (isZodError(err)) {
+    return refused(
+      new ValidationRefusal({ message: summarizeZodIssues(err), cause: err })
+    );
+  }
   const kind = classify(err)?.kind;
   if (
     kind === "contention" ||
     kind === "unavailable" ||
     kind === "unauthenticated"
   ) {
-    const refusal = databaseRefusal(err);
-    if (refusal) {
-      return new ServerFnError(
-        refusal.message,
-        ERROR_STATUS[refusal.category],
-        {},
-        { cause: err }
+    const known = databaseRefusal(err);
+    if (known) {
+      return refused(
+        refusal(known.category, {
+          message: known.message,
+          reason: known.reason,
+          cause: rawDatabaseError(err)
+        })
       );
     }
   }
@@ -162,24 +121,41 @@ function toError(err: unknown, defaultStatus: number): ServerFnError {
     PROGRAMMING_ERRORS.some((type) => err instanceof type) ||
     isServerFailure(err)
   ) {
-    return new ServerFnError("", 500, {}, { cause: err });
+    return internal(err, 500);
   }
 
   const { status, message } = (err ?? {}) as {
     status?: unknown;
     message?: unknown;
   };
-  if (isHttpErrorStatus(status) && status >= 500) {
-    return new ServerFnError("", status, {}, { cause: err });
-  }
+  const own = isHttpErrorStatus(status) ? status : null;
+  if (own !== null && own >= 500) return internal(err, own);
   const text = typeof err === "string" ? err : message;
-  const shown = typeof text === "string" && !isDataLayerError(err);
-  return new ServerFnError(
-    shown ? text : "",
-    isHttpErrorStatus(status) ? status : defaultStatus,
-    {},
-    shown ? undefined : { cause: err }
-  );
+  if (typeof text !== "string" || text === "" || isDataLayerError(err)) {
+    return internal(err, own ?? defaultStatus);
+  }
+  return {
+    error: refusal(own === null ? "validation" : categoryOfStatus(own), {
+      message: text,
+      cause: err
+    }),
+    status: own ?? defaultStatus
+  };
+}
+
+function refused(error: ServiceError) {
+  return { error, status: error.status };
+}
+
+/**
+ * Internal, with no message, logged at `status` (a 400 the engine expects
+ * stays a warning). The engines' callers name such a failure themselves.
+ */
+function internal(cause: unknown, status: number) {
+  return {
+    error: new InternalFailure({ message: "", cause }),
+    status
+  };
 }
 
 function isHttpErrorStatus(status: unknown): status is number {

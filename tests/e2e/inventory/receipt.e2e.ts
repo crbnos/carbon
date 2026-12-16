@@ -43,6 +43,38 @@ const trackingKind = (request: Request) => {
   );
 };
 
+/** Choose the file without waiting for the page to settle. The test holds
+ * the open receipt's tracking save while the preview waits for it. */
+async function importWhileSaving(
+  page: Page,
+  partNumber: string,
+  serial: string
+) {
+  await page
+    .getByRole("button", { name: "Import serial numbers", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a CSV file" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "serials.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      csvOf("Part Number,Serial Number", [[partNumber, serial]])
+    )
+  });
+  await expect(dialog.getByText("serials.csv (1 row)")).toBeVisible();
+  await expect(
+    dialog.getByRole("status").filter({ hasText: /Preparing preview/ })
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Replace file" })
+  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
+}
+
 /** Every serial box's value on the open receipt, in position order. */
 const shownSerials = (page: Page) =>
   page
@@ -107,47 +139,76 @@ test.describe("inventory.receipt", () => {
     await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 9 });
     await order.finalize();
     const receipt = await order.receive();
-    const [cancelled, replaced, kept] = [
-      unique("SN"),
-      unique("SN"),
-      unique("SN")
-    ];
+    const [cancelled, replaced] = [unique("SN"), unique("SN")];
+    // A number parser would drop the zeros from a purely numeric serial.
+    const kept = "004101";
 
-    // Cancel writes nothing.
+    // The template opens a preview directly. Cancel writes nothing.
+    const dialog = carbon.ui.in("dialog");
     await receipt.chooseSerialFile(
       csvOf("Part Number,Serial Number,Expiration Date", [
         [part.readableId, cancelled, "2027-01-31"]
       ])
     );
-    await carbon.ui.in("dialog").press("Cancel");
+    await dialog.sees("1 to receive", "2 will stay open");
+    await dialog.press("Cancel");
     await expectBox(page, part, 1, "");
 
-    // A replaced file: only the second one's serial and columns count. Its
-    // headers are a supplier's own, and one column is chosen by hand.
+    // An unfamiliar heading needs a choice before sending a preview.
     await receipt.chooseSerialFile(
-      csvOf("Part Number,Serial Number", [[part.readableId, replaced]])
+      csvOf("Supplier code,S/N,Use By", [
+        [part.readableId, replaced, "2027-01-31"]
+      ])
     );
-    await carbon.ui.in("dialog").press("Replace file");
+    const preview = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Preview" });
+    await dialog.sees(
+      /which column.*each field/i,
+      "Carbon field",
+      "CSV column",
+      "Sample values",
+      /Match Part Number to preview/i,
+      /Entered At Receipt/i,
+      /YYYY-MM-DD/,
+      replaced,
+      /^2027-01-31$/
+    );
+    await expect(preview).toBeDisabled();
+    await dialog.choose("Part Number", "Supplier code");
+    await dialog.sees(part.readableId);
+    await expect(preview).toBeEnabled();
+    await dialog.press("Preview", { saves: true });
+    await dialog.sees("1 to receive");
+
+    // The replacement file has recognized aliases and no longer has the
+    // chosen column. Inspect the new matches without requesting another preview.
+    await dialog.press("Replace file");
     await receipt.attachSerialFile(
       csvOf("Mfr Part,S/N,Use By,Supplier Lot", [
-        [part.readableId, `00${kept}`, "2027-06-30", "L-1"]
+        [part.readableId, kept, "2027-06-30", "L-1"]
       ]),
       "supplier.csv"
     );
-    await carbon.ui.in("dialog").choose("Part Number", "Mfr Part");
-    await carbon.ui.in("dialog").press("Preview", { saves: true });
-    await carbon.ui.in("dialog").sees("1 to receive", "2 will stay open");
-    await carbon.ui.in("dialog").press("Apply to draft", { saves: true });
-    await carbon.ui.sees("Serial numbers applied to the receipt.");
+    await dialog.sees("1 to receive", "2 will stay open", /inventory.*post/i);
+    const matches = page
+      .getByRole("dialog")
+      .getByText("Matched columns", { exact: true });
+    await matches.click();
+    await dialog.sees("Mfr Part", "S/N", "Use By", kept, /^2027-06-30$/);
+    await matches.click();
+    await dialog.press("Apply to draft", { saves: true });
+    await carbon.ui.sees(/1 serial number added/, /select Post/i);
 
     // Before anything navigates: the inputs on the page hold what Apply wrote.
     await expect(
       page.getByLabel(`Received quantity for ${part.readableId}`)
     ).toHaveValue("1");
-    await expectBox(page, part, 1, `00${kept}`, /Jun 30, 2027/);
+    await expectBox(page, part, 1, kept, /Jun 30, 2027/);
 
     await page.reload();
-    await expectBox(page, part, 1, `00${kept}`, /Jun 30, 2027/);
+    await expectBox(page, part, 1, kept, /Jun 30, 2027/);
+    await part.assert.hasStock(0);
     await receipt.post();
     await receipt.assert.hasStatus("Posted");
     await part.assert.hasStock(1);
@@ -242,7 +303,6 @@ test.describe("inventory.receipt", () => {
 
     await receipt.chooseSerialFile(csvOf(header, rows(1, 600)));
     const dialog = carbon.ui.in("dialog");
-    await dialog.press("Preview", { saves: true });
     await dialog.press("Apply to draft", { saves: true });
     // Rendering hundreds of boxes can outlast the success toast.
     // Verify the staged draft itself before choosing the second file.
@@ -251,7 +311,6 @@ test.describe("inventory.receipt", () => {
       .poll(() => shownSerials(page))
       .toEqual(Array.from({ length: 600 }, (_, at) => serial(at + 1)));
     await receipt.chooseSerialFile(csvOf(header, rows(601, 1100)));
-    await dialog.press("Preview", { saves: true });
     await dialog.sees("600 already entered + 500 new = 1100 to receive");
     await dialog.press("Apply to draft", { saves: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -295,7 +354,7 @@ test.describe("inventory.receipt", () => {
     await part.assert.hasStock(1100);
   });
 
-  test("Preview waits for a serial still saving on the open receipt, then counts it", async ({
+  test("when a scan finishes saving, only the latest uncanceled file requests a preview", async ({
     carbon,
     page
   }) => {
@@ -332,39 +391,27 @@ test.describe("inventory.receipt", () => {
     await box.press("Tab");
     await saveArrived.promise;
 
-    // The page is busy with that save, so the steps below act at once
-    // instead of waiting for the app to settle.
-    await page
-      .getByRole("button", { name: "Import serial numbers", exact: true })
-      .click();
-    const chooser = page.waitForEvent("filechooser");
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Choose a CSV file" })
-      .click();
-    await (
-      await chooser
-    ).setFiles({
-      name: "serials.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        csvOf("Part Number,Serial Number", [[part.readableId, imported]])
-      )
-    });
-    await expect(
-      page.getByRole("dialog").getByText("serials.csv (1 row)")
-    ).toBeVisible();
-    const preview = page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Preview", exact: true });
-    await preview.click();
-    await expect(preview).toBeDisabled();
-    expect(previews).toEqual([]);
+    try {
+      // Both wizards wait on the same scan. Closing the first must also
+      // cancel its pending request when the scan finally lands.
+      await importWhileSaving(page, part.readableId, unique("SN"));
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCount(0);
+      await importWhileSaving(page, part.readableId, imported);
+      expect(previews).toEqual([]);
+    } finally {
+      held.resolve();
+    }
 
-    held.resolve();
     await carbon.ui
       .in("dialog")
       .sees("1 already entered + 1 new = 2 to receive", "1 will stay open");
+    const review = page.getByRole("dialog");
+    await review.getByRole("button", { name: /Serials for/ }).click();
+    await expect(
+      review.getByRole("cell", { name: imported, exact: true })
+    ).toBeVisible();
     expect(previews).toHaveLength(1);
     await page.unroute("**/receipt/lines/tracking");
   });
@@ -421,28 +468,12 @@ test.describe("inventory.receipt", () => {
     await heatLotBox.fill(heatLot);
     await heatLotBox.blur();
 
-    await page
-      .getByRole("button", { name: "Import serial numbers", exact: true })
-      .click();
-    const chooser = page.waitForEvent("filechooser");
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Choose a CSV file" })
-      .click();
-    await (
-      await chooser
-    ).setFiles({
-      name: "serials.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        csvOf("Part Number,Serial Number", [[part.readableId, imported]])
-      )
-    });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Preview", exact: true })
-      .click();
-    held.resolve();
+    try {
+      await importWhileSaving(page, part.readableId, imported);
+      expect(sent).toEqual(["serial"]);
+    } finally {
+      held.resolve();
+    }
 
     await carbon.ui
       .in("dialog")
@@ -499,7 +530,6 @@ test.describe("inventory.receipt", () => {
     await receipt.attachSerialFile(
       csvOf("Part Number,Serial Number", [[part.readableId, unique("SN")]])
     );
-    await carbon.ui.in("dialog").press("Preview");
     await carbon.ui
       .in("dialog")
       .sees(

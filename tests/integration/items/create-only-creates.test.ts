@@ -6,7 +6,7 @@
 // when the row has an `id`, so an `id` sent to the create must not reach it:
 // it would rewrite an existing record through an operation gated on Create.
 
-import { seed, USER } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { createUnitOfMeasure } from "~/modules/items/items.server";
 
@@ -15,7 +15,7 @@ test("a create sent an existing record's id leaves that record alone", async ({
   as
 }) => {
   const existing = `${company.prefix}-uom`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("unitOfMeasure")
       .values({
@@ -33,7 +33,7 @@ test("a create sent an existing record's id leaves that record alone", async ({
     { id: existing, code: "NEW", name: "New unit" }
   );
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   const units = await company.db
     .selectFrom("unitOfMeasure")
     .select(["id", "code"])

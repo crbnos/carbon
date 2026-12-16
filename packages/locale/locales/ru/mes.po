@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "Добавить запас в ячейку"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Добавьте имеющийся запас в ячейку, затем выдайте его оттуда. Если запаса нет, запросите его у закупок."
 
 msgid "Add to bin"
 msgstr "Добавить в ячейку"
@@ -495,7 +495,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "Одновременно было сохранено другое изменение. Попробуйте ещё раз."
 
 msgid "another job"
 msgstr "другой производственный заказ"
@@ -1413,7 +1413,7 @@ msgid "Failed to save the hours"
 msgstr "Не удалось сохранить часы"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Не удалось отправить в закупки"
 
 msgid "Failed to submit the week"
 msgstr "Не удалось отправить неделю"
@@ -1720,7 +1720,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Он все еще используется записью «{table}»; удалите его сначала."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Оно всё ещё используется другой записью; сначала уберите эту запись."
 
 msgid "Italic"
 msgstr "Курсив"
@@ -2360,6 +2360,9 @@ msgstr "Нет запасов"
 msgid "No stock at this location"
 msgstr "На этой площадке нет запаса"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "Пока производственный заказ не возобновлён, время на него записать нельзя."
+
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
 
@@ -2902,7 +2905,7 @@ msgid "Purchasing"
 msgstr "Закупки"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Закупкам отправлен запрос на эту деталь."
 
 msgid "Quality"
 msgstr "Качество"
@@ -3089,6 +3092,9 @@ msgstr "Подпись удалена"
 msgid "Rename"
 msgstr "Переименовать"
 
+msgid "Rental"
+msgstr "Аренда"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Открыть заново узел и создать единицу для замены"
 
@@ -3099,7 +3105,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Запрос"
 
 msgid "Request cancelled"
 msgstr "Запрос отменён"
@@ -3114,7 +3120,7 @@ msgid "Request material"
 msgstr "Запросить материал"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Запросить закупку"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Требуется 6-значный код из приложения аутентификации при входе."
@@ -3464,7 +3470,7 @@ msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Отправлено в закупки"
 
 msgid "Separate lots"
 msgstr "Отдельные партии"
@@ -3885,7 +3891,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "Количество готовой продукции по этой операции меньше требуемого количества {targetQuantity}."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "База данных сейчас недоступна. Попробуйте ещё раз через минуту."
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Дата находится перед окном ввода. Причина хранится с записью."
@@ -3936,6 +3942,9 @@ msgstr "Партия будет отмечена как Пройдена, и {re
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
+
+msgid "The serial lookup failed. Try again."
+msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4018,6 +4027,9 @@ msgstr "У этого производственного заказа нет с�
 
 msgid "This job has no operations"
 msgstr "У этого производственного заказа нет операций"
+
+msgid "This job is paused"
+msgstr "Производственный заказ приостановлен"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Эта метка не относится к единице этой организации"
@@ -4471,7 +4483,7 @@ msgid "Your profile could not be loaded."
 msgstr "Не удалось загрузить ваш профиль."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Ваш сеанс завершён. Войдите снова."
 
 msgid "Your session was locked after inactivity."
 msgstr "Ваш сеанс был заблокирован после неактивности."

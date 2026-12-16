@@ -16,7 +16,7 @@ import {
   receiveFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, seed } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { sql } from "kysely";
 import { postProjectIssue } from "~/modules/projects/projects.service";
@@ -30,7 +30,7 @@ async function costPlusLine(
   company: UnbookedCompany,
   args: { projectId: string; elementId: string }
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const contract = await trx
       .insertInto("customerContract")
       .values({

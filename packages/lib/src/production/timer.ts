@@ -24,14 +24,19 @@ import {
   endProductionEvent,
   type EventWriteDeps,
   type ProductionEventType,
+  refusedAsPaused,
   startMachineProductionEvent,
   startProductionEvent
 } from "./event-writes";
 import { floorCheck, maintenanceRefusal, workCenterRefusal } from "./floor";
 import { nextJobMessage } from "./next-job";
 import { machineBusyMessage } from "./occupancy";
-import { OUTSIDE_PROCESSING_REFUSAL } from "./shop-floor";
-import { loadStartGates, pauseReasonRequiredFor } from "./start-gates";
+import { JOB_PAUSED_REFUSAL, OUTSIDE_PROCESSING_REFUSAL } from "./shop-floor";
+import {
+  loadStartGates,
+  pauseReasonRequiredFor,
+  type StartGates
+} from "./start-gates";
 import { stepOrderRefusal, stepOrderWarning } from "./step-order";
 import { resolveWorkUnit } from "./work-unit-resolve";
 
@@ -158,10 +163,58 @@ export type StartTimerInput = {
 };
 
 /**
+ * The batch a Start's event is tagged with. A member of a running batch
+ * clocks the batch's shared timer, whoever starts it: batch completion closes
+ * and costs only the events tagged with its batch.
+ */
+export function batchTagFor(
+  batchStatus: string | null | undefined,
+  jobOperationBatchId: string | null | undefined
+): string | undefined {
+  const running = batchStatus === "Active" || batchStatus === "Completing";
+  return running ? (jobOperationBatchId ?? undefined) : undefined;
+}
+
+/**
+ * The refusal the read gates give a Start, in the order a Start checks them,
+ * or null. Another job's machine time holds back only a Machine press.
+ */
+export function startGateRefusal(args: {
+  gates: StartGates;
+  wrongWorkCenter: string | null;
+  stepOrderError: unknown;
+  machine: boolean;
+}): TimerRefusal | null {
+  const { gates } = args;
+  if (gates.jobPaused) return refuse("rule", JOB_PAUSED_REFUSAL);
+  if (args.wrongWorkCenter) return refuse("rule", args.wrongWorkCenter);
+  if (gates.maintenance) {
+    return refuse("rule", maintenanceRefusal(gates.maintenance));
+  }
+  const abilityRefusal = abilityBlockMessage(gates.ability);
+  if (abilityRefusal) return refuse("rule", abilityRefusal);
+  if (gates.nextJob) return refuse("rule", nextJobMessage(gates.nextJob));
+  if (args.stepOrderError) {
+    return refuse(
+      "internal",
+      "Could not check this operation's earlier steps",
+      { cause: args.stepOrderError }
+    );
+  }
+  if (gates.stepOrder?.policy === "Block") {
+    return refuse("rule", stepOrderRefusal(gates.stepOrder.steps));
+  }
+  if (args.machine && gates.machineBusy) {
+    return refuse("conflict", machineBusyMessage(gates.machineBusy));
+  }
+  return null;
+}
+
+/**
  * Starts a timer: the checks a shop-floor Start runs, in order, then the
  * write. Refused before anything is written for a Machine press without
  * `production.jobs` Create, Outside Processing, an
- * operation not on the floor, a work center that does not run the
+ * operation not on the floor, a paused job, a work center that does not run the
  * operation's process, a work center blocked for maintenance, a missing
  * required ability (Block policy), an operator who must take the work
  * center's next job, an operation whose earlier steps are not finished
@@ -232,30 +285,18 @@ export async function startOperationTimer(
       employeeId,
       operation: { id: jobOperationId, ...operation.data },
       workCenterId: workCenterId ?? null,
+      jobStatus: floor.jobStatus,
       permitted: deps.permitted
     })
   ]);
-  if (wrongWorkCenter) return refuse("rule", wrongWorkCenter);
-  if (gates.maintenance) {
-    return refuse("rule", maintenanceRefusal(gates.maintenance));
-  }
-  const abilityRefusal = abilityBlockMessage(gates.ability);
-  if (abilityRefusal) return refuse("rule", abilityRefusal);
-  if (gates.nextJob) return refuse("rule", nextJobMessage(gates.nextJob));
-  if (stepOrderError) {
-    return refuse(
-      "internal",
-      "Could not check this operation's earlier steps",
-      { cause: stepOrderError }
-    );
-  }
+  const gateRefusal = startGateRefusal({
+    gates,
+    wrongWorkCenter,
+    stepOrderError,
+    machine: !!machineWorkCenterId
+  });
+  if (gateRefusal) return gateRefusal;
   const outOfOrder = gates.stepOrder;
-  if (outOfOrder?.policy === "Block") {
-    return refuse("rule", stepOrderRefusal(outOfOrder.steps));
-  }
-  if (machineWorkCenterId && gates.machineBusy) {
-    return refuse("conflict", machineBusyMessage(gates.machineBusy));
-  }
   // A timer names a unit only when the screen held one open here. With
   // none, or one done here, a first operation runs on the next open unit
   // and a later operation names none.
@@ -308,16 +349,14 @@ export async function startOperationTimer(
     }
   }
 
-  // A member of a running batch clocks the batch's shared timer, whoever starts it.
-  const inRunningBatch =
-    floor.batchStatus === "Active" || floor.batchStatus === "Completing";
   const event = {
     jobOperationId,
     type,
     workCenterId,
-    jobOperationBatchId: inRunningBatch
-      ? (operation.data.jobOperationBatchId ?? undefined)
-      : undefined,
+    jobOperationBatchId: batchTagFor(
+      floor.batchStatus,
+      operation.data.jobOperationBatchId
+    ),
     startTime: datetime.timestamp(),
     employeeId,
     companyId,
@@ -347,6 +386,10 @@ export async function startOperationTimer(
 
   if (startEvent.error) {
     if (machineStart?.busy) return refuse("conflict", machineStart.busy);
+    // A pause committed after the gates read the job.
+    if (refusedAsPaused(startEvent.error)) {
+      return refuse("rule", JOB_PAUSED_REFUSAL);
+    }
     // The ended timers stay ended: they are not in the Start's transaction.
     return writeRefusal(
       endedOthers
@@ -381,6 +424,40 @@ export async function startOperationTimer(
     /** Warn: started before earlier steps finished. */
     warning: outOfOrder ? stepOrderWarning(outOfOrder.steps) : null
   };
+}
+
+/**
+ * The type an auto-start clocks: the first the operation plans (Setup, then
+ * Labor, then Machine; Labor when none is planned). Null, starting nothing,
+ * while the company has it off, for a batch member (the batch owns its
+ * timer), a Done or Canceled operation, or once anyone has clocked time on it.
+ */
+export function autoStartType(args: {
+  enabled: boolean;
+  operation: {
+    status: string | null;
+    jobOperationBatchId: string | null;
+    setupTime: number;
+    laborTime: number;
+    machineTime: number;
+  };
+  clocked: boolean;
+}): ProductionEventType | null {
+  const { status, jobOperationBatchId, setupTime, laborTime, machineTime } =
+    args.operation;
+  if (
+    !args.enabled ||
+    jobOperationBatchId ||
+    status === "Done" ||
+    status === "Canceled" ||
+    args.clocked
+  ) {
+    return null;
+  }
+  if (setupTime > 0) return "Setup";
+  if (laborTime > 0) return "Labor";
+  if (machineTime > 0) return "Machine";
+  return "Labor";
 }
 
 /**
@@ -429,28 +506,33 @@ export async function autoStartOperationTimer(
     });
   }
   if (!operation.data) return refuse("notFound", "Job operation not found");
-  const { status, jobOperationBatchId } = operation.data;
-  if (
-    settings.data?.autoStartOperationTimer !== true ||
-    jobOperationBatchId ||
-    status === "Done" ||
-    status === "Canceled" ||
-    clocked.data.length > 0
-  ) {
-    return { ok: true as const, started: false as const };
-  }
-
-  const { setupTime, laborTime, machineTime } = operation.data;
-  const type: ProductionEventType =
-    setupTime > 0
-      ? "Setup"
-      : laborTime > 0
-        ? "Labor"
-        : machineTime > 0
-          ? "Machine"
-          : "Labor";
+  const type = autoStartType({
+    enabled: settings.data?.autoStartOperationTimer === true,
+    operation: operation.data,
+    clocked: clocked.data.length > 0
+  });
+  if (!type) return { ok: true as const, started: false as const };
   const started = await startOperationTimer(deps, { ...input, type });
   return started.ok ? { ...started, started: true as const, type } : started;
+}
+
+/** Why an End is refused on the event as read, or null. */
+export function endRefusal(
+  event: {
+    type: string | null;
+    endTime: string | null;
+    employeeId: string | null;
+  },
+  userId: string
+): TimerRefusal | null {
+  // A repeated End must not end it again, nor end a newer event through the
+  // press.
+  if (event.endTime) return refuse("conflict", "This event has already ended");
+  // Setup and Labor are a person's time; Machine time is the machine's.
+  if (event.type !== "Machine" && event.employeeId !== userId) {
+    return refuse("forbidden", "This timer belongs to another operator");
+  }
+  return null;
 }
 
 /**
@@ -492,15 +574,8 @@ export async function endOperationTimer(
     });
   }
   const { type } = event.data;
-  // A repeated End must not end it again, nor end a newer event through the
-  // press.
-  if (event.data.endTime) {
-    return refuse("conflict", "This event has already ended");
-  }
-  // Setup and Labor are a person's time; Machine time is the machine's.
-  if (type !== "Machine" && event.data.employeeId !== userId) {
-    return refuse("forbidden", "This timer belongs to another operator");
-  }
+  const notYours = endRefusal(event.data, userId);
+  if (notYours) return notYours;
   const noReason = await pauseReasonRefusal(serviceRole, {
     companyId,
     pauseReasonId

@@ -427,7 +427,7 @@ msgid "Add stock to a bin"
 msgstr "向料箱添加库存"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "将现有库存添加到料箱，然后从该料箱领料。若无库存，请向采购申请。"
 
 msgid "Add to bin"
 msgstr "添加到料箱"
@@ -495,7 +495,7 @@ msgid "Another app is using the camera. Close it and try again, or choose a file
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "另一项更改同时已保存。请重试。"
 
 msgid "another job"
 msgstr "其他工单"
@@ -1413,7 +1413,7 @@ msgid "Failed to save the hours"
 msgstr "工时保存失败"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "发送至采购失败"
 
 msgid "Failed to submit the week"
 msgstr "周提交失败"
@@ -1720,7 +1720,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "它仍在 \"{table}\" 记录中使用；请先移除那个。"
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "它仍被另一条记录使用；请先移除该记录。"
 
 msgid "Italic"
 msgstr "斜体"
@@ -2360,6 +2360,9 @@ msgstr "无库存"
 msgid "No stock at this location"
 msgstr "此地点没有库存"
 
+msgid "No time can be logged on it until it's resumed."
+msgstr "在恢复之前，无法在此工单上记录工时。"
+
 msgid "No time entries for this week"
 msgstr "本周无考勤记录"
 
@@ -2902,7 +2905,7 @@ msgid "Purchasing"
 msgstr "采购"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "已向采购申请此零件。"
 
 msgid "Quality"
 msgstr "质量"
@@ -3089,6 +3092,9 @@ msgstr "已移除签名"
 msgid "Rename"
 msgstr "重命名"
 
+msgid "Rental"
+msgstr "租赁"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "重新打开子装配件并创建替代件"
 
@@ -3099,7 +3105,7 @@ msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "申请"
 
 msgid "Request cancelled"
 msgstr "申请已取消"
@@ -3114,7 +3120,7 @@ msgid "Request material"
 msgstr "申请物料"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "申请采购"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "登录时需要输入身份验证应用中的6位数代码。"
@@ -3464,7 +3470,7 @@ msgid "Send to Carbon"
 msgstr "发送至 Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "已发送至采购"
 
 msgid "Separate lots"
 msgstr "单独批次"
@@ -3885,7 +3891,7 @@ msgid "The completed quantity for this operation is less than the required quant
 msgstr "此工序的完成数量小于所需数量 {targetQuantity}。"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "数据库当前不可用。请稍后重试。"
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日期在输入窗口之前。原因与条目一起保存。"
@@ -3936,6 +3942,9 @@ msgstr "批次将标记为已通过，{remaining} 个剩余件将在此工序完
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "该批次仍将进行处置，但在至少配置一个问题类型之前，无法创建NCR。"
+
+msgid "The serial lookup failed. Try again."
+msgstr "序列号查询失败，请重试。"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4018,6 +4027,9 @@ msgstr "此工单没有账单费率。请要求办公室在时间被账单处理
 
 msgid "This job has no operations"
 msgstr "此工单没有工序"
+
+msgid "This job is paused"
+msgstr "此工单已暂停"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "此标签不属于本公司的任何单件"
@@ -4471,7 +4483,7 @@ msgid "Your profile could not be loaded."
 msgstr "无法加载您的资料。"
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "您的会话已结束。请重新登录。"
 
 msgid "Your session was locked after inactivity."
 msgstr "您的会话因不活动而被锁定。"

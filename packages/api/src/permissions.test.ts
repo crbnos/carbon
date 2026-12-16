@@ -4,7 +4,6 @@
 
 import { holdsGate } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import { ForbiddenError, InvalidInputError, NotFoundError } from "./errors";
 import {
   anyOfRule,
   type PermissionRule,
@@ -13,6 +12,11 @@ import {
   resolvePermissions,
   rowRule
 } from "./permissions";
+import {
+  ForbiddenRefusal,
+  NotFoundRefusal,
+  ValidationRefusal
+} from "./refusal";
 
 describe("resolvePermissions", () => {
   const rule: PermissionRule<{ type: "post" | "void" }> = {
@@ -33,7 +37,7 @@ describe("resolvePermissions", () => {
 
   it("refuses an inherited key as invalid input naming the field", () => {
     const err = refusal({ type: "constructor" });
-    expect(err).toBeInstanceOf(InvalidInputError);
+    expect(err).toBeInstanceOf(ValidationRefusal);
     expect(err).toMatchObject({
       status: 400,
       message: "Invalid input — type: expected one of post, void"
@@ -77,12 +81,12 @@ describe("a row rule", () => {
     const list = rowRule("item", "View", { id: "ids" });
     const invalid = (input: unknown) => () =>
       resolvePermissions(list, input as { ids: string[] });
-    expect(invalid({ ids: [] })).toThrow(InvalidInputError);
+    expect(invalid({ ids: [] })).toThrow(ValidationRefusal);
     expect(invalid({ ids: [] })).toThrow(
       "Invalid input — ids: expected an id or a list of ids"
     );
-    expect(invalid({})).toThrow(InvalidInputError);
-    expect(invalid({ ids: [1] })).toThrow(InvalidInputError);
+    expect(invalid({})).toThrow(ValidationRefusal);
+    expect(invalid({ ids: [1] })).toThrow(ValidationRefusal);
   });
 
   it("matches a case without a value when its column is set", () => {
@@ -103,7 +107,12 @@ describe("a row rule", () => {
       requirementOfRows({ row: rule.row, ids: ["i1", "i2"] }, [
         { id: "i1", type: "Part" }
       ])
-    ).toThrow(new NotFoundError("item i2 was not found"));
+    ).toThrow(NotFoundRefusal);
+    expect(() =>
+      requirementOfRows({ row: rule.row, ids: ["i1", "i2"] }, [
+        { id: "i1", type: "Part" }
+      ])
+    ).toThrow("item i2 was not found");
   });
 
   it("refuses a row no case matches: a Fixture has no page", () => {
@@ -111,7 +120,7 @@ describe("a row rule", () => {
       requirementOfRows({ row: rule.row, ids: ["i1"] }, [
         { id: "i1", type: "Fixture" }
       ])
-    ).toThrow(ForbiddenError);
+    ).toThrow(ForbiddenRefusal);
   });
 });
 

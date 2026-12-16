@@ -44,3 +44,23 @@ export function deriveUnits<E>(
     entity: list[index] ?? null
   }));
 }
+
+const serialOrder = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base"
+});
+
+/**
+ * Units as an operator looks for one: by serial number, unnumbered units last.
+ * The unit axis differs, as a unit can be numbered after it is created. Step
+ * records are keyed by the axis, so never take an index from this list.
+ */
+export function bySerialNumber<E extends { readableId?: string | null }>(
+  entities: readonly E[]
+): E[] {
+  return [...entities].sort(
+    (a, b) =>
+      Number(!a.readableId) - Number(!b.readableId) ||
+      serialOrder.compare(a.readableId ?? "", b.readableId ?? "")
+  );
+}

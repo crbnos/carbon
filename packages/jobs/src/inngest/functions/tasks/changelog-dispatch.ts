@@ -133,8 +133,12 @@ async function planFromLiveFeed(): Promise<DispatchPlan> {
 }
 
 export const changelogDispatchFunction = inngest.createFunction(
-  { id: "changelog-dispatch", retries: 2, concurrency: { limit: 1 } },
-  { event: "carbon/changelog-dispatch" },
+  {
+    id: "changelog-dispatch",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/changelog-dispatch" }
+  },
   async ({ step, logger }) => {
     let plan: DispatchPlan = { send: [], bootstrap: [] };
     for (let attempt = 1; attempt <= FEED_ATTEMPTS; attempt++) {

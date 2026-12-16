@@ -433,16 +433,23 @@ export const serviceCoverages = [
 
 /**
  * A job a technician opens on the floor or on site: the unit (a customer
- * asset) or only its customer, the problem, where the work happens, and who
- * pays. It opens In Progress with the technician's clock running.
+ * asset or a unit On Rent, never both) or only its customer, the problem,
+ * where the work happens, and who pays. It opens In Progress with the
+ * technician's clock running.
  */
-export const serviceJobNewValidator = z.object({
-  customerAssetId: zfd.text(z.string().optional()),
-  customerId: z.string().min(1, { message: "Customer is required" }),
-  problem: z.string().trim().min(1, { message: "Problem is required" }),
-  workSite: z.enum(serviceWorkSites, { error: "Work site is required" }),
-  coverage: z.enum(serviceCoverages, { error: "Coverage is required" })
-});
+export const serviceJobNewValidator = z
+  .object({
+    customerAssetId: zfd.text(z.string().optional()),
+    rentalAgreementLineId: zfd.text(z.string().optional()),
+    customerId: z.string().min(1, { message: "Customer is required" }),
+    problem: z.string().trim().min(1, { message: "Problem is required" }),
+    workSite: z.enum(serviceWorkSites, { error: "Work site is required" }),
+    coverage: z.enum(serviceCoverages, { error: "Coverage is required" })
+  })
+  .refine((job) => !(job.customerAssetId && job.rentalAgreementLineId), {
+    message: "A job is on a sold unit or a rented one, not both",
+    path: ["rentalAgreementLineId"]
+  });
 
 /**
  * My Time: a service job's total hours for one day. The job takes the

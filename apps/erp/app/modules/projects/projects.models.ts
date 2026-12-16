@@ -2931,20 +2931,16 @@ export function rewriteFormulaRefs(
 
 type CopyRow = Record<string, unknown>;
 
-/** The columns a copy never takes from its source; the caller sets them. */
-const COPY_AUDIT_KEYS = [
-  "companyId",
-  "createdBy",
-  "createdAt",
-  "updatedBy",
-  "updatedAt"
-] as const;
-
-/** The row without its audit columns (the type keeps them, as optional). */
-function withoutAudit<T extends CopyRow>(row: T): T {
-  const copy: CopyRow = { ...row };
-  for (const key of COPY_AUDIT_KEYS) delete copy[key];
-  return copy as T;
+/** The row without the audit columns a copy never takes from its source; the caller sets them. */
+function withoutAudit<T extends CopyRow>({
+  companyId,
+  createdBy,
+  createdAt,
+  updatedBy,
+  updatedAt,
+  ...row
+}: T) {
+  return row;
 }
 
 export type ProjectCopyElement = CopyRow & {
@@ -2958,18 +2954,30 @@ export type ProjectCopyElement = CopyRow & {
   parameterFormula: string | null;
 };
 
-export type ProjectCopySource = {
-  milestones: (CopyRow & { id: string })[];
-  elements: ProjectCopyElement[];
+type ProjectCopyLink = CopyRow & {
+  id: string;
+  fromElementId: string;
+  toElementId: string;
+};
+
+type ProjectCopyLine = CopyRow & { id: string; projectElementId: string };
+
+/** The rows a copy reads; each planned row keeps its source row's type. */
+export type ProjectCopySource<
+  Milestone extends CopyRow & { id: string } = CopyRow & { id: string },
+  Element extends ProjectCopyElement = ProjectCopyElement,
+  Link extends ProjectCopyLink = ProjectCopyLink,
+  Material extends ProjectCopyLine = ProjectCopyLine,
+  Labor extends ProjectCopyLine = ProjectCopyLine,
+  Cost extends ProjectCopyLine = ProjectCopyLine
+> = {
+  milestones: Milestone[];
+  elements: Element[];
   elementLabels: { projectElementId: string; projectLabelId: string }[];
-  links: (CopyRow & {
-    id: string;
-    fromElementId: string;
-    toElementId: string;
-  })[];
-  materials: (CopyRow & { id: string; projectElementId: string })[];
-  labor: (CopyRow & { id: string; projectElementId: string })[];
-  costs: (CopyRow & { id: string; projectElementId: string })[];
+  links: Link[];
+  materials: Material[];
+  labor: Labor[];
+  costs: Cost[];
 };
 
 /** The id prefixes of the copied tables, as the SQL `id()` defaults use them. */
@@ -2992,8 +3000,15 @@ export const projectCopyIdPrefixes = {
  * history is cleared: the element's asset, a test verdict, a link's suspect
  * flag and review, a material's issued quantity and its job or PO line.
  */
-export function planProjectCopy(
-  source: ProjectCopySource,
+export function planProjectCopy<
+  Milestone extends CopyRow & { id: string },
+  Element extends ProjectCopyElement,
+  Link extends ProjectCopyLink,
+  Material extends ProjectCopyLine,
+  Labor extends ProjectCopyLine,
+  Cost extends ProjectCopyLine
+>(
+  source: ProjectCopySource<Milestone, Element, Link, Material, Labor, Cost>,
   newProjectId: string,
   identifier: string,
   makeId: (prefix: string) => string,
@@ -3067,12 +3082,7 @@ export function planProjectCopy(
       verdictBy: null
     }));
 
-  const planLines = <
-    T extends CopyRow & { id: string; projectElementId: string }
-  >(
-    rows: T[],
-    prefix: string
-  ) =>
+  const planLines = <T extends ProjectCopyLine>(rows: T[], prefix: string) =>
     rows
       .filter((row) => elementIds.has(row.projectElementId))
       .map((row) => ({
@@ -3789,6 +3799,75 @@ export function parseElementPlanFieldValue(
       return { value: raw };
   }
 }
+
+/**
+ * What the stored payload of an Add item inserts, per plan table: the
+ * plan-layer columns but the row's identity and project (an element Add also
+ * sets its progress fields). A column the payload leaves out takes its
+ * default; anything else in the payload is dropped.
+ */
+export const changeRequestAddPayloadValidators = {
+  projectElement: z.object({
+    parentId: z.string().nullish(),
+    wbsCode: z.string().nullish(),
+    sortOrder: z.number().optional(),
+    type: z.enum(projectElementTypes),
+    name: z.string(),
+    description: z.json().nullish(),
+    isChargeable: z.boolean().optional(),
+    budget: z.number().nullish(),
+    estimatedHours: z.number().nullish(),
+    itemId: z.string().nullish(),
+    trackedEntityId: z.string().nullish(),
+    requirementCategory: z.enum(requirementCategories).nullish(),
+    targetOperator: z.enum(requirementTargetOperators).nullish(),
+    targetValue: z.number().nullish(),
+    targetUpperValue: z.number().nullish(),
+    targetUnit: z.string().nullish(),
+    verificationMethod: z.enum(requirementVerificationMethods).nullish(),
+    actualParameterId: z.string().nullish(),
+    qualityDocumentId: z.string().nullish(),
+    parameterValue: z.number().nullish(),
+    parameterUnit: z.string().nullish(),
+    parameterSource: z.enum(parameterSources).nullish(),
+    parameterFormula: z.string().nullish(),
+    parameterItemField: z.string().nullish(),
+    parameterContingencyPercent: z.number().nullish(),
+    allocationPercent: z.number().nullish(),
+    stateId: z.string(),
+    ownerId: z.string().nullish(),
+    priority: z.enum(projectElementPriorities).optional(),
+    milestoneId: z.string().nullish(),
+    startDate: z.string().nullish(),
+    targetDate: z.string().nullish()
+  }),
+  projectElementLink: z.object({
+    fromElementId: z.string(),
+    toElementId: z.string(),
+    linkType: z.enum(projectElementLinkTypes)
+  }),
+  projectElementMaterial: z.object({
+    projectElementId: z.string(),
+    itemId: z.string(),
+    methodType: z.enum(methodType).optional(),
+    quantity: z.number(),
+    unitOfMeasureCode: z.string().nullish(),
+    requiredDate: z.string().nullish(),
+    unitCost: z.number().nullish()
+  }),
+  projectElementLabor: z.object({
+    projectElementId: z.string(),
+    laborCategoryId: z.string(),
+    hours: z.number(),
+    startDate: z.string().nullish(),
+    endDate: z.string().nullish()
+  }),
+  projectElementCost: z.object({
+    projectElementId: z.string(),
+    description: z.string(),
+    amount: z.number()
+  })
+} as const satisfies Record<ProjectPlanTable, z.ZodType>;
 
 /** One write a plan-layer route sends to a change request. */
 export type ChangeRequestChange = {

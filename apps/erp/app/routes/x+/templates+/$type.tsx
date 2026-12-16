@@ -10,6 +10,7 @@ import {
   withBuiltInSections
 } from "@carbon/documents/template";
 import { validator } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -24,6 +25,8 @@ import {
 import { getCustomFieldsSchemas } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
+
+const logger = getLogger("erp", "settings", "templates");
 
 export const handle: Handle = {
   breadcrumb: (params: { type?: string }) => getDocumentLabel(params.type ?? "")
@@ -50,8 +53,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // Custom field definitions for this record type, to offer as insertable
     // blocks. The customField `table` matches the document type.
     getCustomFieldsSchemas(client, { companyId, table: documentType }),
-    // Recent records to optionally preview against live data.
-    listPreviewEntities(client, companyId, documentType),
+    // Recent records to optionally preview against live data. The picker is
+    // optional, so a failed read is logged and the editor opens without it.
+    listPreviewEntities(client, companyId, documentType).catch((error) => {
+      logger.error("Failed to load preview records", {
+        companyId,
+        documentType,
+        error
+      });
+      return [];
+    }),
     // Company terms setting — seeds the Terms block when it has no content.
     api.settings.getTerms({}),
     api.settings.getCompany({}),
