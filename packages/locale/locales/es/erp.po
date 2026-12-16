@@ -11616,7 +11616,7 @@ msgid "Depreciation Start Date"
 msgstr "Fecha de Inicio de Depreciación"
 
 msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
-msgstr ""
+msgstr "La depreciación comienza en el mes de esta fecha. Hasta que un activo se ponga en servicio, permanece en los libros a su costo."
 
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Deriva la vida de anaquel del artículo de la vida de anaquel más corta de sus componentes, ignorando el campo Días arriba."
@@ -16469,7 +16469,7 @@ msgid "In Service"
 msgstr "En Servicio"
 
 msgid "In service since <0/>"
-msgstr ""
+msgstr "En servicio desde <0/>"
 
 msgid "In stock"
 msgstr "En stock"
@@ -22202,7 +22202,7 @@ msgid "Not funded"
 msgstr "No financiado"
 
 msgid "Not in service"
-msgstr ""
+msgstr "Fuera de servicio"
 
 msgid "Not job time"
 msgstr "No es tiempo de trabajo"
@@ -34897,8 +34897,8 @@ msgid "This week"
 msgstr "Esta semana"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Esto creará una ejecución de depreciación en borrador para el período que finaliza {0}. Todos los activos se calcularán automáticamente."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Esto creará una ejecución de depreciación en borrador para el período que finaliza el {0}. Cada activo con estado Activo que esté en servicio se calcula automáticamente."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

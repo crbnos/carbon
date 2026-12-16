@@ -11616,7 +11616,7 @@ msgid "Depreciation Start Date"
 msgstr "Data Rozpoczęcia Amortyzacji"
 
 msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
-msgstr ""
+msgstr "Amortyzacja rozpoczyna się w miesiącu tej daty. Dopóki środek trwały nie zostanie przyjęty do użytkowania, pozostaje w ewidencji według kosztu."
 
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Oblicz okres przydatności tego artykułu na podstawie najkrótszego okresu przydatności jego komponentów, ignorując powyższe pole Dni."
@@ -16469,7 +16469,7 @@ msgid "In Service"
 msgstr "W serwisie"
 
 msgid "In service since <0/>"
-msgstr ""
+msgstr "W użytkowaniu od <0/>"
 
 msgid "In stock"
 msgstr "W magazynie"
@@ -22202,7 +22202,7 @@ msgid "Not funded"
 msgstr "Nie sfinansowane"
 
 msgid "Not in service"
-msgstr ""
+msgstr "Nie w użytkowaniu"
 
 msgid "Not job time"
 msgstr "To nie czas zlecenia"
@@ -34897,8 +34897,8 @@ msgid "This week"
 msgstr "Ten tydzień"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Spowoduje to utworzenie wersji roboczej przebiegu amortyzacji na okres kończący się {0}. Wszystkie aktywne środki trwałe będą obliczane automatycznie."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Zostanie utworzona wersja robocza rozliczenia amortyzacji za okres kończący się {0}. Amortyzacja jest obliczana automatycznie dla każdego aktywnego środka trwałego przyjętego do użytkowania."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

@@ -11616,7 +11616,7 @@ msgid "Depreciation Start Date"
 msgstr "Amortisman Başlangıç Tarihi"
 
 msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
-msgstr ""
+msgstr "Amortisman, bu tarihin ayında başlar. Bir varlık kullanıma alınana kadar defterlerde maliyetiyle kalır."
 
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Bu öğenin raf ömrünü, bileşenlerinin en kısa raf ömründen türet, yukarıdaki Günler alanını yok say."
@@ -16469,7 +16469,7 @@ msgid "In Service"
 msgstr "Hizmette"
 
 msgid "In service since <0/>"
-msgstr ""
+msgstr "<0/> tarihinden beri kullanımda"
 
 msgid "In stock"
 msgstr "Stokta"
@@ -22202,7 +22202,7 @@ msgid "Not funded"
 msgstr "Finanse edilmedi"
 
 msgid "Not in service"
-msgstr ""
+msgstr "Kullanımda değil"
 
 msgid "Not job time"
 msgstr "İş süresi değil"
@@ -34897,8 +34897,8 @@ msgid "This week"
 msgstr "Bu hafta"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Bu, {0} tarihinde sona eren dönem için taslak amortisman çalıştırması oluşturacaktır. Tüm aktif sabit kıymetler otomatik olarak hesaplanacaktır."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Bu işlem, {0} tarihinde biten dönem için taslak bir amortisman çalıştırması oluşturur. Kullanıma alınmış ve aktif durumdaki her varlık otomatik olarak hesaplanır."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."

@@ -34897,8 +34897,8 @@ msgid "This week"
 msgstr "This week"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."
