@@ -4,7 +4,11 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { isAccountingSyncEnabled, ProviderID } from "@carbon/ee/accounting";
+import {
+  isAccountingSyncEnabled,
+  pendingOrganizationChange,
+  ProviderID
+} from "@carbon/ee/accounting";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -75,6 +79,18 @@ export async function action({ request }: ActionFunctionArgs) {
   if (integration.error || !integration.data?.active) {
     return data(
       { error: `${provider} integration not found or inactive` },
+      { status: 400 }
+    );
+  }
+
+  // Links made in another ledger company name ids that exist in this one
+  // too: an import or a push would join or overwrite unrelated records.
+  if (pendingOrganizationChange(integration.data.metadata)) {
+    return data(
+      {
+        error:
+          "Start fresh with the connected company first: Carbon's links belong to another company"
+      },
       { status: 400 }
     );
   }

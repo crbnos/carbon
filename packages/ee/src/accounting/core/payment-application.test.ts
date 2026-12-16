@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   type NormalizedPayment,
   type PaymentDraftFacts,
-  planPaymentDraft
+  planPaymentDraft,
+  providerPaymentChange
 } from "./payment-application";
 
 // The reads and writes around the plan (tenant and provider scope, the
@@ -286,7 +287,53 @@ describe("planPaymentDraft", () => {
     }
   );
 
+  it.each(["Draft", "Voided"])(
+    "drafts a settled payment again while the Carbon payment is %s",
+    (status) => {
+      expect(
+        plan({}, { existingPayment: { id: "pay-row", status } })
+      ).toMatchObject({ postAction: "post" });
+    }
+  );
+
+  // Live: a provider payment whose first document only the provider has was
+  // deleted there; resolving that document threw before the void.
+  it("voids a recorded payment whose documents the provider no longer names", () => {
+    expect(
+      plan(
+        { status: "void" },
+        { mappings: [], existingPayment: { id: "pay-row", status: "Posted" } }
+      )
+    ).toEqual({ postAction: "void", paymentRowId: "pay-row" });
+  });
+
   it("refuses to void a payment Carbon never recorded", () => {
     expect(() => plan({ status: "void" })).toThrow("nothing to void");
+  });
+});
+
+describe("providerPaymentChange", () => {
+  // Live: a payment edited from 100 to 80 in QuickBooks left Carbon at 100
+  // with the pull row reading Completed.
+  it("warns when the provider's payment no longer totals what Carbon recorded", () => {
+    expect(
+      providerPaymentChange({
+        providerId: "quickbooks",
+        paymentRemoteId: "204",
+        recorded: 100,
+        remoteTotal: 80
+      })
+    ).toMatchObject({ errorCode: "PROVIDER_CHANGED", warning: true });
+  });
+
+  it("is quiet while the totals match to the cent", () => {
+    expect(
+      providerPaymentChange({
+        providerId: "quickbooks",
+        paymentRemoteId: "204",
+        recorded: 100,
+        remoteTotal: 100.001
+      })
+    ).toBeNull();
   });
 });

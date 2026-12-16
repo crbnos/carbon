@@ -16,7 +16,12 @@ import {
   getTaxCodeMappings,
   loadReverseChargeCodeIds
 } from "../../../core/tax-mapping";
-import { BaseEntitySyncer, type ShouldSyncContext } from "../../../core/types";
+import {
+  BaseEntitySyncer,
+  type BatchSyncResult,
+  type ShouldSyncContext,
+  type SyncResult
+} from "../../../core/types";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import {
   buildQboRequestId,
@@ -51,10 +56,12 @@ import {
   qboMemoNetAmount
 } from "./memo-source";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   type QboWriteOmit
 } from "./shared";
+import { mergeQboBatchResults, pushQboVoids } from "./void";
 
 /**
  * QboVendorCreditSyncer — a posted Carbon SUPPLIER `memo` → a QuickBooks
@@ -268,6 +275,39 @@ export class QboVendorCreditSyncer extends BaseEntitySyncer<
     return this.provider as QboProvider;
   }
 
+  // A synced supplierCredit voided in Carbon is removed in QuickBooks, not pushed again.
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
+    if (this.config.enabled) {
+      const voids = await this.pushVoids([entityId]);
+      if (voids.results[0]) return voids.results[0];
+    }
+    return super.pushToAccounting(entityId);
+  }
+
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
+    const voids = await this.pushVoids(entityIds);
+    const rest =
+      voids.remaining.length > 0
+        ? await super.pushBatchToAccounting(voids.remaining)
+        : null;
+    return mergeQboBatchResults(voids.results, rest);
+  }
+
+  private pushVoids(entityIds: string[]) {
+    return pushQboVoids({
+      database: this.database,
+      companyId: this.companyId,
+      providerId: this.provider.id,
+      entityType: "supplierCredit",
+      entityIds,
+      removeRemote: (remoteId) =>
+        this.qboProvider.removeTransaction("vendorcredit", remoteId)
+    });
+  }
+
   private rememberRemoteEntity(
     remote: Pick<Qbo.VendorCredit, "Id" | "SyncToken" | "MetaData"> | null
   ): void {
@@ -453,6 +493,10 @@ export class QboVendorCreditSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: QboMemoSource
   ): Promise<QboCreatePayload<Qbo.VendorCredit>> {
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: local.currencyCode,
+      subject: `supplier credit ${local.memoId}`
+    });
     if (!local.supplierId) {
       throw new Error(
         `Cannot sync memo ${local.memoId}: no supplier linked to this vendor credit`

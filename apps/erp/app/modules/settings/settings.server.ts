@@ -26,6 +26,7 @@ import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { Result } from "@carbon/database/postgrest";
 import { getCompanySandbox } from "@carbon/database/sandbox";
+import { chargedTaxPercent } from "@carbon/database/tax-components";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -48,16 +49,24 @@ import {
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
+  clearOrganizationLinks,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
+  HISTORY_SEND_PROVIDERS,
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
+  pendingOrganizationChange,
   POSTING_POLICY,
+  resolvePostingSyncSettings,
   suggestAccountMatchesWithAI,
+  syncSwitchBlockerMessage,
+  syncSwitchBlockers,
   upsertAccountMappings,
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
-  validateDimensionSlots
+  validateDimensionSlots,
+  withFamilyStartDates,
+  withGoLiveDate
 } from "@carbon/ee/accounting";
 import { deleteApiKey, saveApiKey } from "@carbon/ee/api-keys.server";
 import {
@@ -139,6 +148,7 @@ import {
 } from "~/modules/shared/shared.service";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
 import * as accountingPostings from "../accounting/accounting.service";
+import { toTaxCodeInput } from "../accounting/accounting.utils";
 import { getCustomFieldsSchemas } from "../shared/shared.service";
 import { grantsSchema } from "../users/users.models";
 import {
@@ -3494,9 +3504,7 @@ export const saveTaxCodeMappings = defineServiceFn({
     }
     const reverseCharge = await loadReverseChargeCodeIds(ctx.asSystem.pg, {
       companyId: ctx.company.id,
-      taxCodeIds: mappings
-        .filter((m) => m.direction === "sales")
-        .map((m) => m.taxCodeId)
+      taxCodeIds: mappings.map((m) => m.taxCodeId)
     });
     if (
       resolved.some(
@@ -3511,6 +3519,38 @@ export const saveTaxCodeMappings = defineServiceFn({
           "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
       });
     }
+    // A rate that charges another percentage parks every document that uses
+    // the code: refuse it here, where the person can still pick another.
+    const [codes, timeZone] = await Promise.all([
+      accountingPostings.getTaxCodesList(ctx.asCaller.supabase, ctx.company.id),
+      getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id)
+    ]);
+    if (codes.error) {
+      return new InternalFailure({
+        message: "Failed to load the tax codes",
+        cause: codes.error
+      });
+    }
+    const today = datetime.today(timeZone).toString();
+    const mismatch = service.taxMappingRateMismatch(
+      resolved.flatMap(({ mapping, option }) => {
+        const code = (codes.data ?? []).find(
+          (candidate) => candidate.id === mapping.taxCodeId
+        );
+        if (!code || !option || reverseCharge.has(mapping.taxCodeId)) {
+          return [];
+        }
+        return [
+          {
+            codeName: code.name,
+            charged: chargedTaxPercent(toTaxCodeInput(code), today),
+            direction: mapping.direction,
+            option
+          }
+        ];
+      })
+    );
+    if (mismatch) return new RuleRefusal({ message: mismatch });
     const result = await upsertTaxCodeMappings(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       integration: integrationId,
@@ -3561,7 +3601,39 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       });
     }
 
+    let metadata = existing.metadata;
     if (syncEnabled) {
+      // Links made in another ledger company, or a ledger booking in another
+      // currency, would misstate every record: those come before mappings.
+      const ledgerProfile = await service.readLedgerProfile(
+        ctx.asSystem.supabase,
+        ctx.company.id,
+        integrationId
+      );
+      if (ledgerProfile) {
+        metadata = {
+          ...metadata,
+          settings: { ...existing.settings, ledgerProfile }
+        };
+      }
+      const baseCurrency = await service.getCompanyBaseCurrencyCode(
+        ctx.asCaller.supabase,
+        ctx.company.id
+      );
+      if (baseCurrency.error) {
+        return new InternalFailure({
+          message: "Failed to read the company's base currency",
+          cause: baseCurrency.error
+        });
+      }
+      const [blocker] = syncSwitchBlockers({
+        metadata,
+        baseCurrency: baseCurrency.data
+      });
+      if (blocker) {
+        return new RuleRefusal({ message: syncSwitchBlockerMessage(blocker) });
+      }
+
       const unmapped = await getUnmappedRequiredAccounts(ctx.asSystem.pg, {
         companyId: ctx.company.id,
         integration: integrationId
@@ -3619,17 +3691,94 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       }
     }
 
+    let settings: Record<string, unknown> = {
+      ...(metadata.settings as Record<string, unknown> | undefined),
+      syncEnabled
+    };
+    if (syncEnabled && HISTORY_SEND_PROVIDERS.has(integrationId)) {
+      settings = withGoLiveDate(
+        settings,
+        datetime
+          .today(
+            await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id)
+          )
+          .toString()
+      );
+    }
+    const saved = await service.saveIntegrationMetadata(
+      ctx,
+      integrationId,
+      existing.active,
+      { ...metadata, settings },
+      "Failed to update sync"
+    );
+    return saved ?? { syncEnabled };
+  }
+});
+
+/**
+ * Start fresh with the ledger company an integration is now connected to.
+ *
+ * @remarks
+ * An integration connected to another ledger company than the one its links
+ * were made in keeps sync off: ledgers reuse record ids across companies, so
+ * an old link would write over an unrelated record. This clears every link
+ * (record, account, tax and dimension mappings), skips the old company's open
+ * sync operations, drops its tie-out, and links the integration to the
+ * connected company. Accounts and tax codes are then mapped again.
+ *
+ * @mcp destructive
+ */
+export const resetIntegrationLinks = defineServiceFn({
+  input: z.object({
+    integrationId: z.string().min(1)
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId }) {
+    const existing = await service.integrationSettings(ctx, integrationId);
+    if (!existing?.active) {
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
+    }
+    const change = pendingOrganizationChange(existing.metadata);
+    if (!change) {
+      return new RuleRefusal({
+        message:
+          "The integration's links already belong to the connected company"
+      });
+    }
+
+    const cleared = await Result.tryPromise({
+      try: () =>
+        clearOrganizationLinks(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          integration: integrationId,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to clear the integration's links",
+          cause
+        })
+    });
+    if (cleared.isErr()) return cleared.error;
+
     const saved = await service.saveIntegrationMetadata(
       ctx,
       integrationId,
       existing.active,
       {
         ...existing.metadata,
-        settings: { ...existing.settings, syncEnabled }
+        settings: {
+          ...existing.settings,
+          syncEnabled: false,
+          linkedOrganizationId: change.connected
+        }
       },
-      "Failed to update sync"
+      "Failed to link the integration to the connected company"
     );
-    return saved ?? { syncEnabled };
+    return saved ?? cleared.value;
   }
 });
 
@@ -3641,7 +3790,8 @@ export const setIntegrationSyncEnabled = defineServiceFn({
  * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
  * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
  * default). Receivables, payables, credit memos and supplier credits each go
- * as documents, as journals or not at all. A posting into a locked provider
+ * as documents, as journals or not at all; a family that changes mode sends
+ * nothing dated before the day it changed. A posting into a locked provider
  * period is parked or redated, and `lockDate` is the provider's lock date.
  * Keys this form does not own (the weekly reconciliation's) are kept.
  *
@@ -3663,7 +3813,9 @@ export const updatePostingSync = defineServiceFn({
     familyCreditMemo: z.enum(["documents", "journals", "none"]),
     familySupplierCredit: z.enum(["documents", "journals", "none"]),
     periodLockPolicy: z.enum(["park", "redate"]),
-    lockDate: z.string().optional()
+    lockDate: z.string().optional(),
+    /** Go-live date: history from it is what "Send history" sends. */
+    syncFromDate: z.string().optional()
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
@@ -3713,6 +3865,23 @@ export const updatePostingSync = defineServiceFn({
     } = (existing.settings.postingSync as
       | Record<string, unknown>
       | undefined) ?? {};
+    const families = {
+      ar: input.familyAr,
+      ap: input.familyAp,
+      creditMemo: input.familyCreditMemo,
+      supplierCredit: input.familySupplierCredit
+    };
+    const current = resolvePostingSyncSettings({
+      settings: existing.settings
+    });
+    const familyStartDates = withFamilyStartDates({
+      previous: current.families,
+      next: families,
+      starts: current.familyStartDates,
+      today: datetime
+        .today(await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id))
+        .toString()
+    });
 
     const saved = await service.saveIntegrationMetadata(
       ctx,
@@ -3724,15 +3893,12 @@ export const updatePostingSync = defineServiceFn({
           ...existing.settings,
           postingSync: {
             ...postingSync,
-            families: {
-              ar: input.familyAr,
-              ap: input.familyAp,
-              creditMemo: input.familyCreditMemo,
-              supplierCredit: input.familySupplierCredit
-            },
+            families,
+            familyStartDates,
             sourceTypes,
             periodLockPolicy: input.periodLockPolicy,
-            ...(input.lockDate ? { lockDate: input.lockDate } : {})
+            ...(input.lockDate ? { lockDate: input.lockDate } : {}),
+            ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {})
           }
         }
       },

@@ -25,6 +25,7 @@ import {
 } from "./external-mapping";
 import type {
   AccountingSyncSchema,
+  LedgerProfile,
   BillLineSchema,
   BillSchema,
   ContactSchema,
@@ -49,7 +50,11 @@ import type {
   SyncOperationTriggerSchema,
   SyncProviderID
 } from "./models";
-import { JournalEntrySyncError } from "./posting";
+import {
+  JournalEntrySyncError,
+  type JournalEntrySyncFailure,
+  providerAuthFailure
+} from "./posting";
 import {
   AccountingApiError,
   AccountingAuthError,
@@ -156,7 +161,16 @@ export interface ProviderChange {
    * ownership filter for providers whose org is shared by several Carbon
    * instances (e.g. Rillet payments on another subsidiary's invoices).
    */
-  dependsOnMapping?: { entityType: AccountingEntityType; remoteId: string };
+  dependsOnMapping?: {
+    entityType: AccountingEntityType;
+    remoteId: string;
+    /**
+     * Other documents the change also settles: it is kept when any one of
+     * them is mapped. A payment whose first line is a provider-only invoice
+     * still settles the Carbon invoice on its second.
+     */
+    alsoRemoteIds?: string[];
+  };
 }
 
 export interface ListChangesResult {
@@ -257,6 +271,52 @@ export interface SyncProvider {
   validate(auth: ProviderCredentials): Promise<boolean>;
 }
 
+/**
+ * The Warning a document parks with when a customer, vendor or other record
+ * it references did not sync. It names the record and passes the record's own
+ * reason through, instead of the "[object Object]" a flattened structured
+ * failure printed.
+ */
+export function dependencyFailure(args: {
+  type: string;
+  localId: string;
+  skipped: boolean;
+  cause: unknown;
+}): JournalEntrySyncFailure {
+  // A refused connection is the problem, not the record that met it.
+  const causeCode =
+    args.cause && typeof args.cause === "object" && "errorCode" in args.cause
+      ? String((args.cause as { errorCode: unknown }).errorCode)
+      : null;
+  if (causeCode === "AUTH_REVOKED" || causeCode === "AUTH_FORBIDDEN") {
+    return args.cause as JournalEntrySyncFailure;
+  }
+  const reason =
+    args.cause && typeof args.cause === "object" && "message" in args.cause
+      ? String((args.cause as { message: unknown }).message)
+      : typeof args.cause === "string"
+        ? args.cause
+        : args.skipped
+          ? "its sync is turned off"
+          : "no remote id was returned";
+  // A person's fix (a duplicate name, an unmapped account) parks a Warning;
+  // anything else (a rate limit, a dropped connection) is a Failed retry.
+  const fixable =
+    !!args.cause &&
+    typeof args.cause === "object" &&
+    (args.cause as { warning?: unknown }).warning === true;
+  return {
+    errorCode: "DEPENDENCY_FAILED",
+    warning: args.skipped || fixable,
+    message: `Cannot sync until ${args.type} ${args.localId} syncs: ${reason}`,
+    metadata: {
+      dependencyType: args.type,
+      dependencyId: args.localId,
+      ...(causeCode ? { causeErrorCode: causeCode } : {})
+    }
+  };
+}
+
 export abstract class BaseProvider {
   static id: ProviderID;
 
@@ -281,6 +341,13 @@ export abstract class BaseProvider {
    * no journal dimensions.
    */
   journalDimensionTargets?(): Promise<DimensionTarget[]>;
+
+  /**
+   * Optional: the ledger's home currency, multicurrency switch and sales-tax
+   * mode, for the connect-time check and the document pre-flights. Absent,
+   * or null, = the provider does not report them, and nothing is checked.
+   */
+  getLedgerProfile?(): Promise<LedgerProfile | null>;
 
   /**
    * Optional: remote records that might already BE this local record, for the
@@ -482,6 +549,8 @@ export function getPushedVersion(localEntity: unknown): string | undefined {
  */
 export function toSyncResultError(err: unknown): unknown {
   if (err instanceof JournalEntrySyncError) return err.failure;
+  const auth = providerAuthFailure(err);
+  if (auth) return auth;
   return err instanceof Error ? err.message : String(err);
 }
 
@@ -1382,19 +1451,18 @@ export abstract class BaseEntitySyncer<
     // 3. Force a Push
     const result = await syncer.pushToAccounting(localId);
 
-    if (result.status === "skipped") {
-      throw new Error(
-        `Dependency sync skipped for ${type} ${localId}: ${
-          result.error ?? "Sync disabled in config"
-        }`
-      );
-    }
-
-    if (result.status === "error" || !result.remoteId) {
-      throw new Error(
-        `Dependency failed: Could not sync ${type} ${localId}. Error: ${
-          result.error ?? "No remote ID returned"
-        }`
+    if (
+      result.status === "skipped" ||
+      result.status === "error" ||
+      !result.remoteId
+    ) {
+      throw new JournalEntrySyncError(
+        dependencyFailure({
+          type,
+          localId,
+          skipped: result.status === "skipped",
+          cause: result.error
+        })
       );
     }
 

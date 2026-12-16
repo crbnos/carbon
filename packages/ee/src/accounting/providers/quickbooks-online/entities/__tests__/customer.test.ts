@@ -12,8 +12,11 @@ import { AccountingApiError } from "../../../../core/utils";
 import type { Qbo } from "../../models";
 import { extractQboErrorDetails, QBO_FAULT_CODES } from "../../provider";
 import {
+  assertQboKeepsInactive,
+  inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
+  pickPartyByName,
   QBO_NAME_MAX_LENGTH,
   toQboNameExistsError,
   updateWithSyncTokenRetry
@@ -246,5 +249,86 @@ describe("updateWithSyncTokenRetry (stale SyncToken → ONE refetch-and-retry)",
 
     expect(fetchCurrent).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("active state", () => {
+  // An inactive Carbon customer stayed active in QuickBooks.
+  it("sends a record inactive in Carbon as inactive", () => {
+    expect(
+      mapContactToQboContact(makeContact({ active: false }), "customer").Active
+    ).toBe(false);
+  });
+
+  // A push reactivated a customer inactivated in QuickBooks and replaced its
+  // "(deleted)" name with Carbon's.
+  it("refuses to reactivate a record inactive in QuickBooks", () => {
+    expect(() =>
+      assertQboKeepsInactive({
+        entityLabel: "customer",
+        current: { Active: false, DisplayName: "Acme (deleted)" },
+        payload: { Active: true }
+      })
+    ).toThrow(
+      expect.objectContaining({
+        failure: expect.objectContaining({ errorCode: "REMOTE_INACTIVE" })
+      })
+    );
+  });
+
+  it.each([
+    ["active in QuickBooks", { Active: true }, { Active: true }],
+    ["inactive in both", { Active: false }, { Active: false }]
+  ])("updates a record %s", (_, current, payload) => {
+    expect(() =>
+      assertQboKeepsInactive({ entityLabel: "customer", current, payload })
+    ).not.toThrow();
+  });
+});
+
+describe("pickPartyByName", () => {
+  // Import missed "barnett design" for QuickBooks' "Barnett Design" and
+  // created a second Carbon customer.
+  it("takes the one record whose name differs only by case or spacing", () => {
+    expect(
+      pickPartyByName("Barnett Design", [
+        { id: "c1", name: "barnett  design " }
+      ])
+    ).toBe("c1");
+  });
+
+  it("prefers the exact name when several differ only by case", () => {
+    expect(
+      pickPartyByName("Barnett Design", [
+        { id: "c1", name: "barnett design" },
+        { id: "c2", name: "Barnett Design" }
+      ])
+    ).toBe("c2");
+  });
+
+  it("takes none when the loose match is ambiguous", () => {
+    expect(
+      pickPartyByName("Barnett Design", [
+        { id: "c1", name: "barnett design" },
+        { id: "c2", name: "BARNETT DESIGN" }
+      ])
+    ).toBeNull();
+  });
+});
+
+describe("inactivePartyCreateSkip", () => {
+  // Live: an inactive seeded supplier was created in QuickBooks only to be
+  // inactivated there ("Legacy Harness Co (deleted-1)").
+  it("creates nothing for a record inactive in Carbon and not linked", () => {
+    expect(inactivePartyCreateSkip({ isFirstSync: true, active: false })).toBe(
+      "Inactive in Carbon and not in QuickBooks Online: nothing to create"
+    );
+  });
+
+  it.each([
+    ["an active record", { isFirstSync: true, active: true }],
+    ["a linked inactive record", { isFirstSync: false, active: false }]
+  ])("sends %s", (_, args) => {
+    expect(inactivePartyCreateSkip(args)).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ import {
   resolveIntegrationTopology
 } from "@carbon/ee";
 import {
+  DAILY_SUMMARY_PROVIDERS,
   buildDimensionValueMappingEntityId,
   buildTaxCodeMappingEntityId,
   computeUnmappedTaxCodes,
@@ -58,6 +59,7 @@ import {
   SyncOperationStatusSchema,
   selectRequiredMappingAccountIds,
   selectUnmappedRequiredAccounts,
+  syncSwitchBlockers,
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
@@ -88,6 +90,7 @@ import { requireFeature } from "@carbon/ee/plan.server";
 import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
+import { trigger } from "@carbon/jobs";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
 import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
@@ -127,6 +130,7 @@ import {
   dimensionValueMappingBulkUpsertValidator,
   dimensionValueMappingUpsertValidator,
   postingSyncSettingsValidator,
+  resetIntegrationLinksValidator,
   syncEnabledValidator,
   syncOperationTransitionValidator,
   taxCodeMappingBulkUpsertValidator,
@@ -1078,11 +1082,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const postingSync = resolvedPostingSettings
     ? {
         delegatedFamilies,
+        // Decided here: the constant's module is server-only.
+        dailySummary: DAILY_SUMMARY_PROVIDERS.has(integrationId ?? ""),
         settings: {
           families: resolvedPostingSettings.families,
           sourceTypes: resolvedPostingSettings.sourceTypes,
           periodLockPolicy: resolvedPostingSettings.periodLockPolicy,
-          lockDate: resolvedPostingSettings.lockDate
+          lockDate: resolvedPostingSettings.lockDate,
+          syncFromDate: resolvedPostingSettings.syncFromDate?.slice(0, 10)
         },
         // Manual never syncs (POSTING_POLICY syncable: false) and is never
         // rendered as a configurable row.
@@ -1160,14 +1167,32 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : null;
 
   // The header's sync switch: off on a new connection, and only switchable on
-  // once every required account and every used tax code is mapped.
+  // once every required account and every used tax code is mapped, and the
+  // connection itself is sound (same ledger company, same home currency).
+  const baseCurrency = accountMapping
+    ? await client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", companyId)
+        .single()
+    : null;
+  if (baseCurrency?.error) {
+    logger.error("Failed to read the company's base currency", {
+      companyId,
+      error: baseCurrency.error
+    });
+  }
   const accountingSync = accountMapping
     ? {
         enabled: isAccountingSyncEnabled(metadata),
         unmappedRequiredCount: accountMapping.unmappedRequiredCount,
         unmappedTaxCodeCount: taxRates
           ? new Set(taxRates.unmapped.map((code) => code.taxCodeId)).size
-          : 0
+          : 0,
+        blockers: syncSwitchBlockers({
+          metadata,
+          baseCurrency: baseCurrency?.data?.baseCurrencyCode ?? null
+        })
       }
     : null;
 
@@ -1203,8 +1228,33 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const { api } = await authorize(args.request);
-      return api.settings.transitionSyncOperations(input.data);
+      const { api, companyId } = await authorize(args.request);
+      const result = await api.settings.transitionSyncOperations(input.data);
+      const provider = input.params.id;
+      // A retried operation runs now, not at the next sweep. A failed drain
+      // start leaves it Pending for the sweep, so the retry still stands.
+      if (
+        !result.error &&
+        input.data.to === "Pending" &&
+        Object.values(ProviderID).includes(provider as ProviderID)
+      ) {
+        try {
+          await trigger("sync-external-accounting", {
+            companyId,
+            provider,
+            syncType: "trigger",
+            syncDirection: "push-to-accounting",
+            entities: []
+          });
+        } catch (error) {
+          logger.error("Failed to start the drain after a retry", {
+            companyId,
+            provider,
+            error
+          });
+        }
+      }
+      return result;
     }
     case "ai-suggest-account-mappings": {
       const input = await validator(accountMappingAiSuggestValidator).request(
@@ -1300,6 +1350,17 @@ export async function action(args: ActionFunctionArgs) {
       return api.settings.saveTaxCodeMappings({
         integrationId: input.params.id,
         mappings: input.data.mappings
+      });
+    }
+    case "reset-integration-links": {
+      const input = await validator(resetIntegrationLinksValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      const { api } = await authorize(args.request);
+      return api.settings.resetIntegrationLinks({
+        integrationId: input.params.id
       });
     }
     case "update-sync-enabled": {
@@ -1852,6 +1913,7 @@ export default function IntegrationRoute() {
           policy={postingSync.policy}
           mappingReadiness={postingSync.mappingReadiness}
           delegatedFamilies={postingSync.delegatedFamilies}
+          dailySummary={postingSync.dailySummary}
         />
       )
     });
@@ -1958,6 +2020,7 @@ export default function IntegrationRoute() {
               enabled={accountingSync.enabled}
               unmappedRequiredCount={accountingSync.unmappedRequiredCount}
               unmappedTaxCodeCount={accountingSync.unmappedTaxCodeCount}
+              blockers={accountingSync.blockers}
             />
           </div>
         ) : undefined

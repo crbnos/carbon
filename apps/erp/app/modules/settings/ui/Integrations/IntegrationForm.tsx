@@ -113,7 +113,11 @@ function IntegrationActionButton({
       }
 
       if (data?.success) {
-        toast.success(`${action.label} started`);
+        toast.success(
+          typeof data.message === "string"
+            ? data.message
+            : `${action.label} started`
+        );
         if (state) {
           setStatus("idle");
           onStarted?.(action.id, data);

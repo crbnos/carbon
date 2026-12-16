@@ -13,7 +13,11 @@ import {
   planQboInvoicePush
 } from "../invoice";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
-import { buildQboDocNumberFields, QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
+import {
+  buildQboDocNumberFields,
+  pickDocumentCounterpart,
+  QBO_DOC_NUMBER_MAX_LENGTH
+} from "../shared";
 
 const makeLine = (
   overrides?: Partial<Accounting.SalesInvoiceLine>
@@ -370,3 +374,58 @@ function lineArguments(
     )
   };
 }
+
+describe("pickDocumentCounterpart", () => {
+  const pick = (
+    candidates: Array<{
+      Id: string;
+      TotalAmt?: number;
+      CustomerRef?: { value: string };
+    }>
+  ) =>
+    pickDocumentCounterpart({
+      label: "invoice",
+      docNumber: "AR000026",
+      partyRemoteId: "61",
+      total: 353.98,
+      candidates
+    });
+
+  // Booked by hand before go-live, or made by a push whose response was
+  // lost: one more create would book it twice.
+  it("writes to the one QuickBooks has for this customer and total", () => {
+    expect(
+      pick([{ Id: "203", TotalAmt: 353.98, CustomerRef: { value: "61" } }])
+    ).toEqual({ link: "203" });
+  });
+
+  // Live: an older company's invoices in the same QuickBooks company used
+  // the same numbers; refusing them blocked every new invoice.
+  it.each([
+    ["has no document with the number", []],
+    [
+      "has the number only for another customer",
+      [{ Id: "203", TotalAmt: 353.98, CustomerRef: { value: "59" } }]
+    ]
+  ])("creates when QuickBooks %s", (_, candidates) => {
+    expect(pick(candidates)).toBeNull();
+  });
+
+  it.each([
+    [
+      "for this customer at another total",
+      [{ Id: "203", TotalAmt: 900, CustomerRef: { value: "61" } }]
+    ],
+    [
+      "twice for this customer",
+      [
+        { Id: "203", TotalAmt: 353.98, CustomerRef: { value: "61" } },
+        { Id: "204", TotalAmt: 353.98, CustomerRef: { value: "61" } }
+      ]
+    ]
+  ])("refuses a number QuickBooks already has %s", (_, candidates) => {
+    expect(pick(candidates)).toMatchObject({
+      conflict: { failure: { errorCode: "DOCUMENT_NUMBER_CONFLICT" } }
+    });
+  });
+});

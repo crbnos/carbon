@@ -896,6 +896,19 @@ const PostingSyncStoredSchema = z.object({
       creditMemo: "none",
       supplierCredit: "none"
     }),
+  /**
+   * The day each family last changed mode (`withFamilyStartDates`). Automatic
+   * sync creates no unlinked document of a family dated before it: what came
+   * before was booked by hand, or sent the old way.
+   */
+  familyStartDates: z
+    .object({
+      ar: z.string().optional(),
+      ap: z.string().optional(),
+      creditMemo: z.string().optional(),
+      supplierCredit: z.string().optional()
+    })
+    .default({}),
   /** Partial per-source-type overrides; missing entries fill from POSTING_POLICY. */
   sourceTypes: z
     .record(z.string(), PostingSyncSourceTypeConfigSchema)
@@ -1103,15 +1116,222 @@ export function syncEnabledOnConnect(
 }
 
 /**
+ * What a ledger's own settings say about how it can take Carbon's records:
+ * its home currency, whether it keeps foreign-currency documents, and how it
+ * computes sales tax. Read from the provider at connect and when sync is
+ * turned on, and stored at `metadata.settings.ledgerProfile`. A null field
+ * is one the provider does not report.
+ */
+export type LedgerProfile = {
+  homeCurrency: string | null;
+  multiCurrency: boolean | null;
+  /** `automated`: the ledger computes sales tax itself (QuickBooks AST). */
+  salesTax: "classic" | "automated" | null;
+  /** When the profile was read, as an ISO instant. */
+  checkedAt: string;
+};
+
+/** The ledger profile stored at the last connect or sync switch-on, if any. */
+export function storedLedgerProfile(metadata: unknown): LedgerProfile | null {
+  const settings = settingsOf(metadata);
+  const profile = settings?.ledgerProfile;
+  if (!profile || typeof profile !== "object") return null;
+  const value = profile as Record<string, unknown>;
+  return {
+    homeCurrency:
+      typeof value.homeCurrency === "string" ? value.homeCurrency : null,
+    multiCurrency:
+      typeof value.multiCurrency === "boolean" ? value.multiCurrency : null,
+    salesTax:
+      value.salesTax === "classic" || value.salesTax === "automated"
+        ? value.salesTax
+        : null,
+    checkedAt: typeof value.checkedAt === "string" ? value.checkedAt : ""
+  };
+}
+
+function settingsOf(metadata: unknown): Record<string, unknown> | undefined {
+  if (!metadata || typeof metadata !== "object") return;
+  const settings = (metadata as { settings?: unknown }).settings;
+  return settings && typeof settings === "object"
+    ? (settings as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * The ledger organization the integration's links were made with: every
+ * record, account, tax and dimension mapping names an id in that one
+ * organization. Stored at `metadata.settings.linkedOrganizationId`; a row
+ * from before the field links to whatever it is connected to.
+ */
+export function linkedOrganizationId(metadata: unknown): string | undefined {
+  const linked = settingsOf(metadata)?.linkedOrganizationId;
+  return typeof linked === "string" && linked.length > 0
+    ? linked
+    : connectedOrganizationId(metadata);
+}
+
+/**
+ * The integration is connected to another organization than its links were
+ * made with. Ledgers reuse id sequences across organizations, so a link
+ * would write to an unrelated record in the new one: sync stays locked
+ * until the old links are cleared (`resetIntegrationLinks`).
+ */
+export function pendingOrganizationChange(
+  metadata: unknown
+): { linked: string; connected: string } | null {
+  const connected = connectedOrganizationId(metadata);
+  const linked = linkedOrganizationId(metadata);
+  return connected && linked && connected !== linked
+    ? { linked, connected }
+    : null;
+}
+
+/** Why the sync switch cannot be turned on, beyond unmapped accounts and tax codes. */
+export type SyncSwitchBlocker =
+  | { code: "ORGANIZATION_CHANGED"; linked: string; connected: string }
+  | {
+      code: "HOME_CURRENCY_MISMATCH";
+      ledgerCurrency: string;
+      companyCurrency: string;
+    };
+
+/**
+ * The connection problems that keep sync off: links made in another ledger
+ * organization, and a ledger whose home currency is not the company's base
+ * currency (every amount Carbon sends would be booked in the wrong currency).
+ */
+export function syncSwitchBlockers(args: {
+  metadata: unknown;
+  /** The company's base currency code. */
+  baseCurrency: string | null;
+}): SyncSwitchBlocker[] {
+  const blockers: SyncSwitchBlocker[] = [];
+  const change = pendingOrganizationChange(args.metadata);
+  if (change) blockers.push({ code: "ORGANIZATION_CHANGED", ...change });
+  const ledgerCurrency = storedLedgerProfile(args.metadata)?.homeCurrency;
+  if (
+    ledgerCurrency &&
+    args.baseCurrency &&
+    ledgerCurrency.toUpperCase() !== args.baseCurrency.toUpperCase()
+  ) {
+    blockers.push({
+      code: "HOME_CURRENCY_MISMATCH",
+      ledgerCurrency,
+      companyCurrency: args.baseCurrency
+    });
+  }
+  return blockers;
+}
+
+/** What a sync-switch blocker tells the person turning sync on. */
+export function syncSwitchBlockerMessage(blocker: SyncSwitchBlocker): string {
+  switch (blocker.code) {
+    case "ORGANIZATION_CHANGED":
+      return `This integration is connected to another ledger company (${blocker.connected}) than the one its links were made in (${blocker.linked}). Start fresh with the connected company before turning on sync.`;
+    case "HOME_CURRENCY_MISMATCH":
+      return `The ledger keeps its books in ${blocker.ledgerCurrency} and this company in ${blocker.companyCurrency}. Connect a ledger company whose home currency is ${blocker.companyCurrency}.`;
+  }
+}
+
+/**
  * The integration metadata an OAuth (re)connection saves. A reconnect to the
  * SAME organization keeps every stored setting (posting families, pull cursor,
  * dimension slots, sync config) and only swaps the credentials; a new
  * organization starts from the defaults with sync off.
+ *
+ * The links stay with the organization they were made in: connecting another
+ * one keeps `linkedOrganizationId` pointing at the old one, which locks sync
+ * until the links are cleared. A company with no links (`hasLinks: false`)
+ * is linked to whatever it connects. Callers that cannot tell pass nothing,
+ * which keeps the old organization.
  */
+/** Providers with the "Send history from go-live date" action. */
+export const HISTORY_SEND_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/**
+ * Integration settings with a go-live date: the day sync is first turned on
+ * when none is set. Automatic sync creates nothing dated before it, which the
+ * ledger already holds (booked by hand, or as opening balances); "Send
+ * history from go-live date" sends it on request. A date already set stays.
+ */
+export function withGoLiveDate(
+  settings: Record<string, unknown>,
+  today: string
+): Record<string, unknown> {
+  const postingSync = (settings.postingSync ?? {}) as Record<string, unknown>;
+  if (
+    typeof postingSync.syncFromDate === "string" &&
+    postingSync.syncFromDate
+  ) {
+    return settings;
+  }
+  return { ...settings, postingSync: { ...postingSync, syncFromDate: today } };
+}
+
+/** An AR/AP or memo family of posting sync. */
+export type PostingSyncFamily = "ar" | "ap" | "creditMemo" | "supplierCredit";
+
+/** The family each synced document type belongs to. */
+export const DOCUMENT_SYNC_FAMILY: Partial<
+  Record<AccountingEntityType, PostingSyncFamily>
+> = {
+  invoice: "ar",
+  bill: "ap",
+  creditMemo: "creditMemo",
+  supplierCredit: "supplierCredit"
+};
+
+/**
+ * Stamp `today` as the start of every family whose mode changes to one that
+ * sends something. A family turned on, or switched between documents and
+ * journals, after go-live sends nothing dated before that day: the ledger
+ * already holds it, booked by hand or the old way. Others keep their date.
+ */
+export function withFamilyStartDates(args: {
+  previous: Record<PostingSyncFamily, string>;
+  next: Record<PostingSyncFamily, string>;
+  starts: Partial<Record<PostingSyncFamily, string>>;
+  today: string;
+}): Partial<Record<PostingSyncFamily, string>> {
+  const starts = { ...args.starts };
+  for (const family of Object.keys(args.next) as PostingSyncFamily[]) {
+    if (
+      args.next[family] !== "none" &&
+      args.next[family] !== args.previous[family]
+    ) {
+      starts[family] = args.today;
+    }
+  }
+  return starts;
+}
+
+/**
+ * The date before which automatic sync holds back an unlinked document: the
+ * later of the go-live date and its family's start. Null when neither is set.
+ */
+export function syncHoldDate(
+  settings: {
+    syncFromDate?: string | null;
+    familyStartDates?: Partial<Record<PostingSyncFamily, string>>;
+  },
+  family: PostingSyncFamily | null | undefined
+): string | null {
+  const dates = [
+    settings.syncFromDate?.slice(0, 10),
+    family ? settings.familyStartDates?.[family]?.slice(0, 10) : undefined
+  ].filter((date): date is string => Boolean(date));
+  if (dates.length === 0) return null;
+  return dates.reduce((latest, date) => (date > latest ? date : latest));
+}
+
 export function metadataOnConnect(
   existingMetadata: unknown,
   organizationId: string,
-  credentials: Record<string, unknown>
+  credentials: Record<string, unknown>,
+  options: { hasLinks?: boolean; ledgerProfile?: LedgerProfile | null } = {}
 ): Record<string, unknown> {
   const sameOrganization =
     connectedOrganizationId(existingMetadata) === organizationId;
@@ -1123,12 +1343,19 @@ export function metadataOnConnect(
     previous.settings && typeof previous.settings === "object"
       ? (previous.settings as Record<string, unknown>)
       : {};
+  const previousLinked = linkedOrganizationId(existingMetadata);
+  const linked =
+    options.hasLinks === false || !previousLinked
+      ? organizationId
+      : previousLinked;
   return {
     ...previous,
     syncConfig: previous.syncConfig ?? DEFAULT_SYNC_CONFIG,
     settings: {
       ...previousSettings,
-      syncEnabled: syncEnabledOnConnect(existingMetadata, organizationId)
+      syncEnabled: syncEnabledOnConnect(existingMetadata, organizationId),
+      linkedOrganizationId: linked,
+      ...(options.ledgerProfile ? { ledgerProfile: options.ledgerProfile } : {})
     },
     credentials
   };
@@ -1279,6 +1506,8 @@ export const ContactSchema = z.object({
   mobilePhone: withNullable(z.string()),
   fax: withNullable(z.string()),
   homePhone: withNullable(z.string()),
+  /** False when the record is inactive in Carbon; the provider record follows. */
+  active: z.boolean().optional(),
   isVendor: z.boolean(),
   isCustomer: z.boolean(),
   addresses: z.array(

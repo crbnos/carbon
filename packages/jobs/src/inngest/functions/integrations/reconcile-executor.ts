@@ -18,6 +18,7 @@ import {
   CHARGE_CREDIT_PROVIDERS,
   CHARGE_NATIVE_VOID_PROVIDERS,
   type ChargePolicyInput,
+  DOCUMENT_SYNC_FAMILY,
   type GlobalSyncConfig,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
@@ -27,6 +28,7 @@ import {
   SpendProviderID,
   type SyncContext,
   type SyncEntityType,
+  syncHoldDate,
   type SyncProvider,
   transitionOperation
 } from "@carbon/ee/accounting";
@@ -66,13 +68,22 @@ const SNAPSHOT_TABLES: Record<
     table: "journal",
     columns: "id, status, sourceType, reversalOfId"
   },
-  bill: { table: "purchaseInvoice", columns: "id, status, updatedAt" },
-  invoice: { table: "salesInvoice", columns: "id, status, updatedAt" },
+  bill: {
+    table: "purchaseInvoice",
+    columns: "id, status, updatedAt, postingDate"
+  },
+  invoice: {
+    table: "salesInvoice",
+    columns: "id, status, updatedAt, postingDate"
+  },
   charge: { table: "charge", columns: "id, status, type, updatedAt" },
   // No `type` column to read: unlike a charge, every reimbursement is
   // document-shaped, so there is nothing to discriminate per row.
   reimbursement: { table: "reimbursement", columns: "id, status, updatedAt" },
-  payment: { table: "payment", columns: "id, status, updatedAt" },
+  payment: {
+    table: "payment",
+    columns: "id, status, updatedAt, postingDate"
+  },
   customer: { table: "customer", columns: "id, updatedAt" },
   vendor: { table: "supplier", columns: "id, updatedAt" },
   item: { table: "item", columns: "id, updatedAt" },
@@ -82,7 +93,8 @@ const SNAPSHOT_TABLES: Record<
   // policy can resolve the family without a second read.
   creditMemo: {
     table: "memo",
-    columns: "id, status, direction, customerId, supplierId, updatedAt"
+    columns:
+      "id, status, direction, customerId, supplierId, updatedAt, postingDate"
   },
   supplierCredit: {
     table: "memo",
@@ -104,10 +116,15 @@ const NATIVE_VOID_PROVIDERS_BY_ENTITY: Partial<
   supplierCredit: MEMO_NATIVE_VOID_PROVIDERS
 };
 
-/** Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`). */
+/**
+ * Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`),
+ * QuickBooks voids an invoice and deletes a bill
+ * (`quickbooks-online/entities/void.ts`).
+ */
 const DEFAULT_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
   "rillet",
-  "xero"
+  "xero",
+  "quickbooks"
 ]);
 
 /** Whether the provider can void this document type natively. */
@@ -164,6 +181,7 @@ type SnapshotRow = {
   sourceType?: string | null;
   reversalOfId?: string | null;
   updatedAt?: string | null;
+  postingDate?: string | null;
 };
 
 type LedgerRow = {
@@ -218,6 +236,8 @@ export async function reconcileEntities(args: {
   /** Idempotency scope for this reconcile occasion (event id / run id). */
   scope: string;
   refs: ReconcileRef[];
+  /** The history send: documents dated before the go-live date go too. */
+  includeBeforeGoLive?: boolean;
 }): Promise<ReconcileSummary> {
   const summary = emptySummary();
   if (args.refs.length === 0) return summary;
@@ -521,6 +541,8 @@ export async function reconcileEntities(args: {
           ),
           journalEntryPushEnabled,
           entityPushEnabled,
+          goLiveDate: syncHoldDate(settings, DOCUMENT_SYNC_FAMILY[entityType]),
+          includeBeforeGoLive: args.includeBeforeGoLive === true,
           providerSupportsPaymentPush: PAYMENT_PUSH_PROVIDERS.has(
             args.providerId as ProviderID
           ),

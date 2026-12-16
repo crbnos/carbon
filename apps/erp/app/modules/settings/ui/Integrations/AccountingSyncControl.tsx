@@ -2,10 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { SyncSwitchBlocker } from "@carbon/ee/accounting";
 import { useAction } from "@carbon/query";
-import { Badge, Button, Switch, toast } from "@carbon/react";
+import { Badge, Button, Switch, toast, useDisclosure } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useSearchParams } from "react-router";
+import { Confirm } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 
 type AccountingSyncControlProps = {
@@ -14,6 +16,8 @@ type AccountingSyncControlProps = {
   unmappedRequiredCount: number;
   /** Used tax codes with no provider rate yet (Xero, QuickBooks Online); sync stays off while > 0. */
   unmappedTaxCodeCount?: number;
+  /** Connection problems that keep sync off (`syncSwitchBlockers`). */
+  blockers?: SyncSwitchBlocker[];
 };
 
 /**
@@ -25,10 +29,18 @@ type AccountingSyncControlProps = {
 export function AccountingSyncControl({
   enabled,
   unmappedRequiredCount,
-  unmappedTaxCodeCount = 0
+  unmappedTaxCodeCount = 0,
+  blockers = []
 }: AccountingSyncControlProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
+  const startFresh = useDisclosure();
+  const organizationChange = blockers.find(
+    (blocker) => blocker.code === "ORGANIZATION_CHANGED"
+  );
+  const currencyMismatch = blockers.find(
+    (blocker) => blocker.code === "HOME_CURRENCY_MISMATCH"
+  );
   const fetcher = useAction({
     onSuccess: ({ data }) => {
       if (!data) return;
@@ -42,7 +54,10 @@ export function AccountingSyncControl({
     ? fetcher.formData.get("syncEnabled") === "true"
     : enabled;
   const isBlocked =
-    !checked && (unmappedRequiredCount > 0 || unmappedTaxCodeCount > 0);
+    !checked &&
+    (unmappedRequiredCount > 0 ||
+      unmappedTaxCodeCount > 0 ||
+      blockers.length > 0);
 
   const openTab = (tab: string) =>
     setSearchParams(
@@ -79,6 +94,21 @@ export function AccountingSyncControl({
           ) : isBlocked ? (
             <>
               <Trans>Nothing is synced until you turn sync on.</Trans>
+              {organizationChange && (
+                <>
+                  {" "}
+                  <Trans>
+                    Connected to another company than the one Carbon's links
+                    belong to.
+                  </Trans>
+                </>
+              )}
+              {currencyMismatch?.code === "HOME_CURRENCY_MISMATCH" && (
+                <CurrencyMismatchText
+                  ledgerCurrency={currencyMismatch.ledgerCurrency}
+                  companyCurrency={currencyMismatch.companyCurrency}
+                />
+              )}
               {unmappedRequiredCount > 0 && (
                 <>
                   {" "}
@@ -107,7 +137,18 @@ export function AccountingSyncControl({
             </Trans>
           )}
         </p>
-        {isBlocked && unmappedRequiredCount > 0 && (
+        {isBlocked && organizationChange && (
+          <Button
+            variant="link"
+            size="sm"
+            className="self-start px-0"
+            isDisabled={!permissions.has({ "settings.integrations": "Edit" })}
+            onClick={startFresh.onOpen}
+          >
+            <Trans>Start fresh with this company</Trans>
+          </Button>
+        )}
+        {isBlocked && unmappedRequiredCount > 0 && !organizationChange && (
           <Button
             variant="link"
             size="sm"
@@ -117,7 +158,7 @@ export function AccountingSyncControl({
             <Trans>Open Account Mapping</Trans>
           </Button>
         )}
-        {isBlocked && unmappedTaxCodeCount > 0 && (
+        {isBlocked && unmappedTaxCodeCount > 0 && !organizationChange && (
           <Button
             variant="link"
             size="sm"
@@ -143,6 +184,35 @@ export function AccountingSyncControl({
           )
         }
       />
+      <Confirm
+        isOpen={startFresh.isOpen}
+        title={t`Start fresh with this company`}
+        text={t`Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone.`}
+        confirmText={t`Start fresh`}
+        confirmVariant="destructive"
+        onCancel={startFresh.onClose}
+        onSubmit={startFresh.onClose}
+      >
+        <input type="hidden" name="intent" value="reset-integration-links" />
+      </Confirm>
     </div>
+  );
+}
+
+function CurrencyMismatchText({
+  ledgerCurrency,
+  companyCurrency
+}: {
+  ledgerCurrency: string;
+  companyCurrency: string;
+}) {
+  return (
+    <>
+      {" "}
+      <Trans>
+        The provider's home currency is {ledgerCurrency}; this company's base
+        currency is {companyCurrency}.
+      </Trans>
+    </>
   );
 }

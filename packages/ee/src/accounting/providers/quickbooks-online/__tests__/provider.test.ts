@@ -15,6 +15,7 @@ import {
   isQboDuplicateNameError,
   type QboEnvironment,
   QboProvider,
+  qboLedgerProfile,
   toQboRequestId
 } from "../provider";
 
@@ -79,12 +80,179 @@ describe("QboProvider retried creates", () => {
     fetchMock.mock.calls.map(([url]) =>
       new URL(String(url)).searchParams.get("requestid")
     );
+  const validationFault = () =>
+    jsonResponse(
+      {
+        Fault: {
+          Error: [{ Message: "Invalid Reference Id", code: "2500" }],
+          type: "ValidationFault"
+        }
+      },
+      400
+    );
 
   // The create reached QuickBooks under the stable key before the customer
   // was renamed: Intuit answers with that customer as it was sent, and the
   // rename is written over it instead of creating a second customer.
+  it("writes this attempt's payload over the customer an earlier attempt created", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Customer: { Id: "1", SyncToken: "1", DisplayName: "After" }
+        })
+      );
+    const { provider } = makeProvider();
+
+    const customer = await provider.createCustomer(
+      { DisplayName: "After" } as never,
+      stable,
+      { attemptKey: attempt, refresh: true }
+    );
+
+    expect(customer).toMatchObject({ Id: "1", DisplayName: "After" });
+    expect(requestIds()).toEqual([toQboRequestId(stable), null, null]);
+    expect(requestInit(1)?.method).toBe("GET");
+    expect(JSON.parse(String(requestInit(2)?.body))).toEqual({
+      DisplayName: "After",
+      Id: "1",
+      SyncToken: "0",
+      sparse: true
+    });
+  });
+
+  // QuickBooks changes a record right after a create (automated sales tax
+  // recalculates), so the replayed SyncToken is stale: the update sends the
+  // token read back, or every Retry fails with a Stale Object fault.
+  it("updates the record an earlier attempt created with the SyncToken it reads back, not the replayed one", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoice: { Id: "148", SyncToken: "0" } })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoice: { Id: "148", SyncToken: "1" } })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoice: { Id: "148", SyncToken: "2" } })
+      );
+    const { provider } = makeProvider();
+
+    await provider.createInvoice(
+      { DocNumber: "AR000016" } as never,
+      buildQboRequestId("company-1", "invoice", "inv-16"),
+      { attemptKey: attempt, refresh: true }
+    );
+
+    expect(JSON.parse(String(requestInit(2)?.body))).toEqual({
+      DocNumber: "AR000016",
+      Id: "148",
+      SyncToken: "1",
+      sparse: true
+    });
+  });
+
   // A refused create made nothing, and Intuit may answer the stable key with
   // that refusal again: this attempt sends its own key.
+  it("creates under this attempt's key when the stable key is answered with a validation fault", async () => {
+    fetchMock.mockResolvedValueOnce(validationFault()).mockResolvedValueOnce(
+      jsonResponse({
+        Customer: { Id: "2", SyncToken: "0", DisplayName: "After" }
+      })
+    );
+    const { provider } = makeProvider();
+
+    const customer = await provider.createCustomer(
+      { DisplayName: "After" } as never,
+      stable,
+      { attemptKey: attempt, refresh: true }
+    );
+
+    expect(customer.Id).toBe("2");
+    expect(requestIds()).toEqual([
+      toQboRequestId(stable),
+      toQboRequestId(attempt)
+    ]);
+  });
+
+  // Live: two invoices for one new customer a second apart; the second
+  // create of the customer was answered 425 and the invoice stayed Failed.
+  it("waits and replays a create whose requestid is still in flight", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, 425))
+        .mockResolvedValueOnce(
+          jsonResponse({
+            Customer: { Id: "59", SyncToken: "0", DisplayName: "NovaSat" }
+          })
+        );
+      const { provider } = makeProvider();
+
+      const created = provider.createCustomer(
+        { DisplayName: "NovaSat" } as never,
+        stable
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+
+      await expect(created).resolves.toMatchObject({ Id: "59" });
+      expect(requestIds()).toEqual([
+        toQboRequestId(stable),
+        toQboRequestId(stable)
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // QuickBooks answers a create in closed books with 6200 and an update with
+  // 6210. Either is a person's fix (reopen the period), so it parks instead
+  // of failing with Intuit's text. A retry asks again under its own key: the
+  // stable key may replay the refusal after the books reopen.
+  it.each(["6200", "6210"])(
+    "parks a write refused by closed books (fault %s) as PERIOD_LOCKED",
+    async (code) => {
+      fetchMock.mockImplementation(async () =>
+        jsonResponse(
+          {
+            Fault: {
+              Error: [{ Message: "Account Period Closed", code }],
+              type: "ValidationFault"
+            }
+          },
+          400
+        )
+      );
+      const { provider } = makeProvider();
+
+      const create = provider.createInvoice(
+        { DocNumber: "AR000031", TxnDate: "2026-12-06" } as never,
+        buildQboRequestId("company-1", "invoice", "inv-1"),
+        { attemptKey: attempt, refresh: true }
+      );
+
+      await expect(create).rejects.toMatchObject({
+        failure: {
+          errorCode: "PERIOD_LOCKED",
+          warning: true,
+          metadata: { txnDate: "2026-12-06", qboFaultCode: code }
+        }
+      });
+      expect(requestIds()).toEqual([
+        toQboRequestId(buildQboRequestId("company-1", "invoice", "inv-1")),
+        toQboRequestId(attempt)
+      ]);
+    }
+  );
+
   // A server failure may have created the customer: a second key would make
   // a second one.
   // Intuit replays the stored response even after the record it names was
@@ -155,6 +323,158 @@ describe("QboProvider retried creates", () => {
 
   // Only Intuit's own "Object Not Found" says the record is gone; a read that
   // fails for any other reason must not make a second document.
+});
+
+describe("QboProvider removes what Carbon voided", () => {
+  const read = (envelope: string, syncToken: string) =>
+    jsonResponse({ [envelope]: { Id: "160", SyncToken: syncToken } });
+
+  it.each([
+    {
+      resource: "invoice" as const,
+      envelope: "Invoice",
+      path: "/invoice?operation=void",
+      body: { Id: "160", SyncToken: "3" }
+    },
+    {
+      resource: "creditmemo" as const,
+      envelope: "CreditMemo",
+      path: "/creditmemo?operation=delete",
+      body: { Id: "160", SyncToken: "3" }
+    },
+    {
+      resource: "payment" as const,
+      envelope: "Payment",
+      path: "/payment?operation=update&include=void",
+      body: { Id: "160", SyncToken: "3", sparse: true }
+    }
+  ])(
+    "sends $resource's removal with the SyncToken it reads",
+    async ({ resource, envelope, path, body }) => {
+      fetchMock
+        .mockResolvedValueOnce(read(envelope, "3"))
+        .mockResolvedValueOnce(read(envelope, "4"));
+      const { provider } = makeProvider();
+
+      await provider.removeTransaction(resource, "160");
+
+      expect(requestUrl(1)).toContain(path);
+      expect(JSON.parse(String(requestInit(1)?.body))).toEqual(body);
+    }
+  );
+
+  it("is done when QuickBooks no longer has the record", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          Fault: {
+            Error: [{ Message: "Object Not Found", code: "610" }],
+            type: "ValidationFault"
+          }
+        },
+        400
+      )
+    );
+    const { provider } = makeProvider();
+
+    await provider.removeTransaction("invoice", "160");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws QuickBooks' refusal so the void is never silent", async () => {
+    fetchMock.mockResolvedValueOnce(read("Invoice", "3")).mockResolvedValueOnce(
+      jsonResponse(
+        {
+          Fault: {
+            Error: [
+              { Message: "Transaction has a linked payment", code: "6540" }
+            ],
+            type: "ValidationFault"
+          }
+        },
+        400
+      )
+    );
+    const { provider } = makeProvider();
+
+    await expect(provider.removeTransaction("invoice", "160")).rejects.toThrow(
+      AccountingApiError
+    );
+  });
+});
+
+describe("QuickBooks ledger profile", () => {
+  const checkedAt = "2026-12-07T08:00:00.000Z";
+
+  // The three sandbox shapes seen live: classic US, US with Automated Sales
+  // Tax and multicurrency on, UK with VAT.
+  it.each([
+    {
+      ledger: "a US company on classic sales tax",
+      preferences: {
+        CurrencyPrefs: {
+          MultiCurrencyEnabled: false,
+          HomeCurrency: { value: "USD" }
+        },
+        TaxPrefs: { UsingSalesTax: true, TaxGroupCodeRef: { value: "2" } }
+      },
+      profile: {
+        homeCurrency: "USD",
+        multiCurrency: false,
+        salesTax: "classic"
+      }
+    },
+    {
+      ledger: "a US company on Automated Sales Tax with multicurrency on",
+      preferences: {
+        CurrencyPrefs: {
+          MultiCurrencyEnabled: true,
+          HomeCurrency: { value: "USD" }
+        },
+        TaxPrefs: { UsingSalesTax: true, PartnerTaxEnabled: true }
+      },
+      profile: {
+        homeCurrency: "USD",
+        multiCurrency: true,
+        salesTax: "automated"
+      }
+    },
+    {
+      ledger: "a UK company",
+      preferences: {
+        CurrencyPrefs: {
+          MultiCurrencyEnabled: true,
+          HomeCurrency: { value: "GBP" }
+        },
+        TaxPrefs: { UsingSalesTax: true }
+      },
+      profile: { homeCurrency: "GBP", multiCurrency: true, salesTax: "classic" }
+    }
+  ])("reads $ledger", ({ preferences, profile }) => {
+    expect(qboLedgerProfile(preferences as never, checkedAt)).toEqual({
+      ...profile,
+      checkedAt
+    });
+  });
+
+  it("reads Preferences once per provider, and reports an unreadable one as unknown", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ Fault: {} }, 500));
+    const { provider } = makeProvider();
+
+    expect(await provider.getLedgerProfile()).toBeNull();
+    expect(await provider.getLedgerProfile()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // A dropped connection on the Preferences read rejected the kept promise,
+  // so every push in the run that asked for the profile failed.
+  it("reports a Preferences read that throws as unknown", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    const { provider } = makeProvider();
+
+    await expect(provider.getLedgerProfile()).resolves.toBeNull();
+  });
 });
 
 describe("QboProvider refresh-on-401", () => {

@@ -47,6 +47,7 @@ import {
   withTransaction
 } from "@carbon/database/client";
 import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import { equals, round } from "@carbon/database/precision";
 import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
@@ -148,6 +149,7 @@ import {
   getProviderIntegration,
   isAccountingSyncEnabled,
   planSyncOperationRetry,
+  type LedgerProfile,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
@@ -938,16 +940,28 @@ export async function pieceConnectRefusal(
     (i) => i.id === args.integrationId
   );
   if (!integration?.active) return "unavailable";
-  if (
-    !isIntegrationWhitelisted(args.integrationId) &&
-    !(await companyHasFeature(client, args.companyId, {
-      feature: "INTEGRATIONS"
-    }))
-  ) {
-    return "plan-required";
-  }
+  const planRefusal = await integrationPlanRefusal(client, args);
+  if (planRefusal) return planRefusal;
   if (await isIntegrationInstallWithheld(client, args)) return "coming-soon";
   return null;
+}
+
+/**
+ * "plan-required" when the company's plan has no integrations and this one is
+ * not always available. The install action checks it; a connect route or an
+ * OAuth callback that installs on its own must too, or a direct link installs
+ * past the plan.
+ */
+export async function integrationPlanRefusal(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; integrationId: string }
+): Promise<"plan-required" | null> {
+  if (isIntegrationWhitelisted(args.integrationId)) return null;
+  return (await companyHasFeature(client, args.companyId, {
+    feature: "INTEGRATIONS"
+  }))
+    ? null
+    : "plan-required";
 }
 
 /**
@@ -10398,6 +10412,78 @@ export function panelResponse(
     : data(result.data.body, { status: result.data.status, headers });
 }
 
+/**
+ * The connected ledger's profile, read now (home currency, multicurrency,
+ * sales-tax mode), or null when the provider reports none or the read
+ * fails: a failed read checks nothing rather than blocking sync.
+ */
+export async function readLedgerProfile(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<LedgerProfile | null> {
+  if (!TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) return null;
+  try {
+    const provider = await getTaxMappingProvider(
+      client,
+      companyId,
+      integrationId
+    );
+    const ledger = provider.client;
+    return "getLedgerProfile" in ledger
+      ? ((await ledger.getLedgerProfile()) ?? null)
+      : null;
+  } catch (error) {
+    getLogger("erp", "settings", "integrations").warning(
+      "Failed to read the ledger profile",
+      { companyId, integrationId, error }
+    );
+    return null;
+  }
+}
+
+/** The company's base currency code. */
+export async function getCompanyBaseCurrencyCode(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<{ data: string | null; error: unknown }> {
+  const { data, error } = await client
+    .from("company")
+    .select("baseCurrencyCode")
+    .eq("id", companyId)
+    .single();
+  if (error) return { data: null, error };
+  return { data: data?.baseCurrencyCode ?? null, error: null };
+}
+
+/** A tax rate fraction as the percent the Tax Rates tab shows (0.0825 → "8.25%"). */
+function formatTaxRate(rate: number): string {
+  return `${round(rate * 100, 4)}%`;
+}
+
+/**
+ * The refusal for the first mapping whose provider rate charges another
+ * percentage than its Carbon code does today, or null. Such a mapping parks
+ * every document that uses the code. Reverse Charge codes are left out by the
+ * caller: they charge no tax and have their own rule.
+ */
+export function taxMappingRateMismatch(
+  mappings: {
+    codeName: string;
+    /** The Carbon code's charged rate today, as a fraction. */
+    charged: number;
+    direction: TaxDirection;
+    option: Pick<TaxRateOption, "name" | "rate">;
+  }[]
+): string | null {
+  const mismatch = mappings.find(
+    ({ charged, option }) => !equals(charged, option.rate)
+  );
+  if (!mismatch) return null;
+  const { codeName, charged, direction, option } = mismatch;
+  return `${codeName} charges ${formatTaxRate(charged)} and ${option.name} charges ${formatTaxRate(option.rate)}. Map it to a ${direction} rate of ${formatTaxRate(charged)}.`;
+}
+
 /** The providers that map Carbon tax codes to their own tax rates. */
 export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
   ProviderID.XERO,
@@ -11674,6 +11760,14 @@ export async function startIntegrationConnect(
   const oauth: OAuthConfig | undefined =
     "oauth" in integration ? integration.oauth : undefined;
   if (!oauth) return refused("not-oauth");
+
+  // Before consent, as the install action does: a direct link must not install
+  // past the plan.
+  const planRefusal = await integrationPlanRefusal(caller.client, {
+    companyId,
+    integrationId
+  });
+  if (planRefusal) return refused(planRefusal);
 
   if (
     await isIntegrationInstallWithheld(caller.client, {

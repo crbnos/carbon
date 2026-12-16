@@ -4,15 +4,20 @@
 
 import type { KyselyTx } from "@carbon/database/client";
 import { resolveOrCreateRemoteCounterpart } from "../../../core/counterpart";
-import type { Accounting } from "../../../core/types";
+import type { Accounting, ShouldSyncContext } from "../../../core/types";
 import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
 import { qboCreateRetry } from "../provider";
 import {
+  assertQboKeepsInactive,
   escapeQboQueryValue,
+  findUnlinkedPartiesByName,
+  inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
+  pickPartyByName,
   QboEntitySyncer,
+  qboPartyCurrencyRef,
   type QboWriteOmit,
   toQboNameExistsError,
   updateWithSyncTokenRetry
@@ -46,6 +51,9 @@ type SupplierRow = {
   addressLine2: string | null;
   city: string | null;
   postalCode: string | null;
+  supplierStatus: string | null;
+  stateProvince: string | null;
+  countryCode: string | null;
   contactFirstName: string | null;
   contactLastName: string | null;
   contactEmail: string | null;
@@ -97,6 +105,7 @@ export class QboVendorSyncer extends QboEntitySyncer<
         "supplier.id",
         "supplier.name",
         "supplier.companyId",
+        "supplier.supplierStatus",
         "supplierTax.taxId as taxId",
         "supplier.phone",
         "supplier.fax",
@@ -108,6 +117,8 @@ export class QboVendorSyncer extends QboEntitySyncer<
         "address.addressLine2",
         "address.city",
         "address.postalCode",
+        "address.stateProvince",
+        "address.countryCode",
         "contact.firstName as contactFirstName",
         "contact.lastName as contactLastName",
         "contact.email as contactEmail",
@@ -149,8 +160,8 @@ export class QboVendorSyncer extends QboEntitySyncer<
           line1: r.addressLine1 ?? null,
           line2: r.addressLine2 ?? null,
           city: r.city ?? null,
-          country: null,
-          region: null,
+          country: r.countryCode ?? null,
+          region: r.stateProvince ?? null,
           postalCode: r.postalCode ?? null
         }));
 
@@ -172,6 +183,7 @@ export class QboVendorSyncer extends QboEntitySyncer<
         mobilePhone: first.contactMobilePhone ?? null,
         fax: first.fax ?? null,
         homePhone: first.contactHomePhone ?? null,
+        active: first.supplierStatus !== "Inactive",
         isVendor: true,
         isCustomer: false,
         addresses,
@@ -219,12 +231,29 @@ export class QboVendorSyncer extends QboEntitySyncer<
   protected async mapToRemote(
     local: Accounting.Contact
   ): Promise<Omit<Qbo.Vendor, QboWriteOmit>> {
-    return mapContactToQboContact(local, "vendor");
+    const payload = mapContactToQboContact(local, "vendor");
+    const currencyRef = qboPartyCurrencyRef(
+      await this.qboProvider.getLedgerProfile(),
+      local.currencyCode
+    );
+    return currencyRef ? { ...payload, CurrencyRef: currencyRef } : payload;
   }
 
   // =================================================================
   // 5. TRANSFORMATION (QBO -> Carbon)
   // =================================================================
+
+  protected override shouldSync(
+    context: ShouldSyncContext<Accounting.Contact, Qbo.Vendor>
+  ): boolean | string {
+    if (context.direction !== "push") return true;
+    return (
+      inactivePartyCreateSkip({
+        isFirstSync: context.isFirstSync,
+        active: context.localEntity?.active
+      }) ?? true
+    );
+  }
 
   protected async mapToLocal(
     remote: Qbo.Vendor
@@ -241,18 +270,23 @@ export class QboVendorSyncer extends QboEntitySyncer<
     data: Partial<Accounting.Contact>,
     remoteId: string
   ): Promise<string> {
-    let existingLocalId = await this.getLocalId(remoteId);
+    const existingLocalId = await this.getLocalId(remoteId);
 
-    // Smart match by name during backfill (QBO DisplayNames and Carbon
-    // supplier names are both unique per company).
+    // No link yet (an import, or a record new in QuickBooks): a Carbon record
+    // of the same name is linked as it is. The import used to overwrite its
+    // phone, contact and email with QuickBooks' values.
     if (!existingLocalId && data.name) {
-      const match = await tx
-        .selectFrom("supplier")
-        .select("id")
-        .where("name", "=", data.name)
-        .where("companyId", "=", this.companyId)
-        .executeTakeFirst();
-      existingLocalId = match?.id ?? null;
+      const matchedId = pickPartyByName(
+        data.name,
+        await findUnlinkedPartiesByName(tx, {
+          table: "supplier",
+          entityType: "vendor",
+          integration: this.provider.id,
+          companyId: this.companyId,
+          name: data.name
+        })
+      );
+      if (matchedId) return matchedId;
     }
 
     const supplierId = await this.upsertSupplier(tx, data, existingLocalId);
@@ -390,13 +424,23 @@ export class QboVendorSyncer extends QboEntitySyncer<
       }
 
       const remoteId = existingRemoteId;
+      // QuickBooks fixes a party's currency at create: an update leaves it out.
+      const { CurrencyRef: _fixedAtCreate, ...updatable } = data;
       const updated = await updateWithSyncTokenRetry({
         entityLabel: "vendor",
         remoteId,
-        fetchCurrent: () => this.qboProvider.getVendor(remoteId),
+        fetchCurrent: async () => {
+          const current = await this.qboProvider.getVendor(remoteId);
+          assertQboKeepsInactive({
+            entityLabel: "vendor",
+            current,
+            payload: updatable
+          });
+          return current;
+        },
         update: (syncToken) =>
           this.qboProvider.updateVendor({
-            ...data,
+            ...updatable,
             Id: remoteId,
             SyncToken: syncToken
           })

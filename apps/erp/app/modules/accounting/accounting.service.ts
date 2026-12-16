@@ -4103,7 +4103,9 @@ const TERMINAL_SYNC_OPERATION_STATUSES = new Set([
  * The "External GL sync complete" close auto-check (autoCheckKey
  * "external-gl-sync"): every journal posted into the period must carry a
  * terminal disposition (Completed / Excluded / Skipped) in the
- * accountingSyncOperation ledger for EVERY active accounting integration.
+ * accountingSyncOperation ledger for EVERY active accounting integration,
+ * and no invoice, bill, credit or payment posted into the period may have a
+ * Failed or Warning latest operation (`getPeriodRefusedSyncDocuments`).
  * Posting sync is ALWAYS-ON when an integration is connected, so the check
  * gates on integration presence alone — it auto-passes (failing false,
  * count 0) only when NO active accounting integration exists. A reversal
@@ -4156,13 +4158,26 @@ export async function getPeriodExternalGlSyncReadiness(
   );
 
   const journalRows = journals.data ?? [];
-  if (journalRows.length === 0) {
-    return { failing: false, count: 0, postingSyncEnabled: true };
-  }
 
   // Distinct journals missing a terminal disposition for at least one
   // enabled integration. Bounded loop: at most three integrations.
   const undelivered = new Set<string>();
+  const refusedDocuments = await getPeriodRefusedSyncDocuments(client, {
+    companyId,
+    startDate,
+    endDate,
+    integrationIds: enabledIntegrationIds
+  });
+  for (const documentId of refusedDocuments) {
+    undelivered.add(documentId);
+  }
+  if (journalRows.length === 0) {
+    return {
+      failing: undelivered.size > 0,
+      count: undelivered.size,
+      postingSyncEnabled: true
+    };
+  }
   for (const integrationId of enabledIntegrationIds) {
     const operations = await fetchAllFromTable<{
       entityId: string;
@@ -4207,6 +4222,113 @@ export async function getPeriodExternalGlSyncReadiness(
     count: undelivered.size,
     postingSyncEnabled: true
   };
+}
+
+/**
+ * The documents a period-close sync check counts besides journals: the
+ * table each is read from, and the operation entity types it syncs as.
+ */
+const SYNCED_DOCUMENT_SOURCES = [
+  { table: "salesInvoice", entityTypes: ["invoice"] },
+  { table: "purchaseInvoice", entityTypes: ["bill"] },
+  { table: "memo", entityTypes: ["creditMemo", "supplierCredit"] },
+  { table: "payment", entityTypes: ["payment"] }
+] as const;
+
+/** A document whose latest operation is one of these is not in the ledger. */
+const REFUSED_SYNC_OPERATION_STATUSES = new Set(["Failed", "Warning"]);
+
+/**
+ * Invoices, bills, credits and payments posted in the period whose latest
+ * sync operation, for any of the integrations, is Failed or Warning. A
+ * refused document is as missing from the external ledger as an undelivered
+ * journal, and its journal is Excluded as document-backed, so the journal
+ * check alone passed the close with it missing. A pulled payment's refusal,
+ * keyed by the provider's id, counts against the Carbon payment it is linked
+ * to. A failed evidence read fails closed: every document of that source
+ * counts.
+ */
+async function getPeriodRefusedSyncDocuments(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    startDate: string;
+    endDate: string;
+    integrationIds: string[];
+  }
+): Promise<Set<string>> {
+  const refused = new Set<string>();
+  for (const source of SYNCED_DOCUMENT_SOURCES) {
+    const documents = await fetchAllFromTable<{ id: string }>(
+      client,
+      source.table,
+      "id",
+      (query: any) =>
+        query
+          .eq("companyId", args.companyId)
+          .gte("postingDate", args.startDate)
+          .lte("postingDate", args.endDate)
+          .order("id", { ascending: true })
+    );
+    if (documents.error) {
+      // Unread, the source's documents are unknown: one stand-in holds the
+      // close rather than none passing it.
+      refused.add(`unreadable:${source.table}`);
+      continue;
+    }
+    const documentIds = new Set((documents.data ?? []).map((row) => row.id));
+    if (documentIds.size === 0) continue;
+    for (const integrationId of args.integrationIds) {
+      const operations = await fetchAllFromTable<{
+        entityId: string;
+        status: string;
+      }>(client, "accountingSyncOperation", "entityId, status", (query: any) =>
+        query
+          .eq("companyId", args.companyId)
+          .eq("integration", integrationId)
+          .in("entityType", [...source.entityTypes])
+          .order("createdAt", { ascending: false })
+          .order("id", { ascending: false })
+      );
+      if (operations.error) {
+        for (const id of documentIds) refused.add(id);
+        continue;
+      }
+      const latestStatusByEntityId = new Map<string, string>();
+      for (const operation of operations.data ?? []) {
+        if (!latestStatusByEntityId.has(operation.entityId)) {
+          latestStatusByEntityId.set(operation.entityId, operation.status);
+        }
+      }
+      const unresolved: string[] = [];
+      for (const [entityId, status] of latestStatusByEntityId) {
+        if (!REFUSED_SYNC_OPERATION_STATUSES.has(status)) continue;
+        if (documentIds.has(entityId)) refused.add(entityId);
+        else if (source.table === "payment") unresolved.push(entityId);
+      }
+      // A pulled payment's operation is keyed by the provider's id: a
+      // refusal there (the provider changed a payment Carbon recorded)
+      // leaves the two ledgers disagreeing on the Carbon payment it maps to.
+      for (const chunk of chunkArray(unresolved, 100)) {
+        const mapped = await client
+          .from("externalIntegrationMapping")
+          .select("entityId")
+          .eq("companyId", args.companyId)
+          .eq("integration", integrationId)
+          .eq("entityType", "payment")
+          .in("externalId", chunk);
+        if (mapped.error) {
+          for (const id of documentIds) refused.add(id);
+          break;
+        }
+        for (const row of mapped.data ?? []) {
+          const paymentId = row.entityId.split(":")[0] ?? row.entityId;
+          if (documentIds.has(paymentId)) refused.add(paymentId);
+        }
+      }
+    }
+  }
+  return refused;
 }
 
 /** What a new run for the period would hold now, or why it is unknown. */
@@ -5162,7 +5284,7 @@ export async function computePeriodReadiness(
       autoCheckKey: "external-gl-sync",
       severity: "Blocker",
       label:
-        "Posted journal entries not yet delivered to the external accounting system",
+        "Posted journal entries and documents not yet delivered to the external accounting system",
       failing: externalGlSync.failing,
       count: externalGlSync.count
     },

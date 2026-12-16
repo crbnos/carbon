@@ -3,17 +3,25 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
+import { sql } from "kysely";
 import { getAccountMappings } from "../../../core/account-mapping";
 import { createMappingService } from "../../../core/external-mapping";
-import { JournalEntrySyncError, roundCurrency } from "../../../core/posting";
+import type { LedgerProfile } from "../../../core/models";
+import {
+  JournalEntrySyncError,
+  type JournalEntrySyncFailure,
+  roundCurrency
+} from "../../../core/posting";
 import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
   getPushedVersion,
   type SyncResult,
-  stopsBatch
+  stopsBatch,
+  toSyncResultError
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import {
@@ -86,6 +94,55 @@ export function buildQboDocNumberFields(
     PrivateNote: extraNote ? `${carrier} | ${extraNote}` : carrier,
     source: "privateNote"
   };
+}
+
+/**
+ * The refusal for a document QuickBooks would misstate: with multicurrency
+ * off it ignores the currency and books every amount as home currency, so a
+ * EUR invoice of 921.50 becomes 921.50 dollars. Null when the document can go,
+ * or when the company's profile is unknown.
+ */
+export function qboCurrencyRefusal(
+  profile: LedgerProfile | null,
+  args: { currencyCode: string | null | undefined; subject: string }
+): JournalEntrySyncFailure | null {
+  const home = profile?.homeCurrency;
+  if (!home || profile.multiCurrency !== false) return null;
+  const currency = args.currencyCode?.toUpperCase();
+  if (!currency || currency === home.toUpperCase()) return null;
+  return {
+    errorCode: "PROVIDER_SETTING",
+    warning: true,
+    message: `Cannot sync ${args.subject} in ${currency}: multicurrency is off in QuickBooks Online, so it would book the ${currency} amounts as ${home}. Turn on multicurrency in QuickBooks Online (Settings, Advanced, Currency), then retry.`,
+    metadata: { currencyCode: currency, homeCurrency: home }
+  };
+}
+
+/**
+ * The currency a new QuickBooks customer or vendor is created in. QuickBooks
+ * fixes a party's currency when it is created and refuses a document in any
+ * other ("You can only use one foreign currency per transaction"), so with
+ * multicurrency on a foreign party is created in its own currency. Undefined
+ * for a home-currency party, while multicurrency is off, or when the
+ * company's profile is unknown.
+ */
+export function qboPartyCurrencyRef(
+  profile: LedgerProfile | null,
+  currencyCode: string | null | undefined
+): Qbo.Ref | undefined {
+  const home = profile?.homeCurrency;
+  if (!home || profile.multiCurrency !== true || !currencyCode) return;
+  const currency = currencyCode.toUpperCase();
+  return currency === home.toUpperCase() ? undefined : { value: currency };
+}
+
+/** Refuse a document QuickBooks would misstate, before any dependency is written. */
+export async function assertQboKeepsCurrency(
+  provider: QboProvider,
+  args: { currencyCode: string | null | undefined; subject: string }
+): Promise<void> {
+  const refusal = qboCurrencyRefusal(await provider.getLedgerProfile(), args);
+  if (refusal) throw new JournalEntrySyncError(refusal);
 }
 
 /**
@@ -323,8 +380,28 @@ export function mapContactToQboContact(
           PostalCode: address.postalCode ?? undefined
         }
       : undefined,
-    Active: true
+    Active: local.active ?? true
   };
+}
+
+/**
+ * Refuse an update that would reactivate a QuickBooks record someone
+ * inactivated there (QuickBooks names it "… (deleted)"): the push sent
+ * Active true and Carbon's name, undoing the inactivation unasked.
+ * @throws the REMOTE_INACTIVE Warning
+ */
+export function assertQboKeepsInactive(args: {
+  entityLabel: "customer" | "vendor";
+  current: { Active?: boolean; DisplayName?: string } | null;
+  payload: { Active?: boolean };
+}): void {
+  if (args.current?.Active !== false || args.payload.Active === false) return;
+  throw new JournalEntrySyncError({
+    errorCode: "REMOTE_INACTIVE",
+    warning: true,
+    message: `The ${args.entityLabel} "${args.current.DisplayName ?? ""}" is inactive in QuickBooks Online: reactivate it there, or mark it inactive in Carbon, then retry`,
+    metadata: { displayName: args.current.DisplayName ?? null }
+  });
 }
 
 /**
@@ -567,6 +644,8 @@ export abstract class QboEntitySyncer<
         };
       }
 
+      // Throttled: the drain retries it later instead of failing it.
+      if (stopsBatch(err)) throw err;
       logger.error("Push failed", {
         syncer: this.constructor.name,
         entityId,
@@ -576,7 +655,7 @@ export abstract class QboEntitySyncer<
         status: "error",
         action: "none",
         localId: entityId,
-        error: err instanceof Error ? err.message : String(err)
+        error: toSyncResultError(err)
       };
     }
   }
@@ -593,4 +672,141 @@ export abstract class QboEntitySyncer<
   ): Promise<BatchSyncResult> {
     return this.pushEach(entityIds);
   }
+}
+
+/** A party name compared without case or repeated spaces. */
+export function normalizePartyName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * The Carbon record a pulled QuickBooks customer or vendor stands for, by
+ * name, when no link exists yet: an exact name first, else the only record
+ * whose name differs by case or spacing. A record already linked to another
+ * QuickBooks record is never taken. Null when none, or when the match is
+ * ambiguous.
+ */
+export function pickPartyByName(
+  name: string,
+  candidates: { id: string; name: string }[]
+): string | null {
+  const exact = candidates.filter((candidate) => candidate.name === name);
+  if (exact.length === 1) return exact[0]!.id;
+  const wanted = normalizePartyName(name);
+  const loose = candidates.filter(
+    (candidate) => normalizePartyName(candidate.name) === wanted
+  );
+  return loose.length === 1 ? loose[0]!.id : null;
+}
+
+/** Unlinked Carbon customers or suppliers whose name matches, loosely. */
+export async function findUnlinkedPartiesByName(
+  tx: KyselyTx,
+  args: {
+    table: "customer" | "supplier";
+    entityType: "customer" | "vendor";
+    integration: string;
+    companyId: string;
+    name: string;
+  }
+): Promise<{ id: string; name: string }[]> {
+  return (await (tx as any)
+    .selectFrom(args.table)
+    .select(["id", "name"])
+    .where("companyId", "=", args.companyId)
+    .where(
+      sql`lower(btrim(regexp_replace(name, '[[:space:]]+', ' ', 'g')))`,
+      "=",
+      normalizePartyName(args.name)
+    )
+    .where(({ not, exists, selectFrom }: any) =>
+      not(
+        exists(
+          selectFrom("externalIntegrationMapping")
+            .select("id")
+            .where("externalIntegrationMapping.companyId", "=", args.companyId)
+            .where(
+              "externalIntegrationMapping.integration",
+              "=",
+              args.integration
+            )
+            .where(
+              "externalIntegrationMapping.entityType",
+              "=",
+              args.entityType
+            )
+            .whereRef(
+              "externalIntegrationMapping.entityId",
+              "=",
+              `${args.table}.id` as any
+            )
+        )
+      )
+    )
+    .execute()) as { id: string; name: string }[];
+}
+
+/**
+ * The QuickBooks document Carbon should write to under the number it sends.
+ * One for the same party and total is the same document (booked by hand
+ * before go-live, or made by a push whose response was lost): Carbon links
+ * and updates it. The same party at another total, or several matches, is
+ * ambiguous and refuses: linking could overwrite an unrelated document and
+ * creating could book it twice. The number used only by other parties is
+ * normal overlap between two numbering schemes: create. Totals compare to
+ * the cent.
+ */
+export function pickDocumentCounterpart(args: {
+  label: "invoice" | "bill";
+  docNumber: string;
+  partyRemoteId: string;
+  total: number;
+  candidates: Array<{
+    Id: string;
+    TotalAmt?: number;
+    CustomerRef?: { value: string };
+    VendorRef?: { value: string };
+  }>;
+}): { link: string } | { conflict: JournalEntrySyncError } | null {
+  const sameParty = args.candidates.filter(
+    (candidate) =>
+      (candidate.CustomerRef ?? candidate.VendorRef)?.value ===
+      args.partyRemoteId
+  );
+  if (sameParty.length === 0) return null;
+  const sameTotal = sameParty.filter(
+    (candidate) =>
+      round(candidate.TotalAmt ?? Number.NaN, 2) === round(args.total, 2)
+  );
+  if (sameParty.length === 1 && sameTotal.length === 1) {
+    return { link: sameTotal[0]!.Id };
+  }
+  return {
+    conflict: new JournalEntrySyncError({
+      errorCode: "DOCUMENT_NUMBER_CONFLICT",
+      warning: true,
+      message:
+        sameParty.length > 1
+          ? `QuickBooks Online has ${sameParty.length} ${args.label}s numbered ${args.docNumber} for this party: remove the extra ones there, then retry`
+          : `QuickBooks Online already has ${args.label} ${args.docNumber} for this party at ${sameParty[0]!.TotalAmt}, not ${args.total}: if it is this ${args.label}, correct it there; if not, renumber one of them; then retry`,
+      metadata: {
+        docNumber: args.docNumber,
+        remoteIds: sameParty.map((candidate) => candidate.Id)
+      }
+    })
+  };
+}
+
+/**
+ * Why a customer or vendor is not created in QuickBooks: inactive in Carbon
+ * and not linked yet, a new QuickBooks record would be made only to be
+ * inactivated (renamed "(deleted)"). Null when it goes.
+ */
+export function inactivePartyCreateSkip(args: {
+  isFirstSync: boolean;
+  active: boolean | undefined;
+}): string | null {
+  return args.isFirstSync && args.active === false
+    ? "Inactive in Carbon and not in QuickBooks Online: nothing to create"
+    : null;
 }

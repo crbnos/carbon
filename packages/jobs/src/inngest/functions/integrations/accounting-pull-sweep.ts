@@ -113,6 +113,13 @@ const emptySummary = (): SweepSummary => ({
   cursorAdvancedTo: null
 });
 
+/** Every document a change depends on; any one mapped keeps it. */
+export function dependencyRemoteIds(
+  dependency: NonNullable<ProviderChange["dependsOnMapping"]>
+): string[] {
+  return [dependency.remoteId, ...(dependency.alsoRemoteIds ?? [])];
+}
+
 /**
  * Drop changes whose dependsOnMapping is absent from
  * externalIntegrationMapping. Batched per dependency entity type; a
@@ -130,14 +137,12 @@ export async function filterChangesByDependencyMapping(
   const dependentsByType = new Map<AccountingEntityType, Set<string>>();
   for (const change of args.changes) {
     if (!change.dependsOnMapping) continue;
+    const ids = dependencyRemoteIds(change.dependsOnMapping);
     const existing = dependentsByType.get(change.dependsOnMapping.entityType);
     if (existing) {
-      existing.add(change.dependsOnMapping.remoteId);
+      for (const id of ids) existing.add(id);
     } else {
-      dependentsByType.set(
-        change.dependsOnMapping.entityType,
-        new Set([change.dependsOnMapping.remoteId])
-      );
+      dependentsByType.set(change.dependsOnMapping.entityType, new Set(ids));
     }
   }
 
@@ -190,11 +195,14 @@ export async function filterChangesByDependencyMapping(
   const kept: ProviderChange[] = [];
   let dependencySkipped = 0;
   for (const change of args.changes) {
+    const mapped = change.dependsOnMapping
+      ? mappedByType.get(change.dependsOnMapping.entityType)
+      : undefined;
     if (
       change.dependsOnMapping &&
-      !mappedByType
-        .get(change.dependsOnMapping.entityType)
-        ?.has(change.dependsOnMapping.remoteId)
+      !dependencyRemoteIds(change.dependsOnMapping).some((id) =>
+        mapped?.has(id)
+      )
     ) {
       dependencySkipped++;
       continue;
@@ -262,6 +270,7 @@ async function sweepCompanyProvider(args: {
   const updatedAts: Array<string | null> = listed.changes.map(
     (change) => change.updatedAt
   );
+  const heldUpdatedAts: Array<string | null> = [];
 
   // Enqueue one pull-from-accounting ledger operation, folding the result into
   // the summary. Shared by the normal change path and the deleted-payment
@@ -300,6 +309,7 @@ async function sweepCompanyProvider(args: {
       summary.enqueued++;
     } else {
       summary.cooldownSkipped++;
+      heldUpdatedAts.push(updatedAt);
     }
   };
 
@@ -384,7 +394,8 @@ async function sweepCompanyProvider(args: {
 
   const nextCursor = getAdvancedPullCursor({
     changedSince: cursorDecision.changedSince,
-    lastUpdatedTimes: updatedAts
+    lastUpdatedTimes: updatedAts,
+    heldUpdatedTimes: heldUpdatedAts
   });
 
   // Skip the no-op write when an unclamped stored cursor saw no newer

@@ -12,6 +12,7 @@ import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
 import { QuickBooks } from "@carbon/ee";
 import {
   getProviderIntegration,
+  hasIntegrationLinks,
   metadataOnConnect,
   ProviderID,
   type ProviderIntegrationMetadata
@@ -21,7 +22,10 @@ import { getLogger } from "@carbon/logger";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertCompanyIntegration } from "~/modules/settings/settings.service";
+import {
+  integrationPlanRefusal,
+  upsertCompanyIntegration
+} from "~/modules/settings/settings.service";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
@@ -69,6 +73,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return data({ error: "QuickBooks OAuth not configured" }, { status: 500 });
   }
 
+  // The connect route checks the plan too; a callback reached directly must
+  // not install past it.
+  if (
+    await integrationPlanRefusal(client, {
+      companyId,
+      integrationId: QuickBooks.id
+    })
+  ) {
+    return redirectExternal(
+      `${getAppUrl()}${path.to.integrations}?error=plan-required&integration=${QuickBooks.id}`,
+      { headers: { "Set-Cookie": consumedState.cookie } }
+    );
+  }
+
   // Intuit sends the company (realm) id alongside the auth code — no
   // discovery call needed (unlike Xero's GET /connections)
   const realmId = url.searchParams.get("realmId");
@@ -114,23 +132,63 @@ export async function loader({ request }: LoaderFunctionArgs) {
       );
     }
 
+    // A failed read keeps the old company's links attached: a wrong "no
+    // links" would let them write into the new company.
+    const links = await hasIntegrationLinks(client, {
+      companyId,
+      integration: QuickBooks.id
+    });
+    if (links.error) {
+      logger.error("Failed to check the QuickBooks integration's links", {
+        companyId,
+        error: links.error
+      });
+    }
+    const credentials = {
+      ...auth,
+      // Provider-specific fields live under providerMetadata (new
+      // credential shape) — legacy rows are upgraded on read
+      providerMetadata: { realmId }
+    };
+    const options = { hasLinks: links.data ?? true };
+
+    // The company now connected, read with its own tokens: its home currency
+    // and multicurrency switch gate the sync switch and the pre-flights.
+    let ledgerProfile = null;
+    try {
+      const connected = getProviderIntegration(
+        client,
+        companyId,
+        ProviderID.QUICKBOOKS,
+        metadataOnConnect(
+          existing.data?.metadata,
+          realmId,
+          credentials,
+          options
+        ) as ProviderIntegrationMetadata
+      );
+      ledgerProfile = (await connected.getLedgerProfile?.()) ?? null;
+    } catch (error) {
+      logger.warning("Failed to read the QuickBooks company's preferences", {
+        companyId,
+        error
+      });
+    }
+
     // Sync starts off on a new connection so accounts can be mapped first; a
     // reconnect to the same organization keeps the switch and every setting.
-
     const createdQuickBooksIntegration = await upsertCompanyIntegration(
       client,
       {
         id: QuickBooks.id,
         active: true,
         // @ts-expect-error
-        metadata: metadataOnConnect(existing.data?.metadata, realmId, {
-          ...auth,
-          // Provider-specific fields live under providerMetadata (new
-          // credential shape) — legacy rows are upgraded on read
-          providerMetadata: {
-            realmId
-          }
-        }),
+        metadata: metadataOnConnect(
+          existing.data?.metadata,
+          realmId,
+          credentials,
+          { ...options, ledgerProfile }
+        ),
         updatedBy: userId,
         companyId: companyId
       }

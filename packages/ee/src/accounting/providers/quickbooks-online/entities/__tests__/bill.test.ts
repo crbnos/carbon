@@ -11,7 +11,11 @@ import { JournalEntrySyncError } from "../../../../core/posting";
 import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Accounting } from "../../../../core/types";
 import type { Qbo } from "../../models";
-import { buildQboBillHeader, deriveCarbonBillStatus } from "../bill";
+import {
+  buildQboBillHeader,
+  deriveCarbonBillStatus,
+  QboBillSyncer
+} from "../bill";
 import { buildQboBillLines, buildQboBillPayloadLines } from "../bill-lines";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
 import { buildQboExpenseLines, type QboExpenseLineInput } from "../shared";
@@ -451,5 +455,49 @@ describe("buildQboBillPayloadLines (recoverable purchase tax)", () => {
       })
     ).toEqual(neutral);
     expect(neutral.Line.map((line) => line.Amount)).toEqual([1000, 200, -200]);
+  });
+});
+
+describe("QboBillSyncer.shouldSync", () => {
+  const push = (bill: Accounting.Bill) =>
+    (
+      new QboBillSyncer({
+        database: {} as never,
+        companyId: "company-1",
+        provider: { id: "quickbooks" } as never,
+        config: { enabled: true, direction: "two-way", owner: "carbon" },
+        entityType: "bill"
+      }) as unknown as {
+        shouldSync(context: {
+          direction: "push";
+          localEntity: Accounting.Bill;
+          isFirstSync: boolean;
+          entityId: string;
+        }): boolean | string;
+      }
+    ).shouldSync({
+      direction: "push",
+      localEntity: bill,
+      isFirstSync: true,
+      entityId: bill.id
+    });
+
+  // An empty bill parked as an unmapped account, sending the user to the
+  // account mapping for a bill that books nothing.
+  it("skips a posted bill with no lines as an empty document", () => {
+    expect(push(billFixture({ status: "Open", lines: [] }))).toBe(
+      "EMPTY_DOCUMENT: bill AP000001 has no lines, so there is nothing to send"
+    );
+  });
+
+  it("sends a posted bill with lines", () => {
+    expect(
+      push(
+        billFixture({
+          status: "Open",
+          lines: [{ id: "line-1" }] as unknown as Accounting.Bill["lines"]
+        })
+      )
+    ).toBe(true);
   });
 });

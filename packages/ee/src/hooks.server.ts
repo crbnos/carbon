@@ -30,6 +30,7 @@ import {
   ONSHAPE_V2_INTEGRATION_ID
 } from "./onshape/lib/integration-id";
 import {
+  quickbooksHealthcheck,
   quickbooksOnInstall,
   quickbooksOnUninstall
 } from "./quickbooks/hooks.server";
@@ -145,6 +146,7 @@ const serverHooks: Record<string, IntegrationServerHooks> = {
   // self-heals the company's `${provider}-sync` subscription rows whenever
   // REQUIRED_SYNC_SUBSCRIPTIONS grows.
   quickbooks: {
+    onHealthcheck: quickbooksHealthcheck,
     onInstall: quickbooksOnInstall,
     onUpdate: quickbooksOnInstall,
     onUninstall: quickbooksOnUninstall

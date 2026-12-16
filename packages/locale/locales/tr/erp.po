@@ -7116,6 +7116,9 @@ msgstr "Carbon + siz"
 msgid "Carbon account"
 msgstr "Carbon hesabı"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Carbon istemcisi kullanılamıyor"
 
@@ -8664,6 +8667,9 @@ msgstr "İş akışlarından önce bağlanan ek izinler gerekiyordu. Bunları ve
 
 msgid "Connected to"
 msgstr "Bağlı"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "Bağlantı"
@@ -15615,6 +15621,9 @@ msgstr "Canlı Yayına Geçiş ve Kabul"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "Canlı yayına geçiş ve kabul imzası"
+
+msgid "Go-live date"
+msgstr ""
 
 msgid "Go-Live Date"
 msgstr "Başlangıç Tarihi"
@@ -24855,6 +24864,9 @@ msgstr "Gönderen"
 msgid "Posted hours"
 msgstr "Muhasebeleştirilmiş saatler"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "Bu kaynak türlerine sahip Muhasebeleştirildi Muhasebe fişleri her zaman senkronize olur. Günlük özet, bir günün Muhasebe fişlerini hesap başına bir sağlayıcı giriş halinde gruplandırır."
 
@@ -30154,6 +30166,9 @@ msgstr "Çalışmayı durdurduğunuz zamanı ayarlayın veya hala çalışıyor 
 msgid "Set these account defaults to an active account."
 msgstr "Bu hesap varsayılanlarını aktif bir hesaba ayarlayın."
 
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
+
 msgid "Set up accounting"
 msgstr "Muhasebeyi ayarlayın"
 
@@ -31220,6 +31235,12 @@ msgstr "Süre bitişinde son kullanma tarihi başlar"
 msgid "Start expiration on process start"
 msgstr "Süre bitişi süreç başlangıcında başlar"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "Kopyadan Başla"
 
@@ -32262,6 +32283,9 @@ msgstr "Senkronizasyon işlemi"
 
 msgid "Sync Tie-Out"
 msgstr "Senkronizasyon Uyumu"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
 
 msgid "Synced"
 msgstr "Eşitlendi"
@@ -33894,6 +33918,9 @@ msgstr "Sağlayıcı boyut hedefleri sunmaz. Önce sağlayıcıda özelliği etk
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "Sağlayıcı hiçbir vergi oranı döndürmedi — bağlantıyı kontrol edin ve yeniden yükleyin."
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -36015,6 +36042,9 @@ msgstr "Önce {0} kaldırın"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Önce {conflictsWith} kaldırın"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp'i kaldırın, ardından istediğiniz ortamda bağlayın."

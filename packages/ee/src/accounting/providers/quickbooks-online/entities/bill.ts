@@ -19,7 +19,9 @@ import { getTaxCodeMappings } from "../../../core/tax-mapping";
 import {
   type Accounting,
   BaseEntitySyncer,
-  type ShouldSyncContext
+  type BatchSyncResult,
+  type ShouldSyncContext,
+  type SyncResult
 } from "../../../core/types";
 import { parseQboDate, type Qbo } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
@@ -30,11 +32,14 @@ import {
   QboTaxContext
 } from "./invoice-tax";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
+  pickDocumentCounterpart,
   type QboWriteOmit,
   updateWithSyncTokenRetry
 } from "./shared";
+import { mergeQboBatchResults, pushQboVoids } from "./void";
 
 /**
  * QboBillSyncer — Carbon purchase invoices ↔ QBO Bill objects (two-way,
@@ -190,6 +195,39 @@ export class QboBillSyncer extends BaseEntitySyncer<
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
+  }
+
+  // A synced bill voided in Carbon is removed in QuickBooks, not pushed again.
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
+    if (this.config.enabled) {
+      const voids = await this.pushVoids([entityId]);
+      if (voids.results[0]) return voids.results[0];
+    }
+    return super.pushToAccounting(entityId);
+  }
+
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
+    const voids = await this.pushVoids(entityIds);
+    const rest =
+      voids.remaining.length > 0
+        ? await super.pushBatchToAccounting(voids.remaining)
+        : null;
+    return mergeQboBatchResults(voids.results, rest);
+  }
+
+  private pushVoids(entityIds: string[]) {
+    return pushQboVoids({
+      database: this.database,
+      companyId: this.companyId,
+      providerId: this.provider.id,
+      entityType: "bill",
+      entityIds,
+      removeRemote: (remoteId) =>
+        this.qboProvider.removeTransaction("bill", remoteId)
+    });
   }
 
   private rememberRemoteEntity(
@@ -427,6 +465,11 @@ export class QboBillSyncer extends BaseEntitySyncer<
       if (!SYNCABLE_STATUSES.includes(context.localEntity.status)) {
         return `Bill must be posted before syncing (current status: ${context.localEntity.status})`;
       }
+      // Without lines the bill books nothing; before, it parked as an
+      // unmapped account and sent the user to the account mapping.
+      if (context.localEntity.lines.length === 0) {
+        return `EMPTY_DOCUMENT: bill ${context.localEntity.invoiceId} has no lines, so there is nothing to send`;
+      }
     }
 
     return true;
@@ -436,9 +479,13 @@ export class QboBillSyncer extends BaseEntitySyncer<
   // 6. TRANSFORMATION (Carbon -> QBO)
   // =================================================================
 
+  /** Each pushed bill's Carbon total, for matching one QuickBooks has. */
+  private readonly localTotals = new Map<string, number>();
+
   protected async mapToRemote(
     local: Accounting.Bill
   ): Promise<Omit<Qbo.Bill, QboWriteOmit>> {
+    this.localTotals.set(local.id, Number(local.totalAmount));
     // Account-costed replay of the bill's posted Purchase Invoice journal —
     // the item is a label only, so NO item dependency sync is needed here (the
     // PO keeps item lines via buildQboExpenseLines; the bill does not).
@@ -446,6 +493,10 @@ export class QboBillSyncer extends BaseEntitySyncer<
     const costing = await loadBillCostingLines(this.database, {
       companyId: this.companyId,
       billId: local.id
+    });
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: costing.currencyCode,
+      subject: `bill ${local.invoiceId}`
     });
     // Lines and tax resolve before the vendor is pushed, so a refused bill
     // writes nothing to QuickBooks.
@@ -806,7 +857,9 @@ export class QboBillSyncer extends BaseEntitySyncer<
     data: Omit<Qbo.Bill, QboWriteOmit>,
     localId: string
   ): Promise<string> {
-    const existingRemoteId = await this.getRemoteId(localId);
+    const existingRemoteId =
+      (await this.getRemoteId(localId)) ??
+      (await this.findExistingDocument(data, localId));
 
     if (!existingRemoteId) {
       const created = await this.qboProvider.createBill(
@@ -831,6 +884,34 @@ export class QboBillSyncer extends BaseEntitySyncer<
     });
     this.rememberRemoteEntity(updated);
     return updated.Id;
+  }
+
+  /**
+   * A bill QuickBooks already has under this number for this party, which
+   * the push then updates instead of creating a second one.
+   * @throws DOCUMENT_NUMBER_CONFLICT when the number is taken otherwise
+   */
+  private async findExistingDocument(
+    data: Omit<Qbo.Bill, QboWriteOmit>,
+    localId: string
+  ): Promise<string | null> {
+    const total = this.localTotals.get(localId);
+    if (total === undefined || !Number.isFinite(total)) return null;
+    const partyRemoteId = data.VendorRef?.value;
+    if (!data.DocNumber || !partyRemoteId) return null;
+    const pick = pickDocumentCounterpart({
+      label: "bill",
+      docNumber: data.DocNumber,
+      partyRemoteId,
+      total,
+      candidates: await this.qboProvider.findTransactionsByDocNumber(
+        "Bill",
+        data.DocNumber
+      )
+    });
+    if (!pick) return null;
+    if ("conflict" in pick) throw pick.conflict;
+    return pick.link;
   }
 
   protected async upsertRemoteBatch(

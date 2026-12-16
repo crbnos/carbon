@@ -1,5 +1,5 @@
 {
-  "totalTools": 1931,
+  "totalTools": 1932,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -1846,6 +1846,7 @@
     {"name":"settings_getWebhookTables","classification":"READ","schema":"31b84d65b2ac","response":"133c13722c24","permission":"none","paginates":false},
     {"name":"settings_removeDocumentSection","classification":"DESTRUCTIVE","schema":"3797626bd17e","response":"3797626bd17e","permission":"settings.documentTemplates:create+update+view","paginates":false},
     {"name":"settings_removePrinterRoute","classification":"DESTRUCTIVE","schema":"3797626bd17e","response":"3797626bd17e","permission":"settings.printing:create+update+view","paginates":false},
+    {"name":"settings_resetIntegrationLinks","classification":"DESTRUCTIVE","schema":"f95fa90d0071","response":"d6d99bbb1a8a","permission":"settings.integrations:create+update+view","paginates":false},
     {"name":"settings_resolveSections","classification":"WRITE","schema":"5a2bfd4c6d50","response":"715f1d87851f","permission":"settings.documentTemplates:create+update+view","paginates":false},
     {"name":"settings_saveDocumentSection","classification":"WRITE","schema":"8a0f21626132","response":"d77a04e8c53e","permission":"settings.documentTemplates:create+update+view","paginates":false},
     {"name":"settings_saveDocumentTemplate","classification":"WRITE","schema":"39f7fa358dbf","response":"f892c9e341b4","permission":"settings.documentTemplates:create+update+view","paginates":false},
@@ -1861,7 +1862,7 @@
     {"name":"settings_updateItemSerialSequence","classification":"WRITE","schema":"4f26112aa28d","response":"3797626bd17e","permission":"settings.serialNumbers:create+update+view","paginates":false},
     {"name":"settings_updateItemsSettings","classification":"WRITE","schema":"b4f7e7addad9","response":"5da6f21b2745","permission":"settings.items:create+update+view","paginates":false},
     {"name":"settings_updatePlanningSettings","classification":"WRITE","schema":"8a54f8149612","response":"4497ef5fd684","permission":"settings.planning:create+update+view","paginates":false},
-    {"name":"settings_updatePostingSync","classification":"WRITE","schema":"a545e3ef8da3","response":"f95fa90d0071","permission":"settings.integrations:create+update+view","paginates":false},
+    {"name":"settings_updatePostingSync","classification":"WRITE","schema":"b80eda217ac4","response":"f95fa90d0071","permission":"settings.integrations:create+update+view","paginates":false},
     {"name":"settings_updateProductionSettings","classification":"WRITE","schema":"4d688520cbb9","response":"9f0c7ed39cc6","permission":"settings.production:create+update+view","paginates":false},
     {"name":"settings_updateProjectSettings","classification":"WRITE","schema":"f114ae03b45f","response":"6272fb40a5ae","permission":"settings.projects:create+update+view","paginates":false},
     {"name":"settings_updatePurchasingSettings","classification":"WRITE","schema":"53d7fefce807","response":"384e51f2a05a","permission":"settings.purchasing:create+update+view","paginates":false},

@@ -84,6 +84,8 @@ export type ReconcileEntityInput = {
     sourceType?: string | null;
     reversalOfId?: string | null;
     updatedAt?: string | null;
+    /** Documents: the day it posts in the ledger (YYYY-MM-DD). */
+    postingDate?: string | null;
   } | null;
   /** externalIntegrationMapping state for the entity (push identity). */
   hasMappingWithExternalId: boolean;
@@ -156,7 +158,31 @@ export type ReconcileContext = {
   paymentFamily: "ar" | "ap" | null;
   /** Memo source types only: the backing memo's party (decides the family). */
   memoParty?: "customer" | "supplier" | null;
+  /**
+   * The hold date (`syncHoldDate`): the go-live date, or the document's
+   * family start when later. Automatic sync creates no unlinked document
+   * dated before it. Null when neither is set.
+   */
+  goLiveDate?: string | null;
+  /** The history send, which sends what the go-live date holds back. */
+  includeBeforeGoLive?: boolean;
 };
+
+/**
+ * Whether automatic sync holds a document back for the go-live date. The
+ * ledger already has what came before it (booked by hand, or as opening
+ * balances), so creating it again would count it twice; the history send is
+ * the deliberate way to send it. A document with no posting date is not held.
+ */
+export function isHeldForGoLive(
+  postingDate: string | null | undefined,
+  context: Pick<ReconcileContext, "goLiveDate" | "includeBeforeGoLive">
+): boolean {
+  if (!context.goLiveDate || context.includeBeforeGoLive || !postingDate) {
+    return false;
+  }
+  return postingDate.slice(0, 10) < context.goLiveDate.slice(0, 10);
+}
 
 export type ReconcileAction =
   | { kind: "enqueue"; request: SyncOperationRequest }
@@ -411,6 +437,15 @@ function reconcileDocument(input: ReconcileEntityInput): ReconcileDecision {
   }
 
   if (
+    !input.hasMappingWithExternalId &&
+    isHeldForGoLive(snapshot.postingDate, input.context)
+  ) {
+    return nothing(
+      "dated before the go-live date: Send history from go-live date sends it"
+    );
+  }
+
+  if (
     shouldEnqueueMissingDocument({
       hasMapping: input.hasMappingWithExternalId,
       hasLiveOperation: input.hasLiveOperation,
@@ -500,7 +535,26 @@ function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
     return { actions: [{ kind: "re-drive", operationId: latest.id }] };
   }
 
-  if (input.hasLiveOperation || input.latestOperation !== null) {
+  if (input.hasLiveOperation) {
+    return nothing("payment already has a recorded push operation");
+  }
+  if (
+    !input.hasMappingWithExternalId &&
+    isHeldForGoLive(snapshot.postingDate, input.context)
+  ) {
+    return nothing(
+      "dated before the go-live date: Send history from go-live date sends it"
+    );
+  }
+  // A Completed push with no link left (cleared by "Start fresh", or a
+  // phantom success) is unfinished: push again, and the provider's replay of
+  // the same request links it.
+  const phantom =
+    snapshot.status === "Posted" &&
+    latest?.status === "Completed" &&
+    !input.hasMappingWithExternalId &&
+    input.hasUnvoidedPushMapping !== true;
+  if (latest !== null && !phantom) {
     return nothing("payment already has a recorded push operation");
   }
 

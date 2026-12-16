@@ -7116,6 +7116,9 @@ msgstr "Carbon + あなた"
 msgid "Carbon account"
 msgstr "Carbon勘定科目"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Carbonクライアントは利用できません。"
 
@@ -8664,6 +8667,9 @@ msgstr "ワークフローが追加の権限を必要とする前に接続され
 
 msgid "Connected to"
 msgstr "接続先"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "接続"
@@ -15615,6 +15621,9 @@ msgstr "本番稼働と承認"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "本番稼働と承認サインオフ"
+
+msgid "Go-live date"
+msgstr ""
 
 msgid "Go-Live Date"
 msgstr "運用開始日"
@@ -24855,6 +24864,9 @@ msgstr "投稿者"
 msgid "Posted hours"
 msgstr "転記済時間"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "これらのソースタイプの転記済仕訳は常に同期されます。毎日サマリーは1日の仕訳を勘定科目ごとに1つのプロバイダーエントリにグループ化します。"
 
@@ -30154,6 +30166,9 @@ msgstr "仕事を停止した時刻を設定するか、まだ仕事中である
 msgid "Set these account defaults to an active account."
 msgstr "これらの勘定デフォルトを有効な勘定に設定します。"
 
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
+
 msgid "Set up accounting"
 msgstr "会計を設定"
 
@@ -31220,6 +31235,12 @@ msgstr "プロセス終了時に有効期限を開始"
 msgid "Start expiration on process start"
 msgstr "プロセス開始時に有効期限を開始"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "コピーから開始"
 
@@ -32262,6 +32283,9 @@ msgstr "同期操作"
 
 msgid "Sync Tie-Out"
 msgstr "同期一致"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
 
 msgid "Synced"
 msgstr "同期済み"
@@ -33894,6 +33918,9 @@ msgstr "プロバイダーはディメンションターゲットを提供して
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "プロバイダーが税率を返していません。接続を確認して再度読み込んでください。"
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -36015,6 +36042,9 @@ msgstr "{0}をアンインストールしてください"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "まず{conflictsWith}をアンインストールしてください"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp をアンインストールしてから、使用する環境で接続してください。"

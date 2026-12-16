@@ -16,7 +16,12 @@ import {
 import { MEMO_INCREASER_SKIP_REASON } from "../../../core/models";
 import { JournalEntrySyncError } from "../../../core/posting";
 import { getTaxCodeMappings } from "../../../core/tax-mapping";
-import { BaseEntitySyncer, type ShouldSyncContext } from "../../../core/types";
+import {
+  BaseEntitySyncer,
+  type BatchSyncResult,
+  type ShouldSyncContext,
+  type SyncResult
+} from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import {
@@ -42,11 +47,13 @@ import {
   qboMemoNetAmount
 } from "./memo-source";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   QBO_NAME_MAX_LENGTH,
   type QboWriteOmit
 } from "./shared";
+import { mergeQboBatchResults, pushQboVoids } from "./void";
 
 /**
  * QboCreditMemoSyncer — a posted Carbon CUSTOMER `memo` → a QuickBooks Online
@@ -475,6 +482,39 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
     return this.provider as QboProvider;
   }
 
+  // A synced creditMemo voided in Carbon is removed in QuickBooks, not pushed again.
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
+    if (this.config.enabled) {
+      const voids = await this.pushVoids([entityId]);
+      if (voids.results[0]) return voids.results[0];
+    }
+    return super.pushToAccounting(entityId);
+  }
+
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
+    const voids = await this.pushVoids(entityIds);
+    const rest =
+      voids.remaining.length > 0
+        ? await super.pushBatchToAccounting(voids.remaining)
+        : null;
+    return mergeQboBatchResults(voids.results, rest);
+  }
+
+  private pushVoids(entityIds: string[]) {
+    return pushQboVoids({
+      database: this.database,
+      companyId: this.companyId,
+      providerId: this.provider.id,
+      entityType: "creditMemo",
+      entityIds,
+      removeRemote: (remoteId) =>
+        this.qboProvider.removeTransaction("creditmemo", remoteId)
+    });
+  }
+
   /** The memo's tax, resolved before any dependency is pushed; undefined for
    *  a memo without tax, which goes out as before. */
   private async resolveTax(
@@ -620,6 +660,10 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: QboMemoSource
   ): Promise<QboCreatePayload<Qbo.CreditMemo>> {
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: local.currencyCode,
+      subject: `credit memo ${local.memoId}`
+    });
     if (!local.customerId) {
       throw new Error(
         `Cannot sync memo ${local.memoId}: no customer linked to this credit memo`

@@ -7116,6 +7116,9 @@ msgstr "Carbon + 당신"
 msgid "Carbon account"
 msgstr "Carbon 계정"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Carbon 클라이언트를 사용할 수 없음"
 
@@ -8664,6 +8667,9 @@ msgstr "워크플로가 필요하기 전에 연결되었으므로 추가 권한�
 
 msgid "Connected to"
 msgstr "연결 대상"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "연결"
@@ -15615,6 +15621,9 @@ msgstr "도입 및 승인"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "도입 및 승인 서명"
+
+msgid "Go-live date"
+msgstr ""
 
 msgid "Go-Live Date"
 msgstr "운영 개시 날짜"
@@ -24855,6 +24864,9 @@ msgstr "전기자"
 msgid "Posted hours"
 msgstr "전기된 시간"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "이러한 원본 유형을 가진 전기된 전표는 항상 동기화됩니다. 매일 요약은 하루의 전표를 계정당 하나의 공급자 항목으로 그룹화합니다."
 
@@ -30154,6 +30166,9 @@ msgstr "작업을 중단한 시간을 설정하거나 여전히 작업 중임을
 msgid "Set these account defaults to an active account."
 msgstr "이 계정 기본값을 활성 계정으로 설정하십시오."
 
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
+
 msgid "Set up accounting"
 msgstr "회계 설정"
 
@@ -31220,6 +31235,12 @@ msgstr "공정 종료 시 유효기한 시작"
 msgid "Start expiration on process start"
 msgstr "공정 시작 시 유효기한 시작"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "복사본에서 시작"
 
@@ -32262,6 +32283,9 @@ msgstr "동기화 작업"
 
 msgid "Sync Tie-Out"
 msgstr "동기화 일치"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
 
 msgid "Synced"
 msgstr "동기화됨"
@@ -33894,6 +33918,9 @@ msgstr "제공자가 차원 대상을 제공하지 않습니다. 먼저 제공�
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "제공자가 세금 율을 반환하지 않았습니다 — 연결을 확인하고 다시 로드하세요."
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -36015,6 +36042,9 @@ msgstr "먼저 {0}을(를) 제거하세요"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "먼저 {conflictsWith}를 제거하세요"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp를 제거한 후 원하는 환경에서 연결하세요."

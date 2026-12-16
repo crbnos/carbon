@@ -32,6 +32,7 @@
  */
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import {
+  DAILY_SUMMARY_PROVIDERS,
   AccountingAuthError,
   type AccountingEntityType,
   type BatchSyncResult,
@@ -1025,8 +1026,11 @@ export async function drainSyncOperations(args: {
   //   entity type — covers legacy Pending rows with no granularity stamp;
   // - v3: otherwise hold only journal ops stamped granularity
   //   "daily-summary"; individual ones drain right here in the event path.
+  // A provider without the consolidation cron holds nothing for it: what it
+  // held, it held for ever.
+  const consolidates = DAILY_SUMMARY_PROVIDERS.has(args.integration);
   const excludeEntityTypes: AccountingEntityType[] | undefined =
-    postingSyncSettings.consolidation === "daily"
+    consolidates && postingSyncSettings.consolidation === "daily"
       ? ["journalEntry"]
       : undefined;
 
@@ -1041,7 +1045,7 @@ export async function drainSyncOperations(args: {
           }
         : excludeEntityTypes
           ? { excludeEntityTypes }
-          : { holdDailySummaryJournalEntries: true })
+          : { holdDailySummaryJournalEntries: consolidates })
     });
 
     if (claimed.error) {
@@ -1633,13 +1637,28 @@ export function getPullCursorDecision(args: {
 export function getAdvancedPullCursor(args: {
   changedSince: string;
   lastUpdatedTimes: ReadonlyArray<string | null>;
+  /**
+   * Changes the run fetched but did not enqueue because the completed-row
+   * cooldown absorbed them. The cursor stays a second before the earliest,
+   * so the next run fetches it again once the cooldown has passed: moving
+   * past it lost a payment deleted in the provider right after its pull.
+   */
+  heldUpdatedTimes?: ReadonlyArray<string | null>;
 }): string {
-  let max = toUtcIsoString(args.changedSince) ?? args.changedSince;
+  const start = toUtcIsoString(args.changedSince) ?? args.changedSince;
+  let max = start;
   for (const value of args.lastUpdatedTimes) {
     const iso = toUtcIsoString(value);
     if (iso && iso > max) max = iso;
   }
-  return max;
+  const held = (args.heldUpdatedTimes ?? [])
+    .map(toUtcIsoString)
+    .filter((iso): iso is string => !!iso)
+    .sort()[0];
+  if (!held) return max;
+  const beforeHeld = new Date(Date.parse(held) - 1000).toISOString();
+  if (beforeHeld >= max) return max;
+  return beforeHeld > start ? beforeHeld : start;
 }
 
 /**

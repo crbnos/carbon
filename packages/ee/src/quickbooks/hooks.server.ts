@@ -2,13 +2,37 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { QUICKBOOKS_CLIENT_ID, QUICKBOOKS_CLIENT_SECRET } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { deleteEventSystemSubscriptionsByName } from "@carbon/database/event";
 import {
   ensureProviderSubscriptions,
+  getProviderIntegration,
   getSyncSubscriptionName,
-  ProviderID
+  ProviderID,
+  type ProviderIntegrationMetadata
 } from "@carbon/ee/accounting";
+import { getLogger } from "@carbon/logger";
+import { intuitRevokeRequest } from "./revoke";
+
+const logger = getLogger("ee", "quickbooks-hooks");
+
+/**
+ * The card's health: one read of the connected company. A revoked grant or a
+ * wrong environment showed Healthy while every sync failed.
+ */
+export async function quickbooksHealthcheck(
+  companyId: string,
+  metadata: Record<string, unknown>
+) {
+  const provider = getProviderIntegration(
+    getCarbonServiceRole(),
+    companyId,
+    ProviderID.QUICKBOOKS,
+    metadata as ProviderIntegrationMetadata
+  );
+  return await provider.validate();
+}
 
 /**
  * Install/settings-save hook: converge this company's `quickbooks-sync`
@@ -22,6 +46,13 @@ export async function quickbooksOnInstall(companyId: string) {
   await ensureProviderSubscriptions(client, companyId, ProviderID.QUICKBOOKS);
 }
 
+/**
+ * Uninstall: remove the event subscriptions and end the Intuit grant, so the
+ * next Install asks for consent again instead of reusing a grant the user
+ * thinks is gone. The stored settings stay, the linked company among them, so
+ * a reinstall can tell a company change. A failed revoke is logged: the
+ * integration is already off.
+ */
 export async function quickbooksOnUninstall(companyId: string) {
   const client = getCarbonServiceRole();
   await deleteEventSystemSubscriptionsByName(
@@ -29,4 +60,35 @@ export async function quickbooksOnUninstall(companyId: string) {
     companyId,
     getSyncSubscriptionName(ProviderID.QUICKBOOKS)
   );
+
+  const integration = await client
+    .from("companyIntegration")
+    .select("metadata")
+    .eq("companyId", companyId)
+    .eq("id", ProviderID.QUICKBOOKS)
+    .maybeSingle();
+  if (integration.error) {
+    logger.error("Failed to read the QuickBooks grant to revoke", {
+      companyId,
+      error: integration.error
+    });
+    return;
+  }
+  const revoke = intuitRevokeRequest({
+    metadata: integration.data?.metadata,
+    clientId: QUICKBOOKS_CLIENT_ID,
+    clientSecret: QUICKBOOKS_CLIENT_SECRET
+  });
+  if (!revoke) return;
+  try {
+    const response = await fetch(revoke.url, revoke.init);
+    if (!response.ok) {
+      logger.error("Intuit refused to revoke the QuickBooks grant", {
+        companyId,
+        status: response.status
+      });
+    }
+  } catch (error) {
+    logger.error("Failed to revoke the QuickBooks grant", { companyId, error });
+  }
 }

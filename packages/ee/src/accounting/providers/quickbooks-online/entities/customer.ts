@@ -4,15 +4,20 @@
 
 import type { KyselyTx } from "@carbon/database/client";
 import { resolveOrCreateRemoteCounterpart } from "../../../core/counterpart";
-import type { Accounting } from "../../../core/types";
+import type { Accounting, ShouldSyncContext } from "../../../core/types";
 import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
 import { qboCreateRetry } from "../provider";
 import {
+  assertQboKeepsInactive,
   escapeQboQueryValue,
+  findUnlinkedPartiesByName,
+  inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
+  pickPartyByName,
   QboEntitySyncer,
+  qboPartyCurrencyRef,
   type QboWriteOmit,
   toQboNameExistsError,
   updateWithSyncTokenRetry
@@ -54,6 +59,9 @@ type CustomerRow = {
   addressLine2: string | null;
   city: string | null;
   postalCode: string | null;
+  statusName: string | null;
+  stateProvince: string | null;
+  countryCode: string | null;
   contactFirstName: string | null;
   contactLastName: string | null;
   contactEmail: string | null;
@@ -94,6 +102,11 @@ export class QboCustomerSyncer extends QboEntitySyncer<
       .selectFrom("customer")
       .leftJoin("customerTax", "customerTax.customerId", "customer.id")
       .leftJoin(
+        "customerStatus",
+        "customerStatus.id",
+        "customer.customerStatusId"
+      )
+      .leftJoin(
         "customerLocation",
         "customerLocation.customerId",
         "customer.id"
@@ -111,11 +124,14 @@ export class QboCustomerSyncer extends QboEntitySyncer<
         "customer.website",
         "customer.currencyCode",
         "customer.updatedAt",
+        "customerStatus.name as statusName",
         "customerLocation.name as locationName",
         "address.addressLine1",
         "address.addressLine2",
         "address.city",
         "address.postalCode",
+        "address.stateProvince",
+        "address.countryCode",
         "contact.firstName as contactFirstName",
         "contact.lastName as contactLastName",
         "contact.email as contactEmail",
@@ -157,8 +173,8 @@ export class QboCustomerSyncer extends QboEntitySyncer<
           line1: r.addressLine1 ?? null,
           line2: r.addressLine2 ?? null,
           city: r.city ?? null,
-          country: null,
-          region: null,
+          country: r.countryCode ?? null,
+          region: r.stateProvince ?? null,
           postalCode: r.postalCode ?? null
         }));
 
@@ -180,6 +196,7 @@ export class QboCustomerSyncer extends QboEntitySyncer<
         mobilePhone: first.contactMobilePhone ?? null,
         fax: first.fax ?? null,
         homePhone: first.contactHomePhone ?? null,
+        active: first.statusName?.trim().toLowerCase() !== "inactive",
         isVendor: false,
         isCustomer: true,
         addresses,
@@ -227,12 +244,29 @@ export class QboCustomerSyncer extends QboEntitySyncer<
   protected async mapToRemote(
     local: Accounting.Contact
   ): Promise<Omit<Qbo.Customer, QboWriteOmit>> {
-    return mapContactToQboContact(local, "customer");
+    const payload = mapContactToQboContact(local, "customer");
+    const currencyRef = qboPartyCurrencyRef(
+      await this.qboProvider.getLedgerProfile(),
+      local.currencyCode
+    );
+    return currencyRef ? { ...payload, CurrencyRef: currencyRef } : payload;
   }
 
   // =================================================================
   // 5. TRANSFORMATION (QBO -> Carbon)
   // =================================================================
+
+  protected override shouldSync(
+    context: ShouldSyncContext<Accounting.Contact, Qbo.Customer>
+  ): boolean | string {
+    if (context.direction !== "push") return true;
+    return (
+      inactivePartyCreateSkip({
+        isFirstSync: context.isFirstSync,
+        active: context.localEntity?.active
+      }) ?? true
+    );
+  }
 
   protected async mapToLocal(
     remote: Qbo.Customer
@@ -249,19 +283,23 @@ export class QboCustomerSyncer extends QboEntitySyncer<
     data: Partial<Accounting.Contact>,
     remoteId: string
   ): Promise<string> {
-    let existingLocalId = await this.getLocalId(remoteId);
+    const existingLocalId = await this.getLocalId(remoteId);
 
-    // Smart match: QBO DisplayNames and Carbon customer names are both
-    // unique per company — match by name during backfill to avoid
-    // duplicates when no mapping exists yet.
+    // No link yet (an import, or a record new in QuickBooks): a Carbon record
+    // of the same name is linked as it is. The import used to overwrite its
+    // phone, contact and email with QuickBooks' values.
     if (!existingLocalId && data.name) {
-      const match = await tx
-        .selectFrom("customer")
-        .select("id")
-        .where("name", "=", data.name)
-        .where("companyId", "=", this.companyId)
-        .executeTakeFirst();
-      existingLocalId = match?.id ?? null;
+      const matchedId = pickPartyByName(
+        data.name,
+        await findUnlinkedPartiesByName(tx, {
+          table: "customer",
+          entityType: "customer",
+          integration: this.provider.id,
+          companyId: this.companyId,
+          name: data.name
+        })
+      );
+      if (matchedId) return matchedId;
     }
 
     const customerId = await this.upsertCustomer(tx, data, existingLocalId);
@@ -401,13 +439,23 @@ export class QboCustomerSyncer extends QboEntitySyncer<
       }
 
       const remoteId = existingRemoteId;
+      // QuickBooks fixes a party's currency at create: an update leaves it out.
+      const { CurrencyRef: _fixedAtCreate, ...updatable } = data;
       const updated = await updateWithSyncTokenRetry({
         entityLabel: "customer",
         remoteId,
-        fetchCurrent: () => this.qboProvider.getCustomer(remoteId),
+        fetchCurrent: async () => {
+          const current = await this.qboProvider.getCustomer(remoteId);
+          assertQboKeepsInactive({
+            entityLabel: "customer",
+            current,
+            payload: updatable
+          });
+          return current;
+        },
         update: (syncToken) =>
           this.qboProvider.updateCustomer({
-            ...data,
+            ...updatable,
             Id: remoteId,
             SyncToken: syncToken
           })

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { QUICKBOOKS_WEBHOOK_SECRET } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   buildQboPaymentSyncChange,
@@ -157,11 +158,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       error
     });
   }
-  if (!verifierToken) {
-    const envToken = process.env.QUICKBOOKS_WEBHOOK_VERIFIER_TOKEN;
-    if (typeof envToken === "string" && envToken.length > 0) {
-      verifierToken = envToken;
-    }
+  if (!verifierToken && QUICKBOOKS_WEBHOOK_SECRET) {
+    verifierToken = QUICKBOOKS_WEBHOOK_SECRET;
   }
   if (!verifierToken) {
     logger.error("QuickBooks Online webhook verifier token not configured", {

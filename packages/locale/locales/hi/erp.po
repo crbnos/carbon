@@ -7116,6 +7116,9 @@ msgstr "Carbon + आप"
 msgid "Carbon account"
 msgstr "कार्बन खाता"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Carbon क्लाइंट उपलब्ध नहीं है"
 
@@ -8664,6 +8667,9 @@ msgstr "वर्कफ़्लो से पहले जुड़ने क�
 
 msgid "Connected to"
 msgstr "को जोड़ा गया"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "कनेक्शन"
@@ -15615,6 +15621,9 @@ msgstr "गो-लाइव और स्वीकृति"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "Go-live और स्वीकृति sign-off"
+
+msgid "Go-live date"
+msgstr ""
 
 msgid "Go-Live Date"
 msgstr "गो-लाइव तारीख"
@@ -24855,6 +24864,9 @@ msgstr "द्वारा पोस्ट किया गया"
 msgid "Posted hours"
 msgstr "पोस्ट किए गए घंटे"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "पोस्ट किए गए जर्नल इन स्रोत प्रकारों के साथ हमेशा सिंक करते हैं। दैनिक सारांश एक दिन के जर्नल को प्रति खाते में एक प्रदाता प्रविष्टि में समूहित करता है।"
 
@@ -30154,6 +30166,9 @@ msgstr "आप काम बंद करने का समय निर्ध
 msgid "Set these account defaults to an active account."
 msgstr "इन खाता डिफ़ॉल्ट को एक सक्रिय खाते पर सेट करें।"
 
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
+
 msgid "Set up accounting"
 msgstr "लेखांकन स्थापित करें"
 
@@ -31220,6 +31235,12 @@ msgstr "प्रक्रिया समाप्त होने पर स�
 msgid "Start expiration on process start"
 msgstr "प्रक्रिया शुरुआत पर समाप्ति शुरू करें"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "एक प्रति से शुरू करें"
 
@@ -32262,6 +32283,9 @@ msgstr "सिंक संचालन"
 
 msgid "Sync Tie-Out"
 msgstr "सिंक समंजन"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
 
 msgid "Synced"
 msgstr "सिंक किया गया"
@@ -33894,6 +33918,9 @@ msgstr "प्रदाता कोई आयाम लक्ष्य प्�
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "प्रदाता ने कोई कर दरें नहीं लौटाई — कनेक्शन की जांच करें और पुनः लोड करें।"
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -36015,6 +36042,9 @@ msgstr "पहले {0} को अनइंस्टॉल करें"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "पहले {conflictsWith} को अनइंस्टॉल करें"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp को अनइंस्टॉल करें, फिर उसे अपने चुने हुए परिवेश में कनेक्ट करें।"

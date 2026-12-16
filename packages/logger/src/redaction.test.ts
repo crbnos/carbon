@@ -9,7 +9,8 @@ import {
   isSensitiveKey,
   maskRedactedField,
   REDACT_FIELD_PATTERNS,
-  REDACTED
+  REDACTED,
+  redactSearch
 } from "./redaction";
 
 function makeRecord(properties: Record<string, unknown>): LogRecord {
@@ -34,6 +35,20 @@ describe("REDACT_FIELD_PATTERNS", () => {
     expect(isSensitiveKey("workPhone")).toBe(false);
     expect(isSensitiveKey("email")).toBe(false);
     expect(isSensitiveKey("addressLine1")).toBe(false);
+  });
+});
+
+describe("redactSearch", () => {
+  it("masks an OAuth callback's code and keeps the other params readable", () => {
+    expect(
+      redactSearch("?code=AB12-secret&state=s-1&realmId=1234567890123456")
+    ).toBe(
+      `?code=${encodeURIComponent(REDACTED)}&state=s-1&realmId=1234567890123456`
+    );
+  });
+
+  it("leaves a query with nothing sensitive unchanged", () => {
+    expect(redactSearch("?page=2&sort=name")).toBe("?page=2&sort=name");
   });
 });
 

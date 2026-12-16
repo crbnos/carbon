@@ -238,6 +238,16 @@ class FakeQuickBooks {
         }
       });
     }
+    if (method === "GET" && path === "/preferences") {
+      return json({
+        Preferences: {
+          CurrencyPrefs: {
+            HomeCurrency: { value: "USD" },
+            MultiCurrencyEnabled: false
+          }
+        }
+      });
+    }
     const read = path.match(/^\/customer\/([^/]+)$/);
     if (method === "GET" && read) {
       const customer = this.customers.find((c) => c.Id === read[1]);

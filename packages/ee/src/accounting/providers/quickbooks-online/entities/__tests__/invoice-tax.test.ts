@@ -15,6 +15,7 @@ import {
   QboTaxContext,
   qboNonTaxableCode,
   qboTaxDirections,
+  findQboNonTaxableCodes,
   qboTaxOptions,
   resolveQboInvoiceTax,
   resolveQboPurchaseTaxLines
@@ -341,6 +342,29 @@ describe("qboTaxOptions", () => {
       { id: "ten", name: "Ten percent", rate: 0.1, direction: "sales" },
       { id: "zero", name: "Zero", rate: 0, direction: "sales" }
     ]);
+  });
+
+  it("offers nothing for a direction the codes have no rate list for", () => {
+    expect(qboTaxOptions(catalog("GB"), "purchase")).toEqual([]);
+  });
+
+  // Live: a UK company returned all 11 of its codes with TaxGroup true, and
+  // Carbon offered none, so a UK company could never turn sync on.
+  it("offers a UK company's one-rate codes although QuickBooks marks every code as a group", () => {
+    const grouped = gbCatalog();
+    grouped.taxCodes = grouped.taxCodes.map((code) => ({
+      ...code,
+      TaxGroup: true
+    }));
+    expect(qboTaxOptions(grouped, "purchase")).toEqual([
+      { id: "20S", name: "20.0% S", rate: 0.2, direction: "purchase" },
+      { id: "0Z", name: "0.0% Z", rate: 0, direction: "purchase" },
+      { id: "EX", name: "Exempt", rate: 0, direction: "purchase" },
+      { id: "NOVAT", name: "No VAT", rate: 0, direction: "purchase" }
+    ]);
+    expect(
+      findQboNonTaxableCodes(grouped, "purchase").map((code) => code.Id)
+    ).toEqual(["NOVAT"]);
   });
 });
 

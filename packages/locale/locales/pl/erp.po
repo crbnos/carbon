@@ -7116,6 +7116,9 @@ msgstr "Carbon + ty"
 msgid "Carbon account"
 msgstr "Konto Carbon"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Klient Carbon jest niedostępny"
 
@@ -8664,6 +8667,9 @@ msgstr "Połączone przed Przepływami pracy wymagały dodatkowych uprawnień. P
 
 msgid "Connected to"
 msgstr "Połączono z"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "Połączenie"
@@ -15615,6 +15621,9 @@ msgstr "Uruchomienie i akceptacja"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "Wdrożenie i zatwierdzenie"
+
+msgid "Go-live date"
+msgstr ""
 
 msgid "Go-Live Date"
 msgstr "Data wdrożenia"
@@ -24855,6 +24864,9 @@ msgstr "Opublikowano przez"
 msgid "Posted hours"
 msgstr "Godziny zaksięgowane"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "Zaksięgowane dowody księgowe z tymi typami źródeł zawsze się synchronizują. Codzienne podsumowanie grupuje dowody księgowe jednego dnia w jeden wpis dostawcy na konto."
 
@@ -30154,6 +30166,9 @@ msgstr "Ustaw czas, w którym przestałeś pracować, lub potwierdź, że nadal 
 msgid "Set these account defaults to an active account."
 msgstr "Ustaw te domyślne konta na koncie aktywnym."
 
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
+
 msgid "Set up accounting"
 msgstr "Skonfiguruj Księgowość"
 
@@ -31220,6 +31235,12 @@ msgstr "Rozpocznij wygaśnięcie na koniec procesu"
 msgid "Start expiration on process start"
 msgstr "Rozpocznij wygaśnięcie na starcie procesu"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "Zacznij od kopii"
 
@@ -32262,6 +32283,9 @@ msgstr "Operacja synchronizacji"
 
 msgid "Sync Tie-Out"
 msgstr "Wyrównanie synchronizacji"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
 
 msgid "Synced"
 msgstr "Zsynchronizowano"
@@ -33894,6 +33918,9 @@ msgstr "Dostawca nie oferuje celów wymiarów. Najpierw włącz funkcję u dosta
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "Dostawca nie zwrócił stawek podatkowych — sprawdź połączenie i przeładuj."
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -36015,6 +36042,9 @@ msgstr "Najpierw odinstaluj {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Najpierw odinstaluj {conflictsWith}"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Odinstaluj Ramp, a następnie połącz go w wybranym środowisku."

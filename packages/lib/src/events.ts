@@ -800,6 +800,16 @@ export type Events = {
     };
   };
 
+  // Sends a company's history to its accounting provider from the go-live
+  // date (postingSync.syncFromDate): documents posted from it or still open,
+  // their payments, and journals.
+  "carbon/accounting-history-sync": {
+    data: {
+      companyId: string;
+      provider: string;
+    };
+  };
+
   // Journal posting-disposition repair back to postingSync.syncFromDate —
   // the history behind the outbound sweep's 7-day window.
   "carbon/accounting-journal-backfill": {

@@ -15,6 +15,7 @@ import { useAction } from "@carbon/query";
 import {
   Badge,
   Checkbox,
+  cn,
   DrawerBody,
   DrawerFooter,
   HStack,
@@ -53,6 +54,7 @@ export type PostingSyncSettingsValues = {
   >;
   periodLockPolicy: "park" | "redate";
   lockDate?: string;
+  syncFromDate?: string;
 };
 
 export type PostingSyncPolicyRow = {
@@ -83,6 +85,8 @@ type PostingSyncSettingsProps = {
    * to `"none"`), so leaving the control live offered a setting with no effect.
    */
   delegatedFamilies?: Partial<Record<LedgerFamily, string>>;
+  /** Whether this provider can take a day's journals as one summary entry. */
+  dailySummary?: boolean;
 };
 
 type SourceTypeRowState = {
@@ -184,7 +188,8 @@ export function PostingSyncSettings({
   settings,
   policy,
   mappingReadiness,
-  delegatedFamilies = {}
+  delegatedFamilies = {},
+  dailySummary = true
 }: PostingSyncSettingsProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -275,7 +280,8 @@ export function PostingSyncSettings({
         familyCreditMemo: settings.families.creditMemo,
         familySupplierCredit: settings.families.supplierCredit,
         periodLockPolicy: settings.periodLockPolicy,
-        lockDate: settings.lockDate
+        lockDate: settings.lockDate,
+        syncFromDate: settings.syncFromDate
       }}
       className="flex h-full min-h-0 flex-1 flex-col"
     >
@@ -286,7 +292,7 @@ export function PostingSyncSettings({
           type="hidden"
           name="sourceTypeConfigs"
           value={`${row.sourceType}|${
-            rowState[row.sourceType]?.dailySummary
+            dailySummary && rowState[row.sourceType]?.dailySummary
               ? "daily-summary"
               : "individual"
           }`}
@@ -323,11 +329,18 @@ export function PostingSyncSettings({
               <Trans>Source types</Trans>
             </Subheading>
             <p className="text-xs text-muted-foreground">
-              <Trans>
-                Posted journals with these source types always sync. Daily
-                summary groups a day's journals into one provider entry per
-                account.
-              </Trans>
+              {dailySummary ? (
+                <Trans>
+                  Posted journals with these source types always sync. Daily
+                  summary groups a day's journals into one provider entry per
+                  account.
+                </Trans>
+              ) : (
+                <Trans>
+                  Posted journals with these source types always sync, one
+                  provider entry each.
+                </Trans>
+              )}
             </p>
           </div>
           <div className="flex w-full flex-col divide-y divide-border rounded-lg border border-border">
@@ -339,7 +352,12 @@ export function PostingSyncSettings({
                   className="flex items-center gap-3 px-3 py-2.5"
                 >
                   <span className="flex-1 text-sm">{row.sourceType}</span>
-                  <div className="flex items-center gap-2">
+                  <div
+                    className={cn(
+                      "flex items-center gap-2",
+                      !dailySummary && "hidden"
+                    )}
+                  >
                     <Checkbox
                       id={`postingGranularity:${row.sourceType}`}
                       checked={state?.dailySummary ?? false}
@@ -476,6 +494,17 @@ export function PostingSyncSettings({
             <Trans>
               Journals dated on or before this date are treated as locked.
               Merged with the provider-reported lock date when both exist.
+            </Trans>
+          </p>
+        </section>
+
+        <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
+          <DatePicker name="syncFromDate" label={t`Go-live date`} />
+          <p className="text-xs text-muted-foreground">
+            <Trans>
+              Set to the day sync is first turned on. Automatic sync sends
+              nothing dated before it. Send history sends what was posted from
+              it, and earlier documents still open.
             </Trans>
           </p>
         </section>

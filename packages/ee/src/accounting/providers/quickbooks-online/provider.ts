@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import type {
   CounterpartSearchKeys,
@@ -14,7 +15,8 @@ import {
   remoteCreateKey,
   replacementCreateKey
 } from "../../core/create-key";
-import { ProviderID } from "../../core/models";
+import { type LedgerProfile, ProviderID } from "../../core/models";
+import { JournalEntrySyncError } from "../../core/posting";
 import type { TaxDirection, TaxRateOption } from "../../core/tax-mapping";
 import {
   parseQboTrialBalance,
@@ -44,10 +46,13 @@ import {
   qboTaxDirections,
   qboTaxOptions
 } from "./entities/invoice-tax";
-import { buildQboPaymentSyncChange } from "./entities/payment";
+import {
+  buildQboPaymentSyncChange,
+  getQboPaymentLinkedDocuments
+} from "./entities/payment";
 import {
   parseQboDate,
-  type Qbo,
+  Qbo,
   type QboCreatePayload,
   type QboUpdatePayload
 } from "./models";
@@ -157,6 +162,11 @@ export const QBO_FAULT_CODES = {
   STALE_OBJECT: "5010",
   /** "Account Period Closed" — books are closed for the transaction date. */
   ACCOUNT_PERIOD_CLOSED: "6210",
+  /**
+   * The same refusal under the code a create answers with (seen on a
+   * sandbox with "Close the books" on).
+   */
+  ACCOUNT_PERIOD_CLOSED_ON_CREATE: "6200",
   /** "Object Not Found" — a read of a transaction deleted in QuickBooks. */
   OBJECT_NOT_FOUND: "610"
 } as const;
@@ -276,9 +286,21 @@ export function getQboFaultCode(error: unknown): string | null {
  * True for a fault QuickBooks answers a write with when it refuses it (HTTP
  * 400): the write made nothing. A timeout, 5xx or auth failure is not one.
  */
-export function isQboValidationFault(error: unknown): boolean {
+export function isQboValidationFault(
+  error: unknown
+): error is AccountingApiError {
   return (
     error instanceof AccountingApiError && error.details.statusCode === 400
+  );
+}
+
+/** How long a create waits before each replay of a requestid still in flight. */
+const QBO_IN_FLIGHT_RETRY_DELAYS_MS = [1000, 3000];
+
+/** True when QuickBooks answers 425: a create with this requestid is still in flight. */
+export function isQboRequestInFlight(error: unknown): boolean {
+  return (
+    error instanceof AccountingApiError && error.details.statusCode === 425
   );
 }
 
@@ -292,13 +314,102 @@ export function isQboStaleObjectError(error: unknown): boolean {
   return getQboFaultCode(error) === QBO_FAULT_CODES.STALE_OBJECT;
 }
 
+const QBO_PERIOD_CLOSED_CODES: ReadonlySet<string> = new Set([
+  QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED,
+  QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED_ON_CREATE
+]);
+
 /**
- * True for QBO's Account Period Closed fault (Intuit code 6210 — the books
- * are closed for the transaction date).
+ * True for QBO's Account Period Closed fault (Intuit code 6200 or 6210 —
+ * the books are closed for the transaction date).
  */
 export function isQboAccountPeriodClosedError(error: unknown): boolean {
-  return getQboFaultCode(error) === QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED;
+  const code = getQboFaultCode(error);
+  return code !== null && QBO_PERIOD_CLOSED_CODES.has(code);
 }
+
+/**
+ * The PERIOD_LOCKED Warning for a write QuickBooks refused because its books
+ * are closed for the transaction's date. Documents and journals both get it,
+ * so the refusal parks for a person and holds period close instead of
+ * failing with Intuit's text.
+ */
+export function toQboPeriodLockedError(
+  operation: string,
+  payload: unknown,
+  error: AccountingApiError
+): JournalEntrySyncError {
+  const body = (payload ?? {}) as { DocNumber?: unknown; TxnDate?: unknown };
+  const docNumber = typeof body.DocNumber === "string" ? body.DocNumber : null;
+  const txnDate = typeof body.TxnDate === "string" ? body.TxnDate : null;
+  const faultCode = getQboFaultCode(error);
+  return new JournalEntrySyncError({
+    errorCode: "PERIOD_LOCKED",
+    warning: true,
+    message: `QuickBooks Online refused to ${operation}${
+      docNumber ? ` ${docNumber}` : ""
+    }${txnDate ? ` dated ${txnDate}` : ""}: its books are closed for that date (Intuit fault ${faultCode}). Reopen the period in QuickBooks Online, or for a journal set the "Books lock date" in the posting sync settings, then retry.`,
+    metadata: {
+      ...(txnDate ? { txnDate } : {}),
+      qboFaultCode: faultCode
+    }
+  });
+}
+
+/**
+ * The ledger profile a company's Preferences describe. Automated Sales Tax
+ * (`PartnerTaxEnabled`) means QuickBooks computes US sales tax itself.
+ */
+export function qboLedgerProfile(
+  preferences: Qbo.Preferences,
+  checkedAt: string
+): LedgerProfile {
+  const currency = preferences.CurrencyPrefs;
+  const tax = preferences.TaxPrefs;
+  return {
+    homeCurrency: currency?.HomeCurrency?.value ?? null,
+    multiCurrency: currency?.MultiCurrencyEnabled ?? null,
+    salesTax: tax?.PartnerTaxEnabled
+      ? "automated"
+      : tax?.UsingSalesTax
+        ? "classic"
+        : null,
+    checkedAt
+  };
+}
+
+/** The transactions Carbon removes from QuickBooks when it voids them. */
+/** The fields a document match compares. */
+export type QboNumberedTransaction = {
+  Id: string;
+  DocNumber?: string;
+  TotalAmt?: number;
+  CustomerRef?: Qbo.Ref;
+  VendorRef?: Qbo.Ref;
+};
+
+export type QboRemovableTransaction =
+  | "invoice"
+  | "creditmemo"
+  | "vendorcredit"
+  | "payment"
+  | "billpayment"
+  | "journalentry"
+  | "bill";
+
+const QBO_REMOVAL: Record<
+  QboRemovableTransaction,
+  { envelopeKey: string; mode: "void" | "delete" }
+> = {
+  invoice: { envelopeKey: "Invoice", mode: "void" },
+  creditmemo: { envelopeKey: "CreditMemo", mode: "delete" },
+  vendorcredit: { envelopeKey: "VendorCredit", mode: "delete" },
+  payment: { envelopeKey: "Payment", mode: "void" },
+  billpayment: { envelopeKey: "BillPayment", mode: "void" },
+  journalentry: { envelopeKey: "JournalEntry", mode: "delete" },
+  // QuickBooks has no bill void; a deleted bill reads as Object Not Found.
+  bill: { envelopeKey: "Bill", mode: "delete" }
+};
 
 /**
  * Envelope returned by GET /query. The page rows live under the entity
@@ -671,6 +782,47 @@ export class QboProvider extends BaseProvider {
    * Fetch the QBO company profile (GET /companyinfo/{realmId}).
    * Returns null when the request fails.
    */
+  private ledgerProfileRead?: Promise<LedgerProfile | null>;
+
+  /**
+   * The company's home currency, multicurrency switch and sales-tax mode
+   * from Preferences, read once per provider so a drain's pre-flights cost
+   * one request. Null when Preferences cannot be read: nothing is checked.
+   */
+  override getLedgerProfile(): Promise<LedgerProfile | null> {
+    this.ledgerProfileRead ??= this.readLedgerProfile();
+    return this.ledgerProfileRead;
+  }
+
+  private async readLedgerProfile(): Promise<LedgerProfile | null> {
+    let response: Awaited<
+      ReturnType<typeof this.request<{ Preferences?: unknown }>>
+    >;
+    try {
+      response = await this.request<{ Preferences?: unknown }>(
+        "GET",
+        "/preferences"
+      );
+    } catch (error) {
+      // A thrown read failed every push that asked for the profile, for the
+      // whole run: the rejected promise was memoized.
+      logger.warning("Failed to read QuickBooks Online preferences", {
+        companyId: this.config.companyId,
+        error
+      });
+      return null;
+    }
+    const parsed = Qbo.PreferencesSchema.safeParse(response.data?.Preferences);
+    if (response.error || !parsed.success) {
+      logger.warning("Failed to read QuickBooks Online preferences", {
+        companyId: this.config.companyId,
+        status: response.code
+      });
+      return null;
+    }
+    return qboLedgerProfile(parsed.data, datetime.timestamp());
+  }
+
   async getCompanyInfo(): Promise<Qbo.CompanyInfo | null> {
     const realmId = getQboRealmId(
       this.auth.getCredentials(),
@@ -762,28 +914,53 @@ export class QboProvider extends BaseProvider {
     key: RemoteCreateKey,
     retry?: QboCreateRetry
   ): Promise<T> {
-    const create = (createKey: RemoteCreateKey) =>
-      this.writeEntity<T>(
-        `${resource}?requestid=${encodeURIComponent(toQboRequestId(createKey))}`,
-        envelopeKey,
-        operation,
-        payload
-      );
+    const create = async (createKey: RemoteCreateKey): Promise<T> => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await this.writeEntity<T>(
+            `${resource}?requestid=${encodeURIComponent(toQboRequestId(createKey))}`,
+            envelopeKey,
+            operation,
+            payload
+          );
+        } catch (error) {
+          // 425: the same requestid is still in flight (two documents
+          // creating one new customer at once). Waiting replays the first
+          // create's answer instead of failing the second document.
+          const delay = QBO_IN_FLIGHT_RETRY_DELAYS_MS[attempt];
+          if (delay === undefined || !isQboRequestInFlight(error)) throw error;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+    };
     if (!retry) return create(key);
 
     let created: T;
     try {
       created = await create(key);
     } catch (error) {
-      if (!isQboValidationFault(error)) throw error;
+      // A refusal QuickBooks may replay for the stable key: closed books
+      // reopened since, or a fixed validation fault. This attempt's own key
+      // asks again.
+      const closedBooks =
+        error instanceof JournalEntrySyncError &&
+        error.failure.errorCode === "PERIOD_LOCKED";
+      if (!isQboValidationFault(error) && !closedBooks) throw error;
       return create(retry.attemptKey);
     }
-    const { Id, SyncToken } = created as { Id?: string; SyncToken?: string };
-    if (Id && (await this.isDeleted(resource, Id))) {
+    const { Id } = created as { Id?: string };
+    if (!Id) return created;
+    const current = await this.readCurrentVersion(resource, envelopeKey, Id);
+    if (current.deleted) {
       return create(replacementCreateKey(key, Id));
     }
     if (!retry.refresh) return created;
-    if (!Id || SyncToken === undefined) return created;
+    // The replay carries the SyncToken of the original create. QuickBooks may
+    // have changed the record since (automated sales tax recalculates right
+    // after a create), so the update sends the token just read.
+    const SyncToken =
+      current.syncToken ?? (created as { SyncToken?: string }).SyncToken;
+    if (SyncToken === undefined) return created;
     return this.writeEntity<T>(
       resource,
       envelopeKey,
@@ -793,20 +970,32 @@ export class QboProvider extends BaseProvider {
   }
 
   /**
-   * True when QuickBooks answers a read of `id` with "Object Not Found", its
-   * answer for a transaction deleted there. Any other failed read is thrown:
-   * reading it as deleted would create the record a second time.
+   * Read `id` back: deleted when QuickBooks answers "Object Not Found", its
+   * answer for a transaction deleted there, else the record's current
+   * SyncToken. Any other failed read is thrown: reading it as deleted would
+   * create the record a second time.
    */
-  private async isDeleted(resource: string, id: string): Promise<boolean> {
-    const response = await this.request<unknown>("GET", `/${resource}/${id}`);
-    if (!response.error) return false;
+  private async readCurrentVersion(
+    resource: string,
+    envelopeKey: string,
+    id: string
+  ): Promise<{ deleted: true } | { deleted: false; syncToken?: string }> {
+    const response = await this.request<
+      Record<string, { SyncToken?: string } | undefined>
+    >("GET", `/${resource}/${id}`);
+    if (!response.error) {
+      return {
+        deleted: false,
+        syncToken: response.data?.[envelopeKey]?.SyncToken
+      };
+    }
     const { providerErrorCode } = extractQboErrorDetails(
       response.code,
       response.message,
       response.data
     );
     if (String(providerErrorCode) === QBO_FAULT_CODES.OBJECT_NOT_FOUND) {
-      return true;
+      return { deleted: true };
     }
     throwQboApiError(`read ${resource}`, response);
   }
@@ -825,7 +1014,15 @@ export class QboProvider extends BaseProvider {
     );
 
     if (response.error) {
-      throwQboApiError(operation, response);
+      const error = new AccountingApiError(
+        "quickbooks",
+        operation,
+        extractQboErrorDetails(response.code, response.message, response.data)
+      );
+      if (isQboAccountPeriodClosedError(error)) {
+        throw toQboPeriodLockedError(operation, payload, error);
+      }
+      throw error;
     }
 
     const entity = response.data?.[envelopeKey];
@@ -1274,6 +1471,62 @@ export class QboProvider extends BaseProvider {
   // =================================================================
 
   /** GET /payment/{id} — a QBO Payment (Accounts Receivable). */
+  /**
+   * Void or delete a transaction Carbon voided, with its current SyncToken.
+   * An invoice is voided (`operation=void`), a payment or bill payment voided
+   * as a sparse update (`operation=update&include=void`), and a credit memo or
+   * vendor credit deleted (QuickBooks cannot void them). A record already
+   * deleted in QuickBooks is done. Throws QuickBooks' fault when it refuses,
+   * for example while a payment is applied.
+   */
+  async removeTransaction(
+    resource: QboRemovableTransaction,
+    id: string
+  ): Promise<void> {
+    const { envelopeKey, mode } = QBO_REMOVAL[resource];
+    const current = await this.readCurrentVersion(resource, envelopeKey, id);
+    if (current.deleted) return;
+    if (current.syncToken === undefined) {
+      throw new Error(
+        `QuickBooks ${resource} ${id} returned no current SyncToken; it was not ${mode === "delete" ? "deleted" : "voided"}`
+      );
+    }
+    const query =
+      mode === "delete"
+        ? "operation=delete"
+        : resource === "invoice"
+          ? "operation=void"
+          : "operation=update&include=void";
+    const response = await this.request<unknown>(
+      "POST",
+      `/${resource}?${query}`,
+      {
+        body: JSON.stringify({
+          Id: id,
+          SyncToken: current.syncToken,
+          ...(mode === "void" && resource !== "invoice" ? { sparse: true } : {})
+        })
+      }
+    );
+    if (response.error) {
+      throwQboApiError(`${mode} ${resource}`, response);
+    }
+  }
+
+  /**
+   * Invoices or bills carrying `docNumber`, for linking one QuickBooks
+   * already has instead of creating it again.
+   */
+  async findTransactionsByDocNumber(
+    entity: "Invoice" | "Bill",
+    docNumber: string
+  ): Promise<QboNumberedTransaction[]> {
+    return this.query<QboNumberedTransaction>(
+      entity,
+      `DocNumber = '${escapeQboQueryValue(docNumber)}'`
+    );
+  }
+
   async getPayment(id: string): Promise<Qbo.Payment | null> {
     return this.readEntity<Qbo.Payment>("payment", "Payment", id);
   }
@@ -1737,6 +1990,12 @@ export class QboProvider extends BaseProvider {
       return null;
     }
 
+    const alsoRemoteIds = getQboPaymentLinkedDocuments(
+      remote,
+      family === "ap" ? "Bill" : "Invoice"
+    )
+      .map((doc) => doc.remoteId)
+      .filter((id) => id !== built.documentRemoteId);
     return {
       entityType: "payment",
       remoteId: built.entityId,
@@ -1745,7 +2004,8 @@ export class QboProvider extends BaseProvider {
         entry.lastUpdatedTime,
       dependsOnMapping: {
         entityType: family === "ap" ? "bill" : "invoice",
-        remoteId: built.documentRemoteId
+        remoteId: built.documentRemoteId,
+        ...(alsoRemoteIds.length > 0 ? { alsoRemoteIds } : {})
       }
     };
   }
@@ -1786,6 +2046,8 @@ export type QboPaymentCreatePayload = {
   TxnDate: string;
   DepositToAccountRef: Qbo.Ref;
   Line: Qbo.PaymentLine[];
+  /** "Carbon payment <id>": how a pull recognises a payment Carbon made. */
+  PrivateNote?: string;
 };
 
 /**
@@ -1802,6 +2064,7 @@ export type QboBillPaymentCreatePayload = {
   PayType: "Check";
   CheckPayment: { BankAccountRef: Qbo.Ref };
   Line: Qbo.PaymentLine[];
+  PrivateNote?: string;
 };
 
 /**
