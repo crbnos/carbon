@@ -17841,10 +17841,10 @@ export function voidPostingDate(args: {
 }
 
 /**
- * The past date a sales or purchase invoice asked to post on once
- * accounting is enabled, or null when it posts today. The date may not be
- * after today or before the accounting cutover, and needs Edit on Journal
- * Entries. Before accounting is enabled an invoice keeps the opening rules
+ * The past date a sales or purchase invoice, or a payment's void, asked to
+ * post on once accounting is enabled, or null when it posts today. The date
+ * may not be after today or before the accounting cutover, and needs Edit on
+ * Journal Entries. Before accounting is enabled an invoice keeps the opening rules
  * of `backdatedPostingDate`.
  *
  * @throws ValidationRefusal for a malformed, future or pre-cutover date, or
@@ -17860,6 +17860,9 @@ export async function pastInvoicePostingDate(
     postingStatus: AutomaticJournalStatus;
     /** The cutover the caller already read; left out, it is read here. */
     cutoverDate?: string | null;
+    /** The refusal before accounting is enabled, for a document that is not
+     *  an invoice. */
+    notEnabledMessage?: string;
   }
 ): Promise<string | null> {
   const { requested, today, postingStatus } = args;
@@ -17879,7 +17882,9 @@ export async function pastInvoicePostingDate(
   }
   if (postingStatus !== "Posted") {
     throw new ValidationRefusal({
-      message: "Accounting is not enabled. An invoice posts on today's date."
+      message:
+        args.notEnabledMessage ??
+        "Accounting is not enabled. An invoice posts on today's date."
     });
   }
   const cutoverDate =

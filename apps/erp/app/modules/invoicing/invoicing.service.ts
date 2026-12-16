@@ -16126,6 +16126,9 @@ export type PostPaymentArgs = {
   companyId: string;
   userId: string;
   today: string;
+  /** A void's past posting date, already through `pastInvoicePostingDate`;
+   *  left out, the void posts today. */
+  voidDate?: string;
   fee?: PaymentJournalFeeInput;
 };
 
@@ -16289,6 +16292,16 @@ export function postPaymentTransaction(
     // Activation locks settings before rebuilding payments; use the same order.
     const cutoverDate = await readAccountingCutoverDate(trx, companyId);
     const postingStatus = postingStatusFor(cutoverDate);
+    // The date was checked against the cutover read before this lock.
+    if (
+      args.voidDate &&
+      (postingStatus !== "Posted" ||
+        isBeforeCutover(args.voidDate, cutoverDate))
+    ) {
+      throw new ValidationRefusal({
+        message: "The accounting cutover changed. Try again."
+      });
+    }
     const reference = await trx
       .selectFrom("payment")
       .select("purchaseOrderId")
@@ -16328,7 +16341,8 @@ export function postPaymentTransaction(
       throw new Error(`Cannot ${type} payment in status ${payment.status}`);
     }
 
-    const postingDate = type === "post" ? payment.paymentDate : today;
+    const voidDate = args.voidDate ?? today;
+    const postingDate = type === "post" ? payment.paymentDate : voidDate;
     if (type === "post" && isBeforeCutover(postingDate, cutoverDate)) {
       throw new ValidationRefusal({
         message: `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
@@ -16427,8 +16441,8 @@ export function postPaymentTransaction(
       };
       // Before the cutover the payment's own journal is Superseded, and the
       // opening journal carries what the payment left open. The void builds
-      // the payment's posting again and negates it, today, so it nets those
-      // opening lines.
+      // the payment's posting again and negates it on the void date, so it
+      // nets those opening lines.
       if (
         payment.postingDate &&
         isBeforeCutover(payment.postingDate, cutoverDate)
@@ -16440,7 +16454,7 @@ export function postPaymentTransaction(
           postingStatus
         );
         if (rebuilt.lines.length) {
-          const [journal] = await insertVoidJournals([today]);
+          const [journal] = await insertVoidJournals([voidDate]);
           reversalId = journal!.id;
           const lines = await trx
             .insertInto("journalLine")
@@ -16484,12 +16498,13 @@ export function postPaymentTransaction(
               .onRef("journal.companyId", "=", "journalLine.companyId")
           )
           .selectAll("journalLine")
+          .select(sql<string>`journal."postingDate"::text`.as("sourceDate"))
           // Activation can supersede the payment and promote a later unapply.
           // Pair each provisional reversal with its source date.
           .select((eb) =>
             postingStatus === "Provisional"
               ? eb.ref("journal.postingDate").as("reversalDate")
-              : eb.val(today).as("reversalDate")
+              : eb.val(voidDate).as("reversalDate")
           )
           // Every journal line of the payment: its posting, and any unapply
           // a force delete posted since (`unapplyForceDeleteSettlements`).
@@ -16499,6 +16514,18 @@ export function postPaymentTransaction(
           .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
           .orderBy("journalLine.id")
           .execute();
+        // No reversal may predate what it reverses: the payment's posting,
+        // or an unapply a force delete posted after it.
+        const lastPosted = original.reduce<string | null>(
+          (last, line) =>
+            last && last >= line.sourceDate ? last : line.sourceDate,
+          null
+        );
+        if (args.voidDate && lastPosted && args.voidDate < lastPosted) {
+          throw new ValidationRefusal({
+            message: `The payment posted on ${lastPosted}. Void it on or after that date.`
+          });
+        }
         if (original.length) {
           const dates = [...new Set(original.map((line) => line.reversalDate))];
           const journals = await insertVoidJournals(dates);
@@ -17890,6 +17917,10 @@ async function postedProcessorFee(
 export const postPaymentInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   paymentId: z.string(),
+  // A void's posting date, YYYY-MM-DD: on or after the payment posted, not
+  // after today, on or after the cutover; a past date needs Edit on Journal
+  // Entries. Left out, the void posts today. A post takes its payment date.
+  postingDate: z.iso.date().optional(),
   // A fee withheld by a payment processor before the cash reached the bank
   // (e.g. Stripe Connect's per-charge commission). The caller resolves the
   // account (an integration override or the company's service-charge
@@ -17912,14 +17943,32 @@ export async function postPayment(
   ctx: ServiceContext,
   raw: z.input<typeof postPaymentInput>
 ) {
-  const { type, paymentId, fee } = postPaymentInput.parse(raw);
+  const { type, paymentId, fee, postingDate } = postPaymentInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
+  if (postingDate && type === "post") {
+    throw new ValidationRefusal({
+      message:
+        "A payment posts on its payment date. Change the payment date instead."
+    });
+  }
   const today = datetime
     .today(await getCompanyTimeZone(db, companyId))
     .toString();
+  // Checked again under the cutover's lock in the transaction.
+  const cutoverDate = postingDate
+    ? await readAccountingCutoverDate(db, companyId)
+    : null;
+  const voidDate = await pastInvoicePostingDate(ctx, db, {
+    requested: postingDate,
+    today,
+    postingStatus: postingStatusFor(cutoverDate),
+    cutoverDate,
+    notEnabledMessage:
+      "Accounting is not enabled. A void reverses the payment on its own date."
+  });
 
   try {
     const result = await postPaymentTransaction(db, {
@@ -17928,6 +17977,7 @@ export async function postPayment(
       companyId,
       userId,
       today,
+      voidDate: voidDate ?? undefined,
       fee
     });
     return { success: true, ...result };

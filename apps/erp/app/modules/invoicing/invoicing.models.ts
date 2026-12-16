@@ -963,6 +963,11 @@ export const purchaseInvoiceRampBillValidator = z.object({
     .min(1, { message: "Ramp bill link or ID is required" })
 });
 
+/** Voiding a payment: the day its reversal posts on, today when left out. */
+export const paymentVoidValidator = z.object({
+  postingDate: z.union([z.iso.date(), z.literal("")]).optional()
+});
+
 /** Moving a posted purchase invoice to another posting date. */
 export const purchaseInvoicePostingDateValidator = z.object({
   postingDate: z.iso.date({ message: "Posting date is required" })

@@ -47,6 +47,7 @@ export const TestRegistry = {
     "approval.decide",
     "job.cancel",
     "job.release",
+    "payment.void",
     "purchaseInvoice.post",
     "purchaseInvoice.postingDate",
     "purchaseOrder.finalize",
