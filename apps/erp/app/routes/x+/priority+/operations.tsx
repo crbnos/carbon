@@ -2,8 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import {
+  getEventsByOperation,
+  type OperationEvent
+} from "@carbon/lib/production/operation-events";
 import { queueCardKey } from "@carbon/lib/production/queue-order";
 import { getLogger } from "@carbon/logger";
 import { useChangedRows } from "@carbon/query";
@@ -22,10 +25,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  toast,
   useInterval,
   useLocalStorage,
-  useMount,
   useViewport,
   VStack
 } from "@carbon/react";
@@ -59,7 +60,6 @@ import type { Column, OperationItem } from "~/modules/production/ui/Schedule";
 import type {
   BatchItem,
   DisplaySettings,
-  Event,
   Item,
   Progress
 } from "~/modules/production/ui/Schedule/Kanban";
@@ -507,7 +507,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ];
   });
 
+  // Batch cards carry synthetic ids; only single-operation cards show progress.
+  const events = await getEventsByOperation(
+    client,
+    companyId,
+    unbatchedItems.map((item) => item.id)
+  );
+  if (events.error) {
+    logger.error("Failed to load production events", { error: events.error });
+  }
+
   return {
+    eventsByOperation: events.data,
     columns: filteredWorkCenters
       .map((wc) => ({
         id: wc.id!,
@@ -588,7 +599,8 @@ function KanbanSchedule() {
     availableTags,
     tags,
     locationId,
-    companyHasWorkCenters
+    companyHasWorkCenters,
+    eventsByOperation
   } = useLoaderData<typeof loader>();
 
   const locations = useLocations();
@@ -636,6 +648,7 @@ function KanbanSchedule() {
   }, [columns, items, mergedDisplaySettings.emptyWorkCenters]);
 
   const { progressByOperation } = useProgressByOperation(
+    eventsByOperation,
     items,
     setItems,
     sortItems
@@ -947,6 +960,7 @@ export default function ScheduleRoute() {
 }
 
 function useProgressByOperation(
+  initialEvents: Record<string, OperationEvent[]>,
   items: Item[],
   setItems: React.Dispatch<React.SetStateAction<Item[]>>,
   sortItems: (items: Item[]) => Item[]
@@ -954,52 +968,20 @@ function useProgressByOperation(
   const {
     company: { id: companyId }
   } = useUser();
-  const { carbon } = useCarbon();
 
+  // Seeded by the loader; realtime keeps it current. A revalidation (filter
+  // change) brings a new set, which replaces the state during render.
+  const [seed, setSeed] = useState(initialEvents);
   const [productionEventsByOperation, setProductionEventsByOperation] =
-    useState<Record<string, Event[]>>({});
+    useState(initialEvents);
+  if (seed !== initialEvents) {
+    setSeed(initialEvents);
+    setProductionEventsByOperation(initialEvents);
+  }
 
   const [progressByOperation, setProgressByOperation] = useState<
     Record<string, Progress>
   >({});
-
-  const getProductionEvents = useCallback(
-    async (operationIds: string[]) => {
-      if (!carbon) return;
-
-      const { data, error } = await carbon
-        .from("productionEvent")
-        .select(
-          "id, jobOperationId, duration, startTime, endTime, duration, employeeId"
-        )
-        .eq("companyId", companyId)
-        .in("jobOperationId", operationIds);
-
-      if (error) {
-        toast.error(error.message);
-      }
-
-      if (data) {
-        setProductionEventsByOperation(
-          data.reduce<Record<string, Event[]>>((acc, event) => {
-            acc[event.jobOperationId] = [
-              ...(acc[event.jobOperationId] ?? []),
-              event
-            ];
-            return acc;
-          }, {})
-        );
-      }
-    },
-    [carbon, companyId]
-  );
-
-  useMount(() => {
-    // Only real operation ids — collapsed batch cards use synthetic ids.
-    getProductionEvents(
-      items.filter((item) => !isBatchItem(item)).map((item) => item.id)
-    );
-  });
 
   const getProgress = useCallback(() => {
     const timeNow = now(getLocalTimeZone());
@@ -1100,7 +1082,7 @@ function useProgressByOperation(
     }
   });
 
-  useChangedRows<Event>({
+  useChangedRows<OperationEvent>({
     companyId,
     table: "productionEvent",
     onChange: ({ op, ids, rows }) => {
