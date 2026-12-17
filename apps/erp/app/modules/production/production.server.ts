@@ -296,7 +296,9 @@ export const planDraftJob = defineServiceFn({
  * It stops at the first job that fails, and that is `failure`, not an error:
  * `releasedJobIds` are the jobs that ARE Ready when this returns. After a
  * failure past the status flip (purchase orders, release date) the job is
- * released, and the caller must still schedule it and say so.
+ * released, and the caller must still schedule it and say so. The one error
+ * comes before any job: a chosen PO that cannot take its supplier's outside
+ * processing lines refuses the call (`rule`), and no job changes.
  */
 export const releaseCheckedJobs = defineServiceFn({
   input: z.object({

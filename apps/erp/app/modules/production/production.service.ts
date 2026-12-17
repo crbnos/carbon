@@ -34827,10 +34827,10 @@ export async function createAutoJobs(
 /**
  * The MRP-made jobs that pass the release checks, and the purchase order each
  * supplier's outside operations go on. Follows the kanban card's release: there
- * is no PO picker, so a supplier's newest Draft PO is reused, else a new one is
- * made. A job that fails a check stays Planned, and its problems are logged.
- * Returns null when no job is ready. Throws on a failed read, so a retry is
- * safe.
+ * is no PO picker, so the supplier's newest Draft or Planned Outside
+ * Processing PO in its currency is reused, else a new one is made. A job that
+ * fails a check stays Planned, and its problems are logged. Returns null when
+ * no job is ready. Throws on a failed read, so a retry is safe.
  */
 export async function planAutoReleases(
   ctx: ServiceContext,
