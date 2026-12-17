@@ -16450,32 +16450,9 @@ export async function movePurchaseOrderLines(
         const baseCurrencyCode = await baseCurrencyOf(db, companyId);
         const currencyCode = source.currencyCode ?? baseCurrencyCode;
 
-        // Versions stay after their approval is decided, and only rejecting a
-        // pending approval restores one: a decided one cannot bring lines back.
-        const versions = await db
-          .selectFrom("purchaseOrderVersion")
-          .innerJoin("approvalRequest", (join) =>
-            join
-              .onRef(
-                "approvalRequest.id",
-                "=",
-                "purchaseOrderVersion.approvalRequestId"
-              )
-              .onRef(
-                "approvalRequest.companyId",
-                "=",
-                "purchaseOrderVersion.companyId"
-              )
-          )
-          .select((eb) => eb.fn.countAll().as("count"))
-          .where("purchaseOrderVersion.companyId", "=", companyId)
-          .where("purchaseOrderVersion.purchaseOrderId", "=", source.id)
-          .where("approvalRequest.status", "=", "Pending")
-          .executeTakeFirstOrThrow();
         const sourceRefusal = purchaseOrderMoveSourceRefusal({
           purchaseOrderId: source.purchaseOrderId,
-          status: source.status,
-          versions: Number(versions.count)
+          status: source.status
         });
         if (sourceRefusal) return new RuleRefusal({ message: sourceRefusal });
 

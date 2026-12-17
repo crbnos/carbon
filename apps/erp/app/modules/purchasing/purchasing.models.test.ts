@@ -1210,14 +1210,13 @@ describe("outsideProcessingTargetRefusal", () => {
   });
 });
 
-// A version keeps the order's lines, so a restore would bring a moved line back.
+// Lines move only before the order goes to the supplier.
 describe("purchaseOrderMoveSourceRefusal", () => {
-  it("lets lines move off a Draft order with no version", () => {
+  it("lets lines move off a Draft order", () => {
     expect(
       purchaseOrderMoveSourceRefusal({
         purchaseOrderId: "PO-1",
-        status: "Draft",
-        versions: 0
+        status: "Draft"
       })
     ).toBeNull();
   });
@@ -1226,22 +1225,11 @@ describe("purchaseOrderMoveSourceRefusal", () => {
     expect(
       purchaseOrderMoveSourceRefusal({
         purchaseOrderId: "PO-1",
-        status: "To Receive",
-        versions: 0
+        status: "To Receive"
       })
     ).toBe(
       "PO-1 is To Receive. Lines move only off a Draft or Planned purchase order."
     );
-  });
-
-  it("refuses an order with a version a pending approval keeps", () => {
-    expect(
-      purchaseOrderMoveSourceRefusal({
-        purchaseOrderId: "PO-1",
-        status: "Draft",
-        versions: 1
-      })
-    ).toBe("PO-1 has an edit waiting for approval. Lines on it cannot move.");
   });
 });
 

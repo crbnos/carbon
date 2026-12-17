@@ -1188,14 +1188,13 @@ export function outsideProcessingTargetRefusal(
 export type PurchaseOrderMoveSource = {
   purchaseOrderId: string;
   status: string | null;
-  /** The versions of the order that a pending approval keeps. */
-  versions: number;
 };
 
 /**
- * Why lines may not move off this order, or null. Rejecting a pending approval
- * restores the version it keeps, which holds the lines under this order and
- * would bring a moved line back.
+ * Why lines may not move off this order, or null. A version an approval kept
+ * does not hold a moved line back: a Draft or Planned order has no pending
+ * approval (reopening cancels them), and a restore leaves the lines alone once
+ * a line of the version has left the order (`planPurchaseOrderRestore`).
  */
 export function purchaseOrderMoveSourceRefusal(
   source: PurchaseOrderMoveSource | null | undefined
@@ -1203,9 +1202,6 @@ export function purchaseOrderMoveSourceRefusal(
   if (!source) return "Purchase order not found";
   if (!purchaseOrderStatus.is("staging", source.status)) {
     return `${source.purchaseOrderId} is ${source.status}. Lines move only off a Draft or Planned purchase order.`;
-  }
-  if (source.versions > 0) {
-    return `${source.purchaseOrderId} has an edit waiting for approval. Lines on it cannot move.`;
   }
   return null;
 }
