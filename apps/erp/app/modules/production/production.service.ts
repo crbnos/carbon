@@ -4368,11 +4368,16 @@ async function getMaterialsWithoutStorageUnit(
  * What stands between these jobs and release, read in one query per table for
  * any number of jobs. The job Release dialog and batch release both read it, so
  * a job released through a batch is held to the job page's rules.
+ *
+ * @param systemClient - Reads the currency of the jobs' suppliers. Viewing a
+ * supplier takes Purchasing, but a planner without it still releases onto the
+ * supplier's orders, so the caller's view would hide every one.
  */
 export async function getJobReleaseReadiness(
   client: SupabaseClient<Database>,
   jobIds: string[],
-  companyId: string
+  companyId: string,
+  systemClient: SupabaseClient<Database>
 ): Promise<{ data: JobReleaseReadiness | null; error: PostgrestError | null }> {
   if (jobIds.length === 0)
     return { data: { jobs: [], suppliers: [] }, error: null };
@@ -4535,7 +4540,7 @@ export async function getJobReleaseReadiness(
         .order("id")
     ),
     fetchAllByIds(supplierIds, (batch) =>
-      client
+      systemClient
         .from("supplier")
         .select("id, currencyCode")
         .in("id", batch)
@@ -4628,6 +4633,73 @@ export async function getJobReleaseReadiness(
     },
     error: null
   };
+}
+
+/**
+ * The currency of each supplier a job's outside operations can go to: every
+ * supplier of their processes, and the supplier process an operation names.
+ * The job Release dialog offers a supplier only its orders in that currency.
+ *
+ * @param systemClient - Reads the suppliers, which the job names, never the
+ * request. Viewing a supplier takes Purchasing, but a planner without it
+ * still releases onto the supplier's orders.
+ */
+export async function getJobSupplierCurrencies(
+  client: SupabaseClient<Database>,
+  systemClient: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+): Promise<{
+  data: { id: string; currencyCode: string | null }[] | null;
+  error: PostgrestError | null;
+}> {
+  const operations = await client
+    .from("jobOperation")
+    .select("processId, operationSupplierProcessId")
+    .eq("jobId", jobId)
+    .eq("operationType", "Outside Processing")
+    .eq("companyId", companyId);
+  if (operations.error) return { data: null, error: operations.error };
+
+  const processIds = [
+    ...new Set(operations.data.flatMap((op) => op.processId ?? []))
+  ];
+  const supplierProcessIds = [
+    ...new Set(
+      operations.data.flatMap((op) => op.operationSupplierProcessId ?? [])
+    )
+  ];
+  const none = { data: [] as { supplierId: string }[], error: null };
+  const [byProcess, byId] = await Promise.all([
+    processIds.length > 0
+      ? client
+          .from("supplierProcess")
+          .select("supplierId")
+          .in("processId", processIds)
+          .eq("companyId", companyId)
+      : none,
+    supplierProcessIds.length > 0
+      ? client
+          .from("supplierProcess")
+          .select("supplierId")
+          .in("id", supplierProcessIds)
+          .eq("companyId", companyId)
+      : none
+  ]);
+  if (byProcess.error) return { data: null, error: byProcess.error };
+  if (byId.error) return { data: null, error: byId.error };
+
+  const supplierIds = [
+    ...new Set(
+      [...byProcess.data, ...byId.data].map((process) => process.supplierId)
+    )
+  ];
+  if (supplierIds.length === 0) return { data: [], error: null };
+  return systemClient
+    .from("supplier")
+    .select("id, currencyCode")
+    .in("id", supplierIds)
+    .eq("companyId", companyId);
 }
 
 /**
@@ -34765,7 +34837,8 @@ export async function planAutoReleases(
   const readiness = await getJobReleaseReadiness(
     ctx.asSystem.supabase,
     jobIds,
-    companyId
+    companyId,
+    ctx.asSystem.supabase
   );
   if (readiness.error || !readiness.data) {
     throw readiness.error ?? new Error("Job release readiness not returned");

@@ -6,12 +6,15 @@
 // time in the supplier's currency; by Reprice, one minimum for each process
 // on an order; and what Move lines carries from one order to another.
 
+import { createHash } from "node:crypto";
 import type { callersOf } from "@tests/helpers/callers";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
+import { getTestApiKeyClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
+import { getJobSupplierCurrencies } from "~/modules/production/production.service";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
 
 const RELEASE = {
@@ -33,6 +36,45 @@ const lockedEditor = async (
   as: Callers,
   connect: (options?: { maxConnections?: number }) => Promise<Db>
 ) => as.employee(ORDERS, { pg: await connect({ maxConnections: 4 }) });
+
+/**
+ * A planner's client, under row-level security: jobs, processes and, through
+ * Receipts, purchase orders, but no Purchasing, so no supplier is visible.
+ */
+async function plannerWithoutPurchasing(company: Company) {
+  const rawKey = `crbn_planner_${crypto.randomUUID()}`;
+  await seed(company, async (trx) => {
+    const key = await trx
+      .insertInto("apiKey")
+      .values({
+        name: "Planner without Purchasing",
+        companyId: company.companyId,
+        createdBy: USER,
+        keyHash: createHash("sha256").update(rawKey).digest("hex"),
+        scopes: JSON.stringify({})
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("permission")
+      .values(
+        [
+          ["Production", "production.jobs"],
+          ["Resources", "resources.processes"],
+          ["Inventory", "inventory.receipts"]
+        ].map(([module, page]) => ({
+          companyId: company.companyId,
+          apiKeyId: key.id,
+          module,
+          page,
+          level: "View",
+          createdBy: USER
+        })) as never
+      )
+      .execute();
+  });
+  return getTestApiKeyClient(rawKey);
+}
 
 type Cost = { quantity: number; unitCost: number; minimumCost: number };
 
@@ -420,6 +462,48 @@ describe("job release", () => {
     ]);
   });
 
+  test("offers a supplier's orders to a planner who cannot view suppliers", async ({
+    as,
+    company,
+    client
+  }) => {
+    const process = await outsideProcess(company);
+    const job = await outsideJob(company, "1", process, {
+      quantity: 10,
+      unitCost: 5,
+      minimumCost: 0
+    });
+    const orderId = await draftOrder(company, {
+      purchaseOrderType: "Outside Processing",
+      currencyCode: "USD"
+    });
+    const planner = await plannerWithoutPurchasing(company);
+
+    const readiness = await production.getJobReleaseReadiness(
+      as.employee({ "production.jobs": ["view"] }, { caller: planner }),
+      { jobIds: [job.jobId] }
+    );
+    // What the job Release dialog filters the supplier's orders by.
+    const currencies = await getJobSupplierCurrencies(
+      planner,
+      client,
+      job.jobId,
+      company.companyId
+    );
+
+    expect(readiness.unwrap()?.suppliers).toEqual([
+      {
+        supplierId: company.supplierId,
+        draftPurchaseOrders: [
+          { id: orderId, purchaseOrderId: "PO-Outside Processing-USD" }
+        ]
+      }
+    ]);
+    expect(currencies.data).toEqual([
+      { id: company.supplierId, currencyCode: null }
+    ]);
+  });
+
   test("adds lines to a chosen order with no currency, as one in the company's currency", async ({
     as,
     company
@@ -665,7 +749,7 @@ describe("Reprice", () => {
       company.supplierId
     );
 
-    await reprice(editor, orderId);
+    expect(await reprice(editor, orderId)).toBeOk({ updated: 2 });
 
     // Each line is alone in its process, so each keeps its own minimum.
     expect(
@@ -699,7 +783,7 @@ describe("Reprice", () => {
         .execute()
     );
 
-    await reprice(editor, orderId);
+    expect(await reprice(editor, orderId)).toBeOk({ updated: 1 });
 
     expect(
       (await orderLinesOf(company, orderId)).map((l) => [
@@ -1015,6 +1099,29 @@ describe("Move lines", () => {
     return { jobs, source, target };
   }
 
+  test("names the job of each line it can move, so one part's lines can be told apart", async ({
+    as,
+    company
+  }) => {
+    const { source } = await twoOrders(as, company);
+    const lines = await orderLinesOf(company, source);
+
+    const targets = await purchasing.getOutsideProcessingMoveTargets(
+      as.employee(VIEW_ORDERS),
+      { purchaseOrderId: source }
+    );
+
+    const { lines: named } = targets.unwrap();
+    expect(named.map((line) => line.id).toSorted()).toEqual(
+      lines.map((line) => line.id).toSorted()
+    );
+    expect(named.map((line) => line.jobReadableId).toSorted()).toEqual([
+      "J-1",
+      "J-2",
+      "J-3"
+    ]);
+  });
+
   test("moves lines after the target's own, with their jobs and prices", async ({
     as,
     company,
@@ -1180,7 +1287,7 @@ describe("Move lines", () => {
       targetPurchaseOrderId: target
     });
 
-    expect(targets.unwrap().map((order) => order.id)).toEqual([target]);
+    expect(targets.unwrap().orders.map((order) => order.id)).toEqual([target]);
     expect(result.unwrap()).toMatchObject({
       purchaseOrderId: target,
       moved: 1

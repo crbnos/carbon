@@ -7828,8 +7828,9 @@ export const repriceOutsideProcessingLines = defineServiceFn({
  *
  * @remarks
  * The supplier's other Draft or Planned Outside Processing purchase orders in
- * the same currency: the orders `movePurchaseOrderLines` can move this
- * order's outside processing lines to.
+ * the same currency (`orders`): the orders `movePurchaseOrderLines` can move
+ * this order's outside processing lines to. Also each of those lines with its
+ * job (`lines`), so lines of several jobs for one part can be told apart.
  *
  * @mcp
  */

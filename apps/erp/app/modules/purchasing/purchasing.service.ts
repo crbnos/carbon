@@ -16329,16 +16329,26 @@ export type OutsideProcessingMoveTarget = {
 };
 
 /**
+ * What Move lines can do with an order: the orders it can take the order's
+ * outside processing lines to, and those lines with their jobs.
+ */
+export type OutsideProcessingMoveTargets = {
+  orders: OutsideProcessingMoveTarget[];
+  lines: { id: string; jobReadableId: string | null }[];
+};
+
+/**
  * The orders Move lines can take this order's outside processing lines to:
  * the supplier's other Draft or Planned Outside Processing orders in the
- * same currency (`outsideProcessingTargetRefusal`). Null when the order is
- * not the company's.
+ * same currency (`outsideProcessingTargetRefusal`). Each line comes with its
+ * job: lines of several jobs for one part look the same otherwise. Null when
+ * the order is not the company's.
  */
 export async function getOutsideProcessingMoveTargets(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   purchaseOrderId: string
-): Promise<OutsideProcessingMoveTarget[] | null> {
+): Promise<OutsideProcessingMoveTargets | null> {
   const source = await db
     .selectFrom("purchaseOrder")
     .select(["id", "supplierId", "currencyCode"])
@@ -16346,25 +16356,41 @@ export async function getOutsideProcessingMoveTargets(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (!source) return null;
-  const orders = await db
-    .selectFrom("purchaseOrder")
-    .select([
-      "id",
-      "purchaseOrderId",
-      "status",
-      "supplierId",
-      "currencyCode",
-      "purchaseOrderType"
-    ])
-    .where("companyId", "=", companyId)
-    .where("supplierId", "=", source.supplierId)
-    .where("id", "!=", source.id)
-    .where("purchaseOrderType", "=", "Outside Processing")
-    .where("status", "in", [...purchaseOrderStatus.sets.staging])
-    .orderBy("purchaseOrderId")
-    .execute();
-  const baseCurrencyCode = await baseCurrencyOf(db, companyId);
-  return orders
+  const [lines, orders, baseCurrencyCode] = await Promise.all([
+    db
+      .selectFrom("purchaseOrderLine as pol")
+      .leftJoin("job as j", (join) =>
+        join
+          .onRef("j.id", "=", "pol.jobId")
+          .onRef("j.companyId", "=", "pol.companyId")
+      )
+      .select(["pol.id", "j.jobId as jobReadableId"])
+      .where("pol.purchaseOrderId", "=", source.id)
+      .where("pol.companyId", "=", companyId)
+      .where("pol.jobOperationId", "is not", null)
+      .orderBy("pol.sortOrder")
+      .orderBy("pol.id")
+      .execute(),
+    db
+      .selectFrom("purchaseOrder")
+      .select([
+        "id",
+        "purchaseOrderId",
+        "status",
+        "supplierId",
+        "currencyCode",
+        "purchaseOrderType"
+      ])
+      .where("companyId", "=", companyId)
+      .where("supplierId", "=", source.supplierId)
+      .where("id", "!=", source.id)
+      .where("purchaseOrderType", "=", "Outside Processing")
+      .where("status", "in", [...purchaseOrderStatus.sets.staging])
+      .orderBy("purchaseOrderId")
+      .execute(),
+    baseCurrencyOf(db, companyId)
+  ]);
+  const targets = orders
     .filter(
       (order) =>
         outsideProcessingTargetRefusal(
@@ -16380,6 +16406,13 @@ export async function getOutsideProcessingMoveTargets(
       purchaseOrderId,
       status
     }));
+  return {
+    orders: targets,
+    lines: lines.map(({ id, jobReadableId }) => ({
+      id,
+      jobReadableId: jobReadableId ?? null
+    }))
+  };
 }
 
 const countByLine = async (

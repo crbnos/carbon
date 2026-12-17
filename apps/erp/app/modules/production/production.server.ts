@@ -630,7 +630,8 @@ export const releaseJobs = defineServiceFn({
     const readiness = await service.getJobReleaseReadiness(
       client,
       releasable.map((job) => job.id),
-      companyId
+      companyId,
+      ctx.asSystem.supabase
     );
     if (readiness.error || !readiness.data) {
       return new InternalFailure({
@@ -1332,7 +1333,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
     const readiness = await service.getJobReleaseReadiness(
       client,
       toRelease,
-      companyId
+      companyId,
+      ctx.asSystem.supabase
     );
     if (readiness.error || !readiness.data) {
       return new InternalFailure({
@@ -9277,7 +9279,8 @@ export const getJobReleaseReadiness = defineServiceFn({
       await service.getJobReleaseReadiness(
         ctx.asCaller.supabase,
         input.jobIds,
-        ctx.company.id
+        ctx.company.id,
+        ctx.asSystem.supabase
       )
     );
   }

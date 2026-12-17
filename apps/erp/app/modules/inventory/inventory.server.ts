@@ -5097,7 +5097,8 @@ export const scanKanban = defineServiceFn({
       const readiness = await getJobReleaseReadiness(
         serviceRole,
         [jobId],
-        companyId
+        companyId,
+        serviceRole
       );
       const ready = readiness.data?.jobs[0];
       if (job.error || readiness.error || !ready) {
