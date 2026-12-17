@@ -22,7 +22,8 @@ import {
   SERVER_MAIL_CONFIGURED,
   type SendEmailPayload,
   type SendEmailResult,
-  sendEmail
+  sendEmail,
+  withDeliverableRecipients
 } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -72,8 +73,16 @@ export type CompanyEmailResult = SendEmailResult & {
 export async function sendCompanyEmail(
   serviceClient: SupabaseClient<Database>,
   companyId: string,
-  payload: CompanyEmailPayload
+  request: CompanyEmailPayload
 ): Promise<CompanyEmailResult> {
+  // Before any read: a message only to Console Operators sends nothing.
+  const payload = withDeliverableRecipients(request);
+  if (!payload) {
+    log.info("Company email skipped (no deliverable recipient)", {
+      companyId
+    });
+    return { data: null, error: null };
+  }
   const { document = false, attachments, ...rest } = payload;
   // A `path` attachment is fetched by this server, not by the recipient.
   const message = {
