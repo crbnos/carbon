@@ -1542,3 +1542,27 @@ export function initialInvoicePeriods(
   );
   return hasPendingPeriod ? 1 : 0;
 }
+
+/**
+ * The refusal for confirming a service contract whose first unbilled day is
+ * more than a year before `today`: confirming invoices every period since then
+ * at once, so a mistyped start year drafts hundreds of invoices. A contract
+ * invoiced elsewhere before sets Billed Through to move that day.
+ *
+ * @returns The message, or null when the contract may be confirmed.
+ */
+export function contractBackBillingRefusal(args: {
+  startDate: string;
+  billedThrough: string | null;
+  today: string;
+}): string | null {
+  const firstUnbilled = args.billedThrough
+    ? parseDate(args.billedThrough).add({ days: 1 })
+    : parseDate(args.startDate);
+  if (
+    firstUnbilled.compare(parseDate(args.today).subtract({ years: 1 })) >= 0
+  ) {
+    return null;
+  }
+  return `Confirming would invoice every billing period from ${firstUnbilled.toString()} to today at once. Correct the start date, or set Billed Through to the last day already invoiced.`;
+}

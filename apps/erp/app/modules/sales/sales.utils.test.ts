@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyPriceRules,
   canDeleteRentalAgreement,
+  contractBackBillingRefusal,
   configurationSurcharge,
   configuredQuoteBasePrice,
   contractInvoiceTotals,
@@ -1286,5 +1287,46 @@ describe("rentalInvoiceValueEdits", () => {
 
   it("writes no rows when the agreement has no value edits", () => {
     expect(rentalInvoiceValueEdits(undefined, [line()])).toEqual({ rows: {} });
+  });
+});
+
+describe("contractBackBillingRefusal", () => {
+  const today = "2026-12-17";
+
+  it("refuses a start two years back that would invoice every month since", () => {
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2024-01-01",
+        billedThrough: null,
+        today
+      })
+    ).toContain("from 2024-01-01");
+  });
+
+  it("allows a start exactly a year back, and refuses one day earlier", () => {
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2025-12-17",
+        billedThrough: null,
+        today
+      })
+    ).toBeNull();
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2025-12-16",
+        billedThrough: null,
+        today
+      })
+    ).toContain("from 2025-12-16");
+  });
+
+  it("counts from the day after Billed Through for a contract invoiced elsewhere", () => {
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2024-01-01",
+        billedThrough: "2026-11-30",
+        today
+      })
+    ).toBeNull();
   });
 });

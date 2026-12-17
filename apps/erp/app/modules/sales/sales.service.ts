@@ -374,6 +374,7 @@ import {
   applyPriceRules,
   asConfiguration,
   canDeleteRentalAgreement,
+  contractBackBillingRefusal,
   type ContractInvoiceTotal,
   type CustomerPortalRefusal,
   configuredQuoteBasePrice,
@@ -23342,6 +23343,15 @@ async function confirm(
     );
     if (problems.length > 0)
       throw new ValidationRefusal({ message: problems.join("; ") });
+
+    if (contract.billingBasis !== "Project") {
+      const backBilling = contractBackBillingRefusal({
+        startDate: contract.startDate,
+        billedThrough: contract.billedThrough,
+        today: payload.asOf
+      });
+      if (backBilling) throw new ValidationRefusal({ message: backBilling });
+    }
 
     const terms = toTerms(contract);
     const through = horizon(terms, payload.asOf);
