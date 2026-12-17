@@ -39,9 +39,9 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 ## Domain terms
 
 - Coding lives in Ramp — a person codes a transaction in Ramp against the accounts Carbon pushed. With Xero, QuickBooks and Rillet, Carbon codes.
-- Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system: `packages/ee/src/ramp/docs/push-only.md`. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
+- Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system: `packages/ee/src/ramp/docs/push-only.md`, with its unverified API reads. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
 - `rampOwnsCodingSurface` — the gate on every `accounting:write` call. Ramp has no token revocation endpoint, so a push-only install may still hold that scope from an earlier grant.
-- Request bill — since 2026-11-23 every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left only for invoices already mapped. A paid amount unlike the request's is recorded, and written to Sync Activity as a Warning.
+- Request bill — since 2026-11-23 every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left only for invoices already mapped. A paid amount unlike the request's is recorded, with a Sync Activity Warning.
 - Spend vendor — the `vendor_id` on a pushed order or bill is a Ramp spend vendor (`POST /vendors`), not an accounting vendor.
 - Latency and correctness — a webhook only nudges `ramp-sync`; the hourly `ramp-sweep` is the guarantee.
 
@@ -61,13 +61,13 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 
 ### Sync Activity
 
-Each inbound family records a `Warning` row on the shared `accountingSyncOperation` ledger for each failed or skipped item, and deletes it when the item later syncs (`clearResolvedSyncOperations`). A synced item writes no row: the Sync Activity tab is an inbox of what did not come through, and why. The inbound families do not use the ledger's enqueue and drain.
+Each inbound family records a `Warning` row on the `accountingSyncOperation` ledger per failed or skipped item. The row goes when the item syncs (`clearResolvedSyncOperations`), or, in push-only, when a run no longer raises it (`clearSettledRampRows`). The inbound families do not use the ledger's enqueue and drain.
 
 - Retried rows, family failures, bill dates: the doc comments in `ramp-sync-shared.ts`.
 
 ## Never
 
-- Delete a bill mapping to force a re-push. The draft survives, the create 409s, and the invoice can never sync again.
+- Delete a bill mapping to force a re-push. The draft survives, the create 409s, and the invoice can never sync again. An imported bill's Draft takes it along.
 - Import `@carbon/env` in `packages/ee/src/ramp/lib/connection.ts`. It validates unrelated variables and breaks server-only tests.
 
 ## How it connects

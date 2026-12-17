@@ -121,22 +121,31 @@ as QuickBooks Online. They are all off until you turn them on.
 | Switch | What it does |
 | --- | --- |
 | **Bills for purchase orders** | An approved bill that is matched to a Carbon purchase order in Ramp becomes a posted purchase invoice in Carbon, with the bill's invoice file. All other bills stay in Ramp. |
-| **Bill adjustments** | When Carbon posts that invoice differently from how Ramp coded the bill, QuickBooks Online gets a journal entry for the difference. |
+| **Bill adjustments** | When Carbon posts that invoice differently from how Ramp coded the bill, QuickBooks Online gets a journal entry for the difference. It covers bills brought in after you turn it on; bills already in Carbon get none. |
 | **All paid bills** | Every paid bill Carbon knows gets its payment in Carbon. If Ramp takes a payment back, Carbon voids it. |
 | **Vendors** | Vendors in Ramp that you pay bills to become suppliers in Carbon. |
 
 Under **Accounts**, set the bank account and the card account that bill payments come
 from. A paid bill waits in Sync Activity until its account is set.
 
+Each sync reads approved bills created in the last 180 days, and bills paid in the last
+60 days.
+
+If you connected Ramp before these switches were available, Ramp doesn't tell Carbon
+when a bill or vendor changes: they come in with the hourly sync instead. A new
+install of Ramp gets those updates as they happen.
+
 How bills behave:
 
 - **Match the lines in Ramp.** Each bill line for something you ordered has to be
   matched to its purchase order line. Any other line, such as freight, has to be coded
-  to an account that is mapped in Carbon's accounting integration.
-- **Ramp bill lines carry an amount, not a quantity.** Carbon works the quantity out from
-  the order's price. A line above the order's price bills the whole line and puts the
-  difference in the item's cost. A line below it counts as billing fewer units, so the
-  rest of the order line stays open to invoice.
+  to an account that is mapped in Carbon's accounting integration. That integration
+  has to be the system Ramp's accounting connection is to; otherwise Carbon can't read
+  the account, and only bills whose every line is matched come in.
+- **A bill line with no quantity is read at the order's price.** Carbon uses a quantity
+  when Ramp sends one. Otherwise a line above the order's price bills the whole line
+  and puts the difference in the item's cost. A line below it counts as billing fewer
+  units, so the rest of the order line stays open to invoice.
 - **A bill in another currency is adjusted after it is in QuickBooks Online.** Ramp
   converts it at its own rate, so Carbon reads the amount from the bill there. Until
   Ramp sends the bill, its adjustment waits in Sync Activity.
@@ -156,15 +165,16 @@ How vendors behave:
 - **Every active vendor you pay bills to comes in**, the ones already in Ramp too. Card
   merchants don't.
 - **Carbon looks for the supplier first**, by the vendor's link in your accounting
-  system, a contact's email, then the name. It creates a supplier only when nothing
-  matches.
+  system, the vendor's external ID, a contact's email, then the name. It creates a
+  supplier only when nothing matches. The link counts only when Ramp's accounting
+  connection is to Carbon's accounting integration.
 - **When several suppliers match, you decide.** Sync Activity names them. Enter the
   right supplier's ID as the vendor's external ID in Ramp, and the next sync links it.
 - **If your company approves its suppliers**, a supplier from Ramp waits for that approval
   like any other before you can release an order to it.
 - **Vendors are linked to your accounting system.** Ramp refuses to sync a bill for a
   vendor with no link there. When Carbon knows the vendor's record in the accounting
-  system, it sets the link in Ramp on the next sync.
+  system Ramp is connected to, it sets the link in Ramp on the next sync.
 - **After that, edit the supplier in Carbon.** Later changes in Ramp aren't copied.
 
 ## What Carbon can do in Ramp
