@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-17T13:29:15.522Z",
+  "exportedAt": "2026-12-17T14:22:46.785Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -533,7 +533,10 @@
         "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob"
+        "requireNextJob",
+        "language",
+        "dateFormat",
+        "numberFormat"
       ]
     },
     {

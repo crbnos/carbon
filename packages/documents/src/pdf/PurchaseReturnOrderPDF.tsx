@@ -59,17 +59,17 @@ const PurchaseReturnOrderPDF = ({
   shipFromAddress,
   supplierAddress,
   terms,
-  locale,
+  formats,
   currencyDecimals,
   template,
   sections = {}
 }: PurchaseReturnOrderPDFProps) => {
   const currencyCode =
     purchaseReturnOrder.currencyCode ?? company.baseCurrencyCode;
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
   // The unit-price COLUMN is a rate, not a settlement amount — see
   // getRateFormatter. The total row stays on numberFormatter.
-  const rateFormatter = getRateFormatter(locale, currencyDecimals);
+  const rateFormatter = getRateFormatter(formats, currencyDecimals);
 
   const resolved = resolveTemplate("purchaseReturnOrder", template);
   const { theme, settings, footerSectionId } = resolved;
@@ -83,7 +83,7 @@ const PurchaseReturnOrderPDF = ({
       shipFromAddress,
       company,
       currencyCode,
-      locale,
+      formats,
       numberFormatter
     })
   );
@@ -106,7 +106,7 @@ const PurchaseReturnOrderPDF = ({
   const data: PurchaseReturnOrderData = {
     company,
     companySettings,
-    locale,
+    formats,
     purchaseReturnOrder,
     purchaseReturnOrderLines,
     shipFromAddress,

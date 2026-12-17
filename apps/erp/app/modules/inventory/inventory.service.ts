@@ -10458,10 +10458,7 @@ export function withoutReceiptTracking(attributes: Record<string, unknown>) {
  * Save a sales order shipment's packing slip on the order's opportunity.
  * Best effort: a failure is logged and never stops the post.
  */
-export async function savePackingSlip(
-  ctx: ServiceContext,
-  { shipmentId, locale }: { shipmentId: string; locale: string }
-) {
+export async function savePackingSlip(ctx: ServiceContext, shipmentId: string) {
   const companyId = ctx.company.id;
   const serviceRole = ctx.asSystem.supabase;
   try {
@@ -10490,8 +10487,7 @@ export async function savePackingSlip(
       client: ctx.asCaller.supabase,
       serviceRole,
       companyId,
-      shipmentId,
-      locale
+      shipmentId
     });
     if (pdf.headers.get("content-type") !== "application/pdf") return;
 

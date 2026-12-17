@@ -211,6 +211,7 @@ import {
 } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { redis } from "@carbon/kv";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
@@ -1565,7 +1566,6 @@ export async function sendSalesOrderEmail(args: {
   documentFilePath: string;
   fileName: string;
   serviceRole: SupabaseClient<Database>;
-  locales: string[];
 }): Promise<{ success: boolean; message?: string }> {
   const {
     salesOrderId,
@@ -1577,8 +1577,7 @@ export async function sendSalesOrderEmail(args: {
     bcc,
     documentFilePath,
     fileName,
-    serviceRole,
-    locales
+    serviceRole
   } = args;
 
   const [
@@ -1588,7 +1587,8 @@ export async function sendSalesOrderEmail(args: {
     salesOrderLines,
     salesOrderLocations,
     seller,
-    paymentTerms
+    paymentTerms,
+    { formats }
   ] = await Promise.all([
     getCompany(serviceRole, companyId),
     // customerContactId comes from the form and the service role bypasses
@@ -1604,7 +1604,12 @@ export async function sendSalesOrderEmail(args: {
     getSalesOrderLines(serviceRole, salesOrderId),
     getSalesOrderCustomerDetails(serviceRole, salesOrderId),
     getUser(serviceRole, userId),
-    getPaymentTermsList(serviceRole, companyId)
+    getPaymentTermsList(serviceRole, companyId),
+    getPrintedDocument(serviceRole, {
+      companyId,
+      documentType: "salesOrder",
+      documentId: salesOrderId
+    })
   ]);
 
   let recipient: { email: string; firstName?: string; lastName?: string };
@@ -1661,7 +1666,7 @@ export async function sendSalesOrderEmail(args: {
   const emailTemplate = SalesOrderEmail({
     currencyDecimals: currencyRow?.data?.decimalPlaces ?? null,
     company: company.data as any,
-    locale: locales?.[0] ?? "en-US",
+    formats,
     salesOrder: salesOrder.data,
     salesOrderLines: salesOrderLines.data ?? [],
     salesOrderLocations: salesOrderLocations.data,

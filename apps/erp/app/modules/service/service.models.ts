@@ -7,7 +7,7 @@
 import type { Database } from "@carbon/database";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { optionalTiptapDoc } from "../shared/shared.models";
+import { IGNORED_LOCALE, optionalTiptapDoc } from "../shared/shared.models";
 
 type Enums = Database["public"]["Enums"];
 
@@ -433,7 +433,7 @@ export const serviceJobEstimateSendValidator = z.object({
   cc: z.array(z.string()).optional(),
   /** Gets a copy the other recipients can't see. */
   bcc: z.array(z.string()).optional(),
-  locale: z.string().default("en-US")
+  locale: z.string().describe(IGNORED_LOCALE).optional()
 });
 
 /** The customer's answer to a sent estimate, and optionally who gave it. */
