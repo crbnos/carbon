@@ -13,9 +13,7 @@ import {
   normalizeQboPayment,
   parseQboPaymentSyncEntityId,
   type QboPayment,
-  QboPaymentSyncer,
-  qboSettlementAdjustmentEntry,
-  qboSettlementPaymentLines
+  QboPaymentSyncer
 } from "../payment";
 
 describe("composite payment sync entity id (QBO)", () => {
@@ -241,134 +239,42 @@ describe("QboPaymentSyncer.fetchRemote tombstone (hard delete → void)", () => 
   });
 });
 
-// Worked example: a 100.00 invoice settled by 95.00 cash, a 3.00 early-payment
-// discount and a 2.00 write-off. The entry moves 5.00 off the customer's
-// receivable; the payment applies 100.00 to the invoice and 5.00 of the
-// entry, for a total of the 95.00 cash.
-describe("settlement discounts and write-offs", () => {
-  const accounts = {
-    control: { value: "84" },
-    discount: { value: "91" },
-    writeOff: { value: "92" }
+// A settled document dated before the go-live date, or before its family
+// began syncing, is the ledger's already: pushed with its payment it would be
+// counted twice.
+describe("goLiveHoldDate", () => {
+  const settings = {
+    syncFromDate: "2026-11-01",
+    familyStartDates: { ap: "2026-11-15" }
   };
 
-  it("credits the customer's receivable with the discount and write-off", () => {
-    expect(
-      qboSettlementAdjustmentEntry({
-        family: "ar",
-        discount: 3,
-        writeOff: 2,
-        accounts,
-        counterparty: { value: "58" },
-        date: "2026-12-07",
-        note: "Carbon payment PAY-1: discount and write-off"
-      })
-    ).toEqual({
-      TxnDate: "2026-12-07",
-      PrivateNote: "Carbon payment PAY-1: discount and write-off",
-      Line: [
-        {
-          Description: "Payment discount",
-          Amount: 3,
-          DetailType: "JournalEntryLineDetail",
-          JournalEntryLineDetail: {
-            PostingType: "Debit",
-            AccountRef: { value: "91" }
-          }
-        },
-        {
-          Description: "Write-off",
-          Amount: 2,
-          DetailType: "JournalEntryLineDetail",
-          JournalEntryLineDetail: {
-            PostingType: "Debit",
-            AccountRef: { value: "92" }
-          }
-        },
-        {
-          Description: "Settled by payment",
-          Amount: 5,
-          DetailType: "JournalEntryLineDetail",
-          JournalEntryLineDetail: {
-            PostingType: "Credit",
-            AccountRef: { value: "84" },
-            Entity: { Type: "Customer", EntityRef: { value: "58" } }
-          }
-        }
-      ]
-    });
-  });
-
-  it("debits the vendor's payable with a supplier discount", () => {
-    expect(
-      qboSettlementAdjustmentEntry({
-        family: "ap",
-        discount: 3,
-        writeOff: 0,
-        accounts,
-        counterparty: { value: "41" },
-        date: "2026-12-07",
-        note: "n"
-      }).Line.map((line) => [
-        line.Amount,
-        line.JournalEntryLineDetail.PostingType,
-        line.JournalEntryLineDetail.AccountRef.value,
-        line.JournalEntryLineDetail.Entity?.Type ?? null
-      ])
-    ).toEqual([
-      [3, "Credit", "91", null],
-      [3, "Debit", "84", "Vendor"]
-    ]);
-  });
-
-  it("applies each document for cash plus adjustment and the entry for all adjustments", () => {
-    expect(
-      qboSettlementPaymentLines({
-        documents: [
-          { remoteId: "130", cash: 95, adjustment: 5 },
-          { remoteId: "131", cash: 40, adjustment: 0 },
-          { remoteId: "132", cash: 18, adjustment: 2 }
-        ],
-        documentType: "Invoice",
-        adjustmentEntryId: "171"
-      })
-    ).toEqual([
-      { Amount: 100, LinkedTxn: [{ TxnId: "130", TxnType: "Invoice" }] },
-      { Amount: 40, LinkedTxn: [{ TxnId: "131", TxnType: "Invoice" }] },
-      { Amount: 20, LinkedTxn: [{ TxnId: "132", TxnType: "Invoice" }] },
-      { Amount: 7, LinkedTxn: [{ TxnId: "171", TxnType: "JournalEntry" }] }
-    ]);
-  });
-
-  it("applies cash alone when nothing was adjusted", () => {
-    expect(
-      qboSettlementPaymentLines({
-        documents: [{ remoteId: "130", cash: 95, adjustment: 0 }],
-        documentType: "Bill",
-        adjustmentEntryId: null
-      })
-    ).toEqual([{ Amount: 95, LinkedTxn: [{ TxnId: "130", TxnType: "Bill" }] }]);
-  });
-});
-
-describe("goLiveHoldDate", () => {
   it.each([
-    ["before the go-live date", "2026-10-31", "2026-11-01"],
-    ["on it", "2026-11-01", null],
-    ["with no posting date", null, null]
-  ])(
-    "holds a settled document dated %s accordingly",
-    (_, postingDate, held) => {
-      expect(goLiveHoldDate({ goLiveDate: "2026-11-01", postingDate })).toBe(
-        held
-      );
+    {
+      case: "a bill dated before its family began names that start",
+      family: "ap" as const,
+      postingDate: "2026-11-10",
+      held: "2026-11-15"
+    },
+    {
+      case: "an invoice dated before the go-live date names it",
+      family: "ar" as const,
+      postingDate: "2026-10-31",
+      held: "2026-11-01"
+    },
+    {
+      case: "an invoice dated on the go-live date goes",
+      family: "ar" as const,
+      postingDate: "2026-11-01",
+      held: null
+    },
+    {
+      case: "a document with no posting date goes",
+      family: "ap" as const,
+      postingDate: null,
+      held: null
     }
-  );
-
-  it("holds nothing without a go-live date", () => {
-    expect(
-      goLiveHoldDate({ goLiveDate: null, postingDate: "2026-10-31" })
-    ).toBeNull();
+  ])("$case", ({ family, postingDate, held }) => {
+    expect(goLiveHoldDate({ settings, family, postingDate })).toBe(held);
   });
 });
 

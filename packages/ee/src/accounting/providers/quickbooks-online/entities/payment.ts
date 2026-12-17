@@ -4,9 +4,13 @@
 
 import type { KyselyTx } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
-import { getLogger } from "@carbon/logger";
 import { createMappingService } from "../../../core/external-mapping";
-import { DOCUMENT_SYNC_FAMILY, syncHoldDate } from "../../../core/models";
+import {
+  DOCUMENT_SYNC_FAMILY,
+  isHeldForGoLive,
+  type PostingSyncFamily,
+  syncHoldDate
+} from "../../../core/go-live-hold";
 import type { NormalizedPayment } from "../../../core/payment-application";
 import {
   PAYMENT_TARGET_LABELS,
@@ -19,15 +23,21 @@ import {
 } from "../../../core/posting";
 import { EMPLOYEE_VENDOR_ENTITY_TYPE } from "../../../core/reimbursement-source";
 import type { ShouldSyncContext } from "../../../core/types";
-import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
+import { parseQboDate, type Qbo } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
+import {
+  ADJUSTMENT_ENTRY_KEY,
+  createApplyingAdjustment,
+  pushSettlementAdjustment,
+  qboSettlementPaymentLines,
+  removeQboPayment
+} from "./payment-settlement";
 import {
   findCompanyAccount,
   loadQboAccountRefsById,
   QBO_DOC_NUMBER_MAX_LENGTH
 } from "./shared";
 
-const logger = getLogger("ee", "accounting", "quickbooks");
 /**
  * QboPaymentSyncer — the first QBO payment syncer, on the shared
  * `PaymentSyncerBase`. QBO `BillPayment` objects settle Carbon purchase
@@ -231,19 +241,14 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   ): Promise<void> {
     const { family, paymentRemoteId } =
       parseQboPaymentSyncEntityId(compositeId);
-    await this.qboProvider.removeTransaction(
-      family === "ap" ? "billpayment" : "payment",
-      paymentRemoteId
+    await removeQboPayment(
+      this.qboProvider,
+      {
+        resource: family === "ap" ? "billpayment" : "payment",
+        remoteId: paymentRemoteId
+      },
+      metadata
     );
-    // The payment applied the entry, so it goes once the payment no longer
-    // does; left behind it would be an open credit on the customer or vendor.
-    const adjustmentEntryId = metadata?.[ADJUSTMENT_ENTRY_KEY];
-    if (typeof adjustmentEntryId === "string") {
-      await this.qboProvider.removeTransaction(
-        "journalentry",
-        adjustmentEntryId
-      );
-    }
   }
 
   /** Carbon account.id → QBO AccountRef, read once per syncer instance. */
@@ -452,10 +457,9 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
 
   /**
    * Push the settled document first when it never reached QuickBooks: one
-   * posted before sync was turned on, or one that failed. Without this its
-   * payment waited for ever. A document that cannot push parks the payment
-   * UNSYNCED_DOCUMENT with the reason, and the reconciler re-drives it once
-   * the document maps.
+   * posted before sync was turned on, or one that failed. A document that
+   * cannot push parks the payment UNSYNCED_DOCUMENT with the reason, and the
+   * reconciler re-drives it once the document maps.
    */
   private async pushSettledDocument(
     context: PaymentPushContext
@@ -511,13 +515,8 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
           ? "purchaseInvoice"
           : null;
     if (!table) return null;
-    const [integration, document] = await Promise.all([
-      this.database
-        .selectFrom("companyIntegration")
-        .select("metadata")
-        .where("companyId", "=", this.companyId)
-        .where("id", "=", this.provider.id)
-        .executeTakeFirst(),
+    const [metadata, document] = await Promise.all([
+      this.getIntegrationMetadata(),
       this.database
         .selectFrom(table)
         .select("postingDate")
@@ -526,116 +525,10 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         .executeTakeFirst()
     ]);
     return goLiveHoldDate({
-      goLiveDate: syncHoldDate(
-        resolvePostingSyncSettings(integration?.metadata),
-        DOCUMENT_SYNC_FAMILY[context.targetEntityType]
-      ),
+      settings: resolvePostingSyncSettings(metadata),
+      family: DOCUMENT_SYNC_FAMILY[context.targetEntityType],
       postingDate: toDateString(document?.postingDate)
     });
-  }
-
-  /**
-   * Send a settlement's discount and write-off as a journal entry against the
-   * customer's or vendor's A/R or A/P, which the payment then applies beside
-   * the document. QuickBooks payments have no discount or write-off of their
-   * own, so cash alone left the document open for the adjusted amount.
-   */
-  private async pushSettlementAdjustment(
-    context: PaymentPushContext,
-    counterparty: Qbo.Ref,
-    settlement: string,
-    retryAttempt: string | undefined
-  ): Promise<string> {
-    if (context.targetEntityType === "reimbursement") {
-      throw new JournalEntrySyncError({
-        errorCode: "UNSUPPORTED_REIMBURSEMENT_PAYMENT",
-        message:
-          "A discount or write-off on a reimbursement payment is not sent to QuickBooks Online: settle the reimbursement in full, or record the adjustment there",
-        warning: true,
-        metadata: { targetDocumentId: context.targetDocumentId }
-      });
-    }
-    const defaults = await this.database
-      .selectFrom("accountDefault")
-      .select([
-        "receivablesAccount",
-        "payablesAccount",
-        "customerPaymentDiscountAccount",
-        "customerWriteOffAccount",
-        "supplierPaymentDiscountAccount",
-        "supplierWriteOffAccount"
-      ])
-      .where("companyId", "=", this.companyId)
-      .executeTakeFirst();
-    const carbonAccounts =
-      context.family === "ar"
-        ? {
-            control: defaults?.receivablesAccount,
-            discount: defaults?.customerPaymentDiscountAccount,
-            writeOff: defaults?.customerWriteOffAccount
-          }
-        : {
-            control: defaults?.payablesAccount,
-            discount: defaults?.supplierPaymentDiscountAccount,
-            writeOff: defaults?.supplierWriteOffAccount
-          };
-    const refs = await this.getAccountRefsById();
-    const needed: Array<["control" | "discount" | "writeOff", string]> = [
-      ["control", "receivables or payables"],
-      ...(context.discount > 0
-        ? [["discount", "payment discount"] as ["discount", string]]
-        : []),
-      ...(context.writeOff > 0
-        ? [["writeOff", "write-off"] as ["writeOff", string]]
-        : [])
-    ];
-    const unmapped = needed.filter(([role]) => {
-      const id = carbonAccounts[role];
-      return !id || !refs.has(id);
-    });
-    if (unmapped.length > 0) {
-      throw new JournalEntrySyncError({
-        errorCode: "UNMAPPED_ACCOUNTS",
-        message: `The ${unmapped
-          .map(([, label]) => label)
-          .join(
-            " and "
-          )} account is not mapped to a QuickBooks Online account — map it on the integration settings page, then retry`,
-        warning: true,
-        metadata: { accountIds: unmapped.map(([role]) => carbonAccounts[role]) }
-      });
-    }
-    const refOf = (role: "control" | "discount" | "writeOff") => {
-      const id = carbonAccounts[role];
-      return id ? (refs.get(id) ?? null) : null;
-    };
-    const key = this.createKey(`${settlement}:adjustment`, "payment");
-    const created = await this.qboProvider.createJournalEntry(
-      qboSettlementAdjustmentEntry({
-        family: context.family,
-        discount: context.discount,
-        writeOff: context.writeOff,
-        accounts: {
-          control: refOf("control")!,
-          discount: refOf("discount"),
-          writeOff: refOf("writeOff")
-        },
-        counterparty,
-        date: context.paidDate,
-        note: `Carbon payment ${context.reference ?? context.carbonPaymentId}: discount and write-off`
-      }),
-      key,
-      qboCreateRetry(
-        retryAttempt === undefined
-          ? undefined
-          : this.createKey(
-              `${settlement}:adjustment:attempt:${retryAttempt}`,
-              "payment"
-            ),
-        { refresh: false }
-      )
-    );
-    return created.Id;
   }
 
   /**
@@ -726,16 +619,28 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
 
     const adjusted = documents.some((document) => document.adjustment > 0);
     const adjustmentEntryId = adjusted
-      ? await this.pushSettlementAdjustment(
-          {
+      ? await pushSettlementAdjustment({
+          provider: this.qboProvider,
+          database: this.database,
+          companyId: this.companyId,
+          accountRefs: await this.getAccountRefsById(),
+          context: {
             ...context,
             discount: total((one) => one.discount),
             writeOff: total((one) => one.writeOff)
           },
-          counterpartyRef,
-          settlement,
-          attempt
-        )
+          counterparty: counterpartyRef,
+          key: this.createKey(`${settlement}:adjustment`, "payment"),
+          retry: qboCreateRetry(
+            attempt === undefined
+              ? undefined
+              : this.createKey(
+                  `${settlement}:adjustment:attempt:${attempt}`,
+                  "payment"
+                ),
+            { refresh: false }
+          )
+        })
       : null;
     const lines = qboSettlementPaymentLines({
       documents,
@@ -810,24 +715,11 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       };
     };
 
-    try {
-      return await create();
-    } catch (error) {
-      // Applied by nothing, the entry would be an open credit on the customer
-      // or vendor. QuickBooks refuses to delete one a landed payment applies.
-      if (adjustmentEntryId) {
-        await this.qboProvider
-          .removeTransaction("journalentry", adjustmentEntryId)
-          .catch((removeError) =>
-            logger.warning("Failed to remove an unapplied adjustment entry", {
-              companyId: this.companyId,
-              adjustmentEntryId,
-              error: removeError
-            })
-          );
-      }
-      throw error;
-    }
+    return createApplyingAdjustment(
+      this.qboProvider,
+      adjustmentEntryId,
+      create
+    );
   }
 
   /**
@@ -922,120 +814,25 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   }
 }
 
-/** Payment mapping metadata key holding the adjustment entry's QuickBooks id. */
-const ADJUSTMENT_ENTRY_KEY = "qboAdjustmentEntryId";
-
 /**
- * The QuickBooks journal entry carrying a settlement's discount and write-off:
- * on A/R the discount and write-off accounts are debited and the customer's
- * receivable credited; on A/P the payable is debited and the accounts
- * credited. Applied in the payment beside the document, it closes the
- * document for the cash plus the adjustment, as Carbon's settlement does.
- */
-export function qboSettlementAdjustmentEntry(args: {
-  family: "ar" | "ap";
-  discount: number;
-  writeOff: number;
-  accounts: {
-    control: Qbo.Ref;
-    discount: Qbo.Ref | null;
-    writeOff: Qbo.Ref | null;
-  };
-  counterparty: Qbo.Ref;
-  date: string;
-  note: string;
-}): QboCreatePayload<Qbo.JournalEntry> {
-  const toAccounts = args.family === "ar" ? "Debit" : "Credit";
-  const toControl = args.family === "ar" ? "Credit" : "Debit";
-  const line = (
-    amount: number,
-    postingType: "Debit" | "Credit",
-    account: Qbo.Ref,
-    description: string,
-    entity?: Qbo.JournalEntryLineDetail["Entity"]
-  ): Qbo.JournalEntryLine => ({
-    Description: description,
-    Amount: round(amount),
-    DetailType: "JournalEntryLineDetail",
-    JournalEntryLineDetail: {
-      PostingType: postingType,
-      AccountRef: account,
-      ...(entity ? { Entity: entity } : {})
-    }
-  });
-  return {
-    TxnDate: args.date,
-    PrivateNote: args.note,
-    Line: [
-      ...(args.discount > 0 && args.accounts.discount
-        ? [
-            line(
-              args.discount,
-              toAccounts,
-              args.accounts.discount,
-              "Payment discount"
-            )
-          ]
-        : []),
-      ...(args.writeOff > 0 && args.accounts.writeOff
-        ? [line(args.writeOff, toAccounts, args.accounts.writeOff, "Write-off")]
-        : []),
-      line(
-        args.discount + args.writeOff,
-        toControl,
-        args.accounts.control,
-        "Settled by payment",
-        {
-          Type: args.family === "ar" ? "Customer" : "Vendor",
-          EntityRef: args.counterparty
-        }
-      )
-    ]
-  };
-}
-
-/**
- * The lines of a QuickBooks payment: each settled document for its cash plus
- * its adjustment, and the adjustment entry for all of them, so the payment's
- * total stays the cash that moved.
- */
-export function qboSettlementPaymentLines(args: {
-  documents: { remoteId: string; cash: number; adjustment: number }[];
-  documentType: "Invoice" | "Bill";
-  adjustmentEntryId: string | null;
-}): Qbo.PaymentLine[] {
-  const { adjustmentEntryId } = args;
-  return [
-    ...args.documents.map((document) => ({
-      Amount: round(
-        document.cash + (adjustmentEntryId ? document.adjustment : 0)
-      ),
-      LinkedTxn: [{ TxnId: document.remoteId, TxnType: args.documentType }]
-    })),
-    ...(adjustmentEntryId
-      ? [
-          {
-            Amount: round(
-              args.documents.reduce((sum, one) => sum + one.adjustment, 0)
-            ),
-            LinkedTxn: [{ TxnId: adjustmentEntryId, TxnType: "JournalEntry" }]
-          }
-        ]
-      : [])
-  ];
-}
-
-/**
- * The go-live date when a document dated before it is held back, else null.
- * A document with no posting date is not held.
+ * The date a settled document is held back for when automatic sync holds it
+ * (`isHeldForGoLive`): the later of the go-live date and its family's start.
+ * Null when it goes.
  */
 export function goLiveHoldDate(args: {
-  goLiveDate: string | null;
+  settings: {
+    syncFromDate?: string | null;
+    familyStartDates?: Partial<Record<PostingSyncFamily, string>>;
+  };
+  family: PostingSyncFamily | undefined;
   postingDate: string | null;
 }): string | null {
-  if (!args.goLiveDate || !args.postingDate) return null;
-  const goLive = args.goLiveDate.slice(0, 10);
-  return args.postingDate.slice(0, 10) < goLive ? goLive : null;
+  const { settings, family } = args;
+  const held = isHeldForGoLive(args.postingDate, {
+    goLiveDate: settings.syncFromDate,
+    familyStartDate: family ? settings.familyStartDates?.[family] : null
+  });
+  return held ? syncHoldDate(settings, family) : null;
 }
 
 /** A DATE column: node-postgres decodes it as a YYYY-MM-DD string. */
