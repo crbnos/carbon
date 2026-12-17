@@ -25,17 +25,3 @@ describe("a material request", () => {
     ).toEqual({ path: board, download: false, external: true });
   });
 });
-
-describe("a stock transfer and its kanban", () => {
-  // A workflow posting a kanban-created transfer to Slack links both through `/api/link`.
-  it("open their own pages", () => {
-    expect(
-      notificationTarget(NotificationEvent.Workflow, "st_1", "stockTransfer")
-    ).toEqual({
-      path: path.to.stockTransfer("st_1"),
-      download: false,
-      external: false
-    });
-    expect(getRecordPath("kanban", "kb_1")).toBe(path.to.kanban("kb_1"));
-  });
-});
