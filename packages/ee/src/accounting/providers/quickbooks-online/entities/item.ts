@@ -149,6 +149,31 @@ export function mapItemToQboItem(args: {
   };
 }
 
+/**
+ * Why the QuickBooks item a Carbon revenue account posts through cannot be
+ * used: the item by name, and each thing that differs. Null when it fits.
+ * Without `incomeAccountRef` the account is not compared.
+ */
+export function qboHelperItemMismatch(
+  item: Qbo.Item,
+  expected: { name: string; incomeAccountRef?: Qbo.Ref }
+): string | null {
+  const account = (ref: Qbo.Ref | undefined) =>
+    ref ? `"${ref.name ?? ref.value}"` : "not set";
+  const { incomeAccountRef } = expected;
+  const mismatches = [
+    item.Active === false && "it is inactive",
+    item.Name !== expected.name && `its name is not "${expected.name}"`,
+    item.Type !== "Service" && `its type is ${item.Type}, not Service`,
+    incomeAccountRef &&
+      item.IncomeAccountRef?.value !== incomeAccountRef.value &&
+      `its income account is ${account(item.IncomeAccountRef)}, not ${account(incomeAccountRef)}`
+  ].filter((mismatch) => typeof mismatch === "string");
+  return mismatches.length > 0
+    ? `the QuickBooks item "${item.Name}" cannot be used: ${mismatches.join("; ")}. Correct it in QuickBooks Online, then retry`
+    : null;
+}
+
 export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
   private helperItems = new Map<string, Promise<string>>();
 
@@ -221,16 +246,11 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
       IncomeAccountRef: incomeRef
     };
     const compatible = (item: Qbo.Item, requireAccount = true) => {
-      if (
-        item.Name !== name ||
-        item.Type !== "Service" ||
-        item.Active === false ||
-        (requireAccount && item.IncomeAccountRef?.value !== incomeRef!.value)
-      ) {
-        fail(
-          "an existing helper has an incompatible name, type, active state or revenue account"
-        );
-      }
+      const mismatch = qboHelperItemMismatch(item, {
+        name,
+        ...(requireAccount ? { incomeAccountRef: incomeRef! } : {})
+      });
+      if (mismatch) fail(mismatch);
       return item;
     };
     const mappingEntityType = shipping ? "shippingItem" : "salesItem";

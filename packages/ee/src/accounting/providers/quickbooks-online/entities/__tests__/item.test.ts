@@ -9,7 +9,7 @@ import {
 } from "../../../../core/posting";
 import type { Accounting } from "../../../../core/types";
 import type { Qbo } from "../../models";
-import { mapItemToQboItem } from "../item";
+import { mapItemToQboItem, qboHelperItemMismatch } from "../item";
 
 const makeItem = (overrides?: Partial<Accounting.Item>): Accounting.Item => ({
   id: "item-1",
@@ -154,5 +154,46 @@ describe("mapItemToQboItem (mapping fixture with account resolution)", () => {
     expect(failure.errorCode).toBe("NAME_TOO_LONG");
     expect(failure.warning).toBe(true);
     expect(isJournalEntrySyncFailure(failure)).toBe(true);
+  });
+});
+
+describe("the QuickBooks item a revenue account posts through", () => {
+  const helper = (overrides?: Partial<Qbo.Item>): Qbo.Item => ({
+    Id: "12",
+    SyncToken: "0",
+    Name: "Carbon Sales acc-sales",
+    Type: "Service",
+    Active: true,
+    IncomeAccountRef: { value: "79", name: "Sales of Product Income" },
+    ...overrides
+  });
+  const expected = {
+    name: "Carbon Sales acc-sales",
+    incomeAccountRef: { value: "79", name: "Sales of Product Income" }
+  };
+
+  it("is used when it matches, whatever its income account is called", () => {
+    expect(
+      qboHelperItemMismatch(
+        helper({ IncomeAccountRef: { value: "79", name: "Renamed" } }),
+        expected
+      )
+    ).toBeNull();
+  });
+
+  it("is named with each thing that differs", () => {
+    expect(
+      qboHelperItemMismatch(
+        helper({
+          Name: "Carbon Sales acc-sales (deleted)",
+          Active: false,
+          Type: "NonInventory",
+          IncomeAccountRef: { value: "81", name: "Billable Expense Income" }
+        }),
+        expected
+      )
+    ).toBe(
+      'the QuickBooks item "Carbon Sales acc-sales (deleted)" cannot be used: it is inactive; its name is not "Carbon Sales acc-sales"; its type is NonInventory, not Service; its income account is "Billable Expense Income", not "Sales of Product Income". Correct it in QuickBooks Online, then retry'
+    );
   });
 });
