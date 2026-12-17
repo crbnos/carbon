@@ -637,6 +637,25 @@ describe("QBO fault parsing", () => {
       }
     ]);
   });
+
+  it("says a repeated refusal once, and keeps each different one", () => {
+    const fault = (...messages: [string, ...string[]]) =>
+      new AccountingApiError("quickbooks", "create bill", {
+        statusCode: 400,
+        statusText: "Bad Request",
+        providerMessage: messages[0],
+        validationErrors: messages.map((message) => ({ message }))
+      }).message;
+
+    expect(fault("VendorRef is missing")).toBe(
+      "[quickbooks] create bill failed: 400 Bad Request - VendorRef is missing"
+    );
+    expect(
+      fault("VendorRef is missing", "Line is empty", "Line is empty")
+    ).toBe(
+      "[quickbooks] create bill failed: 400 Bad Request - VendorRef is missing - Line is empty"
+    );
+  });
 });
 
 describe("QboProvider entity reads/writes", () => {
