@@ -1,4 +1,4 @@
--- Forked from 20261217140001_rental-invoice-sending-and-templates.sql, the
+-- Forked from 20261217193231_rental-invoice-sending-and-templates.sql, the
 -- newest definition of "salesInvoices". The changes:
 -- - "needsReview" leaves out a draft held only because a person chose to
 --   post it (HAND_POSTED_HOLDS in @carbon/utils/rental-invoice-plan): it is

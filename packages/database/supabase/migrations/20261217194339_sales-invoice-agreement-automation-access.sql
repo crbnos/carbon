@@ -1,4 +1,4 @@
--- sales_invoice_agreement_automation (20261217140001) takes the company id
+-- sales_invoice_agreement_automation (20261217193231) takes the company id
 -- from its caller and reads across RLS: it now refuses a company the caller
 -- is not an employee of before reading. A caller sees an invoice's row only
 -- in its own companies, so the salesInvoices view never trips it. The
