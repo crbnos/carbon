@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "品目IDの小文字を許可"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "理由を添えて許可"
 
 msgid "Allowability"
 msgstr "許容性"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "課題の説明"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "出庫ID"
 
 msgid "Issue material"
 msgstr "材料を出庫"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "共有セクションを管理"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "保管タイプを管理"
 
 msgid "Manage Subscription"
 msgstr "サブスクリプションを管理"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "発注書の強制削除"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "発注書ID"
 
 msgid "Purchase Order ID"
 msgstr "発注書ID"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "受注"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "受注ID"
 
 msgid "Sales Order ID"
 msgstr "受注ID"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "参照伝票"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "参照伝票ID"
 
 msgid "Source Document ID"
 msgstr "参照伝票ID"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "このルールが適用する調整の種類—値引、割増、または固定上書き。Amount Typeと組み合わせて、各明細の実際の差分を計算します。"
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "品目に必要な保管の種類です（冷蔵や危険物など）。保管ルールはこの値を使って、どの保管ユニットに品目を置けるかを判定します。"
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "この属性が受け入れる値の種類（テキスト、数字、日付、ブール値、リスト）。属性に記録された値がある場合、ロック中になります。"

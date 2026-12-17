@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "允许小写物料 ID"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "附原因允许"
 
 msgid "Allowability"
 msgstr "允许性"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "问题描述"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "领料 ID"
 
 msgid "Issue material"
 msgstr "领料"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "管理共享部分"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "管理存储类型"
 
 msgid "Manage Subscription"
 msgstr "管理订阅"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "采购订单强制删除"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "采购订单 ID"
 
 msgid "Purchase Order ID"
 msgstr "采购订单ID"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "销售订单"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "销售订单 ID"
 
 msgid "Sales Order ID"
 msgstr "销售订单ID"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "源单据"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "源单据 ID"
 
 msgid "Source Document ID"
 msgstr "源单据ID"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "该规则应用的调整类型 - 折扣、附加费或固定覆盖；与金额类型结合以计算每行的实际增量。"
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "物料所需的存储类型，例如冷藏或危险品。存储规则据此判断哪些存储单元可以存放该物料。"
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "此属性接受的值类型（文本、数字、日期、布尔值、列表）；属性有任何记录值后已锁定。"

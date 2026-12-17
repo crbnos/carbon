@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "Consenti ID articolo in minuscolo"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "Consenti con una motivazione"
 
 msgid "Allowability"
 msgstr "Ammissibilità"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "Descrizione del problema"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "ID problema"
 
 msgid "Issue material"
 msgstr "Scarico materiale"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "Gestisci sezioni condivise"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "Gestisci tipi di archiviazione"
 
 msgid "Manage Subscription"
 msgstr "Gestisci Abbonamento"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "Eliminazione forzata ordine di acquisto"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "ID ordine di acquisto"
 
 msgid "Purchase Order ID"
 msgstr "ID Ordine di Acquisto"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "Ordine di vendita"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "ID ordine di vendita"
 
 msgid "Sales Order ID"
 msgstr "ID Ordine di Vendita"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "Documento di Origine"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "ID documento di origine"
 
 msgid "Source Document ID"
 msgstr "ID Documento Origine"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "Il tipo di rettifica che questa regola applica — sconto, sovrapprezzo o forzatura fissa; combinato con il tipo di importo per calcolare il delta effettivo su ogni riga."
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "Il tipo di archiviazione di cui questo articolo ha bisogno, ad esempio refrigerato o pericoloso. Le regole di archiviazione lo usano per decidere quali unità di stoccaggio possono contenere l'articolo."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Il tipo di valore che questo attributo accetta (testo, numero, data, booleano, elenco); bloccato dopo che l'attributo ha valori registrati."

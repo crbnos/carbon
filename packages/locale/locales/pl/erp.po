@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "Zezwalaj na małe litery w identyfikatorach artykułów"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "Zezwól z podaniem powodu"
 
 msgid "Allowability"
 msgstr "Dopuszczalność"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "Opis problemu"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "ID wydania"
 
 msgid "Issue material"
 msgstr "Wydaj materiał"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "Zarządzaj sekcjami współdzielonymi"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "Zarządzaj typami magazynowania"
 
 msgid "Manage Subscription"
 msgstr "Zarzadzaj subskrypcja"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "Wymuszenie usunięcia zamówienia zakupu"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "ID zamówienia zakupu"
 
 msgid "Purchase Order ID"
 msgstr "Numer zamówienia zakupu"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "Zamówienie sprzedaży"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "ID zamówienia sprzedaży"
 
 msgid "Sales Order ID"
 msgstr "Numer zamówienia sprzedaży"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "Dokument źródłowy"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "ID dokumentu źródłowego"
 
 msgid "Source Document ID"
 msgstr "Identyfikator dokumentu źródłowego"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "Rodzaj korekty, jaką ta reguła stosuje — rabat, dopłata lub stałe nadpisanie; połączone z typem kwoty w celu obliczenia rzeczywistej zmiany dla każdej pozycji."
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "Typ magazynowania, jakiego wymaga ten artykuł, na przykład chłodniczy lub niebezpieczny. Reguły magazynowania określają na jego podstawie, które jednostki magazynowe mogą go pomieścić."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Rodzaj wartości, którą akceptuje ten atrybut (tekst, liczba, data, wartość logiczna, lista); zablokowany po tym, jak atrybut ma jakiekolwiek zapisane wartości."
