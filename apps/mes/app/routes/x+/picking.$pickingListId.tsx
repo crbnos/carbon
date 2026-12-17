@@ -304,15 +304,13 @@ export default function PickingExecutionRoute() {
           />
         </div>
       )}
-      {scan.sheet && (
-        <PickScanSheet
-          sheet={scan.sheet}
-          bins={scannedBins}
-          isConfirming={scan.isConfirming}
-          onConfirm={scan.confirm}
-          onDismiss={scan.dismiss}
-        />
-      )}
+      <PickScanSheet
+        sheet={scan.sheet}
+        bins={scannedBins}
+        isConfirming={scan.isConfirming}
+        onConfirm={scan.confirm}
+        onDismiss={scan.dismiss}
+      />
     </div>
   );
 }

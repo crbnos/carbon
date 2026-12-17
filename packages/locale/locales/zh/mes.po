@@ -157,9 +157,10 @@ msgstr "{0} 已报废"
 msgid "{0} Scrapped"
 msgstr "{0} 已报废"
 
-#. placeholder {0}: format(total - count)
-msgid "{0}{unit} short"
-msgstr ""
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "缺 {0}{1}"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} 启用"
@@ -510,7 +511,7 @@ msgid "Allocate units"
 msgstr "分配单位"
 
 msgid "Already picked"
-msgstr ""
+msgstr "已拣货"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
@@ -1037,7 +1038,7 @@ msgid "Could not look up this label. Try again."
 msgstr "无法查询此标签，请重试。"
 
 msgid "Could not look up this scan"
-msgstr ""
+msgstr "无法查询此扫码结果"
 
 msgid "Could not take the photo"
 msgstr "无法拍照"
@@ -1576,7 +1577,7 @@ msgid "goes to {feeds}"
 msgstr "去往 {feeds}"
 
 msgid "Grab"
-msgstr ""
+msgstr "拿取"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "从 {source} 取料 · 本工位剩余 {free}（共 {onHand}）"
@@ -1806,6 +1807,9 @@ msgstr "套件 {kit}"
 
 msgid "Kit rack"
 msgstr "套件架"
+
+msgid "Kits"
+msgstr "套件"
 
 msgid "kits to build"
 msgstr "待组装套件"
@@ -2468,10 +2472,10 @@ msgid "Not on the list: describe it below"
 msgstr "不在列表中：请在下方描述"
 
 msgid "Not on this list"
-msgstr ""
+msgstr "不在此清单中"
 
 msgid "Not picked"
-msgstr ""
+msgstr "未拣货"
 
 msgid "Not scheduled"
 msgstr "未安排"
@@ -2554,13 +2558,13 @@ msgid "one combined lot · planned"
 msgstr "一个组合批次 · 已计划"
 
 msgid "One less"
-msgstr ""
+msgstr "减一"
 
 msgid "One less {label}"
 msgstr "减少一个 {label}"
 
 msgid "One more"
-msgstr ""
+msgstr "加一"
 
 msgid "One more {label}"
 msgstr "增加一个 {label}"
@@ -2828,9 +2832,10 @@ msgstr "已拣货"
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "已拣货（短缺）：{quantityPicked}{unitSuffix}，共 {quantityToPick}{unitSuffix}"
 
-#. placeholder {0}: format(count)
-msgid "Picked {0}{unit}"
-msgstr ""
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "已拣货 {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3304,7 +3309,7 @@ msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
 msgid "Scan any item on the list to pick it."
-msgstr ""
+msgstr "扫码清单中的任意物料即可拣货。"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "取用的每一件都要扫码。它将进入 {job}：工位本身没有可扫的内容。"
@@ -3316,7 +3321,7 @@ msgid "Scan in these parts first"
 msgstr "请先扫码这些零件"
 
 msgid "Scan it again."
-msgstr ""
+msgstr "请再扫码一次。"
 
 msgid "Scan or enter a serial"
 msgstr "扫码或输入序列号"
@@ -3347,6 +3352,9 @@ msgstr "扫码选择您取料的料箱，或在下方选择。"
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "扫码选择您取料的料箱，或在下方选择。该物料将发料至 {job}。"
+
+msgid "Scan the next item to continue."
+msgstr "扫码下一个物料以继续。"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
@@ -3934,7 +3942,7 @@ msgid "Tap a part to add it. Tap again for one more."
 msgstr "点击零件即可添加，再点一次增加一个。"
 
 msgid "Tap or scan to continue"
-msgstr ""
+msgstr "点击或扫码以继续"
 
 msgid "Tap the ruined parts"
 msgstr "点击报废的零件"
@@ -4123,7 +4131,7 @@ msgid "This label does not belong to a unit in this company"
 msgstr "此标签不属于本公司的任何单件"
 
 msgid "This list is closed"
-msgstr ""
+msgstr "此清单已关闭"
 
 msgid "This lot is expired and can't be picked."
 msgstr "此批次已过期，无法拣货。"

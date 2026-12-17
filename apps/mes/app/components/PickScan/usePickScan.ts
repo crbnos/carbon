@@ -90,8 +90,10 @@ export function usePickScan({
   useKeyboardWedge({
     // An item sticker or a bare part number. Travelers, kanbans and other
     // links stay the layout's; an open dialog (Short, a lot picker) keeps its
-    // own scans.
-    test: (input) => !hasOpenDialog() && isPickableCode(input),
+    // own scans. This hook's own sheet is a dialog too, on a tablet or desk,
+    // and a scan over it is the next item.
+    test: (input) =>
+      (sheet !== null || !hasOpenDialog()) && isPickableCode(input),
     callback: lookUp,
     active
   });

@@ -157,9 +157,10 @@ msgstr "{0} mis au rebut"
 msgid "{0} Scrapped"
 msgstr "{0} Rebuté(s)"
 
-#. placeholder {0}: format(total - count)
-msgid "{0}{unit} short"
-msgstr ""
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} manquant"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} Actif(s)"
@@ -510,7 +511,7 @@ msgid "Allocate units"
 msgstr "Allouer les unités"
 
 msgid "Already picked"
-msgstr ""
+msgstr "Déjà prélevé"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Une autre application utilise la caméra. Fermez-la et réessayez, ou choisissez plutôt un fichier."
@@ -1037,7 +1038,7 @@ msgid "Could not look up this label. Try again."
 msgstr "Impossible de rechercher cette étiquette. Réessayez."
 
 msgid "Could not look up this scan"
-msgstr ""
+msgstr "Impossible de consulter ce scan"
 
 msgid "Could not take the photo"
 msgstr "Impossible de prendre la photo"
@@ -1576,7 +1577,7 @@ msgid "goes to {feeds}"
 msgstr "va vers {feeds}"
 
 msgid "Grab"
-msgstr ""
+msgstr "Prendre"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Prendre dans {source} · {free} sur {onHand} restant(s) pour ce poste"
@@ -1806,6 +1807,9 @@ msgstr "Kit {kit}"
 
 msgid "Kit rack"
 msgstr "Rack à kits"
+
+msgid "Kits"
+msgstr "Kits"
 
 msgid "kits to build"
 msgstr "kits à assembler"
@@ -2468,10 +2472,10 @@ msgid "Not on the list: describe it below"
 msgstr "Absent de la liste : décrivez-le ci-dessous"
 
 msgid "Not on this list"
-msgstr ""
+msgstr "Absent de cette liste"
 
 msgid "Not picked"
-msgstr ""
+msgstr "Non prélevé"
 
 msgid "Not scheduled"
 msgstr "Non planifié"
@@ -2554,13 +2558,13 @@ msgid "one combined lot · planned"
 msgstr "un lot combiné · planifié"
 
 msgid "One less"
-msgstr ""
+msgstr "Un de moins"
 
 msgid "One less {label}"
 msgstr "Un de moins : {label}"
 
 msgid "One more"
-msgstr ""
+msgstr "Un de plus"
 
 msgid "One more {label}"
 msgstr "Un de plus : {label}"
@@ -2828,9 +2832,10 @@ msgstr "Prélevé"
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Prélevé (insuffisant) : {quantityPicked}{unitSuffix} sur {quantityToPick}{unitSuffix}"
 
-#. placeholder {0}: format(count)
-msgid "Picked {0}{unit}"
-msgstr ""
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "Prélevé {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3304,7 +3309,7 @@ msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scannez une entité suivie pour ajouter la première colonne d'échantillon."
 
 msgid "Scan any item on the list to pick it."
-msgstr ""
+msgstr "Scannez n'importe quel article de la liste pour le prélever."
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Scannez chaque élément que vous prenez. Il va dans {job} : le poste n'a rien à scanner."
@@ -3316,7 +3321,7 @@ msgid "Scan in these parts first"
 msgstr "Scannez d'abord ces pièces"
 
 msgid "Scan it again."
-msgstr ""
+msgstr "Scannez-le à nouveau."
 
 msgid "Scan or enter a serial"
 msgstr "Scanner ou saisir un numéro de série"
@@ -3347,6 +3352,9 @@ msgstr "Scannez le casier dans lequel vous le prenez, ou choisissez-le ci-dessou
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "Scannez le casier dans lequel vous le prenez, ou choisissez-le ci-dessous. Il est sorti pour {job}."
+
+msgid "Scan the next item to continue."
+msgstr "Scannez l'article suivant pour continuer."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scannez les numéros de série et les lots de production de remplacement."
@@ -3934,7 +3942,7 @@ msgid "Tap a part to add it. Tap again for one more."
 msgstr "Appuyez sur une pièce pour l'ajouter. Appuyez à nouveau pour en ajouter une autre."
 
 msgid "Tap or scan to continue"
-msgstr ""
+msgstr "Appuyez ou scannez pour continuer"
 
 msgid "Tap the ruined parts"
 msgstr "Appuyez sur les pièces rebutées"
@@ -4123,7 +4131,7 @@ msgid "This label does not belong to a unit in this company"
 msgstr "Cette étiquette n'appartient à aucune unité de cette société"
 
 msgid "This list is closed"
-msgstr ""
+msgstr "Cette liste est clôturée"
 
 msgid "This lot is expired and can't be picked."
 msgstr "Ce lot est expiré et ne peut pas être prélevé."

@@ -157,9 +157,10 @@ msgstr "{0} scrapped"
 msgid "{0} Scrapped"
 msgstr "{0} Scrapped"
 
-#. placeholder {0}: format(total - count)
-msgid "{0}{unit} short"
-msgstr "{0}{unit} short"
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} short"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} Active"
@@ -1807,6 +1808,9 @@ msgstr "Kit {kit}"
 msgid "Kit rack"
 msgstr "Kit rack"
 
+msgid "Kits"
+msgstr "Kits"
+
 msgid "kits to build"
 msgstr "kits to build"
 
@@ -2828,9 +2832,10 @@ msgstr "Picked"
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 
-#. placeholder {0}: format(count)
-msgid "Picked {0}{unit}"
-msgstr "Picked {0}{unit}"
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "Picked {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3347,6 +3352,9 @@ msgstr "Scan the bin you take it from, or choose it below."
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "Scan the bin you take it from, or choose it below. It is issued to {job}."
+
+msgid "Scan the next item to continue."
+msgstr "Scan the next item to continue."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scan the replacement serials and batches in."
