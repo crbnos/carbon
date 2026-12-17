@@ -41,6 +41,7 @@ import {
   type ChargePolicyInput,
   claimPendingOperations,
   completeOperation,
+  dropRepeatedOutcomes,
   countedAttempts,
   enqueueSyncOperation,
   EXTERNAL_BILL_ENTITIES,
@@ -1311,6 +1312,16 @@ export async function drainSyncOperations(args: {
         }
       }
     }
+
+    await dropRepeatedOutcomes(args.database, {
+      companyId: args.companyId,
+      operationIds: workable.map((operation) => operation.id)
+    }).catch((error: unknown) =>
+      logger.error("Could not drop repeated sync outcomes", {
+        companyId: args.companyId,
+        error
+      })
+    );
   }
 
   return summary;

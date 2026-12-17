@@ -589,6 +589,109 @@ describe("accounting sync retries (Postgres)", () => {
     expect(fake.journals).toHaveLength(2);
   });
 
+  // Every edit and every sweep enqueues a record that has not synced, so one
+  // it refuses for the same reason each time would fill the activity list.
+  test("a record refused again for the same reason keeps one row, and a different outcome keeps its own", async () => {
+    const scope = await quickBooksCompany();
+    const customerId = `${scope.prefix}-long-name`;
+    await db
+      .insertInto("customer")
+      .values({
+        id: customerId,
+        name: "Long name ".repeat(11),
+        companyId: scope.companyId
+      })
+      .execute();
+    const rename = (name: string) =>
+      db
+        .updateTable("customer")
+        .set({ name })
+        .where("id", "=", customerId)
+        .where("companyId", "=", scope.companyId)
+        .execute();
+    const push = async () => {
+      await enqueue(
+        scope.companyId,
+        "customer",
+        customerId,
+        undefined,
+        scope.integration
+      );
+      await drain(scope);
+    };
+    const rows = () =>
+      db
+        .selectFrom("accountingSyncOperation")
+        .select(["id", "status", "attemptCount", "errorMessage"])
+        .where("companyId", "=", scope.companyId)
+        .orderBy("createdAt")
+        .execute();
+
+    await push();
+    const [first] = await rows();
+    await push();
+    await push();
+    const repeated = await rows();
+    expect(repeated).toEqual([
+      expect.objectContaining({ status: "Warning", attemptCount: 1 })
+    ]);
+    expect(repeated[0]!.id).not.toBe(first!.id);
+
+    await rename("Long name ".repeat(12));
+    await push();
+    await rename("Short name");
+    await push();
+    await rename("Long name ".repeat(11));
+    await push();
+
+    expect((await rows()).map((row) => [row.status, row.errorMessage])).toEqual(
+      [
+        ["Warning", expect.stringContaining("is 110 characters")],
+        ["Warning", expect.stringContaining("is 120 characters")],
+        ["Completed", null],
+        ["Warning", expect.stringContaining("is 110 characters")]
+      ]
+    );
+  });
+
+  test("a row a person skipped stays when the record is refused again", async () => {
+    const scope = await quickBooksCompany();
+    const customerId = `${scope.prefix}-skipped`;
+    await db
+      .insertInto("customer")
+      .values({
+        id: customerId,
+        name: "Long name ".repeat(11),
+        companyId: scope.companyId
+      })
+      .execute();
+    const push = async () => {
+      const op = await enqueue(
+        scope.companyId,
+        "customer",
+        customerId,
+        undefined,
+        scope.integration
+      );
+      await drain(scope);
+      return op;
+    };
+    const skipped = await push();
+    await transitionOperation(client, {
+      id: skipped.id,
+      companyId: scope.companyId,
+      to: "Skipped",
+      userId: "system"
+    });
+
+    const again = await push();
+
+    expect((await operation(scope.companyId, skipped.id)).status).toBe(
+      "Skipped"
+    );
+    expect((await operation(scope.companyId, again.id)).status).toBe("Warning");
+  });
+
   test("a journal's first push makes one call to Xero", async () => {
     const scope = await company();
     const journalId = await postedJournal(scope, "first");
