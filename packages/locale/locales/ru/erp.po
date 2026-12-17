@@ -2187,6 +2187,9 @@ msgstr "Статус работы изменяется"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Операция, датированная датой проведения счета-фактуры, переносит проведенную сумму строки на новый счет. Период должен быть открыт."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Канбан создаёт перемещение запаса"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Категория труда устанавливает стоимость и ставки выставления счетов для людей в ней."
 
@@ -2713,6 +2716,21 @@ msgstr "Шаг можно начать, только когда шаги, от �
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
+
+msgid "A stock transfer is created"
+msgstr "Создано перемещение запаса"
+
+msgid "A stock transfer is deleted"
+msgstr "Перемещение запаса удалено"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Изменяется исполнитель перемещения запаса"
+
+msgid "A stock transfer's location changes"
+msgstr "Изменяется площадка перемещения запаса"
+
+msgid "A stock transfer's status changes"
+msgstr "Изменяется статус перемещения запаса"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Сохраненное бронирование рабочего центра или оператора на время размещения одной операции — материализованный результат запуска планирования и то, что отображает Прогноз."
@@ -5820,11 +5838,17 @@ msgstr "Автоматически применить"
 msgid "Auto arrange"
 msgstr "Автоматическое расположение"
 
+msgid "Auto release"
+msgstr "Автозапуск в работу"
+
 msgid "Auto Release"
 msgstr "Автоматический запуск в работу"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Автоматический запуск в работу должен быть включен для автоматического запуска производственного заказа"
+
+msgid "Auto start job"
+msgstr "Автозапуск производственного заказа"
 
 msgid "Auto Start Job"
 msgstr "Автоматический запуск задания"
@@ -8323,8 +8347,14 @@ msgstr "Завершено"
 msgid "Completed <0/>"
 msgstr "Завершено <0/>"
 
+msgid "Completed at"
+msgstr "Дата завершения"
+
 msgid "Completed At"
 msgstr "Завершено в"
+
+msgid "Completed barcode override"
+msgstr "Переопределение штрихкода при завершении"
 
 msgid "Completed date"
 msgstr "Дата завершения"
@@ -15198,6 +15228,9 @@ msgstr "Из запаса, не зарезервированного ни под
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Из запаса, не зарезервированного ни под один производственный заказ или заказ. {0}, если бы использовали зарезервированный запас"
+
+msgid "From storage unit"
+msgstr "Из единицы хранения"
 
 msgid "From Storage Unit"
 msgstr "Из единицы хранения"
@@ -25786,6 +25819,9 @@ msgstr "Закупка под заказ"
 msgid "Purchase Unit of Measure"
 msgstr "Единица измерения покупки"
 
+msgid "Purchase unit of measure code"
+msgstr "Код единицы измерения закупки"
+
 msgid "Purchase Unit:"
 msgstr "Единица покупки:"
 
@@ -27506,6 +27542,9 @@ msgstr "Замена PDF удаляет все размещения выносо
 
 msgid "Replenishment"
 msgstr "Пополнение"
+
+msgid "Replenishment level"
+msgstr "Уровень пополнения"
 
 msgid "Replenishment Level"
 msgstr "Уровень пополнения"
@@ -31470,6 +31509,9 @@ msgstr "Размер запаса — например, толщина лист�
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Запас, который не принадлежит ни одному проекту. Проект с проектным запасом использует сначала свой запас, затем этот; любой другой спрос, такой как отгрузка продаж, использует только этот."
+
+msgid "Stock transfer"
+msgstr "Перемещение запаса"
 
 msgid "Stock Transfer"
 msgstr "Перемещение запасов"

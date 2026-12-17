@@ -2187,6 +2187,9 @@ msgstr "El estado de un trabajo cambia"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Un asiento con fecha de la contabilización de la factura traslada el importe contabilizado de la línea a la nueva cuenta. El período debe estar abierto."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Un kanban crea una transferencia de existencias"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Una categoría de mano de obra establece el costo y las tasas de facturación de las personas en ella."
 
@@ -2713,6 +2716,21 @@ msgstr "Un paso solo puede iniciarse cuando los pasos de los que depende estén 
 
 msgid "A step needs a name."
 msgstr "Un paso necesita un nombre."
+
+msgid "A stock transfer is created"
+msgstr "Se crea una transferencia de existencias"
+
+msgid "A stock transfer is deleted"
+msgstr "Se elimina una transferencia de existencias"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Cambia el asignado de una transferencia de existencias"
+
+msgid "A stock transfer's location changes"
+msgstr "Cambia la ubicación de una transferencia de existencias"
+
+msgid "A stock transfer's status changes"
+msgstr "Cambia el estado de una transferencia de existencias"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Una reserva almacenada de un centro de trabajo u operario para el lapso de tiempo colocado de una operación — el resultado materializado de una ejecución de programación, y lo que el Pronóstico dibuja."
@@ -5820,11 +5838,17 @@ msgstr "Aplicar automáticamente"
 msgid "Auto arrange"
 msgstr "Organizar automáticamente"
 
+msgid "Auto release"
+msgstr "Liberar automáticamente"
+
 msgid "Auto Release"
 msgstr "Liberación Automática"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "La liberación automática debe estar habilitada para iniciar un trabajo automáticamente"
+
+msgid "Auto start job"
+msgstr "Iniciar orden de trabajo automáticamente"
 
 msgid "Auto Start Job"
 msgstr "Iniciar Trabajo Automáticamente"
@@ -8323,8 +8347,14 @@ msgstr "Completado"
 msgid "Completed <0/>"
 msgstr "Completado <0/>"
 
+msgid "Completed at"
+msgstr "Fecha de finalización"
+
 msgid "Completed At"
 msgstr "Completado en"
+
+msgid "Completed barcode override"
+msgstr "Sobrescritura de código de barras al completar"
 
 msgid "Completed date"
 msgstr "Fecha de finalización"
@@ -15198,6 +15228,9 @@ msgstr "De las existencias no reservadas por ninguna orden de trabajo ni pedido"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "De las existencias no reservadas por ninguna orden de trabajo ni pedido. {0} si se usaran las existencias comprometidas"
+
+msgid "From storage unit"
+msgstr "Desde unidad de almacenamiento"
 
 msgid "From Storage Unit"
 msgstr "Desde Unidad de Almacenamiento"
@@ -25786,6 +25819,9 @@ msgstr "Compra bajo pedido"
 msgid "Purchase Unit of Measure"
 msgstr "Unidad de Medida de Compra"
 
+msgid "Purchase unit of measure code"
+msgstr "Código de unidad de medida de compra"
+
 msgid "Purchase Unit:"
 msgstr "Unidad de Compra:"
 
@@ -27506,6 +27542,9 @@ msgstr "Reemplazar el PDF elimina todas las ubicaciones de globos en este docume
 
 msgid "Replenishment"
 msgstr "Reabastecimiento"
+
+msgid "Replenishment level"
+msgstr "Nivel de reposición"
 
 msgid "Replenishment Level"
 msgstr "Nivel de reabastecimiento"
@@ -31470,6 +31509,9 @@ msgstr "Tamaño de existencias — por ej. espesor de lámina o diámetro de bar
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Existencias que ningún proyecto posee. Un proyecto con existencias de proyecto consume sus propias existencias primero y luego esto; toda otra demanda, como un envío de ventas, consume solo esto."
+
+msgid "Stock transfer"
+msgstr "Transferencia de existencias"
 
 msgid "Stock Transfer"
 msgstr "Transferencia de Existencias"

@@ -2187,6 +2187,9 @@ msgstr "ジョブのステータスが変更されました"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "請求書の転記日を日付とする仕訳は、明細の転記済金額を新しい勘定科目に移動します。会計期間が開いている必要があります。"
 
+msgid "A kanban creates a stock transfer"
+msgstr "かんばんが在庫転送を作成したとき"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "労務カテゴリは、その中にいる人々の原価および請求率を設定します。"
 
@@ -2713,6 +2716,21 @@ msgstr "依存するステップがすべて完了またはキャンセル済の
 
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
+
+msgid "A stock transfer is created"
+msgstr "在庫転送が作成されたとき"
+
+msgid "A stock transfer is deleted"
+msgstr "在庫転送が削除されたとき"
+
+msgid "A stock transfer's assignee changes"
+msgstr "在庫転送の担当者が変更されたとき"
+
+msgid "A stock transfer's location changes"
+msgstr "在庫転送の拠点が変更されたとき"
+
+msgid "A stock transfer's status changes"
+msgstr "在庫転送のステータスが変更されたとき"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "作業区または作業者の予約で、1つの工程の配置された時間帯のもの — スケジュール実行の具現化された出力で、予測が描画するもの"
@@ -5820,11 +5838,17 @@ msgstr "自動適用"
 msgid "Auto arrange"
 msgstr "自動配置"
 
+msgid "Auto release"
+msgstr "自動リリース"
+
 msgid "Auto Release"
 msgstr "自動リリース"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "ジョブを自動的に開始するには、自動リリースを有効にする必要があります"
+
+msgid "Auto start job"
+msgstr "製造指図を自動開始"
 
 msgid "Auto Start Job"
 msgstr "自動ジョブ開始"
@@ -8323,8 +8347,14 @@ msgstr "完了"
 msgid "Completed <0/>"
 msgstr "完了 <0/>"
 
+msgid "Completed at"
+msgstr "完了日時"
+
 msgid "Completed At"
 msgstr "完了日時"
+
+msgid "Completed barcode override"
+msgstr "完了バーコードの上書き"
 
 msgid "Completed date"
 msgstr "完了日"
@@ -15198,6 +15228,9 @@ msgstr "どの製造指図・受注にも引き当てられていない在庫か
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "どの製造指図・受注にも引き当てられていない在庫から。引当済在庫も使用できる場合は{0}"
+
+msgid "From storage unit"
+msgstr "移動元の保管ユニット"
 
 msgid "From Storage Unit"
 msgstr "保管ユニットから"
@@ -25786,6 +25819,9 @@ msgstr "受注購買"
 msgid "Purchase Unit of Measure"
 msgstr "購入単位"
 
+msgid "Purchase unit of measure code"
+msgstr "購買用単位コード"
+
 msgid "Purchase Unit:"
 msgstr "購入単位:"
 
@@ -27506,6 +27542,9 @@ msgstr "PDFを置き換えると、このドキュメント上のすべてのバ
 
 msgid "Replenishment"
 msgstr "補充"
+
+msgid "Replenishment level"
+msgstr "補充レベル"
 
 msgid "Replenishment Level"
 msgstr "補充レベル"
@@ -31470,6 +31509,9 @@ msgstr "在庫サイズ — 例：シート厚さまたはバー直径"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "プロジェクトが所有しない在庫。プロジェクト在庫を持つプロジェクトは、最初に独自の在庫を引き出し、次にこれを引き出します。販売出荷など他のすべての需要は、これのみを引き出します。"
+
+msgid "Stock transfer"
+msgstr "在庫転送"
 
 msgid "Stock Transfer"
 msgstr "在庫転送"

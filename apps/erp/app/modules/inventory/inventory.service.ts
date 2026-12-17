@@ -159,6 +159,7 @@ import {
 } from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
@@ -15654,15 +15655,28 @@ export async function replenishKanban(
     };
   });
 
-  for (const outcome of created) {
-    if (outcome.outcome !== "created") continue;
-    logger.info("Kanban replenishment created", {
-      companyId,
-      kanbanId: outcome.kanbanId,
-      stockTransferId: outcome.stockTransferId,
-      mode: input.mode
-    });
-  }
+  // Each raise is independent and swallows its own error, so send them together.
+  await Promise.all(
+    created.flatMap((outcome) => {
+      if (outcome.outcome !== "created") return [];
+      logger.info("Kanban replenishment created", {
+        companyId,
+        kanbanId: outcome.kanbanId,
+        stockTransferId: outcome.stockTransferId,
+        mode: input.mode
+      });
+      // Keyed by the transfer, so a repeated send of one transfer dedupes.
+      return raiseMoment("inventory.kanbanReplenished", {
+        outputs: {
+          stockTransfer: { id: outcome.id },
+          kanban: { id: outcome.kanbanId }
+        },
+        companyId,
+        actorId: input.mode === "scan" ? userId : null,
+        momentId: `kanban-replenished:${outcome.id}`
+      });
+    })
+  );
 
   return { results };
 }

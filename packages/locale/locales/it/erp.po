@@ -2187,6 +2187,9 @@ msgstr "Lo stato del lavoro cambia"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Una prima nota datata alla data di registrazione della fattura sposta l'importo registrato della riga sul nuovo conto. Il periodo deve essere aperto."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Un kanban crea un trasferimento di giacenza"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Una categoria di manodopera imposta il costo e i tassi di fatturazione delle persone in essa."
 
@@ -2713,6 +2716,21 @@ msgstr "Un passo può iniziare solo quando i passi da cui dipende sono fatti o a
 
 msgid "A step needs a name."
 msgstr "Un passaggio ha bisogno di un nome."
+
+msgid "A stock transfer is created"
+msgstr "Viene creato un trasferimento di giacenza"
+
+msgid "A stock transfer is deleted"
+msgstr "Viene eliminato un trasferimento di giacenza"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Cambia l'assegnatario di un trasferimento di giacenza"
+
+msgid "A stock transfer's location changes"
+msgstr "Cambia l'ubicazione di un trasferimento di giacenza"
+
+msgid "A stock transfer's status changes"
+msgstr "Cambia lo stato di un trasferimento di giacenza"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Una prenotazione memorizzata di un centro di lavoro o di un operatore per l'intervallo di tempo assegnato di un'operazione — il risultato materializzato di un'esecuzione della programmazione, e ciò che la Previsione disegna."
@@ -5820,11 +5838,17 @@ msgstr "Applica automaticamente"
 msgid "Auto arrange"
 msgstr "Disposizione automatica"
 
+msgid "Auto release"
+msgstr "Rilascio automatico"
+
 msgid "Auto Release"
 msgstr "Rilascio Automatico"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Il rilascio automatico deve essere abilitato per avviare un lavoro automaticamente"
+
+msgid "Auto start job"
+msgstr "Avvia automaticamente l'ordine di produzione"
 
 msgid "Auto Start Job"
 msgstr "Avvia automaticamente il lavoro"
@@ -8323,8 +8347,14 @@ msgstr "Completato"
 msgid "Completed <0/>"
 msgstr "Completato <0/>"
 
+msgid "Completed at"
+msgstr "Completato il"
+
 msgid "Completed At"
 msgstr "Completato il"
+
+msgid "Completed barcode override"
+msgstr "Forzatura codice a barre completato"
 
 msgid "Completed date"
 msgstr "Data di completamento"
@@ -15198,6 +15228,9 @@ msgstr "Giacenza non riservata da alcun ordine di produzione o ordine"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Giacenza non riservata da alcun ordine di produzione o ordine. {0} se si usasse la giacenza impegnata"
+
+msgid "From storage unit"
+msgstr "Dall'unità di stoccaggio"
 
 msgid "From Storage Unit"
 msgstr "Da Unità di Stoccaggio"
@@ -25786,6 +25819,9 @@ msgstr "Acquisto su commessa"
 msgid "Purchase Unit of Measure"
 msgstr "Unità di Misura di Acquisto"
 
+msgid "Purchase unit of measure code"
+msgstr "Codice unità di misura di acquisto"
+
 msgid "Purchase Unit:"
 msgstr "Unità di acquisto:"
 
@@ -27506,6 +27542,9 @@ msgstr "La sostituzione del PDF rimuove tutti i posizionamenti dei palloni su qu
 
 msgid "Replenishment"
 msgstr "Rifornimento"
+
+msgid "Replenishment level"
+msgstr "Livello di riapprovvigionamento"
 
 msgid "Replenishment Level"
 msgstr "Livello di rifornimento"
@@ -31470,6 +31509,9 @@ msgstr "Dimensione delle giacenze — ad es. spessore della lamina o diametro de
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Stock che nessun progetto possiede. Un progetto con stock del progetto attinge dal proprio stock per primo e poi da questo; ogni altra domanda, come una spedizione di vendita, attinge solo da questo."
+
+msgid "Stock transfer"
+msgstr "Trasferimento di giacenza"
 
 msgid "Stock Transfer"
 msgstr "Trasferimento giacenza"
