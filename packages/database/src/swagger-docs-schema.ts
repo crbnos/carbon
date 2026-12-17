@@ -124617,9 +124617,6 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.language"
           },
           {
@@ -124627,6 +124624,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
             $ref: "#/parameters/select"
@@ -125021,9 +125021,6 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.language"
           },
           {
@@ -125031,6 +125028,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -125379,9 +125379,6 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.language"
           },
           {
@@ -125389,6 +125386,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -206779,10 +206779,10 @@ export default {
         "stepOrderPolicy",
         "requirePauseReason",
         "requireNextJob",
-        "defaultInvoiceBcc",
         "language",
         "dateFormat",
-        "numberFormat"
+        "numberFormat",
+        "defaultInvoiceBcc"
       ],
       properties: {
         id: {
@@ -207375,13 +207375,6 @@ export default {
           format: "boolean",
           type: "boolean"
         },
-        defaultInvoiceBcc: {
-          format: "text[]",
-          items: {
-            type: "string"
-          },
-          type: "array"
-        },
         language: {
           default: "en",
           format: "text",
@@ -207396,6 +207389,13 @@ export default {
           default: "1,234.56",
           format: "text",
           type: "string"
+        },
+        defaultInvoiceBcc: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -274985,12 +274985,6 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.companySettings.defaultInvoiceBcc": {
-      name: "defaultInvoiceBcc",
-      required: false,
-      in: "query",
-      type: "string"
-    },
     "rowFilter.companySettings.language": {
       name: "language",
       required: false,
@@ -275005,6 +274999,12 @@ export default {
     },
     "rowFilter.companySettings.numberFormat": {
       name: "numberFormat",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.defaultInvoiceBcc": {
+      name: "defaultInvoiceBcc",
       required: false,
       in: "query",
       type: "string"
