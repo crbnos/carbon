@@ -71,6 +71,7 @@ export {
 import {
   buildIntegrationTopology,
   type CompanyIntegrationRow,
+  type InstallContext,
   type ProviderDescriptor
 } from "./sync/topology";
 
@@ -417,7 +418,8 @@ export const getProviderDescriptors = (): ProviderDescriptor[] =>
             resolveInstallCapabilities: (
               integration as {
                 resolveInstallCapabilities?: (
-                  metadata: unknown
+                  metadata: unknown,
+                  context?: InstallContext
                 ) => SyncProviderCapabilities | undefined;
               }
             ).resolveInstallCapabilities

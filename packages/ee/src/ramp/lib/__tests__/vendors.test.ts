@@ -9,7 +9,8 @@ import {
   type RampVendorCandidate,
   type RampVendorContact,
   type RampVendorProfile,
-  rampVendorDetails
+  rampVendorDetails,
+  rampVendorNeedsContacts
 } from "../vendors";
 
 const vendor = (
@@ -175,6 +176,54 @@ describe("decideRampVendorSupplier", () => {
       ).toEqual({ action: "ask", message: expect.stringMatching(message) });
     }
   );
+});
+
+describe("rampVendorNeedsContacts", () => {
+  const byEmail = supplier("c", { emails: ["ap@northside.test"] });
+
+  it.each<[string, Partial<RampVendorProfile>, RampVendorCandidate[]]>([
+    ["it has no name", { name: " " }, []],
+    [
+      "its accounting vendor is a supplier's",
+      { accounting_vendor_remote_id: "57" },
+      [supplier("a", { accountingVendorId: "57" })]
+    ],
+    [
+      "its external id is a supplier's ID",
+      { external_vendor_id: "SUP-b" },
+      [supplier("b")]
+    ],
+    [
+      "its external id is two suppliers' ID",
+      { external_vendor_id: "sup-b" },
+      [supplier("b"), supplier("x", { readableId: "SUP-b" })]
+    ]
+  ])("reads none when %s, which an email cannot change", (_, fields, found) => {
+    expect(rampVendorNeedsContacts(vendor(fields), found)).toBe(false);
+    expect(
+      decideRampVendorSupplier(
+        vendor(fields),
+        [contact("ap@northside.test")],
+        [...found, byEmail]
+      )
+    ).toEqual(decideRampVendorSupplier(vendor(fields), [], found));
+  });
+
+  it.each<[string, Partial<RampVendorProfile>, RampVendorCandidate[]]>([
+    [
+      "a supplier has its name, which an email outranks",
+      {},
+      [supplier("a", sameName)]
+    ],
+    ["nothing answers, and a new supplier takes a contact", {}, []],
+    [
+      "no supplier has the ID entered in Ramp",
+      { external_vendor_id: "SUP-z" },
+      [supplier("a", sameName)]
+    ]
+  ])("reads them when %s", (_, fields, found) => {
+    expect(rampVendorNeedsContacts(vendor(fields), found)).toBe(true);
+  });
 });
 
 describe("rampVendorDetails", () => {

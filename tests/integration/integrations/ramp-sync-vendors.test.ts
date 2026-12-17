@@ -6,7 +6,10 @@
 // connection. Ramp's API is the one fake.
 
 import type { Database } from "@carbon/database";
-import type { RampVendorProfile } from "@carbon/ee/ramp.server";
+import type {
+  RampIntegrationMetadata,
+  RampVendorProfile
+} from "@carbon/ee/ramp.server";
 import { syncRampVendors } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-vendors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { USER } from "@tests/helpers/company";
@@ -70,10 +73,11 @@ async function createVendors(db: Db, client: SupabaseClient<Database>) {
     };
   };
   const sync = (
-    settings: Parameters<typeof f.pushOnly>[0] = { pullVendors: true }
+    settings: Parameters<typeof f.pushOnly>[0] = { pullVendors: true },
+    metadata: Partial<RampIntegrationMetadata> = {}
   ) =>
     syncRampVendors(
-      f.contextOn(f.db, { metadata: f.pushOnly(settings) }),
+      f.contextOn(f.db, { metadata: f.pushOnly(settings, metadata) }),
       f.ramp,
       "quickbooks"
     );
@@ -338,4 +342,59 @@ test("an accounting vendor another Ramp vendor holds is left there", async ({
   await t.sync();
 
   expect(api.requests.filter(({ method }) => method === "PATCH")).toEqual([]);
+});
+
+test.for([
+  ["QuickBooks Online", "57", ["60"]],
+  ["Xero", null, []]
+] as const)(
+  "with Ramp connected to %s, Ramp's accounting vendor ids are used: %s",
+  async ([holder, accountingVendor, linkedInRamp], { db, client }) => {
+    const t = await createVendors(db, client);
+    const added = t.vendor("Northside Castings", {
+      accounting_vendor_remote_id: "57"
+    });
+    const known = t.vendor("Southside Forge");
+    const knownSupplier = await t.addSupplier("Southside Forge");
+    await t.mapping.link("vendor", knownSupplier, "ramp", known.id);
+    await t.mapping.link("vendor", knownSupplier, "quickbooks", "60");
+    api.vendors = [added, known];
+
+    expect(
+      await t.sync(undefined, { accountingConnectionProvider: holder })
+    ).toEqual({ created: 1, linked: 0, failed: 0 });
+
+    const [supplier] = await t.suppliersNamed("Northside Castings");
+    expect(await t.linkOf(supplier!.id, "quickbooks")).toBe(accountingVendor);
+    expect(
+      api.requests
+        .filter(({ method }) => method === "PATCH")
+        .map(({ body }) => body)
+    ).toEqual(linkedInRamp.map((id) => ({ accounting_vendor_remote_id: id })));
+  }
+);
+
+test("a vendor's contacts are read only when they can change what it becomes", async ({
+  db,
+  client
+}) => {
+  const t = await createVendors(db, client);
+  await t.addSupplier("Eastside Tooling");
+  const { readableId } = (await t.suppliersNamed("Eastside Tooling"))[0]!;
+  const accounted = await t.addSupplier("Westside Metals");
+  await t.mapping.link("vendor", accounted, "quickbooks", "57");
+  const named = t.vendor("Northside Castings");
+  api.vendors = [
+    t.vendor("Eastside Tooling Inc", { external_vendor_id: readableId }),
+    t.vendor("Westside Metals LLC", { accounting_vendor_remote_id: "57" }),
+    named
+  ];
+
+  expect(await t.sync()).toEqual({ created: 1, linked: 2, failed: 0 });
+
+  expect(
+    api.requests
+      .filter(({ path }) => path.endsWith("/contacts"))
+      .map(({ path }) => path)
+  ).toEqual([`/developer/v1/vendors/${named.id}/contacts`]);
 });

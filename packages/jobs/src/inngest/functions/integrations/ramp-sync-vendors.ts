@@ -24,12 +24,15 @@ import {
   type RampVendorCandidate,
   type RampVendorContact,
   type RampVendorProfile,
+  rampAccountingIntegration,
   rampOwnsCodingSurface,
   rampVendorDetails,
-  rampVendorKeys
+  rampVendorKeys,
+  rampVendorNeedsContacts
 } from "@carbon/ee/ramp.server";
 import { getLogger } from "@carbon/logger";
 import { sql } from "kysely";
+import { mapWithConcurrency } from "../../../backups/scope";
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import {
   clearSettledRampRows,
@@ -43,7 +46,10 @@ import {
 const logger = getLogger("jobs", "ramp-sync");
 
 /** Sync Activity entity type of a vendor, keyed by its id in Ramp. */
-export const RAMP_VENDOR_ROW = "rampVendor";
+const RAMP_VENDOR_ROW = "rampVendor";
+
+/** Vendors whose contacts are read from Ramp at a time. */
+const CONTACT_READS = 4;
 
 /** What one run of the vendor import did. */
 export type RampVendorResult = {
@@ -273,9 +279,10 @@ async function loadAccountingVendorIds(
 /**
  * Bring the vendors added in Ramp into Carbon as suppliers.
  *
- * @param accountingIntegrationId - The accounting integration that holds Ramp's
- * connection, whose vendor ids Ramp reports. Without one, vendors are matched
- * by what Carbon and Ramp hold themselves.
+ * @param accountingIntegrationId - Carbon's accounting integration. The vendor
+ * ids Ramp reports are its ids only when it holds Ramp's accounting connection
+ * (`rampAccountingIntegration`); otherwise vendors are matched by what Carbon
+ * and Ramp hold themselves.
  */
 export async function syncRampVendors(
   ctx: RampSyncContext,
@@ -289,6 +296,10 @@ export async function syncRampVendors(
   ) {
     return result;
   }
+  const accounting = rampAccountingIntegration(
+    ctx.metadata.accountingConnectionProvider,
+    accountingIntegrationId
+  );
   const failed: FailItem[] = [];
   // Ramp sends a vendor's bills to the accounting system only once the vendor
   // is linked there. An order links it, but Ramp may not have read the new
@@ -319,7 +330,7 @@ export async function syncRampVendors(
         vendor.id,
         { createdBy: ctx.createdBy }
       );
-      await linkAccountingVendors(trx, ctx, accountingIntegrationId, [
+      await linkAccountingVendors(trx, ctx, accounting, [
         { supplierId: id, vendor }
       ]);
       return { id, readableId };
@@ -332,7 +343,9 @@ export async function syncRampVendors(
         name: decision.name,
         emails: contacts.flatMap(({ email }) => (email ? [email] : [])),
         rampVendorId: vendor.id,
-        accountingVendorId: vendor.accounting_vendor_remote_id ?? null
+        accountingVendorId: accounting
+          ? (vendor.accounting_vendor_remote_id ?? null)
+          : null
       });
       return;
     }
@@ -351,7 +364,7 @@ export async function syncRampVendors(
       await linkAccountingVendors(
         ctx.db,
         ctx,
-        accountingIntegrationId,
+        accounting,
         vendors.flatMap((vendor) => {
           const supplierId = linked.get(vendor.id);
           return supplierId ? [{ supplierId, vendor }] : [];
@@ -362,7 +375,7 @@ export async function syncRampVendors(
       }
       const accountingVendorIds = await loadAccountingVendorIds(
         ctx,
-        accountingIntegrationId,
+        accounting,
         [...linked.values()]
       );
       for (const vendor of vendors) {
@@ -374,20 +387,20 @@ export async function syncRampVendors(
         }
       }
 
-      const unlinked: UnlinkedVendor[] = [];
-      for (const vendor of vendors) {
-        if (linked.has(vendor.id)) continue;
-        unlinked.push({
-          vendor,
-          contacts: await ramp.readVendorContacts(vendor.id)
-        });
-      }
-      if (unlinked.length === 0) continue;
-      const candidates = await loadCandidates(
-        ctx,
-        accountingIntegrationId,
-        unlinked
+      const unlinked: UnlinkedVendor[] = vendors.flatMap((vendor) =>
+        linked.has(vendor.id) ? [] : [{ vendor, contacts: [] }]
       );
+      if (unlinked.length === 0) continue;
+      let candidates = await loadCandidates(ctx, accounting, unlinked);
+      const needContacts = unlinked.filter(({ vendor }) =>
+        rampVendorNeedsContacts(vendor, candidates)
+      );
+      if (needContacts.length > 0) {
+        await mapWithConcurrency(needContacts, CONTACT_READS, async (entry) => {
+          entry.contacts = await ramp.readVendorContacts(entry.vendor.id);
+        });
+        candidates = await loadCandidates(ctx, accounting, unlinked);
+      }
       for (const entry of unlinked) {
         try {
           await settle(entry, candidates);

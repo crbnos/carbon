@@ -20,6 +20,8 @@ import {
   type SpendInstallMode
 } from "../../spend/types";
 import type { SpendCapabilities } from "../../sync/capabilities";
+import type { InstallContext } from "../../sync/topology";
+import { rampAccountingIntegration } from "./connection-status";
 import { type RampIntegrationMetadata, readRampSyncGate } from "./models";
 
 /** Ramp's own vocabulary for the things it sends Carbon. */
@@ -130,13 +132,26 @@ export function resolveRampModeProfile(
 /**
  * One install's capabilities, from its stored metadata: the mode's, and with
  * the bill adjustment switch on, the `ap` family as one Carbon still adjusts.
+ * Given the company's accounting integration, adjustments go to it only while
+ * it is the system holding Ramp's accounting connection
+ * (`rampAccountingIntegration`): Ramp's bills are booked there.
  */
-export function resolveRampCapabilities(stored: unknown): SpendCapabilities {
+export function resolveRampCapabilities(
+  stored: unknown,
+  context?: InstallContext
+): SpendCapabilities {
   const gate = readRampSyncGate(stored);
   const { capabilities } = resolveRampModeProfile(gate);
+  const holder = (stored as { accountingConnectionProvider?: unknown } | null)
+    ?.accountingConnectionProvider;
   const adjusts =
     capabilities.ownsLedgerFamilies.includes("ap") &&
-    gate.sync.pushBillAdjustments;
+    gate.sync.pushBillAdjustments &&
+    (!context ||
+      rampAccountingIntegration(
+        typeof holder === "string" ? holder : undefined,
+        context.accountingIntegrationId
+      ) !== undefined);
   return adjusts
     ? { ...capabilities, adjustedLedgerFamilies: ["ap"] }
     : capabilities;
@@ -202,11 +217,11 @@ export function rampBillPaymentAccounts(
  * family whose scope the install never requested, and a family Ramp would 403 on
  * should not even be attempted.
  *
- * Note the three stored toggles are coarser than the seven families and do not
- * map onto `GlobalSyncConfig` entity types cleanly: transactions, transfers,
- * cashbacks AND repayments all post as `charge`, so routing this through the
- * resolved entities would collapse `pullTransactions` and `pullReimbursements`
- * into one switch. The ceiling is therefore per-FAMILY, in Ramp's own vocabulary.
+ * The stored toggles do not map onto `GlobalSyncConfig` entity types:
+ * transactions, transfers, cashbacks AND repayments all post as `charge`, so
+ * routing this through the resolved entities would collapse `pullTransactions`
+ * and `pullReimbursements` into one switch. The ceiling is therefore per-FAMILY,
+ * in Ramp's own vocabulary.
  */
 export function isRampInboundFamilyEnabled(
   family: RampInboundFamily,

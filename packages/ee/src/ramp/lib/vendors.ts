@@ -163,6 +163,30 @@ export function decideRampVendorSupplier(
   return linkUnclaimed(vendor, match);
 }
 
+/**
+ * Whether the vendor's contacts can change {@link decideRampVendorSupplier}:
+ * they are a key of the ladder and make a new supplier's contact. A vendor with
+ * no name, or one the accounting vendor or its external id settles, needs none.
+ * A name match does: a contact's email outranks it.
+ *
+ * @param candidates - Suppliers that answer the vendor's names, external id or
+ * accounting vendor.
+ */
+export function rampVendorNeedsContacts(
+  vendor: RampVendorProfile,
+  candidates: readonly RampVendorCandidate[]
+): boolean {
+  if (!vendor.name?.trim()) return false;
+  const accountingVendorId = vendor.accounting_vendor_remote_id;
+  const reference = fold(vendor.external_vendor_id);
+  return !candidates.some(
+    (c) =>
+      (accountingVendorId && c.accountingVendorId === accountingVendorId) ||
+      (reference !== null &&
+        [fold(c.supplierId), fold(c.readableId)].includes(reference))
+  );
+}
+
 const ask = (
   name: string,
   candidates: readonly RampVendorCandidate[]
