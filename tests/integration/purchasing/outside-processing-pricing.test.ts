@@ -6,11 +6,9 @@
 // time in the supplier's currency; by Reprice, one minimum for each process
 // on an order; and what Move lines carries from one order to another.
 
-import { createHash } from "node:crypto";
-import type { callersOf } from "@tests/helpers/callers";
+import { type callersOf, keyCaller } from "@tests/helpers/callers";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
-import { getTestApiKeyClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
@@ -38,43 +36,14 @@ const lockedEditor = async (
 ) => as.employee(ORDERS, { pg: await connect({ maxConnections: 4 }) });
 
 /**
- * A planner's client, under row-level security: jobs, processes and, through
- * Receipts, purchase orders, but no Purchasing, so no supplier is visible.
+ * A planner's grants: jobs, processes and, through Receipts, purchase orders,
+ * but no Purchasing, so no supplier is visible to it.
  */
-async function plannerWithoutPurchasing(company: Company) {
-  const rawKey = `crbn_planner_${crypto.randomUUID()}`;
-  await seed(company, async (trx) => {
-    const key = await trx
-      .insertInto("apiKey")
-      .values({
-        name: "Planner without Purchasing",
-        companyId: company.companyId,
-        createdBy: USER,
-        keyHash: createHash("sha256").update(rawKey).digest("hex"),
-        scopes: JSON.stringify({})
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    await trx
-      .insertInto("permission")
-      .values(
-        [
-          ["Production", "production.jobs"],
-          ["Resources", "resources.processes"],
-          ["Inventory", "inventory.receipts"]
-        ].map(([module, page]) => ({
-          companyId: company.companyId,
-          apiKeyId: key.id,
-          module,
-          page,
-          level: "View",
-          createdBy: USER
-        })) as never
-      )
-      .execute();
-  });
-  return getTestApiKeyClient(rawKey);
-}
+const PLANNER = {
+  "production.jobs": "View",
+  "resources.processes": "View",
+  "inventory.receipts": "View"
+} as const;
 
 type Cost = { quantity: number; unitCost: number; minimumCost: number };
 
@@ -477,7 +446,7 @@ describe("job release", () => {
       purchaseOrderType: "Outside Processing",
       currencyCode: "USD"
     });
-    const planner = await plannerWithoutPurchasing(company);
+    const planner = await keyCaller(company, PLANNER);
 
     const readiness = await production.getJobReleaseReadiness(
       as.employee({ "production.jobs": ["view"] }, { caller: planner }),
@@ -502,6 +471,29 @@ describe("job release", () => {
     expect(currencies.data).toEqual([
       { id: company.supplierId, currencyCode: null }
     ]);
+  });
+
+  test("names no supplier of another company's job", async ({
+    company,
+    otherCompany,
+    client
+  }) => {
+    const process = await outsideProcess(otherCompany);
+    const job = await outsideJob(otherCompany, "1", process, {
+      quantity: 10,
+      unitCost: 5,
+      minimumCost: 0
+    });
+    const planner = await keyCaller(company, PLANNER);
+
+    const currencies = await getJobSupplierCurrencies(
+      planner,
+      client,
+      job.jobId,
+      company.companyId
+    );
+
+    expect(currencies).toMatchObject({ data: [], error: null });
   });
 
   test("adds lines to a chosen order with no currency, as one in the company's currency", async ({

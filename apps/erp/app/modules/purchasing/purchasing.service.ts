@@ -16406,13 +16406,7 @@ export async function getOutsideProcessingMoveTargets(
       purchaseOrderId,
       status
     }));
-  return {
-    orders: targets,
-    lines: lines.map(({ id, jobReadableId }) => ({
-      id,
-      jobReadableId: jobReadableId ?? null
-    }))
-  };
+  return { orders: targets, lines };
 }
 
 const countByLine = async (

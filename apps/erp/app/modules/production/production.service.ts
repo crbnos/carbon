@@ -4370,8 +4370,9 @@ async function getMaterialsWithoutStorageUnit(
  * a job released through a batch is held to the job page's rules.
  *
  * @param systemClient - Reads the currency of the jobs' suppliers. Viewing a
- * supplier takes Purchasing, but a planner without it still releases onto the
- * supplier's orders, so the caller's view would hide every one.
+ * supplier takes Purchasing. A planner without it may still see the orders,
+ * through Receipts or Purchase Invoices, and the caller's view of the
+ * suppliers would then hide every one.
  */
 export async function getJobReleaseReadiness(
   client: SupabaseClient<Database>,
@@ -4641,8 +4642,8 @@ export async function getJobReleaseReadiness(
  * The job Release dialog offers a supplier only its orders in that currency.
  *
  * @param systemClient - Reads the suppliers, which the job names, never the
- * request. Viewing a supplier takes Purchasing, but a planner without it
- * still releases onto the supplier's orders.
+ * request. Viewing a supplier takes Purchasing. A planner without it may
+ * still see the supplier's orders, through Receipts or Purchase Invoices.
  */
 export async function getJobSupplierCurrencies(
   client: SupabaseClient<Database>,
@@ -4669,22 +4670,23 @@ export async function getJobSupplierCurrencies(
       operations.data.flatMap((op) => op.operationSupplierProcessId ?? [])
     )
   ];
-  const none = { data: [] as { supplierId: string }[], error: null };
   const [byProcess, byId] = await Promise.all([
-    processIds.length > 0
-      ? client
-          .from("supplierProcess")
-          .select("supplierId")
-          .in("processId", processIds)
-          .eq("companyId", companyId)
-      : none,
-    supplierProcessIds.length > 0
-      ? client
-          .from("supplierProcess")
-          .select("supplierId")
-          .in("id", supplierProcessIds)
-          .eq("companyId", companyId)
-      : none
+    fetchAllByIds(processIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("processId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierProcessIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
   ]);
   if (byProcess.error) return { data: null, error: byProcess.error };
   if (byId.error) return { data: null, error: byId.error };
@@ -4694,12 +4696,16 @@ export async function getJobSupplierCurrencies(
       [...byProcess.data, ...byId.data].map((process) => process.supplierId)
     )
   ];
-  if (supplierIds.length === 0) return { data: [], error: null };
-  return systemClient
-    .from("supplier")
-    .select("id, currencyCode")
-    .in("id", supplierIds)
-    .eq("companyId", companyId);
+  const suppliers = await fetchAllByIds(supplierIds, (batch) =>
+    systemClient
+      .from("supplier")
+      .select("id, currencyCode")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+  if (suppliers.error) return { data: null, error: suppliers.error };
+  return { data: suppliers.data, error: null };
 }
 
 /**
