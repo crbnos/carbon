@@ -25,6 +25,7 @@ import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { Result } from "@carbon/database/postgrest";
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -117,7 +118,6 @@ import { formatDateTimeInZone } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { canResendToPrinter } from "@carbon/utils/labels";
-import { unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { parseTime } from "@internationalized/date";
 import { nanoid } from "nanoid";
@@ -157,9 +157,11 @@ import {
   kanbanOutputTypes,
   purchasePriceUpdateTimingTypes,
   returnPickedMaterialTimings,
+  sandboxRecipientsValidator,
   serialNumberTimings,
   stepOrderPolicies,
   subsidiaryValidator,
+  taggableTables,
   taxCodeMappingEntrySchema,
   timekeepingControlsModes,
   timesheetTimecardChecks,
@@ -1376,6 +1378,85 @@ export const getBaseCurrencyChange = defineServiceFn({
       }
     }
     return service.getBaseCurrencyChangePreview(ctx.asSystem.pg, id);
+  }
+});
+
+/**
+ * Mark the company as a sandbox, or as a live company again.
+ *
+ * @remarks
+ * Only Carbon staff can call it. A sandbox delivers email only to its
+ * employees and the addresses on its sandbox allowlist, with "[Sandbox]"
+ * before the subject, and never sends an invoice through Stripe. A backup
+ * restore never changes the flag.
+ */
+export const updateCompanySandbox = defineServiceFn({
+  input: z.object({ isSandbox: z.boolean() }),
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = await service.refuseUnlessCarbonStaff(ctx);
+    if (refused) return refused;
+    const current = await getCompanySandbox(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (current.error) {
+      return new InternalFailure({
+        message: "Failed to read the company",
+        cause: current.error
+      });
+    }
+    const saved = await service.saveCompanySandbox(
+      ctx,
+      { isSandbox: input.isSandbox },
+      "Failed to change whether the company is a sandbox"
+    );
+    if (saved) return saved;
+    if (current.data.enabled !== input.isSandbox) {
+      service.recordSandboxChange(ctx, {
+        old: current.data.enabled,
+        new: input.isSandbox
+      });
+    }
+    return input;
+  }
+});
+
+/**
+ * Change who a sandbox company may email besides its employees.
+ *
+ * @remarks
+ * Each entry is an exact address or an `@domain`. The list replaces the
+ * saved one. Refused for a company that is not a sandbox: a live company
+ * emails anyone, so the list would mean nothing.
+ *
+ * @param sandboxRecipients - Exact addresses or `@domain` entries.
+ */
+export const updateSandboxRecipients = defineServiceFn({
+  input: sandboxRecipientsValidator,
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const sandbox = await getCompanySandbox(
+      ctx.asCaller.supabase,
+      ctx.company.id
+    );
+    if (sandbox.error) {
+      return new InternalFailure({
+        message: "Failed to read the company",
+        cause: sandbox.error
+      });
+    }
+    if (!sandbox.data.enabled) {
+      return new RuleRefusal({
+        message: "Only a sandbox company has a recipient allowlist"
+      });
+    }
+    const saved = await service.saveCompanySandbox(
+      ctx,
+      { sandboxRecipients: input.sandboxRecipients ?? [] },
+      "Failed to save the sandbox allowlist"
+    );
+    return saved ?? input;
   }
 });
 
@@ -3004,23 +3085,24 @@ export const transferCompanyOwnership = defineServiceFn({
  */
 export const setRecordTags = defineServiceFn({
   input: z.object({
-    table: z.string().min(1),
+    table: z.enum(taggableTables),
     ids: z.array(z.string()),
     tags: z.array(z.string())
   }),
   permission: "employee",
   async run(ctx, { table, ids, tags }) {
-    const { error } = await ctx.asCaller.supabase
-      // @ts-expect-error: the table is the caller's, for any taggable record
-      .from(table)
-      .update(
-        unchecked({
-          tags,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
-      .in(unchecked("id"), ids);
+    const client = ctx.asCaller.supabase;
+    const { error } =
+      table === "suggestion"
+        ? await client.from("suggestion").update({ tags }).in("id", ids)
+        : await client
+            .from(table)
+            .update({
+              tags,
+              updatedBy: ctx.auditUserId,
+              updatedAt: datetime.timestamp()
+            })
+            .in("id", ids);
     if (error)
       return new InternalFailure({
         message: "Failed to update tags",
@@ -3851,7 +3933,7 @@ export const getApiKeys = defineServiceFn({
       await service.getApiKeys(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3973,7 +4055,7 @@ export const getCurrentSequence = defineServiceFn({
       ctx,
       await service.getCurrentSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -3993,7 +4075,7 @@ export const getCustomField = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCustomField(ctx.asCaller.supabase, input.id as never)
+      await service.getCustomField(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4017,7 +4099,7 @@ export const getCustomFields = defineServiceFn({
       ctx,
       await service.getCustomFields(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4193,7 +4275,7 @@ export const getCustomFieldsTables = defineServiceFn({
       await service.getCustomFieldsTables(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4214,7 +4296,7 @@ export const getIntegration = defineServiceFn({
       ctx,
       await service.getIntegration(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4264,7 +4346,7 @@ export const getNextSequence = defineServiceFn({
       ctx,
       await service.getNextSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4302,7 +4384,7 @@ export const getSequence = defineServiceFn({
       ctx,
       await service.getSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4333,7 +4415,7 @@ export const getSequences = defineServiceFn({
       await service.getSequences(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4354,7 +4436,7 @@ export const getSequencesList = defineServiceFn({
       ctx,
       await service.getSequencesList(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -4385,7 +4467,7 @@ export const getItemSerialSequences = defineServiceFn({
       await service.getItemSerialSequences(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4406,7 +4488,7 @@ export const getItemSerialSequence = defineServiceFn({
       ctx,
       await service.getItemSerialSequence(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4543,7 +4625,7 @@ export const deleteItemSerialSequence = defineServiceFn({
       ctx,
       await service.deleteItemSerialSequence(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4624,7 +4706,7 @@ export const getDocumentTemplate = defineServiceFn({
       await service.getDocumentTemplate(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.documentType as never
+        input.documentType
       )
     );
   }
@@ -4663,7 +4745,7 @@ export const getDocumentTemplateConfig = defineServiceFn({
     return await service.getDocumentTemplateConfig(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.documentType as never
+      input.documentType
     );
   }
 });
@@ -4707,7 +4789,7 @@ export const resolveSections = defineServiceFn({
     return await service.resolveSections(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.ids).build() as never
+      payload(ctx, input.ids).build()
     );
   }
 });
@@ -4725,7 +4807,7 @@ export const getWebhook = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getWebhook(ctx.asCaller.supabase, input.id as never)
+      await service.getWebhook(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -4754,7 +4836,7 @@ export const getWebhooks = defineServiceFn({
       await service.getWebhooks(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4805,9 +4887,9 @@ export const updateSequence = defineServiceFn({
       ctx,
       await service.updateSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id,
-        payload(ctx, input.sequence).forUpdate() as never
+        payload(ctx, input.sequence).forUpdate()
       )
     );
   }

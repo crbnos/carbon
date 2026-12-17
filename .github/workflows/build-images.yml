@@ -1,20 +1,16 @@
 name: Build images
 
-# Gives every commit on a release branch the complete image set, tagged
-# :<full sha>, so any commit can become a release. Images whose files were
-# built before — by any commit, on any branch — are re-tagged instead of
-# rebuilt (build-images.sh). Forks run this into their own registry.
+# Builds the image set for every commit on a release branch, tagged :<sha>.
+# Images whose inputs were built before are re-tagged, not rebuilt
+# (build-images.sh). Forks run this into their own registry.
 #
-# Release branches: the default branch, plus vars.RELEASE_BRANCHES — a
-# comma-separated list, like "production" or "main,production". Carbon
-# moves a channel named after each one when its build passes, so an
-# environment can follow a branch. A push to any other branch starts a run
-# whose jobs are all skipped, which costs no runner. A manual run builds
-# the branch it is run on.
+# Release branches: the default branch plus vars.RELEASE_BRANCHES
+# (comma-separated). Carbon moves a channel named after each one when its
+# build passes. Other branches skip every job; a manual run builds its branch.
 #
-# Configure vars.IMAGE_REGISTRY — any OCI registry, with an optional
-# namespace: ghcr.io/acme, docker.io/acme, 123456789012.dkr.ecr.<region>.
-# amazonaws.com. Unset, nothing runs. Then credentials for it:
+# vars.IMAGE_REGISTRY: any OCI registry, optionally with a namespace
+# (ghcr.io/acme, 123456789012.dkr.ecr.<region>.amazonaws.com). Unset, nothing
+# runs. Credentials:
 #   GHCR  none; the workflow token pushes to this repository's packages
 #   ECR   vars.IMAGE_AWS_REGION, and vars.IMAGE_AWS_ROLE_ARN (OIDC) or
 #         secrets.IMAGE_AWS_ACCESS_KEY_ID + IMAGE_AWS_SECRET_ACCESS_KEY
@@ -22,9 +18,7 @@ name: Build images
 
 on:
   push:
-    # Every branch, so vars.RELEASE_BRANCHES can name them without editing
-    # this file (which a fork would then carry as a conflict with upstream);
-    # the jobs' `if` decides, before any runner starts.
+    # Every branch, so RELEASE_BRANCHES works without editing this file.
     branches: ["**"]
   workflow_dispatch:
 
@@ -37,15 +31,13 @@ env:
   REGISTRY: ${{ vars.IMAGE_REGISTRY }}
 
 jobs:
-  # erp and mes are their own job so the deploy can need exactly them: a
-  # failed assembler image does not hold back an app release, and the
-  # assembler is its own job so its deploy needs only its image. Every image
-  # job runs the same steps (the anchor below).
-  apps:
-    name: carbon/${{ matrix.image }}
-    # A release branch: the default branch, one listed in RELEASE_BRANCHES
-    # (with or without a space after each comma), or a manual run.
-    if: &release-branch >-
+  # Off the default branch, builds only commits the default branch doesn't
+  # have: checks belong to a commit, so rebuilding main's commit would put
+  # this run's results on main. Runs on the default branch too, because
+  # skipping it there would also skip the digests and deploys after it.
+  branch:
+    name: Commit to build
+    if: >-
       vars.IMAGE_REGISTRY != '' && (
         github.event_name == 'workflow_dispatch' ||
         github.ref_name == github.event.repository.default_branch ||
@@ -53,12 +45,39 @@ jobs:
         contains(format(',{0},', vars.RELEASE_BRANCHES), format(', {0},', github.ref_name))
       )
     runs-on: ubuntu-24.04
-    # Serial per image, so each run finds the previous commit's tag already
-    # written. Per job rather than per workflow, so a deploy still running in
-    # this run does not hold up the next commit's images. Per branch too: a
-    # pending job is cancelled by the next one queued in its group, which is
-    # right for a newer commit of one branch and wrong for another branch,
-    # whose release would then never be built.
+    outputs:
+      build: ${{ steps.compare.outputs.build }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$REF" = "$DEFAULT" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # identical or behind: the default branch has this commit.
+          status=$(gh api "repos/$REPO/compare/$DEFAULT...$SHA" --jq .status)
+          if [ "$status" = identical ] || [ "$status" = behind ]; then
+            echo "::notice::$DEFAULT already has $SHA, so there is nothing to build until $REF has a commit of its own"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # erp and mes are their own job so the deploy needs only them. Every image
+  # job runs these steps (the anchor).
+  apps:
+    name: carbon/${{ matrix.image }}
+    needs: [branch]
+    if: &builds needs.branch.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    # One queue per image and branch: each run finds the previous commit's
+    # tag, and a push to one branch never cancels another branch's build.
     concurrency:
       group: build-images-${{ matrix.image }}-${{ github.ref_name }}
       cancel-in-progress: false
@@ -89,10 +108,8 @@ jobs:
           username: ${{ secrets.IMAGE_REGISTRY_USERNAME || (steps.host.outputs.host == 'ghcr.io' && github.actor) || '' }}
           password: ${{ secrets.IMAGE_REGISTRY_PASSWORD || (steps.host.outputs.host == 'ghcr.io' && secrets.GITHUB_TOKEN) || '' }}
 
-      # Anonymous public.ecr.aws pulls share one data quota per runner IP and fail
-      # with "toomanyrequests: Data limit exceeded"; authenticated pulls count against
-      # the AWS account. Needs ecr-public:GetAuthorizationToken and
-      # sts:GetServiceBearerToken; without them the pulls stay anonymous.
+      # Anonymous public.ecr.aws pulls share a per-IP quota ("toomanyrequests").
+      # Needs ecr-public:GetAuthorizationToken and sts:GetServiceBearerToken.
       - if: vars.IMAGE_AWS_REGION != ''
         uses: docker/login-action@v4
         continue-on-error: true
@@ -104,9 +121,7 @@ jobs:
       - id: buildx
         uses: docker/setup-buildx-action@v4
         with:
-          # The runner is thrown away after the job; removing the builder
-          # on the way out only produces an error when something still
-          # holds it.
+          # The runner is discarded; cleanup only errors on a busy builder.
           cleanup: false
 
       - id: plan
@@ -123,8 +138,7 @@ jobs:
           SRC: ${{ steps.plan.outputs.src }}
           SHA: ${{ github.sha }}
 
-      # The assembler links a prebuilt OCCT base; built here only when this
-      # registry does not have the one its sources describe.
+      # The assembler's OCCT base, built only when the registry lacks it.
       - if: steps.plan.outputs.occt_build == 'true'
         uses: docker/build-push-action@v7
         with:
@@ -143,30 +157,26 @@ jobs:
           file: ${{ steps.plan.outputs.file }}
           target: ${{ steps.plan.outputs.target }}
           build-args: ${{ steps.plan.outputs.args }}
-          # source links a GHCR package to this repository, which is what
-          # lets the workflow token keep pushing to it.
+          # source links a GHCR package to this repository, so the workflow
+          # token can push to it.
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           push: true
-          # The commit, and what it was built from (build-images.sh), so a
-          # later commit with the same files re-tags this instead of building.
+          # :<src> lets a later commit with the same inputs re-tag this.
           tags: |
             ${{ steps.plan.outputs.image }}:${{ github.sha }}
             ${{ steps.plan.outputs.image }}:${{ steps.plan.outputs.src }}
           platforms: linux/amd64
           provenance: false
-          # No layer cache. An image is only built when its files changed,
-          # which invalidates every layer after the base; exporting one took
-          # about 95 seconds a build and one trivial layer was ever reused.
+          # No layer cache: a build means its inputs changed, so almost no
+          # layer was reused, and exporting the cache took ~95s.
 
-      # What was pushed, by digest, for the images job to collect. Carbon
-      # reads that list from the run instead of reading the registry, so a
-      # fork's registry needs no login of Carbon's.
+      # Carbon reads digests from the run, not the registry, so a fork's
+      # registry needs no Carbon login.
       - id: digest
         run: |
-          # A build says what it pushed. A re-tag is read back, and a public
-          # ECR registry can take a while to serve a tag it just took.
+          # A re-tag has no build output; public ECR can lag on a new tag.
           digest=$BUILT
           for wait in 0 5 10 15 30; do
             [ -n "$digest" ] && break
@@ -191,12 +201,12 @@ jobs:
           name: digest-${{ steps.digest.outputs.key }}
           path: digest/image.json
           retention-days: 1
-          # A re-run of this job replaces the digest it recorded.
           overwrite: true
 
   services:
     name: carbon/${{ matrix.image }}
-    if: *release-branch
+    needs: [branch]
+    if: *builds
     runs-on: ubuntu-24.04
     concurrency:
       group: build-images-${{ matrix.image }}-${{ github.ref_name }}
@@ -209,7 +219,8 @@ jobs:
 
   assembler:
     name: carbon/assembler
-    if: *release-branch
+    needs: [branch]
+    if: *builds
     runs-on: ubuntu-24.04
     concurrency:
       group: build-images-${{ matrix.image }}-${{ github.ref_name }}
@@ -219,9 +230,7 @@ jobs:
         image: [assembler]
     steps: *image-steps
 
-  # Every image this commit has, by digest, as one artifact named
-  # carbon-images: {"carbon/erp": "sha256:…", …}. Carbon makes the release
-  # from it when the run finishes.
+  # carbon-images: {"carbon/erp": "sha256:…", …}, which Carbon releases from.
   images:
     name: Image digests
     needs: [apps, services, assembler]
@@ -238,9 +247,8 @@ jobs:
           path: images.json
           overwrite: true
 
-  # Whether this push changed anything the apps, or the assembler, are built
-  # from. Runs beside the builds; a manual run of this workflow never deploys,
-  # and neither does a release branch other than the default one.
+  # Whether this push changed the apps' or the assembler's inputs. Only
+  # default-branch pushes deploy.
   changes:
     name: Deployable changes
     if: >-
@@ -257,34 +265,31 @@ jobs:
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
         run: |
-          # A new branch or a force-push leaves no usable BEFORE: deploy.
+          # No usable BEFORE (new branch, force-push): deploy.
           if [[ $BEFORE =~ ^0+$ ]] || ! git fetch --quiet --depth=1 origin "$BEFORE"; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             echo "assembler=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Context markdown is no image's input: editing it deploys nothing.
-          # Same patterns as context_md_pathspec in .github/scripts/build-images.sh.
+          # Context markdown isn't an image input. Keep in step with
+          # context_md_pathspec in .github/scripts/build-images.sh.
           changed() {
             ! git diff --quiet "$BEFORE" "$SHA" -- "$@" \
               ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CLAUDE.md' \
               ':(exclude,glob)apps/**/docs/*.md' ':(exclude,glob)packages/**/docs/*.md'
           }
-          # The erp/mes inputs of .github/scripts/build-images.sh: a
-          # lockfile-only push rebuilds the images too.
+          # erp/mes inputs, as in build-images.sh.
           changed Dockerfile .dockerignore package.json pnpm-lock.yaml \
               pnpm-workspace.yaml turbo.json lingui.config.js apps/erp \
               apps/mes packages patches scripts docs/content &&
             echo "deploy=true" >> "$GITHUB_OUTPUT" || echo "deploy=false" >> "$GITHUB_OUTPUT"
-          # The assembler inputs of the same script.
+          # Assembler inputs.
           changed .dockerignore apps/assembler crates Cargo.toml Cargo.lock &&
             echo "assembler=true" >> "$GITHUB_OUTPUT" || echo "assembler=false" >> "$GITHUB_OUTPUT"
 
-  # Starts only once carbon/erp and carbon/mes exist for this commit, and is
-  # skipped outright when either failed or was cancelled — a dependency, not
-  # a poll, so it can never sit waiting for images that will not come.
-  # Carbon's own repository only: a fork has none of the deploy's secrets,
-  # and a failed deploy fails the run its release is created from.
+  # Runs once erp and mes are pushed; skipped if either failed. Carbon's
+  # repository only: forks lack the secrets, and a failed deploy fails the
+  # run, which Carbon then won't release.
   deploy:
     name: Deploy
     needs: [apps, changes]
@@ -294,7 +299,7 @@ jobs:
       apps: true
     secrets: inherit
 
-  # The same for carbon/assembler, deployed only when its files changed.
+  # The same for the assembler, when its inputs changed.
   deploy-assembler:
     name: Deploy assembler
     needs: [assembler, changes]

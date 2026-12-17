@@ -280,7 +280,7 @@ erDiagram
   4. No two ids are the same.
 - `parsePhotoCaptures(value)`: returns `{ items, keepFullResolution }` from the stored JSON. Bad items are dropped.
 - `hasRequiredPhoto(value)`.
-- `checkStepFiles({ stepType, photoCaptures, files, stored, held, pathPrefix })`: the pure required-photo decision. `stored` maps each submitted path to its content type, read with `findStoredContentTypes`. `held` is what the record already stores: a file it holds for the same view skips the folder and storage checks, so a migrated photo in an older folder, or one that is not an image, does not block a re-record. It returns the files to store, with `label` and `sortOrder`, or a refusal message.
+- `checkStepFiles({ stepType, photoCaptures, files, stored, held, pathPrefix })`: the pure required-photo decision. `stored` maps each submitted path to what storage holds for it, its content type and size, read with `findStoredObjects`. `held` is what the record already stores: a file it holds for the same view skips the folder and storage checks, so a migrated photo in an older folder, or one that is not an image, does not block a re-record. It returns the files to store, with `label` and `sortOrder`, or a refusal message.
 - `submittedStepFiles(files, legacyValue)`: if the request has no files, it turns an older client's `value` into one file with no photo capture.
 
 ### Image resize (`@carbon/files`)
@@ -327,7 +327,7 @@ A database test makes an item method with an Inspection step that has photo capt
 - `writeStepRecords` (`operations.service.ts`) is the one write path. `insertAttributeRecord` and `insertBatchStepRecords` call it. In one Kysely transaction it does these steps:
   1. Read the steps with `type`, `operationId` and `photoCaptures`, under a share lock.
   2. Lock the records it writes again (`FOR UPDATE`) and read the files they hold. A request without `filesSent` and with no photo (an older page) keeps those files.
-  3. Read the stored objects for every submitted path in one query (`findStoredContentTypes`). An older client's `value` counts as one submitted path.
+  3. Read the stored objects for every submitted path in one query (`findStoredObjects`). An older client's `value` counts as one submitted path.
   4. Call `checkStepFiles` for each record. If one refuses, write nothing and return the refusal.
   5. Upsert the records. For an Inspection step, write `value = null`. Set `updatedAt` and `updatedBy`.
   6. For each record of an Inspection step, delete the current-view step files that the new list does not hold, insert the new ones, and update `sortOrder` on the kept ones.

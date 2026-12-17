@@ -7,10 +7,13 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
+import { isSalesRuleSurface } from "@carbon/utils/rules";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
+import { z } from "zod";
 import { usePlanGate } from "~/hooks/usePlanGate";
+import { salesRuleSeverities } from "~/modules/sales/sales.models";
 import {
   SalesRulesGroups,
   SalesRulesUpgradeOverlay
@@ -50,6 +53,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const countsData = (counts.data ?? {}) as Record<string, number>;
   const rows = (rules.data?.rows ?? []).map((r) => ({
     ...r,
+    severity: z.enum(salesRuleSeverities).parse(r.severity),
+    surfaces: r.surfaces?.filter(isSalesRuleSurface),
     assignmentCount: countsData[r.id] ?? 0
   }));
 
@@ -66,7 +71,7 @@ export default function SalesRulesRoute() {
 
   return (
     <>
-      <SalesRulesGroups rules={rows as never} />
+      <SalesRulesGroups rules={rows} />
       <RecordOutlet />
     </>
   );

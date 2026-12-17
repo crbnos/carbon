@@ -9,7 +9,8 @@
 // Project WIP row to relieve. Audit `.ai/runs/2026-10-22-project-accounting-audit.md` (C2).
 
 import { datetime } from "@carbon/utils/datetime";
-import { seedBatch } from "@tests/helpers/company";
+import { callersOf } from "@tests/helpers/callers";
+import { seedBatch, unwrap } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -18,9 +19,14 @@ import {
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {
+  getProductionReport,
+  getProductionReportItems
+} from "~/modules/accounting/accounting.server";
+import {
   loadProgressLines,
   selectUnrelievedCost
 } from "~/modules/accounting/accounting.service";
+import { productionTies } from "~/modules/accounting/accounting.utils";
 import {
   issueMaterial,
   postReceipt as postReceiptBody
@@ -329,4 +335,36 @@ test("a job that consumes stock charged at receipt to the project charges nothin
   expect(await relievable(f)).toEqual({
     [f.account("project-wip")]: 100
   });
+});
+
+test("stock charged at receipt that a project job uses up ties out in the Production report", async ({
+  db,
+  client
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  const { locationId, itemId } = await receiveIntoChargedStock(f);
+  const job = await f.addConsumeToProjectJob("a", {
+    locationId,
+    materialItemId: itemId,
+    quantityPerParent: 4,
+    jobQuantity: 1
+  });
+  const issued = await issueJobMaterial(f.ctx, {
+    type: "jobOperation",
+    id: job.operationId,
+    quantity: 1
+  });
+  expect(issued.error).toBeNull();
+
+  const caller = callersOf(f, client).system();
+  const period = { startDate: "2000-01-01", endDate: "2099-12-31" };
+  const items = unwrap(await getProductionReportItems(caller, period)).rows;
+  expect(items).toMatchObject([
+    { itemId, quantityConsumed: 4, costConsumed: 40 }
+  ]);
+  const { tieOut } = unwrap(await getProductionReport(caller, period));
+  expect(
+    tieOut !== null && tieOut !== "unavailable" && productionTies(tieOut),
+    JSON.stringify(tieOut, null, 1)
+  ).toBe(true);
 });

@@ -35,6 +35,7 @@ import {
   renderSlackMrkdwn
 } from "@carbon/notifications";
 import { chunkArray } from "@carbon/utils/arrays";
+import { CONSOLE_OPERATOR_EMAIL_DOMAIN } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
 import { now } from "@internationalized/date";
 import { NonRetriableError } from "inngest";
@@ -238,6 +239,11 @@ const defaultDestinations: Partial<
   ],
   // At most one per threshold per funded amount (the line stores which).
   [NotificationEvent.ContractFundingThreshold]: [
+    NotificationDestination.InApp,
+    NotificationDestination.Email
+  ],
+  // One per quote accepted online while Email isn't set up.
+  [NotificationEvent.SalesOrderNotEmailed]: [
     NotificationDestination.InApp,
     NotificationDestination.Email
   ],
@@ -700,6 +706,8 @@ export const notifyFunction = inngest.createFunction(
               .from("user")
               .select("id, email, fullName")
               .in("id", batch)
+              // A Console Operator's address is synthetic: mail to it bounces.
+              .not("email", "ilike", `%${CONSOLE_OPERATOR_EMAIL_DOMAIN}`)
               .order("id")
         );
         if (error) {

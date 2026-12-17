@@ -27,6 +27,7 @@ import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
 import { noServerFnError } from "./conformance/data-access/no-server-fn-error";
 import { noTryCatchInOperation } from "./conformance/data-access/no-try-catch-in-operation";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
+import { sandboxReadThroughHelper } from "./conformance/data-access/sandbox-read-through-helper";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
 import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
@@ -78,6 +79,7 @@ import { noLocalTimezone } from "./conformance/server/no-local-timezone";
 import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-headers";
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
+import { outboundMailThroughGate } from "./conformance/server/outbound-mail-through-gate";
 import { databaseTestsHome } from "./conformance/tests/database-tests-home";
 import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
@@ -171,6 +173,8 @@ export const CHECKS: Check[] = [
   noRawForwardedHeaders,
   noInterpolatedErrorLog,
   noZeroConcurrency,
+  outboundMailThroughGate,
+  sandboxReadThroughHelper,
   noLocalTimezone,
   noDateUtc,
   noIntegrationIdBranching,

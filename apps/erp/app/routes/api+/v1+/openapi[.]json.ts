@@ -24,7 +24,7 @@ async function generateSpec(): Promise<string> {
     schemaConverters: [new CarbonJsonSchemaConverter()]
   });
   const spec = await generator.generate(router, specOptions());
-  return JSON.stringify(withErrorResponses(spec as never));
+  return JSON.stringify(withErrorResponses(spec));
 }
 
 export async function loader() {

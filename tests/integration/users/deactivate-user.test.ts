@@ -11,6 +11,7 @@ import {
   deactivateUser,
   getPermissionCacheKey
 } from "@carbon/auth/users.server";
+import { setEmployeePin, verifyEmployeePin } from "@carbon/ee/console.server";
 import { redis } from "@carbon/kv";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed as write, USER } from "@tests/helpers/company";
@@ -322,6 +323,44 @@ for (const role of ["employee", "customer", "supplier"] as const) {
     ).toEqual([{ userId: bystander }]);
   });
 }
+
+// A console PIN signs in as its person. Kept through deactivation, it would
+// come back with a re-invite, however old or widely known it had become.
+test("deactivating an employee removes their console PIN in our company only", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  for (const f of [company, otherCompany]) {
+    await setEmployeePin(f.db, {
+      employeeId: id,
+      companyId: f.companyId,
+      pin: "4821",
+      updatedBy: USER
+    });
+  }
+
+  const result = await deactivateUser(client, id, company.companyId, USER);
+
+  expect(result.success).toBe(true);
+  expect({
+    ours: await verifyEmployeePin(company.db, {
+      employeeId: id,
+      companyId: company.companyId,
+      pin: "4821"
+    }),
+    other: await verifyEmployeePin(otherCompany.db, {
+      employeeId: id,
+      companyId: otherCompany.companyId,
+      pin: "4821"
+    })
+  }).toEqual({
+    ours: { hasPin: false, valid: false },
+    other: { hasPin: true, valid: true }
+  });
+});
 
 // The create*Account rollbacks call these directly, not `deactivateUser`.
 for (const [role, deactivate] of [

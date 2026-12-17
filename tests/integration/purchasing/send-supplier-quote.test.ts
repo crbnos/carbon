@@ -7,7 +7,12 @@
 // quote stays sent.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  USER,
+  seedBatch,
+  withEmail
+} from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import {
   receivedEvents,
@@ -17,7 +22,7 @@ import { expect, test } from "@tests/helpers/test";
 import { sendSupplierQuoteToSupplier } from "~/modules/purchasing/purchasing.server";
 
 /** A supplier quote for the part, a supplier contact with an email address,
- *  and the buyer who sends it. */
+ *  the buyer who sends it, and Email set up to send it with. */
 async function quoteToSend(company: Company) {
   const { prefix, companyId } = company;
   const ids = {
@@ -88,6 +93,7 @@ async function quoteToSend(company: Company) {
       })
       .execute();
   });
+  await withEmail(company);
   return { ids, emails };
 }
 
@@ -134,6 +140,31 @@ test("an emailed quote is sent to the contact and the sender, with its share lin
   expect(emailsOf(company)).toEqual([
     [quote.emails.sender, quote.emails.contact]
   ]);
+});
+
+test("an emailed quote copies the CC and blind-copies the BCC", async ({
+  as,
+  company
+}) => {
+  const quote = await quoteToSend(company);
+
+  const result = await sendSupplierQuoteToSupplier(
+    as.employee(PURCHASING, { userId: quote.ids.sender }),
+    {
+      supplierQuoteId: quote.ids.quote,
+      notification: "Email",
+      supplierContact: quote.ids.supplierContact,
+      cc: ["buyer@ours.test"],
+      bcc: ["records@ours.test"]
+    }
+  );
+
+  expect(result).toBeOk({ supplierQuoteId: quote.ids.quote });
+  expect(
+    receivedEvents({ companyId: company.companyId })
+      .filter((event) => event.name === "carbon/send-email")
+      .map(({ data }) => ({ cc: data.cc, bcc: data.bcc }))
+  ).toEqual([{ cc: ["buyer@ours.test"], bcc: ["records@ours.test"] }]);
 });
 
 test("an email that cannot be queued is refused, and the quote stays sent", async ({

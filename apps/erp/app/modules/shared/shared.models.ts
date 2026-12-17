@@ -12,10 +12,17 @@ import type {
 } from "@carbon/database/supplier-part-price";
 import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import { TiptapText } from "@carbon/files/markdown";
+import {
+  inspectionKeySchema,
+  inspectionSpecSchema
+} from "@carbon/utils/inspection-spec";
 import { photoCapturesSchema } from "@carbon/utils/photo-captures";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+
+/** A record's custom field values, as its `customFields` JSON column holds them. */
+export const customFieldValues = z.record(z.string(), z.json());
 
 export const chartIntervals = [
   { key: "week", label: "Week" },
@@ -362,6 +369,40 @@ export const stepListValues = z
  */
 export const stepPhotoCapturesInput = jsonInput(photoCapturesSchema.optional());
 
+/**
+ * An Inspection step's result spec (`@carbon/utils/inspection-spec`): the
+ * metrics, files and positions each attempt records. Posted as JSON.
+ */
+export const stepInspectionSpecInput = jsonInput(
+  inspectionSpecSchema.nullable().optional()
+);
+
+/** A step's key: what an outside system names the step by. Empty clears it. */
+export const stepKeyInput = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  inspectionKeySchema.nullable().optional()
+);
+
+/**
+ * The result fields of an Inspection step, for an operation's JSON input: the
+ * step key a device names the step by, and the spec of what each attempt
+ * records (`@carbon/utils/inspection-spec`). Both are ignored on other types.
+ */
+export const stepResultSpecFields = {
+  key: inspectionKeySchema
+    .nullable()
+    .optional()
+    .describe(
+      "Inspection steps: the name a device or script uses for this step, e.g. 'seating-torque'. Null clears it."
+    ),
+  inspectionSpec: inspectionSpecSchema
+    .nullable()
+    .optional()
+    .describe(
+      "Inspection steps: what each attempt records (source, metrics with limits, files, positions). Null makes it a plain Pass/Fail inspection."
+    )
+};
+
 export const operationStepValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -379,6 +420,8 @@ export const operationStepValidator = z
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
     photoCaptures: stepPhotoCapturesInput,
+    inspectionSpec: stepInspectionSpecInput,
+    key: stepKeyInput,
     sortOrder: zfd.numeric(z.number().min(0).optional())
   })
   .refine(

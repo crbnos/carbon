@@ -66,20 +66,36 @@ export function resolveEmailDelivery(
  * company's own account. `unusable`: an active integration whose chosen method
  * cannot send (Gmail with no account picked, server mail on a server without
  * mail settings); its mail fails instead of going out from another address.
+ * `none`: a document from a company with no active integration on a server
+ * without server mail. On a multi-tenant server the shared transport is
+ * Carbon's own, so it carries sign-in and invite mail, never a company's
+ * quotes, orders or invoices (`SERVER_MAIL_CONFIGURED`).
  */
 export type CompanyMailRoute<T> =
   | { route: "shared"; delivery: EmailDelivery | null }
   | { route: "own"; integration: T }
-  | { route: "unusable" };
+  | { route: "unusable" }
+  | { route: "none" };
 
+/**
+ * How one message of a company goes out.
+ *
+ * @param document - A quote, order, invoice, PO or RFQ. Without an active
+ *   Email integration it goes out only on a server with server mail.
+ */
 export function companyMailRoute<
   T extends { active: boolean; metadata: unknown }
 >(
   integration: T | null | undefined,
-  serverMailConfigured: boolean
+  serverMailConfigured: boolean,
+  document = false
 ): CompanyMailRoute<T> {
   const delivery = resolveEmailDelivery(integration, serverMailConfigured);
-  if (!integration?.active) return { route: "shared", delivery };
+  if (!integration?.active) {
+    return document && !delivery
+      ? { route: "none" }
+      : { route: "shared", delivery };
+  }
   if (!delivery) return { route: "unusable" };
   if (delivery.provider === "server") return { route: "shared", delivery };
   return { route: "own", integration };

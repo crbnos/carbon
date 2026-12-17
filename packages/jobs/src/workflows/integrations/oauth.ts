@@ -109,8 +109,8 @@ function scalarAt(
 export function connectionMetadataFrom(
   entry: Pick<AllowlistEntry, "metadata">,
   body: Record<string, unknown>
-): Record<string, unknown> {
-  const picked: Record<string, unknown> = {};
+): Record<string, string | number | boolean> {
+  const picked: Record<string, string | number | boolean> = {};
   for (const [key, path] of Object.entries(entry.metadata ?? {})) {
     const value = scalarAt(body, path);
     if (value !== undefined) picked[key] = value;

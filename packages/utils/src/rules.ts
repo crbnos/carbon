@@ -75,6 +75,13 @@ export const TRANSACTION_SURFACES = [
 ] as const;
 export type TransactionSurface = (typeof TRANSACTION_SURFACES)[number];
 
+/** Whether a stored `enforcementRuleSurface` is one a storage rule may use. */
+export function isTransactionSurface(
+  value: string
+): value is TransactionSurface {
+  return TRANSACTION_SURFACES.some((surface) => surface === value);
+}
+
 /**
  * Sales-document surfaces a SALES rule may opt into — the sales-legal subset of
  * the Postgres ENUM `enforcementRuleSurface`, mirrored by the
@@ -88,6 +95,11 @@ export const SALES_RULE_SURFACES = [
   "salesInvoiceLine"
 ] as const;
 export type SalesRuleSurface = (typeof SALES_RULE_SURFACES)[number];
+
+/** Whether a stored `enforcementRuleSurface` is one a sales rule may use. */
+export function isSalesRuleSurface(value: string): value is SalesRuleSurface {
+  return SALES_RULE_SURFACES.some((surface) => surface === value);
+}
 
 /** Any surface the shared engine can evaluate a compiled rule on. */
 export type RuleSurface = TransactionSurface | SalesRuleSurface;

@@ -205,15 +205,18 @@ export default function TaxLiabilityRoute() {
         value={parseDate(to)}
         onChange={(value) => setParams({ to: value?.toString() ?? to })}
       />
-      <Combobox
-        size="sm"
-        className="w-48"
-        options={authorities}
-        value={taxAuthorityId ?? undefined}
-        placeholder={t`All authorities`}
-        isClearable
-        onChange={(value) => setParams({ taxAuthorityId: value || null })}
-      />
+      {/* A fixed box: the trigger alone does not hold its width in this row. */}
+      <div className="w-48 shrink-0">
+        <Combobox
+          size="sm"
+          className="w-full"
+          options={authorities}
+          value={taxAuthorityId ?? undefined}
+          placeholder={t`All authorities`}
+          isClearable
+          onChange={(value) => setParams({ taxAuthorityId: value || null })}
+        />
+      </div>
     </HStack>
   );
 

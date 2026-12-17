@@ -63,7 +63,7 @@ const Status = ({
     <Badge
       variant={color}
       className={cn(
-        "inline-flex items-center gap-1",
+        "inline-flex max-w-full items-center gap-1 [&>svg]:shrink-0",
         iconOnly && "shrink-0 px-1.5",
         className
       )}
@@ -80,7 +80,7 @@ const Status = ({
       {...props}
     >
       {getStatusIcon(color)}
-      {!iconOnly && children}
+      {!iconOnly && <span className="min-w-0 truncate">{children}</span>}
     </Badge>
   );
 

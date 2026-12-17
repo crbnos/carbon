@@ -60,7 +60,7 @@ cd packages/dev && pnpm exec vitest list
 - database — `crbn up` and `crbn migrate` apply its migrations, then regenerate types.
 - harness — runs builds under `crbn up --run`, which ties the stack's life to one command.
 - Root scripts — `scripts/restore-database.sh` holds the restore SQL, and `scripts/cloud-dev.sh` the cloud boot.
-- Vite patch — `patches/vite@8.3.3.patch`. A Vite upgrade fails `pnpm install` until the patch is redone or dropped.
+- Vite patch — `patches/vite@8.3.7.patch`. A Vite upgrade fails `pnpm install` until the patch is redone or dropped.
 - Compose — every service has `restart: on-failure`, so a stack does not come back after a Docker restart. Only `crbn up` starts it. Images are pinned by digest: a bump changes the tag and the digest.
 
 ## Typecheck

@@ -105,14 +105,14 @@ const ChangeNoticesTable = memo(
           header: t`Change Notice`,
           cell: ({ row }) => (
             <Hyperlink to={path.to.changeNotice(row.original.id!)}>
-              <div className="flex flex-col gap-0">
-                <span className="text-sm font-medium">
+              <div className="flex min-w-0 flex-col gap-0">
+                <span className="truncate text-sm font-medium">
                   <Highlight
                     text={row.original.changeOrderId}
                     ranges={searchMatches(row.original.changeOrderId, search)}
                   />
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   <Highlight
                     text={row.original.name}
                     ranges={searchMatches(row.original.name, search)}

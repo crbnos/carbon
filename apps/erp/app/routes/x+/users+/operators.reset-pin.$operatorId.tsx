@@ -5,7 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { validator } from "@carbon/form";
+import { ValidatedForm, validator } from "@carbon/form";
 import {
   Button,
   Copy,
@@ -21,9 +21,11 @@ import {
   VStack
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
+import { ConsolePinField } from "~/modules/users/ui";
+import { consolePinValidator } from "~/modules/users/users.models";
 import { path } from "~/utils/path";
 
 /**
@@ -65,15 +67,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator().request(args, { params: ["operatorId"] });
+  const input = await validator(consolePinValidator).request(args, {
+    params: ["operatorId"]
+  });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   return api.users.resetConsoleOperatorPin({
+    ...input.data,
     operatorId: input.params.operatorId
   });
 }
 
 export default function ResetPinRoute() {
+  const { t } = useLingui();
   const { operator } = useLoaderData<typeof loader>();
   const formFetcher = useFetcher<typeof action>();
   const result =
@@ -91,7 +97,12 @@ export default function ResetPinRoute() {
     >
       <ModalOverlay />
       <ModalContent>
-        <formFetcher.Form method="post" className="flex flex-col h-full">
+        <ValidatedForm
+          method="post"
+          validator={consolePinValidator}
+          fetcher={formFetcher}
+          className="flex flex-col h-full"
+        >
           <ModalHeader>
             <ModalTitle>
               <Trans>
@@ -122,11 +133,11 @@ export default function ResetPinRoute() {
             ) : (
               <VStack spacing={4}>
                 <p className="text-sm text-muted-foreground">
-                  <Trans>
-                    Generate a new 4-digit PIN. The operator's current PIN stops
-                    working immediately.
-                  </Trans>
+                  <Trans>The current PIN will stop working immediately.</Trans>
                 </p>
+                <ConsolePinField
+                  helperText={t`Carbon generates a new 4-digit PIN unless you choose one.`}
+                />
                 {failure && (
                   <p className="text-sm text-destructive">{failure}</p>
                 )}
@@ -150,7 +161,7 @@ export default function ResetPinRoute() {
               )}
             </HStack>
           </ModalFooter>
-        </formFetcher.Form>
+        </ValidatedForm>
       </ModalContent>
     </Modal>
   );

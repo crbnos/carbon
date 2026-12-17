@@ -2,11 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  categoryOfStatus,
-  ERROR_STATUS,
-  type ErrorCategory
-} from "@carbon/api/error-status";
+import { categoryOfStatus, isErrorCategory } from "@carbon/api/error-status";
 import type { MES_POSTINGS, MesPostingName } from "@carbon/api/postings";
 import type {
   PostingContract,
@@ -130,10 +126,9 @@ export async function erpPosting<K extends MesPostingName>(
     if (result?.error) {
       // An older ERP sends no category: its status names one.
       const { message, status, category, body } = result.error;
-      const known =
-        category && category in ERROR_STATUS
-          ? (category as ErrorCategory)
-          : categoryOfStatus(status);
+      const known = isErrorCategory(category)
+        ? category
+        : categoryOfStatus(status);
       return { data: null, error: refusal(known, { ...body, message }) };
     }
     if (!response.ok || !result) {
