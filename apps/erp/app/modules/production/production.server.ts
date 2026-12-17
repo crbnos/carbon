@@ -510,9 +510,9 @@ type JobRef = { jobId: string; readableId: string };
  * recalculated and MRP runs (a failed MRP run does not stop the release), it is
  * set Ready, serial units are numbered when the item's serial number timing is
  * job release, a picking list is created when the company setting for a picking
- * list on release is on, its outside operations are put on Draft purchase
- * orders (a new one, or an existing Draft one you choose), and the release date
- * is stamped. After every job is released, the locations of the released jobs
+ * list on release is on, its outside operations are put on purchase orders (a
+ * new one, or one you choose of the supplier's Draft or Planned Outside
+ * Processing orders in its currency), and the release date is stamped. After every job is released, the locations of the released jobs
  * are scheduled.
  *
  * A job can be released and still return a warning. It is then in `released`
@@ -535,7 +535,8 @@ type JobRef = { jobId: string; readableId: string };
  * the operation's, or the operation is not on these jobs.
  * @param purchaseOrdersBySupplierId - For each supplier id, `new` or the id of
  * one of its Draft or Planned Outside Processing purchase orders in its
- * currency, to add the outside operations to. Any other order is refused.
+ * currency, to add the outside operations to. For any other order, the
+ * outside operations go on a new purchase order.
  * @param carriedPurchaseOrders - The purchase order each supplier went on in an
  * earlier call of the same release, as that call returned it in
  * `purchaseOrdersBySupplierId`. A release of many jobs can run as several
@@ -9008,7 +9009,8 @@ export const updateJobBatchNumber = defineServiceFn({
  * make, manufacturing blocked, assemblies without operations, outside
  * operations without a supplier, Make to Asset errors, materials without a
  * storage unit) and its `supplierIds`, and `suppliers`, each with the Draft
- * purchase orders the outside operations may be added to.
+ * purchase orders the outside operations may be added to. An order with no
+ * currency is in the company's.
  *
  * @mcp read
  */

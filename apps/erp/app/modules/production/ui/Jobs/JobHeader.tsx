@@ -1033,7 +1033,8 @@ export function JobStartModal({
           .filter(
             (po) =>
               !supplierCurrencies.error &&
-              po.currencyCode === currencyOf.get(po.supplierId)
+              (po.currencyCode ?? baseCurrency) ===
+                currencyOf.get(po.supplierId)
           )
           .reduce<Record<string, { id: string; purchaseOrderId: string }[]>>(
             (acc, po) => {

@@ -8,6 +8,7 @@
 
 import type { callersOf } from "@tests/helpers/callers";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import type { Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
@@ -23,6 +24,15 @@ type Editor = ReturnType<Callers["employee"]>;
 
 const ORDERS = { "purchasing.purchaseOrders": "all" } as const;
 const VIEW_ORDERS = { "purchasing.purchaseOrders": ["view"] } as const;
+
+/**
+ * An editor of purchase orders on a connection of its own: a locked edit holds
+ * one connection for its lock and needs another.
+ */
+const lockedEditor = async (
+  as: Callers,
+  connect: (options?: { maxConnections?: number }) => Promise<Db>
+) => as.employee(ORDERS, { pg: await connect({ maxConnections: 4 }) });
 
 type Cost = { quantity: number; unitCost: number; minimumCost: number };
 
@@ -179,6 +189,17 @@ async function draftOrder(
     return order.id;
   });
 }
+
+// Orders made before release set a currency have none: they are in the
+// company's currency.
+const noCurrency = (company: Company, ids: string[]) =>
+  seed(company, (trx) =>
+    trx
+      .updateTable("purchaseOrder")
+      .set({ currencyCode: null })
+      .where("id", "in", ids)
+      .execute()
+  );
 
 const linesOf = (company: Company) =>
   company.db
@@ -368,6 +389,69 @@ describe("job release", () => {
     }
   );
 
+  test("offers an Outside Processing order with no currency to a supplier in the company's currency", async ({
+    as,
+    company
+  }) => {
+    const process = await outsideProcess(company);
+    const job = await outsideJob(company, "1", process, {
+      quantity: 10,
+      unitCost: 5,
+      minimumCost: 0
+    });
+    const orderId = await draftOrder(company, {
+      purchaseOrderType: "Outside Processing",
+      currencyCode: "USD"
+    });
+    await noCurrency(company, [orderId]);
+
+    const readiness = await production.getJobReleaseReadiness(
+      as.employee(RELEASE),
+      { jobIds: [job.jobId] }
+    );
+
+    expect(readiness.unwrap()?.suppliers).toEqual([
+      {
+        supplierId: company.supplierId,
+        draftPurchaseOrders: [
+          { id: orderId, purchaseOrderId: "PO-Outside Processing-USD" }
+        ]
+      }
+    ]);
+  });
+
+  test("adds lines to a chosen order with no currency, as one in the company's currency", async ({
+    as,
+    company
+  }) => {
+    const process = await outsideProcess(company);
+    const job = await outsideJob(company, "1", process, {
+      quantity: 10,
+      unitCost: 5,
+      minimumCost: 0
+    });
+    const orderId = await draftOrder(company, {
+      purchaseOrderType: "Outside Processing",
+      currencyCode: "USD"
+    });
+    await noCurrency(company, [orderId]);
+
+    (
+      await production.releaseCheckedJobs(as.employee(RELEASE), {
+        jobIds: [job.jobId],
+        purchaseOrdersBySupplierId: { [company.supplierId]: orderId }
+      })
+    ).unwrap();
+
+    expect(await linesOf(company)).toEqual([
+      expect.objectContaining({
+        purchaseOrderId: orderId,
+        jobOperationId: job.operationId,
+        supplierUnitPrice: 5
+      })
+    ]);
+  });
+
   test("asks for no choice when the supplier's only Draft order is not for outside processing", async ({
     as,
     company
@@ -471,10 +555,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const jobs = [
       await outsideJob(company, "1", process, anodizing(10)),
@@ -523,10 +604,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const job = await outsideJob(company, "1", process, anodizing(10));
     const orderId = await releasedOrder(as, [job.jobId], company.supplierId);
@@ -547,10 +625,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const anodize = await outsideProcess(company);
     const plate = await seed(company, async (trx) => {
       const processId = `${company.prefix}-plate`;
@@ -603,10 +678,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const job = await outsideJob(company, "1", process, anodizing(10));
     const orderId = await releasedOrder(as, [job.jobId], company.supplierId);
@@ -647,10 +719,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const jobs = [
       await outsideJob(company, "1", process, anodizing(10)),
@@ -709,10 +778,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const jobs = [
       await outsideJob(company, "1", process, anodizing(10)),
@@ -749,10 +815,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const jobs = [
       await outsideJob(company, "1", process, anodizing(10)),
@@ -784,13 +847,8 @@ describe("Reprice", () => {
         })
         .where("id", "=", line!.id)
         .execute();
-      // Orders made before release set a currency have none.
-      await trx
-        .updateTable("purchaseOrder")
-        .set({ currencyCode: null })
-        .where("id", "=", orderId)
-        .execute();
     });
+    await noCurrency(company, [orderId]);
 
     await reprice(editor, orderId);
 
@@ -807,10 +865,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     // 5.00 USD a part is 4.50 EUR at the order's 0.9.
     const supplierId = await euroSupplier(company, 0.9);
     const process = await outsideProcess(company, supplierId);
@@ -846,25 +901,26 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const job = await outsideJob(company, "1", process, anodizing(10));
     const orderId = await releasedOrder(as, [job.jobId], company.supplierId);
     const [line] = await orderLinesOf(company, orderId);
     await setOrder(company, orderId, { status: "To Receive" });
 
+    // Not the released 15.00, so a write would show.
     const result = await purchasing.repriceOutsideProcessingLines(editor, {
       purchaseOrderId: orderId,
-      lines: [{ id: line!.id, supplierUnitPrice: 15 }]
+      lines: [{ id: line!.id, supplierUnitPrice: 20 }]
     });
 
     expect(result).toBeRefused({
       category: "rule",
       message: expect.stringMatching(/is To Receive/)
     });
+    expect(
+      (await orderLinesOf(company, orderId)).map((l) => l.supplierUnitPrice)
+    ).toEqual([15]);
   });
 
   test("refuses prices a cost change since the preview made stale, and writes nothing", async ({
@@ -872,10 +928,7 @@ describe("Reprice", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const jobs = [
       await outsideJob(company, "1", process, anodizing(10)),
@@ -967,10 +1020,7 @@ describe("Move lines", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const { source, target } = await twoOrders(as, company);
     const [first, second, third] = await orderLinesOf(company, source);
     const [own] = await orderLinesOf(company, target);
@@ -1027,10 +1077,7 @@ describe("Move lines", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const { source, jobs } = await twoOrders(as, company);
     const [, second] = await orderLinesOf(company, source);
 
@@ -1071,10 +1118,7 @@ describe("Move lines", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const process = await outsideProcess(company);
     const job = await outsideJob(company, "1", process, cost);
     const source = await releasedOrder(as, [job.jobId], company.supplierId);
@@ -1094,26 +1138,12 @@ describe("Move lines", () => {
     expect(await orderLinesOf(company, source)).toEqual([]);
   });
 
-  // Orders made before release set a currency have none: they are in the
-  // company's currency.
-  const noCurrency = (company: Company, ids: string[]) =>
-    seed(company, (trx) =>
-      trx
-        .updateTable("purchaseOrder")
-        .set({ currencyCode: null })
-        .where("id", "in", ids)
-        .execute()
-    );
-
   test("moves lines from an order with no currency to a new order in the company's currency", async ({
     as,
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const { source } = await twoOrders(as, company);
     const [line] = await orderLinesOf(company, source);
     await noCurrency(company, [source]);
@@ -1136,10 +1166,7 @@ describe("Move lines", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const { source, target } = await twoOrders(as, company);
     const [line] = await orderLinesOf(company, source);
     await noCurrency(company, [source, target]);
@@ -1165,10 +1192,7 @@ describe("Move lines", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const { source } = await twoOrders(as, company);
     const [line] = await orderLinesOf(company, source);
     await seed(company, (trx) =>
@@ -1239,9 +1263,7 @@ describe("Move lines", () => {
   ])(
     "refuses $name and moves nothing",
     async ({ arrange, message }, { as, company, connect }) => {
-      const editor = as.employee(ORDERS, {
-        pg: await connect({ maxConnections: 4 })
-      });
+      const editor = await lockedEditor(as, connect);
       const orders = await twoOrders(as, company);
       const [line] = await orderLinesOf(company, orders.source);
       await arrange(company, orders);
@@ -1262,11 +1284,85 @@ describe("Move lines", () => {
     }
   );
 
-  test("refuses a line of another order", async ({ as, company, connect }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
+  // An edit of a released order keeps the order's earlier version with its
+  // approval request. Only rejecting a pending request restores it, which
+  // would bring a moved line back.
+  const keptVersion = (
+    company: Company,
+    purchaseOrderId: string,
+    status: "Pending" | "Approved" | "Rejected" | "Cancelled"
+  ) =>
+    seed(company, async (trx) => {
+      const request = await trx
+        .insertInto("approvalRequest")
+        .values({
+          documentType: "purchaseOrder",
+          documentId: purchaseOrderId,
+          status,
+          requestedBy: USER,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("purchaseOrderVersion")
+        .values({
+          approvalRequestId: request.id,
+          purchaseOrderId,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
     });
+
+  test.for([
+    { status: "Approved" as const },
+    { status: "Rejected" as const },
+    { status: "Cancelled" as const }
+  ])(
+    "moves lines off an order whose edit's approval is $status: nothing can restore its earlier version",
+    async ({ status }, { as, company, connect }) => {
+      const editor = await lockedEditor(as, connect);
+      const { source, target } = await twoOrders(as, company);
+      const [line] = await orderLinesOf(company, source);
+      await keptVersion(company, source, status);
+
+      const result = await purchasing.movePurchaseOrderLines(editor, {
+        purchaseOrderId: source,
+        lineIds: [line!.id],
+        targetPurchaseOrderId: target
+      });
+
+      expect(result.unwrap()).toMatchObject({
+        purchaseOrderId: target,
+        moved: 1
+      });
+    }
+  );
+
+  test("refuses to move lines off an order while an approval of its edit is pending", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const editor = await lockedEditor(as, connect);
+    const { source, target } = await twoOrders(as, company);
+    const [line] = await orderLinesOf(company, source);
+    await keptVersion(company, source, "Pending");
+
+    const result = await purchasing.movePurchaseOrderLines(editor, {
+      purchaseOrderId: source,
+      lineIds: [line!.id],
+      targetPurchaseOrderId: target
+    });
+
+    expect(result).toBeRefused({ category: "rule" });
+    expect(await orderLinesOf(company, target)).toHaveLength(1);
+  });
+
+  test("refuses a line of another order", async ({ as, company, connect }) => {
+    const editor = await lockedEditor(as, connect);
     const { source, target } = await twoOrders(as, company);
     const [own] = await orderLinesOf(company, target);
 
@@ -1284,10 +1380,7 @@ describe("Move lines", () => {
     company,
     connect
   }) => {
-    // A locked edit holds one connection for its lock and needs another.
-    const editor = as.employee(ORDERS, {
-      pg: await connect({ maxConnections: 4 })
-    });
+    const editor = await lockedEditor(as, connect);
     const { source, target } = await twoOrders(as, company);
     const [line] = await orderLinesOf(company, source);
     const move = (targetPurchaseOrderId?: string) =>

@@ -12898,8 +12898,12 @@ export async function outsideProcessingTargetsRefusal(
       .executeTakeFirstOrThrow()
   ]);
   for (const [supplierId, orderId] of chosen) {
+    const order = orders.find((row) => row.id === orderId);
     const refusal = outsideProcessingTargetRefusal(
-      orders.find((order) => order.id === orderId),
+      order && {
+        ...order,
+        currencyCode: order.currencyCode ?? company.baseCurrencyCode
+      },
       {
         supplierId,
         currencyCode:
@@ -13521,10 +13525,13 @@ export async function createDocument(
             // checked first; this guards every other caller). Its lines take its
             // rate: the header trigger keeps every line at the header's rate.
             if (chosen) {
-              const refusal = outsideProcessingTargetRefusal(order ?? null, {
-                supplierId: supplier,
-                currencyCode: supplierCurrencyCode
-              });
+              const refusal = outsideProcessingTargetRefusal(
+                order && {
+                  ...order,
+                  currencyCode: order.currencyCode ?? baseCurrencyCode
+                },
+                { supplierId: supplier, currencyCode: supplierCurrencyCode }
+              );
               if (refusal) throw new RuleRefusal({ message: refusal });
             }
             const orderRate = order?.exchangeRate ?? exchangeRate;
