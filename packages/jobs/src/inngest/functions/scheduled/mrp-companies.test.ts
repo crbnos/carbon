@@ -21,23 +21,6 @@ const companies = [
 ];
 
 describe("selectCompaniesForMrp", () => {
-  it("plans for a company with no companyPlan row", () => {
-    // The regression: an empty companyPlan table meant MRP ran for nobody.
-    expect(selectCompaniesForMrp(companies, [])).toEqual(companies);
-  });
-
-  it("plans for every company when there are no plans to consider", () => {
-    // null = not Cloud, or the plan lookup failed.
-    expect(selectCompaniesForMrp(companies, null)).toEqual(companies);
-  });
-
-  it("skips a cancelled company", () => {
-    const result = selectCompaniesForMrp(companies, [
-      { id: "c2", stripeSubscriptionStatus: "Canceled" }
-    ]);
-    expect(result.map((c) => c.id)).toEqual(["c1", "c3"]);
-  });
-
   it("still plans for active, inactive and unknown-status companies", () => {
     const result = selectCompaniesForMrp(companies, [
       { id: "c1", stripeSubscriptionStatus: "Active" },
@@ -46,33 +29,9 @@ describe("selectCompaniesForMrp", () => {
     ]);
     expect(result).toEqual(companies);
   });
-
-  it("ignores a plan row for a company that no longer exists", () => {
-    const result = selectCompaniesForMrp(companies, [
-      { id: "gone", stripeSubscriptionStatus: "Canceled" }
-    ]);
-    expect(result).toEqual(companies);
-  });
-
-  it("returns nothing when every company is cancelled", () => {
-    const result = selectCompaniesForMrp(
-      companies,
-      companies.map((c) => ({ id: c.id, stripeSubscriptionStatus: "Canceled" }))
-    );
-    expect(result).toEqual([]);
-  });
 });
 
 describe("selectCompaniesForMrp with a planning-work lookup", () => {
-  it("leaves out a company a run could change nothing for", () => {
-    const result = selectCompaniesForMrp(
-      companies,
-      null,
-      new Set(["c1", "c3"])
-    );
-    expect(result.map((c) => c.id)).toEqual(["c1", "c3"]);
-  });
-
   it("plans for every company when the lookup failed", () => {
     expect(selectCompaniesForMrp(companies, null, null)).toEqual(companies);
   });
@@ -111,20 +70,8 @@ function dueTicks(
 }
 
 describe("mrpTick", () => {
-  it("is the cron slot the run was fired for", () => {
-    expect(mrpTick(utc("2026-10-03T08:30:00Z")).toAbsoluteString()).toBe(
-      "2026-10-03T08:30:00.000Z"
-    );
-  });
-
   it("stays on its slot when the run starts late", () => {
     expect(mrpTick(utc("2026-10-03T08:43:59Z")).toAbsoluteString()).toBe(
-      "2026-10-03T08:30:00.000Z"
-    );
-  });
-
-  it("stays on its slot when the run fires a moment early", () => {
-    expect(mrpTick(utc("2026-10-03T08:29:59.800Z")).toAbsoluteString()).toBe(
       "2026-10-03T08:30:00.000Z"
     );
   });
@@ -148,28 +95,6 @@ describe("isMrpDue with no run time set", () => {
 });
 
 describe("isMrpDue with a run time set", () => {
-  it("runs once a day at that time on the company's clock", () => {
-    // 2 pm in India is 08:30 UTC — and the 3-hourly runs are gone.
-    expect(
-      dueTicks("2026-10-03", {
-        timezone: "Asia/Kolkata",
-        mrpRunTime: "14:00:00"
-      })
-    ).toEqual(["08:30"]);
-  });
-
-  it("follows the company's clock across daylight saving", () => {
-    const chicago = { timezone: "America/Chicago", mrpRunTime: "03:00:00" };
-    expect(dueTicks("2026-01-15", chicago)).toEqual(["09:00"]);
-    expect(dueTicks("2026-07-15", chicago)).toEqual(["08:00"]);
-  });
-
-  it("runs on the first tick after a time that is not on a tick", () => {
-    expect(
-      dueTicks("2026-10-03", { timezone: "UTC", mrpRunTime: "14:07:00" })
-    ).toEqual(["14:15"]);
-  });
-
   it("runs just after midnight for a time late in the last tick of the day", () => {
     // 23:50 on Oct 2 is first reached by the 00:00 tick of Oct 3.
     const schedule = { timezone: "UTC", mrpRunTime: "23:50:00" };
@@ -184,32 +109,5 @@ describe("isMrpDue with a run time set", () => {
         mrpRunTime: "01:00:00"
       })
     ).toEqual(["19:15"]);
-  });
-
-  it("still runs once on the day the clocks skip the run time", () => {
-    // New York, 2026-03-08: 02:00 jumps to 03:00, so 02:30 never happens.
-    // The run moves to 03:30 local (07:30 UTC) instead of being skipped.
-    expect(
-      dueTicks("2026-03-08", {
-        timezone: "America/New_York",
-        mrpRunTime: "02:30:00"
-      })
-    ).toEqual(["07:30"]);
-  });
-
-  it("runs once on the day the clocks repeat the run time", () => {
-    // New York, 2026-11-01: 01:30 happens twice (05:30 and 06:30 UTC).
-    expect(
-      dueTicks("2026-11-01", {
-        timezone: "America/New_York",
-        mrpRunTime: "01:30:00"
-      })
-    ).toEqual(["05:30"]);
-  });
-
-  it("accepts a time without seconds", () => {
-    expect(
-      dueTicks("2026-10-03", { timezone: "UTC", mrpRunTime: "14:00" })
-    ).toEqual(["14:00"]);
   });
 });

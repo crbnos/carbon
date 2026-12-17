@@ -9,7 +9,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import {
   postServiceInvoice,
   postSuppliesInvoice
@@ -55,7 +55,7 @@ async function postedInvoice(company: Company, side: Side, key = "") {
           .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow();
   const to = `${company.prefix}-moved-to${key}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({

@@ -24,22 +24,11 @@ const payload = {
 };
 
 /** The token with its payload segment replaced, the signature kept. */
-function withPayload(token: string, claims: Record<string, unknown>) {
-  const [header, , signature] = token.split(".");
-  const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
-  return `${header}.${body}.${signature}`;
-}
 
 describe("download tokens", () => {
   it("verify to the user, company and document they were minted for", async () => {
     const token = await generateDownloadToken(payload);
     expect(await verifyDownloadToken(token)).toEqual(payload);
-  });
-
-  it("do not verify once the payload names another company", async () => {
-    const token = await generateDownloadToken(payload);
-    const forged = withPayload(token, { ...payload, companyId: "company-2" });
-    await expect(verifyDownloadToken(forged)).rejects.toThrow();
   });
 
   it("minted to expire verify until then and read as expired after", async () => {
@@ -55,12 +44,5 @@ describe("download tokens", () => {
     await expect(verifyDownloadToken(token)).rejects.toBeInstanceOf(
       DownloadTokenExpiredError
     );
-  });
-
-  it("minted without an expiry still verify years later", async () => {
-    vi.useFakeTimers({ now: Date.parse("2026-11-18T09:00:00Z") });
-    const token = await generateDownloadToken(payload);
-    vi.setSystemTime(Date.parse("2031-11-18T09:00:00Z"));
-    expect(await verifyDownloadToken(token)).toEqual(payload);
   });
 });

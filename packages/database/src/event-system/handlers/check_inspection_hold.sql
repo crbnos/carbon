@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION public.check_inspection_hold()
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
--- Goods-in inspection hold (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 -- Refuses a stock movement OUT of held stock: a serial or batch unit that is
 -- On Hold while its receipt line's inspection lot is open, or untracked
 -- quantity an open inspection lot holds at its storage unit. The postings that

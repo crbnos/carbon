@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { InferOk } from "@carbon/database/postgrest";
 import type { getProductionRecord } from "./production.server";
 import type {
   getActiveProductionEvents,
@@ -34,6 +35,7 @@ import type {
   getMaintenanceSchedule,
   getMaintenanceScheduleItems,
   getMaintenanceSchedules,
+  getPauseReasons,
   getPlanningActions,
   getProcedure,
   getPlanningRuns,
@@ -235,6 +237,10 @@ export type PlanningAction = NonNullable<
   Awaited<ReturnType<typeof getPlanningActions>>["data"]
 >[number];
 
+export type PauseReason = NonNullable<
+  Awaited<ReturnType<typeof getPauseReasons>>["data"]
+>[number];
+
 export type ScrapReason = NonNullable<
   Awaited<ReturnType<typeof getScrapReasons>>["data"]
 >[number];
@@ -396,8 +402,8 @@ export type ProductionRecordVersion = Awaited<
 >[number];
 
 /** What `getProductionRecord` returns: the record on screen and its versions. */
-export type ProductionRecordPageData = NonNullable<
-  Awaited<ReturnType<typeof getProductionRecord>>["data"]
+export type ProductionRecordPageData = InferOk<
+  Awaited<ReturnType<typeof getProductionRecord>>
 >;
 
 export type { ProductionRecordV1 } from "@carbon/database/production-record";

@@ -7,9 +7,11 @@ import {
   getConfig,
   getConsoleSink,
   getLogger as getLogTapeLogger,
+  getTextFormatter,
   type LoggerConfig,
   type Logger as LogTapeLogger
 } from "@logtape/logtape";
+import { readEnv } from "./env";
 import { resolveLevel } from "./levels";
 
 /** Root category — every Carbon log sits under this prefix. */
@@ -28,6 +30,57 @@ export const META_LOGGER: LoggerConfig<"console", never> = {
 /** A LogTape logger with one name per level: `warning`, never the `warn` alias. */
 export type Logger = Omit<LogTapeLogger, "warn">;
 
+// A stack frame in a dependency or in Node itself.
+const LIBRARY_FRAME = /^\s*at .*(?:[\\/]node_modules[\\/]|\(?node:)/;
+
+// What a Postgres error or a DatabaseError says beyond its message.
+const ERROR_FIELDS = ["detail", "hint", "constraint", "reason"] as const;
+
+/**
+ * An error and its causes, each as its message, the fields that explain it
+ * and the app frames not already shown.
+ */
+function describeError(error: Error): string {
+  const lines: string[] = [];
+  const shown = new Set<string>();
+  let current: unknown = error;
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    const fields = new Map(Object.entries(current));
+    const code = fields.get("code");
+    const coded = typeof code === "string" ? ` [${code}]` : "";
+    lines.push(
+      `${depth ? "Caused by: " : ""}${current.name}: ${current.message}${coded}`
+    );
+    for (const field of ERROR_FIELDS) {
+      const value = fields.get(field);
+      if (value) lines.push(`    ${field}: ${String(value)}`);
+    }
+    for (const frame of current.stack?.split("\n") ?? []) {
+      if (!frame.startsWith("    at ") || LIBRARY_FRAME.test(frame)) continue;
+      if (shown.has(frame)) continue;
+      shown.add(frame);
+      lines.push(frame);
+    }
+    current = current.cause;
+  }
+  return lines.join("\n");
+}
+
+/**
+ * A test's logs as text. LogTape's console default hands values to `console`
+ * as `%o`, which in Node prints an error's stack, its hidden `[stack]` and
+ * `[message]`, its cause twice and every empty field of a Postgres error; and
+ * the frames of Kysely, pg and Node say nothing about the test. A test shows
+ * its logs only when it fails (`silent: "passed-only"`).
+ */
+export const testFormatter = getTextFormatter({
+  timestamp: "time",
+  format: ({ timestamp, level, category, message }) =>
+    `${timestamp} ${level} ${category} ${message}`,
+  value: (value, inspect) =>
+    value instanceof Error ? describeError(value) : inspect(value)
+});
+
 /**
  * Until an app configures logging, records go to a plain console sink instead
  * of being dropped. A script, a seed or a test then logs like the app does,
@@ -36,7 +89,11 @@ export type Logger = Omit<LogTapeLogger, "warn">;
  */
 function configureFallback(): void {
   configureSync({
-    sinks: { console: getConsoleSink() },
+    sinks: {
+      console: getConsoleSink(
+        readEnv("VITEST") ? { formatter: testFormatter } : {}
+      )
+    },
     loggers: [
       {
         category: [CARBON_ROOT_CATEGORY],

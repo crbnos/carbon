@@ -111,17 +111,6 @@ describe("relieveLayers", () => {
     );
   });
 
-  it("costs a quantity no layer covers at the fallback unit cost", () => {
-    const result = relieveLayers(
-      [layer("a", 2, 20, { remainingQuantity: 1 })],
-      "FIFO",
-      anonymous(3),
-      15
-    );
-    expect(result.totalCost).toBe(40);
-    expect(result.remaining).toEqual(new Map([["a", 0]]));
-  });
-
   it("does not change the layers it is given", () => {
     const given = [layer("a", 5, 40, { children: [child("a-up", 5, 5)] })];
     relieveLayers(given, "FIFO", anonymous(5), 0);

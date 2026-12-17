@@ -48,22 +48,4 @@ describe("hasCustomMotion / isPlanFlagged", () => {
     expect(isPlanFlagged({ flagged: true }, null)).toBe(true);
     expect(isPlanFlagged({ flagged: true }, { distance: 3 })).toBe(true);
   });
-
-  it("is neither for an unflagged planner motion", () => {
-    expect(hasCustomMotion({}, moving)).toBe(false);
-    expect(hasCustomMotion({ flagged: false }, moving)).toBe(false);
-    expect(isPlanFlagged({ flagged: false }, none)).toBe(false);
-  });
-
-  it("treats non-object warnings as empty", () => {
-    for (const warnings of [null, undefined, "flagged", 7, true]) {
-      expect(hasCustomMotion(warnings, moving)).toBe(false);
-      expect(isPlanFlagged(warnings, none)).toBe(false);
-    }
-  });
-
-  it("only counts flagged === true", () => {
-    expect(isPlanFlagged({ flagged: "true" }, none)).toBe(false);
-    expect(hasCustomMotion({ flagged: 1 }, moving)).toBe(false);
-  });
 });

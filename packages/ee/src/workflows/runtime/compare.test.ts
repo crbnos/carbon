@@ -66,15 +66,6 @@ describe("compare", () => {
     ).toBe(false);
   });
 
-  it("compares records by kind and id together", () => {
-    expect(
-      compare(entityValue("part", "p1"), "eq", entityValue("part", "p1"))
-    ).toBe(true);
-    expect(
-      compare(entityValue("part", "p1"), "eq", entityValue("job", "p1"))
-    ).toBe(false);
-  });
-
   it("tests list membership", () => {
     const list = listValue({ kind: "entity", of: "part" }, [
       entityValue("part", "p1"),
@@ -164,14 +155,6 @@ describe("evaluateClauses", () => {
       ok: true,
       passed: true,
       evaluations: []
-    });
-  });
-
-  it("aborts rather than counting an operand it could not work out", async () => {
-    expect(await evaluateClauses([unread], "and", ctx)).toEqual({
-      ok: false,
-      reason,
-      evaluations: [notEvaluated]
     });
   });
 

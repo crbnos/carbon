@@ -35,3 +35,15 @@ export function rampBillMatchesInvoice(
     number === rampBillInvoiceNumber(invoice)
   );
 }
+
+/** The stored and derived statuses of a posted purchase invoice. */
+export const POSTED_BILL_STATUSES = [
+  "Open",
+  "Paid",
+  "Partially Paid",
+  "Overdue"
+] as const;
+
+/** Whether a Ramp bill's invoice is posted: the sync then only confirms it. */
+export const isPostedRampBill = (status: string) =>
+  POSTED_BILL_STATUSES.some((posted) => posted === status);

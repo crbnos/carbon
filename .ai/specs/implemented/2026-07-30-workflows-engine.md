@@ -1,6 +1,6 @@
 # Workflows — Phase 4: the engine
 
-> Status: draft
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 > Author: aashu
 > Date: 2026-07-30
 
@@ -589,14 +589,6 @@ not developer strings.
 - **Phase 9** reads `workflowRun` / `workflowStepRun` as written here, and its
   compaction and purge passes must filter on a terminal status, never age
   alone, because a live run's step rows are the idempotency ledger.
-
-## Research
-
-- `.ai/research/phase4-act-as-owner.md` — `getUserScopedClient`, `get_claims`,
-  the MCP act-as-user path, the dispatcher, and why service role defeats the
-  phase-3 loop guards.
-- `.ai/research/phase4-jobs-conventions.md` — Inngest v3 conventions in
-  `packages/jobs`, step patterns, `onFailure`, testing and local dev.
 
 ## Changelog
 

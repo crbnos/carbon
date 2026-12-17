@@ -1,4 +1,4 @@
--- Prototype CLINs (.ai/specs/2026-10-21-project-contracts.md, section 10).
+-- Prototype CLINs (.ai/specs/implemented/2026-10-21-project-contracts.md, section 10).
 -- A project contract line can name a part. Build makes the job for it, and a
 -- delivery records the part's custody with no stock movement.
 

@@ -13,7 +13,6 @@
  * which database tests to keep passing, it does not block the change.
  */
 
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,68 +22,13 @@ import {
   parseRegistry,
   touchedGuards
 } from "../guarded-code";
+import { diffBase, git, show } from "../sources/git";
 import { repoRoot } from "../sources/migrations";
 
 const REGISTRY = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../guarded-code.json"
 );
-
-function git(root: string, args: string[]): string {
-  return execFileSync("git", args, {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "pipe"]
-  });
-}
-
-function show(root: string, ref: string, file: string): string | null {
-  try {
-    return git(root, ["show", `${ref}:${file}`]);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The commit `<base>...HEAD` diffs against: their merge base. A shallow CI
- * checkout of a pull request has none — its HEAD is GitHub's merge commit
- * with no history — but that commit's first parent is the base tip it merged
- * into, so the diff against that parent is exactly the pull request's change.
- * Failing both, `<base>` itself.
- */
-function diffBase(root: string, base: string): string | null {
-  try {
-    return git(root, ["merge-base", base, "HEAD"]).trim();
-  } catch {
-    // Parent lines are in the commit object even when the parents are not.
-    const parents = [
-      ...git(root, ["cat-file", "-p", "HEAD"]).matchAll(/^parent (\w+)$/gm)
-    ].map((m) => m[1] as string);
-    const first = parents[0];
-    if (parents.length > 1 && first) {
-      try {
-        git(root, ["cat-file", "-e", `${first}^{commit}`]);
-        console.error(
-          `guarded-code: no merge base with ${base} (shallow clone); diffing the merge commit against its first parent`
-        );
-        return first;
-      } catch {
-        // The base tip was not fetched; fall through.
-      }
-    }
-    try {
-      const tip = git(root, ["rev-parse", "--verify", `${base}^{commit}`]);
-      console.error(
-        `guarded-code: no merge base with ${base} (shallow clone); diffing against ${base} itself`
-      );
-      return tip.trim();
-    } catch {
-      return null;
-    }
-  }
-}
 
 function parseArgs(argv: string[]): { base: string; root: string } {
   let base = "origin/main";
@@ -103,7 +47,9 @@ function main() {
   const registry = parseRegistry(readFileSync(REGISTRY, "utf8"));
   const files = [...new Set(registry.map((e) => e.file))];
 
-  const from = diffBase(root, base);
+  const from = diffBase(root, base, (message) =>
+    console.error(`guarded-code: ${message}`)
+  );
   if (!from) {
     console.error(
       `guarded-code: cannot resolve ${base}; fetch it first (git fetch origin main). Nothing checked.`

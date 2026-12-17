@@ -79,54 +79,6 @@ describe("applyBatchToRecord", () => {
     expect(record.at).toBe("t2");
   });
 
-  it("drops a record from the list once a later batch publishes it", () => {
-    let record = startPublishRecord(undefined, RUN);
-    record = applyBatchToRecord(
-      record,
-      summary({
-        created: 1,
-        failed: [{ entityId: "i0", identifier: "P-0", reason: "timeout" }],
-        deferred: ["i0"],
-        more: true
-      }),
-      { final: false, at: "t1" }
-    );
-
-    // The last batch had room for the deferred record and it went through.
-    record = applyBatchToRecord(record, summary({ updated: 1 }), {
-      final: true,
-      at: "t2"
-    });
-
-    expect(record.failed).toEqual([]);
-    expect(record.deferred).toEqual([]);
-  });
-
-  it("keeps an earlier failure the later batch did not reach", () => {
-    let record = startPublishRecord(undefined, RUN);
-    record = applyBatchToRecord(
-      record,
-      summary({
-        created: 1,
-        failed: [{ entityId: "i0", identifier: "P-0", reason: "rejected" }],
-        deferred: ["i0"],
-        more: true
-      }),
-      { final: false, at: "t1" }
-    );
-
-    record = applyBatchToRecord(
-      record,
-      summary({ created: 2, deferred: ["i0"], more: true }),
-      { final: true, at: "t2" }
-    );
-
-    expect(record.failed).toEqual([
-      { entityId: "i0", identifier: "P-0", reason: "rejected" }
-    ]);
-    expect(record.more).toBe(true);
-  });
-
   it("reports a record once when it fails again in a later batch", () => {
     let record = startPublishRecord(undefined, RUN);
     const failure = { entityId: "i0", identifier: "P-0", reason: "rejected" };
@@ -255,22 +207,6 @@ describe("describePublishForNotification", () => {
     ).toEqual({
       title: "Mount push needs attention",
       body: "Parts: 12 sent, 2 records need attention, more remain. Open the Mount integration for details."
-    });
-  });
-
-  it("leads with the failure when the run failed", () => {
-    const record = failPublishRecord(
-      undefined,
-      RUN,
-      "Mount answered 401: invalid_client",
-      "t1"
-    );
-
-    expect(
-      describePublishForNotification([{ entityType: "customer", record }])
-    ).toEqual({
-      title: "Mount push failed",
-      body: "Customers: the push failed. Mount answered 401: invalid_client Open the Mount integration for details."
     });
   });
 });

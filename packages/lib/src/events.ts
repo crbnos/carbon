@@ -107,6 +107,8 @@ export type Events = {
     data: {
       to: string | string[];
       cc?: string | string[];
+      // Gets a copy the other recipients can't see.
+      bcc?: string | string[];
       from?: string;
       subject: string;
       text: string;
@@ -455,6 +457,14 @@ export type Events = {
   };
 
   // Post transaction (accounting)
+  /** Issue the untracked parts a recorded step owns (`readStepRecordIssues`). */
+  "carbon/step-record-backflush": {
+    data: {
+      jobOperationStepId: string;
+      companyId: string;
+      userId: string;
+    };
+  };
   "carbon/post-transaction": {
     data: {
       documentId: string;

@@ -12,18 +12,26 @@ import type { SourceFile } from "../check";
 const TEST_DIRS = ["apps", "packages", "scripts", "docs/content", "tests"];
 
 /**
- * Every git-tracked vitest file under `dirs`, repo-relative and sorted.
+ * Every git-tracked vitest file under `dirs`, repo-relative and sorted, and
+ * with `fixtures` the shared `*-test-fixture.ts(x)` files those tests import.
  * Tracked only, so node_modules and build output never appear; a tracked file
  * deleted from the working tree is skipped.
  */
 export function loadTestFiles(
   root: string,
-  dirs: string[] = TEST_DIRS
+  dirs: string[] = TEST_DIRS,
+  { fixtures = false }: { fixtures?: boolean } = {}
 ): SourceFile[] {
-  const pathspecs = dirs.flatMap((dir) => [
-    `:(glob)${dir}/**/*.test.ts`,
-    `:(glob)${dir}/**/*.test.tsx`
-  ]);
+  const suffixes = fixtures
+    ? ["test.ts", "test.tsx", "-test-fixture.ts", "-test-fixture.tsx"]
+    : ["test.ts", "test.tsx"];
+  const pathspecs = dirs.flatMap((dir) =>
+    suffixes.map((suffix) =>
+      suffix.startsWith("-")
+        ? `:(glob)${dir}/**/*${suffix}`
+        : `:(glob)${dir}/**/*.${suffix}`
+    )
+  );
   const out = execFileSync(
     "git",
     ["ls-files", "--cached", "-z", "--", ...pathspecs],

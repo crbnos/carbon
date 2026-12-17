@@ -986,8 +986,12 @@ async function storeReconciliationReport(
 }
 
 export const accountingReconciliationFunction = inngest.createFunction(
-  { id: "accounting-reconciliation", retries: 2 },
-  { cron: "0 3 * * 1" }, // Mondays 03:00 UTC
+  {
+    id: "accounting-reconciliation",
+    retries: 2,
+    // Mondays 03:00 UTC
+    triggers: { cron: "0 3 * * 1" }
+  },
   async ({ step }) => {
     const client = getCarbonServiceRole();
 

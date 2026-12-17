@@ -36,8 +36,11 @@ function parseDateToISO8601(value: unknown): string | null {
 }
 
 export const extractDocumentFunction = inngest.createFunction(
-  { id: "extract-document", retries: 2 },
-  { event: "carbon/extract-document" },
+  {
+    id: "extract-document",
+    retries: 2,
+    triggers: { event: "carbon/extract-document" }
+  },
   async ({ event, step, logger }) => {
     const { documentExtractionId, companyId } = event.data;
 

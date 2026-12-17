@@ -310,9 +310,11 @@ const MachineTimeDrawer = ({
                         <Badge variant="gray" className="shrink-0">
                           {suggestion.blockedBy === "Locked"
                             ? t`Job locked`
-                            : suggestion.blockedBy === "Done"
-                              ? t`Done`
-                              : t`Canceled`}
+                            : suggestion.blockedBy === "Paused"
+                              ? t`Job paused`
+                              : suggestion.blockedBy === "Done"
+                                ? t`Done`
+                                : t`Canceled`}
                         </Badge>
                       ) : suggestion.overlaps ? (
                         <Badge variant="green" className="shrink-0">

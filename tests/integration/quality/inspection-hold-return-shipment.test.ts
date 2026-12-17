@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed, USER, unwrap } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -15,7 +15,7 @@ test("a purchase return of 2 from a bin holding 1, with no inspection lot, posts
 }) => {
   const binId = `${company.prefix}-bin`;
   const returnId = `${company.prefix}-pro`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("storageUnit")
       .values({
@@ -71,7 +71,7 @@ test("a purchase return of 2 from a bin holding 1, with no inspection lot, posts
       locationId: company.locationId
     })
   ) as { id: string };
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("shipmentLine")
       .set({ storageUnitId: binId })

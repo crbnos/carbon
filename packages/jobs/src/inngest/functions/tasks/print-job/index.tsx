@@ -5,6 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { BINDERY_PRESS_API_KEY } from "@carbon/env";
+import type { Events } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
 import type { DocumentTypeId, PrintJobOrigin } from "@carbon/printing";
 import {
@@ -21,7 +22,7 @@ import {
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
 import { DEFAULT_LABEL_DPI } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { NonRetriableError } from "inngest";
+import { NonRetriableError, staticSchema } from "inngest";
 import { inngest } from "../../../client";
 
 const log = getLogger("jobs", "print-job");
@@ -50,8 +51,14 @@ type Payload = {
 };
 
 export const printJobFunction = inngest.createFunction(
-  { id: "print-job", retries: 0 },
-  { event: "carbon/print-job" },
+  {
+    id: "print-job",
+    retries: 0,
+    triggers: {
+      event: "carbon/print-job",
+      schema: staticSchema<Events["carbon/print-job"]["data"]>()
+    }
+  },
   async ({ event, step }) => {
     const client = getCarbonServiceRole();
     const payload: Payload = event.data;

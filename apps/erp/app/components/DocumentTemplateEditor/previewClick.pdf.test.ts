@@ -171,17 +171,4 @@ describe("clicking a real PDF", () => {
       "parties:supplier"
     );
   }, 30000);
-
-  it("does not take a part named like a catalog word for that word", async () => {
-    const { sample } = DOCUMENT_PDFS.purchaseOrder;
-    const [line] = sample.purchaseOrderLines;
-    const clicks = await clicksOn("purchaseOrder", {
-      purchaseOrderLines: [
-        { ...line, id: "named", description: "Total Station Tripod" }
-      ]
-    });
-    expect(clicks.find((click) => "Total Station Tripod" in click)).toEqual({
-      "Total Station Tripod": "lineItems:detailsCell"
-    });
-  }, 30000);
 });

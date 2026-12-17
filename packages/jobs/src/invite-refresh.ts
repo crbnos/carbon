@@ -140,7 +140,7 @@ export type AdminOutcome = {
 };
 
 /** A hash of an invite code: the code is a bearer secret, kept out of step state. */
-async function inviteCodeHash(code: string) {
+export async function inviteCodeHash(code: string) {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(code)
@@ -148,6 +148,21 @@ async function inviteCodeHash(code: string) {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0")
   ).join("");
+}
+
+/**
+ * Whether the invite read back is still the one a resend refreshed: not
+ * accepted, not revoked, and holding the refreshed code.
+ */
+export async function isStillRefreshedInvite(
+  invite: { code: string; acceptedAt: string | null; revokedAt: string | null },
+  refreshedCodeHash: string
+): Promise<boolean> {
+  return (
+    invite.acceptedAt === null &&
+    invite.revokedAt === null &&
+    (await inviteCodeHash(invite.code)) === refreshedCodeHash
+  );
 }
 
 /**
@@ -210,9 +225,7 @@ export async function resendInvite(
     }
     if (
       !invite.data ||
-      invite.data.acceptedAt !== null ||
-      invite.data.revokedAt !== null ||
-      (await inviteCodeHash(invite.data.code)) !== refreshed.codeHash
+      !(await isStillRefreshedInvite(invite.data, refreshed.codeHash))
     ) {
       return {
         outcome: "skipped",

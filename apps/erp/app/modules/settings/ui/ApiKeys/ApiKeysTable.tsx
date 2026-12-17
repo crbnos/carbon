@@ -34,16 +34,14 @@ import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 
 // The loader never sends the key hash to the browser.
-type ApiKeyRow = Omit<ApiKey, "keyHash">;
-
 type ApiKeysTableProps = {
-  data: ApiKeyRow[];
+  data: ApiKey[];
   count: number;
   infinite: InfiniteOptions;
 };
 
 /** The key's grants that give access (a None grant gives none). */
-function grantCount(apiKey: ApiKeyRow): number {
+function grantCount(apiKey: ApiKey): number {
   return (apiKey.permission ?? []).filter((g) => g.level !== "None").length;
 }
 
@@ -64,7 +62,7 @@ const ApiKeysTable = memo((props: ApiKeysTableProps) => {
   const permissions = usePermissions();
   const [people] = usePeople();
 
-  const columns = useMemo<ColumnDef<ApiKeyRow>[]>(() => {
+  const columns = useMemo<ColumnDef<ApiKey>[]>(() => {
     return [
       {
         accessorKey: "name",
@@ -220,7 +218,7 @@ const ApiKeysTable = memo((props: ApiKeysTableProps) => {
 
   return (
     <>
-      <Table<ApiKeyRow>
+      <Table<ApiKey>
         data={data}
         infinite={infinite}
         columns={columns}

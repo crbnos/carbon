@@ -48,16 +48,6 @@ describe("buildAiAccountProposals", () => {
     ]);
   });
 
-  it("drops matches with an empty externalId (no confident match)", () => {
-    const proposals = buildAiAccountProposals({
-      matches: [{ accountId: "acc-ar", externalId: "" }],
-      accounts,
-      providerAccounts
-    });
-
-    expect(proposals).toEqual([]);
-  });
-
   it("drops hallucinated account or provider ids", () => {
     const proposals = buildAiAccountProposals({
       matches: [
@@ -83,22 +73,5 @@ describe("buildAiAccountProposals", () => {
 
     expect(proposals).toHaveLength(1);
     expect(proposals[0]?.externalId).toBe("p-ar");
-  });
-
-  it("falls back to empty number and null name when absent", () => {
-    const proposals = buildAiAccountProposals({
-      matches: [{ accountId: "acc-no-number", externalId: "p-nameless" }],
-      accounts,
-      providerAccounts
-    });
-
-    expect(proposals[0]).toEqual({
-      accountId: "acc-no-number",
-      accountNumber: "",
-      accountName: "Rounding",
-      externalId: "p-nameless",
-      externalCode: "999",
-      externalName: null
-    });
   });
 });

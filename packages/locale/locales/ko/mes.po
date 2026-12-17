@@ -90,6 +90,10 @@ msgstr "{0} 상태: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}은 마감되었습니다. 시간을 변경할 수 없습니다."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0}은(는) 예상한 파일 종류가 아닙니다."
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 품목"
@@ -155,6 +159,9 @@ msgstr "{0} 스크랩됨"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} 활성"
+
+msgid "{attempts} attempts"
+msgstr "시도 {attempts}회"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, 샘플 {sample}"
@@ -244,6 +251,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 외 {moreParts}개"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{workCenterName}의 다음 작업 지시는 {nextJob}입니다. 먼저 해당 작업 지시를 시작하거나 관리자에게 순서 변경을 요청하세요."
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} 중 {numerator}"
 
@@ -258,6 +268,9 @@ msgstr "{open} 미결"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "부품 {parts}개 · 스크랩 대상 {total}개"
+
+msgid "{passed} of {total} passed"
+msgstr "{total}개 중 {passed}개 통과"
 
 msgid "{quantity} on this operation"
 msgstr "이 공정에 {quantity}"
@@ -277,9 +290,6 @@ msgstr "{station}에서 요청했습니다. 배송되는 것은 없으며, 요�
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "재고 {unbinned}, 빈 미지정"
-
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} 타이머 시작됨"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
@@ -426,8 +436,8 @@ msgstr "예비 부품 추가"
 msgid "Add stock to a bin"
 msgstr "빈에 재고 추가"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "보유한 재고를 빈에 추가한 다음, 그 빈에서 배송하세요."
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "보유한 재고를 빈에 추가한 뒤 거기서 출고하세요. 재고가 없으면 구매팀에 요청하세요."
 
 msgid "Add to bin"
 msgstr "빈에 추가"
@@ -440,6 +450,10 @@ msgstr "작업을 추가하여 시간 기록을 시작하세요."
 
 msgid "Add your signature"
 msgstr "서명 추가"
+
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "추가: {0}"
 
 msgid "Added"
 msgstr "추가됨"
@@ -493,6 +507,15 @@ msgstr "단위 할당"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하거나 대신 파일을 선택하세요."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "다른 변경 사항이 동시에 저장되었습니다. 다시 시도하세요."
+
+msgid "another job"
+msgstr "다른 작업 지시"
+
+msgid "another operator"
+msgstr "다른 작업자"
 
 msgid "Any part"
 msgstr "모든 부품"
@@ -562,6 +585,10 @@ msgstr "담당자"
 
 msgid "Attach file"
 msgstr "파일 첨부"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "시도 {0}"
 
 msgid "Attempt limit reached"
 msgstr "시도 횟수 한도에 도달함"
@@ -702,6 +729,9 @@ msgstr "가져오기만"
 msgid "Build kit"
 msgstr "키트 조립"
 
+msgid "Busy"
+msgstr "사용 중"
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "걱정하지 마세요. 비밀번호 찾기를 통해 새 매직 링크를 요청할 수 있습니다."
 
@@ -788,6 +818,9 @@ msgstr "작업 지시 선택"
 msgid "Choose a PNG or JPG image"
 msgstr "PNG 또는 JPG 이미지를 선택하세요"
 
+msgid "Choose a position"
+msgstr "위치를 선택하세요"
+
 msgid "Choose an option"
 msgstr "옵션을 선택하세요"
 
@@ -833,9 +866,6 @@ msgstr "스테이션 기본값 초기화"
 
 msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
-
-msgid "Click to issue or scrap"
-msgstr "클릭하여 불출 또는 스크랩"
 
 msgid "Clock In"
 msgstr "작업 시작"
@@ -1054,6 +1084,9 @@ msgstr "날짜"
 msgid "Date range"
 msgstr "날짜 범위"
 
+msgid "Dates"
+msgstr "날짜"
+
 msgid "Deadline"
 msgstr "마감일"
 
@@ -1235,6 +1268,9 @@ msgstr "각 작업 지시의 산출물은 각자의 로트입니다 — 각 작�
 msgid "Earlier photos"
 msgstr "이전 사진"
 
+msgid "Earlier steps are not finished"
+msgstr "이전 단계가 완료되지 않았습니다"
+
 msgid "Edit"
 msgstr "편집"
 
@@ -1295,6 +1331,9 @@ msgstr "배치의 모든 작업 지시는 이러한 단계를 따릅니다. 모�
 
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "각 개는 판정을 가집니다: {passes}개 통과하고 {fails}개 불합격합니다. 로트는 각 개가 자신의 결과로 배정되면서 마감됩니다."
+
+msgid "Exit console mode"
+msgstr "콘솔 모드 종료"
 
 msgid "Expand characteristics table"
 msgstr "특성 표 확대"
@@ -1394,6 +1433,9 @@ msgstr "결과 저장 실패"
 msgid "Failed to save the hours"
 msgstr "시간 저장 실패"
 
+msgid "Failed to send to purchasing"
+msgstr "구매로 보내지 못했습니다"
+
 msgid "Failed to submit the week"
 msgstr "주 제출 실패"
 
@@ -1455,6 +1497,9 @@ msgstr "키트 완료 처리"
 msgid "Finish setting up your account"
 msgstr "계정 설정을 완료하세요"
 
+msgid "Finish these first: {steps}"
+msgstr "먼저 완료하세요: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "미선택 재료가 있는 상태로 완료하시겠습니까?"
 
@@ -1482,6 +1527,9 @@ msgstr "흐름도 보기"
 
 msgid "Forgot to Clock Out?"
 msgstr "작업 종료를 잊었나요?"
+
+msgid "Free"
+msgstr "사용 가능"
 
 msgid "Gauge"
 msgstr "계측기"
@@ -1692,6 +1740,9 @@ msgstr "불출 중. {waiting}개 더 스캔됨."
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "«{table}» 기록에서 여전히 사용 중입니다. 먼저 제거하세요."
 
+msgid "It is still used by another record; remove that first."
+msgstr "다른 레코드에서 아직 사용 중입니다. 먼저 그 레코드를 제거하세요."
+
 msgid "Italic"
 msgstr "기울임꼴"
 
@@ -1721,6 +1772,9 @@ msgstr "작업 이동표"
 
 msgid "Jobs"
 msgstr "작업 지시"
+
+msgid "Judged against the limits"
+msgstr "한계값 기준으로 판정"
 
 msgid "Keep navigation open"
 msgstr "탐색 열어 두기"
@@ -1908,8 +1962,17 @@ msgstr "낮음 · {kitsReady} 준비됨"
 msgid "Machine"
 msgstr "기계"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "기계 센서 기준으로 {job} 작업 지시가 실행 중이라 기계를 사용할 수 없습니다"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "{name}님이 시작한 {job} 작업 지시로 기계를 사용할 수 없습니다"
+
 msgid "Machine down for maintenance now?"
 msgstr "기계가 지금 유지보수 중인가요?"
+
+msgid "Machine sensor"
+msgstr "기계 센서"
 
 msgid "Machine, timer running"
 msgstr "기계, 타이머 실행 중"
@@ -2086,11 +2149,18 @@ msgstr "다음"
 msgid "Next step"
 msgstr "다음 단계"
 
+msgid "Next up"
+msgstr "다음 차례"
+
 msgid "Next up at your station"
 msgstr "내 스테이션의 다음 작업"
 
 msgid "Next week"
 msgstr "다음 주"
+
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "다음: {0}"
 
 msgid "No"
 msgstr "아니요"
@@ -2267,6 +2337,9 @@ msgstr "해결 결과 없음"
 msgid "No resolved material requests"
 msgstr "처리된 자재 요청이 없습니다"
 
+msgid "No result yet"
+msgstr "아직 결과 없음"
+
 msgid "No results"
 msgstr "결과 없음"
 
@@ -2317,6 +2390,9 @@ msgstr "재고 없음"
 
 msgid "No stock at this location"
 msgstr "이 사업장에 재고가 없습니다"
+
+msgid "No time can be logged on it until it's resumed."
+msgstr "재개하기 전까지는 이 작업 지시에 시간을 기록할 수 없습니다."
 
 msgid "No time entries for this week"
 msgstr "이번 주 시간 기록이 없습니다"
@@ -2369,6 +2445,9 @@ msgstr "보통 검사"
 msgid "Not a material on this job."
 msgstr "이 작업 지시에 포함되지 않은 품목입니다."
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "미완료: {steps}. 확인 후 시작할 수 있습니다."
+
 msgid "Not in this operation"
 msgstr "이 공정에 없음"
 
@@ -2380,6 +2459,9 @@ msgstr "예약되지 않음"
 
 msgid "Not set"
 msgstr "설정되지 않음"
+
+msgid "Not the next job. Start is blocked."
+msgstr "다음 작업 지시가 아닙니다. 시작할 수 없습니다."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "사용 가능한 재고가 아닙니다. MRP와 계획에서 계산하지 않으며 피킹에서도 가져가지 않습니다."
@@ -2579,8 +2661,14 @@ msgstr "재고 없음"
 msgid "Output lot"
 msgstr "출력 로트"
 
+msgid "Outside limits"
+msgstr "한계값 벗어남"
+
 msgid "Overall result"
 msgstr "전체 결과"
+
+msgid "Overdue"
+msgstr "기한 초과"
 
 msgid "Overdue PMs?"
 msgstr "기한 초과된 PM이 있나요?"
@@ -2632,10 +2720,6 @@ msgstr "패스키가 비활성화됨"
 msgid "Pause"
 msgstr "일시 중지"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} 타이머 일시 중지"
-
 msgid "Pause {workType}"
 msgstr "{workType} 일시 중지"
 
@@ -2644,6 +2728,9 @@ msgstr "{workTypeLabel} 타이머 일시 중지"
 
 msgid "Pause maintenance"
 msgstr "유지보수 일시 중지"
+
+msgid "Pause reason"
+msgstr "일시 중지 사유"
 
 msgid "Pending"
 msgstr "대기 중"
@@ -2773,6 +2860,9 @@ msgstr "PM 일정 만료됨"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG 또는 JPG, 평탄한 배경에 진한 잉크"
 
+msgid "Position"
+msgstr "위치"
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "어느 페이지에서나 ?를 누르세요. 필드에 입력하는 동안 단축키가 무시됩니다."
 
@@ -2850,6 +2940,9 @@ msgstr "PTO"
 
 msgid "Purchasing"
 msgstr "구매"
+
+msgid "Purchasing has been asked for this part."
+msgstr "이 부품에 대해 구매에 요청되었습니다."
 
 msgid "Quality"
 msgstr "품질"
@@ -3036,6 +3129,9 @@ msgstr "서명 제거됨"
 msgid "Rename"
 msgstr "이름 바꾸기"
 
+msgid "Rental"
+msgstr "대여"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 
@@ -3044,6 +3140,9 @@ msgstr "수리 가능"
 
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
+
+msgid "Request"
+msgstr "요청"
 
 msgid "Request cancelled"
 msgstr "요청 취소됨"
@@ -3056,6 +3155,9 @@ msgstr "요청 무시됨"
 
 msgid "Request material"
 msgstr "자재 요청"
+
+msgid "Request purchase"
+msgstr "구매 요청"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "로그인할 때 인증 앱에서 6자리 코드를 요구합니다."
@@ -3083,6 +3185,15 @@ msgstr "처리됨"
 
 msgid "Result"
 msgstr "결과"
+
+msgid "Results"
+msgstr "결과"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} 결과"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "이 단계의 결과는 장비에서 가져옵니다. 위치를 다시 하려면 해당 위치를 다시 체결하세요. 가장 최근 시도가 반영됩니다."
 
 msgid "Results recorded: {done}"
 msgstr "기록된 결과: {done}"
@@ -3404,6 +3515,9 @@ msgstr "전송"
 msgid "Send to Carbon"
 msgstr "Carbon으로 보내기"
 
+msgid "Sent to purchasing"
+msgstr "구매로 전송됨"
+
 msgid "Separate lots"
 msgstr "별도 로트"
 
@@ -3605,10 +3719,6 @@ msgstr "시작"
 msgid "Start {0}"
 msgstr "{0} 시작"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} 타이머 시작"
-
 msgid "Start {workType}"
 msgstr "{workType} 시작"
 
@@ -3617,6 +3727,12 @@ msgstr "{workTypeLabel} 타이머 시작"
 
 msgid "Start a correction?"
 msgstr "보정을 시작하시겠습니까?"
+
+msgid "Start anyway"
+msgstr "그래도 시작"
+
+msgid "Start before earlier steps are finished?"
+msgstr "이전 단계가 완료되기 전에 시작하시겠습니까?"
 
 msgid "Start clock"
 msgstr "시간 기록 시작"
@@ -3820,6 +3936,9 @@ msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "이 공정작업의 완료 수량이 필요 수량 {targetQuantity}보다 적습니다."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "데이터베이스가 현재 가용 상태가 아닙니다. 잠시 후 다시 시도하세요."
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "날짜가 입력 윈도우 이전입니다. 이유는 항목과 함께 보관됩니다."
 
@@ -3870,6 +3989,12 @@ msgstr "로트는 통과로 표시되고 이 공정에서 남은 {remaining}개�
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "로트는 여전히 처리되지만 최소한 하나의 Issue Type이 구성될 때까지 NCR을 생성할 수 없습니다."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "결과는 기록되는 즉시 여기에 표시됩니다."
+
+msgid "The serial lookup failed. Try again."
+msgstr "시리얼 번호 조회에 실패했습니다. 다시 시도하세요."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "타이머와 완료는 모든 {0} 작업 지시에 공유됩니다. 여기의 단계, 자재 및 파일은 이 작업 지시의 것입니다."
@@ -3913,6 +4038,9 @@ msgstr "부품표(BOM)에 완전히 발행되지 않은 시리얼 또는 배치 
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "이 항목들은 아직 선택할 재료가 있습니다. 지금 완료하면 목록이 부분으로 표시됩니다."
 
+msgid "These steps are not finished yet:"
+msgstr "아직 완료되지 않은 단계:"
+
 msgid "This batch has no work instructions."
 msgstr "이 배치는 작업 표준서가 없습니다."
 
@@ -3931,6 +4059,9 @@ msgstr "이 검사 계획에는 작업 표준서가 없습니다."
 msgid "This is a pass / fail check. Press P or F."
 msgstr "합격 / 불합격 검사입니다. P 또는 F를 누르세요."
 
+msgid "This isn't the next job"
+msgstr "다음 작업 지시가 아닙니다"
+
 msgid "This job"
 msgstr "이 작업 지시"
 
@@ -3945,6 +4076,9 @@ msgstr "이 작업 지시에는 청구 요금이 없습니다. 시간이 청구�
 
 msgid "This job has no operations"
 msgstr "이 작업 지시에는 공정이 없습니다"
+
+msgid "This job is paused"
+msgstr "이 작업 지시는 일시 중지되었습니다"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "이 라벨은 이 회사의 유닛에 속하지 않습니다"
@@ -4292,11 +4426,20 @@ msgstr "보기 또는 열기"
 msgid "View Traceability"
 msgstr "추적성 보기"
 
+msgid "Wait for the files to upload"
+msgstr "파일 업로드가 끝날 때까지 기다리세요"
+
 msgid "Wait for the photo to upload"
 msgstr "사진 업로드가 끝날 때까지 기다리세요"
 
 msgid "Waiting"
 msgstr "대기 중"
+
+msgid "Waiting for a result"
+msgstr "결과 대기 중"
+
+msgid "Waiting for the device"
+msgstr "장비 대기 중"
 
 msgid "Waiting on"
 msgstr "대기 중"
@@ -4313,6 +4456,9 @@ msgstr "로그인 링크와 6자리 코드를 이메일로 보냈습니다. 링�
 msgid "What do you need?"
 msgstr "무엇이 필요하신가요?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "무엇이 실패했는지 (예: 나사산 어긋남)"
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}란 무엇인가요?"
 
@@ -4324,6 +4470,9 @@ msgstr "전체 배치"
 
 msgid "Why"
 msgstr "사유"
+
+msgid "Why are you pausing?"
+msgstr "일시 중지하는 이유는 무엇입니까?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "왜 필요하지 않나요? 더 이상 필요하지 않음, 중복…"
@@ -4393,6 +4542,9 @@ msgstr "내 사진"
 
 msgid "Your profile could not be loaded."
 msgstr "프로필을 로드할 수 없었습니다."
+
+msgid "Your session has ended. Sign in again."
+msgstr "세션이 종료되었습니다. 다시 로그인하세요."
 
 msgid "Your session was locked after inactivity."
 msgstr "비활성 후 세션이 잠겼습니다."

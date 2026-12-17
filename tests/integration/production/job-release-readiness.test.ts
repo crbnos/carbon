@@ -8,7 +8,8 @@ import {
   createJob,
   seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -44,7 +45,7 @@ const line = (company: Company, jobId: string, jobMakeMethodId: string) => ({
 /** A made item a job can hold as a sub-assembly. */
 async function bracket(company: Company) {
   const id = `${company.prefix}-bracket`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("item")
       .values({
@@ -249,7 +250,7 @@ describe("getJobReleaseReadiness", () => {
     await createWorkCenter(company);
     expect(await missing()).toEqual([]);
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("storageUnit")
         .values({

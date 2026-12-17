@@ -15,9 +15,9 @@ derived from third-party CAD, so none carries an attribution requirement.
 Each was baked once by running its STEP through a locally built `apps/assembler`
 (`POST /v1/convert`, `linearDeflection: 0.5`, `angularDeflection: 0.3`). The generator
 scripts and STEP files are not committed; see
-`.ai/specs/2026-09-30-satellite-demo-cad-model.md`,
-`.ai/specs/2026-09-30-demo-models-robotics-precision-motor.md` and
-`.ai/specs/2026-10-26-defense-uas-demo-dataset.md`. The ISR-4 was baked against Homebrew
+`.ai/specs/implemented/2026-09-30-satellite-demo-cad-model.md`,
+`.ai/specs/implemented/2026-09-30-demo-models-robotics-precision-motor.md` and
+`.ai/specs/implemented/2026-10-26-defense-uas-demo-dataset.md`. The ISR-4 was baked against Homebrew
 OpenCASCADE 7.9.3 and carries no planner-baked motion; the player synthesizes each insert path.
 
 Re-baking changes every node id (a node id hashes the tessellation), so the step

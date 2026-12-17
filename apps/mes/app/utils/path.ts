@@ -60,6 +60,8 @@ export const path = {
       modelReoptimize: `${api}/model/reoptimize`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
+      inspectionResults: (stepId: string, unitIndex: number) =>
+        `${api}/inspection-results?${new URLSearchParams({ stepId, unitIndex: String(unitIndex) })}`,
       qualityIssueTypes: `${api}/quality-issue-types`,
       serialNumbers: (itemId: string, operationId: string) =>
         generatePath(
@@ -239,6 +241,8 @@ export const path = {
       `${getAppUrl()}${x}/job/${jobId}/make/${makeMethodId}`,
     jobs: `${x}/jobs`,
     lineFeed: `${x}/line-feed`,
+    lineFeedPurchase: (materialRequestId: string) =>
+      generatePath(`${x}/line-feed/${materialRequestId}/purchase`),
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
     lineFeedDismiss: (id: string) =>
@@ -283,6 +287,7 @@ export const path = {
     qualityIssueNew: `${x}/quality-issue/new`,
     recent: `${x}/recent`,
     record: `${x}/record`,
+    inspectionResult: `${x}/inspection-result`,
     recordDelete: (id: string) => generatePath(`${x}/record/${id}/delete`),
     refreshSession: "/refresh-session",
     requestAccess: "/request-access",
@@ -306,12 +311,15 @@ export const path = {
     },
     scrapParts: (operationId: string) =>
       generatePath(`${x}/scrap-parts/${operationId}`),
+    pauseReasons: `${api}/pause-reasons`,
     scrapReasons: `${api}/scrap-reasons`,
     service: `${x}/service`,
     serviceJob: (id: string) => generatePath(`${x}/service/${id}`),
     serviceJobDetail: (id: string) => `${getAppUrl()}${x}/service-job/${id}`,
     serviceSettings: `${ERP_URL}/x/settings/service`,
     serviceTime: `${x}/service-time`,
+    serviceUnits: (serial: string) =>
+      `${api}/service-units?${new URLSearchParams({ serial })}`,
     setupRequired: "/setup-required",
     startOperation: (id: string) => generatePath(`${x}/start/${id}`),
     suggestion: `${x}/suggestion`,

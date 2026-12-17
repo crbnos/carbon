@@ -11,10 +11,10 @@
 import { round } from "@carbon/database/precision";
 import {
   type Company,
-  seed,
   stampCutover,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -44,7 +44,7 @@ async function roundingBooks(company: Company) {
     gain: `${company.prefix}-fx-gain`,
     loss: `${company.prefix}-fx-loss`
   };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("account")
       .values(
@@ -80,7 +80,7 @@ async function roundingBooks(company: Company) {
 /** A posted base-currency purchase invoice of one G/L line per unit price. */
 async function postedPurchaseInvoice(company: Company, unitPrices: number[]) {
   const invoiceId = `${company.prefix}-bill-${crypto.randomUUID()}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -142,7 +142,7 @@ async function postedSalesInvoice(
   lines: [quantity: number, unitPrice: number][]
 ) {
   const invoiceId = `${company.prefix}-invoice-${crypto.randomUUID()}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -203,7 +203,7 @@ async function draftPayment(
 ) {
   const paymentId = `${company.prefix}-payment-${crypto.randomUUID()}`;
   const isAR = "salesInvoiceId" in target;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -420,7 +420,7 @@ test("a Liability Rounding Account takes a same-currency payment's rounding diff
   await roundingBooks(company);
   // An imported chart can carry its rounding account as a current liability.
   const liability = `${company.prefix}-rounding-liability`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("account")
       .values({
@@ -463,7 +463,7 @@ const ROUNDING_ACCOUNT_REFUSAL =
 /** A Liability account of its own, set as the Customer Prepayments default. */
 async function customerPrepayments(company: Company) {
   const id = `${company.prefix}-customer-prepayments`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("account")
       .values({
@@ -826,7 +826,7 @@ async function receiptBeforeCutover(db: Company["db"]) {
   const company = await createInvoicedCompany(db);
   const rounding = `${company.companyId}-rounding`;
   const fee = `${company.companyId}-fee`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("account")
       .values(

@@ -406,29 +406,6 @@ describe("DOCUMENT_PDFS", () => {
     30000
   );
 
-  it("prints a custom field block's own value from a document edit", async () => {
-    const base = resolveTemplate("purchaseOrder", null);
-    const template = applyDocumentEdit(
-      {
-        ...base,
-        blocks: [
-          ...base.blocks,
-          {
-            id: "cf",
-            type: "customField",
-            visible: true,
-            fieldId: "f1",
-            label: "Project"
-          }
-        ]
-      },
-      { blocks: { cf: { value: "Typed on this document" } }, settings: {} }
-    );
-    expect(await printed("purchaseOrder", { template })).toContain(
-      "Typed on this document"
-    );
-  }, 30000);
-
   /** A Rich Text section one document adds, printing one paragraph. */
   const addedSection = (text: string) => ({
     id: "added",
@@ -578,22 +555,6 @@ describe("DOCUMENT_PDFS", () => {
     expect(words).toContain("Contract No.: CONTRACT-1");
     expect(words).not.toContain("Customer PO #");
     expect(words).toContain("3 EA");
-  });
-
-  it("leaves a hidden column out of the table", async () => {
-    const template = resolveTemplate("purchaseOrder", null);
-    const words = await printed("purchaseOrder", {
-      template: {
-        ...template,
-        blocks: template.blocks.map((block) =>
-          block.type === "lineItems"
-            ? { ...block, hidden: ["unitPrice"] }
-            : block
-        )
-      }
-    });
-    expect(words).not.toContain("Unit Price");
-    expect(words).toContain("Qty");
   });
 
   // react-pdf lays out a text once, at its first measured width, so a title

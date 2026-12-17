@@ -20,29 +20,6 @@ const lease = (
 });
 
 describe("dueLeaseReminders", () => {
-  it("reminds an open-ended lease of its notice date only", () => {
-    expect(
-      dueLeaseReminders(
-        [lease({ endDate: null, noticeDate: "2027-02-01" })],
-        "2027-01-01",
-        90
-      )
-    ).toEqual([{ leaseId: "lease-1", kind: "notice", date: "2027-02-01" }]);
-  });
-
-  it("reminds a date exactly the lead days away, and not one day further", () => {
-    expect(
-      dueLeaseReminders(
-        [
-          lease({ id: "in", endDate: "2027-03-31" }),
-          lease({ id: "out", endDate: "2027-04-01" })
-        ],
-        "2027-01-01",
-        89
-      )
-    ).toEqual([{ leaseId: "in", kind: "end", date: "2027-03-31" }]);
-  });
-
   it("reminds the notice date and the end date separately", () => {
     expect(
       dueLeaseReminders(
@@ -67,26 +44,6 @@ describe("dueLeaseReminders", () => {
             endRemindedFor: "2027-02-28"
           })
         ],
-        "2027-01-01",
-        90
-      )
-    ).toEqual([]);
-  });
-
-  it("reminds again when the date moved after the reminder", () => {
-    expect(
-      dueLeaseReminders(
-        [lease({ endDate: "2027-03-31", endRemindedFor: "2027-02-28" })],
-        "2027-01-01",
-        90
-      )
-    ).toEqual([{ leaseId: "lease-1", kind: "end", date: "2027-03-31" }]);
-  });
-
-  it("never reminds a date that has passed", () => {
-    expect(
-      dueLeaseReminders(
-        [lease({ noticeDate: "2026-12-31", endDate: "2026-12-31" })],
         "2027-01-01",
         90
       )

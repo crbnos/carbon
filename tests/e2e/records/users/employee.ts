@@ -72,7 +72,33 @@ export class Employee extends TestRecord<Made<typeof create>, Context> {
     return at;
   }
 
-  readonly assert = {};
+  /** Today's People board. */
+  private async peopleBoard() {
+    await this.app.goto("/x/priority/people?range=day");
+  }
+
+  /** Puts them at `workCenter` today, from the People board. An unplaced
+   *  person's card opens "Assign … to…"; its stations are named with their
+   *  staffing too ("Nobody yet"), so the day is edited in the hours dialog. */
+  async scheduleAt(workCenter: { name: string }) {
+    await this.peopleBoard();
+    await this.ui.press(this.made.name);
+    await this.ui.press("Edit hours or split the day…");
+    const hours = this.ui.in("dialog");
+    await hours.press("Add station");
+    await hours.press("Select station");
+    await this.ui.press(workCenter.name);
+    await hours.press("Save", { saves: true });
+  }
+
+  readonly assert = {
+    /** The People board lists them at `workCenter` today. Not the picker an
+     *  unplaced person's card opens: it lists every station. */
+    isScheduledAt: async (workCenter: { name: string }) => {
+      await this.peopleBoard();
+      await this.ui.in("region", workCenter.name).sees(this.made.name);
+    }
+  };
 }
 
 /**

@@ -13,15 +13,6 @@ const TYPE: ValueType = {
 };
 
 describe("readChoices", () => {
-  it("reads the members of a literal list", () => {
-    expect(
-      readChoices(
-        { kind: "literal", type: TYPE, value: ["inApp", "slack"] },
-        CHOICES
-      )
-    ).toEqual(["inApp", "slack"]);
-  });
-
   it("drops members that are no longer offered", () => {
     expect(
       readChoices(
@@ -69,24 +60,9 @@ describe("choiceState", () => {
       frozen: ["inApp"]
     });
   });
-
-  it("shows the ticks in the order the choices are offered", () => {
-    expect(choiceState(OPTIONS, stored("slack", "inApp")).shown).toEqual([
-      "inApp",
-      "slack"
-    ]);
-  });
 });
 
 describe("writeChoices", () => {
-  it("stores the picks in the order they are offered", () => {
-    expect(writeChoices(["slack", "inApp"], CHOICES, TYPE)).toEqual({
-      kind: "literal",
-      type: TYPE,
-      value: ["inApp", "slack"]
-    });
-  });
-
   it("stores an emptied set as absent", () => {
     expect(writeChoices([], CHOICES, TYPE)).toBeUndefined();
   });

@@ -9,7 +9,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { createMethodImport } from "@tests/helpers/method-import";
 import {
   deadlocked,
@@ -94,7 +94,7 @@ async function threeVersions(company: Company) {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   let drafts: { id: string }[] = [];
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status: "Active" })

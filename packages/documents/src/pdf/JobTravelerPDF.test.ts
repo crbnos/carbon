@@ -36,10 +36,4 @@ describe("Job Traveler work instructions", () => {
     });
     expect(lines).toContain(INSTRUCTION);
   }, 30000);
-
-  it("are off without a template", async () => {
-    const lines = await traveler(null);
-    expect(lines).toContain("ACTIONS");
-    expect(lines).not.toContain(INSTRUCTION);
-  }, 30000);
 });

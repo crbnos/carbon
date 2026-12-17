@@ -273,7 +273,7 @@ test("an asset is returned once", async ({ company, client }) => {
   unwrap(await unit.returnToStock());
   const before = await unit.state();
 
-  expect((await unit.returnToStock()).error).toMatchObject({
+  expect(await unit.returnToStock()).toBeRefused({
     category: "validation",
     message: expect.stringMatching(
       /is Disposed; only an Active or Fully Depreciated asset can be returned to inventory$/
@@ -321,7 +321,7 @@ test.for(["Pending", "On Rent"] as const)(
         .execute();
     });
 
-    expect((await unit.returnToStock()).error).toMatchObject({
+    expect(await unit.returnToStock()).toBeRefused({
       message: expect.stringContaining("RA-1")
     });
     expect(await unit.state()).toEqual(CAPITALIZED(unit.bin));
@@ -339,7 +339,7 @@ test("a unit out of service is returned to service first", async ({
     .where("id", "=", unit.assetId)
     .execute();
 
-  expect((await unit.returnToStock()).error).toMatchObject({
+  expect(await unit.returnToStock()).toBeRefused({
     category: "validation",
     message: expect.stringMatching(
       /is out of service; return it to service first$/
@@ -356,7 +356,7 @@ test("an asset depreciated below zero is not returned", async ({
     accumulatedDepreciation: 1000.01
   });
 
-  expect((await unit.returnToStock()).error).toMatchObject({
+  expect(await unit.returnToStock()).toBeRefused({
     category: "validation",
     message: expect.stringMatching(/has a negative net book value$/)
   });

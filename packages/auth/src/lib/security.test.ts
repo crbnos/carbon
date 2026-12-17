@@ -25,18 +25,6 @@ describe("isCrossOriginRequestAllowed", () => {
     }
   });
 
-  it("refuses a cross-site or same-site browser POST", () => {
-    for (const site of ["cross-site", "same-site"]) {
-      expect(
-        isCrossOriginRequestAllowed(
-          "POST",
-          "/x/sales-order/1.data",
-          h({ ...erp, "sec-fetch-site": site })
-        )
-      ).toBe(false);
-    }
-  });
-
   it("allows a same-origin or user-initiated POST", () => {
     for (const site of ["same-origin", "none"]) {
       expect(

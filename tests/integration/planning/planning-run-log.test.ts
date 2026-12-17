@@ -121,8 +121,9 @@ describe("the MRP run log", () => {
   });
 
   // The plan's own transaction fails part-way: a person holds the company's
-  // planning lock and the run's lock wait times out. The row still records
-  // it, then the caller gets the error as before.
+  // planning lock and the run's lock wait times out, which the database
+  // client reports as contention. The row keeps that text, then the caller
+  // gets the error as before.
   test("a run that throws writes a Failed row with the error and rethrows", async ({
     client,
     company,
@@ -135,7 +136,9 @@ describe("the MRP run log", () => {
     try {
       await holder.transaction().execute(async (trx) => {
         await lockCompanyPlanning(trx, company.companyId);
-        await expect(run(client, company, db)).rejects.toThrow(/lock timeout/);
+        await expect(run(client, company, db)).rejects.toThrow(
+          /Another change was saved at the same time/
+        );
       });
     } finally {
       await sql`SET lock_timeout = '0'`.execute(db);
@@ -144,7 +147,9 @@ describe("the MRP run log", () => {
     const rows = await rowsOf(db, company.companyId);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "Failed", ...ZERO_COUNTERS });
-    expect(rows[0]?.errorMessage).toContain("lock timeout");
+    expect(rows[0]?.errorMessage).toContain(
+      "Another change was saved at the same time"
+    );
   });
 
   test("the write keeps the newest rows of the company and drops the oldest", async ({

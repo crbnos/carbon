@@ -182,13 +182,13 @@ describe("an invoice header's field", () => {
         field,
         their.records[field]
       );
-      expect(foreign.error?.category, `${side} ${field}`).toBe("notFound");
+      expect(foreign, `${side} ${field}`).toBeRefused({ category: "notFound" });
     }
     expect(await rowsOf(company)).toEqual(before);
 
     for (const [side, field] of fields) {
       const own = await set(ctx, side, [our[side]], field, our.records[field]);
-      expect(own.error, `${side} ${field}`).toBeNull();
+      expect(own, `${side} ${field}`).toBeOk();
       expect((await rowsOf(company))[our[side]]![field]).toBe(
         our.records[field]
       );
@@ -220,12 +220,9 @@ describe("an invoice header's field", () => {
         field,
         value
       );
-      expect(reached, field).toEqual({
-        data: { ids: [our[side]] },
-        error: null
-      });
+      expect(reached, field).toBeOk({ ids: [our[side]] });
       const none = await set(ctx, side, [their[side]], field, value);
-      expect(none.error?.category, field).toBe("notFound");
+      expect(none, field).toBeRefused({ category: "notFound" });
     }
     expect(await rowsOf(otherCompany)).toEqual(before);
   });
@@ -249,7 +246,7 @@ describe("an invoice header's field", () => {
         field!,
         value!
       );
-      expect(result.error?.category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
     }
     expect(await rowsOf(company)).toEqual(before);
   });
@@ -271,7 +268,7 @@ describe("an invoice header's field", () => {
         field,
         value
       );
-      expect(result.error?.category, field).toBe("validation");
+      expect(result, field).toBeRefused({ category: "validation" });
     }
     expect(await rowsOf(company)).toEqual(before);
   });

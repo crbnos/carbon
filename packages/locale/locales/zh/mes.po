@@ -90,6 +90,10 @@ msgstr "{0} 为 {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}已关闭。其时间无法更改。"
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} 不是预期的文件类型"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 个物料"
@@ -155,6 +159,9 @@ msgstr "{0} 已报废"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} 启用"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} 次尝试"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}，样本 {sample}"
@@ -244,6 +251,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 及其他 {moreParts} 项"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{workCenterName} 的下一个是 {nextJob}。请先开始该工单，或请主管调整顺序。"
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator}/{denominator}"
 
@@ -258,6 +268,9 @@ msgstr "{open} 未结"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} 个零件 · {total} 个待报废"
+
+msgid "{passed} of {total} passed"
+msgstr "{passed} / {total} 已通过"
 
 msgid "{quantity} on this operation"
 msgstr "本工序 {quantity}"
@@ -277,9 +290,6 @@ msgstr "{station} 提出了此需求。不会送料，该请求将从看板中�
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
-
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel}计时已开始"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
@@ -426,8 +436,8 @@ msgstr "添加备件"
 msgid "Add stock to a bin"
 msgstr "向料箱添加库存"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "请将现有库存添加到料箱中，然后从该料箱送料。"
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "将现有库存添加到料箱，然后从该料箱领料。若无库存，请向采购申请。"
 
 msgid "Add to bin"
 msgstr "添加到料箱"
@@ -440,6 +450,10 @@ msgstr "添加工作内容以开始记录时间。"
 
 msgid "Add your signature"
 msgstr "添加您的签名"
+
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "添加：{0}"
 
 msgid "Added"
 msgstr "已添加"
@@ -493,6 +507,15 @@ msgstr "分配单位"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "另一项更改同时已保存。请重试。"
+
+msgid "another job"
+msgstr "其他工单"
+
+msgid "another operator"
+msgstr "其他操作员"
 
 msgid "Any part"
 msgstr "任意零件"
@@ -562,6 +585,10 @@ msgstr "经办人"
 
 msgid "Attach file"
 msgstr "附加文件"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "尝试 {0}"
 
 msgid "Attempt limit reached"
 msgstr "已达到尝试次数上限"
@@ -702,6 +729,9 @@ msgstr "仅取回"
 msgid "Build kit"
 msgstr "组装套件"
 
+msgid "Busy"
+msgstr "忙碌"
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "但别担心。您可以使用忘记密码流程来请求新的魔法链接。"
 
@@ -788,6 +818,9 @@ msgstr "选择工单"
 msgid "Choose a PNG or JPG image"
 msgstr "选择 PNG 或 JPG 图像"
 
+msgid "Choose a position"
+msgstr "选择位置"
+
 msgid "Choose an option"
 msgstr "选择一个选项"
 
@@ -833,9 +866,6 @@ msgstr "清除工作站默认值"
 
 msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
-
-msgid "Click to issue or scrap"
-msgstr "点击领料或报废"
 
 msgid "Clock In"
 msgstr "开工"
@@ -1054,6 +1084,9 @@ msgstr "日期"
 msgid "Date range"
 msgstr "日期范围"
 
+msgid "Dates"
+msgstr "日期"
+
 msgid "Deadline"
 msgstr "截止日期"
 
@@ -1235,6 +1268,9 @@ msgstr "每个工单的产出是其自己的批次 — 保持每个工单的零�
 msgid "Earlier photos"
 msgstr "早期照片"
 
+msgid "Earlier steps are not finished"
+msgstr "前面的步骤尚未完成"
+
 msgid "Edit"
 msgstr "编辑"
 
@@ -1295,6 +1331,9 @@ msgstr "生产批次中的每个工单都遵循这些步骤。同时为所有工
 
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "每件都有一个结果：{passes} 个已通过，{fails} 个不合格。批次随着每件分配到其结果而关闭。"
+
+msgid "Exit console mode"
+msgstr "退出控制台模式"
 
 msgid "Expand characteristics table"
 msgstr "展开特性表格"
@@ -1394,6 +1433,9 @@ msgstr "无法保存结果"
 msgid "Failed to save the hours"
 msgstr "工时保存失败"
 
+msgid "Failed to send to purchasing"
+msgstr "发送至采购失败"
+
 msgid "Failed to submit the week"
 msgstr "周提交失败"
 
@@ -1455,6 +1497,9 @@ msgstr "完成套件"
 msgid "Finish setting up your account"
 msgstr "完成账户设置"
 
+msgid "Finish these first: {steps}"
+msgstr "请先完成：{steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "物料未拣货的情况下要完成吗？"
 
@@ -1482,6 +1527,9 @@ msgstr "流程图视图"
 
 msgid "Forgot to Clock Out?"
 msgstr "忘记收工了吗？"
+
+msgid "Free"
+msgstr "空闲"
 
 msgid "Gauge"
 msgstr "量具"
@@ -1692,6 +1740,9 @@ msgstr "领料中，另有 {waiting} 件已扫码。"
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "它仍在 \"{table}\" 记录中使用；请先移除那个。"
 
+msgid "It is still used by another record; remove that first."
+msgstr "它仍被另一条记录使用；请先移除该记录。"
+
 msgid "Italic"
 msgstr "斜体"
 
@@ -1721,6 +1772,9 @@ msgstr "工单流转卡"
 
 msgid "Jobs"
 msgstr "工单"
+
+msgid "Judged against the limits"
+msgstr "按限值判定"
 
 msgid "Keep navigation open"
 msgstr "保持导航展开"
@@ -1908,8 +1962,17 @@ msgstr "低 · {kitsReady} 已就绪"
 msgid "Machine"
 msgstr "机器"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "机器忙碌中，工单 {job}，由机器传感器反馈运行状态"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "机器忙碌中，工单 {job}，由 {name} 开始"
+
 msgid "Machine down for maintenance now?"
 msgstr "机器现在正在维护吗？"
+
+msgid "Machine sensor"
+msgstr "机器传感器"
 
 msgid "Machine, timer running"
 msgstr "机器，计时器运行中"
@@ -2086,11 +2149,18 @@ msgstr "下一个"
 msgid "Next step"
 msgstr "下一步骤"
 
+msgid "Next up"
+msgstr "下一个"
+
 msgid "Next up at your station"
 msgstr "本工位下一个任务"
 
 msgid "Next week"
 msgstr "下周"
+
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "下一个：{0}"
 
 msgid "No"
 msgstr "否"
@@ -2267,6 +2337,9 @@ msgstr "无解决方案"
 msgid "No resolved material requests"
 msgstr "没有已处理的物料申请"
 
+msgid "No result yet"
+msgstr "暂无结果"
+
 msgid "No results"
 msgstr "无结果"
 
@@ -2317,6 +2390,9 @@ msgstr "无库存"
 
 msgid "No stock at this location"
 msgstr "此地点没有库存"
+
+msgid "No time can be logged on it until it's resumed."
+msgstr "在恢复之前，无法在此工单上记录工时。"
 
 msgid "No time entries for this week"
 msgstr "本周无考勤记录"
@@ -2369,6 +2445,9 @@ msgstr "正常检验"
 msgid "Not a material on this job."
 msgstr "此工单中不包含该物料。"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "未完成：{steps}。确认后仍可开始。"
+
 msgid "Not in this operation"
 msgstr "不在此工序中"
 
@@ -2380,6 +2459,9 @@ msgstr "未安排"
 
 msgid "Not set"
 msgstr "未设置"
+
+msgid "Not the next job. Start is blocked."
+msgstr "这不是下一个工单，无法开始。"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "不可用库存。MRP 和计划不计入此库存，拣货也不会从中取货。"
@@ -2579,8 +2661,14 @@ msgstr "缺货"
 msgid "Output lot"
 msgstr "输出批次"
 
+msgid "Outside limits"
+msgstr "超出限值"
+
 msgid "Overall result"
 msgstr "总体结果"
+
+msgid "Overdue"
+msgstr "已逾期"
 
 msgid "Overdue PMs?"
 msgstr "已逾期的PM？"
@@ -2632,10 +2720,6 @@ msgstr "通行密钥已禁用"
 msgid "Pause"
 msgstr "暂停"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "暂停{0}计时器"
-
 msgid "Pause {workType}"
 msgstr "暂停{workType}"
 
@@ -2644,6 +2728,9 @@ msgstr "暂停{workTypeLabel}计时器"
 
 msgid "Pause maintenance"
 msgstr "暂停维护"
+
+msgid "Pause reason"
+msgstr "暂停原因"
 
 msgid "Pending"
 msgstr "待处理"
@@ -2773,6 +2860,9 @@ msgstr "PM排程已逾期"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG 或 JPG，浅色背景上的深色墨水"
 
+msgid "Position"
+msgstr "位置"
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "在任何页面按 ? 打开此列表。在字段中输入时快捷键不可用。"
 
@@ -2850,6 +2940,9 @@ msgstr "PTO"
 
 msgid "Purchasing"
 msgstr "采购"
+
+msgid "Purchasing has been asked for this part."
+msgstr "已向采购申请此零件。"
 
 msgid "Quality"
 msgstr "质量"
@@ -3036,6 +3129,9 @@ msgstr "已移除签名"
 msgid "Rename"
 msgstr "重命名"
 
+msgid "Rental"
+msgstr "租赁"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "重新打开子装配件并创建替代件"
 
@@ -3044,6 +3140,9 @@ msgstr "可修复"
 
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
+
+msgid "Request"
+msgstr "申请"
 
 msgid "Request cancelled"
 msgstr "申请已取消"
@@ -3056,6 +3155,9 @@ msgstr "申请已忽略"
 
 msgid "Request material"
 msgstr "申请物料"
+
+msgid "Request purchase"
+msgstr "申请采购"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "登录时需要输入身份验证应用中的6位数代码。"
@@ -3083,6 +3185,15 @@ msgstr "已处理"
 
 msgid "Result"
 msgstr "结果"
+
+msgid "Results"
+msgstr "结果"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} 的结果"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "此步骤的结果来自设备。要重做某个位置，请再次拧紧该位置：以最新一次尝试为准。"
 
 msgid "Results recorded: {done}"
 msgstr "已记录结果: {done}"
@@ -3404,6 +3515,9 @@ msgstr "发送"
 msgid "Send to Carbon"
 msgstr "发送至 Carbon"
 
+msgid "Sent to purchasing"
+msgstr "已发送至采购"
+
 msgid "Separate lots"
 msgstr "单独批次"
 
@@ -3605,10 +3719,6 @@ msgstr "开始"
 msgid "Start {0}"
 msgstr "开始 {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "开始{0}计时器"
-
 msgid "Start {workType}"
 msgstr "开始{workType}"
 
@@ -3617,6 +3727,12 @@ msgstr "开始{workTypeLabel}计时器"
 
 msgid "Start a correction?"
 msgstr "开始纠正？"
+
+msgid "Start anyway"
+msgstr "仍然开始"
+
+msgid "Start before earlier steps are finished?"
+msgstr "前面的步骤尚未完成，仍要开始吗？"
 
 msgid "Start clock"
 msgstr "开始计时"
@@ -3820,6 +3936,9 @@ msgstr "更改及其原因保存在时间表的历史记录中。"
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "此工序的完成数量小于所需数量 {targetQuantity}。"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "数据库当前不可用。请稍后重试。"
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日期在输入窗口之前。原因与条目一起保存。"
 
@@ -3870,6 +3989,12 @@ msgstr "批次将标记为已通过，{remaining} 个剩余件将在此工序完
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "该批次仍将进行处置，但在至少配置一个问题类型之前，无法创建NCR。"
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "记录后结果将显示在此处。"
+
+msgid "The serial lookup failed. Try again."
+msgstr "序列号查询失败，请重试。"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "计时器和完成状态由所有 {0} 个工单共享。此处的步骤、物料和文件属于此工单。"
@@ -3913,6 +4038,9 @@ msgstr "物料清单中有序列号或生产批次追踪的物料尚未完全领
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "这些物料仍有原材料需要拣货。现在完成将标记列表为部分。"
 
+msgid "These steps are not finished yet:"
+msgstr "以下步骤尚未完成："
+
 msgid "This batch has no work instructions."
 msgstr "此生产批次没有作业指导书。"
 
@@ -3931,6 +4059,9 @@ msgstr "此检验计划没有作业指导书。"
 msgid "This is a pass / fail check. Press P or F."
 msgstr "这是合格 / 不合格检查。请按 P 或 F。"
 
+msgid "This isn't the next job"
+msgstr "这不是下一个工单"
+
 msgid "This job"
 msgstr "本工单"
 
@@ -3945,6 +4076,9 @@ msgstr "此工单没有账单费率。请要求办公室在时间被账单处理
 
 msgid "This job has no operations"
 msgstr "此工单没有工序"
+
+msgid "This job is paused"
+msgstr "此工单已暂停"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "此标签不属于本公司的任何单件"
@@ -4292,11 +4426,20 @@ msgstr "查看或打开"
 msgid "View Traceability"
 msgstr "查看可追溯性"
 
+msgid "Wait for the files to upload"
+msgstr "请等待文件上传完成"
+
 msgid "Wait for the photo to upload"
 msgstr "请等待照片上传完成"
 
 msgid "Waiting"
 msgstr "等待中"
+
+msgid "Waiting for a result"
+msgstr "等待结果"
+
+msgid "Waiting for the device"
+msgstr "等待设备"
 
 msgid "Waiting on"
 msgstr "等待"
@@ -4313,6 +4456,9 @@ msgstr "我们已向您发送了登录链接和6位代码。点击该链接或�
 msgid "What do you need?"
 msgstr "您需要什么？"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "失败原因，例如螺纹滑牙"
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}是什么?"
 
@@ -4324,6 +4470,9 @@ msgstr "整个生产批次"
 
 msgid "Why"
 msgstr "原因"
+
+msgid "Why are you pausing?"
+msgstr "为什么要暂停？"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "为何不需要？不再需要，或为重复申请…"
@@ -4393,6 +4542,9 @@ msgstr "您的照片"
 
 msgid "Your profile could not be loaded."
 msgstr "无法加载您的资料。"
+
+msgid "Your session has ended. Sign in again."
+msgstr "您的会话已结束。请重新登录。"
 
 msgid "Your session was locked after inactivity."
 msgstr "您的会话因不活动而被锁定。"

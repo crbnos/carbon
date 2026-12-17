@@ -8,7 +8,7 @@
 // a converted 3D model, which only the assembler service makes; these are the
 // writes its buttons call.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   insertAssemblyInstructionStep,
@@ -19,7 +19,7 @@ import {
 
 /** A draft instruction of `company`, with no steps. */
 async function newInstruction(company: Company) {
-  return seed(company, async (trx) => {
+  return seedBatch(company, async (trx) => {
     const model = await trx
       .insertInto("modelUpload")
       .values({

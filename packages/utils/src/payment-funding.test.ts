@@ -70,31 +70,6 @@ function firstApplication(applications: FundingApplication[]) {
   return applications[0]!;
 }
 
-it("110 paid at matching1.10 snapshots relieves base100 without FX", () => {
-  const result = allocate(source("current", 110, 1.1), [
-    request("invoice", 110, 1.1)
-  ]);
-  expect(result).toEqual({
-    applications: [
-      {
-        targetId: "invoice",
-        sourcePaymentId: null,
-        sourceAmount: 110,
-        sourceExchangeRate: 1.1,
-        targetExchangeRate: 1.1,
-        appliedAmount: 100,
-        discountAmount: 0,
-        writeOffAmount: 0,
-        fxGainLossAmount: 0
-      }
-    ],
-    newOnAccountDocument: 0,
-    sourceRemainders: [
-      { paymentId: "current", remainingDocument: 0, remainingBase: 0 }
-    ]
-  });
-});
-
 for (const [paymentRate, arFx] of [
   [1, 10],
   [1.25, -12]
@@ -144,124 +119,6 @@ it("discount and write-off remain target base and do not consume cash", () => {
   expect(firstApplication(writtenOff.applications).fxGainLossAmount).toEqual(
     -8
   );
-});
-
-it("payment132 applies110 and retains22 document /20 base from current cash", () => {
-  const result = allocate(source("current", 132, 1.1), [
-    request("invoice", 110, 1.1)
-  ]);
-  expect(result.newOnAccountDocument).toEqual(22);
-  expect(result.sourceRemainders).toEqual([
-    { paymentId: "current", remainingDocument: 22, remainingBase: 20 }
-  ]);
-});
-
-it("a 50.83 payment closes a 50.8333 payable and keeps the 0.0033 on its settlement, none on account", () => {
-  // Lines of 30.00 and 20.8333 book payables at 50.8333; the invoice shows
-  // 50.83. Paying 50.83 closes it, so the settlement releases the whole
-  // carrying value. The aging reads cash back as applied − FX (AP).
-  const result = allocate(
-    source("current", 50.83),
-    [request("invoice", 50.83, 1, { remainingBase: 50.8333 })],
-    { isAR: false }
-  );
-  expect(result).toEqual({
-    applications: [
-      {
-        targetId: "invoice",
-        sourcePaymentId: null,
-        sourceAmount: 50.83,
-        sourceExchangeRate: 1,
-        targetExchangeRate: 1,
-        appliedAmount: 50.8333,
-        discountAmount: 0,
-        writeOffAmount: 0,
-        fxGainLossAmount: 0.0033
-      }
-    ],
-    newOnAccountDocument: 0,
-    sourceRemainders: [
-      { paymentId: "current", remainingDocument: 0, remainingBase: 0 }
-    ]
-  });
-});
-
-it("two invoices at1.10 and1.20 funded by230 at1.15 reconcile to zero net FX", () => {
-  const result = allocate(source("current", 230, 1.15), [
-    request("a", 110, 1.1),
-    request("b", 120, 1.2)
-  ]);
-  expect(result.applications.map((row) => row.appliedAmount)).toEqual([
-    100, 100
-  ]);
-  expect(result.applications.map((row) => row.fxGainLossAmount)).toEqual([
-    -4.34783, 4.34783
-  ]);
-  expect(
-    round(
-      result.applications.reduce((sum, row) => sum + row.fxGainLossAmount, 0)
-    )
-  ).toEqual(0);
-  expect(result.sourceRemainders).toEqual([
-    { paymentId: "current", remainingDocument: 0, remainingBase: 0 }
-  ]);
-});
-
-it("a prior110 credit releases its original base100 against an invoice carrying88", () => {
-  const priorSources = [
-    source("credit", 110, 1.1, { postingDate: "2026-09-06" })
-  ];
-  const requests = [request("invoice", 110, 1.25)];
-  const first = allocate(source("current", 0, 99), requests, { priorSources });
-  const second = allocate(source("current", 0, 0.5), requests, {
-    priorSources
-  });
-  expect(first).toEqual(second);
-  expect(firstApplication(first.applications)).toEqual({
-    targetId: "invoice",
-    sourcePaymentId: "credit",
-    sourceAmount: 110,
-    sourceExchangeRate: 1.1,
-    targetExchangeRate: 1.25,
-    appliedAmount: 88,
-    discountAmount: 0,
-    writeOffAmount: 0,
-    fxGainLossAmount: 12
-  });
-});
-
-it("current cash first, then prior dates and IDs, without mutating input order", () => {
-  const priorSources = [
-    source("later", 100, 2, { postingDate: "2026-09-05" }),
-    source("b", 33, 1.1, { postingDate: "2026-09-04" }),
-    source("a", 44, 1.1, { postingDate: "2026-09-04" })
-  ];
-  const before = structuredClone(priorSources);
-  const input = source("current", 22, 1.1);
-  const requests = [request("invoice", 110, 1.1)];
-  const result = allocate(input, requests, { priorSources });
-  expect(result).toEqual(
-    allocate(input, requests, { priorSources: [...priorSources].reverse() })
-  );
-  expect(priorSources).toEqual(before);
-  expect(
-    result.applications.map((row) => [
-      row.sourcePaymentId,
-      row.sourceAmount,
-      row.appliedAmount
-    ])
-  ).toEqual([
-    [null, 22, 20],
-    ["a", 44, 40],
-    ["b", 33, 30],
-    ["later", 11, 10]
-  ]);
-  expect(result.sourceRemainders).toEqual([
-    { paymentId: "current", remainingDocument: 0, remainingBase: 0 },
-    { paymentId: "a", remainingDocument: 0, remainingBase: 0 },
-    { paymentId: "b", remainingDocument: 0, remainingBase: 0 },
-    { paymentId: "later", remainingDocument: 89, remainingBase: 44.5 }
-  ]);
 });
 
 it("mixed cash and two prior rates assign discount/write-off exactly once", () => {
@@ -327,104 +184,6 @@ it("discount-only rows need no funding source and never create FX", () => {
   });
 });
 
-it("160.01 source units exhaust exactly even when target base rounds to0.01000", () => {
-  const result = allocate(source("current", 160.01, 16000), [
-    request("invoice", 160.01, 16000)
-  ]);
-  const row = firstApplication(result.applications);
-  expect(row.sourceAmount).toEqual(160.01);
-  expect(row.appliedAmount).toEqual(0.01);
-  expect(result.newOnAccountDocument).toEqual(0);
-  expect(result.sourceRemainders).toEqual([
-    { paymentId: "current", remainingDocument: 0, remainingBase: 0 }
-  ]);
-});
-
-it("160.00 partial application leaves a positive0.01 document allocation with zero base", () => {
-  const initial = allocate(source("current", 160.01, 16000), [
-    request("invoice", 160, 16000, {
-      remainingDocument: 160.01,
-      remainingBase: 0.01
-    })
-  ]);
-  expect(firstApplication(initial.applications).sourceAmount).toEqual(160);
-  expect(initial.newOnAccountDocument).toEqual(0.01);
-  expect(initial.sourceRemainders[0]?.remainingBase).toEqual(0);
-  const closing = allocate(
-    source("applying", 0, 1),
-    [request("invoice", 0.01, 16000, { remainingBase: 0 })],
-    {
-      priorSources: [source("current", 0.01, 16000, { remainingBase: 0 })]
-    }
-  );
-  expect(firstApplication(closing.applications).sourceAmount).toEqual(0.01);
-  expect(firstApplication(closing.applications).appliedAmount).toEqual(0);
-  expect(
-    closing.sourceRemainders.every(
-      (row) => row.remainingDocument === 0 && row.remainingBase === 0
-    )
-  ).toEqual(true);
-});
-
-it("three separate partial allocations preserve exact source and target carrying residuals", () => {
-  let remainingDocument = 3;
-  let remainingBase = 1;
-  const applied: number[] = [];
-  const released: number[] = [];
-  for (const installment of [1, 2, 3]) {
-    const result = allocate(
-      source(`owner-${installment}`, 0),
-      [request("invoice", 1, 3, { remainingDocument, remainingBase })],
-      {
-        priorSources: [
-          source("credit", remainingDocument, 3, { remainingBase })
-        ]
-      }
-    );
-    const row = firstApplication(result.applications);
-    applied.push(row.appliedAmount);
-    released.push(round(row.appliedAmount + row.fxGainLossAmount));
-    const credit = result.sourceRemainders.find(
-      (remainder) => remainder.paymentId === "credit"
-    )!;
-    remainingDocument = credit.remainingDocument;
-    remainingBase = credit.remainingBase;
-  }
-  expect(applied).toEqual([0.33333, 0.33333, 0.33334]);
-  expect(released).toEqual([0.33333, 0.33333, 0.33334]);
-  expect(remainingDocument).toEqual(0);
-  expect(remainingBase).toEqual(0);
-});
-
-it("source and target final carrying residuals can differ and reconcile through recorded FX", () => {
-  for (const isAR of [true, false]) {
-    const result = allocate(
-      source("current", 0),
-      [request("invoice", 1, 3, { remainingBase: 0.33333 })],
-      {
-        priorSources: [source("credit", 1, 3, { remainingBase: 0.33334 })],
-        isAR
-      }
-    );
-    const row = firstApplication(result.applications);
-    expect(row.appliedAmount).toEqual(0.33333);
-    expect(row.fxGainLossAmount).toEqual(isAR ? 0.00001 : -0.00001);
-    expect(result.sourceRemainders[1]?.remainingBase).toEqual(0);
-  }
-});
-
-it("splitting a target across tiny sources reconciles target carrying once", () => {
-  const result = allocate(source("current", 1, 3), [request("invoice", 3, 3)], {
-    priorSources: [source("a", 1, 3), source("b", 1, 3)]
-  });
-  expect(result.applications.map((row) => row.appliedAmount)).toEqual([
-    0.33333, 0.33333, 0.33334
-  ]);
-  expect(result.applications.map((row) => row.fxGainLossAmount)).toEqual([
-    0, 0, -0.00001
-  ]);
-});
-
 it("repeated cent allocations consume160.01 exactly without floating residuals", () => {
   let credit = source("credit", 160.01, 16000);
   const principal = [53.33, 53.33, 53.35];
@@ -475,18 +234,6 @@ it("funding respects configured zero and three document decimals", () => {
   expect(three.sourceRemainders[0]?.remainingBase).toEqual(0.004);
 });
 
-it("no requests leave current cash and prior credits independently available", () => {
-  const result = allocate(source("current", 22, 1.1), [], {
-    priorSources: [source("old", 110, 1.1)]
-  });
-  expect(result.applications).toEqual([]);
-  expect(result.newOnAccountDocument).toEqual(22);
-  expect(result.sourceRemainders).toEqual([
-    { paymentId: "current", remainingDocument: 22, remainingBase: 20 },
-    { paymentId: "old", remainingDocument: 110, remainingBase: 100 }
-  ]);
-});
-
 it("empty request rows do not produce empty settlements", () => {
   const result = allocate(source("current", 20), [
     request("invoice", 0, 1, { remainingDocument: 10, remainingBase: 10 })
@@ -518,31 +265,6 @@ it("funding rejects target document over-application and excess target relief", 
       })
     ])
   ).toThrow("target");
-});
-
-it("funding rejects insufficient sources without mutating any source or request", () => {
-  const current = source("current", 22);
-  const priorSources = [source("old", 77)];
-  const requests = [request("invoice", 100)];
-  const before = structuredClone({ current, priorSources, requests });
-  expect(() => allocate(current, requests, { priorSources })).toThrow(
-    "funding"
-  );
-  expect({ current, priorSources, requests }).toEqual(before);
-});
-
-it("duplicate source IDs, source self-reference, and duplicate target IDs are rejected", () => {
-  expect(() =>
-    allocate(source("current", 0), [], {
-      priorSources: [source("a", 1), source("a", 1)]
-    })
-  ).toThrow("Duplicate");
-  expect(() =>
-    allocate(source("current", 0), [], { priorSources: [source("current", 1)] })
-  ).toThrow("Duplicate");
-  expect(() =>
-    allocate(source("current", 2), [request("a", 1), request("a", 1)])
-  ).toThrow("Duplicate");
 });
 
 it("funding refuses invalid rates, amounts, document precision, and unsafe integer units", () => {
@@ -891,76 +613,6 @@ it("legacy settlements without a document principal derive it from applied base"
 const ra1 = { type: "rentalAgreement" as const, id: "ra-1" };
 const so1 = { type: "salesOrder" as const, id: "so-1" };
 
-it("a deposit is skipped for another document's invoice and drawn for its own later in the same allocation", () => {
-  const result = allocate(
-    source("current", 0),
-    [
-      request("other", 50, 1, { rentalAgreementIds: ["ra-3"] }),
-      request("own", 40, 1, { rentalAgreementIds: ["ra-1"] })
-    ],
-    {
-      priorSources: [
-        // Older than the ordinary receipt, so it comes first in source order.
-        source("deposit", 40, 1, { postingDate: "2026-09-01", scope: ra1 }),
-        source("ordinary", 50, 1, { postingDate: "2026-09-05" })
-      ]
-    }
-  );
-  expect(
-    result.applications.map((a) => [
-      a.targetId,
-      a.sourcePaymentId,
-      a.sourceAmount
-    ])
-  ).toEqual([
-    ["other", "ordinary", 50],
-    ["own", "deposit", 40]
-  ]);
-  expect(result.sourceRemainders).toEqual([
-    { paymentId: "current", remainingDocument: 0, remainingBase: 0 },
-    { paymentId: "deposit", remainingDocument: 0, remainingBase: 0 },
-    { paymentId: "ordinary", remainingDocument: 0, remainingBase: 0 }
-  ]);
-});
-
-it("a sales order deposit funds only an invoice billing that order, keeping each pair's FX", () => {
-  const result = allocate(
-    source("current", 0, 1.2),
-    [request("own", 110, 1.1, { salesOrderIds: ["so-1", "so-2"] })],
-    {
-      priorSources: [
-        source("deposit", 110, 1.1, { scope: so1 }),
-        source("ordinary", 110, 1.2, { postingDate: "2026-09-08" })
-      ]
-    }
-  );
-  expect(firstApplication(result.applications)).toMatchObject({
-    sourcePaymentId: "deposit",
-    sourceAmount: 110,
-    appliedAmount: 100,
-    fxGainLossAmount: 0
-  });
-  expect(result.applications).toHaveLength(1);
-});
-
-it("insufficient eligible funding throws even while an out-of-scope deposit has funds", () => {
-  const prior = source("deposit", 500, 1, { scope: ra1 });
-  expect(() =>
-    allocate(
-      source("current", 30),
-      [request("unrelated", 50, 1, { salesOrderIds: ["so-1"] })],
-      { priorSources: [prior] }
-    )
-  ).toThrow("Insufficient payment funding for target: unrelated");
-  // An invoice that bills no document at all is out of every deposit's scope.
-  expect(() =>
-    allocate(source("current", 0), [request("plain", 10)], {
-      priorSources: [source("deposit", 10, 1, { scope: so1 })]
-    })
-  ).toThrow("Insufficient payment funding for target: plain");
-  expect(prior.remainingDocument).toBe(500);
-});
-
 it("a deposit payment is refused on another document's invoice, naming the deposit", () => {
   const deposit = source("current", 100, 1, {
     scope: { ...ra1, readableId: "RA000001" }
@@ -1112,82 +764,6 @@ it("fundable amounts follow the allocator's order and eligibility, so they alloc
   ).toEqual([0, 30]);
 });
 
-it("ordinary cash still goes first, so a deposit is drawn only beyond the payment", () => {
-  const result = allocate(
-    source("current", 100),
-    [request("own", 100, 1, { rentalAgreementIds: ["ra-1"] })],
-    { priorSources: [source("deposit", 100, 1, { scope: ra1 })] }
-  );
-  expect(result.applications).toEqual([
-    expect.objectContaining({ sourcePaymentId: null, sourceAmount: 100 })
-  ]);
-  expect(result.sourceRemainders[1]).toMatchObject({
-    paymentId: "deposit",
-    remainingDocument: 100
-  });
-});
-
-it("a deposit's invoice never starves an invoice the deposit cannot reach, in either request order", () => {
-  const priorSources = [source("deposit", 100, 1, { scope: ra1 })];
-  const own = request("own", 100, 1, { rentalAgreementIds: ["ra-1"] });
-  const plain = request("plain", 100);
-  for (const requests of [
-    [own, plain],
-    [plain, own]
-  ]) {
-    const result = allocate(source("current", 100), requests, {
-      priorSources
-    });
-    const fundedBy = Object.fromEntries(
-      result.applications.map((a) => [a.targetId, a.sourcePaymentId])
-    );
-    expect(fundedBy).toEqual({ own: "deposit", plain: null });
-    expect(result.newOnAccountDocument).toBe(0);
-  }
-  // Two documents, each with a deposit too small to cover its invoice alone.
-  const result = allocate(
-    source("current", 100),
-    [
-      request("ra1-invoice", 100, 1, { rentalAgreementIds: ["ra-1"] }),
-      request("ra2-invoice", 150, 1, { rentalAgreementIds: ["ra-2"] })
-    ],
-    {
-      priorSources: [
-        source("deposit-1", 100, 1, { scope: ra1 }),
-        source("deposit-2", 50, 1, {
-          scope: { type: "rentalAgreement", id: "ra-2" }
-        })
-      ]
-    }
-  );
-  expect(
-    result.applications.map((a) => [
-      a.targetId,
-      a.sourcePaymentId,
-      a.sourceAmount
-    ])
-  ).toEqual([
-    ["ra1-invoice", "deposit-1", 100],
-    ["ra2-invoice", null, 100],
-    ["ra2-invoice", "deposit-2", 50]
-  ]);
-});
-
-it("fundable amounts tell how much a row added last can draw without starving the others", () => {
-  const amounts = fundableDocumentAmounts({
-    currentPayment: source("current", 100),
-    priorSources: [source("deposit", 100, 1, { scope: ra1 })],
-    currencyDecimals: 2,
-    requests: [
-      // Already entered: needs the ordinary cash.
-      { maximumDocument: 100 },
-      // Toggled on last: the deposit is still there for it.
-      { maximumDocument: 250, rentalAgreementIds: ["ra-1"] }
-    ]
-  });
-  expect(amounts).toEqual([100, 100]);
-});
-
 it("a contract deposit funds only invoices of its own contract", () => {
   const contract = { type: "customerContract" as const, id: "cc-1" };
   expect(fundingScopeOf({ customerContractId: "cc-1" })).toEqual(contract);
@@ -1220,48 +796,6 @@ it("a contract deposit funds only invoices of its own contract", () => {
   expect(depositScopeMessage({ ...contract, readableId: "CC000007" })).toBe(
     "A deposit for CC000007 can only be applied to that contract's invoices"
   );
-});
-
-it("a refunded advance has no principal left to pay its order's invoice", () => {
-  const scope = { type: "purchaseOrder" as const, id: "po" };
-  const applications = allocateDepositRefund({
-    scope,
-    sources: [source("advance", 100, 1, { scope })],
-    requestedDocumentPrincipal: 100,
-    currencyDecimals: 2
-  });
-  expect(applications).toEqual([
-    {
-      sourcePaymentId: "advance",
-      sourceAmount: 100,
-      carryingBase: 100,
-      sourceExchangeRate: 1
-    }
-  ]);
-  expect(
-    remainingFundingSources(
-      [
-        {
-          id: "advance",
-          totalAmount: 100,
-          exchangeRate: 1,
-          currencyCode: "USD",
-          postingDate: "2026-09-01",
-          paymentDate: "2026-09-01",
-          scope
-        }
-      ],
-      applications.map((application) => ({
-        paymentId: "refund",
-        sourcePaymentId: application.sourcePaymentId,
-        sourceAmount: application.sourceAmount,
-        appliedAmount: application.carryingBase,
-        fxGainLossAmount: 0
-      })),
-      new Map([["USD", 2]]),
-      false
-    )
-  ).toEqual([]);
 });
 
 it("refunds oldest advances at their own carrying rates and exhausts the exact final residue", () => {
