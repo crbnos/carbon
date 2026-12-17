@@ -809,7 +809,8 @@ export async function syncRampOrderBills(
       accountingIntegrationId
     };
 
-    const syncPage = async (bills: RampBill[]) => {
+    const handled = new Set<string>();
+    const syncPage = async (bills: RampBill[], which: "known" | "all") => {
       const [known, orders, requests] = await Promise.all([
         loadKnownBills(
           ctx,
@@ -821,11 +822,15 @@ export async function syncRampOrderBills(
       for (const bill of bills) {
         // A bill made from a payment request asks for money Carbon already owes.
         if (bill.remote_id && requests.has(bill.remote_id)) continue;
+        if (handled.has(bill.id)) continue;
+        if (which === "known" && !known.has(bill.id)) continue;
+        handled.add(bill.id);
         take(await syncOrderBill(run, bill, known.get(bill.id), orders));
       }
     };
 
     const listed = new Set<string>();
+    const pages: RampBill[][] = [];
     for await (const page of ramp.listBills({
       approval_status: "APPROVED",
       from_created_at: lookbackStart()
@@ -834,15 +839,20 @@ export async function syncRampOrderBills(
         isRampEntityInScope(entityId, bill.entity_id)
       );
       for (const bill of bills) listed.add(bill.id);
-      await syncPage(bills);
+      pages.push(bills);
     }
 
+    // What Carbon holds comes first, so a bill deleted or lowered in Ramp gives
+    // its quantity back to the order before the bill that replaces it.
     for (const billId of await findUnlistedBillIds(ctx, listed)) {
       const bill = await readRampBill(ramp, billId);
-      await syncPage([
-        bill ?? { id: billId, archived_at: now("UTC").toAbsoluteString() }
-      ]);
+      await syncPage(
+        [bill ?? { id: billId, archived_at: now("UTC").toAbsoluteString() }],
+        "known"
+      );
     }
+    for (const page of pages) await syncPage(page, "known");
+    for (const page of pages) await syncPage(page, "all");
     await clearSettledRampRows(
       ctx,
       RAMP_BILL_ENTITY,

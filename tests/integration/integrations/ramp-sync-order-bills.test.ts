@@ -355,6 +355,27 @@ describe("A bill that changes after Carbon brought it in", () => {
     ]);
   });
 
+  test.for(["deleted", "lowered"] as const)(
+    "gives its quantity back when it is %s, before the bill that takes it",
+    async (change, { db, client }) => {
+      const t = await createReceivedOrder(db, client, api);
+      api.bills = [t.bill()];
+      await t.sync();
+
+      const left = change === "deleted" ? 0 : 4;
+      const next = t.bill([t.orderLineOf((10 - left) * 10, 10 - left)], {
+        id: "bill-next",
+        invoice_number: "NEXT"
+      });
+      // Ramp lists the newest bill first.
+      api.bills = left ? [next, t.bill([t.orderLineOf(40, 4)])] : [next];
+
+      expect(await t.sync()).toMatchObject({ failed: 0 });
+      expect(await t.balance("grni")).toBe(0);
+      expect(await t.balance("payables")).toBe(100);
+    }
+  );
+
   test("keeps its invoice while it is in approval again", async ({
     db,
     client
