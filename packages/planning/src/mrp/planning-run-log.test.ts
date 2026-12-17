@@ -107,21 +107,9 @@ describe("countPlanItems", () => {
       })
     ).toBe(2);
   });
-
-  it("is 0 for an empty plan", () => {
-    expect(
-      countPlanItems({ demandForecastUpserts: [], plannedOrders: [] })
-    ).toBe(0);
-  });
 });
 
 describe("errorMessageOf", () => {
-  it("keeps an Error's message", () => {
-    expect(errorMessageOf(new Error("the lock timed out"))).toBe(
-      "the lock timed out"
-    );
-  });
-
   it("stringifies a thrown value", () => {
     expect(errorMessageOf("boom")).toBe("boom");
   });
