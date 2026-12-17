@@ -1029,23 +1029,20 @@ export function JobStartModal({
           .eq("purchaseOrderType", "Outside Processing")
           .in("status", [...purchaseOrderStatus.sets.staging])
           .in("supplierId", Array.from(uniqueSupplierIds)),
-        carbon
-          .from("supplier")
-          .select("id, currencyCode")
-          .eq("companyId", job.companyId!)
-          .in("id", Array.from(uniqueSupplierIds))
+        getJobSupplierCurrencies(job.id!)
       ]);
       const currencyOf = new Map(
-        (supplierCurrencies.error ? [] : (supplierCurrencies.data ?? [])).map(
-          (supplier) => [supplier.id, supplier.currencyCode ?? baseCurrency]
-        )
+        (supplierCurrencies ?? []).map((supplier) => [
+          supplier.id,
+          supplier.currencyCode ?? baseCurrency
+        ])
       );
 
       setExistingPurchaseOrdersBySupplierId(
         (draftPurchaseOrders.error ? [] : (draftPurchaseOrders.data ?? []))
           .filter(
             (po) =>
-              !supplierCurrencies.error &&
+              supplierCurrencies !== null &&
               (po.currencyCode ?? baseCurrency) ===
                 currencyOf.get(po.supplierId)
           )
@@ -1722,6 +1719,28 @@ function JobExpediteModal({
 
 // What the job has received as of now, from api+/production.job.$jobId.receipts.
 // A failed or incomplete read disables submission until the dialog reopens.
+/**
+ * The currency of each supplier the job's outside operations can go to, or
+ * null when the read fails. The server reads them: viewing a supplier takes
+ * Purchasing, which a planner releasing onto its orders may not have.
+ */
+async function getJobSupplierCurrencies(
+  jobId: string
+): Promise<{ id: string; currencyCode: string | null }[] | null> {
+  try {
+    const response = await fetch(path.to.api.jobSupplierCurrencies(jobId), {
+      cache: "no-store"
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as {
+      currencies: { id: string; currencyCode: string | null }[];
+    };
+    return body.currencies;
+  } catch {
+    return null;
+  }
+}
+
 async function getJobReceipts(
   jobId: string
 ): Promise<JobReceiptSnapshot | null> {

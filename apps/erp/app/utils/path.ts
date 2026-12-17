@@ -263,6 +263,8 @@ export const path = {
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
+      jobSupplierCurrencies: (jobId: string) =>
+        generatePath(`${api}/production/job/${jobId}/supplier-currencies`),
       jobs: `${api}/production/jobs`,
       kanban: (id: string) => generatePath(`${api}/kanban/${id}`),
       kanbanCollision: (id: string) =>

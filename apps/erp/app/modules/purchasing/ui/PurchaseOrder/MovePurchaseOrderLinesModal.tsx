@@ -120,8 +120,15 @@ const MovePurchaseOrderLinesBody = ({
   // then would make a new order where the user meant an existing one.
   const targetsLoaded = targets.data !== undefined && !targets.data.error;
 
+  const jobOf = new Map(
+    (targets.data?.data?.lines ?? []).map((line) => [
+      line.id,
+      line.jobReadableId
+    ])
+  );
+
   const options = [
-    ...(targets.data?.data ?? []).map((order) => ({
+    ...(targets.data?.data?.orders ?? []).map((order) => ({
       value: order.id,
       label: `${order.purchaseOrderId} · ${order.status}`
     })),
@@ -143,8 +150,13 @@ const MovePurchaseOrderLinesBody = ({
           <ScrollArea className="max-h-[40dvh] w-full">
             <VStack spacing={2} className="w-full">
               {outsideLines.map((line) => {
-                const name =
-                  line.itemReadableId ?? line.description ?? line.id ?? "";
+                // Lines of several jobs for one part differ only by job.
+                const name = [
+                  line.itemReadableId ?? line.description ?? line.id,
+                  jobOf.get(line.id!)
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
                   <HStack
                     key={line.id}
