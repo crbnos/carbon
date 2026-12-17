@@ -24,6 +24,7 @@ import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
+import { MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { getCompanySandbox } from "@carbon/database/sandbox";
 import { chargedTaxPercent } from "@carbon/database/tax-components";
@@ -52,12 +53,16 @@ import {
 } from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
+  collectHistoryCandidates,
+  describeHistoryCandidates,
   enabledPostingUses,
   getAccountingIntegration,
   getProviderIntegration,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
   HISTORY_SEND_PROVIDERS,
+  historyScope,
+  isAccountingSyncEnabled,
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
   pendingOrganizationChange,
@@ -3283,9 +3288,10 @@ export const setRecordCustomFields = defineServiceFn({
  * Retry, re-send or skip accounting sync operations.
  *
  * @remarks
- * "Pending" queues each operation for sync again (retry, re-send);
- * "Skipped" drops it from the inbox. Each operation's transition is checked
- * against its current status, and one that cannot move is reported.
+ * "Pending" queues each operation for sync again (retry, re-send) and starts
+ * its integration's sync at once; "Skipped" drops it from the inbox. Each
+ * operation's transition is checked against its current status, and one that
+ * cannot move is reported.
  *
  * @mcp
  */
@@ -3308,6 +3314,9 @@ export const transitionSyncOperations = defineServiceFn({
         message: "Failed to update sync operations",
         cause: result.error
       });
+    }
+    if (to === "Pending") {
+      await service.startSyncDrain(ctx.company.id, result.integrations);
     }
     if (result.failures.length > 0) {
       logger.warning("Sync operations were not transitioned", {
@@ -3390,15 +3399,18 @@ export const recreateSyncedRecord = defineServiceFn({
         });
       },
       catch: (cause) =>
-        new InternalFailure({
-          message: "Failed to check the record in QuickBooks",
-          cause
-        })
+        cause instanceof MoveRefusedError
+          ? new RuleRefusal({ message: cause.message, cause })
+          : new InternalFailure({
+              message: "Failed to check the record in QuickBooks",
+              cause
+            })
     });
     if (result.isErr()) return result.error;
     if (result.value !== "queued") {
       return new RuleRefusal({ message: RECREATE_REFUSALS[result.value] });
     }
+    await service.startSyncDrain(companyId, [integration]);
     return { id, status: "Pending" as const };
   }
 });
@@ -3661,11 +3673,10 @@ export const saveTaxCodeMappings = defineServiceFn({
       });
     }
     const today = datetime.today(timeZone).toString();
+    const codeById = new Map((codes.data ?? []).map((code) => [code.id, code]));
     const mismatch = service.taxMappingRateMismatch(
       resolved.flatMap(({ mapping, option }) => {
-        const code = (codes.data ?? []).find(
-          (candidate) => candidate.id === mapping.taxCodeId
-        );
+        const code = codeById.get(mapping.taxCodeId);
         if (!code || !option || reverseCharge.has(mapping.taxCodeId)) {
           return [];
         }
@@ -3734,42 +3745,56 @@ export const setIntegrationSyncEnabled = defineServiceFn({
 
     let metadata = existing.metadata;
     if (syncEnabled) {
-      // Links made in another ledger company, or a ledger booking in another
-      // currency, would misstate every record: those come before mappings.
-      const ledgerProfile = await service.readLedgerProfile(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        integrationId
-      );
-      if (ledgerProfile) {
+      const [ledgerProfile, baseCurrency, sends] = await Promise.all([
+        Result.tryPromise({
+          try: () =>
+            service.readLedgerProfile(
+              ctx.asSystem.supabase,
+              ctx.company.id,
+              integrationId
+            ),
+          catch: (error) => error
+        }),
+        service.getCompanyBaseCurrencyCode(
+          ctx.asCaller.supabase,
+          ctx.company.id
+        ),
+        // Only what this integration sends has to be mapped.
+        service.getEffectivePostingState(ctx.asSystem.supabase, {
+          companyId: ctx.company.id,
+          integrationId,
+          metadata
+        })
+      ]);
+      // A failed read checks nothing rather than blocking sync.
+      if (ledgerProfile.isErr()) {
+        logger.warning("Failed to read the ledger profile", {
+          companyId: ctx.company.id,
+          integrationId,
+          error: ledgerProfile.error
+        });
+      } else if (ledgerProfile.value) {
         metadata = {
           ...metadata,
-          settings: { ...existing.settings, ledgerProfile }
+          settings: { ...existing.settings, ledgerProfile: ledgerProfile.value }
         };
       }
-      const baseCurrency = await service.getCompanyBaseCurrencyCode(
-        ctx.asCaller.supabase,
-        ctx.company.id
-      );
       if (baseCurrency.error) {
         return new InternalFailure({
           message: "Failed to read the company's base currency",
           cause: baseCurrency.error
         });
       }
+      // Links made in another ledger company, or a ledger booking in another
+      // currency, would misstate every record: those come before mappings.
       const [blocker] = syncSwitchBlockers({
         metadata,
-        baseCurrency: baseCurrency.data
+        baseCurrency: baseCurrency.data.baseCurrencyCode
       });
       if (blocker) {
         return new RuleRefusal({ message: syncSwitchBlockerMessage(blocker) });
       }
 
-      // Only what this integration sends has to be mapped.
-      const sends = await service.getEffectivePostingState(
-        ctx.asSystem.supabase,
-        { companyId: ctx.company.id, integrationId, metadata }
-      );
       if (sends.error) {
         return new InternalFailure({
           message: "Failed to read the company's integrations",
@@ -3917,6 +3942,70 @@ export const resetIntegrationLinks = defineServiceFn({
       ctx.company.id
     );
     return cleared.value;
+  }
+});
+
+/**
+ * What sending an integration's history would send, checked before the send
+ * starts.
+ *
+ * @remarks
+ * Refuses unless the integration sends history, is connected with sync on,
+ * its links belong to the connected company, and it has a go-live date. The
+ * message counts the documents, payments and journals from the go-live date.
+ */
+export const previewHistorySend = defineServiceFn({
+  input: z.object({
+    integrationId: z.string().min(1)
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId }) {
+    if (!HISTORY_SEND_PROVIDERS.has(integrationId)) {
+      return new ValidationRefusal({
+        message: "This integration cannot send history"
+      });
+    }
+    const existing = await service.integrationSettings(ctx, integrationId);
+    if (!existing?.active) {
+      return new ValidationRefusal({
+        message: `${integrationId} integration not found or inactive`
+      });
+    }
+    if (!isAccountingSyncEnabled(existing.metadata)) {
+      return new ValidationRefusal({
+        message: "Turn on sync for this integration first"
+      });
+    }
+    if (pendingOrganizationChange(existing.metadata)) {
+      return new ValidationRefusal({
+        message:
+          "Start fresh with the connected company first: Carbon's links belong to another company"
+      });
+    }
+    const fromDate = resolvePostingSyncSettings(
+      existing.metadata
+    ).syncFromDate?.slice(0, 10);
+    if (!fromDate) {
+      return new ValidationRefusal({
+        message: "Set a go-live date in Posting settings first"
+      });
+    }
+
+    const candidates = await Result.tryPromise({
+      try: () =>
+        collectHistoryCandidates(ctx.asCaller.supabase, {
+          companyId: ctx.company.id,
+          fromDate,
+          scope: historyScope(existing.metadata, integrationId)
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to start the history send",
+          cause
+        })
+    });
+    if (candidates.isErr()) return candidates.error;
+    return { message: describeHistoryCandidates(candidates.value, fromDate) };
   }
 });
 

@@ -8,10 +8,6 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import {
-  chargedTaxPercent,
-  effectiveComponents
-} from "@carbon/database/tax-components";
-import {
   integrations as availableIntegrations,
   Email,
   emailSettingsForm,
@@ -19,55 +15,35 @@ import {
   getIntegrationConfigById,
   type IntegrationID,
   picksCredentialFreeEmail,
-  picksServerMail,
-  resolveIntegrationTopology
+  picksServerMail
 } from "@carbon/ee";
 import {
   DAILY_SUMMARY_PROVIDERS,
   buildDimensionValueMappingEntityId,
-  buildTaxCodeMappingEntityId,
-  computeUnmappedTaxCodes,
   enabledPostingUses,
   getAccountingIntegration,
-  getAccountMappings,
-  getAccountsBlockingSync,
   getDimensionValueMappings,
-  getFullChartMappableAccounts,
   getProviderIntegration,
   getSyncOperations,
-  getTaxCodeMappings,
   getUnmappedSlottedDimensionValues,
   HISTORY_SEND_PROVIDERS,
   isAccountingSyncEnabled,
   JOURNAL_ENTRY_SOURCE_TYPES,
-  loadRequiredMappingAccountIds,
-  loadTaxCodeUsage,
-  matchAccountsByCode,
   matchDimensionValuesByName,
-  matchTaxCodesByRate,
-  NO_TAX_CODE_FALLBACK_PROVIDERS,
-  NO_TAX_CODE_MAPPING_ID,
+  REMOTE_RECREATE_PROVIDERS,
   POSTING_POLICY,
-  type PostingUse,
-  type ProviderChartAccount,
   ProviderID,
-  proposeAccountMatchesByType,
   type QboProvider,
   // Aliased: the PostingSyncSettings component is imported below.
   type PostingSyncSettings as ResolvedPostingSyncSettings,
   type RilletProvider,
   resolveDimensionValueLabels,
   resolvePostingSyncSettings,
-  resolveSyncConfig,
   type SyncOperation,
   type SyncOperationStatus,
   SyncOperationStatusSchema,
-  selectUnmappedRequiredAccounts,
   sentTaxDirections,
-  syncSwitchBlockers,
-  type TaxDirection,
   UNLINKED_PARTY_CHECK_PROVIDERS,
-  unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
 import {
@@ -94,14 +70,9 @@ import {
 } from "@carbon/ee/onshape.server";
 import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { requireFeature } from "@carbon/ee/plan.server";
-import {
-  applyLedgerDelegation,
-  LEDGER_FAMILY_KEYS,
-  type LedgerFamilyKey
-} from "@carbon/ee/sync";
+import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
-import { trigger } from "@carbon/jobs";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
 import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
@@ -110,7 +81,6 @@ import {
   getConnectAccountStatus,
   isConnectAccountStillLinked
 } from "@carbon/stripe/connect.server";
-import { datetime } from "@carbon/utils/datetime";
 import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -126,14 +96,8 @@ import { useSettings } from "~/hooks";
 // Deep service import (not the ~/modules/accounting barrel) to keep this
 // route's type graph light — see the TS2589 note in
 // ~/modules/settings/ui/Integrations/index.ts.
-import {
-  getActiveDimensionsWithValues,
-  getTaxCodesList
-} from "~/modules/accounting/accounting.service";
-import {
-  hasAccountingCutover,
-  toTaxCodeInput
-} from "~/modules/accounting/accounting.utils";
+import { getActiveDimensionsWithValues } from "~/modules/accounting/accounting.service";
+import { hasAccountingCutover } from "~/modules/accounting/accounting.utils";
 import {
   accountMappingAiSuggestValidator,
   accountMappingBulkUpsertValidator,
@@ -150,14 +114,16 @@ import {
   workCenterDeviceUpsertValidator
 } from "~/modules/settings/settings.models";
 import {
+  getAccountingSyncState,
+  getAccountMappingTabData,
   getIntegration,
   getOeeDevicesTabData,
   getProviderDimensionTargets,
-  getProviderTaxRateOptions,
+  getTaxRateTabData,
   installsOnlyThroughConsent,
   invalidateIntegrationHealthCache,
   isIntegrationInstallWithheld,
-  TAX_RATE_MAPPING_PROVIDERS,
+  type MappableProviderAccount,
   upsertCompanyIntegration,
   withSyncOperationReferences
 } from "~/modules/settings/settings.service";
@@ -175,7 +141,6 @@ import {
   type SyncReconciliationReport
 } from "~/modules/settings/ui/Integrations/SyncActivity";
 import { TaxRateMapping } from "~/modules/settings/ui/Integrations/TaxRateMapping";
-import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { toPage } from "~/utils/cursor";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -255,83 +220,6 @@ function unfoldRilletCredentials(
       typeof providerMetadata.webhookToken === "string"
         ? providerMetadata.webhookToken
         : ""
-  };
-}
-
-/** A provider account with a code, which every mapping here needs. */
-type MappableProviderAccount = ProviderChartAccount & {
-  code: string;
-  name: string;
-};
-
-/**
- * Account-mapping data for the integration drawer's Account Mapping tab.
- * The @carbon/ee account-mapping services are Kysely-based (DISTINCT +
- * unbounded reads that supabase-js can't express), so they get the app's
- * Kysely client. Kysely bypasses RLS — safe here because the route has
- * already passed authorize and every query is companyId-scoped.
- */
-async function getAccountMappingTabData(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  integrationId: string,
-  chart: MappableProviderAccount[],
-  uses: ReadonlySet<PostingUse>
-) {
-  const db = getDatabaseClient();
-
-  const [mappings, proposals, requiredAccountIds, allAccounts, blocking] =
-    await Promise.all([
-      getAccountMappings(db, { companyId, integration: integrationId }),
-      chart.length > 0
-        ? matchAccountsByCode(db, {
-            companyId,
-            integration: integrationId,
-            providerAccounts: chart
-          })
-        : Promise.resolve({ data: [], error: null }),
-      loadRequiredMappingAccountIds(db, { companyId, uses }),
-      getFullChartMappableAccounts(db, { companyId }),
-      getAccountsBlockingSync(client, { companyId, integration: integrationId })
-    ]);
-
-  // Don't block the settings drawer on a mapping load failure — render
-  // what loaded and log the cause.
-  for (const result of [mappings, proposals, allAccounts, blocking]) {
-    if (result.error) {
-      logger.error("Failed to load account mapping data", {
-        error: result.error
-      });
-    }
-  }
-
-  // The tab spans the FULL chart of accounts (getAccountMappings is unscoped and
-  // the syncers already see every mapping). The "required" set is badged, and is
-  // what must be mapped before sync can be turned on.
-  const fullChart = allAccounts.data ?? [];
-  const unmapped = selectUnmappedRequiredAccounts({
-    requiredAccountIds,
-    chart: fullChart,
-    mappedAccountIds: new Set(
-      (mappings.data ?? [])
-        .filter((mapping) => mapping.externalId)
-        .map((mapping) => mapping.accountId)
-    )
-  });
-  const unmappedIds = new Set(unmapped.map((account) => account.id));
-
-  return {
-    mappings: mappings.data ?? [],
-    unmapped,
-    chart: chart.map(({ id, code, name }) => ({ id, code, name })),
-    proposals: proposals.data ?? [],
-    typeProposals: proposeAccountMatchesByType({
-      accounts: fullChart.filter((account) => unmappedIds.has(account.id)),
-      providerAccounts: chart
-    }),
-    requiredAccountIds,
-    allAccounts: fullChart,
-    blocking: blocking.data ?? []
   };
 }
 
@@ -470,132 +358,6 @@ async function getDimensionSyncTabData(
     mappings,
     unmapped,
     proposals
-  };
-}
-
-/**
- * Tax-rate mapping data for the integration drawer's Tax Rates tab: every
- * active tax code at its charged rate today (0 for Reverse Charge), the
- * retired codes that documents still use, the "no tax code" fallback row
- * (Xero), the provider's rates per direction, the stored mappings, the
- * mappings whose rate the provider no longer offers, the unmapped
- * (code, direction) pairs that hold the sync switch off, and exact-rate
- * proposals. Null for a provider that does not map tax codes (Rillet), so no
- * tab renders. The mapping services are Kysely-based (RLS bypassed) — same
- * auth stance as getDimensionSyncTabData.
- */
-async function getTaxRateTabData(
-  client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    integrationId: string;
-    /** The directions the integration sends documents with a tax code in. */
-    sentDirections: TaxDirection[];
-  }
-) {
-  const { companyId, integrationId, sentDirections } = args;
-  if (!TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) return null;
-
-  const db = getDatabaseClient();
-  const [provider, codesResult, timeZone, mappingsResult, usageResult] =
-    await Promise.all([
-      getProviderTaxRateOptions(client, companyId, integrationId),
-      getTaxCodesList(client, companyId),
-      getCompanyTimeZone(client, companyId),
-      getTaxCodeMappings(db, { companyId, integration: integrationId }),
-      loadTaxCodeUsage(db, companyId).then(
-        (data) => ({ data, error: null }),
-        (error: unknown) => ({ data: null, error })
-      )
-    ]);
-
-  // Don't block the settings drawer on a load failure — render what
-  // loaded and log the cause.
-  for (const result of [codesResult, mappingsResult, usageResult]) {
-    if (result.error) {
-      logger.error("Failed to load tax rate mapping data", {
-        companyId,
-        integrationId,
-        error: result.error
-      });
-    }
-  }
-
-  const today = datetime.today(timeZone).toString();
-  const activeCodes = (codesResult.data ?? []).map((code) => {
-    const input = toTaxCodeInput(code);
-    return {
-      id: code.id,
-      name: code.name,
-      rate: chargedTaxPercent(input, today),
-      reverseCharge: code.calculationType === "Reverse Charge",
-      retired: false,
-      // A code that starts later charges 0% today: match by rate skips it.
-      inForce: effectiveComponents(input, today).length > 0
-    };
-  });
-  const usage = usageResult.data ?? [];
-  const activeIds = new Set(activeCodes.map((code) => code.id));
-  // A retired code still on open documents parks them until it is mapped.
-  const retiredCodes = usage
-    .filter(
-      (code) =>
-        !activeIds.has(code.id) && (code.usedForSales || code.usedForPurchase)
-    )
-    .map((code) => ({
-      id: code.id,
-      name: code.name,
-      rate: null,
-      reverseCharge: code.reverseCharge,
-      retired: true
-    }));
-  const mappings = mappingsResult.data ?? [];
-  const noTaxCodeFallback = NO_TAX_CODE_FALLBACK_PROVIDERS.has(integrationId);
-
-  return {
-    codes: [...activeCodes, ...retiredCodes],
-    noTaxCodeId: noTaxCodeFallback ? NO_TAX_CODE_MAPPING_ID : null,
-    options: provider.options,
-    optionsError: provider.optionsError,
-    mappings,
-    // Mapped to a rate the provider no longer offers (archived): sync parks.
-    staleMappingKeys: provider.optionsError
-      ? []
-      : mappings
-          .filter(
-            (mapping) =>
-              !provider.options.some(
-                (option) =>
-                  option.id === mapping.externalId &&
-                  option.direction === mapping.direction
-              )
-          )
-          .map((mapping) =>
-            buildTaxCodeMappingEntityId(mapping.taxCodeId, mapping.direction)
-          ),
-    directions: provider.directions,
-    unmapped: computeUnmappedTaxCodes({
-      usage,
-      mappings,
-      directions: sentDirections.filter((direction) =>
-        provider.directions.includes(direction)
-      )
-    }),
-    // Exempt and zero-rated lines go out at "no tax" until the fallback is mapped.
-    unmappedFallbackDirections: noTaxCodeFallback
-      ? unmappedNoTaxCodeDirections(usage, mappings).filter((direction) =>
-          sentDirections.includes(direction)
-        )
-      : [],
-    proposals: matchTaxCodesByRate({
-      codes: activeCodes,
-      options: provider.options,
-      mapped: new Set(
-        mappings.map((mapping) =>
-          buildTaxCodeMappingEntityId(mapping.taxCodeId, mapping.direction)
-        )
-      )
-    })
   };
 }
 
@@ -739,6 +501,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     lastReconciliation: SyncReconciliationReport | null;
     /** Failed + Warning operations — the tab-label badge. */
     failingCount: number;
+    recreatesDeleted: boolean;
     /**
      * Tie-out summary: latest computedAt + how many (period × account)
      * cells carry a nonzero internal or external delta. Null when no
@@ -852,7 +615,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       nextCursor: firstPage.nextCursor,
       lastReconciliation,
       failingCount: failingOps.error ? 0 : (failingOps.count ?? 0),
-      tieOut
+      tieOut,
+      recreatesDeleted: REMOTE_RECREATE_PROVIDERS.has(integrationId)
     };
   }
 
@@ -1059,36 +823,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ? resolvePostingSyncSettings(metadata)
     : null;
 
-  // Another installed integration can post a family of the ledger, which this
-  // one then leaves alone.
-  const installs = resolvedPostingSettings
-    ? await client
-        .from("companyIntegration")
-        // `metadata` carries the install mode, which is what decides a spend
-        // provider's capabilities — without it push-only resolves as provider.
-        .select("id, active, metadata")
-        .eq("companyId", companyId)
-    : null;
-  if (installs?.error) {
-    logger.error("Failed to read the company's integrations", {
-      companyId,
-      error: installs.error
-    });
-  }
-  const topology = resolveIntegrationTopology(installs?.data ?? []);
-  // What this integration sends, which decides what has to be mapped.
-  const sends = resolvedPostingSettings
-    ? applyLedgerDelegation({
-        settings: resolvedPostingSettings,
-        syncConfig: resolveSyncConfig(metadata),
-        topology,
-        integrationId
+  // What this integration sends decides what has to be mapped; another
+  // installed integration can post a family of the ledger, which this one then
+  // leaves alone.
+  const syncState = isAccountingInstalled
+    ? await getAccountingSyncState(client, {
+        companyId,
+        integrationId,
+        metadata
       })
     : null;
+  if (syncState?.error) {
+    logger.error("Failed to read the sync switch state", {
+      companyId,
+      integrationId,
+      error: syncState.error
+    });
+  }
+  const syncSwitch = syncState?.data ?? null;
+  const sends = syncSwitch?.sends ?? null;
 
   const accountMapping = sends
     ? await getAccountMappingTabData(
         client,
+        getDatabaseClient(),
         companyId,
         integrationId,
         chartAccounts,
@@ -1111,7 +869,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
    * platform that delegates AR or a memo family needs no change here.
    */
   let delegatedFamilies: Partial<Record<LedgerFamilyKey, string>> = {};
-  if (isAccountingInstalled) {
+  if (sends) {
+    const { topology } = sends;
     delegatedFamilies = Object.fromEntries(
       LEDGER_FAMILY_KEYS.flatMap((family) => {
         const owner = topology.ledgerOwnership[family];
@@ -1184,7 +943,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Tax-rate mapping tab data — Xero and QuickBooks Online only (guarded
   // inside the helper).
   const taxRates = sends
-    ? await getTaxRateTabData(client, {
+    ? await getTaxRateTabData(client, getDatabaseClient(), {
         companyId,
         integrationId,
         sentDirections: sentTaxDirections(sends.syncConfig)
@@ -1234,34 +993,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // The header's sync switch: off on a new connection, and only switchable on
   // once every required account and every used tax code is mapped, and the
   // connection itself is sound (same ledger company, same home currency).
-  const baseCurrency = accountMapping
-    ? await client
-        .from("company")
-        .select("baseCurrencyCode")
-        .eq("id", companyId)
-        .single()
-    : null;
-  if (baseCurrency?.error) {
-    logger.error("Failed to read the company's base currency", {
-      companyId,
-      error: baseCurrency.error
-    });
-  }
-  const accountingSync = accountMapping
-    ? {
-        enabled: isAccountingSyncEnabled(metadata),
-        unmappedRequiredCount: accountMapping.unmapped.length,
-        unmappedTaxCodeCount: taxRates
-          ? new Set(taxRates.unmapped.map((code) => code.taxCodeId)).size
-          : 0,
-        blockers: syncSwitchBlockers({
-          metadata,
-          baseCurrency: baseCurrency?.data?.baseCurrencyCode ?? null
-        }),
-        tracksInventory,
-        checksUnlinkedParties: UNLINKED_PARTY_CHECK_PROVIDERS.has(integrationId)
-      }
-    : null;
+  const accountingSync =
+    accountMapping && syncSwitch
+      ? {
+          enabled: isAccountingSyncEnabled(metadata),
+          unmappedRequiredCount: accountMapping.unmapped.length,
+          unmappedTaxCodeCount: taxRates
+            ? new Set(taxRates.unmapped.map((code) => code.taxCodeId)).size
+            : 0,
+          blockers: syncSwitch.blockers,
+          tracksInventory,
+          checksUnlinkedParties:
+            UNLINKED_PARTY_CHECK_PROVIDERS.has(integrationId)
+        }
+      : null;
 
   const devices = await devicesPromise;
 
@@ -1281,29 +1026,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 /**
- * Push what a person just queued now, not at the next sweep. A failed start
- * leaves it Pending for the sweep.
- */
-async function startDrain(companyId: string, provider: string) {
-  if (!Object.values(ProviderID).includes(provider as ProviderID)) return;
-  try {
-    await trigger("sync-external-accounting", {
-      companyId,
-      provider,
-      syncType: "trigger",
-      syncDirection: "push-to-accounting",
-      entities: []
-    });
-  } catch (error) {
-    logger.error("Failed to start the drain after a retry", {
-      companyId,
-      provider,
-      error
-    });
-  }
-}
-
-/**
  * The drawer's tabs post one intent each; the settings form itself posts
  * none and installs or updates the integration.
  */
@@ -1318,12 +1040,8 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const { api, companyId } = await authorize(args.request);
-      const result = await api.settings.transitionSyncOperations(input.data);
-      if (!result.error && input.data.to === "Pending") {
-        await startDrain(companyId, input.params.id);
-      }
-      return result;
+      const { api } = await authorize(args.request);
+      return api.settings.transitionSyncOperations(input.data);
     }
     case "recreate-synced-record": {
       const input = await validator(recreateSyncedRecordValidator).request(
@@ -1331,12 +1049,8 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const { api, companyId } = await authorize(args.request);
-      const result = await api.settings.recreateSyncedRecord({
-        id: input.data.id
-      });
-      if (!result.error) await startDrain(companyId, ProviderID.QUICKBOOKS);
-      return result;
+      const { api } = await authorize(args.request);
+      return api.settings.recreateSyncedRecord({ id: input.data.id });
     }
     case "ai-suggest-account-mappings": {
       const input = await validator(accountMappingAiSuggestValidator).request(
@@ -2074,6 +1788,7 @@ export default function IntegrationRoute() {
         <SyncActivity
           tabs={tabBar}
           integrationId={integrationId}
+          recreatesDeleted={syncActivity.recreatesDeleted}
           operations={syncActivity.operations}
           count={syncActivity.count}
           status={syncActivity.status}

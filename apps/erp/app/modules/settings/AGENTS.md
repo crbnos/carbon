@@ -38,6 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - The language and formats documents print with: `updateCompanyFormats` (`settings.server.ts`), read by `getCompanyFormats` (`@carbon/lib/document-edit.server`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
 - Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
+- An accounting integration's sync switch: the drawer reads `getAccountingSyncState` (`settings.service.ts`); `setIntegrationSyncEnabled` (`settings.server.ts`) refuses on the same building blocks, plus a live read of the ledger profile.
 
 ## Domain terms
 

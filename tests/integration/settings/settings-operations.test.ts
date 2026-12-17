@@ -1279,6 +1279,164 @@ describe("an accounting integration", () => {
     expect(await statusOf(ours, inFlight)).toBe("In Flight");
     expect(await statusOf(otherCompany, foreign)).toBe("Failed");
   });
+
+  test("starts the sync of each accounting integration a retry queues, and none for a skip", async ({
+    as,
+    company
+  }) => {
+    const failedOperation = async (integration: string, key: string) => {
+      const id = `${company.prefix}-op-${integration}-${key}`;
+      await seedBatch(company, (trx) =>
+        trx
+          .insertInto("accountingSyncOperation")
+          .values({
+            id,
+            companyId: company.companyId,
+            integration,
+            entityType: "invoice",
+            entityId: id,
+            direction: "push-to-accounting",
+            trigger: "event",
+            status: "Failed",
+            idempotencyKey: id,
+            createdBy: USER
+          })
+          .execute()
+      );
+      return id;
+    };
+    const drains = () =>
+      receivedEvents({ companyId: company.companyId })
+        .filter(({ name }) => name === "carbon/sync-external-accounting")
+        .map(({ data }) => data.provider)
+        .sort();
+    const xero = await failedOperation("xero", "retry");
+    const quickBooks = await failedOperation("quickbooks", "retry");
+    // Not an accounting provider: its operations wait for its own sweep.
+    const spend = await failedOperation("ramp", "retry");
+    const skipped = await failedOperation("xero", "skip");
+    const transition = (ids: string[], to: "Pending" | "Skipped") =>
+      settings.transitionSyncOperations(as.employee(INTEGRATIONS), {
+        ids,
+        to
+      });
+
+    expect(await transition([xero, quickBooks, spend], "Pending")).toBeOk({
+      count: 3,
+      to: "Pending"
+    });
+    expect(drains()).toEqual(["quickbooks", "xero"]);
+
+    expect(await transition([skipped], "Skipped")).toBeOk({
+      count: 1,
+      to: "Skipped"
+    });
+    expect(drains()).toEqual(["quickbooks", "xero"]);
+  });
+
+  describe("a history send", () => {
+    const QUICKBOOKS = {
+      credentials: { type: "oauth2", providerMetadata: { realmId: "r-1" } }
+    };
+    const preview = (ctx: ReturnType<TwoCompanies["as"]["employee"]>) =>
+      settings.previewHistorySend(ctx, { integrationId: "quickbooks" });
+
+    test("says what it sends from the go-live date", async ({
+      as,
+      company
+    }) => {
+      await connect(
+        company,
+        { syncEnabled: true, postingSync: { syncFromDate: "2026-09-01" } },
+        "quickbooks",
+        QUICKBOOKS
+      );
+
+      expect(await preview(as.employee(INTEGRATIONS))).toBeOk({
+        message: expect.stringContaining("2026-09-01")
+      });
+    });
+
+    test("is refused for an integration that sends no history", async ({
+      as,
+      company
+    }) => {
+      await connect(company, { syncEnabled: true });
+
+      expect(
+        await settings.previewHistorySend(as.employee(INTEGRATIONS), {
+          integrationId: "xero"
+        })
+      ).toBeRefused({
+        category: "validation",
+        message: "This integration cannot send history"
+      });
+    });
+
+    test("is refused until the integration is connected, with sync on and a go-live date", async ({
+      as,
+      company
+    }) => {
+      const ctx = as.employee(INTEGRATIONS);
+      expect(await preview(ctx)).toBeRefused({
+        category: "validation",
+        message: "quickbooks integration not found or inactive"
+      });
+
+      await connect(
+        company,
+        { syncEnabled: false, postingSync: { syncFromDate: "2026-09-01" } },
+        "quickbooks",
+        QUICKBOOKS
+      );
+      expect(await preview(ctx)).toBeRefused({
+        category: "validation",
+        message: "Turn on sync for this integration first"
+      });
+
+      await seedBatch(company, (trx) =>
+        trx
+          .updateTable("companyIntegration")
+          .set({
+            metadata: JSON.stringify({
+              ...QUICKBOOKS,
+              settings: { syncEnabled: true }
+            })
+          })
+          .where("companyId", "=", company.companyId)
+          .where("id", "=", "quickbooks")
+          .execute()
+      );
+      expect(await preview(ctx)).toBeRefused({
+        category: "validation",
+        message: "Set a go-live date in Posting settings first"
+      });
+    });
+
+    test("is refused while the links belong to another ledger company", async ({
+      as,
+      company
+    }) => {
+      await connect(
+        company,
+        {
+          syncEnabled: true,
+          linkedOrganizationId: "r-1",
+          postingSync: { syncFromDate: "2026-09-01" }
+        },
+        "quickbooks",
+        {
+          credentials: { type: "oauth2", providerMetadata: { realmId: "r-2" } }
+        }
+      );
+
+      expect(await preview(as.employee(INTEGRATIONS))).toBeRefused({
+        category: "validation",
+        message:
+          "Start fresh with the connected company first: Carbon's links belong to another company"
+      });
+    });
+  });
 });
 
 describe("a record's custom fields", () => {

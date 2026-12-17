@@ -285,11 +285,10 @@ function TurnOnSync({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const config: Pick<IntegrationConfig, "actions"> | undefined =
-    getIntegrationConfigById(integrationId);
-  const importAction = config?.actions?.find(
-    ({ id }) => id === "import-master-data"
-  );
+  const config = getIntegrationConfigById(integrationId);
+  const actions: IntegrationConfig["actions"] =
+    config && "actions" in config ? config.actions : undefined;
+  const importAction = actions?.find(({ id }) => id === "import-master-data");
   const { data, isPending, isError } = useLoaderQuery<
     typeof unlinkedPartiesLoader
   >(path.to.api.integrationUnlinkedParties(integrationId), {

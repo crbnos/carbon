@@ -137,6 +137,8 @@ type SyncActivityProps = {
   tabs?: ReactNode;
   /** The integration whose activity this is — scopes the CSV export. */
   integrationId: string;
+  /** Whether a record deleted in the provider can be created again there. */
+  recreatesDeleted: boolean;
   operations: SyncActivityOperation[];
   count: number;
   status: SyncOperationStatus | null;
@@ -310,12 +312,15 @@ function getAvailableTransitions(status: SyncOperationStatus): {
 }
 
 /**
- * The failure a person resolves by creating the record again in QuickBooks,
- * the one provider that reports it. The operation only acts on QuickBooks.
+ * The failure a person resolves by creating the record again, on an
+ * integration that can (`recreatesDeleted`).
  */
-function canRecreate(operation: SyncActivityOperation): boolean {
+function canRecreate(
+  operation: SyncActivityOperation,
+  recreatesDeleted: boolean
+): boolean {
   return (
-    operation.integration === "quickbooks" &&
+    recreatesDeleted &&
     operation.status === "Failed" &&
     operation.errorCode === "REMOTE_NOT_FOUND"
   );
@@ -329,7 +334,8 @@ export function SyncActivity({
   status,
   nextCursor,
   lastReconciliation,
-  tieOut
+  tieOut,
+  recreatesDeleted
 }: SyncActivityProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -637,7 +643,7 @@ export function SyncActivity({
                       </Td>
                       <Td className="px-4" onClick={(e) => e.stopPropagation()}>
                         <HStack className="justify-end gap-0.5">
-                          {canRecreate(operation) && (
+                          {canRecreate(operation, recreatesDeleted) && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <IconButton
@@ -750,6 +756,7 @@ export function SyncActivity({
         isTransitioning={isTransitioning}
         onTransition={submitTransition}
         onRecreate={submitRecreate}
+        recreatesDeleted={recreatesDeleted}
         onClose={() => setSelectedId(null)}
       />
     </>
@@ -976,6 +983,7 @@ function SyncOperationDetailDrawer({
   isTransitioning,
   onTransition,
   onRecreate,
+  recreatesDeleted,
   onClose
 }: {
   operation: SyncActivityOperation | null;
@@ -983,6 +991,7 @@ function SyncOperationDetailDrawer({
   isTransitioning: boolean;
   onTransition: (ids: string[], to: "Pending" | "Skipped") => void;
   onRecreate: (id: string) => void;
+  recreatesDeleted: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -1147,7 +1156,7 @@ function SyncOperationDetailDrawer({
         </DrawerBody>
         <DrawerFooter>
           <HStack>
-            {canRecreate(operation) && (
+            {canRecreate(operation, recreatesDeleted) && (
               <Button
                 variant="secondary"
                 leftIcon={<LuFilePlus />}
