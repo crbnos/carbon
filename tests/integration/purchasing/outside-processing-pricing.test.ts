@@ -704,6 +704,143 @@ describe("Reprice", () => {
     ]);
   });
 
+  test("restates an uncoded line's tax amount from its tax percent, as the line form does", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    const process = await outsideProcess(company);
+    const jobs = [
+      await outsideJob(company, "1", process, anodizing(10)),
+      await outsideJob(company, "2", process, anodizing(10))
+    ];
+    const orderId = await releasedOrder(
+      as,
+      jobs.map((job) => job.jobId),
+      company.supplierId
+    );
+    const [line] = await orderLinesOf(company, orderId);
+    // 10% of the released 15.00 a part: 15.00 on 10 parts.
+    await seed(company, (trx) =>
+      trx
+        .updateTable("purchaseOrderLine")
+        .set({ taxCodeId: null, taxPercent: 0.1, supplierTaxAmount: 15 })
+        .where("id", "=", line!.id)
+        .execute()
+    );
+
+    // 7.50 a part: 10% of 75.00 is 7.50.
+    await reprice(editor, orderId);
+
+    const repriced = (await orderLinesOf(company, orderId)).find(
+      (l) => l.id === line!.id
+    );
+    expect([repriced?.supplierUnitPrice, repriced?.supplierTaxAmount]).toEqual([
+      7.5, 7.5
+    ]);
+  });
+
+  test("restates a coded line's tax on an order with no currency, in the company's currency", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    const process = await outsideProcess(company);
+    const jobs = [
+      await outsideJob(company, "1", process, anodizing(10)),
+      await outsideJob(company, "2", process, anodizing(10))
+    ];
+    const orderId = await releasedOrder(
+      as,
+      jobs.map((job) => job.jobId),
+      company.supplierId
+    );
+    const [line] = await orderLinesOf(company, orderId);
+    await seed(company, async (trx) => {
+      await trx
+        .insertInto("taxCode")
+        .values({
+          id: `${company.prefix}-vat`,
+          name: "VAT",
+          calculationType: "Normal",
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("purchaseOrderLine")
+        .set({
+          taxCodeId: `${company.prefix}-vat`,
+          taxPercent: 0.1,
+          supplierTaxAmount: 15
+        })
+        .where("id", "=", line!.id)
+        .execute();
+      // Orders made before release set a currency have none.
+      await trx
+        .updateTable("purchaseOrder")
+        .set({ currencyCode: null })
+        .where("id", "=", orderId)
+        .execute();
+    });
+
+    await reprice(editor, orderId);
+
+    const repriced = (await orderLinesOf(company, orderId)).find(
+      (l) => l.id === line!.id
+    );
+    expect([repriced?.supplierUnitPrice, repriced?.supplierTaxAmount]).toEqual([
+      7.5, 7.5
+    ]);
+  });
+
+  test("puts each line at the order's exchange rate, so its company-currency price is the operation's cost", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    // 5.00 USD a part is 4.50 EUR at the order's 0.9.
+    const supplierId = await euroSupplier(company, 0.9);
+    const process = await outsideProcess(company, supplierId);
+    const job = await outsideJob(company, "1", process, {
+      quantity: 10,
+      unitCost: 5,
+      minimumCost: 0
+    });
+    const orderId = await releasedOrder(as, [job.jobId], supplierId);
+    // A line added on another day's rate keeps it: only a change of the
+    // order's own rate moves its lines.
+    await seed(company, (trx) =>
+      trx
+        .updateTable("purchaseOrderLine")
+        .set({ exchangeRate: 0.95 })
+        .where("purchaseOrderId", "=", orderId)
+        .execute()
+    );
+
+    await reprice(editor, orderId);
+
+    expect(await linesOf(company)).toEqual([
+      expect.objectContaining({
+        supplierUnitPrice: 4.5,
+        exchangeRate: 0.9,
+        unitPrice: 5
+      })
+    ]);
+  });
+
   test("refuses an order the supplier has, and writes nothing", async ({
     as,
     company,
@@ -955,6 +1092,107 @@ describe("Move lines", () => {
       .executeTakeFirstOrThrow();
     expect(status).toBe("Draft");
     expect(await orderLinesOf(company, source)).toEqual([]);
+  });
+
+  // Orders made before release set a currency have none: they are in the
+  // company's currency.
+  const noCurrency = (company: Company, ids: string[]) =>
+    seed(company, (trx) =>
+      trx
+        .updateTable("purchaseOrder")
+        .set({ currencyCode: null })
+        .where("id", "in", ids)
+        .execute()
+    );
+
+  test("moves lines from an order with no currency to a new order in the company's currency", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    const { source } = await twoOrders(as, company);
+    const [line] = await orderLinesOf(company, source);
+    await noCurrency(company, [source]);
+
+    const result = await purchasing.movePurchaseOrderLines(editor, {
+      purchaseOrderId: source,
+      lineIds: [line!.id]
+    });
+
+    const created = await company.db
+      .selectFrom("purchaseOrder")
+      .select("currencyCode")
+      .where("id", "=", result.unwrap().purchaseOrderId)
+      .executeTakeFirstOrThrow();
+    expect(created.currencyCode).toBe("USD");
+  });
+
+  test("offers and takes an order with no currency for the lines of another with none", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    const { source, target } = await twoOrders(as, company);
+    const [line] = await orderLinesOf(company, source);
+    await noCurrency(company, [source, target]);
+
+    const targets = await purchasing.getOutsideProcessingMoveTargets(editor, {
+      purchaseOrderId: source
+    });
+    const result = await purchasing.movePurchaseOrderLines(editor, {
+      purchaseOrderId: source,
+      lineIds: [line!.id],
+      targetPurchaseOrderId: target
+    });
+
+    expect(targets.unwrap().map((order) => order.id)).toEqual([target]);
+    expect(result.unwrap()).toMatchObject({
+      purchaseOrderId: target,
+      moved: 1
+    });
+  });
+
+  test("gives a new order the date the moved-from order's exchange rate was read", async ({
+    as,
+    company,
+    connect
+  }) => {
+    // A locked edit holds one connection for its lock and needs another.
+    const editor = as.employee(ORDERS, {
+      pg: await connect({ maxConnections: 4 })
+    });
+    const { source } = await twoOrders(as, company);
+    const [line] = await orderLinesOf(company, source);
+    await seed(company, (trx) =>
+      trx
+        .updateTable("purchaseOrder")
+        .set({ exchangeRateUpdatedAt: "2026-10-01T00:00:00Z" })
+        .where("id", "=", source)
+        .execute()
+    );
+
+    const result = await purchasing.movePurchaseOrderLines(editor, {
+      purchaseOrderId: source,
+      lineIds: [line!.id]
+    });
+
+    const dates = await company.db
+      .selectFrom("purchaseOrder")
+      .select("exchangeRateUpdatedAt")
+      .where("id", "in", [source, result.unwrap().purchaseOrderId])
+      .execute();
+    // Kysely reads a timestamp as a Date although the type says string.
+    expect(
+      dates.map((row) => new Date(row.exchangeRateUpdatedAt!).toISOString())
+    ).toEqual(["2026-10-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z"]);
   });
 
   test.for([

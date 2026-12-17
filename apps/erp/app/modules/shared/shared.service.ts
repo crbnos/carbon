@@ -12772,6 +12772,9 @@ export type OutsideProcessingPurchaseOrderHeader = {
   jobReadableId: string | null;
   currencyCode: string;
   exchangeRate: number;
+  /** When `exchangeRate` was read. Left out, it is now; an order that copies
+   *  another's rate copies its date too. */
+  exchangeRateUpdatedAt?: string | null;
   delivery: {
     locationId: string | null;
     shippingMethodId?: string | null;
@@ -12824,7 +12827,10 @@ export async function insertOutsideProcessingPurchaseOrder(
       supplierInteractionId: supplierInteraction.id,
       currencyCode: header.currencyCode,
       exchangeRate: header.exchangeRate,
-      exchangeRateUpdatedAt: datetime.timestamp()
+      exchangeRateUpdatedAt:
+        header.exchangeRateUpdatedAt === undefined
+          ? datetime.timestamp()
+          : header.exchangeRateUpdatedAt
     })
     .returning(["id", "purchaseOrderId"])
     .executeTakeFirst();
