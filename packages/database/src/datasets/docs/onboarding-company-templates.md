@@ -17,6 +17,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 - A re-apply uses the dataset wipe (`applyDataset` with `wipeFirst`). It keeps the company's config (chart of accounts, units, sequences, payment terms, locations, journals and periods), because the tiers run against it.
 - A revert uses the restore wipe (`wipeAndLoad`). It deletes the config too, because the snapshot brings it back.
 - When a new table has a CHECK that needs one of several nullable FKs, add it to `PARENT_CHECK_TABLES` in `wipe.ts`. A first apply still works without it; every re-apply fails.
+- When a unique index counts a NULL foreign key as a value, add its table to `UNIQUE_INDEX_TABLES` in `wipe.ts`, even if no dataset seeds it: the FK-nulling pass makes two rows collide.
 - Keep `externalIntegrationMapping` in the dataset wipe's `PRESERVED_TABLES`: the template job's own marker, with its snapshot path, lives there.
 
 ### Dataset content
