@@ -118,7 +118,7 @@ The **Sync Activity** tab lists each operation's **Status**, **Entity**, **Direc
 
 After repeated failed sign-ins, Carbon disconnects the integration and notifies the person who configured it. Nothing reaches the ledger until it is connected again.
 
-Weekly reconciliation writes the **Sync Tie-Out** report under **Accounting → Reports → Sync Tie-Out**. Each row compares **Posted**, **Synced**, and **Provider** balances for one accounting period, account, and integration. The report flags **Internal** and **External Delta** values.
+Weekly reconciliation writes the **Sync Tie-Out** report under **Accounting → Reports → Sync Tie-Out**. Each row compares **Posted**, **Synced**, and **Provider** balances for one accounting period, account, and integration. The report flags **Internal** and **External Delta** values. **Provider** counts only the journal entries Carbon sent, so other activity in the accounting system never shows as a difference. Accounts mapped to the same provider account are marked **Shared** and compared as one group: each shows the group's **Provider** and **External Delta**.
 
 <Callout type="tip" title="Sync Activity is for operators, Tie-Out is for the books">
 Use Sync Activity to inspect individual operations. Use Tie-Out to compare ledgers by account and period. Sync Activity links to the integration's tie-out summary.

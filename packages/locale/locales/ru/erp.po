@@ -30313,6 +30313,9 @@ msgstr "Общий раздел (удален)"
 msgid "Shared Sections"
 msgstr "Общие разделы"
 
+msgid "Shared with {sharedLabel}"
+msgstr "Общий с {sharedLabel}"
+
 msgid "Shelf life"
 msgstr "срок хранения"
 

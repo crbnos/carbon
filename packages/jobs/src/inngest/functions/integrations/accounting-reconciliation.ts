@@ -55,9 +55,13 @@ import { getLogger } from "@carbon/logger";
  *     - providerAmount: the remote journals' debit-signed per-account
  *       sums, reusing the presence check's fetches (never fetched twice)
  *       and mapped back to Carbon accounts via the account-mapping rows;
- *       NULL for cells no successful fetch covered;
+ *       NULL for cells no successful fetch covered. Only journals Carbon
+ *       pushed are read, so the provider's other activity is never in it.
+ *       Accounts mapped to one provider account each carry the amount they
+ *       share;
  *     - internalDelta = carbonPosted − (synced+docBacked+excluded+
- *       pending+blocked); externalDelta = synced − provider.
+ *       pending+blocked); externalDelta = synced − provider, with the
+ *       synced amounts of accounts that share a provider account summed.
  *
  *     Rows upsert on the (companyId, integration, accountingPeriodId,
  *     accountId) cell via the service role — the table has no write RLS.
@@ -79,6 +83,7 @@ import {
   getNettedPositiveCents,
   getOperationTieOutBucket,
   getPositiveCents,
+  getRemoteAccountOwners,
   getSyncOperationActor,
   getTieOutScopeStart,
   getUtcDateString,
@@ -368,7 +373,7 @@ type TieOutJournal = {
  * Returns the number of cells written. Makes NO provider calls — the
  * external side reuses the presence check's fetches.
  */
-async function computeTieOutForCompany(args: {
+export async function computeTieOutForCompany(args: {
   client: ReturnType<typeof getCarbonServiceRole>;
   database: SyncContext["database"];
   companyId: string;
@@ -613,6 +618,18 @@ async function computeTieOutForCompany(args: {
     .orderBy("entityId", "asc")
     .execute();
   const remoteRefIndex = buildRemoteAccountRefIndex(accountMappingRows);
+  const remoteOwners = getRemoteAccountOwners(
+    accountMappingRows,
+    remoteRefIndex
+  );
+  const sharedCellKey = (key: string) => {
+    const [periodId = "", accountId = ""] = key.split("::");
+    return cellKey(periodId, remoteOwners.get(accountId) ?? accountId);
+  };
+  const sharedSyncedCells = new Map<string, number>();
+  for (const [key, cents] of bucketCells.synced) {
+    addCents(sharedSyncedCells, sharedCellKey(key), cents);
+  }
 
   const reversalRowByOriginalId = new Map<string, TieOutJournal>();
   for (const journal of journals) {
@@ -689,13 +706,12 @@ async function computeTieOutForCompany(args: {
     const cents: TieOutCellCents = {
       carbonPostedCents: carbonPostedCells.get(key) ?? 0,
       syncedCents: bucketCells.synced.get(key) ?? 0,
+      sharedSyncedCents: sharedSyncedCells.get(sharedCellKey(key)) ?? 0,
       docBackedCents: bucketCells.docBacked.get(key) ?? 0,
       excludedCents: bucketCells.excluded.get(key) ?? 0,
       pendingCents: bucketCells.pending.get(key) ?? 0,
       blockedCents: bucketCells.blocked.get(key) ?? 0,
-      providerCents: providerCells.has(key)
-        ? (providerCells.get(key) ?? 0)
-        : null
+      providerCents: providerCells.get(sharedCellKey(key)) ?? null
     };
     const { internalDeltaCents, externalDeltaCents } =
       computeTieOutDeltas(cents);

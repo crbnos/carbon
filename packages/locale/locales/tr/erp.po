@@ -30313,6 +30313,9 @@ msgstr "Ortak bölüm (silindi)"
 msgid "Shared Sections"
 msgstr "Paylaşılan Bölümler"
 
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} ile paylaşılıyor"
+
 msgid "Shelf life"
 msgstr "Raf ömrü"
 

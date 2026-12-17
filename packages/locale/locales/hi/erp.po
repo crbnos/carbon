@@ -30313,6 +30313,9 @@ msgstr "साझा अनुभाग (हटाया गया)"
 msgid "Shared Sections"
 msgstr "साझा अनुभाग"
 
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} के साथ साझा"
+
 msgid "Shelf life"
 msgstr "शेल्फ लाइफ"
 

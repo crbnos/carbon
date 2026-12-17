@@ -11151,6 +11151,8 @@ export async function getJournalSyncCompleteness(
  * carbonPostedAmount = syncedAmount + docBackedAmount + excludedAmount +
  * pendingAmount + blockedAmount (internalDelta) and syncedAmount =
  * providerAmount (externalDelta, null until the provider side is fetched).
+ * Accounts mapped to one provider account are compared as a group: each of
+ * their cells carries the group's providerAmount and externalDelta.
  * The table is not in the generated DB types yet, so the query builder is
  * cast and the row payload typed locally — same pattern as
  * @carbon/ee/accounting core/operations.ts.
@@ -11175,6 +11177,8 @@ export type AccountingSyncTieOutCell = {
 
 export type AccountingSyncTieOutListItem = AccountingSyncTieOutCell & {
   account: { number: string | null; name: string } | null;
+  /** The other accounts mapped to the same provider account. */
+  sharedWith: { number: string | null; name: string }[];
   accountingPeriod: {
     startDate: string;
     endDate: string;
@@ -11183,7 +11187,8 @@ export type AccountingSyncTieOutListItem = AccountingSyncTieOutCell & {
   } | null;
 };
 
-/** Attach account (number/name) + period identity to raw tie-out rows. */
+/** Attach account (number/name), the accounts sharing its provider account
+ *  and period identity to raw tie-out rows. */
 async function joinTieOutCells(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -11196,7 +11201,49 @@ async function joinTieOutCells(
     return { data: [], error: null };
   }
 
-  const accountIds = [...new Set(cells.map((cell) => cell.accountId))];
+  const mappings = await fetchAllFromTable<{
+    integration: string;
+    entityId: string;
+    externalId: string;
+  }>(
+    client,
+    "externalIntegrationMapping",
+    "integration, entityId, externalId",
+    (query: any) =>
+      query
+        .eq("companyId", companyId)
+        .eq("entityType", "account")
+        .in("integration", [...new Set(cells.map((cell) => cell.integration))])
+        .not("externalId", "is", null)
+        .order("id", { ascending: true })
+  );
+  if (mappings.error) return { data: null, error: mappings.error };
+  const mappingRows = mappings.data ?? [];
+  const remoteAccountByAccount = new Map<string, string>();
+  const accountsByRemoteAccount = new Map<string, string[]>();
+  for (const { integration, entityId, externalId } of mappingRows) {
+    const remoteAccount = `${integration}:${externalId}`;
+    remoteAccountByAccount.set(`${integration}:${entityId}`, remoteAccount);
+    accountsByRemoteAccount.set(remoteAccount, [
+      ...(accountsByRemoteAccount.get(remoteAccount) ?? []),
+      entityId
+    ]);
+  }
+  const sharedAccountIds = (cell: AccountingSyncTieOutCell) => {
+    const remoteAccount = remoteAccountByAccount.get(
+      `${cell.integration}:${cell.accountId}`
+    );
+    return (
+      (remoteAccount && accountsByRemoteAccount.get(remoteAccount)) ||
+      []
+    ).filter((id) => id !== cell.accountId);
+  };
+
+  const accountIds = [
+    ...new Set(
+      cells.flatMap((cell) => [cell.accountId, ...sharedAccountIds(cell)])
+    )
+  ];
   const periodIds = [...new Set(cells.map((cell) => cell.accountingPeriodId))];
 
   const [accounts, periods] = await Promise.all([
@@ -11226,6 +11273,10 @@ async function joinTieOutCells(
         account: account
           ? { number: account.number, name: account.name }
           : null,
+        sharedWith: sharedAccountIds(cell).flatMap((id) => {
+          const shared = accountById.get(id);
+          return shared ? [{ number: shared.number, name: shared.name }] : [];
+        }),
         accountingPeriod: period
           ? {
               startDate: period.startDate,

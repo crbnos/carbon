@@ -104,6 +104,9 @@ export default function SyncTieOutCellRoute() {
   const accountLabel = cell.account
     ? [cell.account.number, cell.account.name].filter(Boolean).join(" · ")
     : cell.accountId;
+  const sharedLabel = cell.sharedWith
+    .map((account) => account.number ?? account.name)
+    .join(", ");
   const integrationLabel =
     INTEGRATION_LABELS[cell.integration] ?? cell.integration;
 
@@ -131,6 +134,12 @@ export default function SyncTieOutCellRoute() {
           <DrawerTitle>{accountLabel}</DrawerTitle>
           <DrawerDescription>
             {periodLabel} · {integrationLabel}
+            {sharedLabel && (
+              <>
+                {" · "}
+                <Trans>Shared with {sharedLabel}</Trans>
+              </>
+            )}
           </DrawerDescription>
         </DrawerHeader>
         <DrawerBody className="gap-4">

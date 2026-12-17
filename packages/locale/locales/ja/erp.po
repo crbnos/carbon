@@ -30313,6 +30313,9 @@ msgstr "共有セクション（削除済み）"
 msgid "Shared Sections"
 msgstr "共有セクション"
 
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} と共有"
+
 msgid "Shelf life"
 msgstr "保存期間"
 

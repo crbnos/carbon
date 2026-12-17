@@ -30313,6 +30313,9 @@ msgstr "Seção compartilhada (excluída)"
 msgid "Shared Sections"
 msgstr "Seções Compartilhadas"
 
+msgid "Shared with {sharedLabel}"
+msgstr "Compartilhada com {sharedLabel}"
+
 msgid "Shelf life"
 msgstr "Vida de prateleira"
 

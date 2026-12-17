@@ -30313,6 +30313,9 @@ msgstr "Sekcja współdzielona (usunięta)"
 msgid "Shared Sections"
 msgstr "Sekcje wspólne"
 
+msgid "Shared with {sharedLabel}"
+msgstr "Wspólne z {sharedLabel}"
+
 msgid "Shelf life"
 msgstr "Okres przydatności"
 
