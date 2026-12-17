@@ -435,6 +435,15 @@ describe("payment whose push link is gone", () => {
     expect(payment({})).toEqual(["enqueue"]);
   });
 
+  it("records no push for a payment pulled from the provider", () => {
+    const pulled = { latestOperation: null, hasMappingWithExternalId: true };
+    expect(payment(pulled)).toEqual(["nothing"]);
+    // Carbon made part of it: the push sends the settlements still missing.
+    expect(payment({ ...pulled, hasUnvoidedPushMapping: true })).toEqual([
+      "enqueue"
+    ]);
+  });
+
   it("leaves a payment whose push is linked", () => {
     expect(
       payment({ hasMappingWithExternalId: true, hasUnvoidedPushMapping: true })
