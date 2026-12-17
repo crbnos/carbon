@@ -13,6 +13,7 @@ export * from "./core/credit-reason-item";
 export * from "./core/dimension-mapping";
 export * from "./core/document-costing";
 export * from "./core/external-mapping";
+export * from "./core/go-live-hold";
 export * from "./core/history";
 export * from "./core/memo-party";
 export * from "./core/memo-void";

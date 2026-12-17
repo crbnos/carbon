@@ -12,9 +12,9 @@ import {
   proposeAccountMatchesByCode,
   proposeAccountMatchesByType
 } from "./account-mapping";
+import type { PostingSyncFamily } from "./go-live-hold";
 import {
   type JournalEntrySourceType,
-  type PostingSyncFamily,
   PostingSyncSettingsSchema
 } from "./models";
 import type { PostingSyncSettings } from "./posting";

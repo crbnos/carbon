@@ -8,11 +8,11 @@ import { sql } from "kysely";
 import type z from "zod";
 import type { EffectivePostingSyncSettings } from "../../sync/delegation";
 import { createMappingService } from "./external-mapping";
+import type { PostingSyncFamily } from "./go-live-hold";
 import {
   JOURNAL_ENTRY_SOURCE_TYPES,
   type JournalEntrySourceType,
   POSTING_POLICY,
-  type PostingSyncFamily,
   type ProviderChartAccountSchema,
   type UpsertAccountMappingSchema
 } from "./models";

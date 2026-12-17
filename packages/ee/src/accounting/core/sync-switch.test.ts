@@ -8,17 +8,21 @@ import {
   selectUnmappedRequiredAccounts
 } from "./account-mapping";
 import {
-  DEFAULT_SYNC_CONFIG,
-  isAccountingSyncEnabled,
-  type LedgerProfile,
-  metadataOnConnect,
-  pendingOrganizationChange,
-  syncEnabledOnConnect,
-  syncSwitchBlockers,
   syncHoldDate,
   withFamilyStartDates,
   withGoLiveDate
+} from "./go-live-hold";
+import {
+  DEFAULT_SYNC_CONFIG,
+  isAccountingSyncEnabled,
+  syncEnabledOnConnect
 } from "./models";
+import {
+  type LedgerProfile,
+  metadataOnConnect,
+  pendingOrganizationChange,
+  syncSwitchBlockers
+} from "./organization-change";
 
 describe("isAccountingSyncEnabled", () => {
   it("treats a row that predates the switch as on", () => {
