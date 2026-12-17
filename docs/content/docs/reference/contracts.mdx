@@ -41,7 +41,7 @@ A new service contract opens a five-step setup. A project contract has four, wit
   <Status name="Ended">The end date has passed and every planned invoice has been drafted. Read-only.</Status>
 </StatusFlow>
 
-**"Confirm"** checks that the contract has lines, that each names an item the contract allows (a Service item; on a project contract, a Part too), and that each recurring line has a rate unit. Each line's invoices must add up to its total, and its revenue must equal what it bills. After that, terms and lines change only through [Amend](#amendments); only **"Contract Type"**, **"Invoicing"** and **"Notes"** stay editable. **"Delete Contract"** is for drafts only.
+**"Confirm"** checks that the contract has lines, that each names an item the contract allows (a Service item; on a project contract, a Part too), and that each recurring line has a rate unit. Each line's invoices must add up to its total, and its revenue must equal what it bills. A service contract whose first unbilled day is more than a year back is refused, because confirming would invoice every period since then at once: correct **"Start Date"**, or set **"Billed Through"** for a contract invoiced elsewhere until now. After that, terms and lines change only through [Amend](#amendments); only **"Contract Type"**, **"Invoicing"** and **"Notes"** stay editable. **"Delete Contract"** is for drafts only.
 
 The daily billing job sets a contract to Ended once its end date has passed and nothing is left to draft. An open-ended contract runs until you cancel it.
 
