@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../utils/formats";
 import PurchaseOrderEmail from "../PurchaseOrderEmail";
 
 const company = {
@@ -102,7 +103,7 @@ export default function PurchaseOrderEmailPreview() {
   return (
     <PurchaseOrderEmail
       company={company}
-      locale="en-US"
+      formats={DEFAULT_DOCUMENT_FORMATS}
       purchaseOrder={purchaseOrder}
       purchaseOrderLines={purchaseOrderLines}
       purchaseOrderLocations={purchaseOrderLocations}

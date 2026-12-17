@@ -77,7 +77,9 @@ export const path = {
         generatePath(
           `${api}/suggested-allocation?itemId=${itemId}&locationId=${locationId}&quantity=${quantity}${operationId ? `&operationId=${operationId}` : ""}`
         ),
-      systemStatus: `${api}/system-status`
+      systemStatus: `${api}/system-status`,
+      unitStepRecords: (operationId: string, trackedEntityId: string) =>
+        `${api}/unit-step-records?${new URLSearchParams({ operationId, trackedEntityId })}`
     },
     assembly: (id: string) => generatePath(`${x}/assembly/${id}`),
     assigned: `${x}/assigned`,
@@ -280,6 +282,9 @@ export const path = {
     pickingLineQuantity: (id: string) =>
       generatePath(`${x}/picking/${id}/line/quantity`),
     pickingStatus: (id: string) => generatePath(`${x}/picking/${id}/status`),
+    pickingScan: (id: string, code?: string) =>
+      generatePath(`${x}/picking/${id}/scan`) +
+      (code === undefined ? "" : `?code=${encodeURIComponent(code)}`),
     pickingTracked: (id: string, lineId: string) =>
       generatePath(`${x}/picking/${id}/tracked/${lineId}`),
     printingSettings: `${ERP_URL}/x/settings/printing`,

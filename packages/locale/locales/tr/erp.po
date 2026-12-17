@@ -2187,6 +2187,9 @@ msgstr "Bir işin durumu değiştirildi"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Fatura muhasebeleştirme tarihine sahip bir muhasebe fişi, satırın muhasebeleştirilmiş tutarını yeni hesaba taşır. Dönem açık olmalıdır."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Bir Kanban bir stok transferi oluşturur"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Bir işçilik kategorisi, içindeki kişilerin maliyet ve faturalandırma oranlarını belirler."
 
@@ -2713,6 +2716,21 @@ msgstr "Bir adım, bağlı olduğu adımlar bitti veya iptal edildi olduğunda b
 
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
+
+msgid "A stock transfer is created"
+msgstr "Bir stok transferi oluşturulduğunda"
+
+msgid "A stock transfer is deleted"
+msgstr "Bir stok transferi silindiğinde"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Bir stok transferinin atananı değiştiğinde"
+
+msgid "A stock transfer's location changes"
+msgstr "Bir stok transferinin lokasyonu değiştiğinde"
+
+msgid "A stock transfer's status changes"
+msgstr "Bir stok transferinin durumu değiştiğinde"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Bir operasyon'un yerleştirilmiş zaman aralığı için iş merkezi veya operatör'ün saklı bir rezervasyonu — bir planlama çalışmasının gerçekleştirilmiş çıktısı ve Tahmin'in çizdiği şey."
@@ -5820,11 +5838,17 @@ msgstr "Otomatik uygula"
 msgid "Auto arrange"
 msgstr "Otomatik düzenle"
 
+msgid "Auto release"
+msgstr "Otomatik serbest bırakma"
+
 msgid "Auto Release"
 msgstr "Otomatik Serbest Bırakma"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Bir işi otomatik olarak başlatmak için Otomatik Serbest Bırakma etkinleştirilmelidir"
+
+msgid "Auto start job"
+msgstr "Otomatik iş emri başlatma"
 
 msgid "Auto Start Job"
 msgstr "Otomatik İş Başlatma"
@@ -8323,8 +8347,14 @@ msgstr "Tamamlandı"
 msgid "Completed <0/>"
 msgstr "Tamamlandı <0/>"
 
+msgid "Completed at"
+msgstr "Tamamlanma tarihi"
+
 msgid "Completed At"
 msgstr "Tamamlanma Tarihi"
+
+msgid "Completed barcode override"
+msgstr "Tamamlanma barkodu geçersiz kılma"
 
 msgid "Completed date"
 msgstr "Tamamlanma tarihi"
@@ -10569,6 +10599,9 @@ msgstr "Son tarih"
 msgid "Date Due"
 msgstr "Vade Tarihi"
 
+msgid "Date format"
+msgstr "Tarih biçimi"
+
 msgid "Date from"
 msgstr "Başlangıç tarihi"
 
@@ -11967,6 +12000,9 @@ msgstr "Belge içeriği"
 
 msgid "Document Control"
 msgstr "Belge Yönetimi"
+
+msgid "Document Language and Formats"
+msgstr "Belge dili ve biçimleri"
 
 msgid "Document template"
 msgstr "Belge şablonu"
@@ -14985,6 +15021,12 @@ msgstr "FLSA Durumu"
 msgid "Focus on {label}"
 msgstr "Şuna odaklan: {label}"
 
+msgid "Follow company ({example})"
+msgstr "Şirketle aynı ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Şablonla aynı ({example})"
+
 msgid "Follows"
 msgstr "Takip eder"
 
@@ -15186,6 +15228,9 @@ msgstr "Hiçbir iş emri veya siparişe ayrılmamış stoktan"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Hiçbir iş emri veya siparişe ayrılmamış stoktan. Rezerve stok kullanılsaydı {0}"
+
+msgid "From storage unit"
+msgstr "Depolama biriminden"
 
 msgid "From Storage Unit"
 msgstr "Depolama biriminden"
@@ -17980,6 +18025,9 @@ msgstr "İşçilik Garantisi Sona Eriyor"
 
 msgid "Language"
 msgstr "Dil"
+
+msgid "Language and formats"
+msgstr "Dil ve biçimler"
 
 msgid "Large"
 msgstr "Büyük"
@@ -22504,6 +22552,9 @@ msgstr "Numara"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Satın alma siparişine karşı teslim alınan her partiyi, satın alma siparişi numarası ve teslim alındığı gün ile numaralandırın; örneğin PO000123-20261116. Aynı gün ikinci bir teslimat -2 alır."
 
+msgid "Number format"
+msgstr "Sayı biçimi"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Satın alma birimi başına envanter birimi sayısı"
 
@@ -22677,6 +22728,9 @@ msgstr "Kirada"
 
 msgid "On Sales Order"
 msgstr "Satış Siparişi'nde"
+
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Fire durumunda operatör yedek parçayı raftan alabilir"
 
 msgid "On Storage Unit"
 msgstr "Depolama biriminde"
@@ -23318,6 +23372,9 @@ msgstr "Operatör"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Operatöre bir uyarı verilir. Stok yine de geçer."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operatör Fire Yedeğini Alır"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "Operatör farklı bir parti/seri seçmelidir."
 
@@ -23326,6 +23383,9 @@ msgstr "Operatör bu adımı kaydetmelidir"
 
 msgid "Operator or device"
 msgstr "Operatör veya cihaz"
+
+msgid "Operator picks scrap replacement"
+msgstr "Operatörün fire yedeğini toplaması"
 
 msgid "Operator Pool"
 msgstr "Operatör Havuzu"
@@ -24166,6 +24226,9 @@ msgstr "PDF Önizleme"
 
 msgid "PDF Watermark"
 msgstr "PDF Filigranı"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF'ler ve bunları taşıyan e-postalar tarihleri ve sayıları bu şekilde yazar. Bir belge şablonu veya tek bir belge kendi biçimini belirleyebilir."
 
 msgid "Peg"
 msgstr "Talep Bağlaması"
@@ -25764,6 +25827,9 @@ msgstr "Siparişe göre satın alma"
 
 msgid "Purchase Unit of Measure"
 msgstr "Satın alma ölçü birimi"
+
+msgid "Purchase unit of measure code"
+msgstr "Satın alma ölçü birimi kodu"
 
 msgid "Purchase Unit:"
 msgstr "Satın Alma Birimi:"
@@ -27485,6 +27551,9 @@ msgstr "PDF'yi değiştirmek bu belgede tüm balon yerleştirmelerini kaldırır
 
 msgid "Replenishment"
 msgstr "Yenileştirme"
+
+msgid "Replenishment level"
+msgstr "Yenileme seviyesi"
 
 msgid "Replenishment Level"
 msgstr "Yenileme Seviyesi"
@@ -30675,6 +30744,9 @@ msgstr "Tüm tarafların güvendiği tek bir envanter numarası göster"
 msgid "Show parent items"
 msgstr "Üst öğeleri göster"
 
+msgid "Show QR codes"
+msgstr "QR kodlarını göster"
+
 msgid "Show raw"
 msgstr "Ham göster"
 
@@ -30698,6 +30770,9 @@ msgstr "{label} üzerindeki öğeleri göster"
 
 msgid "Show Trailing Zeros"
 msgstr "Sondaki Sıfırları Göster"
+
+msgid "Show work instructions"
+msgstr "İş talimatlarını göster"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31443,6 +31518,9 @@ msgstr "Stok boyutu — örn. levha kalınlığı veya çubuk çapı"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Hiçbir projenin sahip olmadığı stok. Proje stoku olan bir proje, önce kendi stokunu, sonra bunu çeker; satış sevkiyatı gibi diğer her talep, sadece bunu çeker."
+
+msgid "Stock transfer"
+msgstr "Stok transferi"
 
 msgid "Stock Transfer"
 msgstr "Stok Transfer"
@@ -36409,6 +36487,9 @@ msgstr "Boyut eşitleme ayarları güncellendi"
 
 msgid "Updated dispatch status"
 msgstr "Bakım emri durumu güncellendi"
+
+msgid "Updated document language and formats"
+msgstr "Belge dili ve biçimleri güncellendi"
 
 msgid "Updated job status"
 msgstr "İş emri durumu güncellendi"

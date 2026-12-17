@@ -12,7 +12,6 @@ export function HeaderBlock({ data }: { data: StockTransferData }) {
       title={data.documentTitle}
       documentId={data.documentNumber}
       date={data.stockTransfer?.createdAt}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

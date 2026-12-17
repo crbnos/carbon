@@ -2187,6 +2187,9 @@ msgstr "किसी नौकरी की स्थिति में पर�
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "चालान की पोस्टिंग तिथि वाला जर्नल पंक्ति की पोस्ट की गई राशि को नए खाते में स्थानांतरित करता है। अवधि खुली होनी चाहिए।"
 
+msgid "A kanban creates a stock transfer"
+msgstr "कानबान एक स्टॉक स्थानांतरण बनाता है"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "एक श्रम श्रेणी इसमें लोगों की लागत और बिलिंग दरें निर्धारित करती है।"
 
@@ -2713,6 +2716,21 @@ msgstr "कोई चरण तभी शुरू हो सकता है �
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
+
+msgid "A stock transfer is created"
+msgstr "स्टॉक स्थानांतरण बनाया जाता है"
+
+msgid "A stock transfer is deleted"
+msgstr "स्टॉक स्थानांतरण हटाया जाता है"
+
+msgid "A stock transfer's assignee changes"
+msgstr "स्टॉक स्थानांतरण का असाइनी बदलता है"
+
+msgid "A stock transfer's location changes"
+msgstr "स्टॉक स्थानांतरण का स्थान बदलता है"
+
+msgid "A stock transfer's status changes"
+msgstr "स्टॉक स्थानांतरण की स्थिति बदलती है"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "एक वर्क सेंटर या ऑपरेटर की एक संग्रहीत बुकिंग एक ऑपरेशन की रखी गई समय अवधि के लिए — एक शेड्यूलिंग रन का मूर्त आउटपुट, और जो पूर्वानुमान में दिखाई देता है।"
@@ -5820,11 +5838,17 @@ msgstr "स्वचालित रूप से लागू करें"
 msgid "Auto arrange"
 msgstr "ऑटो व्यवस्था"
 
+msgid "Auto release"
+msgstr "स्वतः जारी करना"
+
 msgid "Auto Release"
 msgstr "स्वचालित जारी करें"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "जॉब को स्वचालित रूप से शुरू करने के लिए स्वचालित जारी करना सक्षम होना चाहिए"
+
+msgid "Auto start job"
+msgstr "जॉब स्वतः प्रारंभ करें"
 
 msgid "Auto Start Job"
 msgstr "ऑटो स्टार्ट जॉब"
@@ -8323,8 +8347,14 @@ msgstr "पूर्ण"
 msgid "Completed <0/>"
 msgstr "पूर्ण <0/>"
 
+msgid "Completed at"
+msgstr "पूर्ण होने का समय"
+
 msgid "Completed At"
 msgstr "पूर्ण किया गया"
+
+msgid "Completed barcode override"
+msgstr "पूर्ण बारकोड ओवरराइड"
 
 msgid "Completed date"
 msgstr "पूर्ण तारीख"
@@ -10569,6 +10599,9 @@ msgstr "देय तारीख"
 msgid "Date Due"
 msgstr "देय तारीख"
 
+msgid "Date format"
+msgstr "तारीख प्रारूप"
+
 msgid "Date from"
 msgstr "तारीख से"
 
@@ -11967,6 +12000,9 @@ msgstr "दस्तावेज़ सामग्री"
 
 msgid "Document Control"
 msgstr "दस्तावेज़ नियंत्रण"
+
+msgid "Document Language and Formats"
+msgstr "दस्तावेज़ की भाषा और प्रारूप"
 
 msgid "Document template"
 msgstr "दस्तावेज़ टेम्पलेट"
@@ -14985,6 +15021,12 @@ msgstr "FLSA स्थिति"
 msgid "Focus on {label}"
 msgstr "{label} पर ध्यान केंद्रित करें"
 
+msgid "Follow company ({example})"
+msgstr "कंपनी के अनुसार ({example})"
+
+msgid "Follow template ({example})"
+msgstr "टेम्पलेट के अनुसार ({example})"
+
 msgid "Follows"
 msgstr "अनुसरण करता है"
 
@@ -15186,6 +15228,9 @@ msgstr "वह स्टॉक जिसे किसी जॉब या ऑर
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "वह स्टॉक जिसे किसी जॉब या ऑर्डर ने आरक्षित नहीं किया है। आरक्षित स्टॉक इस्तेमाल होता तो {0}"
+
+msgid "From storage unit"
+msgstr "भंडारण इकाई से"
 
 msgid "From Storage Unit"
 msgstr "भंडारण इकाई से"
@@ -17980,6 +18025,9 @@ msgstr "श्रम वारंटी समाप्त"
 
 msgid "Language"
 msgstr "भाषा"
+
+msgid "Language and formats"
+msgstr "भाषा और प्रारूप"
 
 msgid "Large"
 msgstr "बड़ा"
@@ -22504,6 +22552,9 @@ msgstr "संख्या"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "क्रय आदेश के विरुद्ध प्राप्त हर बैच को क्रय आदेश और प्राप्ति की तारीख के साथ नंबर दिया जाता है, जैसे PO000123-20261116। उसी दिन दूसरी डिलीवरी को -2 मिलता है।"
 
+msgid "Number format"
+msgstr "संख्या प्रारूप"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "प्रति क्रय इकाई इन्वेंटरी इकाइयों की संख्या"
 
@@ -22677,6 +22728,9 @@ msgstr "किराये पर"
 
 msgid "On Sales Order"
 msgstr "विक्रय आदेश पर"
+
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "स्क्रैप होने पर, ऑपरेटर शेल्फ से प्रतिस्थापन ले सकता है"
 
 msgid "On Storage Unit"
 msgstr "भंडारण इकाई पर"
@@ -23318,6 +23372,9 @@ msgstr "ऑपरेटर"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "ऑपरेटर को एक चेतावनी मिलती है। स्टॉक अभी भी आगे बढ़ता है।"
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "ऑपरेटर को स्क्रैप प्रतिस्थापन मिलता है"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "ऑपरेटर को एक अलग बैच/सीरीज़ चुननी होगी।"
 
@@ -23326,6 +23383,9 @@ msgstr "ऑपरेटर को इस चरण को रिकॉर्ड 
 
 msgid "Operator or device"
 msgstr "ऑपरेटर या डिवाइस"
+
+msgid "Operator picks scrap replacement"
+msgstr "ऑपरेटर द्वारा स्क्रैप प्रतिस्थापन की पिकिंग"
 
 msgid "Operator Pool"
 msgstr "ऑपरेटर पूल"
@@ -24166,6 +24226,9 @@ msgstr "PDF पूर्वावलोकन"
 
 msgid "PDF Watermark"
 msgstr "PDF वॉटरमार्क"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF और उन्हें भेजने वाले ईमेल में दिनांक और संख्याएँ इसी तरह छपती हैं। कोई दस्तावेज़ टेम्पलेट या एक दस्तावेज़ अपने अलग प्रारूप तय कर सकता है।"
 
 msgid "Peg"
 msgstr "खूंटी"
@@ -25764,6 +25827,9 @@ msgstr "खरीद से ऑर्डर"
 
 msgid "Purchase Unit of Measure"
 msgstr "खरीद माप की इकाई"
+
+msgid "Purchase unit of measure code"
+msgstr "क्रय माप की इकाई कोड"
 
 msgid "Purchase Unit:"
 msgstr "खरीद इकाई:"
@@ -27485,6 +27551,9 @@ msgstr "PDF को बदलने से इस दस्तावेज़ प
 
 msgid "Replenishment"
 msgstr "पुनःपूर्ति"
+
+msgid "Replenishment level"
+msgstr "पुनःभरण स्तर"
 
 msgid "Replenishment Level"
 msgstr "पुनर्पूरण स्तर"
@@ -30675,6 +30744,9 @@ msgstr "एक इन्वेंटरी नंबर दिखाएं ज�
 msgid "Show parent items"
 msgstr "माता-पिता की वस्तुओं को दिखाएं"
 
+msgid "Show QR codes"
+msgstr "QR कोड दिखाएं"
+
 msgid "Show raw"
 msgstr "कच्चा दिखाएं"
 
@@ -30698,6 +30770,9 @@ msgstr "{label} पर आइटम्स दिखाएं"
 
 msgid "Show Trailing Zeros"
 msgstr "अनुगामी शून्य दिखाएं"
+
+msgid "Show work instructions"
+msgstr "कार्य निर्देश दिखाएँ"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31443,6 +31518,9 @@ msgstr "स्टॉक आकार — उदा. शीट मोटाई �
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "स्टॉक जिसका कोई प्रोजेक्ट मालिक नहीं है। प्रोजेक्ट स्टॉक वाला एक प्रोजेक्ट पहले अपना स्टॉक खींचता है और फिर यह; हर दूसरी मांग, जैसे एक बिक्री शिपमेंट, केवल यह खींचता है।"
+
+msgid "Stock transfer"
+msgstr "स्टॉक स्थानांतरण"
 
 msgid "Stock Transfer"
 msgstr "स्टॉक स्थानांतरण"
@@ -36409,6 +36487,9 @@ msgstr "आयाम सिंक सेटिंग्स अपडेट क�
 
 msgid "Updated dispatch status"
 msgstr "डिस्पैच स्थिति अपडेट की गई"
+
+msgid "Updated document language and formats"
+msgstr "दस्तावेज़ की भाषा और प्रारूप अपडेट किए गए"
 
 msgid "Updated job status"
 msgstr "जॉब स्थिति अपडेट की गई"

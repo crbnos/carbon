@@ -86,7 +86,7 @@ export function LineItemsBlock({
           const row = data.values.row(
             "line",
             line.id,
-            buildStockTransferLineVars(line, index + 1, t("any"))
+            buildStockTransferLineVars(line, index + 1, t("any"), data)
           );
           const barcodeDataUrl = generateBarcode(line.itemReadableId ?? "");
           let pickUrl = `${getAppUrl()}/api/stock-transfer/${line.id}/pick`;

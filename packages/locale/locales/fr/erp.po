@@ -2187,6 +2187,9 @@ msgstr "Le statut d'un travail change"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Une écriture datée de la date de comptabilisation de la facture transfère le montant comptabilisé de la ligne vers le nouveau compte. La période doit être ouverte."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Un kanban crée un transfert de stock"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Une catégorie de main-d'œuvre définit le coût et les taux de facturation des personnes qu'elle contient."
 
@@ -2713,6 +2716,21 @@ msgstr "Une étape ne peut démarrer que lorsque les étapes dont elle dépend s
 
 msgid "A step needs a name."
 msgstr "Une étape doit avoir un nom."
+
+msgid "A stock transfer is created"
+msgstr "Un transfert de stock est créé"
+
+msgid "A stock transfer is deleted"
+msgstr "Un transfert de stock est supprimé"
+
+msgid "A stock transfer's assignee changes"
+msgstr "L’assigné d’un transfert de stock change"
+
+msgid "A stock transfer's location changes"
+msgstr "Le site d’un transfert de stock change"
+
+msgid "A stock transfer's status changes"
+msgstr "Le statut d’un transfert de stock change"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Une réservation stockée d'un poste de travail ou d'un opérateur pour la durée planifiée d'une opération — le résultat matérialisé d'une exécution de planning, et ce que la Prévision affiche."
@@ -5820,11 +5838,17 @@ msgstr "Appliquer automatiquement"
 msgid "Auto arrange"
 msgstr "Arrangement automatique"
 
+msgid "Auto release"
+msgstr "Lancement automatique"
+
 msgid "Auto Release"
 msgstr "Lancement automatique"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Le lancement automatique doit être activé pour lancer un ordre de fabrication automatiquement"
+
+msgid "Auto start job"
+msgstr "Démarrage automatique de l’ordre de fabrication"
 
 msgid "Auto Start Job"
 msgstr "Démarrage automatique du travail"
@@ -8323,8 +8347,14 @@ msgstr "Terminé"
 msgid "Completed <0/>"
 msgstr "Terminé <0/>"
 
+msgid "Completed at"
+msgstr "Terminé le"
+
 msgid "Completed At"
 msgstr "Complété le"
+
+msgid "Completed barcode override"
+msgstr "Substitution du code-barres terminé"
 
 msgid "Completed date"
 msgstr "Date de réalisation"
@@ -10569,6 +10599,9 @@ msgstr "Date d'échéance"
 msgid "Date Due"
 msgstr "Date d'échéance"
 
+msgid "Date format"
+msgstr "Format de date"
+
 msgid "Date from"
 msgstr "Date du"
 
@@ -11967,6 +12000,9 @@ msgstr "Contenu du document"
 
 msgid "Document Control"
 msgstr "Contrôle des documents"
+
+msgid "Document Language and Formats"
+msgstr "Langue et formats des documents"
 
 msgid "Document template"
 msgstr "Modèle de document"
@@ -14985,6 +15021,12 @@ msgstr "Statut FLSA"
 msgid "Focus on {label}"
 msgstr "Se concentrer sur {label}"
 
+msgid "Follow company ({example})"
+msgstr "Comme la société ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Comme le modèle ({example})"
+
 msgid "Follows"
 msgstr "Suit"
 
@@ -15186,6 +15228,9 @@ msgstr "Stock non affecté à un ordre de fabrication ou à une commande"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Stock non affecté à un ordre de fabrication ou à une commande. {0} si le stock engagé était utilisé"
+
+msgid "From storage unit"
+msgstr "Depuis l’unité de stockage"
 
 msgid "From Storage Unit"
 msgstr "Unité de stockage source"
@@ -17980,6 +18025,9 @@ msgstr "Fin de garantie de main-d'œuvre"
 
 msgid "Language"
 msgstr "Langue"
+
+msgid "Language and formats"
+msgstr "Langue et formats"
 
 msgid "Large"
 msgstr "Grand"
@@ -22504,6 +22552,9 @@ msgstr "Nombre"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Numérotez chaque lot reçu sur un bon de commande avec le numéro du bon de commande et le jour de réception, par exemple PO000123-20261116. Une deuxième livraison le même jour reçoit le suffixe -2."
 
+msgid "Number format"
+msgstr "Format de nombre"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Nombre d'unités d'inventaire par unité d'achat"
 
@@ -22677,6 +22728,9 @@ msgstr "En location"
 
 msgid "On Sales Order"
 msgstr "Sur commande client"
+
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "En cas de rebut, l'opérateur peut prendre le remplacement sur l'étagère"
 
 msgid "On Storage Unit"
 msgstr "Sur l'unité de stockage"
@@ -23318,6 +23372,9 @@ msgstr "Opérateur"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "L'opérateur reçoit un avertissement. Le stock passe quand même."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "L'opérateur récupère le remplacement du rebut"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "L'opérateur doit choisir un lot/numéro de série différent."
 
@@ -23326,6 +23383,9 @@ msgstr "L'opérateur doit enregistrer cette étape"
 
 msgid "Operator or device"
 msgstr "Opérateur ou appareil"
+
+msgid "Operator picks scrap replacement"
+msgstr "L'opérateur prélève le remplacement du rebut"
 
 msgid "Operator Pool"
 msgstr "Pool d'opérateurs"
@@ -24166,6 +24226,9 @@ msgstr "Aperçu PDF"
 
 msgid "PDF Watermark"
 msgstr "Filigrane PDF"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "Les PDF et les e-mails qui les accompagnent affichent ainsi les dates et les nombres. Un modèle de document ou un document particulier peut définir les siens."
 
 msgid "Peg"
 msgstr "Chainage"
@@ -25764,6 +25827,9 @@ msgstr "Achat à la commande"
 
 msgid "Purchase Unit of Measure"
 msgstr "Unité de mesure d'achat"
+
+msgid "Purchase unit of measure code"
+msgstr "Code de l’unité de mesure d’achat"
 
 msgid "Purchase Unit:"
 msgstr "Unité d'achat :"
@@ -27485,6 +27551,9 @@ msgstr "Le remplacement du PDF supprime tous les placements de bulles sur ce doc
 
 msgid "Replenishment"
 msgstr "Réapprovisionnement"
+
+msgid "Replenishment level"
+msgstr "Niveau de réapprovisionnement"
 
 msgid "Replenishment Level"
 msgstr "Niveau de réapprovisionnement"
@@ -30675,6 +30744,9 @@ msgstr "Afficher un seul numéro d'inventaire en lequel l'atelier et le bureau o
 msgid "Show parent items"
 msgstr "Afficher les éléments parents"
 
+msgid "Show QR codes"
+msgstr "Afficher les codes QR"
+
 msgid "Show raw"
 msgstr "Afficher brut"
 
@@ -30698,6 +30770,9 @@ msgstr "Afficher les éléments sur {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Afficher les zéros de fin"
+
+msgid "Show work instructions"
+msgstr "Afficher les modes opératoires"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31443,6 +31518,9 @@ msgstr "Taille du stock — p. ex. épaisseur de tôle ou diamètre de barre"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Stock qu'aucun projet ne possède. Un projet avec stock de projet utilise son propre stock d'abord puis celui-ci ; tous les autres besoins, comme une expédition de vente, utilisent uniquement celui-ci."
+
+msgid "Stock transfer"
+msgstr "Transfert de stock"
 
 msgid "Stock Transfer"
 msgstr "Transfert de stock"
@@ -36409,6 +36487,9 @@ msgstr "Paramètres de synchronisation d'axe analytique mis à jour"
 
 msgid "Updated dispatch status"
 msgstr "Statut d'intervention de maintenance mise à jour"
+
+msgid "Updated document language and formats"
+msgstr "Langue et formats des documents mis à jour"
 
 msgid "Updated job status"
 msgstr "Statut de l'ordre de fabrication mis à jour"

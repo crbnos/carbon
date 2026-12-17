@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { salesInvoicePostValidator } from "~/modules/invoicing/invoicing.models";
 
@@ -17,8 +16,7 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.invoicing.postSalesInvoice({
     ...input.data,
     invoiceId: input.params.invoiceId,
-    acknowledged: input.formData?.get("acknowledged") === "true",
-    locale: getPreferenceHeaders(args.request).locale
+    acknowledged: input.formData?.get("acknowledged") === "true"
   });
   if (result.error?.category === "conflict") {
     // Each refused confirmation starts a fresh preview, even when the

@@ -321,8 +321,7 @@ test("a send that fails after the post keeps the invoice posted, stamps the erro
     invoiceId,
     notification: "Email",
     customerContact: `${company.prefix}-no-contact`,
-    stripeSend: null,
-    locale: "en-US"
+    stripeSend: null
   });
 
   expect(warning).toEqual(expect.any(String));

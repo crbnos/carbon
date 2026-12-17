@@ -10,6 +10,7 @@ import {
 } from "@carbon/utils/format";
 import type { ResolvedSection } from "../template";
 import { DEFAULT_REGISTRATION_NUMBER, interpolateString } from "../template";
+import { type DocumentFormats, numberLocale } from "./formats";
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -86,10 +87,10 @@ export const resolveRegistrationLine = ({
 
 export const formatTaxPercent = (
   taxPercent: number | null | undefined,
-  locale: string
+  formats: DocumentFormats
 ): string | null => {
   if (!taxPercent) return null;
-  return formatPercent(taxPercent, locale);
+  return formatPercent(taxPercent, numberLocale(formats));
 };
 
 /** Money for documents. `currency` decides only whether the SYMBOL renders:
@@ -97,12 +98,12 @@ export const formatTaxPercent = (
  *  print the currency code separately ("300.00"). The digits are the same
  *  question either way and come from the currency row. */
 export const getMoneyFormatter = (
-  locale: string,
+  formats: DocumentFormats,
   decimalPlaces?: number | null,
   currency?: string | null
 ) =>
   new Intl.NumberFormat(
-    locale,
+    numberLocale(formats),
     moneyFormatOptions(decimalPlaces ?? DEFAULT_CURRENCY_DECIMALS, {
       currency: currency ?? undefined
     })
@@ -114,12 +115,12 @@ export const getMoneyFormatter = (
  *  totals, tax, and shipping on the same document stay on getMoneyFormatter,
  *  since those are settlement amounts, not rates. */
 export const getRateFormatter = (
-  locale: string,
+  formats: DocumentFormats,
   decimalPlaces?: number | null,
   currency?: string | null
 ) =>
   new Intl.NumberFormat(
-    locale,
+    numberLocale(formats),
     moneyFormatOptions(decimalPlaces ?? DEFAULT_CURRENCY_DECIMALS, {
       currency: currency ?? undefined,
       maxDecimalPlaces: SCALE

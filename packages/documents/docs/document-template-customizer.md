@@ -32,7 +32,8 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - A template as stored → as printed: `toDocumentTemplate` (the one cast of the JSON columns), then `resolveTemplate` (`packages/documents/src/template/`).
 - A block's words: `makeText` and the document's catalog in `template/texts/`; the guard: `validateTemplateText`.
-- One record's edits: `getPrintedTemplate` (`@carbon/lib/document-edit.server`), `applyDocumentEdit`, `diffDocumentEdit`, `saveDocumentEditRow`.
+- One record's edits: `getPrintedDocument` (`@carbon/lib/document-edit.server`), `applyDocumentEdit`, `diffDocumentEdit`, `saveDocumentEditRow`.
+- Dates and numbers: `formatDocumentDate`, `formatDocumentQuantity`, `numberLocale` (`packages/documents/src/utils/formats.ts`); the company's setting: `getCompanyFormats` (`@carbon/lib/document-edit.server`).
 - Changed values: `documentValues` (`template/values.ts`), `isEditableValue`.
 - The editor: `apps/erp/app/components/DocumentTemplateEditor/`; preview clicks: `resolveClick`, `findPrintedText`, `fillPrintedTexts`.
 - The routes: `apps/erp/app/routes/x+/templates+/`, and `apps/erp/app/routes/api+/document-edit.$type.$id*.ts`.
@@ -45,11 +46,14 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Values are variables — a value prints from a text (`Date: {order.date}`), not from code. Images, QR codes, barcodes, signatures, rich text, custom field blocks, the tax label, the footer id and registration line stay code. The Production Record prints every value from code, because it is evidence: its texts hold only the words around them.
 - Figure — money or a quantity (`amount: true` in `mergeFields.ts`). A text may not drop one or put a number or sign beside one. Fixed values (numbers, revisions, units, serials) cannot be retyped by one document either.
 - Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft. An edit cannot hide a block that `BLOCK_META` marks not hideable: the save refuses it (`validateDocumentEdit`). `settings.added` holds the sections only this document has, whole; `settings.order` holds every block id in print order; `settings.headerOptions` holds the header parts. The `documentEdit` columns have no comment: `documentEditSchema` is where these keys are defined. The save refuses an added built-in block and an order with an unknown or repeated id (`validateDocumentEdit`).
+- Formats — the language, date format and number format a document prints with (`DocumentFormats`). Each follows the level above until a level sets its own: `companySettings`, then the template's `settings.formats`, then the document edit's. Only a level's own choices are stored. `language` writes month names; the words come from the template.
 - Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
 - Label size — not in the template: a print-time choice (`labelSizes`).
 
 ## Never
 
+- Format a printed date or number with the viewer's browser locale, or with a literal one: take the `formats` the document was given.
+- Add a language to `DOCUMENT_LANGUAGES` whose letters a bundled font cannot draw (`fonts.test.ts`), or a date or number format without the `companySettings` CHECK that lists it.
 - Print a fixed string from a block as a literal: put it in the block's catalog.
 - Read a template's JSON columns without `toDocumentTemplate`.
 - Add a block type without: its renderer in the `registry.tsx` of each document that prints it (a page document's registry is `Partial`), the key in the tracking label's registry (a full `Record`: `() => null` where unused), a `BLOCK_META` entry, and a `DEFAULT_TEMPLATES` entry for a built-in one. This is adding a block type; ask first.

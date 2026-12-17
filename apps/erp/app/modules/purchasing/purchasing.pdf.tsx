@@ -17,7 +17,7 @@ import {
   templateShowsThumbnails,
   type ValueCollector
 } from "@carbon/documents/template";
-import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import { renderToStream } from "@react-pdf/renderer";
@@ -82,14 +82,12 @@ export async function renderPurchaseOrderPdf(
     companyId,
     companyGroupId,
     purchaseOrderId,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     companyGroupId: string;
     purchaseOrderId: string;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -104,7 +102,7 @@ export async function renderPurchaseOrderPdf(
     purchaseOrderLocations,
     terms,
     paymentTerms,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
@@ -114,7 +112,7 @@ export async function renderPurchaseOrderPdf(
     getPurchaseOrderLocations(client, purchaseOrderId),
     getPurchasingTerms(client, companyId),
     getPaymentTermsList(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "purchaseOrder", documentId: purchaseOrderId },
       edit
@@ -241,7 +239,7 @@ export async function renderPurchaseOrderPdf(
             ? apBillingAddress.data
             : null
         }
-        locale={locale}
+        formats={formats}
         currencyDecimals={currencyDecimals}
         approval={approval}
         paymentTerms={paymentTerms.data ?? []}
@@ -270,14 +268,12 @@ export async function renderPurchaseReturnOrderPdf(
     companyId,
     companyGroupId,
     purchaseReturnOrderId,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     companyGroupId: string;
     purchaseReturnOrderId: string;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -289,14 +285,14 @@ export async function renderPurchaseReturnOrderPdf(
     purchaseReturnOrder,
     purchaseReturnOrderLines,
     terms,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
     getPurchaseReturnOrder(client, purchaseReturnOrderId),
     getPurchaseReturnOrderLines(client, purchaseReturnOrderId, companyId),
     getPurchasingTerms(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       {
         companyId,
@@ -414,7 +410,7 @@ export async function renderPurchaseReturnOrderPdf(
         valueCollector={valueCollector}
         company={company.data as any}
         companySettings={companySettings.data}
-        locale={locale}
+        formats={formats}
         currencyDecimals={currencyDecimals}
         meta={{
           author: "Carbon",
@@ -444,13 +440,11 @@ export async function renderPurchasingRfqPdf(
   {
     companyId,
     purchasingRfqId,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     purchasingRfqId: string;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -462,14 +456,14 @@ export async function renderPurchasingRfqPdf(
     purchasingRfq,
     purchasingRfqLines,
     terms,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
     getPurchasingRFQ(client, purchasingRfqId),
     getPurchasingRFQLines(client, purchasingRfqId),
     getPurchasingTerms(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "purchasingRfq", documentId: purchasingRfqId },
       edit
@@ -564,7 +558,7 @@ export async function renderPurchasingRfqPdf(
         valueCollector={valueCollector}
         company={company.data as any}
         companySettings={companySettings.data}
-        locale={locale}
+        formats={formats}
         purchasingRfq={purchasingRfq.data}
         purchasingRfqLines={purchasingRfqLines.data ?? []}
         shipToAddress={shipToAddress}

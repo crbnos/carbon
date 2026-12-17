@@ -157,6 +157,11 @@ msgstr "{0} 已报废"
 msgid "{0} Scrapped"
 msgstr "{0} 已报废"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "缺 {0}{1}"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} 启用"
 
@@ -504,6 +509,9 @@ msgstr "分配不合格单位"
 
 msgid "Allocate units"
 msgstr "分配单位"
+
+msgid "Already picked"
+msgstr "已拣货"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
@@ -1029,6 +1037,9 @@ msgstr "无法加载零件详情。"
 msgid "Could not look up this label. Try again."
 msgstr "无法查询此标签，请重试。"
 
+msgid "Could not look up this scan"
+msgstr "无法查询此扫码结果"
+
 msgid "Could not take the photo"
 msgstr "无法拍照"
 
@@ -1415,6 +1426,9 @@ msgstr "无法加载物料申请"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "加载料箱失败。请关闭后重试。"
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "加载步骤记录失败。请关闭后重试。"
+
 msgid "Failed to process image"
 msgstr "处理图像失败"
 
@@ -1565,6 +1579,9 @@ msgstr "前往步骤 {0}：{1}（已完成）"
 msgid "goes to {feeds}"
 msgstr "去往 {feeds}"
 
+msgid "Grab"
+msgstr "拿取"
+
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "从 {source} 取料 · 本工位剩余 {free}（共 {onHand}）"
 
@@ -1609,6 +1626,9 @@ msgstr "我认证此声明"
 
 msgid "I understand and want to complete without issuing"
 msgstr "我理解并希望在不发放物料的情况下完成"
+
+msgid "I'll grab it from the shelf"
+msgstr "我从货架上取"
 
 msgid "I'm Still Working"
 msgstr "我还在工作"
@@ -1793,6 +1813,9 @@ msgstr "套件 {kit}"
 
 msgid "Kit rack"
 msgstr "套件架"
+
+msgid "Kits"
+msgstr "套件"
 
 msgid "kits to build"
 msgstr "待组装套件"
@@ -2385,6 +2408,9 @@ msgstr "此地点没有工位"
 msgid "No stations match"
 msgstr "没有匹配的工位"
 
+msgid "No steps recorded for this serial number"
+msgstr "此序列号没有已记录的步骤"
+
 msgid "No stock"
 msgstr "无库存"
 
@@ -2402,6 +2428,9 @@ msgstr "无件"
 
 msgid "No unit selected"
 msgstr "未选择件"
+
+msgid "No value recorded"
+msgstr "未记录值"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "此物料的仓库库存无记录。您仍可拣货 — 库存将为负数，直到数量被核对。"
@@ -2453,6 +2482,12 @@ msgstr "不在此工序中"
 
 msgid "Not on the list: describe it below"
 msgstr "不在列表中：请在下方描述"
+
+msgid "Not on this list"
+msgstr "不在此清单中"
+
+msgid "Not picked"
+msgstr "未拣货"
 
 msgid "Not scheduled"
 msgstr "未安排"
@@ -2534,8 +2569,14 @@ msgstr "在途中"
 msgid "one combined lot · planned"
 msgstr "一个组合批次 · 已计划"
 
+msgid "One less"
+msgstr "减一"
+
 msgid "One less {label}"
 msgstr "减少一个 {label}"
+
+msgid "One more"
+msgstr "加一"
 
 msgid "One more {label}"
 msgstr "增加一个 {label}"
@@ -2765,6 +2806,7 @@ msgstr "该件的照片，与ERP工单共享。"
 msgid "Pick"
 msgstr "拣货"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "拣货 {0}"
@@ -2801,6 +2843,11 @@ msgstr "已拣货"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "已拣货（短缺）：{quantityPicked}{unitSuffix}，共 {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "已拣货 {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3138,6 +3185,9 @@ msgstr "重新打开子装配件并创建替代件"
 msgid "Repairable"
 msgstr "可修复"
 
+msgid "Replacement"
+msgstr "替换件"
+
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
 
@@ -3255,6 +3305,9 @@ msgstr "已保存签名"
 msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
 
+msgid "Say who gets the replacement"
+msgstr "选择由谁领取替换件"
+
 msgid "Say why"
 msgstr "说明原因"
 
@@ -3273,6 +3326,9 @@ msgstr "扫码料箱标签以选择"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
+msgid "Scan any item on the list to pick it."
+msgstr "扫码清单中的任意物料即可拣货。"
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "取用的每一件都要扫码。它将进入 {job}：工位本身没有可扫的内容。"
 
@@ -3281,6 +3337,9 @@ msgstr "取用的每一件都要扫码。它将进入 {job} 上的 {unit}：工�
 
 msgid "Scan in these parts first"
 msgstr "请先扫码这些零件"
+
+msgid "Scan it again."
+msgstr "请再扫码一次。"
 
 msgid "Scan or enter a serial"
 msgstr "扫码或输入序列号"
@@ -3311,6 +3370,9 @@ msgstr "扫码选择您取料的料箱，或在下方选择。"
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "扫码选择您取料的料箱，或在下方选择。该物料将发料至 {job}。"
+
+msgid "Scan the next item to continue."
+msgstr "扫码下一个物料以继续。"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
@@ -3365,6 +3427,9 @@ msgstr "报废该件"
 
 msgid "Scrapped"
 msgstr "已报废"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "已报废。请从货架领取替换件。"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "已报废。物料配送员正在配送替换件。"
@@ -3786,6 +3851,9 @@ msgstr "留在此页面"
 msgid "step {stepNumber}: {name}"
 msgstr "步骤{stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "步骤记录"
+
 msgid "Steps"
 msgstr "步骤"
 
@@ -3897,11 +3965,14 @@ msgstr "点击一天以向 {selectedLabel} 添加时间。拖动条形的下边�
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "点击零件即可添加，再点一次增加一个。"
 
+msgid "Tap or scan to continue"
+msgstr "点击或扫码以继续"
+
 msgid "Tap the ruined parts"
 msgstr "点击报废的零件"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "点击报废的物料并说明原因。水蜘蛛会送来替换件。"
+msgid "Tap what is ruined and say why."
+msgstr "点选报废的物料并说明原因。"
 
 msgid "Text color"
 msgstr "文本颜色"
@@ -4082,6 +4153,9 @@ msgstr "此工单已暂停"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "此标签不属于本公司的任何单件"
+
+msgid "This list is closed"
+msgstr "此清单已关闭"
 
 msgid "This lot is expired and can't be picked."
 msgstr "此批次已过期，无法拣货。"
@@ -4417,6 +4491,9 @@ msgstr "验证"
 msgid "View"
 msgstr "查看"
 
+msgid "View file"
+msgstr "查看文件"
+
 msgid "View maintenance dispatch"
 msgstr "查看维护工单"
 
@@ -4449,6 +4526,9 @@ msgstr "保修"
 
 msgid "Water spider"
 msgstr "物料配送员"
+
+msgid "Water spider brings it"
+msgstr "由物料配送员送来"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "我们已向您发送了登录链接和6位代码。点击该链接或在此处输入代码。"
