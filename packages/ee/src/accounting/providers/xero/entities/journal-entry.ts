@@ -253,6 +253,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
   private controlAccountIdsPromise?: Promise<Set<string>>;
   private lockDatePromise?: Promise<string | null>;
   private dimensionValueMappingsPromise?: Promise<Map<string, string>>;
+  private timeZonePromise?: Promise<string>;
 
   private get xeroProvider(): XeroProvider {
     return this.provider as XeroProvider;
@@ -619,6 +620,12 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
     return true;
   }
 
+  /** The company's business date, from its time zone read once per syncer. */
+  private async companyToday(): Promise<string> {
+    this.timeZonePromise ??= getCompanyTimeZone(this.database, this.companyId);
+    return datetime.today(await this.timeZonePromise).toString();
+  }
+
   /**
    * The backing memo's PARTY for a "Credit Memo" / "Debit Memo" journal —
    * the two `family: "per-party"` source types. Without it the backstop
@@ -680,9 +687,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
       lockDate,
       settings,
       dimensionValueMappings,
-      today: datetime
-        .today(await getCompanyTimeZone(this.database, this.companyId))
-        .toString()
+      today: await this.companyToday()
     });
 
     if (preflight.failure) {

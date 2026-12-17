@@ -213,6 +213,7 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
   private accountCodesByIdPromise?: Promise<Map<string, string>>;
   private controlAccountIdsPromise?: Promise<Set<string>>;
   private baseCurrencyPromise?: Promise<string>;
+  private timeZonePromise?: Promise<string>;
 
   protected get pushOnlyEntityLabel(): string {
     return "Journal entries";
@@ -438,6 +439,12 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
     return true;
   }
 
+  /** The company's business date, from its time zone read once per syncer. */
+  private async companyToday(): Promise<string> {
+    this.timeZonePromise ??= getCompanyTimeZone(this.database, this.companyId);
+    return datetime.today(await this.timeZonePromise).toString();
+  }
+
   /**
    * The backing memo's PARTY for a "Credit Memo" / "Debit Memo" journal —
    * the two `family: "per-party"` source types. Without it the backstop
@@ -493,9 +500,7 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
       lockDate,
       settings,
       dimensionValueMappings: fieldValueIdsByValue,
-      today: datetime
-        .today(await getCompanyTimeZone(this.database, this.companyId))
-        .toString()
+      today: await this.companyToday()
     });
 
     if (preflight.failure) {
