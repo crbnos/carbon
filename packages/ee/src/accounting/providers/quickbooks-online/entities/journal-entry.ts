@@ -276,6 +276,10 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
   private controlAccountIdsPromise?: Promise<Set<string>>;
   private dimensionValueMappingsPromise?: Promise<Map<string, string>>;
   private accountDefaultsPromise?: Promise<BillAdjustmentAccounts>;
+  private billAdjustments = new Map<
+    string,
+    Promise<{ bill: ExternalBill; journal: Accounting.JournalEntry } | null>
+  >();
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
@@ -582,12 +586,11 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
 
     // The bill is in QuickBooks from another system: what goes out is the
     // difference, so the family's mode, which is about bills, does not apply.
-    const bill = await this.getExternalBill(local);
-    if (bill) {
-      const adjusted = await this.toBillAdjustment(local, bill);
+    const adjustment = await this.getBillAdjustment(local);
+    if (adjustment) {
       return (
-        adjusted.lines.length > 0 ||
-        `QuickBooks Online and Carbon already agree on ${bill.readableId}; there is nothing to adjust`
+        adjustment.journal.lines.length > 0 ||
+        `QuickBooks Online and Carbon already agree on ${adjustment.bill.readableId}; there is nothing to adjust`
       );
     }
 
@@ -675,6 +678,31 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     return new Map(
       [...(await this.getControlAccountIds())].map((id) => [id, party])
     );
+  }
+
+  /**
+   * The bill adjustment a journal pushes instead of itself, or null when no
+   * other system posted its bill. Worked out once per journal: shouldSync and
+   * mapToRemote both need it, and for a foreign bill it reads the bill from
+   * QuickBooks and records what it found.
+   */
+  private getBillAdjustment(
+    journal: Accounting.JournalEntry
+  ): Promise<{ bill: ExternalBill; journal: Accounting.JournalEntry } | null> {
+    const key = `${journal.id}:${journal.reversal ? "reversal" : "original"}`;
+    let adjustment = this.billAdjustments.get(key);
+    if (!adjustment) {
+      adjustment = (async () => {
+        const bill = await this.getExternalBill(journal);
+        return bill
+          ? { bill, journal: await this.toBillAdjustment(journal, bill) }
+          : null;
+      })();
+      this.billAdjustments.set(key, adjustment);
+      // A failed one is worked out again by the next push of the journal.
+      adjustment.catch(() => this.billAdjustments.delete(key));
+    }
+    return adjustment;
   }
 
   /** The bill another system posted for this journal's invoice, if any. */
@@ -829,8 +857,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     journal: Accounting.JournalEntry
   ): Promise<QboCreatePayload<Qbo.JournalEntry>> {
-    const bill = await this.getExternalBill(journal);
-    const local = bill ? await this.toBillAdjustment(journal, bill) : journal;
+    const local = (await this.getBillAdjustment(journal))?.journal ?? journal;
     const settings = await this.getPostingSyncSettings();
     const accountRefsById = new Map(await this.getAccountRefsById());
     for (const { accountId } of local.lines) {

@@ -6,12 +6,22 @@ import type { KyselyDatabase } from "@carbon/database/client";
 import type { Kysely } from "kysely";
 import { createMappingService } from "../../../core/external-mapping";
 import {
+  JournalEntrySyncError,
   type JournalEntrySyncFailure,
   providerAuthFailure
 } from "../../../core/posting";
-import type { BatchSyncResult, SyncResult } from "../../../core/types";
+import {
+  BaseEntitySyncer,
+  type BatchSyncResult,
+  type SyncResult
+} from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
-import { isQboValidationFault } from "../provider";
+import {
+  isQboValidationFault,
+  type QboProvider,
+  type QboRemovableTransaction
+} from "../provider";
+import type { QboWriteOmit } from "./shared";
 
 /** The documents Carbon voids in QuickBooks, and where each is read. */
 const VOIDABLE = {
@@ -59,14 +69,17 @@ export async function pushQboVoids(args: {
           .execute();
   if (voided.length === 0) return { results: [], remaining: args.entityIds };
 
-  const mappingService = createMappingService(args.database, args.companyId);
+  const mappings = await createMappingService(
+    args.database,
+    args.companyId
+  ).getByEntities(
+    args.entityType,
+    voided.map((row) => row.id),
+    args.providerId
+  );
   const results: SyncResult[] = [];
   for (const { id: entityId, number } of voided) {
-    const mapping = await mappingService.getByEntity(
-      args.entityType,
-      entityId,
-      args.providerId
-    );
+    const mapping = mappings.get(entityId);
     if (!mapping?.externalId) {
       results.push({
         status: "skipped",
@@ -130,6 +143,54 @@ export async function pushQboVoids(args: {
   };
 }
 
+/**
+ * A document syncer whose documents Carbon voids in QuickBooks: one voided
+ * after it synced is removed there (`pushQboVoids`), not pushed again.
+ */
+export abstract class QboVoidingSyncer<
+  TLocal,
+  TRemote
+> extends BaseEntitySyncer<TLocal, TRemote, QboWriteOmit> {
+  /** The Carbon entity type, and the QuickBooks resource its void removes. */
+  protected abstract readonly voidTarget: {
+    entityType: QboVoidableEntity;
+    resource: QboRemovableTransaction;
+  };
+
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
+    if (this.config.enabled) {
+      const voids = await this.pushVoids([entityId]);
+      if (voids.results[0]) return voids.results[0];
+    }
+    return super.pushToAccounting(entityId);
+  }
+
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
+    const voids = await this.pushVoids(entityIds);
+    const rest =
+      voids.remaining.length > 0
+        ? await super.pushBatchToAccounting(voids.remaining)
+        : null;
+    return mergeQboBatchResults(voids.results, rest);
+  }
+
+  private pushVoids(entityIds: string[]) {
+    const { entityType, resource } = this.voidTarget;
+    return pushQboVoids({
+      database: this.database,
+      companyId: this.companyId,
+      providerId: this.provider.id,
+      entityType,
+      entityIds,
+      removeRemote: (remoteId) =>
+        (this.provider as QboProvider).removeTransaction(resource, remoteId)
+    });
+  }
+}
+
 /** Voids first, then the normal push's batch, as one batch result. */
 export function mergeQboBatchResults(
   voids: SyncResult[],
@@ -146,9 +207,9 @@ export function mergeQboBatchResults(
 
 /**
  * How a void QuickBooks refused is recorded: a refused connection as itself,
- * QuickBooks' own refusal (400) as REMOTE_VOID_REFUSED, which a person fixes
- * there. Null for a server error or a dropped connection: the void fails and
- * is retried.
+ * closed books as PERIOD_LOCKED, QuickBooks' other refusals (400) as
+ * REMOTE_VOID_REFUSED, which a person fixes there. Null for a server error or
+ * a dropped connection: the void fails and is retried.
  */
 export function qboVoidFailure(
   error: unknown,
@@ -156,6 +217,7 @@ export function qboVoidFailure(
 ): JournalEntrySyncFailure | null {
   const auth = providerAuthFailure(error);
   if (auth) return auth;
+  if (error instanceof JournalEntrySyncError) return error.failure;
   if (!isQboValidationFault(error)) return null;
   return {
     errorCode: "REMOTE_VOID_REFUSED",

@@ -11,6 +11,7 @@ import type { Qbo, QboCreatePayload } from "../models";
 import { isQboDuplicateNameError, qboCreateRetry } from "../provider";
 import {
   escapeQboQueryValue,
+  findCompanyAccount,
   loadQboAccountRefsById,
   QBO_NAME_MAX_LENGTH,
   QboEntitySyncer,
@@ -337,13 +338,11 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
   }
 
   private async getAccountName(accountId: string): Promise<string> {
-    const account = await this.database
-      .selectFrom("account")
-      .innerJoin("company", "company.companyGroupId", "account.companyGroupId")
-      .select("account.name")
-      .where("account.id", "=", accountId)
-      .where("company.id", "=", this.companyId)
-      .executeTakeFirstOrThrow();
+    const account = await findCompanyAccount(this.database, {
+      companyId: this.companyId,
+      accountId
+    });
+    if (!account) throw new Error(`Account ${accountId} was not found`);
     return account.name;
   }
 

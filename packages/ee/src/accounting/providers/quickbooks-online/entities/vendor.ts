@@ -16,7 +16,7 @@ import {
   mapContactToQboContact,
   mapQboContactToLocal,
   QboEntitySyncer,
-  qboPartyCurrencyRef,
+  qboPartyCurrency,
   type QboWriteOmit,
   toQboNameExistsError,
   updateWithSyncTokenRetry
@@ -231,8 +231,12 @@ export class QboVendorSyncer extends QboEntitySyncer<
     local: Accounting.Contact
   ): Promise<Omit<Qbo.Vendor, QboWriteOmit>> {
     const payload = mapContactToQboContact(local, "vendor");
-    const currencyRef = qboPartyCurrencyRef(
-      await this.qboProvider.getLedgerProfile(),
+    const currencyRef = await qboPartyCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
       local.currencyCode
     );
     return currencyRef ? { ...payload, CurrencyRef: currencyRef } : payload;

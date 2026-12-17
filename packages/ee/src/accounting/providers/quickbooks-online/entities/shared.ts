@@ -8,7 +8,7 @@ import { getLogger } from "@carbon/logger";
 import { sql } from "kysely";
 import { getAccountMappings } from "../../../core/account-mapping";
 import { createMappingService } from "../../../core/external-mapping";
-import type { LedgerProfile } from "../../../core/models";
+import { type LedgerProfile, storedLedgerProfile } from "../../../core/models";
 import {
   JournalEntrySyncError,
   type JournalEntrySyncFailure,
@@ -25,7 +25,7 @@ import {
   stopsBatch,
   toSyncResultError
 } from "../../../core/types";
-import { withTriggersDisabled } from "../../../core/utils";
+import { RatelimitError, withTriggersDisabled } from "../../../core/utils";
 import {
   parseQboDate,
   type Qbo,
@@ -102,7 +102,7 @@ export function buildQboDocNumberFields(
  * The refusal for a document QuickBooks would misstate: with multicurrency
  * off it ignores the currency and books every amount as home currency, so a
  * EUR invoice of 921.50 becomes 921.50 dollars. Null when the document can go,
- * or when the company's profile is unknown.
+ * or when the profile does not say.
  */
 export function qboCurrencyRefusal(
   profile: LedgerProfile | null,
@@ -125,8 +125,8 @@ export function qboCurrencyRefusal(
  * fixes a party's currency when it is created and refuses a document in any
  * other ("You can only use one foreign currency per transaction"), so with
  * multicurrency on a foreign party is created in its own currency. Undefined
- * for a home-currency party, while multicurrency is off, or when the
- * company's profile is unknown.
+ * for a home-currency party, while multicurrency is off, or when the profile
+ * does not say.
  */
 export function qboPartyCurrencyRef(
   profile: LedgerProfile | null,
@@ -138,13 +138,108 @@ export function qboPartyCurrencyRef(
   return currency === home.toUpperCase() ? undefined : { value: currency };
 }
 
-/** Refuse a document QuickBooks would misstate, before any dependency is written. */
+/**
+ * Whether a record in `currencyCode` waits for QuickBooks' Preferences: they
+ * could not be read, and the stored profile does not say whether QuickBooks
+ * keeps the currency. A record in the stored home currency goes, or, with no
+ * home stored, one in the company's base currency. Pure — exported for tests.
+ */
+export function qboCurrencyUndecided(
+  stored: LedgerProfile | null,
+  args: {
+    currencyCode: string | null | undefined;
+    baseCurrencyCode: string | null;
+  }
+): boolean {
+  const currency = args.currencyCode?.toUpperCase();
+  if (!currency) return false;
+  if (stored?.homeCurrency && stored.multiCurrency !== null) return false;
+  const home = stored?.homeCurrency ?? args.baseCurrencyCode;
+  return !home || currency !== home.toUpperCase();
+}
+
+/** Where a sync reads the company's QuickBooks ledger profile. */
+export type QboLedgerSource = {
+  provider: QboProvider;
+  database: Kysely<KyselyDatabase>;
+  companyId: string;
+};
+
+/** How long a record whose currency cannot be checked waits before the drain retries it. */
+const QBO_PREFERENCES_RETRY_SECONDS = 60;
+
+/**
+ * The company's QuickBooks ledger profile: Preferences read now, else the one
+ * stored at connect or when sync was turned on.
+ * @throws a RatelimitError, which the drain retries without failing the
+ * record, when neither says whether QuickBooks keeps `currencyCode`
+ */
+async function loadQboLedgerProfile(
+  source: QboLedgerSource,
+  currencyCode: string | null | undefined
+): Promise<LedgerProfile | null> {
+  const live = await source.provider.getLedgerProfile();
+  if (live) return live;
+  const integration = await source.database
+    .selectFrom("companyIntegration")
+    .select("metadata")
+    .where("id", "=", source.provider.id)
+    .where("companyId", "=", source.companyId)
+    .executeTakeFirst();
+  const stored = storedLedgerProfile(integration?.metadata);
+  const company = stored?.homeCurrency
+    ? undefined
+    : await source.database
+        .selectFrom("company")
+        .select("baseCurrencyCode")
+        .where("id", "=", source.companyId)
+        .executeTakeFirst();
+  if (
+    qboCurrencyUndecided(stored, {
+      currencyCode,
+      baseCurrencyCode: company?.baseCurrencyCode ?? null
+    })
+  ) {
+    throw new RatelimitError(
+      `QuickBooks Online preferences could not be read, so Carbon cannot tell whether QuickBooks keeps ${currencyCode}: retrying`,
+      {
+        retryAfterSeconds: QBO_PREFERENCES_RETRY_SECONDS,
+        limitType: "preferences"
+      }
+    );
+  }
+  return stored;
+}
+
+/**
+ * Refuse a document QuickBooks would misstate, before any dependency is written.
+ * @throws the PROVIDER_SETTING refusal, or a retried RatelimitError when the
+ * ledger profile cannot be read (`loadQboLedgerProfile`)
+ */
 export async function assertQboKeepsCurrency(
-  provider: QboProvider,
+  source: QboLedgerSource,
   args: { currencyCode: string | null | undefined; subject: string }
 ): Promise<void> {
-  const refusal = qboCurrencyRefusal(await provider.getLedgerProfile(), args);
+  const refusal = qboCurrencyRefusal(
+    await loadQboLedgerProfile(source, args.currencyCode),
+    args
+  );
   if (refusal) throw new JournalEntrySyncError(refusal);
+}
+
+/**
+ * The currency a customer or vendor is sent with (`qboPartyCurrencyRef`).
+ * @throws a retried RatelimitError when the ledger profile cannot be read
+ * (`loadQboLedgerProfile`): QuickBooks cannot change a party's currency later
+ */
+export async function qboPartyCurrency(
+  source: QboLedgerSource,
+  currencyCode: string | null | undefined
+): Promise<Qbo.Ref | undefined> {
+  return qboPartyCurrencyRef(
+    await loadQboLedgerProfile(source, currencyCode),
+    currencyCode
+  );
 }
 
 /**
@@ -258,6 +353,23 @@ export async function loadQboAccountRefsById(
     }
   }
   return refsById;
+}
+
+/**
+ * A Carbon account's name and number, read only from the company's own group:
+ * account ids alone do not say which company an account belongs to.
+ */
+export function findCompanyAccount(
+  database: Kysely<KyselyDatabase>,
+  args: { companyId: string; accountId: string }
+) {
+  return database
+    .selectFrom("account")
+    .innerJoin("company", "company.companyGroupId", "account.companyGroupId")
+    .select(["account.name", "account.number"])
+    .where("account.id", "=", args.accountId)
+    .where("company.id", "=", args.companyId)
+    .executeTakeFirst();
 }
 
 /** Line input shared by Bill and PurchaseOrder expense-line building. */
@@ -388,10 +500,6 @@ export function mapContactToQboContact(
       : undefined,
     Active: local.active ?? true
   };
-}
-
-function plainName(name: string | undefined): string {
-  return (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /**
@@ -556,7 +664,8 @@ export abstract class QboEntitySyncer<
     if (
       !current?.DisplayName ||
       current.DisplayName === payload.DisplayName ||
-      plainName(current.DisplayName) !== plainName(payload.DisplayName)
+      normalizePartyName(current.DisplayName) !==
+        normalizePartyName(payload.DisplayName ?? "")
     ) {
       return payload;
     }
@@ -816,11 +925,11 @@ export async function findUnlinkedPartiesByEmail(
 }
 
 const unlinkedParties = (tx: KyselyTx, args: UnlinkedPartySearch) =>
-  (tx as any)
+  tx
     .selectFrom(args.table)
     .select(["id", "name"])
     .where("companyId", "=", args.companyId)
-    .where(({ not, exists, selectFrom }: any) =>
+    .where(({ not, exists, selectFrom }) =>
       not(
         exists(
           selectFrom("externalIntegrationMapping")
@@ -839,11 +948,14 @@ const unlinkedParties = (tx: KyselyTx, args: UnlinkedPartySearch) =>
             .whereRef(
               "externalIntegrationMapping.entityId",
               "=",
-              `${args.table}.id` as any
+              `${args.table}.id`
             )
         )
       )
     );
+
+/** A document's total in its own currency, and that currency's decimal places. */
+export type QboDocumentTotal = { amount: number; decimalPlaces: number };
 
 /**
  * The QuickBooks document Carbon should write to under the number it sends.
@@ -852,14 +964,16 @@ const unlinkedParties = (tx: KyselyTx, args: UnlinkedPartySearch) =>
  * and updates it. The same party at another total, or several matches, is
  * ambiguous and refuses: linking could overwrite an unrelated document and
  * creating could book it twice. The number used only by other parties is
- * normal overlap between two numbering schemes: create. Totals compare to
- * the cent.
+ * normal overlap between two numbering schemes: create. `total` is in the
+ * document's currency, as QuickBooks' `TotalAmt` is, and both are compared at
+ * that currency's `decimalPlaces`.
  */
 export function pickDocumentCounterpart(args: {
   label: "invoice" | "bill";
   docNumber: string;
   partyRemoteId: string;
   total: number;
+  decimalPlaces: number;
   candidates: Array<{
     Id: string;
     TotalAmt?: number;
@@ -875,7 +989,8 @@ export function pickDocumentCounterpart(args: {
   if (sameParty.length === 0) return null;
   const sameTotal = sameParty.filter(
     (candidate) =>
-      round(candidate.TotalAmt ?? Number.NaN, 2) === round(args.total, 2)
+      round(candidate.TotalAmt ?? Number.NaN, args.decimalPlaces) ===
+      round(args.total, args.decimalPlaces)
   );
   if (sameParty.length === 1 && sameTotal.length === 1) {
     return { link: sameTotal[0]!.Id };

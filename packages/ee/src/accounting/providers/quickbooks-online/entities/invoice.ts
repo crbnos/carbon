@@ -26,13 +26,7 @@ import {
   requirePostedShippingAccountId
 } from "../../../core/sales-invoice-source";
 import { getTaxCodeMappings } from "../../../core/tax-mapping";
-import {
-  type Accounting,
-  BaseEntitySyncer,
-  type BatchSyncResult,
-  type ShouldSyncContext,
-  type SyncResult
-} from "../../../core/types";
+import type { Accounting, ShouldSyncContext } from "../../../core/types";
 import { parseQboDate, type Qbo } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
 import {
@@ -50,10 +44,11 @@ import {
   loadQboAccountRefsById,
   pickDocumentCounterpart,
   type QboDocNumberSource,
+  type QboDocumentTotal,
   type QboWriteOmit,
   updateWithSyncTokenRetry
 } from "./shared";
-import { mergeQboBatchResults, pushQboVoids } from "./void";
+import { QboVoidingSyncer } from "./void";
 
 /**
  * QboSalesInvoiceSyncer — Carbon sales invoices ↔ QBO Invoice objects
@@ -157,6 +152,19 @@ export function buildQboInvoiceLines(args: {
       }
     };
   });
+}
+
+/**
+ * The total QuickBooks shows for the invoice: in the invoice's currency, never
+ * Carbon's base-currency total. Pure — exported for tests.
+ */
+export function qboInvoiceTotal(
+  document: Pick<SalesDocumentComponents, "totalAmount" | "decimalPlaces">
+): QboDocumentTotal {
+  return {
+    amount: document.totalAmount,
+    decimalPlaces: document.decimalPlaces
+  };
 }
 
 function hasShippingComponent(document: SalesDocumentComponents): boolean {
@@ -263,11 +271,15 @@ export function buildQboInvoice(args: {
   };
 }
 
-export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
+export class QboSalesInvoiceSyncer extends QboVoidingSyncer<
   Accounting.SalesInvoice,
-  Qbo.Invoice,
-  QboWriteOmit
+  Qbo.Invoice
 > {
+  protected readonly voidTarget = {
+    entityType: "invoice",
+    resource: "invoice"
+  } as const;
+
   private readonly taxContext = new QboTaxContext({
     catalog: () => loadQboInvoiceTaxCatalog(this.qboProvider),
     mappings: () =>
@@ -327,39 +339,6 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
-  }
-
-  // A synced invoice voided in Carbon is removed in QuickBooks, not pushed again.
-  override async pushToAccounting(entityId: string): Promise<SyncResult> {
-    if (this.config.enabled) {
-      const voids = await this.pushVoids([entityId]);
-      if (voids.results[0]) return voids.results[0];
-    }
-    return super.pushToAccounting(entityId);
-  }
-
-  override async pushBatchToAccounting(
-    entityIds: string[]
-  ): Promise<BatchSyncResult> {
-    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
-    const voids = await this.pushVoids(entityIds);
-    const rest =
-      voids.remaining.length > 0
-        ? await super.pushBatchToAccounting(voids.remaining)
-        : null;
-    return mergeQboBatchResults(voids.results, rest);
-  }
-
-  private pushVoids(entityIds: string[]) {
-    return pushQboVoids({
-      database: this.database,
-      companyId: this.companyId,
-      providerId: this.provider.id,
-      entityType: "invoice",
-      entityIds,
-      removeRemote: (remoteId) =>
-        this.qboProvider.removeTransaction("invoice", remoteId)
-    });
   }
 
   private rememberRemoteEntity(
@@ -459,18 +438,25 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
   // 5. TRANSFORMATION (Carbon -> QBO)
   // =================================================================
 
-  /** Each pushed invoice's Carbon total, for matching one QuickBooks has. */
-  private readonly localTotals = new Map<string, number>();
+  /** Each pushed invoice's total as QuickBooks shows it, for matching one it has. */
+  private readonly localTotals = new Map<string, QboDocumentTotal>();
 
   protected async mapToRemote(
     local: Accounting.SalesInvoice
   ): Promise<Omit<Qbo.Invoice, QboWriteOmit>> {
-    this.localTotals.set(local.id, Number(local.totalAmount));
-    await assertQboKeepsCurrency(this.qboProvider, {
-      currencyCode: local.currencyCode,
-      subject: `invoice ${local.invoiceId}`
-    });
+    await assertQboKeepsCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
+      {
+        currencyCode: local.currencyCode,
+        subject: `invoice ${local.invoiceId}`
+      }
+    );
     const document = buildSalesDocumentComponents(local);
+    this.localTotals.set(local.id, qboInvoiceTotal(document));
     const catalog = await this.taxContext.catalog(local.id);
     // A component with a Carbon tax code goes out with its mapped QuickBooks
     // code; the mappings are read only when the invoice has one.
@@ -661,14 +647,15 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
     localId: string
   ): Promise<string | null> {
     const total = this.localTotals.get(localId);
-    if (total === undefined || !Number.isFinite(total)) return null;
+    if (total === undefined || !Number.isFinite(total.amount)) return null;
     const partyRemoteId = data.CustomerRef?.value;
     if (!data.DocNumber || !partyRemoteId) return null;
     const pick = pickDocumentCounterpart({
       label: "invoice",
       docNumber: data.DocNumber,
       partyRemoteId,
-      total,
+      total: total.amount,
+      decimalPlaces: total.decimalPlaces,
       candidates: await this.qboProvider.findTransactionsByDocNumber(
         "Invoice",
         data.DocNumber

@@ -21,7 +21,11 @@ import { EMPLOYEE_VENDOR_ENTITY_TYPE } from "../../../core/reimbursement-source"
 import type { ShouldSyncContext } from "../../../core/types";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
-import { loadQboAccountRefsById, QBO_DOC_NUMBER_MAX_LENGTH } from "./shared";
+import {
+  findCompanyAccount,
+  loadQboAccountRefsById,
+  QBO_DOC_NUMBER_MAX_LENGTH
+} from "./shared";
 
 const logger = getLogger("ee", "accounting", "quickbooks");
 /**
@@ -191,6 +195,7 @@ export function normalizeQboPayment(
   const linkedDocuments = linked.filter((doc) => doc.amount > 0);
 
   const paidDate = (remote.TxnDate ?? new Date().toISOString()).slice(0, 10);
+  const carbonPaymentId = carbonPaymentIdFromNote(remote.PrivateNote);
 
   return {
     family,
@@ -204,9 +209,7 @@ export function normalizeQboPayment(
     reference: paymentRemoteId,
     // No status enum on QBO payments; a void zeroes TotalAmt.
     status: totalAmt === 0 ? "void" : "settled",
-    ...(carbonPaymentIdFromNote(remote.PrivateNote)
-      ? { carbonPaymentId: carbonPaymentIdFromNote(remote.PrivateNote) }
-      : {}),
+    ...(carbonPaymentId ? { carbonPaymentId } : {}),
     ...(linkedDocuments.length > 0 ? { linkedDocuments } : {})
   };
 }
@@ -305,7 +308,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     context: ShouldSyncContext<QboPayment, QboPayment>
   ): Promise<boolean | string> {
     // Push is gated entirely in PaymentSyncerBase.pushToAccounting (origin,
-    // documents-mode, single-settlement, FX) — shouldSync only governs the pull.
+    // documents mode, the payment's plan) — shouldSync only governs the pull.
     const { family, documentRemoteId } = parseQboPaymentSyncEntityId(
       context.entityId
     );
@@ -334,20 +337,13 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     const candidates = [...new Set([documentRemoteId, ...settled])];
     // A payment Carbon has recorded is Carbon's whatever its first line: a
     // deletion stub carries no lines to look at.
-    let localDocId: string | null = await this.mappingService.getEntityId(
-      this.provider.id,
-      context.entityId,
-      "payment"
-    );
-    for (const remoteId of localDocId ? [] : candidates) {
-      localDocId = await this.mappingService.getEntityId(
+    const owned =
+      (await this.mappingService.getEntityId(
         this.provider.id,
-        remoteId,
-        docType
-      );
-      if (localDocId) break;
-    }
-    if (!localDocId) {
+        context.entityId,
+        "payment"
+      )) !== null || (await this.hasDocumentMapping(docType, candidates));
+    if (!owned) {
       return `QuickBooks Online ${docType} ${documentRemoteId} has no Carbon mapping — the payment belongs to another Carbon instance or to a ${docType} created directly in QuickBooks Online`;
     }
 
@@ -358,6 +354,23 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     }
 
     return true;
+  }
+
+  /** Whether any of the QuickBooks documents has a Carbon mapping, in one read. */
+  private async hasDocumentMapping(
+    docType: "bill" | "invoice",
+    remoteIds: string[]
+  ): Promise<boolean> {
+    if (remoteIds.length === 0) return false;
+    const mapping = await this.database
+      .selectFrom("externalIntegrationMapping")
+      .select("entityId")
+      .where("companyId", "=", this.companyId)
+      .where("integration", "=", this.provider.id)
+      .where("entityType", "=", docType)
+      .where("externalId", "in", remoteIds)
+      .executeTakeFirst();
+    return mapping !== undefined;
   }
 
   // =================================================================
@@ -437,16 +450,6 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   // 4. PUSH (Phase G — Carbon-born payment → QBO Payment / BillPayment)
   // =================================================================
 
-  /**
-   * Create one QBO payment document for the settled document. Resolves the
-   * settled document's QBO id, the counterparty ref (QBO requires CustomerRef on
-   * a Payment / VendorRef on a BillPayment), and the bank account's QBO ref from
-   * the mappings. A missing document/counterparty mapping → UNSYNCED_DOCUMENT
-   * Warning (sync the dependency first); a missing bank ref → UNMAPPED_ACCOUNTS
-   * Warning (map it on the integration settings page). AP → POST /billpayment,
-   * AR → POST /payment; each links its `Amount` to the Bill/Invoice via
-   * LinkedTxn. Returns the created id + the composite mapping id.
-   */
   /**
    * Push the settled document first when it never reached QuickBooks: one
    * posted before sync was turned on, or one that failed. Without this its
@@ -635,6 +638,17 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     return created.Id;
   }
 
+  /**
+   * Create one QBO payment document for the settled documents. Resolves each
+   * document's QBO id, pushing one that never reached QuickBooks first
+   * (`pushSettledDocument`), the counterparty ref (QBO requires CustomerRef on
+   * a Payment / VendorRef on a BillPayment), and the bank account's QBO ref
+   * from the mappings. A missing counterparty mapping → UNSYNCED_DOCUMENT
+   * Warning (sync the dependency first); a missing bank ref → UNMAPPED_ACCOUNTS
+   * Warning (map it on the integration settings page). AP → POST /billpayment,
+   * AR → POST /payment; each links its `Amount` to the Bill/Invoice via
+   * LinkedTxn. Returns the created id + the composite mapping id.
+   */
   protected override async pushRemotePayment(
     context: PaymentPushContext,
     others: PaymentPushContext[] = []
@@ -647,16 +661,24 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     // so a BillPayment with `LinkedTxn.TxnType: "Bill"` settles it unchanged —
     // only the MAPPING entityType differs, because its remote id is stored
     // under `reimbursement`.
+    const settledDocuments = [context, ...others];
+    const linked = await this.mappingService.getByEntities(
+      context.targetEntityType,
+      settledDocuments.map((settled) => settled.targetDocumentId),
+      this.provider.id
+    );
     const documents: { remoteId: string; cash: number; adjustment: number }[] =
       [];
-    for (const settled of [context, ...others]) {
+    for (const settled of settledDocuments) {
+      // Documents sent as one payment share an entity type: a reimbursement
+      // is always sent on its own.
+      const mapping =
+        settled.targetEntityType === context.targetEntityType
+          ? linked.get(settled.targetDocumentId)
+          : undefined;
       documents.push({
         remoteId:
-          (await this.mappingService.getExternalId(
-            settled.targetEntityType,
-            settled.targetDocumentId,
-            this.provider.id
-          )) ?? (await this.pushSettledDocument(settled)),
+          mapping?.externalId ?? (await this.pushSettledDocument(settled)),
         cash: settled.amount,
         adjustment: round(settled.discount + settled.writeOff)
       });
@@ -670,11 +692,10 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       context.bankAccountId
     );
     if (!bankRef) {
-      const account = await this.database
-        .selectFrom("account")
-        .select(["name", "number"])
-        .where("id", "=", context.bankAccountId)
-        .executeTakeFirst();
+      const account = await findCompanyAccount(this.database, {
+        companyId: this.companyId,
+        accountId: context.bankAccountId
+      });
       const named = account
         ? ` ${[account.number, account.name].filter(Boolean).join(" ")}`
         : "";

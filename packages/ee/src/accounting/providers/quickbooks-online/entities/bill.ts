@@ -16,13 +16,7 @@ import {
 } from "../../../core/document-costing";
 import { createMappingService } from "../../../core/external-mapping";
 import { getTaxCodeMappings } from "../../../core/tax-mapping";
-import {
-  type Accounting,
-  BaseEntitySyncer,
-  type BatchSyncResult,
-  type ShouldSyncContext,
-  type SyncResult
-} from "../../../core/types";
+import type { Accounting, ShouldSyncContext } from "../../../core/types";
 import { parseQboDate, type Qbo } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
 import { buildQboBillPayloadLines } from "./bill-lines";
@@ -36,10 +30,11 @@ import {
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   pickDocumentCounterpart,
+  type QboDocumentTotal,
   type QboWriteOmit,
   updateWithSyncTokenRetry
 } from "./shared";
-import { mergeQboBatchResults, pushQboVoids } from "./void";
+import { QboVoidingSyncer } from "./void";
 
 /**
  * QboBillSyncer — Carbon purchase invoices ↔ QBO Bill objects (two-way,
@@ -174,11 +169,12 @@ export function buildQboBillHeader(args: {
   };
 }
 
-export class QboBillSyncer extends BaseEntitySyncer<
-  Accounting.Bill,
-  Qbo.Bill,
-  QboWriteOmit
-> {
+export class QboBillSyncer extends QboVoidingSyncer<Accounting.Bill, Qbo.Bill> {
+  protected readonly voidTarget = {
+    entityType: "bill",
+    resource: "bill"
+  } as const;
+
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
   private readonly taxContext = new QboTaxContext({
     catalog: () => loadQboInvoiceTaxCatalog(this.qboProvider),
@@ -195,39 +191,6 @@ export class QboBillSyncer extends BaseEntitySyncer<
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
-  }
-
-  // A synced bill voided in Carbon is removed in QuickBooks, not pushed again.
-  override async pushToAccounting(entityId: string): Promise<SyncResult> {
-    if (this.config.enabled) {
-      const voids = await this.pushVoids([entityId]);
-      if (voids.results[0]) return voids.results[0];
-    }
-    return super.pushToAccounting(entityId);
-  }
-
-  override async pushBatchToAccounting(
-    entityIds: string[]
-  ): Promise<BatchSyncResult> {
-    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
-    const voids = await this.pushVoids(entityIds);
-    const rest =
-      voids.remaining.length > 0
-        ? await super.pushBatchToAccounting(voids.remaining)
-        : null;
-    return mergeQboBatchResults(voids.results, rest);
-  }
-
-  private pushVoids(entityIds: string[]) {
-    return pushQboVoids({
-      database: this.database,
-      companyId: this.companyId,
-      providerId: this.provider.id,
-      entityType: "bill",
-      entityIds,
-      removeRemote: (remoteId) =>
-        this.qboProvider.removeTransaction("bill", remoteId)
-    });
   }
 
   private rememberRemoteEntity(
@@ -479,13 +442,12 @@ export class QboBillSyncer extends BaseEntitySyncer<
   // 6. TRANSFORMATION (Carbon -> QBO)
   // =================================================================
 
-  /** Each pushed bill's Carbon total, for matching one QuickBooks has. */
-  private readonly localTotals = new Map<string, number>();
+  /** Each pushed bill's total as QuickBooks shows it, for matching one it has. */
+  private readonly localTotals = new Map<string, QboDocumentTotal>();
 
   protected async mapToRemote(
     local: Accounting.Bill
   ): Promise<Omit<Qbo.Bill, QboWriteOmit>> {
-    this.localTotals.set(local.id, Number(local.totalAmount));
     // Account-costed replay of the bill's posted Purchase Invoice journal —
     // the item is a label only, so NO item dependency sync is needed here (the
     // PO keeps item lines via buildQboExpenseLines; the bill does not).
@@ -494,9 +456,19 @@ export class QboBillSyncer extends BaseEntitySyncer<
       companyId: this.companyId,
       billId: local.id
     });
-    await assertQboKeepsCurrency(this.qboProvider, {
-      currencyCode: costing.currencyCode,
-      subject: `bill ${local.invoiceId}`
+    await assertQboKeepsCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
+      { currencyCode: costing.currencyCode, subject: `bill ${local.invoiceId}` }
+    );
+    // The supplier's total in the bill's currency, which the lines sent add
+    // up to: QuickBooks' TotalAmt, never Carbon's base-currency total.
+    this.localTotals.set(local.id, {
+      amount: costing.documentTotal,
+      decimalPlaces: costing.decimalPlaces
     });
     // Lines and tax resolve before the vendor is pushed, so a refused bill
     // writes nothing to QuickBooks.
@@ -896,14 +868,15 @@ export class QboBillSyncer extends BaseEntitySyncer<
     localId: string
   ): Promise<string | null> {
     const total = this.localTotals.get(localId);
-    if (total === undefined || !Number.isFinite(total)) return null;
+    if (total === undefined || !Number.isFinite(total.amount)) return null;
     const partyRemoteId = data.VendorRef?.value;
     if (!data.DocNumber || !partyRemoteId) return null;
     const pick = pickDocumentCounterpart({
       label: "bill",
       docNumber: data.DocNumber,
       partyRemoteId,
-      total,
+      total: total.amount,
+      decimalPlaces: total.decimalPlaces,
       candidates: await this.qboProvider.findTransactionsByDocNumber(
         "Bill",
         data.DocNumber

@@ -380,7 +380,6 @@ export function qboLedgerProfile(
   };
 }
 
-/** The transactions Carbon removes from QuickBooks when it voids them. */
 /** The fields a document match compares. */
 export type QboNumberedTransaction = {
   Id: string;
@@ -390,6 +389,7 @@ export type QboNumberedTransaction = {
   VendorRef?: Qbo.Ref;
 };
 
+/** The transactions Carbon removes from QuickBooks when it voids them. */
 export type QboRemovableTransaction =
   | "invoice"
   | "creditmemo"
@@ -700,11 +700,6 @@ export class QboProvider extends BaseProvider {
   }
 
   /**
-   * Run a QBO query (`SELECT * FROM <entity> [WHERE ...]`) and page through
-   * the results with STARTPOSITION/MAXRESULTS until a short page signals
-   * the end. `maxResults` is the page size, capped at QBO's limit of 1000.
-   */
-  /**
    * Candidates for the counterpart ladder (`core/counterpart.ts`).
    *
    * QBO has a real search endpoint, so this queries by `DisplayName` instead of
@@ -754,6 +749,11 @@ export class QboProvider extends BaseProvider {
     return rows.flatMap((row) => (row.Id ? [row.Id] : []));
   }
 
+  /**
+   * Run a QBO query (`SELECT * FROM <entity> [WHERE ...]`) and page through
+   * the results with STARTPOSITION/MAXRESULTS until a short page signals
+   * the end. `maxResults` is the page size, capped at QBO's limit of 1000.
+   */
   async query<T>(
     entity: string,
     where?: string,
@@ -803,19 +803,19 @@ export class QboProvider extends BaseProvider {
     }
   }
 
-  /**
-   * Fetch the QBO company profile (GET /companyinfo/{realmId}).
-   * Returns null when the request fails.
-   */
   private ledgerProfileRead?: Promise<LedgerProfile | null>;
 
   /**
    * The company's home currency, multicurrency switch and sales-tax mode
    * from Preferences, read once per provider so a drain's pre-flights cost
-   * one request. Null when Preferences cannot be read: nothing is checked.
+   * one request. Null when Preferences cannot be read; a failed read is not
+   * kept, so the next ask reads again.
    */
   override getLedgerProfile(): Promise<LedgerProfile | null> {
-    this.ledgerProfileRead ??= this.readLedgerProfile();
+    this.ledgerProfileRead ??= this.readLedgerProfile().then((profile) => {
+      if (!profile) this.ledgerProfileRead = undefined;
+      return profile;
+    });
     return this.ledgerProfileRead;
   }
 
@@ -829,8 +829,8 @@ export class QboProvider extends BaseProvider {
         "/preferences"
       );
     } catch (error) {
-      // A thrown read failed every push that asked for the profile, for the
-      // whole run: the rejected promise was memoized.
+      // A thrown read reports the profile unknown, as a refused one does: each
+      // caller decides what an unknown profile allows.
       logger.warning("Failed to read QuickBooks Online preferences", {
         companyId: this.config.companyId,
         error
@@ -848,6 +848,10 @@ export class QboProvider extends BaseProvider {
     return qboLedgerProfile(parsed.data, datetime.timestamp());
   }
 
+  /**
+   * Fetch the QBO company profile (GET /companyinfo/{realmId}).
+   * Returns null when the request fails.
+   */
   async getCompanyInfo(): Promise<Qbo.CompanyInfo | null> {
     const realmId = getQboRealmId(
       this.auth.getCredentials(),
@@ -1521,14 +1525,14 @@ export class QboProvider extends BaseProvider {
   // Payments (two-way) — directly addressable by id
   // =================================================================
 
-  /** GET /payment/{id} — a QBO Payment (Accounts Receivable). */
   /**
    * Void or delete a transaction Carbon voided, with its current SyncToken.
    * An invoice is voided (`operation=void`), a payment or bill payment voided
-   * as a sparse update (`operation=update&include=void`), and a credit memo or
-   * vendor credit deleted (QuickBooks cannot void them). A record already
-   * deleted in QuickBooks is done. Throws QuickBooks' fault when it refuses,
-   * for example while a payment is applied.
+   * as a sparse update (`operation=update&include=void`), and a credit memo,
+   * vendor credit, journal entry or bill deleted (QuickBooks cannot void
+   * them). A record already deleted in QuickBooks is done.
+   * @throws the PERIOD_LOCKED Warning when its books are closed, else
+   * QuickBooks' fault when it refuses, for example while a payment is applied
    */
   async removeTransaction(
     resource: QboRemovableTransaction,
@@ -1560,7 +1564,16 @@ export class QboProvider extends BaseProvider {
       }
     );
     if (response.error) {
-      throwQboApiError(`${mode} ${resource}`, response);
+      const operation = `${mode} ${resource}`;
+      const error = new AccountingApiError(
+        "quickbooks",
+        operation,
+        extractQboErrorDetails(response.code, response.message, response.data)
+      );
+      if (isQboAccountPeriodClosedError(error)) {
+        throw toQboPeriodLockedError(`${operation} ${id}`, null, error);
+      }
+      throw error;
     }
   }
 
@@ -1578,6 +1591,7 @@ export class QboProvider extends BaseProvider {
     );
   }
 
+  /** GET /payment/{id} — a QBO Payment (Accounts Receivable). */
   async getPayment(id: string): Promise<Qbo.Payment | null> {
     return this.readEntity<Qbo.Payment>("payment", "Payment", id);
   }

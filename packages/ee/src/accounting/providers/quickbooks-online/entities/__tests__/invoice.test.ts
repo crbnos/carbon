@@ -10,7 +10,8 @@ import {
   buildQboInvoice,
   buildQboInvoiceLines,
   deriveCarbonInvoiceStatus,
-  planQboInvoicePush
+  planQboInvoicePush,
+  qboInvoiceTotal
 } from "../invoice";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
 import {
@@ -388,6 +389,7 @@ describe("pickDocumentCounterpart", () => {
       docNumber: "AR000026",
       partyRemoteId: "61",
       total: 353.98,
+      decimalPlaces: 2,
       candidates
     });
 
@@ -425,6 +427,42 @@ describe("pickDocumentCounterpart", () => {
     ]
   ])("refuses a number QuickBooks already has %s", (_, candidates) => {
     expect(pick(candidates)).toMatchObject({
+      conflict: { failure: { errorCode: "DOCUMENT_NUMBER_CONFLICT" } }
+    });
+  });
+
+  // QuickBooks' TotalAmt is in the invoice's currency; Carbon's totalAmount
+  // is in base currency, which never matches a foreign invoice.
+  it("matches a foreign invoice by its total in the invoice's currency", () => {
+    const total = qboInvoiceTotal(buildSalesDocumentComponents(fullInvoice()));
+    expect(total).toEqual({ amount: 120.8, decimalPlaces: 2 });
+    expect(
+      pickDocumentCounterpart({
+        label: "invoice",
+        docNumber: "INV-1",
+        partyRemoteId: "61",
+        total: total.amount,
+        decimalPlaces: total.decimalPlaces,
+        candidates: [
+          { Id: "203", TotalAmt: 120.8, CustomerRef: { value: "61" } }
+        ]
+      })
+    ).toEqual({ link: "203" });
+  });
+
+  it("compares totals at the currency's decimal places, not at cents", () => {
+    expect(
+      pickDocumentCounterpart({
+        label: "invoice",
+        docNumber: "INV-1",
+        partyRemoteId: "61",
+        total: 10.004,
+        decimalPlaces: 3,
+        candidates: [
+          { Id: "203", TotalAmt: 10.001, CustomerRef: { value: "61" } }
+        ]
+      })
+    ).toMatchObject({
       conflict: { failure: { errorCode: "DOCUMENT_NUMBER_CONFLICT" } }
     });
   });
