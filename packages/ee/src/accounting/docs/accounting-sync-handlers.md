@@ -22,7 +22,6 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 - Sync cannot be turned on while a required account or a used tax code is unmapped (`update-sync-enabled` in `apps/erp/app/modules/settings/settings.server.ts`). A US QuickBooks company maps sales only (`qboTaxDirections`).
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
-- After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
 - A void reaches Rillet, Xero (`pushXeroVoids`) and QuickBooks (`pushQboVoids`, `voidRemotePayment`); Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). A refused void parks REMOTE_VOID_REFUSED.
