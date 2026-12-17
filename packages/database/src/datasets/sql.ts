@@ -397,12 +397,12 @@ export async function printSummary(
  *  the rows this transaction wrote. It never releases or ends the connection. */
 export function kyselyOn(client: PoolClient): Kysely<KyselyDatabase> {
   const connection = {
-    query: (text: string, params: unknown[]) => client.query(text, params),
+    query: client.query.bind(client),
     release: () => undefined
   };
   // The app's client, so a failed query throws the same DatabaseError.
   return getPostgresClient({
     connect: async () => connection,
     end: async () => undefined
-  } as never);
+  });
 }

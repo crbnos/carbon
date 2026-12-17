@@ -837,7 +837,7 @@ function PickLineItem({
               type={(item?.type as "Part") ?? "Part"}
             />
           </div>
-          <VStack spacing={1} className="min-w-0">
+          <VStack spacing={1} className="min-w-0 [&>*]:max-w-full">
             <p className="w-full text-base font-medium md:truncate max-md:line-clamp-2">
               {itemName}
             </p>

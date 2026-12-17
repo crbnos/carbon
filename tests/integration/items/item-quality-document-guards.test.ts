@@ -333,7 +333,8 @@ describe("storage paths", () => {
       name: "Drawing",
       readGroups: ["everyone"],
       writeGroups: ["everyone"],
-      path
+      path,
+      size: 1
     });
     expect(result).toBeRefused({ category: "validation" });
   });

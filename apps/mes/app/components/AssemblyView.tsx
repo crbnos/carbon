@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database, Json } from "@carbon/database";
+import { ownsLooseMaterial } from "@carbon/lib/production/step-backflush";
 import { getLogger } from "@carbon/logger";
 import { PrintButton } from "@carbon/printing/ui";
 import {
@@ -51,6 +52,7 @@ import {
   useViewport
 } from "@carbon/react";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import { distinctItemText } from "@carbon/utils/items";
 import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
@@ -101,6 +103,7 @@ import {
   OperationChat,
   useOperationNotes
 } from "#/components/JobOperation/components/Chat";
+import { InspectionResultPanel } from "#/components/JobOperation/components/InspectionResults";
 import { IssueMaterialModal } from "#/components/JobOperation/components/IssueMaterialModal";
 import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import {
@@ -108,7 +111,10 @@ import {
   MaterialSource,
   ShortStockBadge
 } from "#/components/JobOperation/components/Materials";
-import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "#/components/JobOperation/components/NeedMaterialModal";
 import { usePhotoCountLabel } from "#/components/JobOperation/components/PhotoSequence";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
@@ -118,6 +124,10 @@ import { SerialSelectorModal } from "#/components/JobOperation/components/Serial
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { RecordModal } from "#/components/JobOperation/components/Step";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
+import {
+  PartMentions,
+  WorkInstruction
+} from "#/components/JobOperation/components/WorkInstruction";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MesAppBar } from "#/components/MesAppBar";
@@ -128,12 +138,12 @@ import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useEventTotals } from "#/hooks/useEventTotals";
 import type { MethodVersion } from "#/services/operations.service";
-import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
-  ProductionEvent as ProductionEventType
+  ProductionEvent as ProductionEventType,
+  TrackedEntity
 } from "#/services/types";
 import { ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
@@ -236,6 +246,9 @@ type Step = {
   // Assembly → BOP sync provenance: the assemblyInstructionStep this step was
   // synced from. Maps the operator's current step to the animated 3D playback.
   assemblyInstructionStepId?: string | null;
+  // An Inspection step's result spec (`@carbon/utils/inspection-spec`): set,
+  // the step is decided by its results, one per position.
+  inspectionSpec?: unknown;
   jobOperationStepRecord?: StepRecord[];
   jobOperationStepSlide?: Slide[];
 };
@@ -356,14 +369,7 @@ type Props = {
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
-  trackedEntities: {
-    id: string;
-    readableId?: string | null;
-    status?: string | null;
-    attributes?: unknown;
-    /** False when this rework or correction copy does not work the unit. */
-    inOperationScope?: boolean;
-  }[];
+  trackedEntities: TrackedEntity[];
   /** The units on hold for an open quality issue (`readUnitHolds`). */
   unitHolds?: UnitHolds;
   trackedEntityId: string | null;
@@ -529,21 +535,6 @@ function SlidePins({
   );
 }
 
-// The view's `trackedEntities` prop is a hand-written subset of the DB row that widens
-// `status`/`attributes`, so bridge to the shared helper's Row-derived shape here rather
-// than duplicating the "done for this operation" rule.
-function isUnitIncompleteForOperation(
-  entity: { attributes?: unknown; status?: string | null },
-  operationId: string
-): boolean {
-  return isSerialEntityIncompleteForOperation(
-    entity as unknown as Parameters<
-      typeof isSerialEntityIncompleteForOperation
-    >[0],
-    operationId
-  );
-}
-
 export function AssemblyView({
   gates,
   operationId,
@@ -597,6 +588,12 @@ export function AssemblyView({
   const issueModal = useDisclosure();
   const qualityModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a step's mention asked for; none from the actions menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
   const scrapParts = useScrapParts(operationId);
   const completeModal = useDisclosure();
   const scrapModal = useDisclosure();
@@ -925,7 +922,8 @@ export function AssemblyView({
     serial: navigatesByEntity,
     isFirstOperation,
     units: navigableEntities,
-    isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId),
+    isOpen: (entity) =>
+      isSerialEntityIncompleteForOperation(entity, operationId),
     isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
   });
   // The open issues that hold the unit on screen.
@@ -1141,8 +1139,6 @@ export function AssemblyView({
   const stepHasDescription =
     (stepDescriptionText.length > 0 && stepDescriptionText !== "{}") ||
     documentHasImages(stepDescription);
-  const stepDescriptionHtml =
-    stepDescription && stepHasDescription ? generateHTML(stepDescription) : "";
   const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
 
   // Reference slides for this step (first-class media, ordered) + "Completed item"
@@ -1590,6 +1586,12 @@ export function AssemblyView({
   // Single-quantity operations keep the manual "Complete" flow untouched.
   const isMultiQuantity = unitCount > 1;
   const unitsRemaining = unitCount - quantityComplete;
+  // A result step decided against the unit (a device's results, which no
+  // operator confirmed here) never completes it: the operator fires the
+  // failed position again, or scraps the unit.
+  const resultStepFailed = steps.some(
+    (s) => recordsResults(s.inspectionSpec) && isStepBadResult(s)
+  );
   const autoCompleteSubmittedRef = useRef(false);
   useEffect(() => {
     if (!isMultiQuantity || unitsRemaining <= 0 || writesBlocked) return;
@@ -1600,10 +1602,10 @@ export function AssemblyView({
     // (its completion marker); batch/untracked build strictly in order by index.
     const currentAlreadyBuilt =
       navigatesByEntity && currentEntity
-        ? !isUnitIncompleteForOperation(currentEntity, operationId)
+        ? !isSerialEntityIncompleteForOperation(currentEntity, operationId)
         : currentUnitIndex < quantityComplete;
     if (currentAlreadyBuilt) return;
-    if (!allStepsRecorded) {
+    if (!allStepsRecorded || resultStepFailed) {
       // On a not-yet-finished unit — arm for its eventual completion.
       autoCompleteSubmittedRef.current = false;
       return;
@@ -1655,7 +1657,7 @@ export function AssemblyView({
       );
     }
     // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on all-complete
-  }, [allStepsRecorded, isMultiQuantity, unitsRemaining]);
+  }, [allStepsRecorded, resultStepFailed, isMultiQuantity, unitsRemaining]);
 
   // Re-arm auto-complete when a completion POST fails. complete.tsx returns
   // data({}, flash-error) on any failure (insufficient stock, serial-mint
@@ -2615,7 +2617,7 @@ export function AssemblyView({
                       {currentStepValue ? (
                         <Badge
                           variant={isStepBadResult(step) ? "red" : "green"}
-                          className="min-w-0 max-w-full whitespace-normal break-words normal-case tabular-nums"
+                          className="min-w-0 max-w-full whitespace-normal break-words rounded-[0.75rem] normal-case tabular-nums"
                         >
                           {currentStepValue}
                         </Badge>
@@ -2624,21 +2626,34 @@ export function AssemblyView({
                     <p className="text-lg font-medium leading-relaxed">
                       {step.name ?? `Step ${currentStep + 1}`}
                     </p>
-                    {/* generateHTML returns nothing on the server, so the
-                        server never renders this block: rendering it during
-                        hydration would not match. */}
-                    <ClientOnly>
-                      {() =>
-                        stepDescriptionHtml ? (
-                          <div
-                            className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
-                            dangerouslySetInnerHTML={{
-                              __html: stepDescriptionHtml
-                            }}
-                          />
-                        ) : null
-                      }
-                    </ClientOnly>
+                    {stepHasDescription ? (
+                      <PartMentions
+                        operationId={operationId}
+                        materials={allMaterials as JobMaterial[]}
+                        onIssue={(material) => {
+                          setSelectedMaterial(material);
+                          issueModal.onOpen();
+                        }}
+                        onScrap={(material) =>
+                          scrapParts.open(material.id ?? undefined)
+                        }
+                        onRequest={requestMaterial}
+                        disabled={abilityBlocked || issueDialogBlocked}
+                      >
+                        <WorkInstruction
+                          className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                          content={stepDescription}
+                        />
+                      </PartMentions>
+                    ) : null}
+                    {/* A result step: the position in focus, before and
+                        after the station fires it. */}
+                    {recordsResults(step.inspectionSpec) ? (
+                      <InspectionResultPanel
+                        step={step as unknown as JobOperationStep}
+                        activeStep={shownIndex ?? activeIndex}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -2943,6 +2958,7 @@ export function AssemblyView({
       <NeedMaterialModal
         operationId={operationId}
         unitId={issueUnitId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />
@@ -3010,7 +3026,7 @@ export function AssemblyView({
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
           unitHolds={unitHolds}
-          trackedEntities={trackedEntities as never}
+          trackedEntities={trackedEntities}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
         />
@@ -3026,8 +3042,8 @@ export function AssemblyView({
 
       <SerialSelectorModal
         open={workUnit.pickerOpen}
-        availableEntities={workUnit.openUnits as never}
-        onHoldEntities={workUnit.onHoldUnits as never}
+        availableEntities={workUnit.openUnits}
+        onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
         onCancel={workUnit.closePicker}
@@ -3102,7 +3118,7 @@ export function AssemblyView({
                 label={t`Need material`}
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               />
               {/* Manager-only override: record every remaining step for this unit at once.
@@ -3506,9 +3522,11 @@ function StepCompleteAction({
   const record = (step.jobOperationStepRecord ?? []).find(
     (r) => r.index === activeIndex
   );
-  // A record can only be undone by whoever created it (the delete RPC filters
-  // by createdBy) — mirror the operation view and disable undo otherwise.
-  const canUndo = !!record && record.createdBy === user.id;
+  // A result step's record is written by its results (often a device's), so
+  // any operator here may clear it; any other record only by whoever created
+  // it (the delete filters by createdBy) — mirroring the operation view.
+  const resultStep = recordsResults(step.inspectionSpec);
+  const canUndo = !!record && (resultStep || record.createdBy === user.id);
 
   const type = step.type ?? "Task";
 
@@ -3559,6 +3577,20 @@ function StepCompleteAction({
             ? "Recorded"
             : "Completed"}
         </span>
+        {resultStep && (
+          // A decided unit's results stay readable: which position failed,
+          // and why, before firing it again.
+          <Button
+            variant="ghost"
+            size="sm"
+            isIcon
+            aria-label="Results"
+            title="Results"
+            onClick={recordModal.onOpen}
+          >
+            <LuListChecks className="size-3.5 text-muted-foreground" />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -3573,6 +3605,15 @@ function StepCompleteAction({
         >
           <LuUndo2 className="size-3.5 text-muted-foreground" />
         </Button>
+        {resultStep && (
+          <RecordModal
+            open={recordModal.isOpen}
+            attribute={step as unknown as JobOperationStep}
+            activeStep={activeIndex}
+            unitId={unitId}
+            onClose={recordModal.onClose}
+          />
+        )}
       </div>
     );
   }

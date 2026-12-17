@@ -139,7 +139,7 @@ export function TemplateReviewRow({
       <CardContent>
         <VStack spacing={2} className="w-full border rounded-lg p-3">
           <HStack className="w-full justify-between">
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="text-sm font-medium truncate">
                 {datasetLabel ?? run.datasetKey ?? t`Demo data`}
               </span>

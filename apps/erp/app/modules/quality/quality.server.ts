@@ -36,7 +36,7 @@ import { filterEmpty, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
-import { pick, unchecked } from "@carbon/utils/object";
+import { pick } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -286,7 +286,6 @@ export const createIssue = defineServiceFn({
     return { id: issueId, nonConformanceId, warning };
   }
 });
-const issueArrayFields = ["requiredActionIds", "approvalRequirements"] as const;
 
 /**
  * Set one field on one or more issues.
@@ -303,19 +302,7 @@ const issueArrayFields = ["requiredActionIds", "approvalRequirements"] as const;
 export const updateIssueField = defineServiceFn({
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum([
-      ...issueArrayFields,
-      "source",
-      "priority",
-      "name",
-      "description",
-      "locationId",
-      "nonConformanceTypeId",
-      "openDate",
-      "dueDate",
-      "closeDate",
-      "quantity"
-    ]),
+    field: z.enum([...service.issueArrayFields, ...service.issueValueFields]),
     // A list field takes a list, or the form's comma-separated text.
     value: z.union([z.string(), z.array(z.string())]).nullish()
   }),
@@ -339,24 +326,17 @@ export const updateIssueField = defineServiceFn({
       return new RuleRefusal({ message: service.issueLocked });
     }
 
-    const isArrayField = (issueArrayFields as readonly string[]).includes(
-      field
-    );
+    const isArrayField =
+      field === "requiredActionIds" || field === "approvalRequirements";
+    const patch = service.issuePatch(field, value);
+    if (patch instanceof ValidationRefusal) return patch;
     const update = await client
       .from("nonConformance")
-      .update(
-        unchecked({
-          [field]: isArrayField
-            ? Array.isArray(value)
-              ? value
-              : value
-                ? value.split(",")
-                : []
-            : (Array.isArray(value) ? value.join(",") : value) || null,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
+      .update({
+        ...patch,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
@@ -2298,7 +2278,10 @@ export const updateQualityDocumentField = defineServiceFn({
       return written(
         await client
           .from("qualityDocument")
-          .update(unchecked({ [field]: value, ...audit }))
+          .update({
+            ...(field === "name" ? { name: value } : { content: value }),
+            ...audit
+          })
           .in("id", ids)
           .eq("companyId", companyId)
       );
@@ -2731,7 +2714,7 @@ export const activateGauge = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.activateGauge(ctx.asCaller.supabase, input.gaugeId as never)
+      await service.activateGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
@@ -2751,10 +2734,7 @@ export const deactivateGauge = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deactivateGauge(
-        ctx.asCaller.supabase,
-        input.gaugeId as never
-      )
+      await service.deactivateGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
@@ -2773,7 +2753,7 @@ export const deleteGauge = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGauge(ctx.asCaller.supabase, input.gaugeId as never)
+      await service.deleteGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
@@ -2794,7 +2774,7 @@ export const deleteGaugeCalibrationRecord = defineServiceFn({
       ctx,
       await service.deleteGaugeCalibrationRecord(
         ctx.asCaller.supabase,
-        input.gaugeCalibrationRecordId as never
+        input.gaugeCalibrationRecordId
       )
     );
   }
@@ -2814,10 +2794,7 @@ export const deleteGaugeType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGaugeType(
-        ctx.asCaller.supabase,
-        input.gaugeTypeId as never
-      )
+      await service.deleteGaugeType(ctx.asCaller.supabase, input.gaugeTypeId)
     );
   }
 });
@@ -2887,7 +2864,7 @@ export const deleteIssueType = defineServiceFn({
       ctx,
       await service.deleteIssueType(
         ctx.asCaller.supabase,
-        input.nonConformanceTypeId as never
+        input.nonConformanceTypeId
       )
     );
   }
@@ -2910,7 +2887,7 @@ export const deleteIssueWorkflow = defineServiceFn({
       ctx,
       await service.deleteIssueWorkflow(
         ctx.asCaller.supabase,
-        input.nonConformanceWorkflowId as never
+        input.nonConformanceWorkflowId
       )
     );
   }
@@ -2932,7 +2909,7 @@ export const deleteRequiredAction = defineServiceFn({
       ctx,
       await service.deleteRequiredAction(
         ctx.asCaller.supabase,
-        input.requiredActionId as never
+        input.requiredActionId
       )
     );
   }
@@ -2954,7 +2931,7 @@ export const deleteQualityDocument = defineServiceFn({
       ctx,
       await service.deleteQualityDocument(
         ctx.asCaller.supabase,
-        input.qualityDocumentId as never
+        input.qualityDocumentId
       )
     );
   }
@@ -2974,7 +2951,7 @@ export const deleteRisk = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteRisk(ctx.asCaller.supabase, input.riskId as never)
+      await service.deleteRisk(ctx.asCaller.supabase, input.riskId)
     );
   }
 });
@@ -2992,10 +2969,7 @@ export const getIssueFromExternalLink = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getIssueFromExternalLink(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getIssueFromExternalLink(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3011,7 +2985,7 @@ export const getGauge = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGauge(ctx.asCaller.supabase, input.gaugeId as never)
+      await service.getGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
@@ -3038,7 +3012,7 @@ export const getGauges = defineServiceFn({
       await service.getGauges(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3071,10 +3045,7 @@ export const getGaugeCalibrationRecord = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGaugeCalibrationRecord(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getGaugeCalibrationRecord(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3101,7 +3072,7 @@ export const getGaugeCalibrationRecords = defineServiceFn({
       await service.getGaugeCalibrationRecords(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3120,7 +3091,7 @@ export const getGaugeCalibrationRecordsByGaugeId = defineServiceFn({
       ctx,
       await service.getGaugeCalibrationRecordsByGaugeId(
         ctx.asCaller.supabase,
-        input.gaugeId as never
+        input.gaugeId
       )
     );
   }
@@ -3153,10 +3124,7 @@ export const getGaugeType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGaugeType(
-        ctx.asCaller.supabase,
-        input.gaugeTypeId as never
-      )
+      await service.getGaugeType(ctx.asCaller.supabase, input.gaugeTypeId)
     );
   }
 });
@@ -3183,7 +3151,7 @@ export const getGaugeTypes = defineServiceFn({
       await service.getGaugeTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3200,10 +3168,7 @@ export const getIssue = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getIssue(
-        ctx.asCaller.supabase,
-        input.nonConformanceId as never
-      )
+      await service.getIssue(ctx.asCaller.supabase, input.nonConformanceId)
     );
   }
 });
@@ -3230,7 +3195,7 @@ export const getIssues = defineServiceFn({
       await service.getIssues(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3249,7 +3214,7 @@ export const getIssueWorkflow = defineServiceFn({
       ctx,
       await service.getIssueWorkflow(
         ctx.asCaller.supabase,
-        input.nonConformanceWorkflowId as never
+        input.nonConformanceWorkflowId
       )
     );
   }
@@ -3273,9 +3238,9 @@ export const getIssueActionTasks = defineServiceFn({
       ctx,
       await service.getIssueActionTasks(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id,
-        input.supplierId as never
+        input.supplierId
       )
     );
   }
@@ -3296,7 +3261,7 @@ export const getIssueApprovalTasks = defineServiceFn({
       ctx,
       await service.getIssueApprovalTasks(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3318,7 +3283,7 @@ export const getIssueItems = defineServiceFn({
       ctx,
       await service.getIssueItems(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3336,7 +3301,7 @@ export const getIssueAssociations = defineServiceFn({
   async run(ctx, input) {
     return await service.getIssueAssociations(
       ctx.asCaller.supabase,
-      input.nonConformanceId as never,
+      input.nonConformanceId,
       ctx.company.id
     );
   }
@@ -3357,7 +3322,7 @@ export const getIssueReviewers = defineServiceFn({
       ctx,
       await service.getIssueReviewers(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3379,7 +3344,7 @@ export const getIssueSuppliers = defineServiceFn({
       ctx,
       await service.getIssueSuppliers(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3399,7 +3364,7 @@ export const getIssueType = defineServiceFn({
       ctx,
       await service.getIssueType(
         ctx.asCaller.supabase,
-        input.nonConformanceTypeId as never
+        input.nonConformanceTypeId
       )
     );
   }
@@ -3423,8 +3388,8 @@ export const getIssueTypeByName = defineServiceFn({
       await service.getIssueTypeByName(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.name as never,
-        input.excludeId as never
+        input.name,
+        input.excludeId
       )
     );
   }
@@ -3452,7 +3417,7 @@ export const getIssueTypes = defineServiceFn({
       await service.getIssueTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3480,7 +3445,7 @@ export const getIssueWorkflows = defineServiceFn({
       await service.getIssueWorkflows(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3540,7 +3505,7 @@ export const getQualityActions = defineServiceFn({
       await service.getQualityActions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3557,7 +3522,7 @@ export const getQualityDocument = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQualityDocument(ctx.asCaller.supabase, input.id as never)
+      await service.getQualityDocument(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3578,7 +3543,7 @@ export const getQualityDocumentVersions = defineServiceFn({
       ctx,
       await service.getQualityDocumentVersions(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never,
+        payload(ctx, input).build(),
         ctx.company.id
       )
     );
@@ -3607,7 +3572,7 @@ export const getQualityDocuments = defineServiceFn({
       await service.getQualityDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3626,7 +3591,7 @@ export const getQualityFiles = defineServiceFn({
   async run(ctx, input) {
     return await service.getQualityFiles(
       ctx.asCaller.supabase,
-      input.id as never,
+      input.id,
       ctx.company.id
     );
   }
@@ -3673,7 +3638,7 @@ export const getRequiredActions = defineServiceFn({
       await service.getRequiredActions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3692,7 +3657,7 @@ export const getRequiredAction = defineServiceFn({
       ctx,
       await service.getRequiredAction(
         ctx.asCaller.supabase,
-        input.requiredActionId as never
+        input.requiredActionId
       )
     );
   }
@@ -3709,7 +3674,7 @@ export const getRisk = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getRisk(ctx.asCaller.supabase, input.riskId as never)
+      await service.getRisk(ctx.asCaller.supabase, input.riskId)
     );
   }
 });
@@ -3755,7 +3720,7 @@ export const getRisks = defineServiceFn({
       await service.getRisks(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3780,7 +3745,7 @@ export const insertIssueReviewer = defineServiceFn({
       ctx,
       await service.insertIssueReviewer(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -3806,7 +3771,7 @@ export const updateIssueActionProcesses = defineServiceFn({
       ctx,
       await service.updateIssueActionProcesses(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -3839,7 +3804,7 @@ export const insertGauge = defineServiceFn({
     locationId: z.string().optional(),
     storageUnitId: z.string().optional(),
     calibrationIntervalInMonths: z.number().min(1).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "quality.gauges": "Create" },
   async run(ctx, input) {
@@ -3854,7 +3819,7 @@ export const insertGauge = defineServiceFn({
         payload(ctx, {
           ...input,
           gaugeCalibrationStatus: gaugeCalibrationStatusFromDates(input, today)
-        }).forUpsert() as never
+        }).forUpsert()
       )
     );
   }
@@ -3888,7 +3853,7 @@ export const updateGauge = defineServiceFn({
     locationId: z.string().nullable().optional(),
     storageUnitId: z.string().nullable().optional(),
     calibrationIntervalInMonths: z.number().min(1).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "quality.gauges": "Edit" },
   async run(ctx, input) {
@@ -3937,7 +3902,7 @@ export const updateGauge = defineServiceFn({
       ctx,
       await service.updateGauge(
         client,
-        payload(ctx, { ...input, ...status }).forUpdate() as never
+        payload(ctx, { ...input, ...status }).forUpdate()
       )
     );
   }
@@ -3959,7 +3924,7 @@ const gaugeCalibrationRecordInput = z.object({
   ),
   notes: optionalTiptapDoc,
   inspectionStatus: z.enum(["Pass", "Fail"]).optional(),
-  customFields: z.unknown().optional()
+  customFields: customFieldValues.optional()
 });
 
 /**
@@ -4041,7 +4006,7 @@ export const updateGaugeCalibrationRecord = defineServiceFn({
 export const createGaugeType = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe(
@@ -4055,7 +4020,7 @@ export const createGaugeType = defineServiceFn({
       ctx,
       await service.upsertGaugeType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4073,7 +4038,7 @@ export const updateGaugeType = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The gauge type to change.").optional()
     })
     .required({ id: true }),
@@ -4083,7 +4048,7 @@ export const updateGaugeType = defineServiceFn({
       ctx,
       await service.upsertGaugeType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4122,7 +4087,7 @@ export const insertIssue = defineServiceFn({
     customerId: z.string().optional(),
     salesOrderLineId: z.string().optional(),
     operationSupplierProcessId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "quality.issues": "Create" },
   async run(ctx, input) {
@@ -4130,7 +4095,7 @@ export const insertIssue = defineServiceFn({
       ctx,
       await service.insertIssue(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -4161,7 +4126,7 @@ export const updateIssue = defineServiceFn({
     quantity: z.number().optional(),
     requiredActionIds: z.array(z.string()).optional(),
     approvalRequirements: z.array(z.literal("MRB")).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "quality.issues": "Edit" },
   async run(ctx, input) {
@@ -4185,7 +4150,7 @@ export const updateIssue = defineServiceFn({
       ctx,
       await service.updateIssue(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4228,7 +4193,7 @@ export const createIssueWorkflow = defineServiceFn({
       ctx,
       await service.insertIssueWorkflow(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4263,7 +4228,7 @@ export const updateIssueWorkflow = defineServiceFn({
     if (refused) return refused;
     const updated = await service.updateIssueWorkflow(
       ctx.asCaller.supabase,
-      payload(ctx, input).forUpdate() as never
+      payload(ctx, input).forUpdate()
     );
     if (updated.error?.code === NOT_APPLIED_CODE) {
       return new NotFoundRefusal({
@@ -4287,7 +4252,7 @@ export const updateIssueWorkflow = defineServiceFn({
 export const createIssueType = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe(
@@ -4301,7 +4266,7 @@ export const createIssueType = defineServiceFn({
       ctx,
       await service.upsertIssueType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4319,7 +4284,7 @@ export const updateIssueType = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The issue type to change.").optional()
     })
     .required({ id: true }),
@@ -4329,7 +4294,7 @@ export const updateIssueType = defineServiceFn({
       ctx,
       await service.upsertIssueType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4361,7 +4326,7 @@ export const createRequiredAction = defineServiceFn({
       ctx,
       await service.upsertRequiredAction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -4390,7 +4355,7 @@ export const updateRequiredAction = defineServiceFn({
       ctx,
       await service.upsertRequiredAction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4493,7 +4458,7 @@ export const getInspections = defineServiceFn({
       await service.getInspections(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4508,10 +4473,7 @@ export const getInspection = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
-    return await service.getInspection(
-      ctx.asCaller.supabase,
-      input.id as never
-    );
+    return await service.getInspection(ctx.asCaller.supabase, input.id);
   }
 });
 
@@ -4568,7 +4530,7 @@ export const getReceiptInspections = defineServiceFn({
       ctx,
       await service.getReceiptInspections(
         ctx.asCaller.supabase,
-        input.receiptId as never,
+        input.receiptId,
         ctx.company.id
       )
     );
@@ -4588,7 +4550,7 @@ export const getInspectionTrackedEntities = defineServiceFn({
       ctx,
       await service.getInspectionTrackedEntities(
         ctx.asCaller.supabase,
-        input.receiptLineId as never,
+        input.receiptLineId,
         ctx.company.id
       )
     );
@@ -4608,7 +4570,7 @@ export const getInspectionSamplingPlans = defineServiceFn({
       ctx,
       await service.getInspectionSamplingPlans(
         ctx.asCaller.supabase,
-        input.inspectionId as never,
+        input.inspectionId,
         ctx.company.id
       )
     );
@@ -4629,7 +4591,7 @@ export const getInspectionGauges = defineServiceFn({
       await service.getInspectionGauges(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.inspectionId as never
+        input.inspectionId
       )
     );
   }
@@ -4648,7 +4610,7 @@ export const getInspectionMeasurements = defineServiceFn({
       ctx,
       await service.getInspectionMeasurements(
         ctx.asCaller.supabase,
-        input.inspectionId as never,
+        input.inspectionId,
         ctx.company.id
       )
     );
@@ -4668,7 +4630,7 @@ export const getItemInspectionDocumentAssignments = defineServiceFn({
       ctx,
       await service.getItemInspectionDocumentAssignments(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -4697,7 +4659,7 @@ export const upsertItemInspectionDocumentAssignment = defineServiceFn({
       ctx,
       await service.upsertItemInspectionDocumentAssignment(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
@@ -4725,7 +4687,7 @@ export const getInspectionDocuments = defineServiceFn({
       await service.getInspectionDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4744,7 +4706,7 @@ export const getInspectionDocumentsForItem = defineServiceFn({
       ctx,
       await service.getInspectionDocumentsForItem(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -4764,7 +4726,7 @@ export const getInspectionDocument = defineServiceFn({
       ctx,
       await service.getInspectionDocument(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4797,7 +4759,7 @@ export const upsertInspectionDocument = defineServiceFn({
   async run(ctx, input) {
     const upserted = await service.upsertInspectionDocument(
       ctx.asCaller.supabase,
-      payload(ctx, input).forUpsert() as never
+      payload(ctx, input).forUpsert()
     );
     // The update matches only a Draft version.
     if (input.id && !upserted.error && !upserted.data) {
@@ -4981,7 +4943,7 @@ export const getInspectionFeatures = defineServiceFn({
       ctx,
       await service.getInspectionFeatures(
         ctx.asCaller.supabase,
-        input.inspectionDocumentId as never
+        input.inspectionDocumentId
       )
     );
   }
@@ -5000,7 +4962,7 @@ export const getBalloons = defineServiceFn({
       ctx,
       await service.getBalloons(
         ctx.asCaller.supabase,
-        input.inspectionDocumentId as never
+        input.inspectionDocumentId
       )
     );
   }
@@ -5019,7 +4981,7 @@ export const getInspectionPlan = defineServiceFn({
       ctx,
       await service.getInspectionPlan(
         ctx.asCaller.supabase,
-        input.inspectionDocumentId as never
+        input.inspectionDocumentId
       )
     );
   }
@@ -5050,7 +5012,7 @@ export const updateInspectionDocumentSampling = defineServiceFn({
   async run(ctx, input) {
     const updated = await service.updateInspectionDocumentSampling(
       ctx.asCaller.supabase,
-      payload(ctx, input).withUser().forUpdate() as never
+      payload(ctx, input).withUser().forUpdate()
     );
     // The update matches only a Draft version.
     if (updated.error?.code === NOT_APPLIED_CODE) {
@@ -5096,7 +5058,7 @@ export const saveInspectionDocumentAtomic = defineServiceFn({
       ctx,
       await service.saveInspectionDocumentAtomic(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }

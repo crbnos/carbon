@@ -154,7 +154,7 @@ function AffectedItemRow({
         >
           <HStack spacing={2} className="flex-grow min-w-0 pr-10">
             <ItemThumbnail type={type} />
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="font-semibold line-clamp-1">
                 {label?.readableIdWithRevision ??
                   label?.readableId ??

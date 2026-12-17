@@ -21,7 +21,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./utils/cn";
-import { mergeRefs, type ReactRef, reactNodeToString } from "./utils/react";
+import { mergeRefs, reactNodeToString } from "./utils/react";
 import { useViewport } from "./Viewport";
 
 /**
@@ -321,13 +321,9 @@ type TriggerProps = TooltipPrimitive.Trigger.Props & {
 const TooltipTrigger = forwardRef<HTMLButtonElement, TriggerProps>(
   ({ asChild, children, ...ownProps }, forwardedRef) => {
     const tap = useContext(TapToggleContext);
-    const el = useRef<HTMLElement | null>(null);
+    const el = useRef<HTMLButtonElement | null>(null);
     const ref = useMemo(
-      () =>
-        mergeRefs<HTMLButtonElement>(
-          forwardedRef as ReactRef<HTMLButtonElement>,
-          el as never
-        ),
+      () => mergeRefs<HTMLButtonElement | null>(forwardedRef, el),
       [forwardedRef]
     );
     const rest = useTooltipTextProps(

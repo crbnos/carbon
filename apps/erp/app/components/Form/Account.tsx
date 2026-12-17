@@ -68,7 +68,11 @@ function useAccountOptions(
             <span className="truncate">
               <span className="text-muted-foreground">{c.number}</span> {c.name}
             </span>
-            {c.class && <Badge variant={badgeColors[c.class]}>{c.class}</Badge>}
+            {c.class && (
+              <Badge variant={badgeColors[c.class]} className="shrink-0">
+                {c.class}
+              </Badge>
+            )}
           </div>
         )
       })),
