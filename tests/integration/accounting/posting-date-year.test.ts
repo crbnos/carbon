@@ -17,7 +17,9 @@ import { createReimbursement } from "@tests/helpers/reimbursement";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {
+  closePeriod,
   createIntercompanyTransaction,
+  lockPeriod,
   postJournalEntry,
   reverseJournalEntry,
   saveJournalEntry
@@ -168,6 +170,35 @@ test("an entry posted in the year 25 can be reversed on its own date", async ({
     { status: "Posted", postingDate: YEAR_25 },
     { status: "Reversed", postingDate: YEAR_25 }
   ]);
+});
+
+// The docs' way out: reverse on the entry's own date, then close its period.
+test("after a reversal on its own date, the period in the year 25 locks and closes", async ({
+  company,
+  as
+}) => {
+  const id = await journalEntry(company, {
+    status: "Posted",
+    postingDate: YEAR_25,
+    period: true
+  });
+  const employee = as.employee(ACCOUNTING);
+  const periodId = `${company.prefix}-period-25`;
+
+  expect(
+    await reverseJournalEntry(employee, { id, data: { postingDate: YEAR_25 } })
+  ).toBeOk();
+  expect(await lockPeriod(employee, { periodId })).toBeOk();
+  expect(await closePeriod(employee, { periodId })).toBeOk();
+
+  expect(
+    await company.db
+      .selectFrom("accountingPeriod")
+      .select("closeStatus")
+      .where("id", "=", periodId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  ).toEqual([{ closeStatus: "Closed" }]);
 });
 
 test("a reversal does not open another period before 1900", async ({
