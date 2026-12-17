@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { StoredObject } from "@carbon/database/storage-objects";
 import { z } from "zod";
 
 type ProcedureStepType = Database["public"]["Enums"]["procedureStepType"];
@@ -175,7 +176,7 @@ function isUnderPrefix(path: string, pathPrefix: string): boolean {
 
 /**
  * Which files a step record stores, or why it is refused. `stored` is what
- * storage holds for the submitted paths (path to content type): a photo counts
+ * storage holds for the submitted paths (`findStoredObjects`): a photo counts
  * only if its object exists and is an image, whatever the client claims.
  * `pathPrefix` is the step's own folder
  * (`${companyId}/job/${operationId}/${stepId}/`). `held` is what the record
@@ -187,7 +188,7 @@ export function checkStepFiles(args: {
   stepType: ProcedureStepType;
   photoCaptures: unknown;
   files: StepFileInput[];
-  stored: ReadonlyMap<string, string | null>;
+  stored: ReadonlyMap<string, StoredObject>;
   held?: readonly { path: string; photoCaptureId: string | null }[];
   pathPrefix: string;
 }): { ok: true; files: StepFileToStore[] } | { ok: false; refusal: string } {
@@ -232,9 +233,9 @@ export function checkStepFiles(args: {
       );
     }
     if (!isHeld) {
-      const contentType = stored.get(file.path);
-      if (contentType === undefined) return refuse("A photo was not uploaded");
-      if (!contentType?.startsWith("image/")) {
+      const object = stored.get(file.path);
+      if (object === undefined) return refuse("A photo was not uploaded");
+      if (!object.contentType?.startsWith("image/")) {
         return refuse("A photo is not an image");
       }
     }
@@ -260,7 +261,7 @@ export function checkStepFiles(args: {
                 photoCaptureId: slot.id,
                 label: slot.label,
                 fileName: file.path.split("/").pop() ?? file.path,
-                contentType: stored.get(file.path) ?? ""
+                contentType: stored.get(file.path)?.contentType ?? ""
               }
             ]
           : [];
