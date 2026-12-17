@@ -10494,9 +10494,10 @@ export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
  * The provider's active tax rates as mapping options, and the directions the
  * company maps codes in (both, except sales only for a US QuickBooks company).
  * Xero's read returns [] on failure, and an organisation always has active
- * rates, so an empty Xero list sets `optionsError` like a thrown read. The
- * settings drawer shows what loaded; saving a mapping refuses when the read
- * fails.
+ * rates, so an empty Xero list sets `optionsError` like a thrown read. A
+ * failed QuickBooks read answers the sales direction, which every company
+ * maps. The settings drawer shows what loaded; saving a mapping refuses when
+ * the read fails.
  */
 export async function getProviderTaxRateOptions(
   client: SupabaseClient<Database>,
@@ -10529,7 +10530,14 @@ export async function getProviderTaxRateOptions(
       "Failed to load provider tax rates",
       { companyId, integrationId, error: err }
     );
-    return { options: [], optionsError: true, directions: TAX_DIRECTIONS };
+    return {
+      options: [],
+      optionsError: true,
+      // Which country the QuickBooks company files in is unknown here. Asking
+      // for purchase rates would show a US company's mapped codes as unmapped.
+      directions:
+        integrationId === ProviderID.QUICKBOOKS ? ["sales"] : TAX_DIRECTIONS
+    };
   }
 }
 

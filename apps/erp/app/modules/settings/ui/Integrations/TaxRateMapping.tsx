@@ -207,7 +207,8 @@ export function TaxRateMapping({
       salesOptions={salesOptions}
       purchaseOptions={purchaseOptions}
       required={requiredByCode.get(code.id) ?? null}
-      mapsPurchases={directions.includes("purchase")}
+      // Unknown after a failed read: "Not needed" would be a guess.
+      mapsPurchases={optionsError || directions.includes("purchase")}
       canUpdate={canUpdate}
     />
   );

@@ -14,7 +14,10 @@ import { afterEach, beforeEach, describe, vi } from "vitest";
 // The callback reads the stored integration through `api`, bound here.
 import "~/modules/carbon.server";
 import * as settings from "~/modules/settings/settings.server";
-import { upsertCompanyIntegration } from "~/modules/settings/settings.service";
+import {
+  getProviderTaxRateOptions,
+  upsertCompanyIntegration
+} from "~/modules/settings/settings.service";
 import { loader as oauthCallback } from "~/routes/api+/integrations.quickbooks.oauth";
 
 /** Intuit's answer to a read of `/v3/company/<realm>/<path>` or a token call. */
@@ -27,6 +30,8 @@ beforeEach(() => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (["localhost", "127.0.0.1"].includes(url.hostname))
       return real(input, init);
+    if (url.hostname.endsWith(".xero.com"))
+      return new Response("down", { status: 400 });
     if (!url.hostname.endsWith(".intuit.com"))
       throw new Error(`Unexpected call to ${url}`);
     const path = url.pathname.replace(/^\/v3\/company\/[^/]+/, "");
@@ -176,4 +181,27 @@ describe("dimension sync", () => {
         'Invalid dimension slot configuration. Unknown provider target "Class". The provider offers: class, department.'
     });
   });
+});
+
+describe("the tax directions shown after a failed read", () => {
+  test.for([
+    // A US company maps sales codes only: purchases would show its mapped
+    // codes as unmapped.
+    { provider: "quickbooks", directions: ["sales"] },
+    { provider: "xero", directions: ["sales", "purchase"] }
+  ])(
+    "are $directions for $provider",
+    async ({ provider, directions }, { company }) => {
+      await connect(company, provider);
+      intuit = refused;
+
+      expect(
+        await getProviderTaxRateOptions(
+          getTestServiceRoleClient(),
+          company.companyId,
+          provider
+        )
+      ).toMatchObject({ optionsError: true, directions });
+    }
+  );
 });
