@@ -17461,9 +17461,6 @@ msgstr "Он остаётся черновиком, пока вы его не п
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Он остаётся черновиком, пока вы его не проведёте. Требуется рассмотрение:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Он остаётся черновиком, пока вы его не проведёте. Чтобы счета-фактуры проводились по расписанию, укажите в настройке «Выставление счетов» договора, что их нужно проводить."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Его удалили после загрузки этой страницы. Перезагрузите страницу и попробуйте снова."
 

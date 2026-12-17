@@ -17461,9 +17461,6 @@ msgstr "Continua como rascunho até você contabilizá-la."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Continua como rascunho até você contabilizá-la. Precisa de revisão:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Continua como rascunho até você contabilizá-la. Para agendar as faturas, defina o Faturamento do contrato para contabilizá-las."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Ele foi removido depois que esta página foi carregada. Recarregue a página e tente novamente."
 

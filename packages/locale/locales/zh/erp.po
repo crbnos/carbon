@@ -17461,9 +17461,6 @@ msgstr "在您过账之前，它将保持草稿状态。"
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "在过账之前，它将保持草稿状态。需要评审："
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "在过账之前，它将保持草稿状态。若要安排发票，请将合同的开票设置为过账这些发票。"
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "此页面加载后它已被删除。请重新加载页面并重试。"
 

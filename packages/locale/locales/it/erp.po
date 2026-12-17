@@ -17461,9 +17461,6 @@ msgstr "Resta in bozza finché non la registri."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Resta in bozza finché non la registri. Richiede revisione:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Resta in bozza finché non la registri. Per pianificare le fatture, imposta la Fatturazione del contratto in modo che le registri."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "È stato rimosso dopo il caricamento di questa pagina. Ricarica la pagina e riprova."
 

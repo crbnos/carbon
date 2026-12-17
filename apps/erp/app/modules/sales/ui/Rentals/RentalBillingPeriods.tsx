@@ -22,6 +22,7 @@ import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
 import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
+import DateSpan from "./DateSpan";
 import RentalStatus from "./RentalStatus";
 import type {
   RentalAgreement,
@@ -101,31 +102,32 @@ const RentalBillingPeriods = ({
                   ? invoiceLinks[period.salesInvoiceLineId]
                   : undefined;
                 return (
-                  <Tr key={period.id}>
+                  <Tr key={period.id} className="whitespace-nowrap">
                     <Td>
                       {period.rentalAgreementLine?.fixedAsset?.fixedAssetId ??
                         "—"}
                     </Td>
                     <Td>
-                      {/* Each date stays whole; a narrow pane breaks after the dash. */}
-                      <DateTime value={period.periodStart} variant="date" /> –{" "}
-                      <DateTime value={period.periodEnd} variant="date" />
-                      {period.isAdjustment && (
-                        <Badge variant="orange" className="ml-2">
-                          <Trans>Adjustment</Trans>
-                        </Badge>
-                      )}
-                      {/* Days and tier under the dates, not in columns of
-                          their own: the table fits beside the side panels. */}
-                      <div className="text-xs text-muted-foreground tabular-nums">
-                        <Plural
-                          value={period.days}
-                          one="# day"
-                          other="# days"
+                      <HStack spacing={2}>
+                        <DateSpan
+                          from={period.periodStart}
+                          to={period.periodEnd}
                         />
-                        {period.rateUnitApplied &&
-                          ` · ${tierLabel(period.rateUnitApplied)}`}
-                      </div>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          <Plural
+                            value={period.days}
+                            one="# day"
+                            other="# days"
+                          />
+                          {period.rateUnitApplied &&
+                            ` · ${tierLabel(period.rateUnitApplied)}`}
+                        </span>
+                        {period.isAdjustment && (
+                          <Badge variant="orange">
+                            <Trans>Adjustment</Trans>
+                          </Badge>
+                        )}
+                      </HStack>
                     </Td>
                     <Td className="text-right">
                       <Money

@@ -17461,9 +17461,6 @@ msgstr "Elle reste un brouillon tant que vous ne la comptabilisez pas."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Elle reste un brouillon tant que vous ne la comptabilisez pas. Une revue est nécessaire :"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Elle reste un brouillon tant que vous ne la comptabilisez pas. Pour planifier les factures, réglez la Facturation du contrat pour qu'elles soient comptabilisées automatiquement."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Il a été supprimé après le chargement de cette page. Rechargez la page et réessayez."
 

@@ -17461,9 +17461,6 @@ msgstr "Sie bleibt ein Entwurf, bis Sie sie buchen."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Sie bleibt ein Entwurf, bis Sie sie buchen. Sie benötigt eine Überprüfung:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Sie bleibt ein Entwurf, bis Sie sie buchen. Um Rechnungen einzuplanen, stellen Sie bei der Fakturierung des Vertrags ein, dass sie gebucht werden."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Es wurde entfernt, nachdem diese Seite geladen wurde. Laden Sie die Seite neu und versuchen Sie es erneut."
 

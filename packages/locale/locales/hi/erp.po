@@ -17461,9 +17461,6 @@ msgstr "जब तक आप इसे पोस्ट न करें, तब 
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "जब तक आप इसे पोस्ट न करें, तब तक यह ड्राफ्ट रहता है। इसे समीक्षा की ज़रूरत है:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "जब तक आप इसे पोस्ट न करें, तब तक यह ड्राफ्ट रहता है। चालान शेड्यूल करने के लिए, समझौते की बिलिंग को इन्हें पोस्ट करने पर सेट करें।"
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "इस पृष्ठ के लोड होने के बाद इसे हटा दिया गया। पृष्ठ पुनः लोड करें और फिर से कोशिश करें।"
 

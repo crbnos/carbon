@@ -17461,9 +17461,6 @@ msgstr "It stays a draft until you post it."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "It stays a draft until you post it. It needs review:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "It was removed after this page loaded. Reload the page and try again."
 

@@ -17461,9 +17461,6 @@ msgstr "Pozostaje wersją roboczą, dopóki jej nie zaksięgujesz."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Pozostaje wersją roboczą, dopóki jej nie zaksięgujesz. Wymaga przeglądu:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Pozostaje wersją roboczą, dopóki jej nie zaksięgujesz. Aby zaplanować faktury, ustaw w polu Fakturowanie umowy ich zaksięgowanie."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Usunięto to po załadowaniu tej strony. Odśwież stronę i spróbuj ponownie."
 

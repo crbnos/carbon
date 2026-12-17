@@ -46,6 +46,7 @@ import type { RentalNextInvoice as NextInvoice } from "~/modules/sales/sales.ser
 import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
 import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
+import DateSpan from "./DateSpan";
 import RentalInvoiceModal from "./RentalInvoiceModal";
 import type {
   RentalAgreement,
@@ -427,18 +428,7 @@ function CoversText({ covers }: { covers: Covers }) {
       </span>
     );
   }
-  // In one year, the year is said once: "1 Nov – 30 Nov 2026".
-  const sameYear = covers.from.slice(0, 4) === covers.to.slice(0, 4);
-  return (
-    <span className="whitespace-nowrap tabular-nums">
-      <DateTime
-        value={covers.from}
-        variant="date"
-        dateOptions={sameYear ? { day: "numeric", month: "short" } : undefined}
-      />{" "}
-      – <DateTime value={covers.to} variant="date" />
-    </span>
-  );
+  return <DateSpan from={covers.from} to={covers.to} />;
 }
 
 function InvoicePreviewDrawer({

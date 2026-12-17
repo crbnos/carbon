@@ -17461,9 +17461,6 @@ msgstr "Sigue en borrador hasta que la contabilices."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Sigue en borrador hasta que la contabilices. Necesita revisión:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Sigue en borrador hasta que la contabilices. Para programar facturas, configura la Facturación del contrato para que las contabilice."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Se eliminó después de que se cargara esta página. Recargue la página e intente de nuevo."
 

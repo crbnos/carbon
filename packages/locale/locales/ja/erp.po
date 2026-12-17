@@ -17461,9 +17461,6 @@ msgstr "転記するまでは下書きのままです。"
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "転記するまでは下書きのままです。レビューが必要です:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "転記するまでは下書きのままです。請求書を予約するには、契約の請求設定で転記するように設定してください。"
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "このページの読み込み後に削除されました。ページを再度読み込んで、もう一度お試しください。"
 

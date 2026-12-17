@@ -17461,9 +17461,6 @@ msgstr "Siz muhasebeleştirene kadar taslak olarak kalır."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "Siz muhasebeleştirene kadar taslak olarak kalır. İnceleme gerekiyor:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "Siz muhasebeleştirene kadar taslak olarak kalır. Faturaları çizelgelemek için sözleşmenin Faturalama ayarını, faturaları muhasebeleştirecek şekilde ayarlayın."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Bu sayfa yüklendikten sonra kaldırıldı. Sayfayı yeniden yükleyin ve tekrar deneyin."
 

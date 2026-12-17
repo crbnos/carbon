@@ -4,7 +4,7 @@
 
 import { HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import { Hyperlink } from "~/components";
+import { Link } from "react-router";
 import type {
   SalesInvoiceState,
   SalesInvoiceStateFields
@@ -28,11 +28,15 @@ export default function SalesInvoiceLink({
 }) {
   const { t } = useLingui();
   return (
-    // Wraps in a narrow table rather than pushing the badge off-screen.
-    <HStack spacing={2} className="flex-wrap">
-      <Hyperlink to={path.to.salesInvoiceDetails(invoice.id)}>
+    <HStack spacing={2} className="whitespace-nowrap">
+      {/* A plain link: Hyperlink keeps room for its hover "Open" button,
+          which would push the badge away from the number. */}
+      <Link
+        to={path.to.salesInvoiceDetails(invoice.id)}
+        className="font-medium text-foreground hover:underline"
+      >
         {invoice.invoiceId ?? t`Invoice`}
-      </Hyperlink>
+      </Link>
       <SalesInvoiceStateBadge state={invoice.state} invoice={invoice} />
     </HStack>
   );

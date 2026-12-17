@@ -131,26 +131,26 @@ const RentalAgreementCharges = ({
                   const unitId =
                     charge.rentalAgreementLine?.fixedAsset?.fixedAssetId;
                   return (
-                    <Tr key={charge.id}>
+                    <Tr key={charge.id} className="whitespace-nowrap">
                       <Td>
                         <DateTime value={charge.chargeDate} variant="date" />
                       </Td>
-                      <Td>
-                        <HStack spacing={2} className="flex-wrap">
-                          <span>{charge.description}</span>
+                      <Td className="max-w-96">
+                        <HStack spacing={2} className="min-w-0">
+                          <span className="truncate" title={charge.description}>
+                            {charge.description}
+                          </span>
+                          {unitId && (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {unitId}
+                            </span>
+                          )}
                           {charge.invoiceSeparately && (
-                            <Badge variant="secondary">
+                            <Badge variant="secondary" className="shrink-0">
                               <Trans>Invoiced separately</Trans>
                             </Badge>
                           )}
                         </HStack>
-                        {/* The unit under the charge, not a column of its own:
-                            the table fits beside the side panels. */}
-                        {unitId && (
-                          <div className="text-xs text-muted-foreground">
-                            {unitId}
-                          </div>
-                        )}
                       </Td>
                       <Td className="text-right">
                         <Money

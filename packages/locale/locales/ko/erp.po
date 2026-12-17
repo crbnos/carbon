@@ -17461,9 +17461,6 @@ msgstr "전기하기 전까지 초안으로 남습니다."
 msgid "It stays a draft until you post it. It needs review:"
 msgstr "전기하기 전까지 초안으로 남습니다. 검토가 필요합니다:"
 
-msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
-msgstr "전기하기 전까지 초안으로 남습니다. 송장을 예약하려면 계약의 송장 관리 설정을 전기로 지정하세요."
-
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "이 페이지를 불러온 후 삭제되었습니다. 페이지를 새로고침하고 다시 시도하세요."
 

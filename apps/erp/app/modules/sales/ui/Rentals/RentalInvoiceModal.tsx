@@ -24,7 +24,6 @@ import {
   useDebounce
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
-import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { parseDate } from "@internationalized/date";
 import { SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
@@ -52,7 +51,7 @@ const SPINNER_DELAY_MS = 300;
 const PDF_DEBOUNCE_MS = 400;
 // − and + sit inside the field's border, full height, square.
 const STEPPER_BUTTON =
-  "w-9 flex-none rounded-none border-0 text-muted-foreground hover:bg-muted hover:text-foreground max-md:w-11";
+  "w-8 flex-none rounded-none border-0 text-muted-foreground hover:bg-muted hover:text-foreground max-md:w-11";
 
 type Outcome = "Draft" | "Schedule";
 
@@ -156,43 +155,48 @@ function RentalInvoiceBody({
         <Hidden name="periods" value={String(periods)} />
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[320px_1fr]">
           <aside className="flex min-h-0 flex-col gap-6 overflow-y-auto border-border p-6 md:border-r">
-            <Field label={t`Periods`}>
-              <div className="flex items-center gap-2">
-                <NumberField
-                  aria-label={t`Periods to invoice`}
-                  value={periods}
-                  onChange={(value) => {
-                    if (!Number.isNaN(value)) choosePeriods(value);
-                  }}
-                  minValue={initialPeriods === 0 ? 0 : 1}
-                  maxValue={
-                    remainingPeriods ?? RENTAL_EARLY_INVOICE_MAX_PERIODS
-                  }
-                  className="w-auto"
-                >
-                  <NumberInputGroup className="flex h-10 w-32 items-stretch overflow-hidden rounded-md border border-input shadow-xs transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 max-md:h-11">
-                    <NumberDecrementStepper className={STEPPER_BUTTON}>
-                      <LuMinus className="size-3.5" />
-                    </NumberDecrementStepper>
-                    <NumberInput
-                      borderless
-                      className="h-full min-w-0 flex-1 px-0 text-center tabular-nums shadow-none focus-visible:ring-0"
-                    />
-                    <NumberIncrementStepper className={STEPPER_BUTTON}>
-                      <LuPlus className="size-3.5" />
-                    </NumberIncrementStepper>
-                  </NumberInputGroup>
-                </NumberField>
-                {typeof remainingPeriods === "number" &&
-                  periods !== remainingPeriods && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => choosePeriods(remainingPeriods)}
-                    >
-                      <Trans>All {remainingPeriods}</Trans>
-                    </Button>
-                  )}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  <Trans>Periods</Trans>
+                </span>
+                <div className="flex items-center gap-1">
+                  {typeof remainingPeriods === "number" &&
+                    periods !== remainingPeriods && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => choosePeriods(remainingPeriods)}
+                      >
+                        <Trans>All {remainingPeriods}</Trans>
+                      </Button>
+                    )}
+                  <NumberField
+                    aria-label={t`Periods to invoice`}
+                    value={periods}
+                    onChange={(value) => {
+                      if (!Number.isNaN(value)) choosePeriods(value);
+                    }}
+                    minValue={initialPeriods === 0 ? 0 : 1}
+                    maxValue={
+                      remainingPeriods ?? RENTAL_EARLY_INVOICE_MAX_PERIODS
+                    }
+                    className="w-auto"
+                  >
+                    <NumberInputGroup className="flex h-8 w-28 items-stretch overflow-hidden rounded-md border border-input shadow-xs transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 max-md:h-11">
+                      <NumberDecrementStepper className={STEPPER_BUTTON}>
+                        <LuMinus className="size-3.5" />
+                      </NumberDecrementStepper>
+                      <NumberInput
+                        borderless
+                        className="h-full min-w-0 flex-1 px-0 text-center text-sm tabular-nums shadow-none focus-visible:ring-0"
+                      />
+                      <NumberIncrementStepper className={STEPPER_BUTTON}>
+                        <LuPlus className="size-3.5" />
+                      </NumberIncrementStepper>
+                    </NumberInputGroup>
+                  </NumberField>
+                </div>
               </div>
               <Hint>
                 {periods === 0 ? (
@@ -206,30 +210,27 @@ function RentalInvoiceBody({
                   />
                 )}
               </Hint>
-            </Field>
+            </div>
 
             <Field label={t`When`}>
-              <SegmentedControl<Outcome>
-                aria-label={t`When it posts`}
-                value={outcome}
-                onChange={setChosen}
-                options={[
-                  { value: "Draft", label: t`Draft` },
-                  {
-                    value: "Schedule",
-                    label: t`Schedule`,
-                    disabled: !canSchedule
-                  }
-                ]}
-              />
+              {/* Offered only when the run would post it: a switch with one
+                  side greyed out asks a question it cannot answer. */}
+              {canSchedule && (
+                <SegmentedControl<Outcome>
+                  aria-label={t`When it posts`}
+                  value={outcome}
+                  onChange={setChosen}
+                  options={[
+                    { value: "Draft", label: t`Draft` },
+                    { value: "Schedule", label: t`Schedule` }
+                  ]}
+                />
+              )}
               <Hint>
                 <OutcomeText
                   outcome={outcome}
                   postsOn={invoice?.postsOn ?? null}
                   holdReason={invoice?.holdReason ?? null}
-                  modePosts={invoiceAutomationPosts(
-                    rentalAgreement.effectiveInvoiceAutomation
-                  )}
                   today={today}
                 />
               </Hint>
@@ -350,13 +351,11 @@ function OutcomeText({
   outcome,
   postsOn,
   holdReason,
-  modePosts,
   today
 }: {
   outcome: Outcome;
   postsOn: string | null;
   holdReason: string | null;
-  modePosts: boolean;
   today: string;
 }) {
   if (outcome === "Schedule" && postsOn) {
@@ -384,14 +383,6 @@ function OutcomeText({
         <Trans>It stays a draft until you post it. It needs review:</Trans>
         <span className="block">{holdReason}</span>
       </>
-    );
-  }
-  if (!modePosts) {
-    return (
-      <Trans>
-        It stays a draft until you post it. To schedule invoices, set the
-        agreement's Invoicing to post them.
-      </Trans>
     );
   }
   return <Trans>It stays a draft until you post it.</Trans>;
