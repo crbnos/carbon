@@ -23,7 +23,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
-- A void reaches Rillet, Xero (`pushXeroVoids`) and QuickBooks (`pushQboVoids`, `voidRemotePayment`); Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). A refused void parks REMOTE_VOID_REFUSED.
+- A void reaches Rillet and Xero (`pushXeroVoids`), and a refused one parks REMOTE_VOID_REFUSED; Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). QuickBooks voids (`pushQboVoids`, `voidRemotePayment`) are proved in `tests/integration/integrations/accounting-sync/qbo-void.ee.test.ts`.
 
 ## Where to start reading
 
@@ -42,7 +42,10 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails. A row that ends as the record's previous one did replaces it (`dropRepeatedOutcomes`).
 - Throttle — a rate limit stops the batch (`stopsBatch`); the drain releases its unfinished rows (`releaseOperations`) and retries after the provider's wait.
 - Create key — every document create takes a `RemoteCreateKey` (`core/create-key.ts`), so a retry finds the first document instead of making a second. `SyncContext.attempted` names the entities an earlier attempt may have created.
-- History send — `accounting-history-sync`: from the go-live date (`postingSync.syncFromDate`, stamped at first sync-on), what `collectHistoryCandidates` lists goes through the reconciler. Automatic sync holds back unlinked documents dated before it (`isHeldForGoLive`).
+- History send — `accounting-history-sync`, on `HISTORY_SEND_PROVIDERS` only (QuickBooks): from the go-live date (`postingSync.syncFromDate`, stamped there at first sync-on), what `collectHistoryCandidates` lists goes through the reconciler. Only there do unlinked documents, payments and journals dated before go-live wait for it.
+- Family start — `postingSync.familyStartDates`: the day a family last changed mode. On every provider, automatic sync and the history send hold back an unlinked document or payment of that family dated before it (`syncHoldDate`, `reconcileHoldDates`); a payment belongs to the family of the side it settles.
+- Daily summary — journals of one day consolidated into one, on `DAILY_SUMMARY_PROVIDERS` only (Xero); a summary is never dated past the company's today.
+- Pulled payment changed — a provider payment whose total no longer matches what Carbon recorded from it parks PROVIDER_CHANGED (`providerPaymentChange`).
 - Dependency — a record a document needs, pushed first (`ensureDependencySynced`); one that fails parks the document DEPENDENCY_FAILED (`dependencyFailure`).
 - Fenced write — an operation's outcome is written only while its `attemptCount` still matches the claim (`completeOperation`, `failOperation`). Pass the row the claim returned.
 - Versioned link — a push links its mapping with the `updatedAt` it sent (`getPushedVersion`), so an edit made during the push goes out next.
@@ -60,35 +63,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 ### Provider wire facts
 
-Xero:
-
-- `Idempotency-Key` is forgotten after six minutes, sooner than a Retry. A document an earlier attempt may have created is first looked up by the reference Carbon writes (`recoverInvoice`, `recoverPayment`).
-- A payment's `Account` must be a BANK-type account; a mapped code that is not one parks a Warning (`providers/xero/entities/payment.ts`).
-- `Reference` is dropped on an ACCPAY invoice, so a reimbursement's create recovery keys on `InvoiceNumber` (`providers/xero/entities/reimbursement.ts`).
-
-Rillet:
-
-- A payment body takes `date`, not `payment_date`, which Rillet refuses (`providers/rillet/provider.ts`).
-- There is no org-wide `/bill-payments` feed. `listBillPaymentsUpdatedSince` reads the bills changed since the cursor, then each bill's payments.
-
-QuickBooks Online:
-
-- A repeated `requestid` replays the stored create, even of a record since deleted (a person re-creates it: `recreateDeletedRemote`). It may replay a refusal too, so a retry refused with a validation fault or closed books asks again under the attempt's own key (`QboCreateRetry`).
-- A 425 means the same `requestid` is still in flight; the create waits and asks again, and gets the first create's answer (`isQboRequestInFlight`).
-- A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
-- Closed books answer 6200 (create) or 6210 (update), for a void or delete too: PERIOD_LOCKED (`toQboPeriodLockedError`).
-- An invoice or bill whose number QuickBooks already has links to that document when its party and total in the document's currency match, else parks DOCUMENT_NUMBER_CONFLICT (`pickDocumentCounterpart`).
-- A payment discount or write-off goes as a journal entry the QuickBooks payment applies (`qboSettlementAdjustmentEntry`); voiding the payment deletes it.
-- It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
-- With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency, so a foreign-currency invoice, bill, credit, card charge or reimbursement parks PROVIDER_SETTING (`qboCurrencyRefusal`).
-- A customer or vendor's currency is fixed when it is created: a foreign party goes with its currency only while multicurrency is on (`qboPartyCurrencyRef`).
-- When Preferences cannot be read, the profile stored at connect decides; a record whose currency neither settles waits and is retried, not failed (`qboCurrencyUndecided`).
-- `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).
-
-Dimensions:
-
-- Rillet sends every dimension on every line and creates a missing Field or value by name (`resolveLineDimensions`, `providers/rillet/entities/shared.ts`).
-- Xero and QuickBooks Online take at most 2 dimension slots (`XERO_MAX_JOURNAL_DIMENSION_SLOTS`, and `maxJournalDimensionSlots` in the QuickBooks provider).
+What Xero, Rillet and QuickBooks Online accept and answer, by provider: `packages/ee/src/accounting/docs/accounting-provider-wire-facts.md`.
 
 ## Never
 
