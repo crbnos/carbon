@@ -41,6 +41,7 @@ import {
   type ChargePolicyInput,
   claimPendingOperations,
   completeOperation,
+  dropRepeatedOutcomes,
   countedAttempts,
   enqueueSyncOperation,
   EXTERNAL_BILL_ENTITIES,
@@ -1319,6 +1320,16 @@ export async function drainSyncOperations(args: {
         }
       }
     }
+
+    await dropRepeatedOutcomes(args.database, {
+      companyId: args.companyId,
+      operationIds: workable.map((operation) => operation.id)
+    }).catch((error: unknown) =>
+      logger.error("Could not drop repeated sync outcomes", {
+        companyId: args.companyId,
+        error
+      })
+    );
   }
 
   return summary;
@@ -2084,28 +2095,52 @@ export function buildRemoteAccountRefIndex(
   }>
 ): Map<string, string> {
   const index = new Map<string, string>();
-  for (const mapping of mappings) {
-    const refs: Array<string | null> = [mapping.externalId];
-    if (
-      typeof mapping.metadata === "object" &&
-      mapping.metadata !== null &&
-      !Array.isArray(mapping.metadata)
-    ) {
-      const externalCode = (mapping.metadata as Record<string, unknown>)
-        .externalCode;
-      if (typeof externalCode === "string") refs.push(externalCode);
+  const add = (ref: unknown, entityId: string) => {
+    if (typeof ref === "string" && ref && !index.has(ref)) {
+      index.set(ref, entityId);
     }
-    for (const ref of refs) {
-      if (!ref) continue;
-      if (!index.has(ref)) index.set(ref, mapping.entityId);
+  };
+  // Every id before any code: one account's id can equal another's number.
+  for (const mapping of mappings) add(mapping.externalId, mapping.entityId);
+  for (const { metadata, entityId } of mappings) {
+    if (
+      typeof metadata === "object" &&
+      metadata !== null &&
+      !Array.isArray(metadata)
+    ) {
+      add((metadata as Record<string, unknown>).externalCode, entityId);
     }
   }
   return index;
 }
 
+/**
+ * The mapped Carbon accounts, each with the one whose cell holds the
+ * provider's amounts. Accounts mapped to the same provider account share it:
+ * the provider keeps one balance for them, so only their sum can be compared.
+ *
+ * @param index - The index `buildRemoteAccountRefIndex` made of `mappings`.
+ */
+export function getRemoteAccountOwners(
+  mappings: ReadonlyArray<{ entityId: string; externalId: string | null }>,
+  index: ReadonlyMap<string, string>
+): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const { entityId, externalId } of mappings) {
+    const owner = externalId ? index.get(externalId) : undefined;
+    if (owner) owners.set(entityId, owner);
+  }
+  return owners;
+}
+
 export type TieOutCellCents = {
   carbonPostedCents: number;
   syncedCents: number;
+  /**
+   * `syncedCents` of every account that shares this one's provider account,
+   * this one included. `providerCents` is their shared amount.
+   */
+  sharedSyncedCents: number;
   docBackedCents: number;
   excludedCents: number;
   pendingCents: number;
@@ -2117,7 +2152,8 @@ export type TieOutCellCents = {
 /**
  * The two tie-out invariants as deltas (cents):
  * internal = carbonPosted − (synced+docBacked+excluded+pending+blocked);
- * external = synced − provider (null while providerCents is null).
+ * external = synced − provider, over the accounts that share the provider
+ * account (null while providerCents is null).
  */
 export function computeTieOutDeltas(cell: TieOutCellCents): {
   internalDeltaCents: number;
@@ -2132,6 +2168,8 @@ export function computeTieOutDeltas(cell: TieOutCellCents): {
   return {
     internalDeltaCents: cell.carbonPostedCents - accounted,
     externalDeltaCents:
-      cell.providerCents === null ? null : cell.syncedCents - cell.providerCents
+      cell.providerCents === null
+        ? null
+        : cell.sharedSyncedCents - cell.providerCents
   };
 }

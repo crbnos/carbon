@@ -9698,6 +9698,9 @@ msgstr "Create Account"
 msgid "Create adjusting entry"
 msgstr "Create adjusting entry"
 
+msgid "Create again in QuickBooks"
+msgstr "Create again in QuickBooks"
+
 msgid "Create an account"
 msgstr "Create an account"
 
@@ -30312,6 +30315,9 @@ msgstr "Shared Section (deleted)"
 
 msgid "Shared Sections"
 msgstr "Shared Sections"
+
+msgid "Shared with {sharedLabel}"
+msgstr "Shared with {sharedLabel}"
 
 msgid "Shelf life"
 msgstr "Shelf life"

@@ -22,7 +22,6 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 - Sync cannot be turned on while a required account or a used tax code is unmapped (`update-sync-enabled` in `apps/erp/app/modules/settings/settings.server.ts`). A US QuickBooks company maps sales only (`qboTaxDirections`).
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
-- After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
 - A void reaches Rillet, Xero (`pushXeroVoids`) and QuickBooks (`pushQboVoids`, `voidRemotePayment`); Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). A refused void parks REMOTE_VOID_REFUSED.
@@ -40,7 +39,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 - Carbon owns everything — every provider forces masters and documents to push only; the provider is a mirror. Provider payments are the one inbound flow; a pull never overwrites a linked record.
 - Events are hints — `events/sync.ts` and the outbound sweep pass refs to the same `reconcileEntities`, which decides from current state, never from the event's change. Webhooks are latency; the pull sweep is inbound correctness; the outbound sweep (`SWEEP_LOOKBACK_DAYS`) is outbound correctness; the journal backfill covers older journals.
-- Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails.
+- Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails. A row that ends as the record's previous one did replaces it (`dropRepeatedOutcomes`).
 - Throttle — a rate limit stops the batch (`stopsBatch`); the drain releases its unfinished rows (`releaseOperations`) and retries after the provider's wait.
 - Create key — every document create takes a `RemoteCreateKey` (`core/create-key.ts`), so a retry finds the first document instead of making a second. `SyncContext.attempted` names the entities an earlier attempt may have created.
 - History send — `accounting-history-sync`: from the go-live date (`postingSync.syncFromDate`, stamped at first sync-on), what `collectHistoryCandidates` lists goes through the reconciler. Automatic sync holds back unlinked documents dated before it (`isHeldForGoLive`).
@@ -74,7 +73,7 @@ Rillet:
 
 QuickBooks Online:
 
-- A repeated `requestid` replays the stored create, even of a record since deleted. A refused create is not stored (`QboCreateRetry`).
+- A repeated `requestid` replays the stored create, even of a record since deleted (a person re-creates it: `recreateDeletedRemote`). A refused create is not stored (`QboCreateRetry`).
 - A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
 - Closed books answer 6200 (create) or 6210 (update): PERIOD_LOCKED (`toQboPeriodLockedError`).
 - A payment discount or write-off goes as a journal entry the QuickBooks payment applies (`qboSettlementAdjustmentEntry`); voiding the payment deletes it.

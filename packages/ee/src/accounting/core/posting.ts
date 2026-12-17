@@ -736,7 +736,10 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // The provider changed a record after Carbon recorded it (a payment's
   // amount edited there). Carbon does not rewrite a posted record: a person
   // voids and records it again, or undoes the change in the provider.
-  "PROVIDER_CHANGED"
+  "PROVIDER_CHANGED",
+  // The record Carbon is linked to could not be found in the provider. If it
+  // was deleted there, a person creates it again (`recreateDeletedRemote`).
+  "REMOTE_NOT_FOUND"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

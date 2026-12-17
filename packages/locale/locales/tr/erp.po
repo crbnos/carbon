@@ -9698,6 +9698,9 @@ msgstr "Hesap Oluştur"
 msgid "Create adjusting entry"
 msgstr "Düzeltme girişi oluştur"
 
+msgid "Create again in QuickBooks"
+msgstr "QuickBooks'ta yeniden oluştur"
+
 msgid "Create an account"
 msgstr "Hesap oluştur"
 
@@ -30312,6 +30315,9 @@ msgstr "Ortak bölüm (silindi)"
 
 msgid "Shared Sections"
 msgstr "Paylaşılan Bölümler"
+
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} ile paylaşılıyor"
 
 msgid "Shelf life"
 msgstr "Raf ömrü"

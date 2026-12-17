@@ -5512,7 +5512,9 @@ export const invokeAssetTransfer = defineServiceFn({
  * List the sync tie-out cells of the company, newest period first.
  *
  * @remarks
- * Each cell is joined with its account and period.
+ * Each cell is joined with its account and period. Accounts mapped to the same
+ * provider account are compared as one group: `sharedWith` names the others,
+ * and each carries the group's provider amount and external delta.
  *
  * @param integration - Only cells of this integration, or of any in the list.
  * @param accountingPeriodId - Only cells of this period.

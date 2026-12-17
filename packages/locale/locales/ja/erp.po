@@ -9698,6 +9698,9 @@ msgstr "アカウントを作成"
 msgid "Create adjusting entry"
 msgstr "調整仕訳を作成"
 
+msgid "Create again in QuickBooks"
+msgstr "QuickBooksで再作成"
+
 msgid "Create an account"
 msgstr "アカウントを作成"
 
@@ -30312,6 +30315,9 @@ msgstr "共有セクション（削除済み）"
 
 msgid "Shared Sections"
 msgstr "共有セクション"
+
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} と共有"
 
 msgid "Shelf life"
 msgstr "保存期間"

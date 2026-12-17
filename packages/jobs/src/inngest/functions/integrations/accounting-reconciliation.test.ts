@@ -227,6 +227,7 @@ describe("computeTieOutDeltas", () => {
     const { internalDeltaCents, externalDeltaCents } = computeTieOutDeltas({
       carbonPostedCents: 100_00,
       syncedCents: 40_00,
+      sharedSyncedCents: 40_00,
       docBackedCents: 30_00,
       excludedCents: 10_00,
       pendingCents: 15_00,
@@ -242,6 +243,7 @@ describe("computeTieOutDeltas", () => {
     const drifted = computeTieOutDeltas({
       carbonPostedCents: 50_00,
       syncedCents: 50_00,
+      sharedSyncedCents: 50_00,
       docBackedCents: 0,
       excludedCents: 0,
       pendingCents: 0,
@@ -253,6 +255,7 @@ describe("computeTieOutDeltas", () => {
     const unfetched = computeTieOutDeltas({
       carbonPostedCents: 50_00,
       syncedCents: 50_00,
+      sharedSyncedCents: 50_00,
       docBackedCents: 0,
       excludedCents: 0,
       pendingCents: 0,

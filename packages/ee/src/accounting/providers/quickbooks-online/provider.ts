@@ -411,6 +411,29 @@ const QBO_REMOVAL: Record<
   bill: { envelopeKey: "Bill", mode: "delete" }
 };
 
+/** The resource and envelope of each record Carbon updates by its link. */
+const QBO_LINKED_RECORDS: Record<string, [string, string] | undefined> = {
+  customer: ["customer", "Customer"],
+  vendor: ["vendor", "Vendor"],
+  item: ["item", "Item"],
+  invoice: ["invoice", "Invoice"],
+  bill: ["bill", "Bill"],
+  purchaseOrder: ["purchaseorder", "PurchaseOrder"],
+  charge: ["purchase", "Purchase"]
+};
+
+/**
+ * Whether a create's answer names a record made earlier: Intuit replayed the
+ * answer of a create sent before. Minutes, so that two clocks may differ.
+ */
+function isQboReplay(created: unknown): boolean {
+  const madeAt = parseQboDate(
+    (created as { MetaData?: { CreateTime?: string } }).MetaData?.CreateTime
+  );
+  const justNow = datetime.now("UTC").subtract({ minutes: 5 }).toDate();
+  return madeAt !== null && madeAt < justNow;
+}
+
 /**
  * Envelope returned by GET /query. The page rows live under the entity
  * name (e.g. `QueryResponse.Customer`).
@@ -905,6 +928,7 @@ export class QboProvider extends BaseProvider {
    *   may have landed;
    * - the replay may name a record since deleted in QuickBooks, so the answer
    *   is read back, and a deleted one is created again under a key naming it.
+   *   That answer may be a replay too, when the replacement was also deleted.
    */
   private async createEntity<T>(
     resource: string,
@@ -948,11 +972,18 @@ export class QboProvider extends BaseProvider {
       if (!isQboValidationFault(error) && !closedBooks) throw error;
       return create(retry.attemptKey);
     }
-    const { Id } = created as { Id?: string };
+    let { Id } = created as { Id?: string };
     if (!Id) return created;
-    const current = await this.readCurrentVersion(resource, envelopeKey, Id);
-    if (current.deleted) {
-      return create(replacementCreateKey(key, Id));
+    let current = await this.readCurrentVersion(resource, envelopeKey, Id);
+    let createKey = key;
+    while (current.deleted) {
+      createKey = replacementCreateKey(createKey, Id);
+      created = await create(createKey);
+      // Only a replay is read back. A record made just now is not deleted, and
+      // a read that does not see it yet would make another.
+      if (!isQboReplay(created)) return created;
+      ({ Id } = created as { Id: string });
+      current = await this.readCurrentVersion(resource, envelopeKey, Id);
     }
     if (!retry.refresh) return created;
     // The replay carries the SyncToken of the original create. QuickBooks may
@@ -998,6 +1029,22 @@ export class QboProvider extends BaseProvider {
       return { deleted: true };
     }
     throwQboApiError(`read ${resource}`, response);
+  }
+
+  /**
+   * Whether the record Carbon linked was deleted in QuickBooks, by the rule of
+   * `readCurrentVersion`. An inactive or voided record is still there.
+   *
+   * @throws when QuickBooks cannot answer, or Carbon never updates
+   * `entityType` by its link
+   */
+  async isDeleted(entityType: string, id: string): Promise<boolean> {
+    const record = QBO_LINKED_RECORDS[entityType];
+    if (!record) {
+      throw new Error(`QuickBooks Online has no record for ${entityType}`);
+    }
+    const [resource, envelopeKey] = record;
+    return (await this.readCurrentVersion(resource, envelopeKey, id)).deleted;
   }
 
   /** POST an update (sparse, SyncToken-guarded); creates go through createEntity. */
@@ -1772,28 +1819,71 @@ export class QboProvider extends BaseProvider {
    */
   private async createListEntity<T extends { Id: string; Active?: boolean }>(
     resource: string,
-    envelopeKey: string,
+    envelopeKey: "Class" | "Department",
     operation: string,
-    payload: unknown,
+    payload: { Name: string },
     key: RemoteCreateKey,
     replacing: (deletedId: string) => RemoteCreateKey
   ): Promise<T> {
-    const created = await this.createEntity<T>(
-      resource,
-      envelopeKey,
-      operation,
-      payload,
-      key
-    );
+    const create = async (createKey: RemoteCreateKey): Promise<T> => {
+      try {
+        return await this.createEntity<T>(
+          resource,
+          envelopeKey,
+          operation,
+          payload,
+          createKey
+        );
+      } catch (error) {
+        // Any validation fault: QuickBooks refuses a name it already has
+        // without always saying that is why.
+        if (!isQboValidationFault(error)) throw error;
+        const existing = await this.findListEntityByName<T>(
+          envelopeKey,
+          payload.Name
+        );
+        if (!existing) throw error;
+        return existing;
+      }
+    };
+    const created = await create(key);
     const current = await this.readEntity<T>(resource, envelopeKey, created.Id);
     if (current?.Active !== false) return created;
-    return this.createEntity<T>(
-      resource,
+    return create(replacing(created.Id));
+  }
+
+  /**
+   * The active top-level entry of that name, or null when QuickBooks has none.
+   * @throws the NAME_EXISTS Warning when the only one is inactive or sits
+   * under another entry
+   */
+  private async findListEntityByName<T>(
+    envelopeKey: "Class" | "Department",
+    name: string
+  ): Promise<T | null> {
+    const matches = await this.query<Qbo.Class | Qbo.Department>(
       envelopeKey,
-      operation,
-      payload,
-      replacing(created.Id)
+      `Name = '${escapeQboQueryValue(name)}' AND Active IN (true, false)`
     );
+    const adoptable = matches.find(
+      (match) =>
+        match.Active !== false &&
+        (match.FullyQualifiedName ?? match.Name) === match.Name
+    );
+    if (adoptable) return adoptable as T;
+    const conflict = matches[0];
+    if (!conflict) return null;
+    const label = envelopeKey === "Department" ? "Location" : "Class";
+    const path = conflict.FullyQualifiedName ?? conflict.Name;
+    throw new JournalEntrySyncError({
+      errorCode: "NAME_EXISTS",
+      warning: true,
+      message:
+        conflict.Active === false
+          ? `QuickBooks Online already has the ${label} "${path}", and it is inactive: reactivate it there, or map the dimension value to another ${label} in Carbon, then retry`
+          : `QuickBooks Online already has the ${label} "${path}" under another ${label}: map the dimension value to it in Carbon, then retry`,
+      metadata: { name, remoteId: conflict.Id, entityLabel: label }
+    });
   }
 
   /**

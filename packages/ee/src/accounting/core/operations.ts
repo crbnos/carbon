@@ -859,6 +859,57 @@ export async function skipOperation(
   });
 }
 
+/**
+ * Keep one row per outcome: delete the earlier rows of a just-closed
+ * operation's record that ended the way it did (same status, code and
+ * message), back to the last different outcome. A record that keeps failing
+ * for one reason is enqueued again by every edit and sweep. The row just
+ * closed stays, not the first: its `createdAt` is what the reconciler compares
+ * with the record's last edit, and its attempts are its own. A row a person
+ * retried or skipped meanwhile no longer matches.
+ */
+export async function dropRepeatedOutcomes(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; operationIds: string[] }
+): Promise<number> {
+  if (args.operationIds.length === 0) return 0;
+  const deleted = await db
+    .deleteFrom("accountingSyncOperation as earlier")
+    .using("accountingSyncOperation as closed")
+    .where("earlier.companyId", "=", args.companyId)
+    .where("closed.companyId", "=", args.companyId)
+    .where("closed.id", "in", args.operationIds)
+    .where("earlier.status", "in", ["Failed", "Warning", "Skipped"])
+    .whereRef("earlier.integration", "=", "closed.integration")
+    .whereRef("earlier.entityType", "=", "closed.entityType")
+    .whereRef("earlier.entityId", "=", "closed.entityId")
+    .whereRef("earlier.direction", "=", "closed.direction")
+    .whereRef("earlier.createdAt", "<", "closed.createdAt")
+    .where(sameOutcome("earlier"))
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("accountingSyncOperation as between")
+            .select("between.id")
+            .whereRef("between.companyId", "=", "closed.companyId")
+            .whereRef("between.integration", "=", "closed.integration")
+            .whereRef("between.entityType", "=", "closed.entityType")
+            .whereRef("between.entityId", "=", "closed.entityId")
+            .whereRef("between.direction", "=", "closed.direction")
+            .whereRef("between.createdAt", ">", "earlier.createdAt")
+            .whereRef("between.createdAt", "<", "closed.createdAt")
+            .where((inner) => inner.not(sameOutcome("between")))
+        )
+      )
+    )
+    .executeTakeFirst();
+  return Number(deleted.numDeletedRows);
+}
+
+const sameOutcome = (alias: "earlier" | "between") =>
+  sql<boolean>`(${sql.ref(`${alias}.status`)}, ${sql.ref(`${alias}.errorCode`)}, ${sql.ref(`${alias}.errorMessage`)}) IS NOT DISTINCT FROM (${sql.ref("closed.status")}, ${sql.ref("closed.errorCode")}, ${sql.ref("closed.errorMessage")})`;
+
 /** The record an operation syncs: at most one live (Pending or In Flight) row each. */
 type SyncRecordKey = {
   integration: string;

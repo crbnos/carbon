@@ -24,6 +24,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Deactivating an integration runs its uninstall step and drops its cached health (`deactivateCompanyIntegration`).
 - Marking an integration installed never overwrites its stored settings (`markIntegrationInstalled`).
 - An accounting integration's sync switch stays off while it is connected to another ledger company than its links were made in, or to a ledger in another home currency (`setIntegrationSyncEnabled`, `syncSwitchBlockers`); `resetIntegrationLinks` starts fresh with the connected company.
+- A record deleted in QuickBooks is created again only when a person asks and QuickBooks says it is gone (`recreateSyncedRecord`).
 - Clearing an item group's planning owner deletes the row (`upsertItemPostingGroupResponsibility`).
 - Writing the missing journals needs Edit on settings and on journal entries (`writeMissingJournals`).
 

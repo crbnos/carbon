@@ -20,13 +20,16 @@ function makeLookup(world: {
   linesByJournalId?: Record<string, string>;
   memosById?: Record<string, MemoPartyRow>;
   memoByJournalId?: Record<string, MemoPartyRow>;
+  control?: { receivables: boolean; payables: boolean };
 }): MemoPartyLookup {
   return {
     findMemoIdOnJournalLines: async (journalId) =>
       world.linesByJournalId?.[journalId] ?? null,
     findMemoById: async (memoId) => world.memosById?.[memoId] ?? null,
     findMemoByJournalId: async (journalId) =>
-      world.memoByJournalId?.[journalId] ?? null
+      world.memoByJournalId?.[journalId] ?? null,
+    findControlAccounts: async () =>
+      world.control ?? { receivables: false, payables: false }
   };
 }
 
@@ -72,4 +75,23 @@ describe("resolveMemoPartyFromLookup", () => {
       "supplier"
     );
   });
+
+  // Demo data applied again deletes the memos, and their journals stay.
+  it.each([
+    [true, false, "customer"],
+    [false, true, "supplier"],
+    [true, true, null],
+    [false, false, null]
+  ] as const)(
+    "takes the party of a journal whose memo is gone from its control account (receivables %s, payables %s → %s)",
+    async (receivables, payables, party) => {
+      const lookup = makeLookup({
+        linesByJournalId: { "journal-void": "deleted-memo" },
+        control: { receivables, payables }
+      });
+      expect(await resolveMemoPartyFromLookup(lookup, "journal-void")).toBe(
+        party
+      );
+    }
+  );
 });

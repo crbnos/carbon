@@ -132,6 +132,7 @@ import {
   postingSyncSettingsValidator,
   resetIntegrationLinksValidator,
   syncEnabledValidator,
+  recreateSyncedRecordValidator,
   syncOperationTransitionValidator,
   taxCodeMappingBulkUpsertValidator,
   taxCodeMappingUpsertValidator,
@@ -1216,6 +1217,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 /**
+ * Push what a person just queued now, not at the next sweep. A failed start
+ * leaves it Pending for the sweep.
+ */
+async function startDrain(companyId: string, provider: string) {
+  if (!Object.values(ProviderID).includes(provider as ProviderID)) return;
+  try {
+    await trigger("sync-external-accounting", {
+      companyId,
+      provider,
+      syncType: "trigger",
+      syncDirection: "push-to-accounting",
+      entities: []
+    });
+  } catch (error) {
+    logger.error("Failed to start the drain after a retry", {
+      companyId,
+      provider,
+      error
+    });
+  }
+}
+
+/**
  * The drawer's tabs post one intent each; the settings form itself posts
  * none and installs or updates the integration.
  */
@@ -1232,30 +1256,22 @@ export async function action(args: ActionFunctionArgs) {
       if ("invalid" in input) return input.invalid;
       const { api, companyId } = await authorize(args.request);
       const result = await api.settings.transitionSyncOperations(input.data);
-      const provider = input.params.id;
-      // A retried operation runs now, not at the next sweep. A failed drain
-      // start leaves it Pending for the sweep, so the retry still stands.
-      if (
-        !result.error &&
-        input.data.to === "Pending" &&
-        Object.values(ProviderID).includes(provider as ProviderID)
-      ) {
-        try {
-          await trigger("sync-external-accounting", {
-            companyId,
-            provider,
-            syncType: "trigger",
-            syncDirection: "push-to-accounting",
-            entities: []
-          });
-        } catch (error) {
-          logger.error("Failed to start the drain after a retry", {
-            companyId,
-            provider,
-            error
-          });
-        }
+      if (!result.error && input.data.to === "Pending") {
+        await startDrain(companyId, input.params.id);
       }
+      return result;
+    }
+    case "recreate-synced-record": {
+      const input = await validator(recreateSyncedRecordValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      const { api, companyId } = await authorize(args.request);
+      const result = await api.settings.recreateSyncedRecord({
+        id: input.data.id
+      });
+      if (!result.error) await startDrain(companyId, ProviderID.QUICKBOOKS);
       return result;
     }
     case "ai-suggest-account-mappings": {
