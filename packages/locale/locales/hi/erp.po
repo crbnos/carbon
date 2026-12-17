@@ -1028,6 +1028,9 @@ msgstr "{count, plural, one {# बैच विघटित करें} other 
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# बैच विघटित} other {# बैच विघटित}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {{order} में # पंक्ति स्थानांतरित की} other {{order} में # पंक्तियाँ स्थानांतरित कीं}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# व्यक्ति के लिए ओवरटाइम सेट} other {# लोगों के लिए ओवरटाइम सेट}}"
 
@@ -1045,6 +1048,9 @@ msgstr "{count, plural, one {# बैच जारी} other {# बैच जा
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# जॉब जारी} other {# जॉब जारी}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {# पंक्ति का मूल्य पुनर्गणित किया गया} other {# पंक्तियों का मूल्य पुनर्गणित किया गया}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {मिलती हुई # पंक्ति चुनें} other {मिलती हुई सभी # पंक्तियाँ चुनें}}"
@@ -18609,6 +18615,9 @@ msgstr "पंक्तियाँ यहाँ दिखाई देती �
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "परियोजना कार्य से बिल की गई पंक्तियां, और उन्हें बिल किए गए चालान।"
 
+msgid "Lines keep their job, price and tax"
+msgstr "पंक्तियाँ अपना जॉब, मूल्य और कर बनाए रखती हैं"
+
 msgid "Lines need internal part numbers"
 msgstr "लाइनों को आंतरिक भाग संख्याओं की आवश्यकता है"
 
@@ -18771,6 +18780,9 @@ msgstr "और पंक्तियाँ लोड हो रही हैं"
 
 msgid "Loading part files"
 msgstr "पार्ट फ़ाइलें लोड हो रही हैं"
+
+msgid "Loading prices..."
+msgstr "मूल्य लोड हो रहे हैं..."
 
 msgid "Loading related items..."
 msgstr "संबंधित आइटम लोड हो रहे हैं..."
@@ -20125,6 +20137,9 @@ msgstr "में स्थानांतरित करें"
 msgid "Move item"
 msgstr "आइटम को स्थानांतरित करें"
 
+msgid "Move Lines"
+msgstr "पंक्तियाँ स्थानांतरित करें"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "उप-असेंबली से बाहर स्थानांतरित करें"
 
@@ -20145,6 +20160,9 @@ msgstr "दूसरी भंडारण इकाई में स्था�
 
 msgid "Move to Group"
 msgstr "समूह में ले जाएँ"
+
+msgid "Move to Purchase Order"
+msgstr "क्रय आदेश में स्थानांतरित करें"
 
 msgid "Move to tax codes"
 msgstr "कर कोड में स्थानांतरित करें"
@@ -20873,6 +20891,9 @@ msgstr "नई स्थानांतरण पंक्ति"
 
 msgid "New Unit of Measure"
 msgstr "नई माप की इकाई"
+
+msgid "New unit price"
+msgstr "नया इकाई मूल्य"
 
 msgid "New Value"
 msgstr "नया मान"
@@ -21720,6 +21741,9 @@ msgstr "कोई अन्य कर्मचारी नहीं मिल�
 
 msgid "No other tax codes"
 msgstr "कोई और कर कोड नहीं"
+
+msgid "No outside processing lines"
+msgstr "कोई बाहरी प्रसंस्करण पंक्ति नहीं"
 
 msgid "No outstanding trainings"
 msgstr "कोई बकाया प्रशिक्षण नहीं"
@@ -22845,6 +22869,9 @@ msgstr "एक बार में एक जॉब"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "प्रति CLIN एक पंक्ति। समय और सामग्री और लागत प्लस पंक्तियां प्रोजेक्ट लागत से बिल करती हैं; एक निश्चित मूल्य पंक्ति इसके मूल्य को बिल करती है। इसे बदलने के लिए एक सेल क्लिक करें।"
+
+msgid "One minimum for each process on this order"
+msgstr "इस ऑर्डर की प्रत्येक प्रक्रिया के लिए एक न्यूनतम शुल्क"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "किसी मॉड्यूल पर कोई नहीं, देखें, बनाएँ, संपादित करें या पूर्ण में से एक; हर स्तर उससे पहले वाले स्तरों को शामिल करता है, और पूर्ण में रिकॉर्ड हटाना भी जुड़ जाता है।"
@@ -27660,6 +27687,12 @@ msgstr "रिपोर्टिंग आयाम"
 msgid "Reports"
 msgstr "रिपोर्ट"
 
+msgid "Reprice"
+msgstr "मूल्य पुनर्गणना"
+
+msgid "Reprice Outside Processing"
+msgstr "बाहरी प्रसंस्करण की मूल्य पुनर्गणना करें"
+
 msgid "Reprice with current rules"
 msgstr "वर्तमान नियमों के साथ पुनः मूल्य निर्धारण करें"
 
@@ -29556,6 +29589,9 @@ msgstr "{itemReadableId} चुनें"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} चुनें"
+
+msgid "Select {name}"
+msgstr "{name} चुनें"
 
 msgid "Select {operationName}"
 msgstr "{operationName} चुनें"

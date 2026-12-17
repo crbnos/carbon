@@ -1028,6 +1028,9 @@ msgstr "{count, plural, one {Sciogli # lotto di produzione} other {Sciogli # lot
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {Sciolto # lotto di produzione} other {Sciolti # lotti di produzione}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {Spostata # riga nell'ordine di acquisto {order}} other {Spostate # righe nell'ordine di acquisto {order}}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {Straordinario impostato per # persona} other {Straordinario impostato per # persone}}"
 
@@ -1045,6 +1048,9 @@ msgstr "{count, plural, one {Liberato # lotto di produzione} other {Liberati # l
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {Rilasciato # ordine di produzione} other {Rilasciati # ordini di produzione}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {Prezzo ricalcolato per # riga} other {Prezzo ricalcolato per # righe}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {Seleziona # riga corrispondente} other {Seleziona tutte le # righe corrispondenti}}"
@@ -18609,6 +18615,9 @@ msgstr "Le righe appariranno qui una volta che la spedizione dell'ordine di vend
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Righe fatturate dal lavoro di progetto e le fatture che le hanno fatturate."
 
+msgid "Lines keep their job, price and tax"
+msgstr "Le righe mantengono l'ordine di produzione, il prezzo e l'imposta"
+
 msgid "Lines need internal part numbers"
 msgstr "Le righe necessitano di numeri di parte interni"
 
@@ -18771,6 +18780,9 @@ msgstr "Caricamento di altre righe in corso"
 
 msgid "Loading part files"
 msgstr "Caricamento dei file dei componenti"
+
+msgid "Loading prices..."
+msgstr "Caricamento prezzi..."
 
 msgid "Loading related items..."
 msgstr "Caricamento elementi correlati..."
@@ -20125,6 +20137,9 @@ msgstr "Sposta dentro"
 msgid "Move item"
 msgstr "Sposta elemento"
 
+msgid "Move Lines"
+msgstr "Sposta righe"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "Sposta fuori da sub-assemblaggio"
 
@@ -20145,6 +20160,9 @@ msgstr "Sposta in un'altra unità di stoccaggio"
 
 msgid "Move to Group"
 msgstr "Sposta in Gruppo"
+
+msgid "Move to Purchase Order"
+msgstr "Sposta nell'ordine di acquisto"
 
 msgid "Move to tax codes"
 msgstr "Vai ai codici fiscali"
@@ -20873,6 +20891,9 @@ msgstr "Nuova Riga di Trasferimento"
 
 msgid "New Unit of Measure"
 msgstr "Nuova Unità di Misura"
+
+msgid "New unit price"
+msgstr "Nuovo prezzo unitario"
 
 msgid "New Value"
 msgstr "Nuovo valore"
@@ -21720,6 +21741,9 @@ msgstr "Nessun altro dipendente trovato. Aggiungi dipendenti per abilitare il tr
 
 msgid "No other tax codes"
 msgstr "Nessun altro codice imposta"
+
+msgid "No outside processing lines"
+msgstr "Nessuna riga di conto lavoro"
 
 msgid "No outstanding trainings"
 msgstr "Nessun corso di formazione in sospeso"
@@ -22845,6 +22869,9 @@ msgstr "Un ordine di produzione alla volta"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Una riga per CLIN. Le righe Time & Materials e Cost Plus fatturano dal costo del progetto; una riga prezzo fisso fattura il suo prezzo. Fai clic su una cella per modificarla."
+
+msgid "One minimum for each process on this order"
+msgstr "Un minimo per ogni processo su questo ordine"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Uno tra Nessuno, Visualizza, Crea, Modifica o Completo su un modulo; ogni livello include quelli precedenti, e Completo aggiunge la possibilità di eliminare i record."
@@ -27660,6 +27687,12 @@ msgstr "Dimensione di reporting"
 msgid "Reports"
 msgstr "Rapporti"
 
+msgid "Reprice"
+msgstr "Ricalcola prezzo"
+
+msgid "Reprice Outside Processing"
+msgstr "Ricalcola prezzi conto lavoro"
+
 msgid "Reprice with current rules"
 msgstr "Riprezzi con le regole attuali"
 
@@ -29556,6 +29589,9 @@ msgstr "Seleziona {itemReadableId}"
 
 msgid "Select {jobReadableId}"
 msgstr "Seleziona {jobReadableId}"
+
+msgid "Select {name}"
+msgstr "Seleziona {name}"
 
 msgid "Select {operationName}"
 msgstr "Seleziona {operationName}"

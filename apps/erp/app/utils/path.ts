@@ -263,6 +263,8 @@ export const path = {
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
+      jobSupplierCurrencies: (jobId: string) =>
+        generatePath(`${api}/production/job/${jobId}/supplier-currencies`),
       jobs: `${api}/production/jobs`,
       kanban: (id: string) => generatePath(`${api}/kanban/${id}`),
       kanbanCollision: (id: string) =>
@@ -2474,8 +2476,12 @@ export const path = {
       generatePath(`${x}/purchase-order/${orderId}/line-order`),
     purchaseOrderLineReceiving: (orderId: string, id: string) =>
       generatePath(`${x}/purchase-order/${orderId}/${id}/receiving`),
+    purchaseOrderMoveLines: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/move-lines`),
     purchaseOrderPayment: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/payment`),
+    purchaseOrderReprice: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/reprice`),
     purchaseOrderRoot: `${x}/purchase-order`,
     purchaseOrderStatus: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/status`),

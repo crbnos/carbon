@@ -1028,6 +1028,9 @@ msgstr "{count, plural, one {배치 # 해제} other {배치 # 해제}}"
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {배치 # 해제됨} other {배치 # 해제됨}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {라인 #개를 {order} 발주서로 이동함} other {라인 #개를 {order} 발주서로 이동함}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# 개인에 대해 초과근무 설정} other {# 명에 대해 초과근무 설정}}"
 
@@ -1045,6 +1048,9 @@ msgstr "{count, plural, one {배치 # 릴리스됨} other {배치 # 릴리스됨
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {작업 지시 # 릴리스됨} other {작업 지시 # 릴리스됨}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {라인 #개의 가격을 다시 산정함} other {라인 #개의 가격을 다시 산정함}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {일치하는 #행 모두 선택} other {일치하는 #행 모두 선택}}"
@@ -18609,6 +18615,9 @@ msgstr "수주 출하가 전기된 후 라인이 여기에 나타나며, 다른 
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "프로젝트 작업에서 청구된 라인과 이를 청구한 송장"
 
+msgid "Lines keep their job, price and tax"
+msgstr "라인은 작업 지시, 가격, 세금을 유지합니다"
+
 msgid "Lines need internal part numbers"
 msgstr "내부 품번이 필요한 라인"
 
@@ -18771,6 +18780,9 @@ msgstr "행을 더 불러오는 중"
 
 msgid "Loading part files"
 msgstr "부품 파일 불러오는 중"
+
+msgid "Loading prices..."
+msgstr "가격 불러오는 중..."
 
 msgid "Loading related items..."
 msgstr "관련 항목을 불러오는 중..."
@@ -20125,6 +20137,9 @@ msgstr "이동"
 msgid "Move item"
 msgstr "품목 이동"
 
+msgid "Move Lines"
+msgstr "라인 이동"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "부분 조립에서 이동"
 
@@ -20145,6 +20160,9 @@ msgstr "다른 보관 단위로 이동"
 
 msgid "Move to Group"
 msgstr "그룹으로 이동"
+
+msgid "Move to Purchase Order"
+msgstr "발주서로 이동"
 
 msgid "Move to tax codes"
 msgstr "세금 코드로 이동"
@@ -20873,6 +20891,9 @@ msgstr "신규 이송 라인"
 
 msgid "New Unit of Measure"
 msgstr "새 측정 단위"
+
+msgid "New unit price"
+msgstr "새 단가"
 
 msgid "New Value"
 msgstr "새 값"
@@ -21720,6 +21741,9 @@ msgstr "다른 직원이 없습니다. 소유권 이전을 활성화하려면 �
 
 msgid "No other tax codes"
 msgstr "그 밖의 세금 코드 없음"
+
+msgid "No outside processing lines"
+msgstr "외주 가공 라인 없음"
 
 msgid "No outstanding trainings"
 msgstr "미완료 교육이 없습니다"
@@ -22845,6 +22869,9 @@ msgstr "한 번에 한 작업 지시"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLIN당 한 라인. 시간 & 자재 및 원가 가산 라인은 프로젝트 원가에서 청구되고, 고정 가격 라인은 그 가격으로 청구됩니다. 셀을 클릭하여 변경하세요."
+
+msgid "One minimum for each process on this order"
+msgstr "이 주문의 공법마다 최소 금액 1회 적용"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "모듈별로 없음, 보기, 생성, 편집, 전체 중 하나를 선택합니다. 각 수준은 앞선 수준을 모두 포함하며, 전체에는 기록 삭제가 추가됩니다."
@@ -27660,6 +27687,12 @@ msgstr "보고 차원"
 msgid "Reports"
 msgstr "보고서"
 
+msgid "Reprice"
+msgstr "가격 재산정"
+
+msgid "Reprice Outside Processing"
+msgstr "외주 가공 가격 재산정"
+
 msgid "Reprice with current rules"
 msgstr "현재 규칙으로 다시 가격책정하기"
 
@@ -29556,6 +29589,9 @@ msgstr "{itemReadableId} 선택"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} 선택"
+
+msgid "Select {name}"
+msgstr "{name} 선택"
 
 msgid "Select {operationName}"
 msgstr "{operationName} 선택"

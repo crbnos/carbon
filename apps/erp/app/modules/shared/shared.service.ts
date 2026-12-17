@@ -243,6 +243,7 @@ import {
   type TrackedEntityBin
 } from "@carbon/utils/resolve-tracked-entity-bin";
 import { escapeLike } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
 import {
   type CalendarDate,
   endOfMonth,
@@ -299,10 +300,12 @@ import {
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 import {
+  outsideProcessingTargetRefusal,
   purchaseOrderLineRemainingToInvoice,
   readDefaultPurchaseOrderSupplierParties,
   SUPPLIER_CONTACT_EMAIL_REQUIRED
 } from "~/modules/purchasing/purchasing.models";
+import { priceOutsideProcessingLines } from "~/modules/purchasing/purchasing.utils";
 import { getLocationsList } from "~/modules/resources/resources.service";
 import { CUSTOMER_CONTACT_EMAIL_REQUIRED } from "~/modules/sales/sales.models";
 import {
@@ -12762,6 +12765,162 @@ export async function clearShipmentTags(
   await query.execute();
 }
 
+/** The header of a new Draft Outside Processing order. */
+export type OutsideProcessingPurchaseOrderHeader = {
+  companyId: string;
+  userId: string;
+  supplierId: string;
+  supplierContactId: string | null;
+  supplierLocationId: string | null;
+  /** The job the order's badge shows. */
+  jobId: string | null;
+  jobReadableId: string | null;
+  currencyCode: string;
+  exchangeRate: number;
+  /** When `exchangeRate` was read. Left out, it is now; an order that copies
+   *  another's rate copies its date too. */
+  exchangeRateUpdatedAt?: string | null;
+  delivery: {
+    locationId: string | null;
+    shippingMethodId?: string | null;
+    shippingTermId?: string | null;
+  };
+  payment: {
+    paymentTermId?: string | null;
+    invoiceSupplierId?: string | null;
+    invoiceSupplierContactId?: string | null;
+    invoiceSupplierLocationId?: string | null;
+  };
+};
+
+/**
+ * Creates a Draft Outside Processing order with its supplier interaction,
+ * delivery and payment. Job release creates one for each supplier;
+ * `movePurchaseOrderLines` creates one from the order the lines leave.
+ *
+ * @throws When the sequence or an insert returns no row.
+ */
+export async function insertOutsideProcessingPurchaseOrder(
+  trx: KyselyTx,
+  header: OutsideProcessingPurchaseOrderHeader
+): Promise<{ id: string; purchaseOrderId: string }> {
+  const { companyId, userId } = header;
+  const supplierInteraction = await trx
+    .insertInto("supplierInteraction")
+    .values({ companyId, supplierId: header.supplierId })
+    .returning(["id"])
+    .executeTakeFirst();
+  if (!supplierInteraction?.id) {
+    throw new Error("Failed to create supplier interaction");
+  }
+  const nextSequence = await getNextSequence(trx, "purchaseOrder", companyId);
+  if (!nextSequence) throw new Error("Failed to get next sequence");
+
+  const order = await trx
+    .insertInto("purchaseOrder")
+    .values({
+      purchaseOrderId: nextSequence,
+      status: "Draft",
+      supplierId: header.supplierId,
+      supplierContactId: header.supplierContactId,
+      supplierLocationId: header.supplierLocationId,
+      jobId: header.jobId,
+      jobReadableId: header.jobReadableId,
+      companyId,
+      createdBy: userId,
+      purchaseOrderType: "Outside Processing",
+      supplierInteractionId: supplierInteraction.id,
+      currencyCode: header.currencyCode,
+      exchangeRate: header.exchangeRate,
+      exchangeRateUpdatedAt:
+        header.exchangeRateUpdatedAt === undefined
+          ? datetime.timestamp()
+          : header.exchangeRateUpdatedAt
+    })
+    .returning(["id", "purchaseOrderId"])
+    .executeTakeFirst();
+  if (!order?.id) throw new Error("Failed to create purchase order");
+
+  await Promise.all([
+    trx
+      .insertInto("purchaseOrderDelivery")
+      .values({ id: order.id, ...header.delivery, companyId })
+      .execute(),
+    trx
+      .insertInto("purchaseOrderPayment")
+      .values({ id: order.id, ...header.payment, companyId })
+      .execute()
+  ]);
+  return { id: order.id, purchaseOrderId: order.purchaseOrderId };
+}
+
+/**
+ * Why job release may not put a supplier's outside processing lines on the
+ * order the caller chose for it, or null. Release checks every chosen order
+ * before it releases the first job, so a refused order releases no job.
+ */
+export async function outsideProcessingTargetsRefusal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrdersBySupplierId: Record<string, string>
+): Promise<string | null> {
+  const chosen = Object.entries(purchaseOrdersBySupplierId).filter(
+    ([, orderId]) => orderId && orderId !== "new"
+  );
+  if (chosen.length === 0) return null;
+  const [orders, suppliers, company] = await Promise.all([
+    db
+      .selectFrom("purchaseOrder")
+      .select([
+        "id",
+        "purchaseOrderId",
+        "status",
+        "supplierId",
+        "currencyCode",
+        "purchaseOrderType"
+      ])
+      .where("companyId", "=", companyId)
+      .where(
+        "id",
+        "in",
+        chosen.map(([, orderId]) => orderId)
+      )
+      .execute(),
+    db
+      .selectFrom("supplier")
+      .select(["id", "currencyCode"])
+      .where("companyId", "=", companyId)
+      .where(
+        "id",
+        "in",
+        chosen.map(([supplierId]) => supplierId)
+      )
+      .execute(),
+    db
+      .selectFrom("company")
+      .select("baseCurrencyCode")
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow()
+  ]);
+  for (const [supplierId, orderId] of chosen) {
+    const order = orders.find((row) => row.id === orderId);
+    const refusal = outsideProcessingTargetRefusal(
+      order && {
+        ...order,
+        currencyCode: order.currencyCode ?? company.baseCurrencyCode
+      },
+      {
+        supplierId,
+        currencyCode:
+          suppliers.find((supplier) => supplier.id === supplierId)
+            ?.currencyCode ?? company.baseCurrencyCode
+      }
+    );
+    if (refusal) return refusal;
+  }
+  return null;
+}
+
 /** Creates receipts, shipments, NCR tasks, purchase orders and journal entries, per `type`. */
 export async function createDocument(
   ctx: ServiceContext,
@@ -13317,89 +13476,32 @@ export async function createDocument(
                 ? undefined
                 : purchaseOrdersBySupplierId[supplier];
 
+            const chosen = !!purchaseOrderId;
             if (!purchaseOrderId) {
               const party = supplierParties.get(supplier);
-              const supplierInteraction = await trx
-                .insertInto("supplierInteraction")
-                .values({
-                  companyId,
-                  supplierId: supplier
-                })
-                .returning(["id"])
-                .execute();
-
-              const supplierInteractionId = supplierInteraction?.[0]?.id;
-              const nextSequence = await getNextSequence(
-                trx,
-                "purchaseOrder",
-                companyId
-              );
-
-              if (!nextSequence) throw new Error("Failed to get next sequence");
-              if (!supplierInteractionId)
-                throw new Error("Failed to create supplier interaction");
-
-              const order = await trx
-                .insertInto("purchaseOrder")
-                .values({
-                  purchaseOrderId: nextSequence,
-                  status: "Draft",
-                  supplierId: supplier,
-                  supplierContactId: party?.supplierContactId ?? null,
-                  supplierLocationId: party?.supplierLocationId ?? null,
-                  jobId: jobId,
-                  jobReadableId: job.data?.jobId,
-                  companyId: companyId,
-                  createdBy: userId,
-                  purchaseOrderType: "Outside Processing",
-                  supplierInteractionId: supplierInteractionId,
-                  currencyCode: supplierCurrencyCode,
-                  exchangeRate,
-                  exchangeRateUpdatedAt: datetime.timestamp()
-                })
-                .returning(["id"])
-                .execute();
-
-              if (!order?.[0]?.id)
-                throw new Error("Failed to create purchase order");
-
-              purchaseOrderId = order[0].id;
-
-              // Create purchase order delivery and payment
-              const locationId = job.data?.locationId ?? null; // Default location
-              const shippingMethodId = shipping?.shippingMethodId;
-              const shippingTermId = shipping?.shippingTermId;
-
-              const paymentTermId = payment?.paymentTermId;
-              const invoiceSupplierId = payment?.invoiceSupplierId;
-              const invoiceSupplierContactId =
-                payment?.invoiceSupplierContactId;
-              const invoiceSupplierLocationId =
-                payment?.invoiceSupplierLocationId;
-
-              await Promise.all([
-                trx
-                  .insertInto("purchaseOrderDelivery")
-                  .values({
-                    id: purchaseOrderId,
-                    locationId,
-                    shippingMethodId,
-                    shippingTermId,
-                    companyId
-                  })
-                  .execute(),
-                trx
-                  .insertInto("purchaseOrderPayment")
-                  .values({
-                    id: purchaseOrderId,
-                    invoiceSupplierId,
-                    invoiceSupplierContactId,
-                    invoiceSupplierLocationId,
-                    paymentTermId,
-                    companyId
-                  })
-                  .execute()
-              ]);
+              const created = await insertOutsideProcessingPurchaseOrder(trx, {
+                companyId,
+                userId,
+                supplierId: supplier,
+                supplierContactId: party?.supplierContactId ?? null,
+                supplierLocationId: party?.supplierLocationId ?? null,
+                jobId,
+                jobReadableId: job.data?.jobId ?? null,
+                currencyCode: supplierCurrencyCode,
+                exchangeRate,
+                delivery: {
+                  locationId: job.data?.locationId ?? null,
+                  shippingMethodId: shipping?.shippingMethodId,
+                  shippingTermId: shipping?.shippingTermId
+                },
+                payment: {
+                  paymentTermId: payment?.paymentTermId,
+                  invoiceSupplierId: payment?.invoiceSupplierId,
+                  invoiceSupplierContactId: payment?.invoiceSupplierContactId,
+                  invoiceSupplierLocationId: payment?.invoiceSupplierLocationId
+                }
+              });
+              purchaseOrderId = created.id;
             }
 
             purchaseOrderIdsBySupplierId[supplier] = purchaseOrderId;
@@ -13407,7 +13509,15 @@ export async function createDocument(
             const [order, decimals] = await Promise.all([
               trx
                 .selectFrom("purchaseOrder")
-                .select(["orderDate", "currencyCode"])
+                .select([
+                  "purchaseOrderId",
+                  "orderDate",
+                  "currencyCode",
+                  "exchangeRate",
+                  "status",
+                  "supplierId",
+                  "purchaseOrderType"
+                ])
                 .where("id", "=", purchaseOrderId)
                 .where("companyId", "=", companyId)
                 .executeTakeFirst(),
@@ -13416,6 +13526,20 @@ export async function createDocument(
                 () => null
               )
             ]);
+            // A chosen order takes the lines only if it can (`releaseCheckedJobs`
+            // checked first; this guards every other caller). Its lines take its
+            // rate: the header trigger keeps every line at the header's rate.
+            if (chosen) {
+              const refusal = outsideProcessingTargetRefusal(
+                order && {
+                  ...order,
+                  currencyCode: order.currencyCode ?? baseCurrencyCode
+                },
+                { supplierId: supplier, currencyCode: supplierCurrencyCode }
+              );
+              if (refusal) throw new RuleRefusal({ message: refusal });
+            }
+            const orderRate = order?.exchangeRate ?? exchangeRate;
             const taxDate = order?.orderDate ?? today;
             const supplierTaxCodeId =
               supplierTaxes.data?.find((row) => row.supplierId === supplier)
@@ -13445,18 +13569,24 @@ export async function createDocument(
               const supplierProcess = resolveSupplierProcess(operation);
 
               if (item && supplierProcess) {
-                const totalCostWithUnitPrice =
-                  (operation.operationUnitCost ?? 0) *
-                  (operation.operationQuantity ?? 0);
-                const totalCostWithMinimumCost =
-                  (operation.operationMinimumCost ?? 0) > totalCostWithUnitPrice
-                    ? (operation.operationMinimumCost ?? 0)
-                    : totalCostWithUnitPrice;
+                // Released alone, the line pays its own minimum. Reprice shares
+                // one minimum across the lines of a process on one order.
+                const supplierUnitPrice = priceOutsideProcessingLines(
+                  [
+                    {
+                      quantity: operation.operationQuantity ?? 0,
+                      unitCost: operation.operationUnitCost ?? 0,
+                      minimumCost: operation.operationMinimumCost ?? 0
+                    }
+                  ],
+                  orderRate
+                ).lines[0]!.supplierUnitPrice;
+                const purchaseQuantity = operation.operationQuantity || 1;
 
                 const tax = newPurchaseLineTax(supplierDecision, {
                   itemTaxable: item.taxable !== false,
                   date: taxDate,
-                  base: totalCostWithMinimumCost,
+                  base: taxableBase(supplierUnitPrice, purchaseQuantity, 0),
                   currencyDecimals: decimals
                 });
                 if (tax.error !== null)
@@ -13469,21 +13599,17 @@ export async function createDocument(
                   purchaseOrderLineType: item.type,
                   itemId: item.id,
                   description: item.name || item.description,
-                  purchaseQuantity: operation.operationQuantity || 1,
+                  purchaseQuantity,
                   purchaseUnitOfMeasureCode: item.unitOfMeasureCode,
                   inventoryUnitOfMeasureCode: item.unitOfMeasureCode,
                   conversionFactor: 1,
-                  supplierUnitPrice:
-                    operation.operationQuantity &&
-                    operation.operationQuantity > 0
-                      ? totalCostWithMinimumCost / operation.operationQuantity
-                      : totalCostWithMinimumCost,
+                  supplierUnitPrice,
                   locationId: job.data?.locationId,
                   jobId: job.data?.id,
                   jobOperationId: operation.id,
                   companyId,
                   createdBy: userId,
-                  exchangeRate
+                  exchangeRate: orderRate
                 });
               }
             }

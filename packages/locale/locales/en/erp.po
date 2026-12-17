@@ -1028,6 +1028,9 @@ msgstr "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 
@@ -1045,6 +1048,9 @@ msgstr "{count, plural, one {Released # batch} other {Released # batches}}"
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {Released # job} other {Released # jobs}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {Repriced # line} other {Repriced # lines}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
@@ -18609,6 +18615,9 @@ msgstr "Lines appear here once a sales order shipment has been posted, and only 
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Lines billed from project work, and the invoices that billed them."
 
+msgid "Lines keep their job, price and tax"
+msgstr "Lines keep their job, price and tax"
+
 msgid "Lines need internal part numbers"
 msgstr "Lines need internal part numbers"
 
@@ -18771,6 +18780,9 @@ msgstr "Loading more rows"
 
 msgid "Loading part files"
 msgstr "Loading part files"
+
+msgid "Loading prices..."
+msgstr "Loading prices..."
 
 msgid "Loading related items..."
 msgstr "Loading related items..."
@@ -20125,6 +20137,9 @@ msgstr "Move Into"
 msgid "Move item"
 msgstr "Move item"
 
+msgid "Move Lines"
+msgstr "Move Lines"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "Move Out of Sub-Assembly"
 
@@ -20145,6 +20160,9 @@ msgstr "Move to Another Storage Unit"
 
 msgid "Move to Group"
 msgstr "Move to Group"
+
+msgid "Move to Purchase Order"
+msgstr "Move to Purchase Order"
 
 msgid "Move to tax codes"
 msgstr "Move to tax codes"
@@ -20873,6 +20891,9 @@ msgstr "New Transfer Line"
 
 msgid "New Unit of Measure"
 msgstr "New Unit of Measure"
+
+msgid "New unit price"
+msgstr "New unit price"
 
 msgid "New Value"
 msgstr "New Value"
@@ -21720,6 +21741,9 @@ msgstr "No other employees found. Add employees to enable ownership transfer."
 
 msgid "No other tax codes"
 msgstr "No other tax codes"
+
+msgid "No outside processing lines"
+msgstr "No outside processing lines"
 
 msgid "No outstanding trainings"
 msgstr "No outstanding trainings"
@@ -22845,6 +22869,9 @@ msgstr "One job at a time"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
+
+msgid "One minimum for each process on this order"
+msgstr "One minimum for each process on this order"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
@@ -27660,6 +27687,12 @@ msgstr "Reporting dimension"
 msgid "Reports"
 msgstr "Reports"
 
+msgid "Reprice"
+msgstr "Reprice"
+
+msgid "Reprice Outside Processing"
+msgstr "Reprice Outside Processing"
+
 msgid "Reprice with current rules"
 msgstr "Reprice with current rules"
 
@@ -29556,6 +29589,9 @@ msgstr "Select {itemReadableId}"
 
 msgid "Select {jobReadableId}"
 msgstr "Select {jobReadableId}"
+
+msgid "Select {name}"
+msgstr "Select {name}"
 
 msgid "Select {operationName}"
 msgstr "Select {operationName}"
