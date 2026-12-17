@@ -204,10 +204,38 @@ describe("withDeliverableRecipients", () => {
     ).toEqual({ subject, to: ["a@shop.com"] });
   });
 
-  it("moves the bcc up when no `to` or `cc` is left", () => {
+  it("moves a lone bcc up when no `to` or `cc` is left", () => {
     expect(
       withDeliverableRecipients({ subject, to: operator, bcc: ["b@shop.com"] })
     ).toEqual({ subject, to: ["b@shop.com"] });
+  });
+
+  it("keeps several bcc recipients hidden from each other when no `to` or `cc` is left", () => {
+    expect(
+      withDeliverableRecipients({
+        subject,
+        to: operator,
+        bcc: ["b@shop.com", "c@other.com"]
+      })
+    ).toEqual({ subject, to: [], bcc: ["b@shop.com", "c@other.com"] });
+  });
+
+  it("judges each address of an entry that holds several", () => {
+    expect(
+      withDeliverableRecipients({
+        subject,
+        to: `a@shop.com, Op <${operator}>`,
+        cc: `${operator}; c@shop.com`
+      })
+    ).toEqual({ subject, to: ["a@shop.com"], cc: ["c@shop.com"] });
+  });
+
+  it("keeps an entry without a Console Operator as written", () => {
+    const to = '"Doe, Jane" <jane@shop.com>, b@shop.com';
+    expect(withDeliverableRecipients({ subject, to })).toEqual({
+      subject,
+      to: [to]
+    });
   });
 
   it("is null when only Console Operators are addressed", () => {
