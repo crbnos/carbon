@@ -168,6 +168,8 @@ import type {
   OperationStepSlide,
   OperationTool
 } from "~/modules/shared/types";
+import type { action as editMethodOperationAction } from "~/routes/x+/items+/methods+/operation.$id";
+import type { action as newMethodOperationAction } from "~/routes/x+/items+/methods+/operation.new";
 import type { action as editMethodOperationParameterAction } from "~/routes/x+/items+/methods+/operation.parameter.$id";
 import type { action as newMethodOperationParameterAction } from "~/routes/x+/items+/methods+/operation.parameter.new";
 import type { action as editMethodOperationStepAction } from "~/routes/x+/items+/methods+/operation.step.$id";
@@ -983,11 +985,22 @@ function OperationForm({
   onSubmit
 }: OperationFormProps) {
   const { t } = useLingui();
-  const methodOperationFetcher = useFetcher<{
-    id: string;
-    success: boolean;
-    message: string;
-  }>();
+  const isNew = !!temporaryItems[item.id];
+  const methodOperationFetcher = useAction<
+    typeof newMethodOperationAction | typeof editMethodOperationAction
+  >({
+    onSuccess: (data) => {
+      // A failed save answers with no id; its flash says why.
+      if (!data.id) return;
+      setTemporaryItems((prev) => {
+        const { [item.id]: _, ...rest } = prev;
+        return rest;
+      });
+      toast.success(isNew ? t`Operation created` : t`Operation updated`);
+      // A new operation stays open: its other tabs unlock only once it is saved.
+      if (!isNew) onSubmit();
+    }
+  });
   const { company } = useUser();
   const { carbon } = useCarbon();
 
@@ -995,22 +1008,6 @@ function OperationForm({
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
   const formId = useId();
   const keepForProcess = useProcessWorkCenter(formId);
-
-  useEffect(() => {
-    // Remove from temporary items after successful submission
-    if (methodOperationFetcher.data && methodOperationFetcher.data.id) {
-      // Clear temporary item after successful save
-      setTemporaryItems((prev) => {
-        const { [item.id]: _, ...rest } = prev;
-        return rest;
-      });
-
-      if (methodOperationFetcher.data.success) {
-        toast.success(methodOperationFetcher.data.message);
-      }
-      onSubmit();
-    }
-  }, [item.id, methodOperationFetcher.data, setTemporaryItems, onSubmit]);
 
   const machineDisclosure = useDisclosure();
   const laborDisclosure = useDisclosure();

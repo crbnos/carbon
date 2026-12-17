@@ -1730,7 +1730,8 @@ function OperationForm({
         return rest;
       });
       toast.success(isNew ? t`Operation created` : t`Operation updated`);
-      onSubmit();
+      // A new operation stays open: its other tabs unlock only once it is saved.
+      if (!isNew) onSubmit();
     }
   });
   const { carbon } = useCarbon();
