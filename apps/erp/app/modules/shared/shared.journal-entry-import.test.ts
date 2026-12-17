@@ -102,6 +102,13 @@ describe("readJournalEntryRow", () => {
     }
   );
 
+  it("refuses a posting date in the year 25", () => {
+    expect(readJournalEntryRow(record({ postingDate: "0025-12-16" }))).toEqual({
+      error:
+        "The year 25 is before 1900. Check the date and enter all four digits of the year."
+    });
+  });
+
   it.each([
     ["both a debit and a credit", { debit: "10", credit: "10" }],
     ["neither", { debit: "", credit: "0" }]
