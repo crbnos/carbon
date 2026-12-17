@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
 import { SAMPLE_TAX_CODE } from "./samples";
 
 /**
@@ -124,5 +125,5 @@ export const SAMPLE_SALES_ORDER = {
   },
   taxCodes: [SAMPLE_TAX_CODE],
   taxDate: "2026-06-01",
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

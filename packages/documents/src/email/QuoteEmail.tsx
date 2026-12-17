@@ -4,9 +4,9 @@
 
 import type { Database } from "@carbon/database";
 import { getAppUrl } from "@carbon/env";
-import { formatDate } from "@carbon/utils/date";
 import { Body, Column, Img, Preview, Row, Section, Text } from "react-email";
 import type { CompanySettings, Email } from "../types";
+import { formatDocumentDate } from "../utils/formats";
 import { getQuoteDisplayId } from "../utils/quote";
 import { DocumentCard, documentCardStyles } from "./components/DocumentCard";
 import { detailText, labelText } from "./components/documentStyles";
@@ -27,7 +27,7 @@ interface QuoteEmailProps extends Email {
 const QuoteEmail = ({
   company,
   companySettings,
-  locale,
+  formats,
   quote,
   recipient,
   sender
@@ -153,7 +153,7 @@ const QuoteEmail = ({
                       </Text>
                       <Text style={detailText}>
                         {quote.expirationDate
-                          ? formatDate(quote.expirationDate, undefined, locale)
+                          ? formatDocumentDate(quote.expirationDate, formats)
                           : "-"}
                       </Text>
                     </Column>

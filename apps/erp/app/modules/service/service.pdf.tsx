@@ -6,8 +6,9 @@ import type { Database } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { ServiceJobEstimate } from "@carbon/documents/pdf";
 import { ensureFont, ServiceJobEstimatePDF } from "@carbon/documents/pdf";
+import { formatDocumentDate, numberLocale } from "@carbon/documents/utils";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import {
   DEFAULT_CURRENCY_DECIMALS,
@@ -27,7 +28,6 @@ type EstimatePdfArgs = {
   id: string;
   companyId: string;
   companyGroupId: string;
-  locale: string;
 };
 
 /** A rendered estimate: the PDF, its file name and what it shows. */
@@ -46,7 +46,7 @@ export type RenderedServiceJobEstimate = {
  */
 export async function renderServiceJobEstimatePdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale }: EstimatePdfArgs
+  { id, companyId, companyGroupId }: EstimatePdfArgs
 ): Promise<RenderedServiceJobEstimate | null> {
   const [company, job, lines] = await Promise.all([
     getCompany(client, companyId),
@@ -69,7 +69,7 @@ export async function renderServiceJobEstimatePdf(
     return null;
   }
 
-  const [site, currency, timeZone] = await Promise.all([
+  const [site, currency, timeZone, formats] = await Promise.all([
     job.data.customerLocationId
       ? client
           .from("customerLocation")
@@ -81,20 +81,21 @@ export async function renderServiceJobEstimatePdf(
           .maybeSingle()
       : null,
     getCurrencyByCode(client, companyGroupId, company.data.baseCurrencyCode),
-    getCompanyTimeZone(client, companyId)
+    getCompanyTimeZone(client, companyId),
+    getCompanyFormats(client, companyId)
   ]);
 
   const currencyCode = company.data.baseCurrencyCode;
   const decimals = currency.data?.decimalPlaces ?? DEFAULT_CURRENCY_DECIMALS;
   const money = (value: number) =>
-    formatMoney(value, locale, currencyCode, decimals);
+    formatMoney(value, numberLocale(formats), currencyCode, decimals);
   // A unit price is a rate: it keeps the digits past the currency's own.
   const price = new Intl.NumberFormat(
-    locale,
+    numberLocale(formats),
     rateFormatOptions(currencyCode, decimals)
   );
   const date = (value: string | null) =>
-    value ? formatDate(value, undefined, locale) : null;
+    value ? formatDocumentDate(value, formats) : null;
 
   const address = site?.data?.address;
   const siteAddress =
@@ -132,7 +133,7 @@ export async function renderServiceJobEstimatePdf(
     partsWarranty: date(asset?.partsWarrantyEndDate ?? null),
     lines: priced.map((line) => ({
       description: line.description,
-      quantity: formatQuantity(line.quantity, locale),
+      quantity: formatQuantity(line.quantity, numberLocale(formats)),
       unitPrice: price.format(line.unitPrice),
       amount: money(line.amount),
       isLabor: line.isLabor
