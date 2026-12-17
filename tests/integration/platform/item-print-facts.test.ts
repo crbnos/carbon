@@ -543,8 +543,7 @@ describe("loadPackingSlipDocument", () => {
       client: clerk.client,
       serviceRole: client,
       companyId: company.companyId,
-      shipmentId,
-      locale: "en-US"
+      shipmentId
     });
     expect(slip.pdfProps.itemFacts?.[company.partId]?.shelfLifeType).toBe(
       "Entered At Receipt"

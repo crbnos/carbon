@@ -8,6 +8,7 @@ import type {
   ContractFinancingRow
 } from "@carbon/documents/pdf";
 import { ContractFinancingRequestPDF, ensureFont } from "@carbon/documents/pdf";
+import { formatDocumentDate, numberLocale } from "@carbon/documents/utils";
 import type { FinancingOverride } from "@carbon/ee/contract-financing";
 import {
   SF1443_LINE_LABELS,
@@ -15,9 +16,9 @@ import {
   type Sf1443Line
 } from "@carbon/ee/contract-financing";
 import { getFinancingRequest } from "@carbon/ee/contract-financing.server";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import { formatMoney, formatPercent } from "@carbon/utils/format";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "~/services/database.server";
@@ -88,8 +89,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const db = getDatabaseClient();
-  const [company, detail, terms] = await Promise.all([
+  const [company, formats, detail, terms] = await Promise.all([
     api.settings.getCompany({}),
+    getCompanyFormats(client, companyId),
     getFinancingRequest(db, {
       companyId,
       customerContractId: row.data.customerContractId,
@@ -111,7 +113,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Response("The request could not be found", { status: 404 });
   }
 
-  const { locale } = getPreferenceHeaders(request);
+  const locale = numberLocale(formats);
+  const date = (value: string | null | undefined) =>
+    formatDocumentDate(value, formats);
   const contract = row.data.contract as unknown as {
     customerContractId: string;
     name: string | null;
@@ -138,8 +142,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     { label: "Customer", value: contract?.customer?.name ?? "" },
     { label: "Contract", value: `${contractLabel} ${contract?.name ?? ""}` },
     { label: "Request number", value: number },
-    { label: "Request date", value: detail.requestDate },
-    { label: "Costs through", value: detail.costsThroughDate },
+    { label: "Request date", value: date(detail.requestDate) },
+    { label: "Costs through", value: date(detail.costsThroughDate) },
     ...(isPbp
       ? []
       : [
@@ -167,7 +171,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           },
           {
             label: "7. Initial award",
-            value: terms.data?.initialAwardDate ?? ""
+            value: date(terms.data?.initialAwardDate)
           }
         ])
   ];

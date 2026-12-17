@@ -4,6 +4,7 @@
 
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../../utils/formats";
 import { SAMPLE_JOB_TRAVELER } from "../../jobTraveler.samples";
 import JobTravelerPDF from "../../JobTravelerPDF";
 import { printed } from "../../printed-test-fixture";
@@ -13,6 +14,7 @@ const traveler = (operation: Record<string, unknown>) =>
   printed(
     createElement(JobTravelerPDF, {
       ...SAMPLE_JOB_TRAVELER,
+      formats: DEFAULT_DOCUMENT_FORMATS,
       jobOperations: [{ ...SAMPLE_JOB_TRAVELER.jobOperations[0], ...operation }]
     } as never)
   );

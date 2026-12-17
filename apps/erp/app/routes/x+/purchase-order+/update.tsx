@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -48,7 +47,6 @@ export async function action(args: ActionFunctionArgs) {
 
   if (field === "approve") {
     const approval = {
-      locale: getPreferenceHeaders(args.request).locale,
       approvalRequestIds: input.data.approvalRequestIds.length
         ? input.data.approvalRequestIds
         : undefined

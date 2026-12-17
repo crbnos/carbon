@@ -91,7 +91,7 @@ export function LineItemsBlock({
           const row = data.values.row(
             "unit",
             unit.id,
-            buildPackingSlipRentalUnitVars(unit)
+            buildPackingSlipRentalUnitVars(unit, data)
           );
           return (
             <View
@@ -233,7 +233,7 @@ export function LineItemsBlock({
                 const qrCodeDataUrl = generateQRCode(entity.id, 8);
                 const entityRow = {
                   ...row,
-                  ...buildPackingSlipEntityVars(entity, data.locale)
+                  ...buildPackingSlipEntityVars(entity, data.formats)
                 };
                 // Empty for a batch with no expiry date.
                 const expiry = t("serialBatchExpiryCell", entityRow);

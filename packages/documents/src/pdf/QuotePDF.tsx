@@ -77,7 +77,7 @@ const QuotePDF = ({
   shipment,
   terms,
   thumbnails,
-  locale,
+  formats,
   currencyDecimals,
   template,
   sections = {},
@@ -88,7 +88,7 @@ const QuotePDF = ({
   const currencyCode = quote.currencyCode ?? company.baseCurrencyCode;
   const shouldConvertCurrency =
     !!currencyCode && currencyCode !== company.baseCurrencyCode;
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
 
   // A No Quote line is the company's own decision not to bid — the customer
   // never sees it, its prices, or its lead time.
@@ -211,7 +211,7 @@ const QuotePDF = ({
       printDate,
       company,
       currencyCode,
-      locale,
+      formats,
       payment,
       paymentTerms,
       shipment,
@@ -239,7 +239,7 @@ const QuotePDF = ({
   const data: QuoteData = {
     company,
     companySettings,
-    locale,
+    formats,
     quote,
     quoteLines,
     quoteLinePrices,

@@ -24,7 +24,7 @@ const names = new Map([
   ["sup_1", "Initech Supply"]
 ]);
 const format = (value: unknown, flags?: Partial<CustomFieldPrintType>) =>
-  formatCustomFieldValue(value, type(flags), names, "en-US");
+  formatCustomFieldValue(value, type(flags), names, (date) => `<${date}>`);
 
 describe("shelfLifeTypeLabel", () => {
   it("prints each shelf-life mode by its name on screen", () => {
@@ -54,8 +54,8 @@ describe("formatCustomFieldValue", () => {
     }
   });
 
-  it("prints a date in the locale", () => {
-    expect(format("2027-01-10", { isDate: true })).toBe("Jan 10, 2027");
+  it("prints a date the way its document prints dates", () => {
+    expect(format("2027-01-10", { isDate: true })).toBe("<2027-01-10>");
   });
 
   it("prints a user, customer or supplier as its name", () => {

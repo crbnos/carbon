@@ -165,6 +165,11 @@ msgstr "{0} 폐기됨"
 msgid "{0} Scrapped"
 msgstr "{0} 스크랩됨"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} 부족"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} 활성"
 
@@ -512,6 +517,9 @@ msgstr "실패한 단위 할당"
 
 msgid "Allocate units"
 msgstr "단위 할당"
+
+msgid "Already picked"
+msgstr "이미 피킹 완료"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하거나 대신 파일을 선택하세요."
@@ -1039,6 +1047,9 @@ msgstr "부품 상세 정보를 불러올 수 없습니다."
 
 msgid "Could not look up this label. Try again."
 msgstr "이 라벨을 조회할 수 없습니다. 다시 시도하세요."
+
+msgid "Could not look up this scan"
+msgstr "이 스캔을 조회할 수 없습니다"
 
 msgid "Could not take the photo"
 msgstr "사진을 찍을 수 없습니다"
@@ -1582,6 +1593,9 @@ msgstr "{0}단계로 이동: {1} (완료)"
 msgid "goes to {feeds}"
 msgstr "{feeds}(으)로 공급"
 
+msgid "Grab"
+msgstr "담기"
+
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "{source}에서 가져오기 · 이 스테이션 기준 {onHand} 중 {free} 남음"
 
@@ -1810,6 +1824,9 @@ msgstr "키트 {kit}"
 
 msgid "Kit rack"
 msgstr "키트 랙"
+
+msgid "Kits"
+msgstr "키트"
 
 msgid "kits to build"
 msgstr "조립할 키트"
@@ -2471,6 +2488,12 @@ msgstr "이 공정에 없음"
 msgid "Not on the list: describe it below"
 msgstr "목록에 없음: 아래에 설명하세요"
 
+msgid "Not on this list"
+msgstr "이 목록에 없음"
+
+msgid "Not picked"
+msgstr "피킹 안 됨"
+
 msgid "Not scheduled"
 msgstr "예약되지 않음"
 
@@ -2551,8 +2574,14 @@ msgstr "이동 중"
 msgid "one combined lot · planned"
 msgstr "결합된 로트 하나 · 계획됨"
 
+msgid "One less"
+msgstr "하나 줄이기"
+
 msgid "One less {label}"
 msgstr "{label} 1개 줄이기"
+
+msgid "One more"
+msgstr "하나 더"
 
 msgid "One more {label}"
 msgstr "{label} 1개 추가"
@@ -2785,6 +2814,7 @@ msgstr "개의 사진을 ERP 작업 지시와 공유합니다."
 msgid "Pick"
 msgstr "피킹"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "피킹 {0}"
@@ -2821,6 +2851,11 @@ msgstr "피킹됨"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "피킹 (부족): {quantityPicked}{unitSuffix} / {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "{0}{1} 피킹 완료"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3293,6 +3328,9 @@ msgstr "빈 라벨을 스캔해 선택하세요"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "첫 번째 샘플 열을 추가하려면 추적 대상을 스캔하세요."
 
+msgid "Scan any item on the list to pick it."
+msgstr "목록의 품목을 하나 스캔하여 피킹하세요."
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "꺼내는 항목마다 스캔하세요. {job}에 들어가며, 작업대에서는 스캔할 것이 없습니다."
 
@@ -3301,6 +3339,9 @@ msgstr "꺼내는 항목마다 스캔하세요. {job}의 {unit}에 들어가며,
 
 msgid "Scan in these parts first"
 msgstr "먼저 이 부품들을 스캔해 투입하세요"
+
+msgid "Scan it again."
+msgstr "다시 스캔하세요."
 
 msgid "Scan or enter a serial"
 msgstr "일련번호를 스캔하거나 입력하세요"
@@ -3331,6 +3372,9 @@ msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요."
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요. {job}에 출고됩니다."
+
+msgid "Scan the next item to continue."
+msgstr "다음 품목을 스캔하여 계속하세요."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "대체품의 시리얼과 배치를 스캔하세요."
@@ -3917,6 +3961,9 @@ msgstr "날짜를 누르면 {selectedLabel}에 시간을 추가합니다. 막대
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "부품을 탭하여 추가하세요. 한 번 더 탭하면 하나 더 추가됩니다."
 
+msgid "Tap or scan to continue"
+msgstr "탭하거나 스캔하여 계속"
+
 msgid "Tap the ruined parts"
 msgstr "손상된 부품을 탭하세요"
 
@@ -4105,6 +4152,9 @@ msgstr "이 작업 지시는 일시 중지되었습니다"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "이 라벨은 이 회사의 유닛에 속하지 않습니다"
+
+msgid "This list is closed"
+msgstr "이 목록은 마감되었습니다"
 
 msgid "This lot is expired and can't be picked."
 msgstr "로트가 만료되었으며 피킹할 수 없습니다."

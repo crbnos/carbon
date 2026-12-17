@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderPurchaseReturnOrderPdf } from "~/modules/purchasing/purchasing.pdf";
 
@@ -18,8 +17,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const pdf = await renderPurchaseReturnOrderPdf(client, {
     companyId,
     companyGroupId,
-    purchaseReturnOrderId: id,
-    locale: getPreferenceHeaders(request).locale
+    purchaseReturnOrderId: id
   });
 
   const headers = new Headers({

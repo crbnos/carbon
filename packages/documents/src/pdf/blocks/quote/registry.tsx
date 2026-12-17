@@ -41,7 +41,7 @@ export const quoteBlockRegistry: Partial<
         currencyCode={data.currencyCode}
         taxSummary={data.taxSummary}
         values={data.values}
-        locale={data.locale}
+        formats={data.formats}
         numberFormatter={data.numberFormatter}
         rows={[
           { label: "subtotal", value: "subtotalValue", always: true },
