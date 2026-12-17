@@ -128,6 +128,7 @@ import {
   FORCE_DELETE_NO_APPROVER_MESSAGE,
   FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
   forceDeleteNotifiedApproverIds,
+  IGNORED_LOCALE,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -3483,9 +3484,7 @@ const purchaseOrderNotification = {
   supplierContact: z.string().optional(),
   cc: z.array(z.string()).optional(),
   /** Gets a copy the other recipients can't see. */
-  bcc: z.array(z.string()).optional(),
-  /** The PDF's and email's locale (BCP 47); en-US when absent. */
-  locale: z.string().optional()
+  bcc: z.array(z.string()).optional()
 };
 
 /**
@@ -3518,7 +3517,11 @@ const purchaseOrderNotification = {
  */
 export const finalizePurchaseOrderAndNotify = defineServiceFn({
   input: z
-    .object({ purchaseOrderId: z.string(), ...purchaseOrderNotification })
+    .object({
+      purchaseOrderId: z.string(),
+      ...purchaseOrderNotification,
+      locale: z.string().describe(IGNORED_LOCALE).optional()
+    })
     .refine((d) => (d.notification === "Email" ? !!d.supplierContact : true), {
       message: "Supplier contact is required for email",
       path: ["supplierContact"]
@@ -3527,10 +3530,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
   // demanded of that status write.
   permission: { "purchasing.purchaseOrders": "Edit" },
 
-  async run(
-    ctx,
-    { purchaseOrderId, notification, supplierContact, cc, bcc, locale }
-  ) {
+  async run(ctx, { purchaseOrderId, notification, supplierContact, cc, bcc }) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -3782,10 +3782,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
 
     await service.updatePricesOnFinalize(ctx, purchaseOrderId);
 
-    const pdf = await service.attachPurchaseOrderPdf(ctx, {
-      purchaseOrder: purchaseOrder.data,
-      locale: locale ?? "en-US"
-    });
+    const pdf = await service.attachPurchaseOrderPdf(ctx, purchaseOrder.data);
     if (isServiceError(pdf)) return pdf;
 
     if (notification === "Email" && supplierContact) {
@@ -3793,8 +3790,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         try: async () => {
           const email = await service.purchaseOrderEmail(ctx, {
             purchaseOrderId,
-            supplierContactId: supplierContact,
-            locale: locale ?? "en-US"
+            supplierContactId: supplierContact
           });
           if (email) {
             const interactionId = email.purchaseOrder.supplierInteractionId;
@@ -3885,7 +3881,8 @@ export const decidePurchaseOrderApproval = defineServiceFn({
       purchaseOrderId: z.string(),
       approvalRequestId: z.string().min(1),
       decision: z.enum(["Approved", "Rejected"]),
-      ...purchaseOrderNotification
+      ...purchaseOrderNotification,
+      locale: z.string().describe(IGNORED_LOCALE).optional()
     })
     .refine((d) => (d.notification === "Email" ? !!d.supplierContact : true), {
       message: "Supplier contact is required for email",
@@ -3940,12 +3937,11 @@ export const approvePurchaseOrders = defineServiceFn({
      *  pending request is not one of them was resubmitted since, and is
      *  skipped. Absent: the latest pending request of each order. */
     approvalRequestIds: z.array(z.string()).optional(),
-    /** The PDFs' locale (BCP 47); en-US when absent. */
-    locale: z.string().optional()
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
 
-  async run(ctx, { purchaseOrderIds, approvalRequestIds, locale }) {
+  async run(ctx, { purchaseOrderIds, approvalRequestIds }) {
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const ids = [...new Set(purchaseOrderIds)];
@@ -4002,8 +3998,7 @@ export const approvePurchaseOrders = defineServiceFn({
           service.decidePendingPurchaseOrderRequest(ctx, request, {
             purchaseOrderId: order.id,
             decision: "Approved",
-            notification: "None",
-            locale
+            notification: "None"
           }),
         catch: (error) => error
       });
@@ -4047,12 +4042,11 @@ export const approvePurchaseOrders = defineServiceFn({
 export const confirmReturnOrder = defineServiceFn({
   input: z.object({
     purchaseReturnOrderId: z.string(),
-    /** The PDF's locale (BCP 47); en-US when absent. */
-    locale: z.string().optional()
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "purchasing.returns": "Edit" },
 
-  async run(ctx, { purchaseReturnOrderId, locale }) {
+  async run(ctx, { purchaseReturnOrderId }) {
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -4095,8 +4089,7 @@ export const confirmReturnOrder = defineServiceFn({
         const pdf = await renderPurchaseReturnOrderPdf(ctx.asCaller.supabase, {
           companyId,
           companyGroupId: ctx.company.groupId,
-          purchaseReturnOrderId,
-          locale: locale ?? "en-US"
+          purchaseReturnOrderId
         });
         const fileName = storedDocumentPdfName(
           order.data.purchaseReturnOrderId ?? "",

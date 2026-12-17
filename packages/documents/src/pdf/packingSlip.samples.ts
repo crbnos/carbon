@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /** Sample data for previewing the Packing Slip template. Cast `any`. */
 export const SAMPLE_PACKING_SLIP = {
   company: {
@@ -75,5 +77,5 @@ export const SAMPLE_PACKING_SLIP = {
     "line-1": [{ id: "te_widget_0001", serialBatch: "SN-WIDGET-0001" }]
   },
   thumbnails: {},
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

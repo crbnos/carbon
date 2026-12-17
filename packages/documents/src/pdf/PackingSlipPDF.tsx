@@ -67,7 +67,7 @@ const PackingSlipPDF = ({
   paymentTerm,
   shippingMethod,
   documentType = "packingSlip",
-  locale,
+  formats,
   trackedEntitiesByLine,
   rentalUnits,
   thumbnails,
@@ -90,7 +90,7 @@ const PackingSlipPDF = ({
       shippingMethod,
       paymentTerm,
       company,
-      locale
+      formats
     })
   );
   const chrome = documentChrome({
@@ -120,7 +120,7 @@ const PackingSlipPDF = ({
     documentTitle,
     documentNumber,
     company,
-    locale,
+    formats,
     customer,
     customerReference,
     documentType,

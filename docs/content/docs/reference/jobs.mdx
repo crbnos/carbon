@@ -105,6 +105,8 @@ Because a procedure is keyed by process, you author it once and every operation 
 Revising a procedure bumps its version. A job already released keeps the version it was built with, so a change to the master never rewrites instructions on work in flight. Each step is captured as the operator fills it in, giving the finished job a recorded answer for every one it was built with.
 </Callout>
 
+The job's **"Step Records"** tab lists those answers with the operation, who recorded each one and when. For a serial-tracked part, the **"Serial Number"** column names the unit each answer belongs to. It stays empty for other parts. On the floor, an operator can [read one serial number's records](/docs/reference/mes#quality-issues-and-inspections) from every operation.
+
 ## Make to order vs. make to stock
 
 A job is identical whichever way it's raised. Only its source differs. A **<Term id="make-to-order">make-to-order</Term>** job links back to a sales order line; a **make-to-stock** job comes from <Term id="mrp">planning</Term> with no order behind it. Either way the job completes into inventory first, and the sale (if any) ships from stock — the job never ships directly to a customer.

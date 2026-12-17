@@ -14,7 +14,6 @@ import {
 } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import {
@@ -57,7 +56,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       documentId,
       companyId,
       companyGroupId,
-      locale: getPreferenceHeaders(request).locale,
       edit: toPrint.edit
     });
   } catch (error) {

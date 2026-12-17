@@ -75,7 +75,7 @@ export function AssociationsBlock({
             const row = data.values.row(
               "association",
               item.id,
-              buildIssueAssociationVars(item)
+              buildIssueAssociationVars(item, data)
             );
             return (
               <View key={item.id} style={rowStyle}>
@@ -110,7 +110,7 @@ export function AssociationsBlock({
                   data.values.row(
                     "association",
                     row.id,
-                    buildIssueAssociationVars(row)
+                    buildIssueAssociationVars(row, data)
                   )
                 )}
               />
