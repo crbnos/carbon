@@ -10,8 +10,9 @@ import {
 } from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
 import { paymentStatus } from "@carbon/database/lifecycle";
-import { round } from "@carbon/database/precision";
+import { equals, round } from "@carbon/database/precision";
 import { now as currentTime } from "@internationalized/date";
+import { sql } from "kysely";
 import { createMappingService } from "./external-mapping";
 import { JournalEntrySyncError, type JournalEntrySyncFailure } from "./posting";
 
@@ -382,6 +383,89 @@ export function planPaymentDraft(
   };
 }
 
+/** Providers whose pulled payments are checked against what Carbon recorded. */
+export const PAYMENT_CHANGE_CHECK_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/**
+ * The Warning for a provider payment whose amount no longer matches what
+ * Carbon recorded from it, or null when it still does. Amounts compare at the
+ * payment currency's decimal places; with none known, at full precision.
+ */
+export function providerPaymentChange(args: {
+  providerId: string;
+  paymentRemoteId: string;
+  recorded: number;
+  remoteTotal: number;
+  decimalPlaces: number | null;
+}): JournalEntrySyncFailure | null {
+  const same =
+    args.decimalPlaces == null
+      ? equals(args.recorded, args.remoteTotal)
+      : round(args.recorded, args.decimalPlaces) ===
+        round(args.remoteTotal, args.decimalPlaces);
+  if (same) return null;
+  return {
+    errorCode: "PROVIDER_CHANGED",
+    warning: true,
+    message: `Payment ${args.paymentRemoteId} now totals ${args.remoteTotal} in the accounting provider, but Carbon recorded ${args.recorded}: void the Carbon payment and record it again, or undo the change there`,
+    metadata: {
+      providerId: args.providerId,
+      recorded: args.recorded,
+      remoteTotal: args.remoteTotal
+    }
+  };
+}
+
+/**
+ * The link a provider payment Carbon made takes back when its own link was
+ * lost (cleared by "Start fresh", say), or null when it must be recorded as
+ * any other: it is not settled, or the Carbon payment is linked already. The
+ * key is the payment's id, or `<paymentId>:<documentId>` for one settlement
+ * of several; `recorded` is what Carbon holds for that key.
+ */
+export function planPaymentRelink(args: {
+  payment: { id: string; totalAmount: number };
+  status: NormalizedPayment["status"];
+  settlements: {
+    targetSalesInvoiceId: string | null;
+    targetPurchaseInvoiceId: string | null;
+    sourceAmount: number | null;
+  }[];
+  /** The Carbon documents the provider payment settles. */
+  settledHere: ReadonlySet<string>;
+  /** The payment's existing links for this provider, by mapping key. */
+  linkedKeys: ReadonlySet<string>;
+}): { key: string; recorded: number } | null {
+  // A voided or deleted payment linked as Carbon's would carry its void back.
+  if (args.status !== "settled") return null;
+  const { payment } = args;
+  const target = args.settlements.find((row) => {
+    const document = row.targetSalesInvoiceId ?? row.targetPurchaseInvoiceId;
+    return document !== null && args.settledHere.has(document);
+  });
+  const targetId =
+    target?.targetSalesInvoiceId ?? target?.targetPurchaseInvoiceId;
+  // One provider payment over several documents is the whole payment.
+  const oneOfSeveral =
+    args.settlements.length > 1 && args.settledHere.size === 1 && targetId;
+  const key = oneOfSeveral
+    ? `${payment.id}${SETTLEMENT_KEY_SEPARATOR}${targetId}`
+    : payment.id;
+  const linked = oneOfSeveral
+    ? args.linkedKeys.has(payment.id) || args.linkedKeys.has(key)
+    : args.linkedKeys.size > 0;
+  if (linked) return null;
+  return {
+    key,
+    recorded:
+      oneOfSeveral && target?.sourceAmount != null
+        ? target.sourceAmount
+        : payment.totalAmount
+  };
+}
+
 /**
  * Write (or reconcile) the Carbon Draft payment + settlements for one pulled
  * provider payment, inside the caller's Kysely transaction. Returns the payment
@@ -397,36 +481,10 @@ export function planPaymentDraft(
  *
  * Unmapped linked documents are silently dropped (ownership skip); if NONE map,
  * throws — shouldSync should have skipped the change before reaching here.
+ *
+ * @throws JournalEntrySyncError PROVIDER_CHANGED when the provider's amount
+ * no longer matches what Carbon recorded from it.
  */
-/** Providers whose pulled payments are checked against what Carbon recorded. */
-export const PAYMENT_CHANGE_CHECK_PROVIDERS: ReadonlySet<string> = new Set([
-  "quickbooks"
-]);
-
-/**
- * The Warning for a provider payment whose amount no longer matches what
- * Carbon recorded from it, or null when it still does. Amounts compare to
- * the cent.
- */
-export function providerPaymentChange(args: {
-  providerId: string;
-  paymentRemoteId: string;
-  recorded: number;
-  remoteTotal: number;
-}): JournalEntrySyncFailure | null {
-  if (round(args.recorded, 2) === round(args.remoteTotal, 2)) return null;
-  return {
-    errorCode: "PROVIDER_CHANGED",
-    warning: true,
-    message: `Payment ${args.paymentRemoteId} now totals ${args.remoteTotal} in the accounting provider, but Carbon recorded ${args.recorded}: void the Carbon payment and record it again, or undo the change there`,
-    metadata: {
-      providerId: args.providerId,
-      recorded: args.recorded,
-      remoteTotal: args.remoteTotal
-    }
-  };
-}
-
 export async function upsertLocalPaymentDraft(
   tx: KyselyTx,
   args: UpsertPaymentDraftArgs
@@ -507,51 +565,92 @@ export async function upsertLocalPaymentDraft(
     paymentMappingId,
     "payment"
   );
+
+  const assertUnchanged = async (recorded: number, currencyCode: string) => {
+    if (!PAYMENT_CHANGE_CHECK_PROVIDERS.has(providerId)) return;
+    const currency = company?.companyGroupId
+      ? await tx
+          .selectFrom("currency")
+          .select("decimalPlaces")
+          .where("code", "=", currencyCode)
+          .where("companyGroupId", "=", company.companyGroupId)
+          .executeTakeFirst()
+      : undefined;
+    const changed = providerPaymentChange({
+      providerId,
+      paymentRemoteId: normalized.paymentRemoteId,
+      recorded,
+      remoteTotal: normalized.amount,
+      decimalPlaces: currency?.decimalPlaces ?? null
+    });
+    if (changed) throw new JournalEntrySyncError(changed);
+  };
+
+  // A provider payment Carbon made whose link was lost (cleared by "Start
+  // fresh", say): link it to that payment rather than record the cash twice.
+  if (!existingMapping && normalized.carbonPaymentId) {
+    const own = await tx
+      .selectFrom("payment")
+      .select(["id", "totalAmount", "currencyCode"])
+      .where("id", "=", normalized.carbonPaymentId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (own) {
+      const [settlements, links] = await Promise.all([
+        tx
+          .selectFrom("invoiceSettlement")
+          .select([
+            "targetSalesInvoiceId",
+            "targetPurchaseInvoiceId",
+            "sourceAmount"
+          ])
+          .where("paymentId", "=", own.id)
+          .where("companyId", "=", companyId)
+          .execute(),
+        tx
+          .selectFrom("externalIntegrationMapping")
+          .select("entityId")
+          .where("companyId", "=", companyId)
+          .where("integration", "=", providerId)
+          .where("entityType", "=", "payment")
+          .where(
+            sql<string>`split_part("entityId", ${SETTLEMENT_KEY_SEPARATOR}, 1)`,
+            "=",
+            own.id
+          )
+          .execute()
+      ]);
+      const relink = planPaymentRelink({
+        payment: own,
+        status: normalized.status,
+        settlements,
+        settledHere: new Set(mappings.map((row) => row.entityId)),
+        linkedKeys: new Set(links.map((row) => row.entityId))
+      });
+      if (relink) {
+        await assertUnchanged(relink.recorded, own.currencyCode);
+        return {
+          paymentRowId: own.id,
+          family,
+          postAction: "none",
+          relinkKey: relink.key
+        };
+      }
+    }
+  }
+
   // The mapping's entityId is either a bare payment row id (pull-created, or a
   // single-settlement push) or the multi-settlement push fan-out's
   // `<paymentId>:<targetDocumentId>` key — payment ids never contain ":", so
   // the prefix is always the row id. Without this, pulling back a payment
   // Carbon pushed with several settlements missed the row, re-inserted it, and
   // died on the mapping's unique-externalId constraint.
-  // A provider payment Carbon made whose link was lost (cleared by "Start
-  // fresh", say): link it to that payment rather than record the cash twice.
-  if (!existingMapping && normalized.carbonPaymentId) {
-    const own = await tx
-      .selectFrom("payment")
-      .select("id")
-      .where("id", "=", normalized.carbonPaymentId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst();
-    if (own) {
-      const settlements = await tx
-        .selectFrom("invoiceSettlement")
-        .select(["targetSalesInvoiceId", "targetPurchaseInvoiceId"])
-        .where("paymentId", "=", own.id)
-        .where("companyId", "=", companyId)
-        .execute();
-      const settledHere = new Set(mappings.map((row) => row.entityId));
-      const target = settlements
-        .map((row) => row.targetSalesInvoiceId ?? row.targetPurchaseInvoiceId)
-        .find((id) => id !== null && settledHere.has(id));
-      return {
-        paymentRowId: own.id,
-        family,
-        postAction: "none",
-        // One provider payment over several documents is the whole payment.
-        relinkKey:
-          settlements.length > 1 && settledHere.size === 1 && target
-            ? `${own.id}${SETTLEMENT_KEY_SEPARATOR}${target}`
-            : own.id
-      };
-    }
-  }
-
   const existingPaymentId =
     existingMapping?.entityId?.split(SETTLEMENT_KEY_SEPARATOR)[0] ?? null;
   const existingPayment = existingPaymentId
     ? await tx
         .selectFrom("payment")
-        .select(["id", "status", "totalAmount"])
+        .select(["id", "status", "totalAmount", "currencyCode"])
         .where("id", "=", existingPaymentId)
         .where("companyId", "=", companyId)
         .executeTakeFirst()
@@ -566,7 +665,7 @@ export async function upsertLocalPaymentDraft(
   ) {
     const fanOutTarget =
       existingMapping?.entityId?.split(SETTLEMENT_KEY_SEPARATOR)[1] ?? null;
-    let recorded = Number(existingPayment.totalAmount);
+    let recorded = existingPayment.totalAmount;
     if (fanOutTarget) {
       const settlement = await tx
         .selectFrom("invoiceSettlement")
@@ -581,16 +680,10 @@ export async function upsertLocalPaymentDraft(
         )
         .executeTakeFirst();
       if (settlement?.sourceAmount != null) {
-        recorded = Number(settlement.sourceAmount);
+        recorded = settlement.sourceAmount;
       }
     }
-    const changed = providerPaymentChange({
-      providerId,
-      paymentRemoteId: normalized.paymentRemoteId,
-      recorded,
-      remoteTotal: normalized.amount
-    });
-    if (changed) throw new JournalEntrySyncError(changed);
+    await assertUnchanged(recorded, existingPayment.currencyCode);
   }
 
   const currencyCodes = [

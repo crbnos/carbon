@@ -2,33 +2,32 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { type Database, fetchAllFromTable } from "@carbon/database";
+import {
+  type Database,
+  fetchAllByIds,
+  fetchAllFromTable
+} from "@carbon/database";
 import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
+import {
+  purchaseInvoiceStatus,
+  salesInvoiceStatus
+} from "@carbon/database/lifecycle";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PAYMENT_PUSH_PROVIDERS } from "./payment-syncer";
 import { resolveSyncConfig } from "./service";
 
-/** Posted invoice statuses: sent, settled or not. */
-const POSTED_INVOICE_STATUSES = [
-  "Submitted",
-  "Partially Paid",
-  "Paid",
-  "Overdue"
-] as const;
-/** Posted invoices with a balance left. */
-const OPEN_INVOICE_STATUSES = ["Submitted", "Partially Paid", "Overdue"];
-const POSTED_BILL_STATUSES = [
-  "Open",
-  "Return",
-  "Debit Note Issued",
-  "Partially Paid",
-  "Paid",
-  "Overdue"
-] as const;
-const OPEN_BILL_STATUSES = ["Open", "Partially Paid", "Overdue"];
+/** The filters a history read applies to its PostgREST query. */
+type HistoryQuery = {
+  eq(column: string, value: string): HistoryQuery;
+  in(column: string, values: readonly string[]): HistoryQuery;
+  gte(column: string, value: string): HistoryQuery;
+  lt(column: string, value: string): HistoryQuery;
+  is(column: string, value: null): HistoryQuery;
+  order(column: string, options: { ascending: boolean }): HistoryQuery;
+};
 
-/** Settlements are read for at most this many documents per request. */
-const SETTLEMENT_CHUNK = 100;
+/** Rows read by their own id: at most this many ids per request. */
+const ID_CHUNK = 100;
 
 /** The records a history send asks the reconciler about, by entity type. */
 export type HistoryCandidates = {
@@ -39,6 +38,8 @@ export type HistoryCandidates = {
   payment: string[];
   journalEntry: string[];
 };
+
+const paymentPushProviders: ReadonlySet<string> = PAYMENT_PUSH_PROVIDERS;
 
 /** Which entity types the integration sends, so the count matches the send. */
 export type HistoryScope = Record<keyof HistoryCandidates, boolean>;
@@ -57,7 +58,7 @@ export function historyScope(
     bill: pushes("bill"),
     creditMemo: pushes("creditMemo"),
     supplierCredit: pushes("supplierCredit"),
-    payment: PAYMENT_PUSH_PROVIDERS.has(providerId as never),
+    payment: paymentPushProviders.has(providerId),
     journalEntry: entities.journalEntry.enabled
   };
 }
@@ -83,10 +84,16 @@ export async function collectHistoryCandidates(
   const read = async <T extends { id: string }>(
     table: "salesInvoice" | "purchaseInvoice" | "memo" | "payment" | "journal",
     columns: string,
-    filter: (query: any) => any
+    filter: (query: HistoryQuery) => HistoryQuery
   ): Promise<T[]> => {
-    const result = await fetchAllFromTable<T>(client, table, columns, (query) =>
-      filter(query.eq("companyId", companyId)).order("id", { ascending: true })
+    const result = await fetchAllFromTable<T>(
+      client,
+      table,
+      columns,
+      (query: HistoryQuery) =>
+        filter(query.eq("companyId", companyId)).order("id", {
+          ascending: true
+        })
     );
     if (result.error) {
       throw new Error(`Failed to read ${table} for the history send`);
@@ -97,11 +104,11 @@ export async function collectHistoryCandidates(
   const documents = async (
     table: "salesInvoice" | "purchaseInvoice",
     posted: readonly string[],
-    open: string[]
+    open: readonly string[]
   ) => {
     const [fromGoLive, openBefore] = await Promise.all([
       read<{ id: string }>(table, "id", (query) =>
-        query.in("status", [...posted]).gte("postingDate", fromDate)
+        query.in("status", posted).gte("postingDate", fromDate)
       ),
       read<{ id: string }>(table, "id", (query) =>
         query.in("status", open).lt("postingDate", fromDate)
@@ -114,12 +121,16 @@ export async function collectHistoryCandidates(
     scope.invoice
       ? documents(
           "salesInvoice",
-          POSTED_INVOICE_STATUSES,
-          OPEN_INVOICE_STATUSES
+          salesInvoiceStatus.sets.swept,
+          salesInvoiceStatus.sets.open
         )
       : Promise.resolve([]),
     scope.bill
-      ? documents("purchaseInvoice", POSTED_BILL_STATUSES, OPEN_BILL_STATUSES)
+      ? documents(
+          "purchaseInvoice",
+          purchaseInvoiceStatus.sets.swept,
+          purchaseInvoiceStatus.sets.open
+        )
       : Promise.resolve([])
   ]);
 
@@ -144,23 +155,24 @@ export async function collectHistoryCandidates(
     if (!on) continue;
     const sent = new Set(ids);
     const applied = new Set<string>();
-    for (let i = 0; i < ids.length; i += SETTLEMENT_CHUNK) {
-      const settlements = await client
+    const settlements = await fetchAllByIds(ids, (batch) =>
+      client
         .from("invoiceSettlement")
         .select("memoId")
         .eq("companyId", companyId)
         .not("memoId", "is", null)
-        .in(target, ids.slice(i, i + SETTLEMENT_CHUNK));
-      if (settlements.error) {
-        throw new Error("Failed to read credits for the history send");
-      }
-      for (const row of settlements.data ?? []) {
-        if (row.memoId && !taken.has(row.memoId)) applied.add(row.memoId);
-      }
+        .in(target, batch)
+        .order("id")
+    );
+    if (settlements.error) {
+      throw new Error("Failed to read credits for the history send");
+    }
+    for (const row of settlements.data) {
+      if (row.memoId && !taken.has(row.memoId)) applied.add(row.memoId);
     }
     const appliedIds = [...applied];
-    for (let i = 0; i < appliedIds.length; i += SETTLEMENT_CHUNK) {
-      const chunk = appliedIds.slice(i, i + SETTLEMENT_CHUNK);
+    for (let i = 0; i < appliedIds.length; i += ID_CHUNK) {
+      const chunk = appliedIds.slice(i, i + ID_CHUNK);
       const [posted, uses] = await Promise.all([
         client
           .from("memo")
@@ -169,11 +181,14 @@ export async function collectHistoryCandidates(
           .eq("status", "Posted")
           .not(party, "is", null)
           .in("id", chunk),
-        client
-          .from("invoiceSettlement")
-          .select("memoId, targetSalesInvoiceId, targetPurchaseInvoiceId")
-          .eq("companyId", companyId)
-          .in("memoId", chunk)
+        fetchAllByIds(chunk, (batch) =>
+          client
+            .from("invoiceSettlement")
+            .select("memoId, targetSalesInvoiceId, targetPurchaseInvoiceId")
+            .eq("companyId", companyId)
+            .in("memoId", batch)
+            .order("id")
+        )
       ]);
       if (posted.error || uses.error) {
         throw new Error("Failed to read credits for the history send");
@@ -200,28 +215,29 @@ export async function collectHistoryCandidates(
       ["targetSalesInvoiceId", invoice],
       ["targetPurchaseInvoiceId", bill]
     ] as const) {
-      for (let i = 0; i < ids.length; i += SETTLEMENT_CHUNK) {
-        const settlements = await client
+      const settlements = await fetchAllByIds(ids, (batch) =>
+        client
           .from("invoiceSettlement")
           .select("paymentId")
           .eq("companyId", companyId)
-          .in(column, ids.slice(i, i + SETTLEMENT_CHUNK));
-        if (settlements.error) {
-          throw new Error("Failed to read settlements for the history send");
-        }
-        for (const row of settlements.data ?? []) {
-          if (row.paymentId) settling.add(row.paymentId);
-        }
+          .in(column, batch)
+          .order("id")
+      );
+      if (settlements.error) {
+        throw new Error("Failed to read settlements for the history send");
+      }
+      for (const row of settlements.data) {
+        if (row.paymentId) settling.add(row.paymentId);
       }
     }
     const settlingIds = [...settling];
-    for (let i = 0; i < settlingIds.length; i += SETTLEMENT_CHUNK) {
+    for (let i = 0; i < settlingIds.length; i += ID_CHUNK) {
       const posted = await client
         .from("payment")
         .select("id")
         .eq("companyId", companyId)
         .eq("status", "Posted")
-        .in("id", settlingIds.slice(i, i + SETTLEMENT_CHUNK));
+        .in("id", settlingIds.slice(i, i + ID_CHUNK));
       if (posted.error) {
         throw new Error("Failed to read payments for the history send");
       }

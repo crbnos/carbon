@@ -5889,6 +5889,9 @@ msgstr "自动成本更新"
 msgid "Automatic Lead Time Updates"
 msgstr "自动提前期更新"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "自动更新"
 
@@ -25626,6 +25629,9 @@ msgstr "提供商账户"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} 的服务商账户"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "提供商选项"
 
@@ -26143,6 +26149,9 @@ msgstr "排队中 {count} 个同步操作用于同步"
 msgid "Queued finish"
 msgstr "排队完成日期"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "排队中同步操作用于同步"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks 选项"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks 拒绝了授权"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks 会跟踪库存现有量，因此会在 Carbon 的凭证之外再次过账销售成本。请在 QuickBooks 中关闭库存跟踪。"
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "今晚车间很安静，{name}。"
@@ -30241,9 +30250,6 @@ msgstr "设置你停止工作的时间，或确认你仍在工作。"
 msgid "Set these account defaults to an active account."
 msgstr "将这些帐户默认值设置为启用的帐户"
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "设置为首次开启同步的日期。自动同步不会发送此日期之前的内容。“Send history”会发送自该日期起过账的内容，以及此前仍未结清的单据。"
-
 msgid "Set up accounting"
 msgstr "设置会计"
 
@@ -31348,6 +31354,9 @@ msgstr "从以下开始"
 
 msgid "Started"
 msgstr "开始于"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "开始中"

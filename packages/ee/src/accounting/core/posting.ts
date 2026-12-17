@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { getLogger } from "@carbon/logger";
+import { parseDate } from "@internationalized/date";
 import type z from "zod";
 import {
   asCarbonOwnedSettings,
@@ -948,11 +949,9 @@ export function findControlAccountLineIds(
     .map((line) => line.id);
 }
 
-/** Add days to a YYYY-MM-DD date string (UTC), returning YYYY-MM-DD. */
+/** Add days to a YYYY-MM-DD date string, returning YYYY-MM-DD. */
 export function addDaysToIsoDate(isoDate: string, days: number): string {
-  const date = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+  return parseDate(isoDate.slice(0, 10)).add({ days }).toString();
 }
 
 /**
@@ -985,8 +984,8 @@ export function evaluatePeriodLock(args: {
   postingDate: string;
   lockDate: string | null;
   policy: PostingSyncSettings["periodLockPolicy"];
-  /** The company's business date; omitted, a re-date is never refused. */
-  today?: string;
+  /** The company's business date (YYYY-MM-DD). */
+  today: string;
 }): PeriodLockEvaluation {
   if (!args.lockDate) return { locked: false };
 
@@ -996,7 +995,7 @@ export function evaluatePeriodLock(args: {
 
   if (args.policy === "redate") {
     const pushDate = addDaysToIsoDate(lockDay, 1);
-    if (args.today && pushDate > args.today.slice(0, 10)) {
+    if (pushDate > args.today.slice(0, 10)) {
       return {
         locked: true,
         policy: "park",
@@ -1293,7 +1292,7 @@ export function runJournalEntryPreflight(args: {
   settings: PostingSyncSettings;
   dimensionValueMappings?: ReadonlyMap<string, string>;
   /** The company's business date, so a re-date never lands after it. */
-  today?: string;
+  today: string;
 }): JournalEntryPreflightResult {
   const { journal } = args;
 

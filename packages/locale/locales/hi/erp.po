@@ -5889,6 +5889,9 @@ msgstr "स्वचालित लागत अपडेट"
 msgid "Automatic Lead Time Updates"
 msgstr "स्वचालित लीड टाइम अपडेट"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "स्वचालित अपडेट"
 
@@ -25626,6 +25629,9 @@ msgstr "प्रदाता खाता"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} के लिए प्रदाता खाता"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "प्रदाता विकल्प"
 
@@ -26143,6 +26149,9 @@ msgstr "सिंक के लिए {count} सिंक ऑपरेशन �
 msgid "Queued finish"
 msgstr "कतार में समाप्ति"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "सिंक के लिए सिंक ऑपरेशन कतार में रखा गया"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks विकल्प"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks ने प्राधिकरण अस्वीकार कर दिया"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks इन्वेंटरी की उपलब्ध मात्रा ट्रैक करता है, इसलिए वह Carbon के जर्नल के साथ बेचे गए माल की लागत दूसरी बार पोस्ट करेगा। QuickBooks में इन्वेंटरी ट्रैकिंग बंद करें।"
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "आज रात फ्लोर पर शांत, {name}।"
@@ -30241,9 +30250,6 @@ msgstr "आप काम बंद करने का समय निर्ध
 msgid "Set these account defaults to an active account."
 msgstr "इन खाता डिफ़ॉल्ट को एक सक्रिय खाते पर सेट करें।"
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "यह उस दिन पर सेट होती है जब सिंक पहली बार चालू किया जाता है। स्वचालित सिंक इससे पहले की तारीख का कुछ भी नहीं भेजता। “Send history” इस तारीख से पोस्ट किए गए रिकॉर्ड और पहले के अब भी खुले दस्तावेज़ भेजता है।"
-
 msgid "Set up accounting"
 msgstr "लेखांकन स्थापित करें"
 
@@ -31348,6 +31354,9 @@ msgstr "शुरुआत करें"
 
 msgid "Started"
 msgstr "शुरू किया गया"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "शुरुआत"

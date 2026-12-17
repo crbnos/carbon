@@ -13,7 +13,7 @@
  * call. Enqueues carry trigger "reconcile" — state-derived decisions are
  * never cooldown-gated (idempotence replaces the cooldown).
  */
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllByIds } from "@carbon/database";
 import {
   CHARGE_CREDIT_PROVIDERS,
   CHARGE_NATIVE_VOID_PROVIDERS,
@@ -23,13 +23,13 @@ import {
   HISTORY_SEND_PROVIDERS,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
+  type PostingSyncFamily,
   type ProviderID,
   REIMBURSEMENT_NATIVE_VOID_PROVIDERS,
   type resolveSyncConfig,
   SpendProviderID,
   type SyncContext,
   type SyncEntityType,
-  syncHoldDate,
   type SyncProvider,
   transitionOperation
 } from "@carbon/ee/accounting";
@@ -64,7 +64,8 @@ import {
 
 const logger = getLogger("jobs", "reconcile-executor");
 
-const SNAPSHOT_TABLES: Record<
+/** The row each entity type's decision reads, and the columns it selects. */
+export const SNAPSHOT_TABLES: Record<
   ReconcileEntityType,
   { table: string; columns: string }
 > = {
@@ -86,7 +87,7 @@ const SNAPSHOT_TABLES: Record<
   reimbursement: { table: "reimbursement", columns: "id, status, updatedAt" },
   payment: {
     table: "payment",
-    columns: "id, status, updatedAt, postingDate"
+    columns: "id, status, updatedAt, postingDate, paymentType"
   },
   customer: { table: "customer", columns: "id, updatedAt" },
   vendor: { table: "supplier", columns: "id, updatedAt" },
@@ -102,7 +103,8 @@ const SNAPSHOT_TABLES: Record<
   },
   supplierCredit: {
     table: "memo",
-    columns: "id, status, direction, customerId, supplierId, updatedAt"
+    columns:
+      "id, status, direction, customerId, supplierId, updatedAt, postingDate"
   }
 };
 
@@ -186,6 +188,7 @@ type SnapshotRow = {
   reversalOfId?: string | null;
   updatedAt?: string | null;
   postingDate?: string | null;
+  paymentType?: string | null;
 };
 
 type LedgerRow = {
@@ -567,14 +570,12 @@ export async function reconcileEntities(args: {
           ),
           journalEntryPushEnabled,
           entityPushEnabled,
-          // A journal waits only where turning sync on sets a go-live date.
-          // Elsewhere the date bounds the sweep, and an earlier journal goes
-          // when it posts.
-          goLiveDate:
-            entityType === "journalEntry" &&
-            !HISTORY_SEND_PROVIDERS.has(args.providerId)
-              ? null
-              : syncHoldDate(settings, DOCUMENT_SYNC_FAMILY[entityType]),
+          ...reconcileHoldDates({
+            entityType,
+            providerId: args.providerId,
+            settings,
+            paymentType: snapshot?.paymentType
+          }),
           includeBeforeGoLive: args.includeBeforeGoLive === true,
           providerSupportsPaymentPush: PAYMENT_PUSH_PROVIDERS.has(
             args.providerId as ProviderID
@@ -678,13 +679,16 @@ async function loadPaymentsPostedElsewhere(
   );
   if (postedElsewhere.size === 0) return new Set();
 
-  const settlements = await client
-    .from("invoiceSettlement")
-    .select(
-      "paymentId, targetSalesInvoiceId, targetPurchaseInvoiceId, targetReimbursementId"
-    )
-    .eq("companyId", args.companyId)
-    .in("paymentId", args.paymentIds);
+  const settlements = await fetchAllByIds(args.paymentIds, (paymentIds) =>
+    client
+      .from("invoiceSettlement")
+      .select(
+        "paymentId, targetSalesInvoiceId, targetPurchaseInvoiceId, targetReimbursementId"
+      )
+      .eq("companyId", args.companyId)
+      .in("paymentId", paymentIds)
+      .order("id")
+  );
   if (settlements.error) {
     throw new Error(
       `Failed to load payment settlements: ${settlements.error.message}`
@@ -728,6 +732,43 @@ async function loadPaymentsPostedElsewhere(
       .filter((row) => !linked.has(`${row.documentType}:${row.documentId}`))
       .map((row) => row.paymentId)
   );
+}
+
+/** The family a payment of each `paymentType` settles. */
+const PAYMENT_SYNC_FAMILY: Partial<Record<string, PostingSyncFamily>> = {
+  Receipt: "ar",
+  Disbursement: "ap"
+};
+
+/**
+ * The dates an unlinked record of this type is held back for
+ * (`isHeldForGoLive`). Only a provider that stamps a go-live date when sync is
+ * turned on, and has the history send to lift it, holds by that date:
+ * elsewhere `syncFromDate` only bounds the journal backfill, and a record it
+ * held would wait for ever. A family's start holds on every provider. A
+ * payment belongs to the family of the side it settles.
+ */
+export function reconcileHoldDates(args: {
+  entityType: ReconcileEntityType;
+  providerId: string;
+  settings: {
+    syncFromDate?: string | null;
+    familyStartDates?: Partial<Record<PostingSyncFamily, string>>;
+  };
+  paymentType?: string | null;
+}): { goLiveDate: string | null; familyStartDate: string | null } {
+  const family: PostingSyncFamily | undefined =
+    args.entityType === "payment"
+      ? PAYMENT_SYNC_FAMILY[args.paymentType ?? ""]
+      : DOCUMENT_SYNC_FAMILY[args.entityType];
+  return {
+    goLiveDate: HISTORY_SEND_PROVIDERS.has(args.providerId)
+      ? (args.settings.syncFromDate?.slice(0, 10) ?? null)
+      : null,
+    familyStartDate: family
+      ? (args.settings.familyStartDates?.[family]?.slice(0, 10) ?? null)
+      : null
+  };
 }
 
 /** The posting settings and sync config a reconcile occasion decides against. */

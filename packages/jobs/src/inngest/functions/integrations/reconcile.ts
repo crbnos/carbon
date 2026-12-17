@@ -169,29 +169,42 @@ export type ReconcileContext = {
   /** Memo source types only: the backing memo's party (decides the family). */
   memoParty?: "customer" | "supplier" | null;
   /**
-   * The hold date (`syncHoldDate`): the go-live date, or the document's
-   * family start when later. Automatic sync creates no unlinked document
-   * dated before it. Null when neither is set.
+   * The go-live date, set only where turning sync on stamps one
+   * (`HISTORY_SEND_PROVIDERS`). Null elsewhere.
    */
   goLiveDate?: string | null;
+  /**
+   * The day the record's family last changed mode (`familyStartDates`). What
+   * came before it was booked by hand or sent the old way.
+   */
+  familyStartDate?: string | null;
   /** The history send, which sends what the go-live date holds back. */
   includeBeforeGoLive?: boolean;
 };
 
 /**
- * Whether automatic sync holds a document back for the go-live date. The
- * ledger already has what came before it (booked by hand, or as opening
- * balances), so creating it again would count it twice; the history send is
- * the deliberate way to send it. A document with no posting date is not held.
+ * Whether automatic sync holds an unlinked record back: dated before the
+ * go-live date, or before its family's start. The ledger already has it
+ * (booked by hand, as opening balances, or sent the old way), so creating it
+ * again would count it twice. The history send lifts the go-live date only:
+ * what a family sent the old way stays held. A record with no posting date is
+ * not held.
  */
 export function isHeldForGoLive(
   postingDate: string | null | undefined,
-  context: Pick<ReconcileContext, "goLiveDate" | "includeBeforeGoLive">
+  context: Pick<
+    ReconcileContext,
+    "goLiveDate" | "familyStartDate" | "includeBeforeGoLive"
+  >
 ): boolean {
-  if (!context.goLiveDate || context.includeBeforeGoLive || !postingDate) {
-    return false;
-  }
-  return postingDate.slice(0, 10) < context.goLiveDate.slice(0, 10);
+  if (!postingDate) return false;
+  const day = postingDate.slice(0, 10);
+  const before = (date: string | null | undefined) =>
+    !!date && day < date.slice(0, 10);
+  return (
+    (!context.includeBeforeGoLive && before(context.goLiveDate)) ||
+    before(context.familyStartDate)
+  );
 }
 
 export type ReconcileAction =

@@ -5889,6 +5889,9 @@ msgstr "Automatic Cost Updates"
 msgid "Automatic Lead Time Updates"
 msgstr "Automatic Lead Time Updates"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr "Automatic sync sends nothing dated before this date."
+
 msgid "Automatic Updates"
 msgstr "Automatic Updates"
 
@@ -25626,6 +25629,9 @@ msgstr "Provider account"
 msgid "Provider account for {accountLabel}"
 msgstr "Provider account for {accountLabel}"
 
+msgid "Provider change"
+msgstr "Provider change"
+
 msgid "Provider option"
 msgstr "Provider option"
 
@@ -26143,6 +26149,9 @@ msgstr "Queued {count} sync operations for sync"
 msgid "Queued finish"
 msgstr "Queued finish"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr "Queued record for creation in QuickBooks"
+
 msgid "Queued sync operation for sync"
 msgstr "Queued sync operation for sync"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks options"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks rejected the authorization"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Quiet on the floor tonight, {name}."
@@ -30241,9 +30250,6 @@ msgstr "Set the time you stopped working, or acknowledge that you're still worki
 msgid "Set these account defaults to an active account."
 msgstr "Set these account defaults to an active account."
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-
 msgid "Set up accounting"
 msgstr "Set up accounting"
 
@@ -31348,6 +31354,9 @@ msgstr "Start with"
 
 msgid "Started"
 msgstr "Started"
+
+msgid "Started fresh with the connected company"
+msgstr "Started fresh with the connected company"
 
 msgid "Starting"
 msgstr "Starting"

@@ -5889,6 +5889,9 @@ msgstr "Автоматическое обновление себестоимос
 msgid "Automatic Lead Time Updates"
 msgstr "Автоматическое обновление сроков поставки"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "Автоматические обновления"
 
@@ -25626,6 +25629,9 @@ msgstr "Счет провайдера"
 msgid "Provider account for {accountLabel}"
 msgstr "Учетная запись провайдера для {accountLabel}"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "Параметр провайдера"
 
@@ -26143,6 +26149,9 @@ msgstr "В очереди {count} операций синхронизации д
 msgid "Queued finish"
 msgstr "Завершение в очереди"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "В очереди операция синхронизации для синхронизации"
 
@@ -26164,8 +26173,8 @@ msgstr "Параметры QuickBooks"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks отклонил авторизацию"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks ведет остаток на складе и поэтому провел бы себестоимость продаж второй раз, помимо операций Carbon. Отключите учет запасов в QuickBooks."
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Тихо на цехе сегодня ночью, {name}."
@@ -30241,9 +30250,6 @@ msgstr "Установите время, когда вы перестали ра
 msgid "Set these account defaults to an active account."
 msgstr "Установите эти параметры счета на активный счет."
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "Устанавливается на день первого включения синхронизации. Автоматическая синхронизация не отправляет ничего с более ранней датой. «Send history» отправляет проведенное начиная с этой даты и более ранние документы, которые еще открыты."
-
 msgid "Set up accounting"
 msgstr "Установить бухгалтерию"
 
@@ -31348,6 +31354,9 @@ msgstr "Начните с"
 
 msgid "Started"
 msgstr "Начал"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "Запуск"

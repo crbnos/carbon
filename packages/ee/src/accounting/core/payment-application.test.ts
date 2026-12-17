@@ -7,6 +7,7 @@ import {
   type NormalizedPayment,
   type PaymentDraftFacts,
   planPaymentDraft,
+  planPaymentRelink,
   providerPaymentChange
 } from "./payment-application";
 
@@ -313,27 +314,112 @@ describe("planPaymentDraft", () => {
 });
 
 describe("providerPaymentChange", () => {
+  const change = (
+    recorded: number,
+    remoteTotal: number,
+    decimalPlaces: number | null
+  ) =>
+    providerPaymentChange({
+      providerId: "quickbooks",
+      paymentRemoteId: "204",
+      recorded,
+      remoteTotal,
+      decimalPlaces
+    })?.errorCode ?? null;
+
   // Live: a payment edited from 100 to 80 in QuickBooks left Carbon at 100
   // with the pull row reading Completed.
   it("warns when the provider's payment no longer totals what Carbon recorded", () => {
-    expect(
-      providerPaymentChange({
-        providerId: "quickbooks",
-        paymentRemoteId: "204",
-        recorded: 100,
-        remoteTotal: 80
-      })
-    ).toMatchObject({ errorCode: "PROVIDER_CHANGED", warning: true });
+    expect(change(100, 80, 2)).toBe("PROVIDER_CHANGED");
   });
 
   it("is quiet while the totals match to the cent", () => {
+    expect(change(100, 100.001, 2)).toBeNull();
+  });
+
+  // A currency with no minor unit: a fixed two places hid a change of one
+  // yen in a hundredth, and one of three decimals hid a change of a mill.
+  it.each([
+    [1000, 1000.4, 0, null],
+    [10.001, 10.002, 3, "PROVIDER_CHANGED"],
+    [100, 100.001, null, "PROVIDER_CHANGED"]
+  ])(
+    "compares %s with %s at %s decimal places",
+    (recorded, remoteTotal, decimalPlaces, expected) => {
+      expect(change(recorded, remoteTotal, decimalPlaces)).toBe(expected);
+    }
+  );
+});
+
+describe("planPaymentRelink", () => {
+  const relink = (
+    overrides: Partial<Parameters<typeof planPaymentRelink>[0]>
+  ) =>
+    planPaymentRelink({
+      payment: { id: "pay-1", totalAmount: 150 },
+      status: "settled",
+      settlements: [
+        {
+          targetSalesInvoiceId: "inv-1",
+          targetPurchaseInvoiceId: null,
+          sourceAmount: 100
+        },
+        {
+          targetSalesInvoiceId: "inv-2",
+          targetPurchaseInvoiceId: null,
+          sourceAmount: 50
+        }
+      ],
+      settledHere: new Set(["inv-1", "inv-2"]),
+      linkedKeys: new Set(),
+      ...overrides
+    });
+
+  it("links the whole payment to a provider payment over all its documents", () => {
+    expect(relink({})).toEqual({ key: "pay-1", recorded: 150 });
+  });
+
+  it("links one settlement of several to the provider payment over its document", () => {
+    expect(relink({ settledHere: new Set(["inv-2"]) })).toEqual({
+      key: "pay-1:inv-2",
+      recorded: 50
+    });
+  });
+
+  // Linked as Carbon's, a voided or deleted provider payment would void the
+  // Carbon payment's own record in the ledger.
+  it.each(["void", "failed"] as const)(
+    "does not link a provider payment that is %s",
+    (status) => {
+      expect(relink({ status })).toBeNull();
+    }
+  );
+
+  // A second provider payment naming it is a copy made there, not the lost
+  // link.
+  it.each([
+    ["the whole payment linked", {}, ["pay-1"]],
+    ["one settlement linked", {}, ["pay-1:inv-1"]],
+    [
+      "the whole payment linked, for one settlement",
+      { settledHere: new Set(["inv-2"]) },
+      ["pay-1"]
+    ],
+    [
+      "that settlement linked",
+      { settledHere: new Set(["inv-2"]) },
+      ["pay-1:inv-2"]
+    ]
+  ] as const)("does not link a payment with %s", (_, overrides, linked) => {
+    expect(relink({ ...overrides, linkedKeys: new Set(linked) })).toBeNull();
+  });
+
+  it("links the other settlement while one is linked", () => {
     expect(
-      providerPaymentChange({
-        providerId: "quickbooks",
-        paymentRemoteId: "204",
-        recorded: 100,
-        remoteTotal: 100.001
+      relink({
+        settledHere: new Set(["inv-2"]),
+        linkedKeys: new Set(["pay-1:inv-1"])
       })
-    ).toBeNull();
+    ).toEqual({ key: "pay-1:inv-2", recorded: 50 });
   });
 });

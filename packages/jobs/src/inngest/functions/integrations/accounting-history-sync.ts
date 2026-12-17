@@ -24,6 +24,7 @@ import {
   resolvePostingSyncSettings
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
+import type { GetStepTools } from "inngest";
 import z from "zod";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
@@ -63,10 +64,56 @@ export function historyRefs(candidates: HistoryCandidates): ReconcileRef[] {
   );
 }
 
+/** What one drain of the ledger closed. */
+export type HistoryDrain = {
+  claimed: number;
+  completed: number;
+  failed: number;
+  skipped: number;
+};
+
+/**
+ * Drains passes at most: each pass is a step of its own, with its own retries
+ * for the provider's rate limits, and one drain claims a bounded number of
+ * operations.
+ */
+const MAX_DRAIN_PASSES = 40;
+
+/**
+ * Drain in steps of their own until a pass claims nothing. A pass that runs
+ * out of retries ends the drain and is reported, not thrown: what it left
+ * Pending goes with the next drain, and the run goes on to re-drive the
+ * payments it parked.
+ */
+export async function drainInPasses(args: {
+  step: Pick<GetStepTools<typeof inngest>, "run">;
+  id: string;
+  drain: () => Promise<HistoryDrain>;
+  maxPasses?: number;
+}): Promise<{ passes: HistoryDrain[]; stoppedBy: string | null }> {
+  const passes: HistoryDrain[] = [];
+  const maxPasses = args.maxPasses ?? MAX_DRAIN_PASSES;
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let drained: HistoryDrain;
+    try {
+      drained = await args.step.run(`${args.id}-${pass}`, args.drain);
+    } catch (error) {
+      return {
+        passes,
+        stoppedBy: error instanceof Error ? error.message : String(error)
+      };
+    }
+    passes.push(drained);
+    if (drained.claimed === 0) break;
+  }
+  return { passes, stoppedBy: null };
+}
+
 export const accountingHistorySyncFunction = inngest.createFunction(
   {
     id: "accounting-history-sync",
-    retries: 1,
+    // A rate limit is a retry: a large send meets several.
+    retries: 3,
     // One at a time per company: two runs would reconcile the same records.
     concurrency: { key: "event.data.companyId", limit: 1 },
     triggers: { event: "carbon/accounting-history-sync" }
@@ -118,9 +165,13 @@ export const accountingHistorySyncFunction = inngest.createFunction(
 
     if ("skippedReason" in reconciled) return reconciled;
 
-    const drain = await step.run("drain-history", () =>
-      drainHistory(payload.companyId, payload.provider)
-    );
+    const drainCompany = () =>
+      drainHistory(payload.companyId, payload.provider);
+    const drain = await drainInPasses({
+      step,
+      id: "drain-history",
+      drain: drainCompany
+    });
 
     // A payment drained before its document parks UNSYNCED_DOCUMENT; with the
     // document now linked, the reconciler re-drives it.
@@ -132,7 +183,7 @@ export const accountingHistorySyncFunction = inngest.createFunction(
         payload.companyId,
         payload.provider
       );
-      const summary = await reconcileHistoryRefs({
+      return reconcileHistoryRefs({
         companyId: payload.companyId,
         provider: payload.provider,
         integrationMetadata: integration.metadata,
@@ -143,18 +194,35 @@ export const accountingHistorySyncFunction = inngest.createFunction(
           entityId
         }))
       });
-      if (summary.redriven === 0) return { summary, drain: null };
-      return {
-        summary,
-        drain: await drainHistory(payload.companyId, payload.provider)
-      };
     });
+    const redriveDrain =
+      redrive && redrive.redriven > 0
+        ? await drainInPasses({
+            step,
+            id: "drain-history-payments",
+            drain: drainCompany
+          })
+        : null;
+
+    for (const stopped of [drain.stoppedBy, redriveDrain?.stoppedBy]) {
+      if (stopped) {
+        logger.warning(
+          "A history drain stopped early; the next drain sends the rest",
+          {
+            companyId: payload.companyId,
+            provider: payload.provider,
+            error: stopped
+          }
+        );
+      }
+    }
 
     return {
       fromDate: reconciled.fromDate,
       summary: reconciled.summary,
       drain,
-      redrive
+      redrive,
+      redriveDrain
     };
   }
 );
@@ -201,7 +269,10 @@ async function reconcileHistoryRefs(args: {
   return summary;
 }
 
-async function drainHistory(companyId: string, providerId: ProviderID) {
+async function drainHistory(
+  companyId: string,
+  providerId: ProviderID
+): Promise<HistoryDrain> {
   const client = getCarbonServiceRole();
   const integration = await getAccountingIntegration(
     client,

@@ -5889,6 +5889,9 @@ msgstr "자동 원가 업데이트"
 msgid "Automatic Lead Time Updates"
 msgstr "자동 리드타임 업데이트"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "자동 업데이트"
 
@@ -25626,6 +25629,9 @@ msgstr "공급자 계정"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} 공급자 계정"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "제공자 옵션"
 
@@ -26143,6 +26149,9 @@ msgstr "동기화를 위해 {count}개 동기화 공정을 대기열에 등록�
 msgid "Queued finish"
 msgstr "대기열 완료"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "동기화를 위해 동기화 공정을 대기열에 등록함"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks 옵션"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks에서 인증을 거부했습니다"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks가 현재고를 추적하므로 Carbon의 전표와 별도로 매출원가를 한 번 더 전기합니다. QuickBooks에서 재고 추적을 끄세요."
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "{name}님, 오늘 밤 현장이 조용하네요."
@@ -30241,9 +30250,6 @@ msgstr "작업을 중단한 시간을 설정하거나 여전히 작업 중임을
 msgid "Set these account defaults to an active account."
 msgstr "이 계정 기본값을 활성 계정으로 설정하십시오."
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "동기화를 처음 켠 날로 설정됩니다. 자동 동기화는 그 이전 날짜의 항목을 전송하지 않습니다. “Send history”는 이 날짜부터 전기된 항목과 아직 미결인 이전 문서를 전송합니다."
-
 msgid "Set up accounting"
 msgstr "회계 설정"
 
@@ -31348,6 +31354,9 @@ msgstr "…부터 시작"
 
 msgid "Started"
 msgstr "시작됨"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "시작 중"

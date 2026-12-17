@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import type { Database } from "@carbon/database";
+import { type Database, getCompanyTimeZone } from "@carbon/database";
 import {
   aggregateJournalEntriesForDate,
   claimPendingOperations,
@@ -35,6 +35,7 @@ import {
   type XeroProvider
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 /**
  * Daily-consolidation cron (posting sync, spec Phase B §6).
@@ -503,6 +504,11 @@ export async function consolidateIntegration(args: {
   }) as JournalEntrySyncer;
 
   const mappingService = createMappingService(database, companyId);
+  // The company's business date, not the UTC day the batches are cut by: a
+  // re-dated summary must not land after it, as a single journal must not.
+  const businessToday = datetime
+    .today(await getCompanyTimeZone(database, companyId))
+    .toString();
 
   /**
    * Normal-syncer path for reversals and late backdated members. Uses the
@@ -870,7 +876,8 @@ export async function consolidateIntegration(args: {
         accountCodesById,
         controlAccountIds,
         lockDate,
-        settings
+        settings,
+        today: businessToday
       });
       if (memberPreflight.failure) {
         summary.membersFailed++;
@@ -934,7 +941,8 @@ export async function consolidateIntegration(args: {
           accountCodesById,
           controlAccountIds,
           lockDate,
-          settings
+          settings,
+          today: businessToday
         });
         if (preflight.failure) {
           throw new JournalEntrySyncError(preflight.failure);

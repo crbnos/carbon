@@ -5889,6 +5889,9 @@ msgstr "Automatische Kostenaktualisierungen"
 msgid "Automatic Lead Time Updates"
 msgstr "Automatische Aktualisierungen der Beschaffungszeit"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "Automatische Aktualisierungen"
 
@@ -25626,6 +25629,9 @@ msgstr "Anbieterkonto"
 msgid "Provider account for {accountLabel}"
 msgstr "Dienstkonto für {accountLabel}"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "Provider-Option"
 
@@ -26143,6 +26149,9 @@ msgstr "{count} Synchronisierungsvorgänge in Warteschlange eingereiht"
 msgid "Queued finish"
 msgstr "Fertigstellung in Warteschlange"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "Synchronisierungsvorgang in Warteschlange eingereiht"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks-Optionen"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks hat die Autorisierung abgelehnt"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks verfolgt den Istbestand und würde die Herstellungskosten daher neben den Buchungssätzen von Carbon ein zweites Mal buchen. Schalten Sie die Bestandsverfolgung in QuickBooks aus."
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Ruhig auf der Fertigung heute Nacht, {name}."
@@ -30241,9 +30250,6 @@ msgstr "Legen Sie die Zeit fest, zu der Sie aufgehört haben zu arbeiten, oder b
 msgid "Set these account defaults to an active account."
 msgstr "Legen Sie diese Kontostandards auf ein aktives Konto fest."
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "Wird auf den Tag gesetzt, an dem die Synchronisierung zum ersten Mal eingeschaltet wird. Die automatische Synchronisierung sendet nichts mit einem früheren Datum. „Send history“ sendet, was ab diesem Tag gebucht wurde, sowie frühere Belege, die noch offen sind."
-
 msgid "Set up accounting"
 msgstr "Buchhaltung einrichten"
 
@@ -31348,6 +31354,9 @@ msgstr "Beginnen Sie mit"
 
 msgid "Started"
 msgstr "Gestartet"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "Wird gestartet"

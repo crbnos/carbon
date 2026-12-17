@@ -5889,6 +5889,9 @@ msgstr "Mises à jour automatiques des coûts"
 msgid "Automatic Lead Time Updates"
 msgstr "Mises à jour automatiques des délais d'approvisionnement"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "Mises à jour automatiques"
 
@@ -25626,6 +25629,9 @@ msgstr "Compte du fournisseur"
 msgid "Provider account for {accountLabel}"
 msgstr "Compte de service pour {accountLabel}"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "Option de fournisseur"
 
@@ -26143,6 +26149,9 @@ msgstr "En file d'attente {count} opérations de synchronisation pour la synchro
 msgid "Queued finish"
 msgstr "Fin en file d'attente"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "Opération de synchronisation en file d'attente pour la synchronisation"
 
@@ -26164,8 +26173,8 @@ msgstr "Options QuickBooks"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks a rejeté l’autorisation"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks suit la quantité en stock et comptabiliserait donc le coût des ventes une seconde fois, en plus des écritures de Carbon. Désactivez le suivi des stocks dans QuickBooks."
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Calme à l'atelier ce soir, {name}."
@@ -30241,9 +30250,6 @@ msgstr "Définissez l'heure à laquelle vous avez arrêté de travailler, ou con
 msgid "Set these account defaults to an active account."
 msgstr "Définir ces comptes par défaut sur un compte actif."
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "Fixée au jour où la synchronisation est activée pour la première fois. La synchronisation automatique n’envoie rien de daté avant ce jour. « Send history » envoie ce qui a été comptabilisé depuis cette date, ainsi que les documents antérieurs encore ouverts."
-
 msgid "Set up accounting"
 msgstr "Configurer la comptabilité"
 
@@ -31348,6 +31354,9 @@ msgstr "Commencez par"
 
 msgid "Started"
 msgstr "Commencé"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "Démarrage"

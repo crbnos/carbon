@@ -5889,6 +5889,9 @@ msgstr "Otomatik Maliyet Güncellemeleri"
 msgid "Automatic Lead Time Updates"
 msgstr "Otomatik Tedarik Süresi Güncellemeleri"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "Otomatik Güncellemeler"
 
@@ -25626,6 +25629,9 @@ msgstr "Sağlayıcı hesabı"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} için sağlayıcı hesabı"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "Sağlayıcı seçeneği"
 
@@ -26143,6 +26149,9 @@ msgstr "Kuyrukta {count} senkronizasyon işlemi senkronizasyon için"
 msgid "Queued finish"
 msgstr "Kuyrukta bitiş"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "Kuyrukta senkronizasyon işlemi senkronizasyon için"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks seçenekleri"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks yetkilendirmeyi reddetti"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks eldeki miktarı takip ettiği için satılan malın maliyetini Carbon'un muhasebe fişlerinin yanında ikinci kez muhasebeleştirir. QuickBooks'ta envanter takibini kapatın."
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Atölyede bu gece sessiz, {name}."
@@ -30241,9 +30250,6 @@ msgstr "Çalışmayı durdurduğunuz zamanı ayarlayın veya hala çalışıyor 
 msgid "Set these account defaults to an active account."
 msgstr "Bu hesap varsayılanlarını aktif bir hesaba ayarlayın."
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "Senkronizasyonun ilk kez açıldığı güne ayarlanır. Otomatik senkronizasyon bundan önceki tarihli hiçbir şeyi göndermez. “Send history”, bu tarihten itibaren muhasebeleştirilenleri ve hâlâ açık olan önceki belgeleri gönderir."
-
 msgid "Set up accounting"
 msgstr "Muhasebeyi ayarlayın"
 
@@ -31348,6 +31354,9 @@ msgstr "Başla"
 
 msgid "Started"
 msgstr "Başlangıç"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "Başlıyor"

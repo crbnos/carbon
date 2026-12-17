@@ -15,7 +15,7 @@ type PurchaseInvoiceStatus =
  */
 export const purchaseInvoiceStatus = /* @__PURE__ */ defineMachine<
   PurchaseInvoiceStatus,
-  "locked" | "posted" | "swept"
+  "locked" | "open" | "posted" | "swept"
 >({
   table: "purchaseInvoice",
   column: "status",
@@ -62,6 +62,8 @@ export const purchaseInvoiceStatus = /* @__PURE__ */ defineMachine<
       "Overdue",
       "Voided"
     ],
+    // Posted with a balance left.
+    open: ["Open", "Partially Paid", "Overdue"],
     posted: ["Open", "Paid", "Partially Paid", "Overdue"],
     swept: [
       "Open",

@@ -5889,6 +5889,9 @@ msgstr "原価の自動更新"
 msgid "Automatic Lead Time Updates"
 msgstr "自動リードタイム更新"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "自動更新"
 
@@ -25626,6 +25629,9 @@ msgstr "プロバイダアカウント"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel}のプロバイダーアカウント"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "プロバイダーオプション"
 
@@ -26143,6 +26149,9 @@ msgstr "{count}個の同期操作をキュー待ちに追加しました"
 msgid "Queued finish"
 msgstr "キュー待ち完了"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "同期操作をキュー待ちに追加しました"
 
@@ -26164,8 +26173,8 @@ msgstr "QuickBooks オプション"
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks が認可を拒否しました"
 
-msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr "QuickBooks が現在庫数を管理しているため、Carbon の仕訳に加えて売上原価が二重に計上されます。QuickBooks の在庫追跡をオフにしてください。"
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "今夜のフロアは静かですね、{name}さん。"
@@ -30241,9 +30250,6 @@ msgstr "仕事を停止した時刻を設定するか、まだ仕事中である
 msgid "Set these account defaults to an active account."
 msgstr "これらの勘定デフォルトを有効な勘定に設定します。"
 
-msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr "同期を初めてオンにした日に設定されます。自動同期では、それより前の日付のものは送信されません。「Send history」は、この日以降に転記されたものと、それ以前の未完了の文書を送信します。"
-
 msgid "Set up accounting"
 msgstr "会計を設定"
 
@@ -31348,6 +31354,9 @@ msgstr "まず"
 
 msgid "Started"
 msgstr "開始"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "開始中"

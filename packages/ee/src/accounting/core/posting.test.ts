@@ -338,7 +338,8 @@ describe("runJournalEntryPreflight — dimension rule", () => {
   const baseArgs = {
     accountCodesById,
     controlAccountIds: new Set<string>(),
-    lockDate: null
+    lockDate: null,
+    today: "2026-12-07"
   };
   const dimensionedJournal = journal("j1", "2026-07-08", [
     { accountId: "acct_a", amount: 100, dimensions: [ATLANTA] },
@@ -664,7 +665,8 @@ const passingPreflightArgs = () => ({
   accountCodesById: ACCOUNT_CODES,
   controlAccountIds: new Set<string>(),
   lockDate: null,
-  settings: makeSettings()
+  settings: makeSettings(),
+  today: "2026-12-07"
 });
 
 describe("runJournalEntryPreflight", () => {
@@ -815,7 +817,8 @@ describe("period-lock date helpers", () => {
       evaluatePeriodLock({
         postingDate: "2026-07-01",
         lockDate: "2026-07-01",
-        policy: "park"
+        policy: "park",
+        today: "2026-12-07"
       })
     ).toEqual({ locked: true, policy: "park", lockDate: "2026-07-01" });
 
@@ -823,7 +826,8 @@ describe("period-lock date helpers", () => {
       evaluatePeriodLock({
         postingDate: "2026-07-02",
         lockDate: "2026-07-01",
-        policy: "park"
+        policy: "park",
+        today: "2026-12-07"
       })
     ).toEqual({ locked: false });
 
@@ -831,7 +835,8 @@ describe("period-lock date helpers", () => {
       evaluatePeriodLock({
         postingDate: "2026-07-01",
         lockDate: null,
-        policy: "park"
+        policy: "park",
+        today: "2026-12-07"
       })
     ).toEqual({ locked: false });
   });

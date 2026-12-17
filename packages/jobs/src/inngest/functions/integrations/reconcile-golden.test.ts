@@ -43,6 +43,7 @@ import {
   type ReconcileContext,
   type ReconcileEntityInput
 } from "./reconcile";
+import { reconcileHoldDates, SNAPSHOT_TABLES } from "./reconcile-executor";
 
 const settings = resolvePostingSyncSettings({
   settings: { postingSync: { enabled: true } }
@@ -487,6 +488,130 @@ describe("payment whose push link is gone", () => {
     expect(
       payment({ hasMappingWithExternalId: true, hasUnvoidedPushMapping: true })
     ).toEqual(["nothing"]);
+  });
+});
+
+describe("hold dates", () => {
+  const settings = {
+    syncFromDate: "2026-11-01",
+    familyStartDates: { ar: "2026-12-01", supplierCredit: "2026-12-01" }
+  };
+
+  // Only QuickBooks stamps a go-live date and has the history send to lift
+  // it: elsewhere `syncFromDate` bounds the journal backfill, and a document
+  // held by it would wait for ever.
+  it.each([
+    ["quickbooks", "2026-11-01"],
+    ["xero", null],
+    ["rillet", null]
+  ])("holds by the go-live date on %s: %s", (providerId, goLiveDate) => {
+    expect(
+      reconcileHoldDates({ entityType: "bill", providerId, settings })
+    ).toEqual({ goLiveDate, familyStartDate: null });
+  });
+
+  it("holds a document by its family's start on every provider", () => {
+    expect(
+      reconcileHoldDates({
+        entityType: "invoice",
+        providerId: "xero",
+        settings
+      })
+    ).toEqual({ goLiveDate: null, familyStartDate: "2026-12-01" });
+  });
+
+  // Receivables switched from journals to documents: the payments before the
+  // switch went out as journals.
+  it.each([
+    ["Receipt", "2026-12-01"],
+    ["Disbursement", null]
+  ])(
+    "holds a %s by the start of the family it settles",
+    (paymentType, start) => {
+      expect(
+        reconcileHoldDates({
+          entityType: "payment",
+          providerId: "rillet",
+          settings,
+          paymentType
+        })
+      ).toEqual({ goLiveDate: null, familyStartDate: start });
+    }
+  );
+
+  /** A row as the executor selects it: only the columns it reads. */
+  const selected = (
+    entityType: ReconcileEntityInput["entityType"],
+    row: Record<string, string>
+  ) =>
+    Object.fromEntries(
+      SNAPSHOT_TABLES[entityType].columns
+        .split(", ")
+        .filter((column) => column in row)
+        .map((column) => [column, row[column]])
+    );
+
+  // The supplier-credit select left out the posting date, so no supplier
+  // credit was ever held, whatever its date.
+  it.each([
+    ["supplierCredit", { status: "Posted", supplierId: "supplier_1" }],
+    ["creditMemo", { status: "Posted", customerId: "customer_1" }],
+    ["invoice", { status: "Submitted" }],
+    ["payment", { status: "Posted", paymentType: "Receipt" }]
+  ] as const)(
+    "holds a %s dated before its family's start, as the executor reads it",
+    (entityType, row) => {
+      const snapshot = selected(entityType, {
+        id: "entity_1",
+        postingDate: "2026-11-15",
+        ...row
+      });
+      const decision = computeReconcileDecision(
+        input({
+          entityType,
+          snapshot,
+          context: {
+            ...baseContext,
+            ...reconcileHoldDates({
+              entityType,
+              providerId: "xero",
+              settings: {
+                familyStartDates: {
+                  ar: "2026-12-01",
+                  creditMemo: "2026-12-01",
+                  supplierCredit: "2026-12-01"
+                }
+              },
+              paymentType: snapshot.paymentType
+            })
+          }
+        })
+      );
+      expect(kinds(decision)).toEqual(["nothing"]);
+    }
+  );
+
+  // The history send lifts the go-live date only: a family switched from
+  // journals to documents already sent what came before as journals.
+  it("keeps a document before its family's start held in the history send", () => {
+    const invoice = (postingDate: string) =>
+      kinds(
+        computeReconcileDecision(
+          input({
+            entityType: "invoice",
+            snapshot: { status: "Submitted", postingDate },
+            context: {
+              ...baseContext,
+              goLiveDate: "2026-11-01",
+              familyStartDate: "2026-12-01",
+              includeBeforeGoLive: true
+            }
+          })
+        )
+      );
+    expect(invoice("2026-10-15")).toEqual(["nothing"]);
+    expect(invoice("2026-11-30")).toEqual(["nothing"]);
+    expect(invoice("2026-12-01")).toEqual(["enqueue"]);
   });
 });
 
