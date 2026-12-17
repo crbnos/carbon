@@ -6,8 +6,29 @@ import { describe, expect, it } from "vitest";
 import {
   computeReportPeriodBuckets,
   defaultReportRange,
-  MAX_REPORT_PERIOD_BUCKETS
+  MAX_REPORT_PERIOD_BUCKETS,
+  postingYearRefusal
 } from "./accounting";
+
+describe("postingYearRefusal", () => {
+  it.each([
+    ["0025-12-16", 25],
+    ["0202-12-16", 202],
+    ["1899-12-31", 1899]
+  ])("refuses %s and names its year", (date, year) => {
+    expect(postingYearRefusal(date)).toBe(
+      `The year ${year} is before 1900. Check the date and enter all four digits of the year.`
+    );
+  });
+
+  // A value that is no date is for the field's own check to refuse.
+  it.each([["1900-01-01"], ["2026-12-16"], [""], ["12/16/25"]])(
+    "accepts %j",
+    (date) => {
+      expect(postingYearRefusal(date)).toBeNull();
+    }
+  );
+});
 
 describe("defaultReportRange", () => {
   it("spans the current partial month plus the five preceding whole months", () => {
