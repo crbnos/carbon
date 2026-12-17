@@ -13,7 +13,9 @@ import {
 import {
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  type SyncResult,
+  stopsBatch,
+  toSyncResultError
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import {
@@ -103,18 +105,20 @@ export async function pushQboVoids(args: {
     try {
       await args.removeRemote(mapping.externalId);
     } catch (error) {
+      if (stopsBatch(error)) throw error;
       const failure = qboVoidFailure(error, {
         label,
         number,
         remoteId: mapping.externalId
       });
-      if (!failure) throw error;
+      // A server error or a dropped connection fails this void alone: the
+      // drain retries it, and the batch's other documents still go.
       results.push({
         status: "error",
         action: "none",
         localId: entityId,
         remoteId: mapping.externalId,
-        error: failure
+        error: failure ?? toSyncResultError(error)
       });
       continue;
     }
@@ -209,7 +213,7 @@ export function mergeQboBatchResults(
  * How a void QuickBooks refused is recorded: a refused connection as itself,
  * closed books as PERIOD_LOCKED, QuickBooks' other refusals (400) as
  * REMOTE_VOID_REFUSED, which a person fixes there. Null for a server error or
- * a dropped connection: the void fails and is retried.
+ * a dropped connection: that void fails and is retried.
  */
 export function qboVoidFailure(
   error: unknown,

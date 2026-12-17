@@ -15,7 +15,8 @@ import {
   remoteCreateKey,
   replacementCreateKey
 } from "../../core/create-key";
-import { type LedgerProfile, ProviderID } from "../../core/models";
+import { ProviderID } from "../../core/models";
+import type { LedgerProfile } from "../../core/organization-change";
 import { JournalEntrySyncError } from "../../core/posting";
 import type { TaxDirection, TaxRateOption } from "../../core/tax-mapping";
 import {
@@ -414,7 +415,7 @@ const QBO_REMOVAL: Record<
 };
 
 /** The resource and envelope of each record Carbon updates by its link. */
-const QBO_LINKED_RECORDS: Record<string, [string, string] | undefined> = {
+const QBO_LINKED_RECORDS = {
   customer: ["customer", "Customer"],
   vendor: ["vendor", "Vendor"],
   item: ["item", "Item"],
@@ -422,7 +423,15 @@ const QBO_LINKED_RECORDS: Record<string, [string, string] | undefined> = {
   bill: ["bill", "Bill"],
   purchaseOrder: ["purchaseorder", "PurchaseOrder"],
   charge: ["purchase", "Purchase"]
-};
+} as const satisfies Partial<
+  Record<AccountingEntityType, readonly [resource: string, envelope: string]>
+>;
+
+function isQboLinkedRecord(
+  entityType: string
+): entityType is keyof typeof QBO_LINKED_RECORDS {
+  return Object.hasOwn(QBO_LINKED_RECORDS, entityType);
+}
 
 /**
  * Whether a create's answer names a record made earlier: Intuit replayed the
@@ -434,6 +443,23 @@ function isQboReplay(created: unknown): boolean {
   );
   const justNow = datetime.now("UTC").subtract({ minutes: 5 }).toDate();
   return madeAt !== null && madeAt < justNow;
+}
+
+/**
+ * Whether a failed read says QuickBooks has no such record: "Object Not
+ * Found", its answer for a transaction deleted there.
+ */
+function isQboNotFound(response: {
+  code: number;
+  message: string;
+  data: unknown;
+}): boolean {
+  const { providerErrorCode } = extractQboErrorDetails(
+    response.code,
+    response.message,
+    response.data
+  );
+  return String(providerErrorCode) === QBO_FAULT_CODES.OBJECT_NOT_FOUND;
 }
 
 /**
@@ -909,6 +935,12 @@ export class QboProvider extends BaseProvider {
   // are preserved — the intent Xero's full-payload POST updates carry)
   // =================================================================
 
+  /**
+   * GET one record by id. Null only when QuickBooks has no such record
+   * (`isQboNotFound`).
+   * @throws QuickBooks' fault for any other failed read, so the sync fails and
+   * is retried instead of acting on a record it reads as missing
+   */
   private async readEntity<T>(
     resource: string,
     envelopeKey: string,
@@ -918,7 +950,10 @@ export class QboProvider extends BaseProvider {
       "GET",
       `/${resource}/${id}`
     );
-    if (response.error) return null;
+    if (response.error) {
+      if (isQboNotFound(response)) return null;
+      throwQboApiError(`read ${resource}`, response);
+    }
     return response.data?.[envelopeKey] ?? null;
   }
 
@@ -1028,14 +1063,7 @@ export class QboProvider extends BaseProvider {
         syncToken: response.data?.[envelopeKey]?.SyncToken
       };
     }
-    const { providerErrorCode } = extractQboErrorDetails(
-      response.code,
-      response.message,
-      response.data
-    );
-    if (String(providerErrorCode) === QBO_FAULT_CODES.OBJECT_NOT_FOUND) {
-      return { deleted: true };
-    }
+    if (isQboNotFound(response)) return { deleted: true };
     throwQboApiError(`read ${resource}`, response);
   }
 
@@ -1047,11 +1075,10 @@ export class QboProvider extends BaseProvider {
    * `entityType` by its link
    */
   async isDeleted(entityType: string, id: string): Promise<boolean> {
-    const record = QBO_LINKED_RECORDS[entityType];
-    if (!record) {
+    if (!isQboLinkedRecord(entityType)) {
       throw new Error(`QuickBooks Online has no record for ${entityType}`);
     }
-    const [resource, envelopeKey] = record;
+    const [resource, envelopeKey] = QBO_LINKED_RECORDS[entityType];
     return (await this.readCurrentVersion(resource, envelopeKey, id)).deleted;
   }
 

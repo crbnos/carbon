@@ -256,6 +256,19 @@ describe("QboProvider retried creates", () => {
 
   // A server failure may have created the customer: a second key would make
   // a second one.
+  it("throws a create that failed for any reason but a validation fault, without a second key", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ Fault: {} }, 503));
+    const { provider } = makeProvider();
+
+    await expect(
+      provider.createCustomer({ DisplayName: "After" } as never, stable, {
+        attemptKey: attempt,
+        refresh: true
+      })
+    ).rejects.toMatchObject({ details: { statusCode: 503 } });
+    expect(requestIds()).toEqual([toQboRequestId(stable)]);
+  });
+
   // Intuit replays the stored response even after the record it names was
   // deleted in QuickBooks. Linked as is, the document is missing from the
   // ledger while Carbon shows it synced; updated, it fails on every retry.
@@ -324,6 +337,55 @@ describe("QboProvider retried creates", () => {
 
   // Only Intuit's own "Object Not Found" says the record is gone; a read that
   // fails for any other reason must not make a second document.
+  it("throws when the record an earlier attempt made cannot be read back, without creating another", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ Bill: { Id: "154", SyncToken: "0" } })
+      )
+      .mockResolvedValueOnce(jsonResponse({ Fault: {} }, 503));
+    const { provider } = makeProvider();
+
+    await expect(
+      provider.createBill({ DocNumber: "AP1" } as never, stable, {
+        attemptKey: attempt,
+        refresh: true
+      })
+    ).rejects.toMatchObject({ details: { statusCode: 503 } });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  // The replacement's answer can be a replay too: someone deleted the
+  // replacement as well, on an earlier attempt.
+  it("creates again when the replacement an earlier attempt made was deleted too", async () => {
+    const madeEarlier = { CreateTime: "2026-01-05T10:00:00-08:00" };
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ Bill: { Id: "154", SyncToken: "0" } })
+      )
+      .mockResolvedValueOnce(deleted())
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Bill: { Id: "171", SyncToken: "0", MetaData: madeEarlier }
+        })
+      )
+      .mockResolvedValueOnce(deleted())
+      .mockResolvedValueOnce(
+        jsonResponse({ Bill: { Id: "172", SyncToken: "0" } })
+      );
+    const { provider } = makeProvider();
+
+    const created = await provider.createBill(
+      { DocNumber: "AP1" } as never,
+      stable,
+      { attemptKey: attempt, refresh: false }
+    );
+
+    expect(created.Id).toBe("172");
+    expect(requestUrl(3)).toContain("/bill/171");
+    const keys = requestIds().filter((key) => key !== null);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(3);
+  });
 });
 
 // A dimension value is created by name, and QuickBooks refuses a name it
@@ -463,6 +525,37 @@ describe("QboProvider removes what Carbon voided", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  // A void in closed books parked with advice to remove an applied payment.
+  it.each(["6200", "6210"])(
+    "parks a removal refused by closed books (fault %s) as PERIOD_LOCKED",
+    async (code) => {
+      fetchMock
+        .mockResolvedValueOnce(read("CreditMemo", "3"))
+        .mockResolvedValueOnce(
+          jsonResponse(
+            {
+              Fault: {
+                Error: [{ Message: "Account Period Closed", code }],
+                type: "ValidationFault"
+              }
+            },
+            400
+          )
+        );
+      const { provider } = makeProvider();
+
+      await expect(
+        provider.removeTransaction("creditmemo", "160")
+      ).rejects.toMatchObject({
+        failure: {
+          errorCode: "PERIOD_LOCKED",
+          warning: true,
+          metadata: { qboFaultCode: code }
+        }
+      });
+    }
+  );
+
   it("throws QuickBooks' refusal so the void is never silent", async () => {
     fetchMock.mockResolvedValueOnce(read("Invoice", "3")).mockResolvedValueOnce(
       jsonResponse(
@@ -550,13 +643,38 @@ describe("QuickBooks ledger profile", () => {
     });
   });
 
-  it("reads Preferences once per provider, and reports an unreadable one as unknown", async () => {
+  it("reads Preferences once per provider", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        Preferences: {
+          CurrencyPrefs: {
+            MultiCurrencyEnabled: false,
+            HomeCurrency: { value: "USD" }
+          }
+        }
+      })
+    );
+    const { provider } = makeProvider();
+
+    await provider.getLedgerProfile();
+    const profile = await provider.getLedgerProfile();
+
+    expect(profile).toMatchObject({
+      homeCurrency: "USD",
+      multiCurrency: false
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // A kept failure let every currency check of the run through on one
+  // transient error.
+  it("reports an unreadable Preferences as unknown and reads it again on the next ask", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ Fault: {} }, 500));
     const { provider } = makeProvider();
 
     expect(await provider.getLedgerProfile()).toBeNull();
     expect(await provider.getLedgerProfile()).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   // A dropped connection on the Preferences read rejected the kept promise,
@@ -704,6 +822,34 @@ describe("QboProvider entity reads/writes", () => {
 
     expect(thrown).toBeInstanceOf(AccountingApiError);
     expect(isQboDuplicateNameError(thrown)).toBe(true);
+  });
+
+  it("reads a record QuickBooks no longer has as missing", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          Fault: {
+            Error: [{ Message: "Object Not Found", code: "610" }],
+            type: "ValidationFault"
+          }
+        },
+        400
+      )
+    );
+    const { provider } = makeProvider();
+
+    await expect(provider.getBill("88")).resolves.toBeNull();
+  });
+
+  // Read as missing, a server error parked a bill as "not in QuickBooks
+  // Online yet" and voided a recorded payment on pull.
+  it("throws a read QuickBooks failed to answer instead of reading the record as missing", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ Fault: {} }, 503));
+    const { provider } = makeProvider();
+
+    await expect(provider.getBill("88")).rejects.toMatchObject({
+      details: { statusCode: 503 }
+    });
   });
 });
 

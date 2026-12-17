@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { AccountingApiError } from "../../../../core/utils";
+import { toQboPeriodLockedError } from "../../provider";
 import { qboVoidFailure } from "../void";
 
 const refusal = (statusCode: number, providerMessage?: string) =>
@@ -28,6 +29,23 @@ describe("qboVoidFailure", () => {
   // A revoked grant told the user to unapply a payment.
   it("records a refused connection as itself", () => {
     expect(qboVoidFailure(refusal(401), args)?.errorCode).toBe("AUTH_REVOKED");
+  });
+
+  // Closed books are reopened in QuickBooks; no payment needs removing.
+  it("records a void in closed books as PERIOD_LOCKED, not as a refusal to unapply", () => {
+    const closed = new AccountingApiError("quickbooks", "delete creditmemo", {
+      statusCode: 400,
+      statusText: "refused",
+      providerErrorCode: "6210"
+    });
+    const locked = toQboPeriodLockedError(
+      "delete creditmemo 177",
+      null,
+      closed
+    );
+
+    expect(qboVoidFailure(locked, args)).toEqual(locked.failure);
+    expect(locked.failure.errorCode).toBe("PERIOD_LOCKED");
   });
 
   it("leaves a server error to fail and be retried", () => {
