@@ -19,16 +19,10 @@
  */
 
 import { posting } from "@carbon/api/postings.server";
-import type { Database } from "@carbon/database";
-import {
-  accountingSyncOperationStatus,
-  purchaseInvoiceStatus
-} from "@carbon/database/lifecycle";
+import type { KyselyTx } from "@carbon/database/client";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
-import {
-  BILL_ADJUSTMENT_PROVIDERS,
-  getAccountMappings
-} from "@carbon/ee/accounting";
+import { getAccountMappings } from "@carbon/ee/accounting";
 import {
   type ImportedRampBill,
   importedRampBillMetadata,
@@ -39,19 +33,18 @@ import {
   RAMP_VOIDED_BILL_ENTITY,
   type RampBill,
   type RampClient,
+  rampAccountingIntegration,
   rampBillFingerprint,
-  rampBillLines,
   rampBillPurchaseOrderIds,
   rampBillStanding,
-  rampLineAccount,
   rampOwnsCodingSurface,
   readImportedRampBill
 } from "@carbon/ee/ramp.server";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils/datetime";
+import { chunkArray } from "@carbon/utils/arrays";
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
-import { MAX_REDRIVE_ATTEMPTS } from "./accounting-sync-operations";
+import { z } from "zod";
 import {
   attachBillDocuments,
   type DatedSyncItem,
@@ -65,6 +58,16 @@ import {
   stageOrResumeRampBill
 } from "./ramp-sync-bill-stage";
 import { recordRampFamilyError } from "./ramp-sync-observability";
+import {
+  acceptHandLink,
+  type BilledOrder,
+  type BillOutcome,
+  type KnownBill,
+  type OrderBillRun,
+  readBillCoding,
+  readBillTotal,
+  sendWaitingBillAdjustments
+} from "./ramp-sync-order-bill-adjustments";
 import { readRampBill } from "./ramp-sync-paid-bills";
 import { isRampEntityInScope } from "./ramp-sync-policy";
 import {
@@ -74,7 +77,6 @@ import {
   getRampCurrencyDecimals,
   getRampExchangeRate,
   invoiceDeepLinkUrl,
-  normalizeVerifiedMinorAmount,
   type RampSyncContext,
   recordRampFamilyFailure,
   resolveRampFamilyFailure
@@ -83,35 +85,13 @@ import {
 const logger = getLogger("jobs", "ramp-sync");
 
 /** How far back approved bills are read, by the day they were created. */
-export const ORDER_BILL_LOOKBACK_DAYS = 180;
+const ORDER_BILL_LOOKBACK_DAYS = 180;
 
 const lookbackStart = () =>
   now("UTC").subtract({ days: ORDER_BILL_LOOKBACK_DAYS }).toAbsoluteString();
 
-/** A Carbon invoice that stands for a Ramp bill. */
-type KnownBill = {
-  billId: string;
-  invoiceRowId: string;
-  readableId: string;
-  status: Database["public"]["Enums"]["purchaseInvoiceStatus"];
-  imported: ImportedRampBill | null;
-  linkedByHand: boolean;
-};
-
-type BilledOrder = {
-  id: string;
-  readableId: string;
-  supplierId: string;
-  /** The supplier's vendor in Ramp, when Carbon knows it. */
-  rampVendorId: string | null;
-};
-
-type BillOutcome =
-  | { ok: DatedSyncItem }
-  | { skip: DatedSyncItem }
-  | { fail: FailItem }
-  /** Not a bill Carbon brings in. */
-  | null;
+/** Bills looked up at a time: a page of Ramp's listing. */
+const BILL_BATCH_SIZE = 100;
 
 async function loadKnownBills(
   ctx: RampSyncContext,
@@ -203,7 +183,7 @@ async function loadBilledOrders(
  * Several Carbon accounts may map to one of its accounts; the lowest account
  * number wins, and all of them are the same account over there.
  */
-export function carbonAccountsByRemoteId(
+function carbonAccountsByRemoteId(
   mappings: { accountId: string; externalId: string | null }[]
 ): Map<string, string> {
   const accounts = new Map<string, string>();
@@ -220,31 +200,13 @@ async function readOrderLineIds(
   ramp: RampClient,
   remoteOrderId: string
 ): Promise<Map<string, string>> {
-  const order = await ramp.request<{
-    line_items?: Array<{ id: string; external_id?: string | null }>;
-  }>(
-    "GET",
-    `/developer/v1/purchase-orders/${encodeURIComponent(remoteOrderId)}`
-  );
+  const order = await ramp.getPurchaseOrder(remoteOrderId);
   return new Map(
     (order.line_items ?? []).flatMap((line) =>
       line.external_id ? [[line.id, line.external_id] as const] : []
     )
   );
 }
-
-type OrderBillRun = {
-  ctx: RampSyncContext;
-  ramp: RampClient;
-  /** Null when no accounting integration is connected to Carbon. */
-  accountsByRemoteId: ReadonlyMap<string, string> | null;
-  accountingIntegrationId: string | undefined;
-  /**
-   * Foreign bills that reached the accounting system after Carbon read them:
-   * the bill's id there, by its id in Ramp.
-   */
-  arrived: Map<string, string>;
-};
 
 async function buildOrderBillLines(
   run: OrderBillRun,
@@ -254,8 +216,8 @@ async function buildOrderBillLines(
   currencyCode: string
 ): Promise<{ lines: RampBillLine[]; coding: ImportedRampBill["coding"] }> {
   const { ctx, ramp } = run;
-  const items = rampBillLines(bill);
-  if (items.length === 0) throw new Error("Bill has no line items to post");
+  const coded = await readBillCoding(ctx, bill, currencyCode);
+  if (coded.length === 0) throw new Error("Bill has no line items to post");
   const orderLineIds = await readOrderLineIds(ramp, remoteOrderId);
   const orderLines = await ctx.db
     .selectFrom("purchaseOrderLine")
@@ -273,34 +235,18 @@ async function buildOrderBillLines(
   const orderLineById = new Map(orderLines.map((line) => [line.id, line]));
 
   const lines: RampBillLine[] = [];
-  const coding: ImportedRampBill["coding"] = [];
-  for (const item of items) {
-    const amount = await normalizeVerifiedMinorAmount(
-      ctx,
-      item.amount,
-      currencyCode,
-      "Bill line amount"
-    );
-    if (!amount.ok) throw new Error(amount.error);
-    const account = rampLineAccount(item.accounting_field_selections);
-    coding.push({
-      accountId: account?.id ?? null,
-      accountName: account?.name ?? null,
-      amount: amount.value
-    });
-
+  for (const { item, coding } of coded) {
     const remoteLineId = item.purchase_order_line_item_id;
-    const orderLine =
-      typeof remoteLineId === "string"
-        ? orderLineById.get(orderLineIds.get(remoteLineId) ?? "")
-        : undefined;
+    const orderLine = remoteLineId
+      ? orderLineById.get(orderLineIds.get(remoteLineId) ?? "")
+      : undefined;
     if (orderLine) {
       lines.push({
         accountId: orderLine.accountId,
         costCenterId: orderLine.costCenterId,
         projectId: orderLine.projectId,
         projectElementId: orderLine.projectElementId,
-        amount: amount.value,
+        amount: coding.amount,
         purchaseOrderLineId: orderLine.id,
         ...(typeof item.quantity === "number"
           ? { quantity: item.quantity }
@@ -310,23 +256,29 @@ async function buildOrderBillLines(
       continue;
     }
 
-    if (!account) {
+    if (!coding.accountId) {
       throw new Error(
         "A bill line that is not matched to an order line has no account. Choose one in Ramp."
       );
     }
-    const accountId = run.accountsByRemoteId?.get(account.id);
+    const accountName = coding.accountName ?? `account ${coding.accountId}`;
+    if (!run.accountsByRemoteId) {
+      throw new Error(
+        `A bill line is coded to ${accountName}, and Ramp's accounting connection is not an accounting integration in Carbon, so Carbon cannot read the account. Match the line to an order line in Ramp.`
+      );
+    }
+    const accountId = run.accountsByRemoteId.get(coding.accountId);
     if (!accountId) {
       throw new Error(
-        `A bill line is coded to ${account.name ?? `account ${account.id}`}, which is not mapped to a Carbon account. Map it on the accounting integration's Accounts tab.`
+        `A bill line is coded to ${accountName}, which is not mapped to a Carbon account. Map it on the accounting integration's Accounts tab.`
       );
     }
     lines.push({
       accountId,
       costCenterId: null,
       projectId: null,
-      amount: amount.value,
-      description: item.memo ?? account.name
+      amount: coding.amount,
+      description: item.memo ?? coding.accountName
     });
   }
   if (!lines.some((line) => line.purchaseOrderLineId)) {
@@ -334,15 +286,12 @@ async function buildOrderBillLines(
       `No line of this bill is matched to a line of ${order.readableId}. Match the lines in Ramp.`
     );
   }
-  return { lines, coding };
+  return { lines, coding: coded.map((line) => line.coding) };
 }
 
 /** Why the bill's vendor is not the order's supplier, or null when it is. */
 function vendorMismatch(bill: RampBill, order: BilledOrder): string | null {
-  const vendor = bill.vendor as
-    | { id?: string; name?: string }
-    | null
-    | undefined;
+  const { vendor } = bill;
   if (!vendor?.id || !order.rampVendorId) return null;
   return vendor.id === order.rampVendorId
     ? null
@@ -360,18 +309,8 @@ async function importOrderBill(
   const mismatch = vendorMismatch(bill, order);
   if (mismatch) throw new Error(mismatch);
 
-  const currencyCode =
-    (bill.amount as { currency_code?: string } | undefined)?.currency_code ??
-    bill.currency_code;
-  if (!currencyCode) throw new Error("Ramp bill has no verified currency");
+  const { currencyCode, total } = await readBillTotal(ctx, bill);
   const decimals = await getRampCurrencyDecimals(ctx, currencyCode);
-  const total = await normalizeVerifiedMinorAmount(
-    ctx,
-    bill.amount,
-    currencyCode,
-    "Bill total"
-  );
-  if (!total.ok) throw new Error(total.error);
   const { lines, coding } = await buildOrderBillLines(
     run,
     bill,
@@ -383,9 +322,9 @@ async function importOrderBill(
     lines.reduce((sum, line) => sum + line.amount, 0),
     decimals
   );
-  if (lineTotal !== total.value) {
+  if (lineTotal !== total) {
     throw new Error(
-      `Bill total ${total.value} ${currencyCode} differs from its lines, ${lineTotal}`
+      `Bill total ${total} ${currencyCode} differs from its lines, ${lineTotal}`
     );
   }
 
@@ -397,7 +336,7 @@ async function importOrderBill(
     currencyCode,
     exchangeRate: await getRampExchangeRate(ctx, currencyCode),
     decimals,
-    totalAmount: total.value,
+    totalAmount: total,
     dateIssued: bill.issued_at?.slice(0, 10) ?? null,
     dateDue: bill.due_at?.slice(0, 10) ?? null,
     lines,
@@ -451,14 +390,15 @@ async function releaseKnownBill(
   const { companyId, db } = ctx;
   const { invoiceRowId, readableId, status } = known;
   if (status === "Draft") {
-    // Never posted: nothing to reverse. Deleting it takes its lines along.
+    // Never posted: nothing to reverse. Deleting it takes its lines along,
+    // and staging made its interaction for it alone.
     await db.transaction().execute(async (tx) => {
       const deleted = await tx
         .deleteFrom("purchaseInvoice")
         .where("id", "=", invoiceRowId)
         .where("companyId", "=", companyId)
         .where("status", "=", "Draft")
-        .returning("id")
+        .returning("supplierInteractionId")
         .executeTakeFirst();
       if (!deleted) {
         throw new Error(`${why}, and ${readableId} is no longer a Draft`);
@@ -470,6 +410,11 @@ async function releaseKnownBill(
         .where("entityType", "=", RAMP_BILL_ENTITY)
         .where("entityId", "=", invoiceRowId)
         .execute();
+      await deleteUnusedInteraction(
+        tx,
+        companyId,
+        deleted.supplierInteractionId
+      );
     });
     return;
   }
@@ -488,7 +433,7 @@ async function releaseKnownBill(
       );
     }
   }
-  await db
+  const moved = await db
     .updateTable("externalIntegrationMapping")
     .set({
       entityType: RAMP_VOIDED_BILL_ENTITY,
@@ -498,12 +443,49 @@ async function releaseKnownBill(
     .where("integration", "=", "ramp")
     .where("entityType", "=", RAMP_BILL_ENTITY)
     .where("entityId", "=", invoiceRowId)
+    .returning("id")
+    .execute();
+  if (moved.length === 0) {
+    throw new Error(
+      `${why}, and ${readableId} is no longer linked to this bill in Carbon`
+    );
+  }
+}
+
+/**
+ * Delete an interaction no document refers to any more. The documents that
+ * keep one are those whose foreign key restricts its delete, checked by id as
+ * the keys are.
+ */
+async function deleteUnusedInteraction(
+  tx: KyselyTx,
+  companyId: string,
+  interactionId: string
+): Promise<void> {
+  const referredBy = (
+    table: "purchaseInvoice" | "purchaseOrder" | "receipt" | "supplierQuote"
+  ) =>
+    sql<boolean>`EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE "supplierInteractionId" = ${interactionId})`;
+  await tx
+    .deleteFrom("supplierInteraction")
+    .where("id", "=", interactionId)
+    .where("companyId", "=", companyId)
+    .where((eb) =>
+      eb.not(
+        eb.or([
+          referredBy("purchaseInvoice"),
+          referredBy("purchaseOrder"),
+          referredBy("receipt"),
+          referredBy("supplierQuote")
+        ])
+      )
+    )
     .execute();
 }
 
 /** A bill as a person knows it: Sync Activity has only Ramp's id for it. */
 function billName(bill: RampBill): string {
-  const vendor = (bill.vendor as { name?: string } | null | undefined)?.name;
+  const vendor = bill.vendor?.name;
   return `Bill ${bill.invoice_number?.trim() || "with no number"}${vendor ? ` from ${vendor}` : ""}`;
 }
 
@@ -586,216 +568,6 @@ async function syncOrderBill(
   }
 }
 
-/** The accounting integration that takes bill adjustments, if one does. */
-const adjustedIntegration = ({ ctx, accountingIntegrationId }: OrderBillRun) =>
-  ctx.metadata.sync.pushBillAdjustments &&
-  accountingIntegrationId &&
-  BILL_ADJUSTMENT_PROVIDERS.has(accountingIntegrationId)
-    ? accountingIntegrationId
-    : null;
-
-/** Journals that went out with this reason and are to be sent again. */
-const sendJournalsAgain = (
-  ctx: RampSyncContext,
-  integration: string,
-  errorCode: "FAMILY_OFF" | "DEPENDENCY_FAILED"
-) =>
-  ctx.db
-    .updateTable("accountingSyncOperation")
-    .set({
-      status: "Pending",
-      errorCode: null,
-      errorMessage: null,
-      updatedBy: "system",
-      updatedAt: datetime.timestamp()
-    })
-    .where("companyId", "=", ctx.companyId)
-    .where("integration", "=", integration)
-    .where("entityType", "=", "journalEntry")
-    .where("direction", "=", "push-to-accounting")
-    .where("status", "in", accountingSyncOperationStatus.from("Pending"))
-    .where("errorCode", "=", errorCode);
-
-/**
- * Send the adjustment of an invoice posted before it was linked to its bill.
- * Its journal was recorded as excluded, because payables are Ramp's to post,
- * and a journal with an outcome is not planned again.
- */
-async function sendLinkedBillAdjustment(
-  run: OrderBillRun,
-  invoiceRowId: string
-): Promise<void> {
-  const { ctx } = run;
-  const integration = adjustedIntegration(run);
-  if (!integration) return;
-  await sendJournalsAgain(ctx, integration, "FAMILY_OFF")
-    .where("entityId", "in", (eb) =>
-      eb
-        .selectFrom("journalLine")
-        .select("journalLine.journalId")
-        .where("journalLine.companyId", "=", ctx.companyId)
-        .where("journalLine.documentType", "=", "Invoice")
-        .where("journalLine.documentId", "=", invoiceRowId)
-    )
-    .execute();
-}
-
-/**
- * Send the adjustments of foreign bills that waited for the bill itself. Ramp
- * puts a bill in the accounting system after it is approved, often after
- * Carbon posted it, and only the bill there says what it was converted to. One
- * that went away meanwhile is released too, to record that nothing is due.
- */
-async function sendWaitingBillAdjustments(run: OrderBillRun): Promise<void> {
-  const { ctx, arrived } = run;
-  const integration = adjustedIntegration(run);
-  if (!integration) return;
-  if (arrived.size > 0) {
-    const bills = sql.join(
-      [...arrived].map(
-        ([billId, remoteBillId]) =>
-          sql`(${billId}::text, ${remoteBillId}::text)`
-      )
-    );
-    await sql`
-      UPDATE "externalIntegrationMapping" AS mapping
-      SET "metadata" = jsonb_set(mapping."metadata", '{importedBill,remoteBillId}', to_jsonb(arrived."remoteBillId"))
-      FROM (VALUES ${bills}) AS arrived ("billId", "remoteBillId")
-      WHERE mapping."companyId" = ${ctx.companyId}
-        AND mapping."integration" = 'ramp'
-        AND mapping."entityType" = ${RAMP_BILL_ENTITY}
-        AND mapping."externalId" = arrived."billId"
-        AND mapping."metadata"->'importedBill' IS NOT NULL`.execute(ctx.db);
-  }
-  await sendJournalsAgain(ctx, integration, "DEPENDENCY_FAILED")
-    .where("attemptCount", "<", MAX_REDRIVE_ATTEMPTS)
-    .where("entityId", "in", (eb) =>
-      eb
-        .selectFrom("journalLine")
-        .innerJoin("externalIntegrationMapping as mapping", (join) =>
-          join
-            .onRef("mapping.entityId", "=", "journalLine.documentId")
-            .onRef("mapping.companyId", "=", "journalLine.companyId")
-        )
-        .select("journalLine.journalId")
-        .where("journalLine.companyId", "=", ctx.companyId)
-        .where("journalLine.documentType", "=", "Invoice")
-        .where("mapping.integration", "=", "ramp")
-        .where((on) =>
-          on.or([
-            on("mapping.entityType", "=", RAMP_VOIDED_BILL_ENTITY),
-            on.and([
-              on("mapping.entityType", "=", RAMP_BILL_ENTITY),
-              sql<boolean>`"mapping"."metadata"->'importedBill'->>'remoteBillId' IS NOT NULL`
-            ])
-          ])
-        )
-    )
-    .execute();
-}
-
-/** The supplier a bill with no Carbon order belongs to, when that is certain. */
-async function findBillSupplier(
-  ctx: RampSyncContext,
-  bill: RampBill
-): Promise<string | null> {
-  const vendor = bill.vendor as
-    | { id?: string; name?: string }
-    | null
-    | undefined;
-  if (vendor?.id) {
-    const mapped = await ctx.mapping.getEntityId("ramp", vendor.id, "vendor");
-    if (mapped) return mapped;
-  }
-  if (!vendor?.name) return null;
-  const matches = await ctx.db
-    .selectFrom("supplier")
-    .select("id")
-    .where("companyId", "=", ctx.companyId)
-    .where(sql`lower("name")`, "=", vendor.name.trim().toLowerCase())
-    .limit(2)
-    .execute();
-  return matches.length === 1 ? matches[0]!.id : null;
-}
-
-/**
- * Accept an invoice a person linked to this bill: staging compares supplier,
- * currency, number and total, and replaces the link's marker.
- */
-async function acceptHandLink(
-  run: OrderBillRun,
-  bill: RampBill,
-  order: BilledOrder | undefined
-): Promise<Exclude<BillOutcome, null>> {
-  const { ctx } = run;
-  const supplierId = order?.supplierId ?? (await findBillSupplier(ctx, bill));
-  if (!supplierId) {
-    throw new Error("The bill's vendor is not one supplier in Carbon");
-  }
-  const currencyCode =
-    (bill.amount as { currency_code?: string } | undefined)?.currency_code ??
-    bill.currency_code;
-  if (!currencyCode) throw new Error("Ramp bill has no verified currency");
-  const total = await normalizeVerifiedMinorAmount(
-    ctx,
-    bill.amount,
-    currencyCode,
-    "Bill total"
-  );
-  if (!total.ok) throw new Error(total.error);
-  const coding: ImportedRampBill["coding"] = [];
-  for (const item of rampBillLines(bill)) {
-    const amount = await normalizeVerifiedMinorAmount(
-      ctx,
-      item.amount,
-      currencyCode,
-      "Bill line amount"
-    );
-    if (!amount.ok) throw new Error(amount.error);
-    const account = rampLineAccount(item.accounting_field_selections);
-    coding.push({
-      accountId: account?.id ?? null,
-      accountName: account?.name ?? null,
-      amount: amount.value
-    });
-  }
-  const staged = await stageOrResumeRampBill(ctx.db, {
-    companyId: ctx.companyId,
-    sourceId: bill.id,
-    supplierId,
-    supplierReference: (bill.invoice_number ?? "").trim(),
-    currencyCode,
-    exchangeRate: await getRampExchangeRate(ctx, currencyCode),
-    decimals: await getRampCurrencyDecimals(ctx, currencyCode),
-    totalAmount: total.value,
-    dateIssued: null,
-    dateDue: null,
-    lines: coding.map((line) => ({
-      accountId: null,
-      costCenterId: null,
-      projectId: null,
-      amount: line.amount,
-      description: null
-    })),
-    mappingMetadata: importedRampBillMetadata({
-      fingerprint: rampBillFingerprint(bill),
-      currencyCode,
-      coding,
-      remoteBillId: bill.remote_id
-    })
-  });
-  const posted = await postRampInvoice(ctx, staged.invoiceRowId);
-  if ("fail" in posted) throw new Error(posted.fail);
-  await sendLinkedBillAdjustment(run, staged.invoiceRowId);
-  return {
-    skip: {
-      id: bill.id,
-      referenceId: posted.readableId,
-      deepLinkUrl: invoiceDeepLinkUrl(staged.invoiceRowId)
-    }
-  };
-}
-
 /**
  * Imported or linked bills the listing did not show, whose invoice nobody has
  * paid: archived, rejected, back in approval, or older than the window. A paid
@@ -812,11 +584,15 @@ async function findUnlistedBillIds(
         .onRef("invoice.id", "=", "mapping.entityId")
         .onRef("invoice.companyId", "=", "mapping.companyId")
     )
-    .select(["mapping.externalId", "mapping.metadata"])
+    .select("mapping.externalId")
     .where("mapping.companyId", "=", ctx.companyId)
     .where("mapping.integration", "=", "ramp")
     .where("mapping.entityType", "=", RAMP_BILL_ENTITY)
     .where("mapping.createdAt", ">=", lookbackStart())
+    // Imported, or linked by hand (`isUnconfirmedRampBillLink`).
+    .where(
+      sql<boolean>`("mapping"."metadata" ? 'importedBill' OR "mapping"."metadata"->'linkedByHand' = 'true'::jsonb)`
+    )
     .where((eb) =>
       eb.not(
         eb.exists(
@@ -835,23 +611,73 @@ async function findUnlistedBillIds(
       )
     )
     .execute();
-  return rows.flatMap((row) =>
-    row.externalId &&
-    !listed.has(row.externalId) &&
-    (readImportedRampBill(row.metadata) ||
-      isUnconfirmedRampBillLink(row.metadata))
-      ? [row.externalId]
-      : []
+  return rows.flatMap(({ externalId }) =>
+    externalId && !listed.has(externalId) ? [externalId] : []
   );
+}
+
+/**
+ * The bills of these ids as Ramp holds them now. A bill Ramp no longer has
+ * comes back archived; one Ramp answers in a form Carbon cannot read fails on
+ * its own, so the rest still sync.
+ */
+async function readUnlistedBills(
+  ramp: RampClient,
+  billIds: string[],
+  failed: FailItem[]
+): Promise<RampBill[]> {
+  const bills: RampBill[] = [];
+  for (const billId of billIds) {
+    try {
+      bills.push(
+        (await readRampBill(ramp, billId)) ?? {
+          id: billId,
+          archived_at: now("UTC").toAbsoluteString()
+        }
+      );
+    } catch (error) {
+      if (!(error instanceof z.ZodError)) throw error;
+      failed.push({
+        id: billId,
+        message: `Carbon cannot read Ramp's answer for this bill: ${z.prettifyError(error)}`
+      });
+    }
+  }
+  return bills;
+}
+
+/** One batch of bills with what Carbon holds for them. */
+type BillBatch = {
+  bills: RampBill[];
+  known: Map<string, KnownBill>;
+  orders: Map<string, BilledOrder>;
+  /** Payment requests the bills were made from, by the bill's remote id. */
+  requests: Awaited<ReturnType<typeof findBillPaymentRequests>>;
+};
+
+async function loadBillBatch(
+  ctx: RampSyncContext,
+  bills: RampBill[]
+): Promise<BillBatch> {
+  const [known, orders, requests] = await Promise.all([
+    loadKnownBills(
+      ctx,
+      bills.map((bill) => bill.id)
+    ),
+    loadBilledOrders(ctx, bills),
+    findBillPaymentRequests(ctx, bills)
+  ]);
+  return { bills, known, orders, requests };
 }
 
 /**
  * Bring the bills for Carbon's purchase orders into Carbon as posted purchase
  * invoices, and take back those that changed or went away in Ramp.
  *
- * @param accountingIntegrationId - The accounting integration whose account ids
- * Ramp's coding uses. Without one, only a bill whose every line is matched to
- * an order line can come in.
+ * @param accountingIntegrationId - Carbon's accounting integration. Ramp's
+ * coding is read through its account mappings only when it holds Ramp's
+ * accounting connection (`rampAccountingIntegration`); otherwise only a bill
+ * whose every line is matched to an order line can come in.
  */
 export async function syncRampOrderBills(
   ctx: RampSyncContext,
@@ -884,11 +710,15 @@ export async function syncRampOrderBills(
   };
 
   try {
+    const accounting = rampAccountingIntegration(
+      metadata.accountingConnectionProvider,
+      accountingIntegrationId
+    );
     let accountsByRemoteId: Map<string, string> | null = null;
-    if (accountingIntegrationId) {
+    if (accounting) {
       const mappings = await getAccountMappings(ctx.db, {
         companyId,
-        integration: accountingIntegrationId
+        integration: accounting
       });
       if (mappings.error) {
         throw new Error(`Failed to load account mappings: ${mappings.error}`);
@@ -899,27 +729,21 @@ export async function syncRampOrderBills(
       ctx,
       ramp,
       accountsByRemoteId,
-      accountingIntegrationId,
+      accountingIntegrationId: accounting,
       arrived: new Map()
     };
 
     const handled = new Set<string>();
-    const syncPage = async (bills: RampBill[], which: "known" | "all") => {
-      const [known, orders, requests] = await Promise.all([
-        loadKnownBills(
-          ctx,
-          bills.map((bill) => bill.id)
-        ),
-        loadBilledOrders(ctx, bills),
-        findBillPaymentRequests(ctx, bills)
-      ]);
-      for (const bill of bills) {
+    const syncBatch = async (batch: BillBatch, which: "known" | "all") => {
+      for (const bill of batch.bills) {
         // A bill made from a payment request asks for money Carbon already owes.
-        if (bill.remote_id && requests.has(bill.remote_id)) continue;
+        if (bill.remote_id && batch.requests.has(bill.remote_id)) continue;
         if (handled.has(bill.id)) continue;
-        if (which === "known" && !known.has(bill.id)) continue;
+        if (which === "known" && !batch.known.has(bill.id)) continue;
         handled.add(bill.id);
-        take(await syncOrderBill(run, bill, known.get(bill.id), orders));
+        take(
+          await syncOrderBill(run, bill, batch.known.get(bill.id), batch.orders)
+        );
       }
     };
 
@@ -929,7 +753,7 @@ export async function syncRampOrderBills(
       approval_status: "APPROVED",
       from_created_at: lookbackStart()
     })) {
-      const bills = (page as RampBill[]).filter((bill) =>
+      const bills = page.filter((bill) =>
         isRampEntityInScope(entityId, bill.entity_id)
       );
       for (const bill of bills) listed.add(bill.id);
@@ -937,16 +761,24 @@ export async function syncRampOrderBills(
     }
 
     // What Carbon holds comes first, so a bill deleted or lowered in Ramp gives
-    // its quantity back to the order before the bill that replaces it.
-    for (const billId of await findUnlistedBillIds(ctx, listed)) {
-      const bill = await readRampBill(ramp, billId);
-      await syncPage(
-        [bill ?? { id: billId, archived_at: now("UTC").toAbsoluteString() }],
-        "known"
-      );
+    // its quantity back to the order before the bill that replaces it. A bill
+    // the "known" pass leaves is not one Carbon holds, so the "all" pass reuses
+    // the batch's lookups.
+    const unlisted = await readUnlistedBills(
+      ramp,
+      await findUnlistedBillIds(ctx, listed),
+      failed
+    );
+    for (const bills of chunkArray(unlisted, BILL_BATCH_SIZE)) {
+      await syncBatch(await loadBillBatch(ctx, bills), "known");
     }
-    for (const page of pages) await syncPage(page, "known");
-    for (const page of pages) await syncPage(page, "all");
+    const batches: BillBatch[] = [];
+    for (const bills of pages) {
+      const batch = await loadBillBatch(ctx, bills);
+      batches.push(batch);
+      await syncBatch(batch, "known");
+    }
+    for (const batch of batches) await syncBatch(batch, "all");
     await sendWaitingBillAdjustments(run);
     await clearSettledRampRows(
       ctx,

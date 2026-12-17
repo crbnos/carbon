@@ -18,12 +18,12 @@ import {
 } from "@carbon/ee/accounting";
 import {
   getRampIntegration,
-  isRampInboundFamilyEnabled,
   pushChartOfAccounts,
   pushCostCenters,
   pushProjects,
   rampOwnsCodingSurface
 } from "@carbon/ee/ramp.server";
+import type { IntegrationTopology } from "@carbon/ee/sync";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
@@ -108,6 +108,11 @@ export const rampSyncFunction = inngest.createFunction(
       trigger: event.data.reason === "webhook" ? "webhook" : "event"
     };
     const cardLiabilityAccountId = metadata.cardLiabilityAccountId;
+    // Not a step output: the topology holds a function. Steps that run in one
+    // invocation share one load.
+    let topologyLoad: Promise<IntegrationTopology> | undefined;
+    const topology = () =>
+      (topologyLoad ??= loadIntegrationTopology(client, companyId));
     const entityId = metadata.entityId;
 
     // Self-healing, mirroring the accounting outbound sweep: an install that
@@ -180,12 +185,9 @@ export const rampSyncFunction = inngest.createFunction(
 
     // Before the outbound push, so an order for a supplier that is in Ramp
     // already goes out on that vendor.
-    const vendorResult = isRampInboundFamilyEnabled("vendors", metadata)
-      ? await step.run("ramp-vendors", async () => {
-          const topology = await loadIntegrationTopology(client, companyId);
-          return syncRampVendors(ctx, ramp, topology.accounting?.integrationId);
-        })
-      : { created: 0, linked: 0, failed: 0 };
+    const vendorResult = await step.run("ramp-vendors", async () =>
+      syncRampVendors(ctx, ramp, (await topology()).accounting?.integrationId)
+    );
 
     // Outbound correctness, and the other half of `ramp-subscriptions` above.
     // Converging the subscriptions only fixes the NEXT event: a purchase order
@@ -220,7 +222,6 @@ export const rampSyncFunction = inngest.createFunction(
             };
           }
 
-          const topology = await loadIntegrationTopology(client, companyId);
           const { refs, scanned, skippedReasons } =
             await loadRampOutboundCandidates({
               client,
@@ -240,7 +241,7 @@ export const rampSyncFunction = inngest.createFunction(
               companyId,
               providerId: SpendProviderID.RAMP,
               integrationMetadata: resolved.metadata,
-              topology,
+              topology: await topology(),
               provider: resolved.provider,
               createdBy: ctx.createdBy,
               scope: runId,
@@ -256,7 +257,7 @@ export const rampSyncFunction = inngest.createFunction(
             integration: SpendProviderID.RAMP,
             provider: resolved.provider,
             integrationMetadata: resolved.metadata,
-            topology,
+            topology: await topology(),
             only: resolved.drainOnly
           });
 
@@ -324,12 +325,11 @@ export const rampSyncFunction = inngest.createFunction(
       if (rampOwnsCodingSurface(metadata)) {
         return syncRampBills(ctx, ramp, entityId);
       }
-      const topology = await loadIntegrationTopology(client, companyId);
       return syncRampOrderBills(
         ctx,
         ramp,
         entityId,
-        topology.accounting?.integrationId
+        (await topology()).accounting?.integrationId
       );
     });
     const billPaymentResult = await step.run("ramp-bill-payments", () =>

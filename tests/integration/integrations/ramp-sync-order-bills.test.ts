@@ -8,6 +8,7 @@
 
 import { linkRampBillToInvoice, type RampBill } from "@carbon/ee/ramp.server";
 import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
+import { withRefusedWrites } from "@tests/helpers/database";
 import { rampApi } from "@tests/helpers/ramp";
 import {
   type BillLine,
@@ -16,6 +17,7 @@ import {
   usd
 } from "@tests/helpers/ramp-order";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 
 let api: ReturnType<typeof rampApi>;
@@ -146,6 +148,24 @@ describe("A bill matched to a Carbon purchase order", () => {
     ]);
   });
 
+  test.for([
+    [110, { quantity: 10, supplierUnitPrice: 11 }, "Completed"],
+    [80, { quantity: 8, supplierUnitPrice: 10 }, "To Invoice"]
+  ] as const)(
+    "a line of %i with no quantity bills the order's units it pays for",
+    async ([amount, line, status], { db, client }) => {
+      const t = await createReceivedOrder(db, client, api);
+      api.bills = [t.bill([t.orderLineOf(amount, null)])];
+
+      expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+
+      const [invoice] = await t.invoices();
+      expect((await t.lines(invoice!.id))[0]).toMatchObject(line);
+      expect(await t.order()).toEqual({ quantityInvoiced: line.quantity });
+      expect(await t.orderStatus()).toBe(status);
+    }
+  );
+
   test("a freight line posts to the Carbon account its Ramp account is mapped to", async ({
     db,
     client
@@ -198,6 +218,32 @@ describe("A bill matched to a Carbon purchase order", () => {
     await t.mapping.link("account", t.account("scrap"), "quickbooks", "91");
     expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
     expect(await t.activity()).toEqual([]);
+  });
+
+  test("a freight line is refused when Ramp's accounting connection is another system", async ({
+    db,
+    client
+  }) => {
+    const t = await createReceivedOrder(db, client, api);
+    api.bills = [
+      t.bill([
+        t.orderLineOf(100),
+        {
+          amount: usd(15),
+          memo: "Freight",
+          accounting_field_selections: codedTo("90", "Freight in")
+        } as BillLine
+      ])
+    ];
+
+    expect(
+      await t.sync(undefined, { accountingConnectionProvider: "Xero" })
+    ).toMatchObject({ created: 0, failed: 1 });
+
+    expect(await t.invoices()).toEqual([]);
+    expect(await t.activity()).toEqual([
+      "Bill INV-7 from As named in Ramp: A bill line is coded to Freight in, and Ramp's accounting connection is not an accounting integration in Carbon, so Carbon cannot read the account. Match the line to an order line in Ramp."
+    ]);
   });
 
   test("a bill matched to the order but to none of its lines is refused", async ({
@@ -388,6 +434,68 @@ describe("A bill that changes after Carbon brought it in", () => {
 
     expect((await t.invoices()).map((invoice) => invoice.status)).toEqual([
       "Voided"
+    ]);
+  });
+
+  test("leaves no trace when it is deleted before its invoice could post", async ({
+    db,
+    client
+  }) => {
+    const t = await createReceivedOrder(db, client, api);
+    api.bills = [t.bill()];
+    await withRefusedWrites(
+      db,
+      "journal",
+      sql`"companyId" = ${sql.lit(t.companyId)}`,
+      async () => {
+        expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
+      }
+    );
+    const [draft] = await t.invoices();
+    expect(draft).toMatchObject({ status: "Draft" });
+    const { supplierInteractionId } = await t.db
+      .selectFrom("purchaseInvoice")
+      .select("supplierInteractionId")
+      .where("id", "=", draft!.id)
+      .where("companyId", "=", t.companyId)
+      .executeTakeFirstOrThrow();
+
+    api.bills = [];
+    expect(await t.sync()).toMatchObject({ created: 0, failed: 0 });
+
+    expect(await t.invoices()).toEqual([]);
+    expect(
+      await t.db
+        .selectFrom("supplierInteraction")
+        .select("id")
+        .where("id", "=", supplierInteractionId)
+        .where("companyId", "=", t.companyId)
+        .execute()
+    ).toEqual([]);
+  });
+
+  test("keeps its invoice when Ramp answers for it in a form Carbon cannot read, and the rest still sync", async ({
+    db,
+    client
+  }) => {
+    const t = await createReceivedOrder(db, client, api);
+    api.bills = [t.bill(undefined, { invoice_number: "A" })];
+    await t.sync();
+
+    const unreadable = t.bill(undefined, {
+      invoice_number: "A",
+      vendor: "not a vendor" as unknown as RampBill["vendor"]
+    });
+    api.bills = [unreadable];
+    const result = await t.sync();
+
+    expect(result).toMatchObject({ created: 0, failed: 1 });
+    expect(result.error).toBeUndefined();
+    expect((await t.invoices()).map((invoice) => invoice.status)).toEqual([
+      "Open"
+    ]);
+    expect(await t.activity()).toEqual([
+      expect.stringContaining("Carbon cannot read Ramp's answer for this bill")
     ]);
   });
 

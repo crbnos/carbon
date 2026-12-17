@@ -6,7 +6,7 @@
 // another system holds Ramp's accounting connection.
 
 import type { Database } from "@carbon/database";
-import type { RampBill } from "@carbon/ee/ramp.server";
+import type { RampBill, RampIntegrationMetadata } from "@carbon/ee/ramp.server";
 import { syncRampBillPayments } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import { syncRampOrderBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-order-bills";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -64,14 +64,17 @@ export async function createReceivedOrder(
     line_items: [{ id: "remote-line", external_id: orderLine.id }]
   });
 
-  const orderLineOf = (amount: number, quantity = 10): BillLine =>
-    ({
-      amount: usd(amount),
-      quantity,
-      memo: "Brackets",
-      purchase_order_line_item_id: "remote-line",
-      accounting_field_selections: RECEIVED
-    }) as BillLine;
+  // A bill line for the order's line. With a null quantity it has an amount only.
+  const orderLineOf = (
+    amount: number,
+    quantity: number | null = 10
+  ): BillLine => ({
+    amount: usd(amount),
+    ...(quantity === null ? {} : { quantity }),
+    memo: "Brackets",
+    purchase_order_line_item_id: "remote-line",
+    accounting_field_selections: RECEIVED
+  });
   const bill = (
     lines: BillLine[] = [orderLineOf(100)],
     overrides: Partial<RampBill> = {}
@@ -95,11 +98,14 @@ export async function createReceivedOrder(
     ...overrides
   });
 
-  const ctx = (sync: Parameters<typeof f.pushOnly>[0] = {}) =>
+  const ctx = (
+    sync: Parameters<typeof f.pushOnly>[0] = {},
+    settings: Partial<RampIntegrationMetadata> = {}
+  ) =>
     f.contextOn(f.db, {
       metadata: f.pushOnly(
         { pullOrderBills: true, pullPaidBills: true, ...sync },
-        { billPaymentBankAccountId: f.account("bank") }
+        { billPaymentBankAccountId: f.account("bank"), ...settings }
       )
     });
   return {
@@ -108,8 +114,11 @@ export async function createReceivedOrder(
     remoteOrderId,
     orderLineOf,
     bill,
-    sync: (sync?: Parameters<typeof f.pushOnly>[0]) =>
-      syncRampOrderBills(ctx(sync), f.ramp, undefined, "quickbooks"),
+    sync: (
+      sync?: Parameters<typeof f.pushOnly>[0],
+      settings?: Partial<RampIntegrationMetadata>
+    ) =>
+      syncRampOrderBills(ctx(sync, settings), f.ramp, undefined, "quickbooks"),
     syncPayments: () => syncRampBillPayments(ctx(), f.ramp, undefined),
     providerContext: () => f.contextOn(f.db),
     ctx,

@@ -13,6 +13,7 @@ import { round } from "@carbon/database/precision";
 import {
   codeSelections,
   isPostedRampBill,
+  RAMP_BILL_ENTITY,
   RAMP_BILL_LINK_UNCONFIRMED,
   type RampBill,
   type RampClient,
@@ -30,17 +31,7 @@ import {
   stageOrResumeRampBill
 } from "./ramp-sync-bill-stage";
 import { recordRampFamilyError } from "./ramp-sync-observability";
-import {
-  clearReversedMark,
-  findPaymentsVoidedByHand,
-  keepKnownBills,
-  isPaidOutsideRamp,
-  paidBillQuery,
-  sortBillsPaidOutsideRamp,
-  readsEveryPaidBill,
-  StandingPayments,
-  voidReversedRampPayments
-} from "./ramp-sync-paid-bills";
+import { readPaidRampBills } from "./ramp-sync-paid-bills";
 import {
   finishedRampBillPayment,
   groupRampBillsByPayment,
@@ -622,7 +613,7 @@ export async function syncRampBills(
   let reconfirmed = 0;
 
   try {
-    for await (const page of ramp.listBills({
+    for await (const page of ramp.listProviderBills({
       sync_ready: true,
       sync_status: "NOT_SYNCED"
     })) {
@@ -678,12 +669,12 @@ export async function finishRampBills(
   result.failed += failed.length;
 
   await recordRampSyncFailures(ctx, {
-    entityType: "bill",
+    entityType: RAMP_BILL_ENTITY,
     direction: "pull-from-accounting",
     failures: failed
   });
   await resolveRampSyncOperations(ctx, {
-    entityType: "bill",
+    entityType: RAMP_BILL_ENTITY,
     direction: "pull-from-accounting",
     entityIds: successful.map((item) => item.id)
   });
@@ -751,7 +742,6 @@ export async function syncRampBillPayments(
   }
   const cardTransactionIds = new Set<string>();
   const accounts = rampBillPaymentAccounts(metadata);
-  const everyPaidBill = readsEveryPaidBill(metadata);
   const accountSettings = rampOwnsCodingSurface(metadata)
     ? { bank: "statement bank account", card: "card liability account" }
     : {
@@ -776,9 +766,7 @@ export async function syncRampBillPayments(
   // Paid bills this run cannot book, keyed by the bill. Not failed to Ramp:
   // each is read again next run, and its row clears when its payment syncs.
   const unbooked: FailItem[] = [];
-  /** Ramp payments this run voided because Ramp took them back. */
   const reversed: string[] = [];
-  /** Payments made outside Ramp that are in Carbon by now. */
   const settledOutside: string[] = [];
   const requestWarnings: FailItem[] = [];
   const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
@@ -798,17 +786,10 @@ export async function syncRampBillPayments(
 
   try {
     // Drain first: one Ramp payment can pay bills on different pages.
-    const pending: RampBill[] = [];
-    const paidOutside: RampBill[] = [];
-    const standing = new StandingPayments();
-    for await (const page of ramp.listBills(paidBillQuery(metadata))) {
-      const inScope = (page as RampBill[]).filter((bill) =>
-        isRampEntityInScope(entityId, bill.entity_id)
-      );
-      for (const bill of everyPaidBill
-        ? await keepKnownBills(ctx, inScope)
-        : inScope) {
-        standing.add(bill);
+    const paid: RampBill[] = [];
+    const paidBills = readPaidRampBills(ctx, ramp, entityId);
+    for await (const page of paidBills.pages()) {
+      for (const bill of page) {
         const route = rampBillPaymentRoute(bill.payment?.payment_method);
         if (route === "card") {
           for (const id of bill.payment?.details?.transaction_ids ?? []) {
@@ -822,10 +803,6 @@ export async function syncRampBillPayments(
             message:
               "Ramp marks this bill paid but sent no payment, so Carbon cannot record one. Record the payment in Carbon if the bill was paid outside Ramp."
           });
-          continue;
-        }
-        if (everyPaidBill && isPaidOutsideRamp(bill)) {
-          paidOutside.push(bill);
           continue;
         }
         // A rail whose account the integration does not name is left for a
@@ -843,40 +820,16 @@ export async function syncRampBillPayments(
           });
           continue;
         }
-        pending.push(bill);
+        paid.push(bill);
       }
     }
 
-    const outside = await sortBillsPaidOutsideRamp(ctx, paidOutside);
-    unbooked.push(...outside.open);
-    settledOutside.push(...outside.settled);
-
-    if (everyPaidBill) {
-      // Before recording: a replacement payment settles an invoice only once
-      // the payment it replaces is off it.
-      const reversal = await voidReversedRampPayments(ctx, ramp, standing);
-      failed.push(...reversal.failed);
-      reversed.push(...reversal.voided);
-      const voidedByHand = await findPaymentsVoidedByHand(
-        ctx,
-        pending.flatMap((bill) => (bill.payment?.id ? [bill.payment.id] : []))
-      );
-      for (const [id, readableId] of voidedByHand) {
-        failed.push({
-          id,
-          message: `Ramp shows this bill as paid, but its payment ${readableId} was voided in Carbon. Record the payment again in Carbon if the void was a mistake.`
-        });
-      }
-      const left = new Set([
-        ...voidedByHand.keys(),
-        ...reversal.failed.map((item) => item.id)
-      ]);
-      pending.splice(
-        0,
-        pending.length,
-        ...pending.filter((bill) => !left.has(bill.payment?.id ?? ""))
-      );
-    }
+    const settled = await paidBills.settle(paid);
+    const { pending } = settled;
+    failed.push(...settled.failed);
+    unbooked.push(...settled.unbooked);
+    reversed.push(...settled.reversed);
+    settledOutside.push(...settled.settledOutside);
 
     const [requests, state] = await Promise.all([
       findBillPaymentRequests(ctx, pending),
@@ -958,12 +911,7 @@ export async function syncRampBillPayments(
         confirmFailed.push(...perBill(outcome.fail));
       }
     }
-    if (everyPaidBill) {
-      await clearReversedMark(
-        ctx,
-        successful.map((item) => item.id)
-      );
-    }
+    await paidBills.recorded(successful.map((item) => item.id));
     await resolveRampFamilyFailure(ctx, "billPayments");
   } catch (familyError) {
     logger.error("Ramp bill payments drain failed", {

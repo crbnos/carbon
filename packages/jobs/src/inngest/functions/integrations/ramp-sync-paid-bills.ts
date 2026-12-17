@@ -18,6 +18,7 @@ import {
   PAYMENT_REQUEST_ID_PREFIX
 } from "@carbon/database/payment-requests";
 import {
+  RAMP_BILL_ENTITY,
   RampApiError,
   type RampBill,
   type RampClient,
@@ -26,23 +27,24 @@ import {
 } from "@carbon/ee/ramp.server";
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
+import { isRampEntityInScope } from "./ramp-sync-policy";
 import type { FailItem, RampSyncContext } from "./ramp-sync-shared";
 
 /** How long after a payment Carbon still reads it, and notices its reversal. */
-export const PAID_BILL_LOOKBACK_DAYS = 60;
+const PAID_BILL_LOOKBACK_DAYS = 60;
 
 const lookbackStart = () =>
   now("UTC").subtract({ days: PAID_BILL_LOOKBACK_DAYS }).toAbsoluteString();
 
 /** Whether this install reads every paid bill it knows, synced or not. */
-export function readsEveryPaidBill(
+function readsEveryPaidBill(
   metadata: Pick<RampIntegrationMetadata, "syncMode" | "sync">
 ): boolean {
   return !rampOwnsCodingSurface(metadata) && metadata.sync.pullPaidBills;
 }
 
 /** The bill listing a payments run reads. */
-export function paidBillQuery(
+function paidBillQuery(
   metadata: Pick<RampIntegrationMetadata, "syncMode" | "sync">
 ): Record<string, string | boolean> {
   return readsEveryPaidBill(metadata)
@@ -63,7 +65,7 @@ const requestIdsOf = (bills: RampBill[]): string[] =>
  * person linked them, or a payment request made them. The rest were only ever
  * between Ramp and the accounting system.
  */
-export async function keepKnownBills(
+async function keepKnownBills(
   ctx: RampSyncContext,
   bills: RampBill[]
 ): Promise<RampBill[]> {
@@ -74,7 +76,7 @@ export async function keepKnownBills(
       .select("externalId")
       .where("companyId", "=", ctx.companyId)
       .where("integration", "=", "ramp")
-      .where("entityType", "=", "bill")
+      .where("entityType", "=", RAMP_BILL_ENTITY)
       .where(
         "externalId",
         "in",
@@ -94,7 +96,7 @@ export async function keepKnownBills(
 const PAID_OUTSIDE_RAMP = "PAID_MANUALLY";
 
 /** Whether a person marked this bill as paid, and Ramp paid nothing. */
-export const isPaidOutsideRamp = (bill: Pick<RampBill, "payment">): boolean =>
+const isPaidOutsideRamp = (bill: Pick<RampBill, "payment">): boolean =>
   bill.payment?.payment_method === PAID_OUTSIDE_RAMP;
 
 /**
@@ -102,7 +104,7 @@ export const isPaidOutsideRamp = (bill: Pick<RampBill, "payment">): boolean =>
  * which account paid, so a person records the payment. Each is keyed by its
  * Ramp payment: `open` asks for it, and `settled` has it.
  */
-export async function sortBillsPaidOutsideRamp(
+async function sortBillsPaidOutsideRamp(
   ctx: RampSyncContext,
   bills: RampBill[]
 ): Promise<{ open: FailItem[]; settled: string[] }> {
@@ -119,7 +121,7 @@ export async function sortBillsPaidOutsideRamp(
       .select(["mapping.externalId", "invoice.invoiceId", "invoice.status"])
       .where("mapping.companyId", "=", ctx.companyId)
       .where("mapping.integration", "=", "ramp")
-      .where("mapping.entityType", "=", "bill")
+      .where("mapping.entityType", "=", RAMP_BILL_ENTITY)
       .where(
         "mapping.externalId",
         "in",
@@ -148,7 +150,7 @@ export async function sortBillsPaidOutsideRamp(
 }
 
 /** Whether Ramp still shows this bill as paid by this payment. */
-export function paymentStands(
+function paymentStands(
   bill: Pick<RampBill, "status" | "payment">,
   rampPaymentId: string
 ): boolean {
@@ -224,7 +226,7 @@ async function loadRecordedPayments(
         .onRef("bill.entityId", "=", "settlement.targetPurchaseInvoiceId")
         .onRef("bill.companyId", "=", "settlement.companyId")
         .on("bill.integration", "=", "ramp")
-        .on("bill.entityType", "=", "bill")
+        .on("bill.entityType", "=", RAMP_BILL_ENTITY)
     )
     .leftJoin("paymentRequest as request", (join) =>
       join
@@ -270,16 +272,18 @@ async function loadRecordedPayments(
   );
 }
 
-/** A bill as Ramp holds it now, or null when Ramp no longer has it. */
+/**
+ * A bill as Ramp holds it now, or null when Ramp no longer has it.
+ *
+ * @throws a ZodError when Ramp's answer is not a bill, and what the read throws
+ * otherwise.
+ */
 export async function readRampBill(
   ramp: RampClient,
   billId: string
 ): Promise<RampBill | null> {
   try {
-    return await ramp.request<RampBill>(
-      "GET",
-      `/developer/v1/bills/${encodeURIComponent(billId)}`
-    );
+    return await ramp.getBill(billId);
   } catch (error) {
     if (error instanceof RampApiError && error.status === 404) return null;
     throw error;
@@ -297,7 +301,7 @@ async function readPaidBills(
   }
   for (const requestId of payment.requestIds) {
     for await (const page of ramp.listBills({ remote_id: requestId })) {
-      bills.push(...(page as RampBill[]));
+      bills.push(...page);
     }
   }
   return bills;
@@ -329,7 +333,7 @@ async function markReversed(
  * The mapping stays: when Ramp pays with the same payment id again, the
  * payment is drafted and posted again on the same row.
  */
-export async function voidReversedRampPayments(
+async function voidReversedRampPayments(
   ctx: RampSyncContext,
   ramp: RampClient,
   standing: StandingPayments
@@ -387,7 +391,7 @@ export async function voidReversedRampPayments(
  * Ramp payments a person voided in Carbon. The listing shows them as paid for
  * as long as they are recent, and recording them again would undo the void.
  */
-export async function findPaymentsVoidedByHand(
+async function findPaymentsVoidedByHand(
   ctx: RampSyncContext,
   rampPaymentIds: string[]
 ): Promise<Map<string, string>> {
@@ -417,7 +421,7 @@ export async function findPaymentsVoidedByHand(
 }
 
 /** Forget an earlier reversal once Ramp's payment is recorded again. */
-export async function clearReversedMark(
+async function clearReversedMark(
   ctx: RampSyncContext,
   rampPaymentIds: string[]
 ): Promise<void> {
@@ -431,4 +435,102 @@ export async function clearReversedMark(
     .where("externalId", "in", rampPaymentIds)
     .where(sql<boolean>`"metadata"->>'reversedInRamp' = 'true'`)
     .execute();
+}
+
+/** What is left of a payments run's bills once Ramp's reversals are settled. */
+type SettledPaidBills = {
+  /** The bills whose payments the run records. */
+  pending: RampBill[];
+  failed: FailItem[];
+  /** Bills paid outside Ramp that wait for a person, by Ramp payment. */
+  unbooked: FailItem[];
+  /** Ramp payments voided in Carbon because Ramp took them back. */
+  reversed: string[];
+  /** Ramp payments made outside Ramp that are in Carbon by now. */
+  settledOutside: string[];
+};
+
+/**
+ * The paid-bill listing of one payments run. An install that reads every paid
+ * bill (`readsEveryPaidBill`) keeps only the bills Carbon knows, and settles
+ * Ramp's reversals and the bills paid outside Ramp before the run records the
+ * rest. Any other install reads the bills Ramp holds as synced, as it always
+ * did.
+ */
+export function readPaidRampBills(
+  ctx: RampSyncContext,
+  ramp: RampClient,
+  entityId: string | undefined
+) {
+  const everyPaidBill = readsEveryPaidBill(ctx.metadata);
+  const standing = new StandingPayments();
+  return {
+    /** Each page's bills in scope that the run looks at. */
+    async *pages(): AsyncGenerator<RampBill[]> {
+      const query = paidBillQuery(ctx.metadata);
+      // Any other install lists bills as it always did: one Ramp sends in
+      // another form still records its payment.
+      const listing = everyPaidBill
+        ? ramp.listBills(query)
+        : (ramp.listProviderBills(query) as AsyncGenerator<RampBill[]>);
+      for await (const page of listing) {
+        const inScope = page.filter((bill) =>
+          isRampEntityInScope(entityId, bill.entity_id)
+        );
+        const bills = everyPaidBill
+          ? await keepKnownBills(ctx, inScope)
+          : inScope;
+        for (const bill of bills) standing.add(bill);
+        yield bills;
+      }
+    },
+
+    /**
+     * Take out of the paid bills the ones the run must not record, after every
+     * page is read: one Ramp payment can pay bills on different pages.
+     */
+    async settle(paid: RampBill[]): Promise<SettledPaidBills> {
+      const paidOutside = everyPaidBill ? paid.filter(isPaidOutsideRamp) : [];
+      const outside = await sortBillsPaidOutsideRamp(ctx, paidOutside);
+      const settled: SettledPaidBills = {
+        pending: paid.filter((bill) => !paidOutside.includes(bill)),
+        failed: [],
+        unbooked: outside.open,
+        reversed: [],
+        settledOutside: outside.settled
+      };
+      if (!everyPaidBill) return settled;
+
+      // Before recording: a replacement payment settles an invoice only once
+      // the payment it replaces is off it.
+      const reversal = await voidReversedRampPayments(ctx, ramp, standing);
+      settled.failed.push(...reversal.failed);
+      settled.reversed.push(...reversal.voided);
+      const voidedByHand = await findPaymentsVoidedByHand(
+        ctx,
+        settled.pending.flatMap((bill) =>
+          bill.payment?.id ? [bill.payment.id] : []
+        )
+      );
+      for (const [id, readableId] of voidedByHand) {
+        settled.failed.push({
+          id,
+          message: `Ramp shows this bill as paid, but its payment ${readableId} was voided in Carbon. Record the payment again in Carbon if the void was a mistake.`
+        });
+      }
+      const held = new Set([
+        ...voidedByHand.keys(),
+        ...reversal.failed.map((item) => item.id)
+      ]);
+      settled.pending = settled.pending.filter(
+        (bill) => !held.has(bill.payment?.id ?? "")
+      );
+      return settled;
+    },
+
+    /** Call once the run has recorded these Ramp payments. */
+    async recorded(rampPaymentIds: string[]): Promise<void> {
+      if (everyPaidBill) await clearReversedMark(ctx, rampPaymentIds);
+    }
+  };
 }
