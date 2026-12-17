@@ -32,6 +32,7 @@ import {
   Tr,
   useDisclosure
 } from "@carbon/react";
+import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useMemo, useState } from "react";
 import { LuEye, LuFilePen, LuPlus } from "react-icons/lu";
@@ -109,11 +110,7 @@ export default function RentalInvoices({
 
   const newInvoice = useDisclosure();
   const [previewed, setPreviewed] = useState<Previewed | null>(null);
-  // Bumped when the template editor closes: an open preview reloads.
-  const [templateVersion, setTemplateVersion] = useState(0);
-  const template = useDocumentEditModal("rentalAgreementInvoice", id, () =>
-    setTemplateVersion((v) => v + 1)
-  );
+  const template = useDocumentEditModal("rentalAgreementInvoice", id);
 
   const issued = useMemo(
     () => issuedInvoices(periods, charges, invoiceLinks),
@@ -188,7 +185,7 @@ export default function RentalInvoices({
       <InvoicePreviewDrawer
         agreementId={id}
         previewed={previewed}
-        templateVersion={templateVersion}
+        templateVersion={template.version}
         onClose={() => setPreviewed(null)}
         onEditTemplate={template.canEdit ? template.openEditor : undefined}
       />
@@ -523,8 +520,9 @@ function pdfSrc(agreementId: string, previewed: Previewed, version: number) {
 function coversOf(
   lines: { serviceStartDate: string | null; serviceEndDate: string | null }[]
 ): Covers {
-  const starts = lines.flatMap((l) => l.serviceStartDate ?? []).sort();
-  const ends = lines.flatMap((l) => l.serviceEndDate ?? []).sort();
+  const byDay = (a: string, b: string) => parseDate(a).compare(parseDate(b));
+  const starts = lines.flatMap((l) => l.serviceStartDate ?? []).sort(byDay);
+  const ends = lines.flatMap((l) => l.serviceEndDate ?? []).sort(byDay);
   if (starts.length === 0 || ends.length === 0) return null;
   return { from: starts[0], to: ends[ends.length - 1] };
 }

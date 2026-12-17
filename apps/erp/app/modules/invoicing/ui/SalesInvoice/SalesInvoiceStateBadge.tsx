@@ -12,7 +12,7 @@ import type { ComponentProps } from "react";
 import { Link } from "react-router";
 import { useCompanyToday } from "~/hooks/useCompanyTimeZone";
 import {
-  isAutomateDayHere,
+  hasAutomateDayCome,
   type SalesInvoiceState,
   type SalesInvoiceStateFields
 } from "~/modules/invoicing/invoicing.utils";
@@ -66,7 +66,7 @@ function useStateText(
     case "Scheduled":
       // Its posting day has come: today's run may already be past, so the
       // badge names the next run rather than a day.
-      return isAutomateDayHere(invoice.automateOn, today)
+      return hasAutomateDayCome(invoice.automateOn, today)
         ? {
             label: t`Posts next run`,
             tooltip: t`Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner.`

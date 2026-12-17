@@ -9,7 +9,7 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import { lazy, type ReactNode, Suspense } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { LuFilePen } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
 import { documentEditPermissions } from "~/modules/settings/settings.utils";
@@ -24,12 +24,18 @@ const DocumentEditModal = lazy(() => import("./DocumentEditModalContent"));
  */
 export function useDocumentEditModal(
   documentType: DocumentEditType,
-  documentId: string | undefined,
-  /** After the editor closes, e.g. to reload a preview of the document. */
-  onClosed?: () => void
-): { canEdit: boolean; openEditor: () => void; modal: ReactNode } {
+  documentId: string | undefined
+): {
+  canEdit: boolean;
+  openEditor: () => void;
+  modal: ReactNode;
+  /** Goes up each time the editor closes: a preview URL that carries it
+   *  reloads with the edit. */
+  version: number;
+} {
   const permissions = usePermissions();
   const editor = useDisclosure();
+  const [version, setVersion] = useState(0);
   const canEdit =
     Boolean(documentId) &&
     permissions.has(documentEditPermissions[documentType]);
@@ -37,6 +43,7 @@ export function useDocumentEditModal(
   return {
     canEdit,
     openEditor: editor.onOpen,
+    version,
     modal:
       canEdit && documentId && editor.openCount > 0 ? (
         <Suspense fallback={null}>
@@ -47,7 +54,7 @@ export function useDocumentEditModal(
             open={editor.isOpen}
             onClose={() => {
               editor.onClose();
-              onClosed?.();
+              setVersion((v) => v + 1);
             }}
           />
         </Suspense>

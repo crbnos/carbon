@@ -11,6 +11,7 @@ import type { Database } from "@carbon/database";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { round } from "@carbon/database/precision";
 import { wholeRateUnits } from "@carbon/database/rental-periods";
+import { parseDate } from "@internationalized/date";
 import { formatDate } from "./date";
 
 type Enums = Database["public"]["Enums"];
@@ -130,10 +131,14 @@ export function earlyInvoiceAutomateOn(args: {
   mode: InvoiceAutomation;
   holdReason: string | null;
 }): { automateOn: string; postsOn: string | null } {
-  // YYYY-MM-DD strings compare as dates.
-  const firstDueOn = args.dueOns.filter(Boolean).sort()[0];
-  const automateOn =
-    firstDueOn && firstDueOn > args.today ? firstDueOn : args.today;
+  const today = parseDate(args.today);
+  const firstDueOn = args.dueOns
+    .filter(Boolean)
+    .map((dueOn) => parseDate(dueOn))
+    .sort((a, b) => a.compare(b))[0];
+  const automateOn = (
+    firstDueOn && firstDueOn.compare(today) > 0 ? firstDueOn : today
+  ).toString();
   return {
     automateOn,
     postsOn:

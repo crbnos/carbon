@@ -657,7 +657,7 @@ export type SalesInvoiceSendState =
   | "Sent via Stripe"
   | "Sending"
   | "Not sent"
-  | "Unsent";
+  | "Never sent";
 
 /**
  * How long a queued invoice send may take before it counts as failed. The
@@ -705,7 +705,7 @@ export function salesInvoiceSendState(
   // A queued send clears the last error, so an error beside a queue is older.
   // A queue nothing ended in time (the job never ran, or its failure write
   // failed) is a failed send. The salesInvoices view's needsReview counts it
-  // too, with the same 15 minutes.
+  // too, with the same timeout (pinned by send-sales-invoice.test.ts).
   if (invoice.sendQueuedAt) {
     return isSalesInvoiceSendInFlight(invoice.sendQueuedAt, asOf)
       ? "Sending"
@@ -713,7 +713,7 @@ export function salesInvoiceSendState(
   }
   // As the view's needsReview reads it: an empty error is still an error.
   if (invoice.sendError !== null) return "Not sent";
-  return "Unsent";
+  return "Never sent";
 }
 
 export type SalesInvoiceState =
@@ -723,7 +723,7 @@ export type SalesInvoiceState =
   | "Scheduled"
   | "Posted"
   | "Voided"
-  | Exclude<SalesInvoiceSendState, "Unsent">;
+  | Exclude<SalesInvoiceSendState, "Never sent">;
 
 /** The one label an invoice's state reads as at `asOf` (an ISO instant). */
 export function salesInvoiceState(
@@ -732,7 +732,7 @@ export function salesInvoiceState(
 ): SalesInvoiceState {
   const sendState = salesInvoiceSendState(invoice, asOf);
   if (invoice.status === "Voided") return "Voided";
-  if (sendState === "Unsent") return "Posted";
+  if (sendState === "Never sent") return "Posted";
   if (sendState) return sendState;
   // A post that crashed can leave its claim Pending until automation puts it back.
   if (invoice.status === "Pending") return "Pending";
@@ -765,14 +765,16 @@ export function canSendSalesInvoice(
   asOf: string
 ): boolean {
   const sendState = salesInvoiceSendState(invoice, asOf);
-  return sendState === "Unsent" || sendState === "Not sent";
+  return sendState === "Never sent" || sendState === "Not sent";
 }
 
 /** Whether a draft's `automateOn` day has come on the company's `today` (an
  *  ISO date): the next daily run posts it. */
-export function isAutomateDayHere(
+export function hasAutomateDayCome(
   automateOn: string | null,
   today: string
 ): boolean {
-  return automateOn !== null && automateOn <= today;
+  return (
+    automateOn !== null && parseDate(automateOn).compare(parseDate(today)) <= 0
+  );
 }

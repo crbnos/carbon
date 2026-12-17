@@ -686,7 +686,7 @@ describe("salesInvoiceState", () => {
   it("a posted invoice with no send is Posted and can be sent", () => {
     expect(decide(invoice())).toEqual({
       state: "Posted",
-      sendState: "Unsent",
+      sendState: "Never sent",
       canSend: true
     });
   });

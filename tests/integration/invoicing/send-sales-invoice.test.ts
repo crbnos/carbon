@@ -19,7 +19,10 @@ import {
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { sendSalesInvoice } from "~/modules/invoicing/invoicing.server";
-import { salesInvoiceSendInFlightSince } from "~/modules/invoicing/invoicing.utils";
+import {
+  SALES_INVOICE_SEND_TIMEOUT_MINUTES,
+  salesInvoiceSendInFlightSince
+} from "~/modules/invoicing/invoicing.utils";
 
 const INVOICING = { invoicing: "all" } as const;
 
@@ -162,4 +165,40 @@ test("a send while another may still be running is refused, and one after it tim
     invoiceId
   });
   expect(emailsOf(company, invoiceId)).toHaveLength(1);
+});
+
+// The salesInvoices view states the timeout in SQL: it must agree with the
+// constant the badge and Send read, or the list and the invoice disagree.
+test("the invoice list counts a send for review once the badge reads Not sent", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await postServiceInvoice(company);
+  const needsReviewAfter = async (minutes: number) => {
+    await seedBatch(company, (trx) =>
+      trx
+        .updateTable("salesInvoice")
+        .set({
+          sendQueuedAt: sql`now() - make_interval(mins => ${minutes})`,
+          sendVia: "Email"
+        })
+        .where("id", "=", invoiceId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    );
+    const row = await client
+      .from("salesInvoices")
+      .select("needsReview")
+      .eq("id", invoiceId)
+      .eq("companyId", company.companyId)
+      .single();
+    return row.data?.needsReview;
+  };
+
+  expect(await needsReviewAfter(SALES_INVOICE_SEND_TIMEOUT_MINUTES - 1)).toBe(
+    false
+  );
+  expect(await needsReviewAfter(SALES_INVOICE_SEND_TIMEOUT_MINUTES + 1)).toBe(
+    true
+  );
 });

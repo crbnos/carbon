@@ -35,7 +35,7 @@ import Money from "~/components/Money";
 import PdfPreview from "~/components/PdfPreview";
 import SegmentedControl from "~/components/SegmentedControl";
 import { useBaseCurrency, useCompanyToday } from "~/hooks";
-import { isAutomateDayHere } from "~/modules/invoicing/invoicing.utils";
+import { hasAutomateDayCome } from "~/modules/invoicing/invoicing.utils";
 import {
   RENTAL_EARLY_INVOICE_MAX_PERIODS,
   rentalEarlyInvoiceValidator
@@ -102,11 +102,7 @@ function RentalInvoiceBody({
     setPeriods(n);
     showPdfFor(n);
   };
-  // Bumped when the template editor closes: the PDF reloads with its edits.
-  const [templateVersion, setTemplateVersion] = useState(0);
-  const template = useDocumentEditModal("rentalAgreementInvoice", id, () =>
-    setTemplateVersion((v) => v + 1)
-  );
+  const template = useDocumentEditModal("rentalAgreementInvoice", id);
 
   // A read keyed by its URL: a new N loads a new preview, and the last one
   // stays on screen while it loads.
@@ -128,7 +124,7 @@ function RentalInvoiceBody({
   const [chosen, setChosen] = useState<Outcome>("Schedule");
   const outcome: Outcome = canSchedule ? chosen : "Draft";
 
-  const pdfSrc = `${path.to.file.rentalInvoicePreview(id, pdfPeriods)}&v=${templateVersion}`;
+  const pdfSrc = `${path.to.file.rentalInvoicePreview(id, pdfPeriods)}&v=${template.version}`;
 
   return (
     <>
@@ -360,7 +356,7 @@ function OutcomeText({
 }) {
   if (outcome === "Schedule" && postsOn) {
     // Its day has come: today's run may already be past, so name the next.
-    if (isAutomateDayHere(postsOn, today)) {
+    if (hasAutomateDayCome(postsOn, today)) {
       return (
         <Trans>
           The next daily run posts it and sends it as the agreement's Invoicing

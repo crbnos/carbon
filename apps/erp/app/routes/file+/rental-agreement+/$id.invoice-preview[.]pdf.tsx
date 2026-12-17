@@ -3,11 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import { rentalEarlyInvoiceValidator } from "~/modules/sales/sales.models";
 import { renderRentalInvoicePreviewPdf } from "~/modules/sales/sales.pdf";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
+
+const logger = getLogger("erp", "rental-agreement", "pdf");
 
 /** The invoice "Invoice the next N periods" would draft, as a PDF, printed
  *  with the agreement's invoice edit. Nothing is saved. */
@@ -30,6 +33,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     rentalAgreementId: id,
     periods: input.data.periods
   });
+  // A refusal ("Nothing is left to invoice") is the person's to read; a
+  // failed read is ours.
+  if (preview.error?.category === "internal") {
+    logger.error("Failed to preview the rental invoice", {
+      companyId,
+      rentalAgreementId: id,
+      error: preview.error
+    });
+  }
   if (preview.error || preview.data.lines.length === 0) {
     throw new Response(
       preview.error?.message ?? "Nothing is left to invoice.",

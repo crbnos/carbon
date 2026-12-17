@@ -1276,6 +1276,7 @@ export const RENTAL_AGREEMENTS: RentalAgreementSpec[] = [
   {
     key: "active",
     customer: "State Emergency Response Agency",
+    customerReference: "SERA-2026-0147",
     primaryContact: "Lindqvist",
     contacts: [{ contact: "Ortiz", role: "Site contact" }],
     status: "Active",

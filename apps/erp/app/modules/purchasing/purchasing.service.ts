@@ -933,13 +933,13 @@ export async function getOpenPurchaseOrderTotal(
 ) {
   // The purchaseOrders view converts supplier shipping to the base currency;
   // one SUM keeps it the same number the order list shows.
-  const { rows } = await sql<{ total: string }>`
+  const { rows } = await sql<{ total: number }>`
     SELECT COALESCE(SUM("orderTotal"), 0) AS total
     FROM "purchaseOrders"
     WHERE "companyId" = ${companyId}
       AND status = ANY(${[...purchaseOrderStatus.sets.open]})
   `.execute(db);
-  return round(Number(rows[0]?.total ?? 0));
+  return round(rows[0]?.total ?? 0);
 }
 
 export async function getPurchasingDocumentsAssignedToMe(

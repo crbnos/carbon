@@ -18742,6 +18742,9 @@ async function insertRentalInvoice(
     .where("c.companyId", "=", companyId)
     .execute();
 
+  const lineIdBySortOrder = new Map(
+    insertedLines.map((row) => [row.sortOrder, row.id])
+  );
   // In the drafting transaction, before any post, PDF or email reads it.
   await copyDocumentEdit(trx, {
     companyId,
@@ -18751,9 +18754,10 @@ async function insertRentalInvoice(
     mapValueEdits: (edits) =>
       rentalInvoiceValueEdits(
         edits,
-        insertedLines.map((row) => ({
-          ...lines[row.sortOrder - 1]!,
-          id: row.id
+        // RETURNING promises no order: each line's id by its sortOrder.
+        lines.map((line, index) => ({
+          ...line,
+          id: lineIdBySortOrder.get(index + 1)!
         }))
       )
   });

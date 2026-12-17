@@ -516,8 +516,7 @@ async function hasFiledInvoicePdf(
   companyId: string,
   invoiceId: string,
   /** The invoice's number, which names its PDF. */
-  readableId: string | null,
-  companyName: string
+  readableId: string | null
 ): Promise<boolean> {
   if (!readableId) return false;
   const filed = await client
@@ -529,10 +528,12 @@ async function hasFiledInvoicePdf(
   if (filed.error) throw new Error(filed.error.message);
   // Only the invoice's own PDF, not a file a person attached: a Post files
   // it as `storedDocumentPdfName`, this job as `<company> - <number>.pdf`
-  // (`loadSalesInvoiceDocument`'s file name).
-  const jobPdfName = `${companyName} - ${readableId}.pdf`;
+  // (`loadSalesInvoiceDocument`'s file name). The company part is not
+  // matched: a company renamed since would file the PDF twice.
+  const jobPdfSuffix = ` - ${readableId}.pdf`;
   return filed.data.some(
-    ({ name }) => isStoredDocumentPdf(name, [readableId]) || name === jobPdfName
+    ({ name }) =>
+      isStoredDocumentPdf(name, [readableId]) || name.endsWith(jobPdfSuffix)
   );
 }
 
@@ -865,8 +866,7 @@ async function emailLockedInvoice(
       client,
       companyId,
       invoiceId,
-      invoice.data.invoiceId,
-      company.data.name
+      invoice.data.invoiceId
     );
 
     // Filed once, by the post or an earlier run: an unfiled one is filed here.

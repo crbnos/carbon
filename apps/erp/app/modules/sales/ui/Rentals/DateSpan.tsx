@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { parseDate } from "@internationalized/date";
 import { DateTime } from "~/components";
 
 /** A start and end date on one line; in one year the year is said once:
  *  "1 Nov – 30 Nov 2026". */
 export default function DateSpan({ from, to }: { from: string; to: string }) {
-  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  const sameYear = parseDate(from).year === parseDate(to).year;
   return (
     <span className="whitespace-nowrap tabular-nums">
       <DateTime
