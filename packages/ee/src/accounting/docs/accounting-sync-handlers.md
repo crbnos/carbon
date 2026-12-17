@@ -73,12 +73,16 @@ Rillet:
 
 QuickBooks Online:
 
-- A repeated `requestid` replays the stored create, even of a record since deleted (a person re-creates it: `recreateDeletedRemote`). A refused create is not stored (`QboCreateRetry`).
+- A repeated `requestid` replays the stored create, even of a record since deleted (a person re-creates it: `recreateDeletedRemote`). It may replay a refusal too, so a retry refused with a validation fault or closed books asks again under the attempt's own key (`QboCreateRetry`).
+- A 425 means the same `requestid` is still in flight; the create waits and asks again, and gets the first create's answer (`isQboRequestInFlight`).
 - A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
-- Closed books answer 6200 (create) or 6210 (update): PERIOD_LOCKED (`toQboPeriodLockedError`).
+- Closed books answer 6200 (create) or 6210 (update), for a void or delete too: PERIOD_LOCKED (`toQboPeriodLockedError`).
+- An invoice or bill whose number QuickBooks already has links to that document when its party and total in the document's currency match, else parks DOCUMENT_NUMBER_CONFLICT (`pickDocumentCounterpart`).
 - A payment discount or write-off goes as a journal entry the QuickBooks payment applies (`qboSettlementAdjustmentEntry`); voiding the payment deletes it.
 - It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
 - With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency, so a foreign-currency invoice, bill, credit, card charge or reimbursement parks PROVIDER_SETTING (`qboCurrencyRefusal`).
+- A customer or vendor's currency is fixed when it is created: a foreign party goes with its currency only while multicurrency is on (`qboPartyCurrencyRef`).
+- When Preferences cannot be read, the profile stored at connect decides; a record whose currency neither settles waits and is retried, not failed (`qboCurrencyUndecided`).
 - `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).
 
 Dimensions:
