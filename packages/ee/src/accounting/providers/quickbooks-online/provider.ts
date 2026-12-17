@@ -1642,27 +1642,6 @@ export class QboProvider extends BaseProvider {
   }
 
   /**
-   * Home currency units for one unit of `currencyCode` on `date` (YYYY-MM-DD),
-   * the rate QuickBooks gives a document that names none. Null when QuickBooks
-   * has no rate, which includes a company with multicurrency off.
-   */
-  async getExchangeRate(
-    currencyCode: string,
-    date: string
-  ): Promise<number | null> {
-    const params = new URLSearchParams({
-      sourcecurrencycode: currencyCode,
-      asofdate: date
-    });
-    const response = await this.request<{ ExchangeRate?: { Rate?: number } }>(
-      "GET",
-      `/exchangerate?${params.toString()}`
-    );
-    const rate = response.data?.ExchangeRate?.Rate;
-    return typeof rate === "number" && rate > 0 ? rate : null;
-  }
-
-  /**
    * The trial balance as at `date` (YYYY-MM-DD), accrual basis, one row per
    * account (GET /reports/TrialBalance). Only `end_date` is sent: balance
    * sheet accounts are cumulative to it and profit and loss accounts run

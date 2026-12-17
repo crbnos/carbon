@@ -51,6 +51,7 @@ import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
+import { MAX_REDRIVE_ATTEMPTS } from "./accounting-sync-operations";
 import {
   attachBillDocuments,
   type DatedSyncItem,
@@ -238,6 +239,11 @@ type OrderBillRun = {
   /** Null when no accounting integration is connected to Carbon. */
   accountsByRemoteId: ReadonlyMap<string, string> | null;
   accountingIntegrationId: string | undefined;
+  /**
+   * Foreign bills that reached the accounting system after Carbon read them:
+   * the bill's id there, by its id in Ramp.
+   */
+  arrived: Map<string, string>;
 };
 
 async function buildOrderBillLines(
@@ -399,7 +405,8 @@ async function importOrderBill(
     mappingMetadata: importedRampBillMetadata({
       fingerprint: rampBillFingerprint(bill),
       currencyCode,
-      coding
+      coding,
+      remoteBillId: bill.remote_id
     })
   });
   const billDate = rampBillPostingDate(bill);
@@ -515,6 +522,13 @@ async function syncOrderBill(
         return null;
       }
       if (known.imported.fingerprint === rampBillFingerprint(bill)) {
+        if (
+          bill.remote_id &&
+          !known.imported.remoteBillId &&
+          known.imported.currencyCode !== ctx.baseCurrency
+        ) {
+          run.arrived.set(bill.id, bill.remote_id);
+        }
         if (isPostedRampBill(known.status)) {
           return {
             skip: {
@@ -559,24 +573,21 @@ async function syncOrderBill(
   }
 }
 
-/**
- * Send the adjustment of an invoice posted before it was linked to its bill.
- * Its journal was recorded as excluded, because payables are Ramp's to post,
- * and a journal with an outcome is not planned again.
- */
-async function sendLinkedBillAdjustment(
-  run: OrderBillRun,
-  invoiceRowId: string
-): Promise<void> {
-  const { ctx, accountingIntegrationId } = run;
-  if (
-    !ctx.metadata.sync.pushBillAdjustments ||
-    !accountingIntegrationId ||
-    !BILL_ADJUSTMENT_PROVIDERS.has(accountingIntegrationId)
-  ) {
-    return;
-  }
-  await ctx.db
+/** The accounting integration that takes bill adjustments, if one does. */
+const adjustedIntegration = ({ ctx, accountingIntegrationId }: OrderBillRun) =>
+  ctx.metadata.sync.pushBillAdjustments &&
+  accountingIntegrationId &&
+  BILL_ADJUSTMENT_PROVIDERS.has(accountingIntegrationId)
+    ? accountingIntegrationId
+    : null;
+
+/** Journals that went out with this reason and are to be sent again. */
+const sendJournalsAgain = (
+  ctx: RampSyncContext,
+  integration: string,
+  errorCode: "FAMILY_OFF" | "DEPENDENCY_FAILED"
+) =>
+  ctx.db
     .updateTable("accountingSyncOperation")
     .set({
       status: "Pending",
@@ -586,11 +597,25 @@ async function sendLinkedBillAdjustment(
       updatedAt: datetime.timestamp()
     })
     .where("companyId", "=", ctx.companyId)
-    .where("integration", "=", accountingIntegrationId)
+    .where("integration", "=", integration)
     .where("entityType", "=", "journalEntry")
     .where("direction", "=", "push-to-accounting")
     .where("status", "in", accountingSyncOperationStatus.from("Pending"))
-    .where("errorCode", "=", "FAMILY_OFF")
+    .where("errorCode", "=", errorCode);
+
+/**
+ * Send the adjustment of an invoice posted before it was linked to its bill.
+ * Its journal was recorded as excluded, because payables are Ramp's to post,
+ * and a journal with an outcome is not planned again.
+ */
+async function sendLinkedBillAdjustment(
+  run: OrderBillRun,
+  invoiceRowId: string
+): Promise<void> {
+  const { ctx } = run;
+  const integration = adjustedIntegration(run);
+  if (!integration) return;
+  await sendJournalsAgain(ctx, integration, "FAMILY_OFF")
     .where("entityId", "in", (eb) =>
       eb
         .selectFrom("journalLine")
@@ -598,6 +623,60 @@ async function sendLinkedBillAdjustment(
         .where("journalLine.companyId", "=", ctx.companyId)
         .where("journalLine.documentType", "=", "Invoice")
         .where("journalLine.documentId", "=", invoiceRowId)
+    )
+    .execute();
+}
+
+/**
+ * Send the adjustments of foreign bills that waited for the bill itself. Ramp
+ * puts a bill in the accounting system after it is approved, often after
+ * Carbon posted it, and only the bill there says what it was converted to. One
+ * that went away meanwhile is released too, to record that nothing is due.
+ */
+async function sendWaitingBillAdjustments(run: OrderBillRun): Promise<void> {
+  const { ctx, arrived } = run;
+  const integration = adjustedIntegration(run);
+  if (!integration) return;
+  if (arrived.size > 0) {
+    const bills = sql.join(
+      [...arrived].map(
+        ([billId, remoteBillId]) =>
+          sql`(${billId}::text, ${remoteBillId}::text)`
+      )
+    );
+    await sql`
+      UPDATE "externalIntegrationMapping" AS mapping
+      SET "metadata" = jsonb_set(mapping."metadata", '{importedBill,remoteBillId}', to_jsonb(arrived."remoteBillId"))
+      FROM (VALUES ${bills}) AS arrived ("billId", "remoteBillId")
+      WHERE mapping."companyId" = ${ctx.companyId}
+        AND mapping."integration" = 'ramp'
+        AND mapping."entityType" = ${RAMP_BILL_ENTITY}
+        AND mapping."externalId" = arrived."billId"
+        AND mapping."metadata"->'importedBill' IS NOT NULL`.execute(ctx.db);
+  }
+  await sendJournalsAgain(ctx, integration, "DEPENDENCY_FAILED")
+    .where("attemptCount", "<", MAX_REDRIVE_ATTEMPTS)
+    .where("entityId", "in", (eb) =>
+      eb
+        .selectFrom("journalLine")
+        .innerJoin("externalIntegrationMapping as mapping", (join) =>
+          join
+            .onRef("mapping.entityId", "=", "journalLine.documentId")
+            .onRef("mapping.companyId", "=", "journalLine.companyId")
+        )
+        .select("journalLine.journalId")
+        .where("journalLine.companyId", "=", ctx.companyId)
+        .where("journalLine.documentType", "=", "Invoice")
+        .where("mapping.integration", "=", "ramp")
+        .where((on) =>
+          on.or([
+            on("mapping.entityType", "=", RAMP_VOIDED_BILL_ENTITY),
+            on.and([
+              on("mapping.entityType", "=", RAMP_BILL_ENTITY),
+              sql<boolean>`"mapping"."metadata"->'importedBill'->>'remoteBillId' IS NOT NULL`
+            ])
+          ])
+        )
     )
     .execute();
 }
@@ -688,7 +767,8 @@ async function acceptHandLink(
     mappingMetadata: importedRampBillMetadata({
       fingerprint: rampBillFingerprint(bill),
       currencyCode,
-      coding
+      coding,
+      remoteBillId: bill.remote_id
     })
   });
   const posted = await postRampInvoice(ctx, staged.invoiceRowId);
@@ -806,7 +886,8 @@ export async function syncRampOrderBills(
       ctx,
       ramp,
       accountsByRemoteId,
-      accountingIntegrationId
+      accountingIntegrationId,
+      arrived: new Map()
     };
 
     const handled = new Set<string>();
@@ -853,6 +934,7 @@ export async function syncRampOrderBills(
     }
     for (const page of pages) await syncPage(page, "known");
     for (const page of pages) await syncPage(page, "all");
+    await sendWaitingBillAdjustments(run);
     await clearSettledRampRows(
       ctx,
       RAMP_BILL_ENTITY,

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   bookedAmounts,
   buildBillAdjustmentLines,
+  isBookedBillCurrent,
   readExternalBillCoding,
   remoteAccountKey
 } from "./bill-adjustment";
@@ -184,12 +185,18 @@ describe("bookedAmounts", () => {
     amount
   }));
 
-  it("takes a base currency bill's amounts as they are", () => {
-    expect(bookedAmounts(coding, 100, null)).toEqual([40, 60]);
+  it("takes a bill's amounts as they are", () => {
+    expect(bookedAmounts(coding, 100)).toEqual([40, 60]);
   });
+});
 
-  it("converts a foreign bill at the accounting system's rate", () => {
-    expect(bookedAmounts(coding, 110, 1.125)).toEqual([45, 67.5]);
+describe("isBookedBillCurrent", () => {
+  it.each([
+    ["the same bill at another rate", 85.4, 86.81, true],
+    ["a bill before its quantity was raised", 8.54, 86.81, false],
+    ["no amount", 0, 86.81, false]
+  ])("%s", (_, booked, payables, current) => {
+    expect(isBookedBillCurrent(booked, payables)).toBe(current);
   });
 });
 

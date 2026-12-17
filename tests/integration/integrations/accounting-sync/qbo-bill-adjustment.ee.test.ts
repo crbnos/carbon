@@ -42,21 +42,24 @@ let api: ReturnType<typeof rampApi>;
 let entries: QboEntry[];
 /** Everything else QuickBooks was asked to write. */
 let otherWrites: string[];
-/** QuickBooks' rate for a foreign bill, by currency. */
-let rates: Record<string, number>;
+/** Ramp's bills in QuickBooks, by their id there. */
+let ledgerBills: Record<string, object>;
 
 beforeEach(() => {
   api = rampApi();
   entries = [];
   otherWrites = [];
-  rates = {};
+  ledgerBills = {};
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (!url.host.endsWith("quickbooks.api.intuit.com"))
       return api.fetch(input, init);
-    if (url.pathname.endsWith("/exchangerate")) {
-      const rate = rates[url.searchParams.get("sourcecurrencycode")!];
-      return Response.json(rate ? { ExchangeRate: { Rate: rate } } : {});
+    const billId = /\/bill\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (billId && (init?.method ?? "GET") === "GET") {
+      const Bill = ledgerBills[billId];
+      return Bill
+        ? Response.json({ Bill })
+        : Response.json({ Fault: { Error: [] } }, { status: 400 });
     }
     if ((init?.method ?? "GET") === "GET")
       return Response.json({ QueryResponse: {} });
@@ -370,13 +373,14 @@ test("a line the bill leaves uncoded parks the adjustment with the reason", asyn
   ]);
 });
 
-/** The order in euros, which Carbon converts at 1 and QuickBooks at `rate`. */
+/**
+ * The order in euros, which Carbon converts at 1, and its bill of 100.
+ * `sendBill` is Ramp putting the bill in QuickBooks.
+ */
 async function connectedInEuros(
-  args: Parameters<typeof createReceivedOrder>,
-  rate: number | null
+  ...args: Parameters<typeof createReceivedOrder>
 ) {
   const t = await connected(args);
-  if (rate !== null) rates.EUR = rate;
   await t.db
     .updateTable("purchaseOrder")
     .set({ currencyCode: "EUR" })
@@ -416,21 +420,40 @@ async function connectedInEuros(
     amount: amount * 100,
     currency_code: "EUR"
   });
-  api.bills = [
-    t.bill([{ ...t.orderLineOf(100), amount: euros(100) } as BillLine], {
-      amount: euros(100)
-    })
-  ];
-  return t;
+  const bill = t.bill(
+    [{ ...t.orderLineOf(100), amount: euros(100) } as BillLine],
+    { amount: euros(100) }
+  );
+  api.bills = [bill];
+  return {
+    ...t,
+    /** Ramp puts the bill in QuickBooks, which then holds `amount` of it. */
+    sendBill: (amount: number, currency: object = {}) => {
+      ledgerBills["932"] = {
+        Id: "932",
+        ...currency,
+        Line: [
+          {
+            Amount: amount,
+            DetailType: "AccountBasedExpenseLineDetail",
+            AccountBasedExpenseLineDetail: { AccountRef: { value: "85" } }
+          }
+        ]
+      };
+      api.bills = [{ ...bill, remote_id: "932" } as RampBill];
+    }
+  };
 }
 
 test.for([
-  ["a higher rate leaves a loss", 1.1, "71", 10],
-  ["a lower rate leaves a gain", 0.9, "70", -10]
+  ["in dollars at more than Carbon", [103.4], "71", 3.4],
+  ["in dollars at less than Carbon", [98.6], "70", -1.4],
+  ["in euros", [100, { ExchangeRate: 1.034 }], "71", 3.4]
 ] as const)(
-  "a foreign bill QuickBooks converted at %s",
-  async ([, rate, account, amount], { db, client }) => {
-    const t = await connectedInEuros([db, client, api], rate);
+  "a foreign bill that is in QuickBooks %s",
+  async ([, [inBooks, currency], account, amount], { db, client }) => {
+    const t = await connectedInEuros(db, client, api);
+    t.sendBill(inBooks, currency);
 
     expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
 
@@ -442,20 +465,88 @@ test.for([
   }
 );
 
-test("a foreign bill waits with the reason when QuickBooks has no rate", async ({
+test("a foreign bill that is not in QuickBooks yet is adjusted after it arrives", async ({
   db,
   client
 }) => {
-  const t = await connectedInEuros([db, client, api], null);
+  const t = await connectedInEuros(db, client, api);
 
   expect(await t.run()).toMatchObject({ created: 1, failed: 0 });
-
+  await t.run();
   expect(entries).toEqual([]);
   expect(await t.operations()).toEqual([
     expect.objectContaining({
       status: "Warning",
-      errorMessage: expect.stringContaining("no EUR exchange rate")
+      errorMessage: expect.stringContaining("is not in QuickBooks Online yet")
     })
+  ]);
+
+  t.sendBill(103.4);
+  await t.run();
+  expect(entries).toHaveLength(1);
+  expect(booked(entries[0])).toEqual([
+    ["85", -3.4],
+    ["71", 3.4]
+  ]);
+  await t.run();
+  expect(entries).toHaveLength(1);
+});
+
+test("a foreign bill QuickBooks holds at an old amount waits for the new one", async ({
+  db,
+  client
+}) => {
+  const t = await connectedInEuros(db, client, api);
+  t.sendBill(10.34);
+
+  await t.run();
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({
+      status: "Warning",
+      errorMessage: expect.stringContaining("10.34")
+    })
+  ]);
+
+  t.sendBill(103.4);
+  await t.run();
+  expect(entries).toHaveLength(1);
+});
+
+test("a deleted foreign bill gives back what was sent, though QuickBooks no longer has it", async ({
+  db,
+  client
+}) => {
+  const t = await connectedInEuros(db, client, api);
+  t.sendBill(103.4);
+  await t.run();
+
+  api.bills = [];
+  ledgerBills = {};
+  await t.run();
+
+  expect(entries).toHaveLength(2);
+  expect(booked(entries[1])).toEqual([
+    ["85", 3.4],
+    ["71", -3.4]
+  ]);
+});
+
+test("a foreign bill deleted before it reached QuickBooks is never adjusted", async ({
+  db,
+  client
+}) => {
+  const t = await connectedInEuros(db, client, api);
+  await t.run();
+
+  api.bills = [];
+  await t.run();
+  await t.run();
+
+  expect(entries).toEqual([]);
+  expect((await t.operations()).map(({ status }) => status)).toEqual([
+    "Skipped",
+    "Skipped"
   ]);
 });
 

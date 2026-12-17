@@ -24,17 +24,29 @@ import type { Accounting } from "./types";
 /** Mapping entity types of a bill another system posted: standing, and voided. */
 export const EXTERNAL_BILL_ENTITIES = ["bill", "voidedBill"] as const;
 
+const BillCodingLinesSchema = z.array(
+  z.object({
+    /** The account's id in the accounting system. */
+    accountId: z.string().nullable(),
+    accountName: z.string().nullable(),
+    amount: z.number()
+  })
+);
+
+export type BillCodingLine = z.infer<typeof BillCodingLinesSchema>[number];
+
 /** How the other system coded a bill, in the bill's currency. */
 export const ExternalBillCodingSchema = z.object({
   currencyCode: z.string(),
-  coding: z.array(
-    z.object({
-      /** The account's id in the accounting system. */
-      accountId: z.string().nullable(),
-      accountName: z.string().nullable(),
-      amount: z.number()
-    })
-  )
+  coding: BillCodingLinesSchema,
+  /** The bill's id in the accounting system, once the other system sent it. */
+  remoteBillId: z.string().nullish(),
+  /**
+   * What the accounting system holds for a foreign bill, in the base currency.
+   * Kept from the first adjustment: the void takes back these amounts after the
+   * bill is gone there.
+   */
+  booked: BillCodingLinesSchema.optional()
 });
 
 export type ExternalBillCoding = z.infer<typeof ExternalBillCodingSchema>;
@@ -51,10 +63,12 @@ export function readExternalBillCoding(
 
 /** A bill another system posted, behind one Carbon invoice journal. */
 export type ExternalBill = ExternalBillCoding & {
+  /** The mapping that records the bill. */
+  mappingId: string;
+  /** The bill changed or went away, and its invoice is voided. */
+  voided: boolean;
   readableId: string;
   supplierReference: string | null;
-  /** The day the other system's bill is dated, for its exchange rate. */
-  billDate: string | null;
   baseCurrencyCode: string;
 };
 
@@ -82,9 +96,9 @@ export async function loadExternalBill(
     .select([
       "invoice.invoiceId",
       "invoice.supplierReference",
-      "invoice.dateIssued",
-      "invoice.postingDate",
       "company.baseCurrencyCode",
+      "mapping.id as mappingId",
+      "mapping.entityType",
       "mapping.metadata"
     ])
     .where("line.companyId", "=", args.companyId)
@@ -98,11 +112,31 @@ export async function loadExternalBill(
   if (!row || !coding) return null;
   return {
     ...coding,
+    mappingId: row.mappingId,
+    voided: row.entityType === "voidedBill",
     readableId: row.invoiceId,
     supplierReference: row.supplierReference,
-    billDate: row.dateIssued ?? row.postingDate,
     baseCurrencyCode: row.baseCurrencyCode
   };
+}
+
+/** Keep what the accounting system holds for a foreign bill, for its void. */
+export async function recordBookedBill(
+  database: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    mappingId: string;
+    booked: readonly BillCodingLine[];
+  }
+): Promise<void> {
+  await database
+    .updateTable("externalIntegrationMapping")
+    .set({
+      metadata: sql`jsonb_set("metadata", '{importedBill,booked}', ${JSON.stringify(args.booked)}::jsonb)`
+    })
+    .where("id", "=", args.mappingId)
+    .where("companyId", "=", args.companyId)
+    .execute();
 }
 
 const CENTS = 2;
@@ -196,30 +230,40 @@ export function buildBillAdjustmentLines(args: {
     .map((line) => ({ ...line, amount: fromCents(line.amount) }));
 }
 
+const REMOTE_ACCOUNT = "remote:";
+
 /** Stands for an account that only the accounting system knows. */
 export const remoteAccountKey = (remoteAccountId: string) =>
-  `remote:${remoteAccountId}`;
+  `${REMOTE_ACCOUNT}${remoteAccountId}`;
+
+/** The accounting system's id behind a {@link remoteAccountKey}, else null. */
+export const readRemoteAccountKey = (accountId: string | null | undefined) =>
+  accountId?.startsWith(REMOTE_ACCOUNT)
+    ? accountId.slice(REMOTE_ACCOUNT.length)
+    : null;
 
 /**
- * What the other system debited, in the base currency.
+ * What the other system debited for a base currency bill: its coding, which
+ * adds up to the payables to the cent.
  *
- * @param total - The bill's payables in Carbon, in the base currency. With no
- * `rate` the coding adds up to it to the cent.
- * @param rate - Base units for one unit of the bill's currency, as the
- * accounting system converted the bill. Null for a base currency bill.
+ * @param total - The bill's payables in Carbon.
  * @throws When the coding and the payables differ by more than rounding.
  */
 export function bookedAmounts(
-  coding: ExternalBillCoding["coding"],
-  total: number,
-  rate: number | null
+  coding: readonly BillCodingLine[],
+  total: number
 ): number[] {
-  if (rate !== null) {
-    return coding.map((line) => fromCents(cents(line.amount * rate)));
-  }
   return distributeRoundingResidual(
     coding.map((line) => line.amount),
     total,
     CENTS
   );
 }
+
+/**
+ * Whether the amount the accounting system holds can be this bill at another
+ * exchange rate. After a bill is edited, it can hold the old one for a while,
+ * and an adjustment against that would book the whole edit a second time.
+ */
+export const isBookedBillCurrent = (booked: number, payables: number) =>
+  Math.abs(booked - payables) <= Math.abs(payables) * 0.25;

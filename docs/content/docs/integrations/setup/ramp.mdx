@@ -137,6 +137,9 @@ How bills behave:
   the order's price. A line above the order's price bills the whole line and puts the
   difference in the item's cost. A line below it counts as billing fewer units, so the
   rest of the order line stays open to invoice.
+- **A bill in another currency is adjusted after it is in QuickBooks Online.** Ramp
+  converts it at its own rate, so Carbon reads the amount from the bill there. Until
+  Ramp sends the bill, its adjustment waits in Sync Activity.
 - **Enter the invoice in Ramp, not in Carbon.** Carbon doesn't post an invoice you type
   into it to your accounting system in this mode. Sent to Ramp with **Invoices** on, it
   becomes a draft bill coded to payables, so its cost still doesn't reach your ledger.
