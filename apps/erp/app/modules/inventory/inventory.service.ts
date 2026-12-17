@@ -36748,9 +36748,18 @@ export async function issueMaterial(
             entity
           };
         }
-        if (!material?.parts.some((p) => p.itemId === line.itemId)) {
+        const part = material?.parts.find((p) => p.itemId === line.itemId);
+        if (!part) {
           throw new ValidationRefusal({
             message: "This part cannot be scrapped at this operation"
+          });
+        }
+        // The shelf holds its serials or batches, so a tracked part by count
+        // cannot come off it: the water spider brings one and picks it.
+        if (part.isTracked && replacement !== "Water Spider") {
+          throw new ValidationRefusal({
+            message:
+              "Ask the water spider for a tracked part: its serial or batch is picked when it is issued"
           });
         }
         return {

@@ -8,8 +8,10 @@
 // item flagged `looseKit`, whatever its shelf), the parts inside it. An
 // untracked part is scrapped by count; a tracked one by the serial or batch
 // that was used: those consumed into the material, or into a kit serial
-// consumed into it. Every MES view lists these and the scrapJobPart posting
-// checks against them.
+// consumed into it. A tracked part of a kit with none of its serials or
+// batches recorded is scrapped by count too, and only by the water spider:
+// its replacement's serial or batch is picked when it is issued. Every MES
+// view lists these and the scrapJobPart posting checks against them.
 
 import type { Kysely, KyselyDatabase } from "./client.ts";
 
@@ -22,6 +24,8 @@ export type ScrappablePart = {
   perKit: number | null;
   /** How many the job plans to use on this material. */
   quantity: number;
+  /** A serial- or batch-tracked part of a kit, listed by count. */
+  isTracked: boolean;
 };
 
 /** A serial or batch used on the operation, to scrap by its own identity. */
@@ -154,13 +158,14 @@ export async function getScrappableParts(
           .innerJoin("methodMaterial as mm", "mm.makeMethodId", "method.id")
           .innerJoin("item as i", "i.id", "mm.itemId")
           .where("mm.methodType", "=", "Pull from Inventory")
-          .where("i.itemTrackingType", "=", "Inventory")
+          .where("i.itemTrackingType", "in", ["Inventory", "Serial", "Batch"])
           .groupBy([
             "method.itemId",
             "mm.itemId",
             "i.readableIdWithRevision",
             "i.name",
-            "i.thumbnailPath"
+            "i.thumbnailPath",
+            "i.itemTrackingType"
           ])
           .select((eb) => [
             "method.itemId as kitItemId",
@@ -168,6 +173,7 @@ export async function getScrappableParts(
             "i.readableIdWithRevision",
             "i.name",
             "i.thumbnailPath",
+            "i.itemTrackingType",
             eb.fn.sum<string>("mm.quantity").as("perKit")
           ])
           .orderBy("i.readableIdWithRevision")
@@ -186,7 +192,8 @@ export async function getScrappableParts(
       readableId: part.readableIdWithRevision ?? "",
       name: part.name ?? "",
       thumbnailPath: part.thumbnailPath ?? null,
-      perKit: Number(part.perKit)
+      perKit: Number(part.perKit),
+      isTracked: part.itemTrackingType !== "Inventory"
     });
     partsByKit.set(part.kitItemId!, list);
   }
@@ -225,11 +232,19 @@ export async function getScrappableParts(
         const isKit = kitMaterialIds.has(m.id!);
         const planned = Number(m.estimatedQuantity ?? 0);
         // A kit itself is not a part to scrap and replace: its parts are.
+        const used = trackedByMaterial.get(m.id!) ?? [];
         const parts: ScrappablePart[] = isKit
-          ? (partsByKit.get(m.itemId!) ?? []).map((part) => ({
-              ...part,
-              quantity: (part.perKit ?? 1) * planned
-            }))
+          ? (partsByKit.get(m.itemId!) ?? [])
+              // A tracked part whose serial or batch was recorded in the kit
+              // is scrapped by that serial or batch, not by count.
+              .filter(
+                (part) =>
+                  !part.isTracked || !used.some((e) => e.itemId === part.itemId)
+              )
+              .map((part) => ({
+                ...part,
+                quantity: (part.perKit ?? 1) * planned
+              }))
           : m.itemTrackingType === "Inventory"
             ? [
                 {
@@ -238,7 +253,8 @@ export async function getScrappableParts(
                   name: m.name ?? "",
                   thumbnailPath: m.thumbnailPath ?? null,
                   perKit: null,
-                  quantity: planned
+                  quantity: planned,
+                  isTracked: false
                 }
               ]
             : [];
@@ -248,7 +264,7 @@ export async function getScrappableParts(
           name: m.name ?? "",
           isKit,
           parts,
-          tracked: trackedByMaterial.get(m.id!) ?? []
+          tracked: used
         };
       })
       .filter((m) => m.parts.length > 0 || m.tracked.length > 0)
