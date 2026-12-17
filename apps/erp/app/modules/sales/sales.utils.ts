@@ -1517,3 +1517,28 @@ export function rentalInvoiceValueEdits(
     rows
   });
 }
+
+/** Where the dialog starts: 1 while a Pending period is left, else 0 (the
+ *  due charges alone). A unit treated as a sale is never invoiced early, so
+ *  its periods do not count. */
+export function initialInvoicePeriods(
+  lines: { id: string | null; lessorClassification: string | null }[],
+  periods: {
+    status: string | null;
+    isAdjustment: boolean | null;
+    rentalAgreementLineId: string | null;
+  }[]
+): number {
+  const saleLineIds = new Set(
+    lines
+      .filter((line) => line.lessorClassification === "Sale")
+      .map((line) => line.id)
+  );
+  const hasPendingPeriod = periods.some(
+    (period) =>
+      period.status === "Pending" &&
+      !period.isAdjustment &&
+      !saleLineIds.has(period.rentalAgreementLineId)
+  );
+  return hasPendingPeriod ? 1 : 0;
+}

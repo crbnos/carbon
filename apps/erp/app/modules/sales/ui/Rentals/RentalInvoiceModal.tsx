@@ -38,11 +38,7 @@ import {
 } from "~/modules/sales/sales.models";
 import type { loader } from "~/routes/api+/rental-agreement.$id.invoice-preview";
 import { path } from "~/utils/path";
-import type {
-  RentalAgreement,
-  RentalAgreementLine,
-  RentalBillingPeriod
-} from "./types";
+import type { RentalAgreement } from "./types";
 
 // A preview still loading after this long dims, as the delivery date check
 // does, so a fast answer never flickers.
@@ -51,27 +47,6 @@ const SPINNER_DELAY_MS = 300;
 const PDF_DEBOUNCE_MS = 400;
 
 type Outcome = "Draft" | "Schedule";
-
-/** Where the dialog starts: 1 while a Pending period is left, else 0 (the
- *  due charges alone). A unit treated as a sale is never invoiced early, so
- *  its periods do not count. */
-export function initialInvoicePeriods(
-  lines: RentalAgreementLine[],
-  periods: RentalBillingPeriod[]
-): number {
-  const saleLineIds = new Set(
-    lines
-      .filter((line) => line.lessorClassification === "Sale")
-      .map((line) => line.id)
-  );
-  const hasPendingPeriod = periods.some(
-    (period) =>
-      period.status === "Pending" &&
-      !period.isAdjustment &&
-      !saleLineIds.has(period.rentalAgreementLineId)
-  );
-  return hasPendingPeriod ? 1 : 0;
-}
 
 type RentalInvoiceModalProps = {
   open: boolean;

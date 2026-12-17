@@ -43,11 +43,10 @@ import PdfPreview from "~/components/PdfPreview";
 import { useBaseCurrency, usePermissions } from "~/hooks";
 import SalesInvoiceStateBadge from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStateBadge";
 import type { RentalNextInvoice as NextInvoice } from "~/modules/sales/sales.service";
+import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
 import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
-import RentalInvoiceModal, {
-  initialInvoicePeriods
-} from "./RentalInvoiceModal";
+import RentalInvoiceModal from "./RentalInvoiceModal";
 import type {
   RentalAgreement,
   RentalAgreementCharge,
@@ -63,7 +62,7 @@ type Previewed =
   | { type: "issued"; invoice: Issued; covers: Covers }
   | {
       type: "upcoming";
-      role: NextInvoice["invoices"][number]["role"];
+      role: InvoiceRole;
       asOf: string;
       covers: Covers;
     };
@@ -97,6 +96,7 @@ export default function RentalInvoices({
   const baseCurrency = useBaseCurrency();
   const permissions = usePermissions();
   const automationHint = useInvoiceAutomationHint();
+  const roleLabel = useRoleLabel();
   const id = rentalAgreement.id!;
   const currency = rentalAgreement.currencyCode ?? baseCurrency;
   const isActive = rentalAgreement.status === "Active";
@@ -118,18 +118,8 @@ export default function RentalInvoices({
     () => issuedInvoices(periods, charges, invoiceLinks),
     [periods, charges, invoiceLinks]
   );
-  const upcoming = isActive && !isManual ? (nextInvoice?.invoices ?? []) : [];
-
-  const roleLabel = (role: NextInvoice["invoices"][number]["role"]) => {
-    switch (role) {
-      case "rent":
-        return t`Next rent invoice`;
-      case "charges":
-        return t`Next charges invoice`;
-      default:
-        return t`Next invoice`;
-    }
-  };
+  const upcoming =
+    nextInvoice && isActive && !isManual ? nextInvoice.invoices : [];
 
   return (
     <Card>
@@ -145,19 +135,7 @@ export default function RentalInvoices({
         <CardAction className="py-6">
           <HStack spacing={2}>
             {template.canEdit && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <IconButton
-                    variant="ghost"
-                    icon={<LuFilePen />}
-                    aria-label={t`Edit invoice template`}
-                    onClick={template.openEditor}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <Trans>Edit invoice template</Trans>
-                </TooltipContent>
-              </Tooltip>
+              <EditTemplateButton onClick={template.openEditor} />
             )}
             {isActive && (
               <Button
@@ -173,126 +151,32 @@ export default function RentalInvoices({
         </CardAction>
       </HStack>
       <CardContent>
-        {upcoming.length === 0 && issued.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {rentalAgreement.status === "Draft" ? (
-              <Trans>Invoices are drafted once the agreement is active.</Trans>
-            ) : (
-              <Trans>No invoices yet.</Trans>
-            )}
-          </p>
+        {upcoming.length + issued.length === 0 ? (
+          <NoInvoices isDraft={rentalAgreement.status === "Draft"} />
         ) : (
           <Table>
-            <Thead>
-              <Tr>
-                <Th>
-                  <Trans>Invoice</Trans>
-                </Th>
-                <Th>
-                  <Trans>Covers</Trans>
-                </Th>
-                <Th>
-                  <Trans>Date</Trans>
-                </Th>
-                <Th className="text-right">
-                  <Trans>Total</Trans>
-                </Th>
-                <Th>
-                  <Trans>State</Trans>
-                </Th>
-                <Th className="w-10">
-                  <span className="sr-only">
-                    <Trans>Preview</Trans>
-                  </span>
-                </Th>
-              </Tr>
-            </Thead>
+            <InvoicesHead />
             <Tbody>
-              {upcoming.map((invoice) => {
-                const covers = coversOf(invoice.lines);
-                return (
-                  <PreviewRow
-                    key={invoice.role}
-                    canPreview={canViewPdf}
-                    label={t`Preview ${roleLabel(invoice.role)}`}
-                    onPreview={() =>
-                      setPreviewed({
-                        type: "upcoming",
-                        role: invoice.role,
-                        asOf: nextInvoice!.asOf,
-                        covers
-                      })
-                    }
-                    cells={[
-                      <span key="i" className="text-muted-foreground">
-                        {roleLabel(invoice.role)}
-                      </span>,
-                      <CoversText key="c" covers={covers} />,
-                      <DateTime
-                        key="d"
-                        value={nextInvoice!.asOf}
-                        variant="date"
-                      />,
-                      <Money
-                        key="t"
-                        value={invoice.totalAmount}
-                        currency={currency}
-                      />,
-                      <HStack key="s" spacing={2} className="flex-wrap">
-                        <Badge variant="secondary">
-                          <Trans>Upcoming</Trans>
-                        </Badge>
-                        {invoice.holdReason && (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Badge variant="orange">
-                                <Trans>Needs Review</Trans>
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {invoice.holdReason}
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
-                      </HStack>
-                    ]}
-                  />
-                );
-              })}
-              {issued.map(({ invoice, covers }) => (
-                <PreviewRow
-                  key={invoice.id}
+              {upcoming.map((invoice) => (
+                <UpcomingInvoiceRow
+                  key={invoice.role}
+                  invoice={invoice}
+                  asOf={nextInvoice!.asOf}
+                  currency={currency}
                   canPreview={canViewPdf}
-                  label={t`Preview ${invoice.invoiceId ?? ""}`}
-                  onPreview={() =>
-                    setPreviewed({ type: "issued", invoice, covers })
-                  }
-                  cells={[
-                    <Hyperlink
-                      key="i"
-                      to={path.to.salesInvoiceDetails(invoice.id)}
-                    >
-                      {invoice.invoiceId ?? t`Invoice`}
-                    </Hyperlink>,
-                    <CoversText key="c" covers={covers} />,
-                    invoice.dateIssued ? (
-                      <DateTime
-                        key="d"
-                        value={invoice.dateIssued}
-                        variant="date"
-                      />
-                    ) : null,
-                    <Money
-                      key="t"
-                      value={invoice.totalAmount ?? 0}
-                      currency={currency}
-                    />,
-                    <SalesInvoiceStateBadge
-                      key="s"
-                      state={invoice.state}
-                      invoice={invoice}
-                    />
-                  ]}
+                  previewLabel={t`Preview ${roleLabel(invoice.role)}`}
+                  onPreview={setPreviewed}
+                />
+              ))}
+              {issued.map(({ invoice, covers }) => (
+                <IssuedInvoiceRow
+                  key={invoice.id}
+                  invoice={invoice}
+                  covers={covers}
+                  currency={currency}
+                  canPreview={canViewPdf}
+                  previewLabel={t`Preview ${invoice.invoiceId ?? ""}`}
+                  onPreview={setPreviewed}
                 />
               ))}
             </Tbody>
@@ -306,13 +190,6 @@ export default function RentalInvoices({
         templateVersion={templateVersion}
         onClose={() => setPreviewed(null)}
         onEditTemplate={template.canEdit ? template.openEditor : undefined}
-        title={
-          previewed?.type === "issued"
-            ? (previewed.invoice.invoiceId ?? t`Invoice`)
-            : previewed
-              ? roleLabel(previewed.role)
-              : ""
-        }
       />
       {isActive && (
         <RentalInvoiceModal
@@ -327,21 +204,193 @@ export default function RentalInvoices({
   );
 }
 
+type InvoiceRole = NextInvoice["invoices"][number]["role"];
+
+function useRoleLabel() {
+  const { t } = useLingui();
+  return (role: InvoiceRole) => {
+    switch (role) {
+      case "rent":
+        return t`Next rent invoice`;
+      case "charges":
+        return t`Next charges invoice`;
+      default:
+        return t`Next invoice`;
+    }
+  };
+}
+
+function EditTemplateButton({ onClick }: { onClick: () => void }) {
+  const { t } = useLingui();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <IconButton
+          variant="ghost"
+          icon={<LuFilePen />}
+          aria-label={t`Edit invoice template`}
+          onClick={onClick}
+        />
+      </TooltipTrigger>
+      <TooltipContent>
+        <Trans>Edit invoice template</Trans>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function NoInvoices({ isDraft }: { isDraft: boolean }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      {isDraft ? (
+        <Trans>Invoices are drafted once the agreement is active.</Trans>
+      ) : (
+        <Trans>No invoices yet.</Trans>
+      )}
+    </p>
+  );
+}
+
+function InvoicesHead() {
+  return (
+    <Thead>
+      <Tr>
+        <Th>
+          <Trans>Invoice</Trans>
+        </Th>
+        <Th>
+          <Trans>Covers</Trans>
+        </Th>
+        <Th>
+          <Trans>Date</Trans>
+        </Th>
+        <Th className="text-right">
+          <Trans>Total</Trans>
+        </Th>
+        <Th>
+          <Trans>State</Trans>
+        </Th>
+        <Th className="w-10">
+          <span className="sr-only">
+            <Trans>Preview</Trans>
+          </span>
+        </Th>
+      </Tr>
+    </Thead>
+  );
+}
+
+type RowProps = {
+  currency: string;
+  canPreview: boolean;
+  previewLabel: string;
+  onPreview: (previewed: Previewed) => void;
+};
+
+function UpcomingInvoiceRow({
+  invoice,
+  asOf,
+  currency,
+  canPreview,
+  previewLabel,
+  onPreview
+}: RowProps & { invoice: NextInvoice["invoices"][number]; asOf: string }) {
+  const roleLabel = useRoleLabel();
+  const covers = coversOf(invoice.lines);
+  return (
+    <PreviewRow
+      canPreview={canPreview}
+      label={previewLabel}
+      onPreview={() =>
+        onPreview({ type: "upcoming", role: invoice.role, asOf, covers })
+      }
+    >
+      <Td>
+        <span className="text-muted-foreground">{roleLabel(invoice.role)}</span>
+      </Td>
+      <Td>
+        <CoversText covers={covers} />
+      </Td>
+      <Td>
+        <DateTime value={asOf} variant="date" />
+      </Td>
+      <Td className="text-right">
+        <Money value={invoice.totalAmount} currency={currency} />
+      </Td>
+      <Td>
+        <HStack spacing={2} className="flex-wrap">
+          <Badge variant="secondary">
+            <Trans>Upcoming</Trans>
+          </Badge>
+          {invoice.holdReason && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant="orange">
+                  <Trans>Needs Review</Trans>
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent>{invoice.holdReason}</TooltipContent>
+            </Tooltip>
+          )}
+        </HStack>
+      </Td>
+    </PreviewRow>
+  );
+}
+
+function IssuedInvoiceRow({
+  invoice,
+  covers,
+  currency,
+  canPreview,
+  previewLabel,
+  onPreview
+}: RowProps & { invoice: Issued; covers: Covers }) {
+  const { t } = useLingui();
+  return (
+    <PreviewRow
+      canPreview={canPreview}
+      label={previewLabel}
+      onPreview={() => onPreview({ type: "issued", invoice, covers })}
+    >
+      <Td>
+        <Hyperlink to={path.to.salesInvoiceDetails(invoice.id)}>
+          {invoice.invoiceId ?? t`Invoice`}
+        </Hyperlink>
+      </Td>
+      <Td>
+        <CoversText covers={covers} />
+      </Td>
+      <Td>
+        {invoice.dateIssued && (
+          <DateTime value={invoice.dateIssued} variant="date" />
+        )}
+      </Td>
+      <Td className="text-right">
+        <Money value={invoice.totalAmount ?? 0} currency={currency} />
+      </Td>
+      <Td>
+        <SalesInvoiceStateBadge state={invoice.state} invoice={invoice} />
+      </Td>
+    </PreviewRow>
+  );
+}
+
 /** A row that opens its invoice's PDF in the side panel when clicked. */
 function PreviewRow({
-  cells,
+  children,
   canPreview,
   label,
   onPreview
 }: {
-  cells: ReactNode[];
+  children: ReactNode;
   canPreview: boolean;
   label: string;
   onPreview: () => void;
 }) {
   return (
     <Tr
-      className={canPreview ? "cursor-pointer" : undefined}
+      className={cn("whitespace-nowrap", canPreview && "cursor-pointer")}
       onClick={
         canPreview
           ? // A link in the row opens its record; the rest of the row previews.
@@ -351,14 +400,7 @@ function PreviewRow({
           : undefined
       }
     >
-      {cells.map((cell, index) => (
-        <Td
-          key={index}
-          className={cn("whitespace-nowrap", index === 3 && "text-right")}
-        >
-          {cell}
-        </Td>
-      ))}
+      {children}
       <Td>
         {canPreview && (
           <IconButton
@@ -403,18 +445,22 @@ function InvoicePreviewDrawer({
   agreementId,
   previewed,
   templateVersion,
-  title,
   onClose,
   onEditTemplate
 }: {
   agreementId: string;
   previewed: Previewed | null;
   templateVersion: number;
-  title: string;
   onClose: () => void;
   onEditTemplate?: () => void;
 }) {
   const { t } = useLingui();
+  const roleLabel = useRoleLabel();
+  const title = !previewed
+    ? ""
+    : previewed.type === "issued"
+      ? (previewed.invoice.invoiceId ?? t`Invoice`)
+      : roleLabel(previewed.role);
   const src = previewed
     ? pdfSrc(agreementId, previewed, templateVersion)
     : null;
