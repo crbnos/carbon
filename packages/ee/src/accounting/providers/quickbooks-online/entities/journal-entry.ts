@@ -7,16 +7,6 @@ import type { KyselyTx } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import {
-  type BillCodingLine,
-  bookedAmounts,
-  buildBillAdjustmentLines,
-  type ExternalBill,
-  isBookedBillCurrent,
-  loadExternalBill,
-  readRemoteAccountKey,
-  recordBookedBill
-} from "../../../core/bill-adjustment";
-import {
   buildDimensionValueMappingEntityId,
   buildDimensionValueMappingLookup,
   ensureDimensionValueExternalIds,
@@ -60,6 +50,7 @@ import {
   type QboProvider,
   qboCreateRetry
 } from "../provider";
+import { QboBillAdjustments, withRemoteAccountRefs } from "./bill-adjustment";
 import {
   buildQboDocNumberFields,
   loadQboAccountRefsById,
@@ -256,13 +247,6 @@ export function mapJournalEntryToQboJournalEntry(args: {
   };
 }
 
-type BillAdjustmentAccounts = {
-  payablesAccount: string;
-  intercompanyPayablesAccount: string | null;
-  realizedExchangeGainAccount: string;
-  realizedExchangeLossAccount: string;
-};
-
 export class QboJournalEntrySyncer extends BaseEntitySyncer<
   Accounting.JournalEntry,
   Qbo.JournalEntry,
@@ -275,11 +259,13 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
   private controlAccountIdsPromise?: Promise<Set<string>>;
   private dimensionValueMappingsPromise?: Promise<Map<string, string>>;
-  private accountDefaultsPromise?: Promise<BillAdjustmentAccounts>;
-  private billAdjustments = new Map<
-    string,
-    Promise<{ bill: ExternalBill; journal: Accounting.JournalEntry } | null>
-  >();
+  private timeZonePromise?: Promise<string>;
+  private readonly billAdjustments = new QboBillAdjustments({
+    database: this.database,
+    companyId: this.companyId,
+    provider: this.qboProvider,
+    accountRefsById: () => this.getAccountRefsById()
+  });
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
@@ -375,6 +361,12 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
       })();
     }
     return this.dimensionValueMappingsPromise;
+  }
+
+  /** The company's business date, from its time zone read once per syncer. */
+  private async companyToday(): Promise<string> {
+    this.timeZonePromise ??= getCompanyTimeZone(this.database, this.companyId);
+    return datetime.today(await this.timeZonePromise).toString();
   }
 
   /**
@@ -586,7 +578,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
 
     // The bill is in QuickBooks from another system: what goes out is the
     // difference, so the family's mode, which is about bills, does not apply.
-    const adjustment = await this.getBillAdjustment(local);
+    const adjustment = await this.billAdjustments.get(local);
     if (adjustment) {
       return (
         adjustment.journal.lines.length > 0 ||
@@ -680,176 +672,6 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     );
   }
 
-  /**
-   * The bill adjustment a journal pushes instead of itself, or null when no
-   * other system posted its bill. Worked out once per journal: shouldSync and
-   * mapToRemote both need it, and for a foreign bill it reads the bill from
-   * QuickBooks and records what it found.
-   */
-  private getBillAdjustment(
-    journal: Accounting.JournalEntry
-  ): Promise<{ bill: ExternalBill; journal: Accounting.JournalEntry } | null> {
-    const key = `${journal.id}:${journal.reversal ? "reversal" : "original"}`;
-    let adjustment = this.billAdjustments.get(key);
-    if (!adjustment) {
-      adjustment = (async () => {
-        const bill = await this.getExternalBill(journal);
-        return bill
-          ? { bill, journal: await this.toBillAdjustment(journal, bill) }
-          : null;
-      })();
-      this.billAdjustments.set(key, adjustment);
-      // A failed one is worked out again by the next push of the journal.
-      adjustment.catch(() => this.billAdjustments.delete(key));
-    }
-    return adjustment;
-  }
-
-  /** The bill another system posted for this journal's invoice, if any. */
-  private async getExternalBill(
-    journal: Accounting.JournalEntry
-  ): Promise<ExternalBill | null> {
-    if (journal.sourceType !== "Purchase Invoice") return null;
-    return loadExternalBill(this.database, {
-      companyId: this.companyId,
-      journalId: journal.id
-    });
-  }
-
-  private getBillAdjustmentAccounts(): Promise<BillAdjustmentAccounts> {
-    this.accountDefaultsPromise ??= this.database
-      .selectFrom("accountDefault")
-      .select([
-        "payablesAccount",
-        "intercompanyPayablesAccount",
-        "realizedExchangeGainAccount",
-        "realizedExchangeLossAccount"
-      ])
-      .where("companyId", "=", this.companyId)
-      .executeTakeFirstOrThrow();
-    return this.accountDefaultsPromise;
-  }
-
-  /**
-   * The journal that takes QuickBooks from the other system's booking of a bill
-   * to Carbon's: Carbon's lines, with the payables replaced by credits to the
-   * accounts that system coded the bill to (`core/bill-adjustment.ts`).
-   */
-  private async toBillAdjustment(
-    journal: Accounting.JournalEntry,
-    bill: ExternalBill
-  ): Promise<Accounting.JournalEntry> {
-    const defaults = await this.getBillAdjustmentAccounts();
-    const payablesAccountIds = new Set(
-      [defaults.payablesAccount, defaults.intercompanyPayablesAccount].filter(
-        (id): id is string => !!id
-      )
-    );
-    const payables = Math.abs(
-      journal.lines
-        .filter(
-          (line) => line.accountId && payablesAccountIds.has(line.accountId)
-        )
-        .reduce((sum, line) => sum + line.amount, 0)
-    );
-    const foreign = bill.currencyCode !== bill.baseCurrencyCode;
-    const coding = foreign
-      ? await this.getBookedForeignBill(bill, payables)
-      : bill.coding;
-    // Gone before any adjustment for it was sent: nothing to take back.
-    if (!coding) return { ...journal, lines: [] };
-    const uncoded = coding.filter((line) => !line.accountId);
-    if (uncoded.length > 0) {
-      throw new JournalEntrySyncError({
-        errorCode: "UNMAPPED_ACCOUNTS",
-        message: `${uncoded.length} line(s) of the bill behind ${bill.readableId} had no account when Carbon read it, so the difference from Carbon's posting is not known. Enter the adjustment in QuickBooks Online.`,
-        warning: true,
-        metadata: { invoiceId: bill.readableId }
-      });
-    }
-    const refs = await this.getAccountRefsById();
-    const amounts = foreign
-      ? coding.map((line) => line.amount)
-      : bookedAmounts(coding, payables);
-    return {
-      ...journal,
-      description: `${bill.readableId}: difference from the bill in QuickBooks Online`,
-      lines: buildBillAdjustmentLines({
-        lines: journal.lines,
-        payablesAccountIds,
-        remoteAccountOf: (accountId) => refs.get(accountId)?.value,
-        booked: coding.map((line, index) => ({
-          accountId: line.accountId!,
-          amount: amounts[index]!,
-          description: `Bill ${bill.supplierReference || bill.readableId} as coded there${line.accountName ? `: ${line.accountName}` : ""}`
-        })),
-        exchange: foreign
-          ? {
-              gainAccountId: defaults.realizedExchangeGainAccount,
-              lossAccountId: defaults.realizedExchangeLossAccount
-            }
-          : null
-      })
-    };
-  }
-
-  /**
-   * What QuickBooks holds for a foreign bill, in its home currency. The other
-   * system converts the bill at a rate it does not pass on, so only the bill
-   * itself says. Null when the bill went away before it was ever adjusted.
-   */
-  private async getBookedForeignBill(
-    bill: ExternalBill,
-    payables: number
-  ): Promise<readonly BillCodingLine[] | null> {
-    if (bill.booked) return bill.booked;
-    if (bill.voided) return null;
-    const remote = bill.remoteBillId
-      ? await this.qboProvider.getBill(bill.remoteBillId)
-      : null;
-    if (!remote) {
-      throw this.waitsForBill(
-        bill,
-        `The bill behind ${bill.readableId} is not in QuickBooks Online yet. Carbon sends the difference after it arrives.`
-      );
-    }
-    // With multicurrency off the bill is already in the home currency, and
-    // QuickBooks gives no rate.
-    const rate = remote.ExchangeRate ?? 1;
-    const booked = remote.Line.map((line) => ({
-      accountId: line.AccountBasedExpenseLineDetail?.AccountRef?.value ?? null,
-      accountName: line.AccountBasedExpenseLineDetail?.AccountRef?.name ?? null,
-      amount: roundCurrency(line.Amount * rate)
-    }));
-    const total = roundCurrency(
-      booked.reduce((sum, line) => sum + line.amount, 0)
-    );
-    if (!isBookedBillCurrent(total, payables)) {
-      throw this.waitsForBill(
-        bill,
-        `The bill behind ${bill.readableId} is ${total} ${bill.baseCurrencyCode} in QuickBooks Online and ${roundCurrency(payables)} in Carbon, more than an exchange rate explains. Carbon sends the difference after the bill there is up to date.`
-      );
-    }
-    await recordBookedBill(this.database, {
-      companyId: this.companyId,
-      mappingId: bill.mappingId,
-      booked
-    });
-    return booked;
-  }
-
-  private waitsForBill(
-    bill: ExternalBill,
-    message: string
-  ): JournalEntrySyncError {
-    return new JournalEntrySyncError({
-      errorCode: "DEPENDENCY_FAILED",
-      message,
-      warning: true,
-      metadata: { invoiceId: bill.readableId }
-    });
-  }
-
   // =================================================================
   // 6. TRANSFORMATION (Carbon -> QBO) with pre-flight
   // =================================================================
@@ -857,15 +679,12 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     journal: Accounting.JournalEntry
   ): Promise<QboCreatePayload<Qbo.JournalEntry>> {
-    const local = (await this.getBillAdjustment(journal))?.journal ?? journal;
+    const local = (await this.billAdjustments.get(journal))?.journal ?? journal;
     const settings = await this.getPostingSyncSettings();
-    const accountRefsById = new Map(await this.getAccountRefsById());
-    for (const { accountId } of local.lines) {
-      // An account only QuickBooks knows stands for itself.
-      const remoteId = readRemoteAccountKey(accountId);
-      if (accountId && remoteId)
-        accountRefsById.set(accountId, { value: remoteId });
-    }
+    const accountRefsById = withRemoteAccountRefs(
+      await this.getAccountRefsById(),
+      local.lines
+    );
     const partiesByAccountId = settings.debitMemos
       ? await this.getMemoParties(journal)
       : new Map<string, QboJournalParty>();
@@ -906,9 +725,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
       lockDate,
       settings,
       dimensionValueMappings,
-      today: datetime
-        .today(await getCompanyTimeZone(this.database, this.companyId))
-        .toString()
+      today: await this.companyToday()
     });
 
     if (preflight.failure) {
@@ -1099,7 +916,6 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
         };
       }
 
-      if (stopsBatch(err)) throw err;
       logger.error("Journal entry push failed", { entityId, error: err });
       return {
         status: "error",

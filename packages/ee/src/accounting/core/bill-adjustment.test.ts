@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { round } from "@carbon/database/precision";
 import { describe, expect, it } from "vitest";
 import {
   bookedAmounts,
@@ -31,7 +32,8 @@ const line = (accountId: string, amount: number, id = accountId) => ({
 const adjust = (
   lines: ReturnType<typeof line>[],
   booked: [string, number][],
-  exchange = false
+  exchange = false,
+  decimalPlaces = 2
 ) =>
   buildBillAdjustmentLines({
     lines,
@@ -42,7 +44,10 @@ const adjust = (
       amount,
       description: "as coded"
     })),
-    exchange: exchange ? { gainAccountId: "gain", lossAccountId: "loss" } : null
+    exchange: exchange
+      ? { gainAccountId: "gain", lossAccountId: "loss" }
+      : null,
+    decimalPlaces
   }).map(({ accountId, amount }) => [accountId, amount]);
 
 const total = (lines: ReturnType<typeof adjust>) =>
@@ -118,7 +123,8 @@ describe("buildBillAdjustmentLines", () => {
         payablesAccountIds: new Set(["payables"]),
         remoteAccountOf: () => "85",
         booked: [{ accountId: "85", amount: 100, description: "" }],
-        exchange: null
+        exchange: null,
+        decimalPlaces: 2
       })
     ).toEqual([]);
   });
@@ -157,6 +163,12 @@ describe("buildBillAdjustmentLines", () => {
     expect(total(lines)).toBeCloseTo(0, 10);
   });
 
+  it("sends nothing for a difference below the base currency's smallest unit", () => {
+    const lines = [line("grni", 100.4), line("payables", -100.4)];
+    expect(adjust(lines, [["85", 100]], false, 0)).toEqual([]);
+    expect(adjust(lines, [["85", 100]], false, 2)).toEqual([["grni", 0.4]]);
+  });
+
   it.each([
     ["more than Carbon", 112, "loss", 2],
     ["less than Carbon", 108, "gain", -2]
@@ -186,17 +198,83 @@ describe("bookedAmounts", () => {
   }));
 
   it("takes a bill's amounts as they are", () => {
-    expect(bookedAmounts(coding, 100)).toEqual([40, 60]);
+    expect(bookedAmounts(coding, 100, 2)).toEqual([40, 60]);
+  });
+
+  it("rounds to a base currency without decimals", () => {
+    const thirds = [33.3, 33.3, 33.4].map((amount) => ({
+      accountId: "85",
+      accountName: null,
+      amount
+    }));
+    expect(bookedAmounts(thirds, 100, 0)).toEqual([33, 33, 34]);
   });
 });
 
 describe("isBookedBillCurrent", () => {
-  it.each([
-    ["the same bill at another rate", 85.4, 86.81, true],
-    ["a bill before its quantity was raised", 8.54, 86.81, false],
-    ["no amount", 0, 86.81, false]
-  ])("%s", (_, booked, payables, current) => {
-    expect(isBookedBillCurrent(booked, payables)).toBe(current);
+  const coded = (...amounts: number[]) =>
+    amounts.map((amount) => ({ accountId: "85", accountName: null, amount }));
+
+  // Carbon converted the bill at its own rate of 1.08.
+  describe("a bill held in its own currency", () => {
+    const current = (
+      held: number,
+      exchangeRate: number,
+      coding: number[],
+      decimalPlaces = 2
+    ) =>
+      isBookedBillCurrent({
+        held,
+        exchangeRate,
+        coding: coded(...coding),
+        payables: round(
+          coding.reduce((sum, amount) => sum + amount, 0) * 1.08,
+          decimalPlaces
+        ),
+        decimalPlaces
+      });
+
+    it("is current at the coded amount, whatever Carbon's rate", () => {
+      expect(current(110, 1.1, [60, 50])).toBe(true);
+    });
+
+    // 100 held against 110 coded is 110.00 against Carbon's 118.80, 7% off:
+    // the old bill before an edit.
+    it("is not current when an edit changed it by less than a quarter", () => {
+      expect(current(100, 1.1, [110])).toBe(false);
+    });
+
+    // 100.01 × 0.9 = 90.009 and 100 × 0.9 = 90: the same in whole units.
+    it("compares at the base currency's decimals when it has none", () => {
+      expect(current(100.01, 0.9, [100], 0)).toBe(true);
+      expect(current(100.01, 0.9, [100], 2)).toBe(false);
+    });
+
+    // 100.01 × 0.307 = 30.703 and 100 × 0.307 = 30.700.
+    it("compares at the base currency's decimals when it has three", () => {
+      expect(current(100.01, 0.307, [100], 3)).toBe(false);
+      expect(current(100.01, 0.307, [100], 2)).toBe(true);
+    });
+  });
+
+  // No rate to check against: only a gap no exchange rate explains shows an
+  // older bill.
+  describe("a bill held in the base currency", () => {
+    it.each([
+      ["the same bill at another rate", 85.4, 86.81, true],
+      ["a bill before its quantity was raised", 8.54, 86.81, false],
+      ["no amount", 0, 86.81, false]
+    ])("%s", (_, held, payables, current) => {
+      expect(
+        isBookedBillCurrent({
+          held,
+          exchangeRate: null,
+          coding: coded(payables),
+          payables,
+          decimalPlaces: 2
+        })
+      ).toBe(current);
+    });
   });
 });
 

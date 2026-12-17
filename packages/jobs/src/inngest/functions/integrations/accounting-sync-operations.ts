@@ -36,7 +36,6 @@ import {
   AccountingAuthError,
   type AccountingEntityType,
   type BatchSyncResult,
-  BILL_ADJUSTMENT_PROVIDERS,
   CHARGE_CREDIT_PROVIDERS,
   type ChargePolicyInput,
   claimPendingOperations,
@@ -44,7 +43,6 @@ import {
   dropRepeatedOutcomes,
   countedAttempts,
   enqueueSyncOperation,
-  EXTERNAL_BILL_ENTITIES,
   failOperation,
   getAttemptedEntityIds,
   getJournalEntrySyncEntityId,
@@ -52,11 +50,11 @@ import {
   insertTerminalSyncOperation,
   isAccountingSyncEnabled,
   isJournalEntrySyncFailure,
+  loadExternalBillJournalIds,
   netJournalLinesPerAccount,
   type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
   RatelimitError,
-  readExternalBillCoding,
   releaseOperations,
   resolveMemoJournalPartyFromClient,
   resolvePostingSyncSettings,
@@ -472,70 +470,6 @@ export async function loadChargePolicyInputs(
     if (input) result.set(journalId, input);
   }
   return result;
-}
-
-/**
- * Which "Purchase Invoice" journals are of an invoice that stands for a bill
- * another system posted (`readExternalBillCoding`), the void's journal too.
- * Nothing is read unless Carbon adjusts that system's payables for a provider
- * that can take it. One query per concern for the whole batch.
- */
-export async function loadExternalBillJournalIds(
-  client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    providerId: string | undefined;
-    settings: EffectivePostingSyncSettings;
-    journalIds: string[];
-  }
-): Promise<Set<string>> {
-  const { companyId, journalIds } = args;
-  if (
-    journalIds.length === 0 ||
-    !args.settings.adjustedFamilies?.includes("ap") ||
-    !BILL_ADJUSTMENT_PROVIDERS.has(args.providerId ?? "")
-  ) {
-    return new Set();
-  }
-  const lines = await fetchAllFromTable<{
-    id: string;
-    journalId: string;
-    documentId: string | null;
-  }>(client, "journalLine", "id, journalId, documentId", (query) =>
-    query
-      .eq("companyId", companyId)
-      .eq("documentType", "Invoice")
-      .in("journalId", journalIds)
-      .not("documentId", "is", null)
-      .order("id")
-  );
-  if (lines.error) {
-    throw new Error(`Failed to load invoice journals: ${lines.error.message}`);
-  }
-  const invoiceByJournal = new Map(
-    (lines.data ?? []).map((line) => [line.journalId, line.documentId!])
-  );
-  if (invoiceByJournal.size === 0) return new Set();
-  // Bounded by the journals of one reconcile batch: one invoice each.
-  const mappings = await client
-    .from("externalIntegrationMapping")
-    .select("entityId, metadata")
-    .eq("companyId", companyId)
-    .in("entityType", [...EXTERNAL_BILL_ENTITIES])
-    .in("entityId", [...new Set(invoiceByJournal.values())]);
-  if (mappings.error) {
-    throw new Error(`Failed to load bill mappings: ${mappings.error.message}`);
-  }
-  const externalBills = new Set(
-    (mappings.data ?? []).flatMap((row) =>
-      readExternalBillCoding(row.metadata) ? [row.entityId] : []
-    )
-  );
-  return new Set(
-    [...invoiceByJournal].flatMap(([journalId, invoiceId]) =>
-      externalBills.has(invoiceId) ? [journalId] : []
-    )
-  );
 }
 
 /**
@@ -1115,8 +1049,8 @@ export async function drainSyncOperations(args: {
   //   entity type — covers legacy Pending rows with no granularity stamp;
   // - v3: otherwise hold only journal ops stamped granularity
   //   "daily-summary"; individual ones drain right here in the event path.
-  // A provider without the consolidation cron holds nothing for it: what it
-  // held, it held for ever.
+  // A provider without the consolidation cron holds nothing for it: nothing
+  // would release what it held.
   const consolidates = DAILY_SUMMARY_PROVIDERS.has(args.integration);
   const excludeEntityTypes: AccountingEntityType[] | undefined =
     consolidates && postingSyncSettings.consolidation === "daily"

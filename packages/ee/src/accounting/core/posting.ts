@@ -274,8 +274,11 @@ export function getJournalPostingPolicyDecision(args: {
    */
   charge?: ChargePolicyInput | null;
   /**
-   * For "Purchase Invoice" journals: the invoice stands for a bill the owner
-   * of the `ap` family posted, and the provider can take the difference.
+   * For "Purchase Invoice" journals: the journal goes out as the difference
+   * from a bill the owner of the `ap` family posted. The caller decides, the
+   * Bill adjustments switch included (`loadExternalBillJournalIds`): the void
+   * of a bill whose adjustment went out takes it back even after the switch
+   * is turned off.
    */
   externalBill?: boolean;
 }): JournalPostingPolicyDecision {
@@ -421,11 +424,7 @@ export function getJournalPostingPolicyDecision(args: {
   // The owner's bill is in the ledger already; only what Carbon's posting
   // differs by goes out, with no payables line. One journal per bill, so a
   // void finds its own.
-  if (
-    sourceType === "Purchase Invoice" &&
-    args.externalBill &&
-    settings.adjustedFamilies?.includes(family)
-  ) {
+  if (sourceType === "Purchase Invoice" && args.externalBill) {
     return { kind: "push", granularity: "individual" };
   }
 

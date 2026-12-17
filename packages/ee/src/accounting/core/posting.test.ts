@@ -12,6 +12,7 @@ import {
   getDailyConsolidationNarration,
   getDimensionTupleKey,
   getJournalEntrySyncEntityId,
+  getJournalPostingPolicyDecision,
   getPostingSyncSourceTypeSkipReason,
   getZeroJournalSkipReason,
   isJournalEntrySyncFailure,
@@ -900,5 +901,38 @@ describe("providerAuthFailure", () => {
   it("leaves any other failure to the record", () => {
     expect(providerAuthFailure(apiError(400))).toBeNull();
     expect(providerAuthFailure(new Error("boom"))).toBeNull();
+  });
+});
+
+// Another system posts the bills (ap is "none"). The caller marks the journals
+// that go out as a bill adjustment, the void of one already sent included
+// after Bill adjustments is turned off; the switch is not read again here.
+describe("a journal of a bill another system posted", () => {
+  const decide = (externalBill: boolean) =>
+    getJournalPostingPolicyDecision({
+      sourceType: "Purchase Invoice",
+      docSync: { invoiceEnabled: true, billEnabled: true },
+      settings: asCarbonOwnedSettings(
+        resolvePostingSyncSettings({
+          settings: {
+            postingSync: {
+              enabled: true,
+              families: { ar: "documents", ap: "none" }
+            }
+          }
+        })
+      ),
+      externalBill
+    });
+
+  it("goes out on its own when the caller marks it", () => {
+    expect(decide(true)).toEqual({ kind: "push", granularity: "individual" });
+  });
+
+  it("stays out with its family otherwise", () => {
+    expect(decide(false)).toMatchObject({
+      kind: "exclude",
+      reason: "FAMILY_OFF"
+    });
   });
 });

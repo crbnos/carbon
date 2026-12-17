@@ -59,7 +59,15 @@ beforeEach(() => {
       const Bill = ledgerBills[billId];
       return Bill
         ? Response.json({ Bill })
-        : Response.json({ Fault: { Error: [] } }, { status: 400 });
+        : Response.json(
+            {
+              Fault: {
+                Error: [{ Message: "Object Not Found", code: "610" }],
+                type: "ValidationFault"
+              }
+            },
+            { status: 400 }
+          );
     }
     if ((init?.method ?? "GET") === "GET")
       return Response.json({ QueryResponse: {} });
@@ -353,6 +361,50 @@ test.for([
   ]);
 });
 
+test("a bill deleted in Ramp after the switch was turned off takes its adjustment back", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  api.bills = [t.bill([t.orderLineOf(110)])];
+  await t.run();
+  await storeRampSettings(t, { pushBillAdjustments: "false" });
+  api.bills = [];
+
+  await t.sync({ pushBillAdjustments: false });
+  await t.plan();
+  await t.send();
+
+  expect(entries.map(booked)).toEqual([
+    [
+      ["81", 10],
+      ["85", -10]
+    ],
+    [
+      ["81", -10],
+      ["85", 10]
+    ]
+  ]);
+});
+
+test("a bill deleted in Ramp while the switch was never on sends nothing", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api], { adjust: "" });
+  api.bills = [t.bill([t.orderLineOf(110)])];
+  await t.run();
+  api.bills = [];
+
+  await t.run();
+
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({ status: "Excluded", errorCode: "FAMILY_OFF" }),
+    expect.objectContaining({ status: "Excluded", errorCode: "FAMILY_OFF" })
+  ]);
+});
+
 test("a line the bill leaves uncoded parks the adjustment with the reason", async ({
   db,
   client
@@ -445,10 +497,12 @@ async function connectedInEuros(
   };
 }
 
+const IN_EUROS = { CurrencyRef: { value: "EUR" }, ExchangeRate: 1.034 };
+
 test.for([
   ["in dollars at more than Carbon", [103.4], "71", 3.4],
   ["in dollars at less than Carbon", [98.6], "70", -1.4],
-  ["in euros", [100, { ExchangeRate: 1.034 }], "71", 3.4]
+  ["in euros", [100, IN_EUROS], "71", 3.4]
 ] as const)(
   "a foreign bill that is in QuickBooks %s",
   async ([, [inBooks, currency], account, amount], { db, client }) => {
@@ -511,6 +565,52 @@ test("a foreign bill QuickBooks holds at an old amount waits for the new one", a
   t.sendBill(103.4);
   await t.run();
   expect(entries).toHaveLength(1);
+});
+
+// 95 euros is 98.23 dollars, close enough to Carbon's 100 to pass for a rate.
+test("a foreign bill QuickBooks holds in euros before an edit waits for the edit", async ({
+  db,
+  client
+}) => {
+  const t = await connectedInEuros(db, client, api);
+  t.sendBill(95, IN_EUROS);
+
+  await t.run();
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({
+      status: "Warning",
+      errorCode: "DEPENDENCY_FAILED"
+    })
+  ]);
+
+  t.sendBill(100, IN_EUROS);
+  await t.run();
+  expect(entries).toHaveLength(1);
+});
+
+test("a foreign bill whose tax QuickBooks books outside its lines parks with the reason", async ({
+  db,
+  client
+}) => {
+  const t = await connectedInEuros(db, client, api);
+  t.sendBill(80, {
+    ...IN_EUROS,
+    GlobalTaxCalculation: "TaxExcluded",
+    TxnTaxDetail: { TotalTax: 20, TaxLine: [] },
+    TotalAmt: 100
+  });
+
+  await t.run();
+
+  expect(entries).toEqual([]);
+  expect(await t.operations()).toEqual([
+    expect.objectContaining({
+      status: "Warning",
+      errorCode: "UNMAPPED_ACCOUNTS",
+      errorMessage: expect.stringContaining("tax outside its lines")
+    })
+  ]);
 });
 
 test("a deleted foreign bill gives back what was sent, though QuickBooks no longer has it", async ({

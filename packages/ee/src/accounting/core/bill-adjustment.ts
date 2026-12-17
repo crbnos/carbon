@@ -15,10 +15,18 @@
  * platform's, and a bill both sides book alike nets to nothing.
  */
 
+import { type Database, fetchAllFromTable } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { distributeRoundingResidual, round } from "@carbon/database/precision";
+import {
+  distributeRoundingResidual,
+  equals,
+  round
+} from "@carbon/database/precision";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
+import type { EffectivePostingSyncSettings } from "../../sync/delegation";
+import { BILL_ADJUSTMENT_PROVIDERS } from "./posting";
 import type { Accounting } from "./types";
 
 /** Mapping entity types of a bill another system posted: standing, and voided. */
@@ -70,11 +78,14 @@ export type ExternalBill = ExternalBillCoding & {
   readableId: string;
   supplierReference: string | null;
   baseCurrencyCode: string;
+  baseCurrencyDecimalPlaces: number;
 };
 
 /**
  * The other system's bill behind an invoice journal, or null when the journal's
  * invoice is Carbon's own. The void's journal names the same invoice.
+ *
+ * @throws When the company's base currency has no decimal places configured.
  */
 export async function loadExternalBill(
   database: Kysely<KyselyDatabase>,
@@ -93,10 +104,16 @@ export async function loadExternalBill(
         .onRef("mapping.companyId", "=", "invoice.companyId")
     )
     .innerJoin("company", "company.id", "invoice.companyId")
+    .leftJoin("currency as baseCurrency", (join) =>
+      join
+        .onRef("baseCurrency.code", "=", "company.baseCurrencyCode")
+        .onRef("baseCurrency.companyGroupId", "=", "company.companyGroupId")
+    )
     .select([
       "invoice.invoiceId",
       "invoice.supplierReference",
       "company.baseCurrencyCode",
+      "baseCurrency.decimalPlaces as baseCurrencyDecimalPlaces",
       "mapping.id as mappingId",
       "mapping.entityType",
       "mapping.metadata"
@@ -110,14 +127,136 @@ export async function loadExternalBill(
     .executeTakeFirst();
   const coding = readExternalBillCoding(row?.metadata);
   if (!row || !coding) return null;
+  if (row.baseCurrencyDecimalPlaces == null) {
+    throw new Error(
+      `No decimal places are configured for the base currency ${row.baseCurrencyCode}`
+    );
+  }
   return {
     ...coding,
     mappingId: row.mappingId,
     voided: row.entityType === "voidedBill",
     readableId: row.invoiceId,
     supplierReference: row.supplierReference,
-    baseCurrencyCode: row.baseCurrencyCode
+    baseCurrencyCode: row.baseCurrencyCode,
+    baseCurrencyDecimalPlaces: row.baseCurrencyDecimalPlaces
   };
+}
+
+/**
+ * Which "Purchase Invoice" journals go out as a bill adjustment, for a provider
+ * that can take one: the journals of an invoice that stands for a bill another
+ * system posted (`readExternalBillCoding`), the void's included. With Bill
+ * adjustments off, only an invoice whose adjustment already went out counts,
+ * so its void takes that adjustment back. One query per concern for the batch.
+ */
+export async function loadExternalBillJournalIds(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    providerId: string | undefined;
+    settings: EffectivePostingSyncSettings;
+    journalIds: string[];
+  }
+): Promise<Set<string>> {
+  const { companyId, providerId, journalIds } = args;
+  if (
+    journalIds.length === 0 ||
+    !providerId ||
+    !BILL_ADJUSTMENT_PROVIDERS.has(providerId)
+  ) {
+    return new Set();
+  }
+  const invoiceByJournal = await loadInvoiceJournals(client, {
+    companyId,
+    by: "journalId",
+    ids: journalIds
+  });
+  if (invoiceByJournal.size === 0) return new Set();
+  // Bounded by the journals of one reconcile batch: one invoice each.
+  const mappings = await client
+    .from("externalIntegrationMapping")
+    .select("entityId, metadata")
+    .eq("companyId", companyId)
+    .in("entityType", [...EXTERNAL_BILL_ENTITIES])
+    .in("entityId", [...new Set(invoiceByJournal.values())]);
+  if (mappings.error) {
+    throw new Error(`Failed to load bill mappings: ${mappings.error.message}`);
+  }
+  const externalBills = new Set(
+    (mappings.data ?? []).flatMap((row) =>
+      readExternalBillCoding(row.metadata) ? [row.entityId] : []
+    )
+  );
+  const adjusted = args.settings.adjustedFamilies?.includes("ap")
+    ? externalBills
+    : await loadAdjustedInvoices(client, {
+        companyId,
+        providerId,
+        invoiceIds: externalBills
+      });
+  return new Set(
+    [...invoiceByJournal].flatMap(([journalId, invoiceId]) =>
+      adjusted.has(invoiceId) ? [journalId] : []
+    )
+  );
+}
+
+/** Invoice id by journal id, for the invoice journals matching `ids`. */
+async function loadInvoiceJournals(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; by: "journalId" | "documentId"; ids: string[] }
+): Promise<Map<string, string>> {
+  const lines = await fetchAllFromTable<{
+    id: string;
+    journalId: string;
+    documentId: string | null;
+  }>(client, "journalLine", "id, journalId, documentId", (query) =>
+    query
+      .eq("companyId", args.companyId)
+      .eq("documentType", "Invoice")
+      .in(args.by, args.ids)
+      .not("documentId", "is", null)
+      .order("id")
+  );
+  if (lines.error) {
+    throw new Error(`Failed to load invoice journals: ${lines.error.message}`);
+  }
+  return new Map(
+    (lines.data ?? []).map((line) => [line.journalId, line.documentId!])
+  );
+}
+
+/** Those of the invoices with a journal the provider already holds. */
+async function loadAdjustedInvoices(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; providerId: string; invoiceIds: Set<string> }
+): Promise<Set<string>> {
+  if (args.invoiceIds.size === 0) return new Set();
+  const invoiceByJournal = await loadInvoiceJournals(client, {
+    companyId: args.companyId,
+    by: "documentId",
+    ids: [...args.invoiceIds]
+  });
+  const sent = await client
+    .from("externalIntegrationMapping")
+    .select("entityId")
+    .eq("companyId", args.companyId)
+    .eq("integration", args.providerId)
+    .eq("entityType", "journalEntry")
+    .in("entityId", [...invoiceByJournal.keys()])
+    .not("externalId", "is", null);
+  if (sent.error) {
+    throw new Error(
+      `Failed to load sent bill adjustments: ${sent.error.message}`
+    );
+  }
+  return new Set(
+    (sent.data ?? []).flatMap((row) => {
+      const invoiceId = invoiceByJournal.get(row.entityId);
+      return invoiceId ? [invoiceId] : [];
+    })
+  );
 }
 
 /** Keep what the accounting system holds for a foreign bill, for its void. */
@@ -139,10 +278,6 @@ export async function recordBookedBill(
     .execute();
 }
 
-const CENTS = 2;
-const cents = (amount: number) => round(amount * 10 ** CENTS, 0);
-const fromCents = (amount: number) => round(amount / 10 ** CENTS, CENTS);
-
 type Line = Accounting.JournalEntryLine;
 
 /**
@@ -156,6 +291,8 @@ type Line = Accounting.JournalEntryLine;
  * system's account id. Positive for a bill, whatever the journal's side.
  * @param args.exchange - The Carbon accounts that take what the two exchange
  * rates differ by. Null when the bill is in the base currency.
+ * @param args.decimalPlaces - The base currency's: the accounting system keeps
+ * no more.
  * @returns The lines to send, empty when both sides booked the bill alike. A
  * line on an account only the accounting system knows carries
  * {@link remoteAccountKey} as its account.
@@ -166,19 +303,26 @@ export function buildBillAdjustmentLines(args: {
   remoteAccountOf: (accountId: string) => string | undefined;
   booked: readonly { accountId: string; amount: number; description: string }[];
   exchange: { gainAccountId: string; lossAccountId: string } | null;
+  decimalPlaces: number;
 }): Line[] {
+  // Whole minor units, so netting leaves no float residue.
+  const unit = 10 ** args.decimalPlaces;
+  const toUnits = (amount: number) =>
+    round(round(amount, args.decimalPlaces) * unit, 0);
+  const fromUnits = (units: number) => round(units / unit, args.decimalPlaces);
+
   const payables = args.lines.filter(
     (line) => line.accountId && args.payablesAccountIds.has(line.accountId)
   );
   const own = args.lines
     .filter((line) => !payables.includes(line))
-    .map((line) => ({ ...line, amount: cents(line.amount) }));
+    .map((line) => ({ ...line, amount: toUnits(line.amount) }));
   // A bill credits payables; its void debits them.
   const side =
     payables.reduce((sum, line) => sum + line.amount, 0) > 0 ? 1 : -1;
 
   for (const [index, entry] of args.booked.entries()) {
-    let left = cents(entry.amount);
+    let left = toUnits(entry.amount);
     for (const line of own) {
       if (left === 0) break;
       if (!line.accountId) continue;
@@ -215,7 +359,7 @@ export function buildBillAdjustmentLines(args: {
       });
     } else {
       // Carbon's lines carry more decimals than the accounting system keeps;
-      // rounding each can leave a cent or two. The largest line takes it.
+      // rounding each can leave a unit or two. The largest line takes it.
       const largest = own.reduce<Line | null>(
         (best, line) =>
           !best || Math.abs(line.amount) > Math.abs(best.amount) ? line : best,
@@ -227,7 +371,7 @@ export function buildBillAdjustmentLines(args: {
   }
   return own
     .filter((line) => line.amount !== 0)
-    .map((line) => ({ ...line, amount: fromCents(line.amount) }));
+    .map((line) => ({ ...line, amount: fromUnits(line.amount) }));
 }
 
 const REMOTE_ACCOUNT = "remote:";
@@ -244,26 +388,58 @@ export const readRemoteAccountKey = (accountId: string | null | undefined) =>
 
 /**
  * What the other system debited for a base currency bill: its coding, which
- * adds up to the payables to the cent.
+ * adds up to the payables to the base currency's last decimal.
  *
  * @param total - The bill's payables in Carbon.
  * @throws When the coding and the payables differ by more than rounding.
  */
 export function bookedAmounts(
   coding: readonly BillCodingLine[],
-  total: number
+  total: number,
+  decimalPlaces: number
 ): number[] {
   return distributeRoundingResidual(
     coding.map((line) => line.amount),
     total,
-    CENTS
+    decimalPlaces
   );
 }
 
 /**
- * Whether the amount the accounting system holds can be this bill at another
- * exchange rate. After a bill is edited, it can hold the old one for a while,
- * and an adjustment against that would book the whole edit a second time.
+ * How far a foreign bill the accounting system holds in its home currency may
+ * stray from Carbon's payables: the other system converted it at a rate it
+ * does not pass on, so only a larger gap shows an older bill.
  */
-export const isBookedBillCurrent = (booked: number, payables: number) =>
-  Math.abs(booked - payables) <= Math.abs(payables) * 0.25;
+const HOME_CURRENCY_DRIFT = 0.25;
+
+/**
+ * Whether the accounting system holds a foreign bill as the other system coded
+ * it now. After a bill is edited it can hold the old one for a while, and an
+ * adjustment against that would book the whole edit a second time.
+ *
+ * @param args.held - The bill's total there, tax included, in the currency it
+ * holds the bill in.
+ * @param args.exchangeRate - Base units per unit of that currency, or null when
+ * it holds the bill in the base currency.
+ * @param args.payables - Carbon's payables for the bill, in the base currency.
+ * @param args.decimalPlaces - The base currency's.
+ */
+export function isBookedBillCurrent(args: {
+  held: number;
+  exchangeRate: number | null;
+  coding: readonly BillCodingLine[];
+  payables: number;
+  decimalPlaces: number;
+}): boolean {
+  if (args.exchangeRate === null) {
+    return (
+      Math.abs(args.held - args.payables) <=
+      Math.abs(args.payables) * HOME_CURRENCY_DRIFT
+    );
+  }
+  const coded = args.coding.reduce((sum, line) => sum + line.amount, 0);
+  return equals(
+    round(args.held * args.exchangeRate, args.decimalPlaces),
+    round(coded * args.exchangeRate, args.decimalPlaces)
+  );
+}
