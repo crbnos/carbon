@@ -176,7 +176,8 @@ export type RampTransaction = z.infer<typeof RampTransactionSchema>;
 
 export const RampBillPaymentSchema = z
   .object({
-    id: z.string().optional(),
+    // A deleted (archived) bill answers with a payment whose id is null.
+    id: z.string().nullish(),
     status: z.string().optional(),
     payment_method: z.string().nullish(),
     effective_date: z.string().nullish(),

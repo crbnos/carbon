@@ -399,7 +399,14 @@ describe("A bill that changes after Carbon brought it in", () => {
   });
 
   test.for([
-    ["archived", { archived_at: "2026-10-01T00:00:00Z" }],
+    // Ramp answers a deleted bill with archived_at and a payment without an id.
+    [
+      "archived",
+      {
+        archived_at: "2026-10-01T00:00:00Z",
+        payment: { id: null, payment_method: "PAID_MANUALLY" }
+      }
+    ],
     ["rejected", { approval_status: "REJECTED" }]
   ] as const)(
     "is voided when it is %s in Ramp",
