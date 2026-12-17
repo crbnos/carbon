@@ -5,7 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { cachedApiQuery, useAction } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -883,6 +883,11 @@ export function JobStartModal({
       operations.data?.filter(
         (op) => op.operationType === "Outside Processing"
       ) || [];
+    // Started here, so it runs alongside the reads below. It never rejects.
+    const supplierCurrenciesRead =
+      outsideOperations.length > 0
+        ? getJobSupplierCurrencies(job.id!)
+        : Promise.resolve([]);
     const existingPurchaseOrderLines =
       outsideOperations.length > 0
         ? await carbon
@@ -1029,7 +1034,7 @@ export function JobStartModal({
           .eq("purchaseOrderType", "Outside Processing")
           .in("status", [...purchaseOrderStatus.sets.staging])
           .in("supplierId", Array.from(uniqueSupplierIds)),
-        getJobSupplierCurrencies(job.id!)
+        supplierCurrenciesRead
       ]);
       const currencyOf = new Map(
         (supplierCurrencies ?? []).map((supplier) => [
@@ -1717,30 +1722,28 @@ function JobExpediteModal({
   );
 }
 
-// What the job has received as of now, from api+/production.job.$jobId.receipts.
-// A failed or incomplete read disables submission until the dialog reopens.
 /**
  * The currency of each supplier the job's outside operations can go to, or
  * null when the read fails. The server reads them: viewing a supplier takes
- * Purchasing, which a planner releasing onto its orders may not have.
+ * Purchasing, and a planner who sees the orders through Receipts or Purchase
+ * Invoices may not have it. Cached by URL, so picking another supplier in the
+ * dialog does not read them again.
  */
 async function getJobSupplierCurrencies(
   jobId: string
 ): Promise<{ id: string; currencyCode: string | null }[] | null> {
   try {
-    const response = await fetch(path.to.api.jobSupplierCurrencies(jobId), {
-      cache: "no-store"
-    });
-    if (!response.ok) return null;
-    const body = (await response.json()) as {
+    const body = await cachedApiQuery<{
       currencies: { id: string; currencyCode: string | null }[];
-    };
+    }>(path.to.api.jobSupplierCurrencies(jobId));
     return body.currencies;
   } catch {
     return null;
   }
 }
 
+// What the job has received as of now, from api+/production.job.$jobId.receipts.
+// A failed or incomplete read disables submission until the dialog reopens.
 async function getJobReceipts(
   jobId: string
 ): Promise<JobReceiptSnapshot | null> {
