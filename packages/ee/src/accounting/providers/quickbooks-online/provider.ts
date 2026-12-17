@@ -1772,28 +1772,71 @@ export class QboProvider extends BaseProvider {
    */
   private async createListEntity<T extends { Id: string; Active?: boolean }>(
     resource: string,
-    envelopeKey: string,
+    envelopeKey: "Class" | "Department",
     operation: string,
-    payload: unknown,
+    payload: { Name: string },
     key: RemoteCreateKey,
     replacing: (deletedId: string) => RemoteCreateKey
   ): Promise<T> {
-    const created = await this.createEntity<T>(
-      resource,
-      envelopeKey,
-      operation,
-      payload,
-      key
-    );
+    const create = async (createKey: RemoteCreateKey): Promise<T> => {
+      try {
+        return await this.createEntity<T>(
+          resource,
+          envelopeKey,
+          operation,
+          payload,
+          createKey
+        );
+      } catch (error) {
+        // Any validation fault: QuickBooks refuses a name it already has
+        // without always saying that is why.
+        if (!isQboValidationFault(error)) throw error;
+        const existing = await this.findListEntityByName<T>(
+          envelopeKey,
+          payload.Name
+        );
+        if (!existing) throw error;
+        return existing;
+      }
+    };
+    const created = await create(key);
     const current = await this.readEntity<T>(resource, envelopeKey, created.Id);
     if (current?.Active !== false) return created;
-    return this.createEntity<T>(
-      resource,
+    return create(replacing(created.Id));
+  }
+
+  /**
+   * The active top-level entry of that name, or null when QuickBooks has none.
+   * @throws the NAME_EXISTS Warning when the only one is inactive or sits
+   * under another entry
+   */
+  private async findListEntityByName<T>(
+    envelopeKey: "Class" | "Department",
+    name: string
+  ): Promise<T | null> {
+    const matches = await this.query<Qbo.Class | Qbo.Department>(
       envelopeKey,
-      operation,
-      payload,
-      replacing(created.Id)
+      `Name = '${escapeQboQueryValue(name)}' AND Active IN (true, false)`
     );
+    const adoptable = matches.find(
+      (match) =>
+        match.Active !== false &&
+        (match.FullyQualifiedName ?? match.Name) === match.Name
+    );
+    if (adoptable) return adoptable as T;
+    const conflict = matches[0];
+    if (!conflict) return null;
+    const label = envelopeKey === "Department" ? "Location" : "Class";
+    const path = conflict.FullyQualifiedName ?? conflict.Name;
+    throw new JournalEntrySyncError({
+      errorCode: "NAME_EXISTS",
+      warning: true,
+      message:
+        conflict.Active === false
+          ? `QuickBooks Online already has the ${label} "${path}", and it is inactive: reactivate it there, or map the dimension value to another ${label} in Carbon, then retry`
+          : `QuickBooks Online already has the ${label} "${path}" under another ${label}: map the dimension value to it in Carbon, then retry`,
+      metadata: { name, remoteId: conflict.Id, entityLabel: label }
+    });
   }
 
   /**

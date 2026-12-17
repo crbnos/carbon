@@ -325,6 +325,86 @@ describe("QboProvider retried creates", () => {
   // fails for any other reason must not make a second document.
 });
 
+// A dimension value is created by name, and QuickBooks refuses a name it
+// already has with a bare "Validation failed".
+describe("QboProvider creating a Class or Location QuickBooks already has", () => {
+  const key = buildQboRequestId("company-1", "department", "Plant 1");
+  const create = (provider: QboProvider) =>
+    provider.createDepartment({ Name: "Plant 1" } as never, key, (deletedId) =>
+      buildQboRequestId("company-1", "department", `replacing:${deletedId}`)
+    );
+  const refused = () =>
+    jsonResponse({ Fault: { Error: [{ Message: "Validation failed" }] } }, 400);
+  const found = (...Department: object[]) =>
+    jsonResponse({ QueryResponse: { Department } });
+  const readBack = (Department: object) => jsonResponse({ Department });
+
+  it("uses the active one of that name", async () => {
+    const plant = {
+      Id: "8",
+      Name: "Plant 1",
+      FullyQualifiedName: "Plant 1",
+      Active: true
+    };
+    fetchMock
+      .mockResolvedValueOnce(refused())
+      .mockResolvedValueOnce(
+        found({ ...plant, Id: "7", FullyQualifiedName: "East:Plant 1" }, plant)
+      )
+      .mockResolvedValueOnce(readBack(plant));
+    const { provider } = makeProvider();
+
+    await expect(create(provider)).resolves.toMatchObject({ Id: "8" });
+    expect(requestUrl(1).replace(/\+/g, " ")).toContain(
+      "Name = 'Plant 1' AND Active IN (true, false)"
+    );
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      which: "inactive",
+      match: { Id: "8", Name: "Plant 1", Active: false },
+      names: /the Location "Plant 1", and it is inactive/
+    },
+    {
+      which: "under another Location",
+      match: {
+        Id: "7",
+        Name: "Plant 1",
+        FullyQualifiedName: "East:Plant 1",
+        Active: true
+      },
+      names: /the Location "East:Plant 1" under another Location/
+    }
+  ])(
+    "names the one it cannot use because it is $which",
+    async ({ match, names }) => {
+      fetchMock
+        .mockResolvedValueOnce(refused())
+        .mockResolvedValueOnce(found(match));
+      const { provider } = makeProvider();
+
+      await expect(create(provider)).rejects.toMatchObject({
+        failure: {
+          errorCode: "NAME_EXISTS",
+          warning: true,
+          message: expect.stringMatching(names)
+        }
+      });
+    }
+  );
+
+  it("passes on a refusal that no existing name explains", async () => {
+    fetchMock.mockResolvedValueOnce(refused()).mockResolvedValueOnce(found());
+    const { provider } = makeProvider();
+
+    await expect(create(provider)).rejects.toBeInstanceOf(AccountingApiError);
+  });
+});
+
 describe("QboProvider removes what Carbon voided", () => {
   const read = (envelope: string, syncToken: string) =>
     jsonResponse({ [envelope]: { Id: "160", SyncToken: syncToken } });

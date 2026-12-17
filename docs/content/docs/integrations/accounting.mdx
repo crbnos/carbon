@@ -69,6 +69,7 @@ Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; QuickBooks Online needs `Q
 - The QuickBooks home currency must be the company's base currency, or sync cannot be turned on.
 - With QuickBooks multicurrency off, a document in another currency waits in **Sync Activity** instead of being booked in the home currency.
 - **Uninstall** revokes the Intuit grant, so the next install asks for consent again.
+- When Carbon creates missing dimension values and QuickBooks already has an active Class or Location of that name, Carbon uses it.
 - A payment discount or write-off goes as a journal entry the QuickBooks payment applies, so the invoice or bill closes in full.
 
 ## Configure the sync
