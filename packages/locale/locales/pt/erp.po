@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# etapa} other {# etapas}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# método ativo tem materiais sem origem} other {# métodos ativos têm materiais sem origem}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} meses com totais não correspondentes"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} ausente"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} diários faltando no fornecedor"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} diários faltando e {mismatchCount} meses incompatíveis"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# peça marcada precisa de um fornecedor. Escolha um ou desmarque-a.} other {# peças marcadas precisam de um fornecedor. Escolha um ou desmarque-as.}}"
@@ -19198,6 +19198,9 @@ msgstr "Mapear contas"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Mapeie cada código de imposto do Carbon para uma alíquota de imposto do provedor, uma vez para vendas e outra para compras. Os documentos enviados levam o valor de imposto do Carbon com a alíquota mapeada. Um código de Autoliquidação não cobra imposto nas vendas, por isso mapeie-o para uma alíquota de 0%, como vendas intracomunitárias com taxa zero; os seus documentos de compra saem sem imposto e não precisam de alíquota."
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "Mapear Linhas de Fatura Extraídas"

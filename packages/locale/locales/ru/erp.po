@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# шаг} other {# шагов}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# активный метод имеет материалы без источника} other {# активных методов имеют материалы без источников}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} месяцев с несовпадающими итогами"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} отсутствует"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} операций не найдено в поставщике"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} не найдено операций и {mismatchCount} несовпадающих месяцев"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# отмеченная деталь требует поставщика. Выберите поставщика или снимите отметку.} few {# отмеченные детали требуют поставщика. Выберите поставщика или снимите отметку с них.} many {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.} other {# отмеченных деталей требуют поставщика. Выберите поставщика или снимите отметку с них.}}"
@@ -19198,6 +19198,9 @@ msgstr "Сопоставить счета"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Сопоставьте каждый налоговый код Carbon с налоговой ставкой провайдера дважды: отдельно для продаж и отдельно для закупок. Отправляемые документы передают сумму налога Carbon по сопоставленной ставке. Код обратного начисления не начисляет налог на продажи, поэтому сопоставьте его со ставкой 0%, например с нулевой ставкой для продаж в ЕС. Документы закупок по такому коду отправляются без налога и не требуют ставки."
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "Сопоставить извлеченные строки счета-фактуры"

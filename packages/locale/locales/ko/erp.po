@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# 단계} other {# 단계}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# 개의 활성 방법이 출처가 없는 자재를 포함합니다} other {# 개의 활성 방법이 출처가 없는 자재를 포함합니다}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "총액이 일치하지 않는 {mismatchCount}개월"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} 누락됨"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount}개의 전표가 공급자에서 누락됨"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount}개의 누락된 전표 및 {mismatchCount}개의 불일치 월"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {선택한 부품 #개에 공급업체가 필요합니다. 공급업체를 선택하거나 선택을 해제하세요.} other {선택한 부품 #개에 공급업체가 필요합니다. 공급업체를 선택하거나 선택을 해제하세요.}}"
@@ -19198,6 +19198,9 @@ msgstr "계정 매핑"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "각 Carbon 세금 코드를 제공업체 세율에 매핑하세요. 판매용과 구매용을 각각 한 번씩 매핑합니다. 전송된 문서에는 매핑된 세율로 계산한 Carbon의 세액이 담겨 전송됩니다. 리버스 차지 코드는 판매에 세금을 부과하지 않으므로, 영세율 EC 판매와 같은 0% 세율에 매핑하세요. 구매 문서는 세금 없이 전송되며 세율 매핑이 필요 없습니다."
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "추출한 송장 라인 매핑"

@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# adım} other {# adım}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# aktif yöntemin çekme kaynağı olmayan malzemeleri var} other {# aktif yöntemlerin çekme kaynağı olmayan malzemeleri var}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} ay tutarları uyuşmazlığı"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} eksik"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} muhasebe fişi sağlayıcıda eksik"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} eksik muhasebe fişi ve {mismatchCount} uyumsuz ay"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretini kaldırın.} other {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretlerini kaldırın.}}"
@@ -19198,6 +19198,9 @@ msgstr "Hesapları Eşle"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Her Carbon vergi kodunu bir sağlayıcı vergi oranıyla eşleştirin; biri satışlar, biri satın almalar için olmak üzere iki kez yapın. Aktarılan belgeler, Carbon'un vergi tutarını eşlenen oranla gönderir. Ters ücretlendirme kodu satışta vergi almaz; bu yüzden onu, sıfır oranlı AB teslimleri gibi %0 bir orana eşleştirin. Bu koddaki satın alma belgeleri vergisiz gider ve oran gerektirmez."
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "Çıkarılan Fatura Satırlarını Eşle"

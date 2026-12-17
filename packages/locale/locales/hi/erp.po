@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# चरण} other {# चरण}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# सक्रिय विधि में Pull From के बिना सामग्री है} other {# सक्रिय विधि में Pull From के बिना सामग्री हैं}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} महीने बेमेल कुल के साथ"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} लापता"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "प्रदाता में {missingCount} जर्नल गायब हैं"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} गायब जर्नल और {mismatchCount} असमान महीने"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# चिह्नित पार्ट को आपूर्तिकर्ता चाहिए। एक चुनें या उसका चिह्न हटाएँ।} other {# चिह्नित पार्ट्स को आपूर्तिकर्ता चाहिए। उनमें से एक चुनें या उनके चिह्न हटाएँ।}}"
@@ -19198,6 +19198,9 @@ msgstr "खातों को मैप करें"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "हर Carbon कर कोड को प्रदाता की कर दर से मैप करें, एक बार बिक्री के लिए और एक बार खरीद के लिए। भेजे गए दस्तावेज़ Carbon की कर राशि को मैप की गई दर के साथ भेजते हैं। रिवर्स चार्ज कोड बिक्री पर कोई कर नहीं लगाता, इसलिए उसे 0% दर से मैप करें, जैसे शून्य-दर वाली EC बिक्री। उसके खरीद दस्तावेज़ बिना कर के जाते हैं और उनके लिए दर की ज़रूरत नहीं होती।"
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "निकाली गई चालान पंक्तियों को मैप करें"

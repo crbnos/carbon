@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# passo} other {# passi}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# metodo attivo ha materiali senza Pull From} other {# metodi attivi hanno materiali senza Pull From}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} mesi con totali non corrispondenti"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} mancante"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} prima nota mancanti nel provider"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} prima nota mancanti e {mismatchCount} mesi non corrispondenti"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# componente selezionato richiede un fornitore. Scegline uno o deselezionalo.} other {# componenti selezionati richiedono un fornitore. Scegline uno o deselezionali.}}"
@@ -19198,6 +19198,9 @@ msgstr "Mappa conti"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Associa ogni codice imposta di Carbon a un'aliquota del provider, una volta per le vendite e una per gli acquisti. I documenti inviati riportano l'importo d'imposta di Carbon con l'aliquota associata. Un codice Reverse Charge non addebita imposta sulle vendite, quindi associalo a un'aliquota dello 0%, come le cessioni intra-UE a aliquota zero; i suoi documenti d'acquisto vengono inviati senza imposta e non richiedono un'aliquota."
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "Associa righe fattura estratte"

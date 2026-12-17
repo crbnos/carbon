@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# ステップ} other {# ステップ}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {#個の有効な製法に引き出し元がない材料があります} other {#個の有効な製法に引き出し元がない材料があります}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount}ヶ月の合計が一致していません"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} が不足"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "プロバイダーに {missingCount} 件の仕訳が不足しています"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} 件の不足している仕訳と {mismatchCount} ヶ月のミスマッチ"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。} other {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。}}"
@@ -19198,6 +19198,9 @@ msgstr "勘定をマップ"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Carbon の税コードそれぞれを、販売用と仕入用の2回に分けて連携先の税率にマッピングしてください。送信される文書には、マッピングした税率で Carbon の税額が含まれます。リバースチャージのコードは販売で税を課さないため、0%の税率（例：ゼロ税率のEC販売）にマッピングしてください。仕入の文書は税なしで送信されるため、税率は不要です。"
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "抽出された請求書明細をマップ"

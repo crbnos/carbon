@@ -8,6 +8,7 @@
  * pure decision tests, and @carbon/kv boots @carbon/env on import.
  */
 import type { Database } from "@carbon/database";
+import { getIntegrationConfigById, type IntegrationID } from "@carbon/ee";
 import { AccountingAuthError } from "@carbon/ee/accounting";
 import { redis } from "@carbon/kv";
 import { trigger } from "@carbon/lib/trigger";
@@ -77,6 +78,8 @@ export async function recordIntegrationAuthFailure(
   }
 ): Promise<"notified" | "deactivated" | "muted"> {
   const { companyId, providerId, recipientId } = args;
+  const name =
+    getIntegrationConfigById(providerId as IntegrationID)?.name ?? providerId;
   try {
     const counterKey = authFailureCounterKey(companyId, providerId);
     const failures = await redis.incr(counterKey);
@@ -100,7 +103,7 @@ export async function recordIntegrationAuthFailure(
         providerId,
         recipientId,
         title: "Accounting integration disabled",
-        body: `${providerId} was disabled after ${failures} consecutive authentication failures — reconnect it in Settings → Integrations to resume sync`
+        body: `${name} was disabled after ${failures} consecutive authentication failures — reconnect it in Settings → Integrations to resume sync`
       });
       return "deactivated";
     }
@@ -118,7 +121,7 @@ export async function recordIntegrationAuthFailure(
       providerId,
       recipientId,
       title: "Accounting integration disconnected",
-      body: `Carbon can no longer authenticate with ${providerId} — reconnect it in Settings → Integrations to resume sync`
+      body: `Carbon can no longer authenticate with ${name} — reconnect it in Settings → Integrations to resume sync`
     });
     return "notified";
   } catch (error) {

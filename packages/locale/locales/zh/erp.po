@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# 步骤} other {# 步骤}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# 个启用的方法有物料没有拉取来源} other {# 个启用的方法有物料没有拉取来源}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount}个月的总计不匹配"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "缺少 {missing}"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "提供商中缺少{missingCount}个凭证"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "缺少{missingCount}个凭证，{mismatchCount}个月的总计不匹配"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
@@ -19198,6 +19198,9 @@ msgstr "映射科目"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "将每个 Carbon 税码分别映射到服务商税率，销售和采购各映射一次。推送的单据将使用 Carbon 的税额及映射后的税率。反向征税税码在销售时不收取税款，因此请将其映射到 0% 税率，例如零税率欧盟内销售；其采购单据不含税，无需税率。"
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "映射提取的发票行项目"

@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# Schritt} other {# Schritte}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# aktive Methode hat Materialien ohne Entnahme} other {# aktive Methoden haben Materialien ohne Entnahme}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} Monate mit abweichenden Summen"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr ""
 
 msgid "{missing} missing"
 msgstr "{missing} fehlt"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} fehlende Buchungssätze beim Anbieter"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr ""
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} fehlende Buchungssätze und {mismatchCount} nicht übereinstimmende Monate"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr ""
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# markiertes Teil benötigt einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.} other {# markierte Teile benötigen einen Lieferanten. Wähle einen aus oder hebe die Markierung auf.}}"
@@ -19198,6 +19198,9 @@ msgstr "Konten zuordnen"
 
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Ordnen Sie jeden Carbon-Steuercode einem Steuersatz des Anbieters zu, einmal für Verkäufe und einmal für Einkäufe. Übertragene Belege enthalten den Steuerbetrag von Carbon mit dem zugeordneten Satz. Ein Reverse-Charge-Code erhebt bei Verkäufen keine Steuer. Ordnen Sie ihn daher einem Satz von 0 % zu, etwa für steuerfreie innergemeinschaftliche Lieferungen. Seine Einkaufsbelege gehen ohne Steuer hinaus und brauchen keinen Satz."
+
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr ""
 
 msgid "Map Extracted Invoice Lines"
 msgstr "Extrahierte Rechnungspositionen zuordnen"
