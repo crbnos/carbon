@@ -157,6 +157,11 @@ msgstr "{0} 廃棄"
 msgid "{0} Scrapped"
 msgstr "{0} スクラップ"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} 不足"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} アクティブ"
 
@@ -504,6 +509,9 @@ msgstr "不合格ユニットを割り当てる"
 
 msgid "Allocate units"
 msgstr "ユニットを割り当てる"
+
+msgid "Already picked"
+msgstr "ピッキング済み"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
@@ -1028,6 +1036,9 @@ msgstr "部品の詳細を読み込めませんでした。"
 
 msgid "Could not look up this label. Try again."
 msgstr "このラベルを検索できませんでした。再試行してください。"
+
+msgid "Could not look up this scan"
+msgstr "このスキャンを照会できませんでした"
 
 msgid "Could not take the photo"
 msgstr "写真を撮影できませんでした"
@@ -1568,6 +1579,9 @@ msgstr "ステップ {0} へ移動: {1}（完了）"
 msgid "goes to {feeds}"
 msgstr "{feeds} へ供給"
 
+msgid "Grab"
+msgstr "取得"
+
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "{source} から取る · この工程向けの残り {free} / {onHand}"
 
@@ -1796,6 +1810,9 @@ msgstr "キット {kit}"
 
 msgid "Kit rack"
 msgstr "キットラック"
+
+msgid "Kits"
+msgstr "キット"
 
 msgid "kits to build"
 msgstr "組み立てるキット"
@@ -2463,6 +2480,12 @@ msgstr "この工程にはありません"
 msgid "Not on the list: describe it below"
 msgstr "リストにない場合は、下に内容を記入してください"
 
+msgid "Not on this list"
+msgstr "このリストにありません"
+
+msgid "Not picked"
+msgstr "未ピッキング"
+
 msgid "Not scheduled"
 msgstr "スケジュール未設定"
 
@@ -2543,8 +2566,14 @@ msgstr "移動中"
 msgid "one combined lot · planned"
 msgstr "1つの統合ロット · 計画済"
 
+msgid "One less"
+msgstr "1つ減らす"
+
 msgid "One less {label}"
 msgstr "{label} を1つ減らす"
+
+msgid "One more"
+msgstr "1つ追加"
 
 msgid "One more {label}"
 msgstr "{label} を1つ追加"
@@ -2774,6 +2803,7 @@ msgstr "個の写真、製造指図と共有"
 msgid "Pick"
 msgstr "ピック"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "ピッキング {0}"
@@ -2810,6 +2840,11 @@ msgstr "ピック済み"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "ピッキング済（不足）: {quantityToPick}{unitSuffix} 中 {quantityPicked}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "{0}{1} ピッキング済"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3282,6 +3317,9 @@ msgstr "ビンのラベルをスキャンして選択"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "追跡対象をスキャンして、最初のサンプル列を追加します。"
 
+msgid "Scan any item on the list to pick it."
+msgstr "リスト内のいずれかの品目をスキャンしてピッキングしてください。"
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "取り出す品ごとにスキャンしてください。{job} に投入されます。ステーションにスキャンするものはありません。"
 
@@ -3290,6 +3328,9 @@ msgstr "取り出す品ごとにスキャンしてください。{job} の {unit
 
 msgid "Scan in these parts first"
 msgstr "まずこれらの部品をスキャンしてください"
+
+msgid "Scan it again."
+msgstr "もう一度スキャンしてください。"
 
 msgid "Scan or enter a serial"
 msgstr "シリアルをスキャンするか入力してください"
@@ -3320,6 +3361,9 @@ msgstr "取り出すビンをスキャンするか、下から選択してくだ
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "取り出すビンをスキャンするか、下から選択してください。{job} に払い出されます。"
+
+msgid "Scan the next item to continue."
+msgstr "続行するには次の品目をスキャンしてください。"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "代替品のシリアルとバッチをスキャンしてください。"
@@ -3909,6 +3953,9 @@ msgstr "日をタップして{selectedLabel}に時間を追加してください
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "部品をタップして追加します。もう一度タップすると1つ追加されます。"
 
+msgid "Tap or scan to continue"
+msgstr "タップまたはスキャンして続行"
+
 msgid "Tap the ruined parts"
 msgstr "不良になった部品をタップ"
 
@@ -4094,6 +4141,9 @@ msgstr "この製造指図は一時停止中です"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "このラベルは、この会社のユニットに属していません"
+
+msgid "This list is closed"
+msgstr "このリストはクローズ済です"
 
 msgid "This lot is expired and can't be picked."
 msgstr "このロットは期限切れであり、ピックできません。"

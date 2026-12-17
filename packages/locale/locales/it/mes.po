@@ -157,6 +157,11 @@ msgstr "{0} scartati"
 msgid "{0} Scrapped"
 msgstr "{0} Scartati"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} mancanti"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Attivi"
 
@@ -504,6 +509,9 @@ msgstr "Allocare unità non conformi"
 
 msgid "Allocate units"
 msgstr "Assegna unità"
+
+msgid "Already picked"
+msgstr "Già prelevato"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Un’altra app sta usando la fotocamera. Chiudila e riprova, oppure scegli invece un file."
@@ -1028,6 +1036,9 @@ msgstr "Impossibile caricare i dettagli del componente."
 
 msgid "Could not look up this label. Try again."
 msgstr "Impossibile cercare questa etichetta. Riprova."
+
+msgid "Could not look up this scan"
+msgstr "Impossibile trovare questa scansione"
 
 msgid "Could not take the photo"
 msgstr "Impossibile scattare la foto"
@@ -1568,6 +1579,9 @@ msgstr "Vai al passo {0}: {1} (fatto)"
 msgid "goes to {feeds}"
 msgstr "va a {feeds}"
 
+msgid "Grab"
+msgstr "Prendi"
+
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Prendi da {source} · {free} su {onHand} rimasti per questa postazione"
 
@@ -1796,6 +1810,9 @@ msgstr "Kit {kit}"
 
 msgid "Kit rack"
 msgstr "Scaffale per kit"
+
+msgid "Kits"
+msgstr "Kit"
 
 msgid "kits to build"
 msgstr "kit da assemblare"
@@ -2463,6 +2480,12 @@ msgstr "Non in questa operazione"
 msgid "Not on the list: describe it below"
 msgstr "Non nell'elenco: descrivilo qui sotto"
 
+msgid "Not on this list"
+msgstr "Non è in questa lista"
+
+msgid "Not picked"
+msgstr "Non prelevato"
+
 msgid "Not scheduled"
 msgstr "Non programmato"
 
@@ -2543,8 +2566,14 @@ msgstr "In arrivo"
 msgid "one combined lot · planned"
 msgstr "un unico Lotto di produzione combinato · Pianificato"
 
+msgid "One less"
+msgstr "Uno in meno"
+
 msgid "One less {label}"
 msgstr "Uno in meno: {label}"
+
+msgid "One more"
+msgstr "Uno in più"
 
 msgid "One more {label}"
 msgstr "Uno in più: {label}"
@@ -2774,6 +2803,7 @@ msgstr "Foto dell'unità, condivise con l'ordine di produzione ERP."
 msgid "Pick"
 msgstr "Preleva"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Prelievo {0}"
@@ -2810,6 +2840,11 @@ msgstr "Prelevato"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Prelevato (mancante): {quantityPicked}{unitSuffix} di {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "Prelevato {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3282,6 +3317,9 @@ msgstr "Scansiona l'etichetta di un contenitore per sceglierlo"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scansiona un'entità tracciata per aggiungere la prima colonna campione."
 
+msgid "Scan any item on the list to pick it."
+msgstr "Scansiona un articolo qualsiasi della lista per prelevarlo."
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Scansiona ciascuno che prelevi. Va in {job}: la postazione non ha nulla da scansionare."
 
@@ -3290,6 +3328,9 @@ msgstr "Scansiona ciascuno che prelevi. Va in {unit} su {job}: la postazione non
 
 msgid "Scan in these parts first"
 msgstr "Scansiona prima questi componenti"
+
+msgid "Scan it again."
+msgstr "Scansionalo di nuovo."
 
 msgid "Scan or enter a serial"
 msgstr "Scansiona o immetti un numero di serie"
@@ -3320,6 +3361,9 @@ msgstr "Scansiona il contenitore da cui lo prendi, o scegline uno qui sotto."
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "Scansiona il contenitore da cui lo prendi, o scegline uno qui sotto. Viene prelevato per {job}."
+
+msgid "Scan the next item to continue."
+msgstr "Scansiona il prossimo articolo per continuare."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scansiona i numeri di serie e i lotti di produzione sostitutivi."
@@ -3909,6 +3953,9 @@ msgstr "Tocca un giorno per aggiungere tempo a {selectedLabel}. Trascina il bord
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Tocca un componente per aggiungerlo. Tocca di nuovo per aggiungerne un altro."
 
+msgid "Tap or scan to continue"
+msgstr "Tocca o scansiona per continuare"
+
 msgid "Tap the ruined parts"
 msgstr "Tocca i componenti rovinati"
 
@@ -4094,6 +4141,9 @@ msgstr "Questo ordine di produzione è in pausa"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Questa etichetta non appartiene a un'unità di questa azienda"
+
+msgid "This list is closed"
+msgstr "Questa lista è chiusa"
 
 msgid "This lot is expired and can't be picked."
 msgstr "Questo lotto è scaduto e non può essere prelevato."

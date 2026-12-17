@@ -282,6 +282,9 @@ export const path = {
     pickingLineQuantity: (id: string) =>
       generatePath(`${x}/picking/${id}/line/quantity`),
     pickingStatus: (id: string) => generatePath(`${x}/picking/${id}/status`),
+    pickingScan: (id: string, code?: string) =>
+      generatePath(`${x}/picking/${id}/scan`) +
+      (code === undefined ? "" : `?code=${encodeURIComponent(code)}`),
     pickingTracked: (id: string, lineId: string) =>
       generatePath(`${x}/picking/${id}/tracked/${lineId}`),
     printingSettings: `${ERP_URL}/x/settings/printing`,

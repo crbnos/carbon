@@ -28369,6 +28369,139 @@ async function resolvePickDestination<
   return { ...line, toStorageUnitId: lineside };
 }
 
+/**
+ * Moves `quantity` of an untracked line from its warehouse bin to lineside,
+ * under the line's row lock.
+ */
+// A multi-line pick planned from counts another device has since changed.
+class PickPlanStale extends Refusal("PickPlanStale", "conflict")<{
+  stale: true;
+}> {}
+
+async function pickUntrackedLine(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    pickingListLineId: string;
+    pickingListId: string;
+    quantity: number;
+    locationId: string;
+    userId: string;
+    companyId: string;
+    today: string;
+  }
+) {
+  const {
+    pickingListId,
+    pickingListLineId,
+    quantity,
+    locationId,
+    userId,
+    companyId,
+    today
+  } = args;
+  // Lock the line: a pick read-modify-writes its picked counter, so two
+  // concurrent scans of the same line would both add to the same stale total
+  // and the ledger would double. Same lock post-stock-transfer takes.
+  const locked = await trx
+    .selectFrom("pickingListLine")
+    .where("id", "=", pickingListLineId)
+    .where("companyId", "=", companyId)
+    .selectAll()
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  const line = await resolvePickDestination(trx, locked, companyId, userId);
+  const nextQuantity = resolvePick({
+    lineQuantity: line.quantityToPick ?? 0,
+    pickedQuantity: line.quantityPicked ?? 0,
+    transferQuantity: quantity
+  });
+  await lockUntrackedDraws(trx, {
+    companyId,
+    locationId,
+    itemIds: [line.itemId]
+  });
+  const bins =
+    (
+      await getUntrackedBinStock(trx, {
+        companyId,
+        itemIds: [line.itemId],
+        locationId,
+        stripes: [line.projectId ?? null]
+      })
+    ).get(line.itemId) ?? [];
+  const nettableBins = bins.filter((bin) => bin.nettable);
+  const sourceStorageUnitId = chooseSourceBin({
+    bins: nettableBins,
+    preferredStorageUnitId: line.storageUnitId,
+    quantity
+  });
+  const draws = planStripedUntrackedDraw({
+    bins: nettableBins,
+    stripes: [line.projectId ?? null],
+    preferredStorageUnitId: sourceStorageUnitId,
+    quantity
+  });
+  await assertPickSourceNettable(trx, companyId, sourceStorageUnitId);
+  const inserts: ItemLedgerInsert[] = draws.flatMap((draw) => [
+    {
+      postingDate: today,
+      itemId: line.itemId,
+      quantity: round(-draw.quantity),
+      locationId,
+      storageUnitId: draw.storageUnitId,
+      entryType: "Transfer",
+      documentType: "Direct Transfer",
+      documentId: pickingListId,
+      documentLineId: pickingListLineId,
+      createdBy: userId,
+      companyId
+    },
+    {
+      postingDate: today,
+      itemId: line.itemId,
+      quantity: round(draw.quantity),
+      locationId,
+      storageUnitId: line.toStorageUnitId,
+      entryType: "Transfer",
+      documentType: "Direct Transfer",
+      documentId: pickingListId,
+      documentLineId: pickingListLineId,
+      createdBy: userId,
+      companyId
+    }
+  ]);
+
+  // Both legs carry the line's stripe: a pick moves the stock it drew.
+  await trx
+    .insertInto("itemLedger")
+    .values(withStripe(inserts, line.projectId ?? null))
+    .execute();
+
+  if (!pickingListLineStatus.can(line.status, "Picked")) {
+    throw new ValidationRefusal({
+      message: pickingListLineStatus.refusal(line.status, "Picked")
+    });
+  }
+  await trx
+    .updateTable("pickingListLine")
+    .set({
+      quantityPicked: nextQuantity,
+      storageUnitId:
+        (line.quantityPicked ?? 0) > 0
+          ? line.storageUnitId
+          : sourceStorageUnitId,
+      status: "Picked",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", pickingListLineId)
+    .where("companyId", "=", companyId)
+    .execute();
+
+  // Production consumes from where the material now physically sits.
+  await pointJobMaterialAtLineside(trx, line, userId, companyId);
+}
+
 export async function postPicking(
   ctx: ServiceContext,
   raw: z.input<typeof postPickingInput>
@@ -28447,112 +28580,107 @@ export async function postPicking(
       } = validatedPayload;
 
       await db.transaction().execute(async (trx) => {
-        // Lock the line: every case here read-modify-writes its picked or
-        // returned counter, so two concurrent scans of the same line would
-        // both add to the same stale total and the ledger would double. Same
-        // lock post-stock-transfer takes.
-        const line = await resolvePickDestination(
-          trx,
-          await trx
-            .selectFrom("pickingListLine")
-            .where("id", "=", pickingListLineId)
-            .where("companyId", "=", companyId)
-            .selectAll()
-            .forUpdate()
-            .executeTakeFirstOrThrow(),
-          companyId,
-          userId
-        );
-        const nextQuantity = resolvePick({
-          lineQuantity: line.quantityToPick ?? 0,
-          pickedQuantity: line.quantityPicked ?? 0,
-          transferQuantity: quantity
-        });
-        await lockUntrackedDraws(trx, {
-          companyId,
+        await pickUntrackedLine(trx, {
+          pickingListLineId,
+          pickingListId,
+          quantity,
           locationId,
-          itemIds: [line.itemId]
+          userId,
+          companyId,
+          today
         });
-        const bins =
-          (
-            await getUntrackedBinStock(trx, {
-              companyId,
-              itemIds: [line.itemId],
-              locationId,
-              stripes: [line.projectId ?? null]
-            })
-          ).get(line.itemId) ?? [];
-        const nettableBins = bins.filter((bin) => bin.nettable);
-        const sourceStorageUnitId = chooseSourceBin({
-          bins: nettableBins,
-          preferredStorageUnitId: line.storageUnitId,
-          quantity
-        });
-        const draws = planStripedUntrackedDraw({
-          bins: nettableBins,
-          stripes: [line.projectId ?? null],
-          preferredStorageUnitId: sourceStorageUnitId,
-          quantity
-        });
-        await assertPickSourceNettable(trx, companyId, sourceStorageUnitId);
-        const inserts: ItemLedgerInsert[] = draws.flatMap((draw) => [
-          {
-            postingDate: today,
-            itemId: line.itemId,
-            quantity: round(-draw.quantity),
-            locationId,
-            storageUnitId: draw.storageUnitId,
-            entryType: "Transfer",
-            documentType: "Direct Transfer",
-            documentId: pickingListId,
-            documentLineId: pickingListLineId,
-            createdBy: userId,
-            companyId
-          },
-          {
-            postingDate: today,
-            itemId: line.itemId,
-            quantity: round(draw.quantity),
-            locationId,
-            storageUnitId: line.toStorageUnitId,
-            entryType: "Transfer",
-            documentType: "Direct Transfer",
-            documentId: pickingListId,
-            documentLineId: pickingListLineId,
-            createdBy: userId,
-            companyId
-          }
-        ]);
+      });
+      break;
+    }
 
-        // Both legs carry the line's stripe: a pick moves the stock it drew.
-        await trx
-          .insertInto("itemLedger")
-          .values(withStripe(inserts, line.projectId ?? null))
-          .execute();
+    case "inventoryLines": {
+      const { pickingListId, picks, locationId, userId, companyId } =
+        validatedPayload;
 
-        if (!pickingListLineStatus.can(line.status, "Picked")) {
+      await assertCompanyRecords(
+        db,
+        "location",
+        [locationId],
+        companyId,
+        "Location"
+      );
+
+      await db.transaction().execute(async (trx) => {
+        // Shares the list's row with the header-status trigger, so a list
+        // closed concurrently is seen here or waits for this pick.
+        const list = await trx
+          .selectFrom("pickingList")
+          .where("id", "=", pickingListId)
+          .where("companyId", "=", companyId)
+          .select("status")
+          .forShare()
+          .executeTakeFirst();
+        if (!list) {
+          throw new NotFoundRefusal({ message: "Picking list not found" });
+        }
+        if (pickingListStatus.is("locked", list.status)) {
           throw new ValidationRefusal({
-            message: pickingListLineStatus.refusal(line.status, "Picked")
+            message:
+              "This picking list is closed. Reopen it from the ERP to continue."
           });
         }
-        await trx
-          .updateTable("pickingListLine")
-          .set({
-            quantityPicked: nextQuantity,
-            storageUnitId:
-              (line.quantityPicked ?? 0) > 0
-                ? line.storageUnitId
-                : sourceStorageUnitId,
-            status: "Picked",
-            updatedBy: userId,
-            updatedAt: datetime.timestamp()
-          })
-          .where("id", "=", pickingListLineId)
+        // Every line locked up front, in id order, so two confirms over the
+        // same lines queue instead of deadlocking.
+        const lineIds = [
+          ...new Set(picks.map((pick) => pick.pickingListLineId))
+        ].sort();
+        const lines = await trx
+          .selectFrom("pickingListLine")
+          .where("id", "in", lineIds)
+          .where("pickingListId", "=", pickingListId)
           .where("companyId", "=", companyId)
+          .orderBy("id")
+          .selectAll()
+          .forUpdate()
           .execute();
-
-        // Production consumes from where the material now physically sits.
-        await pointJobMaterialAtLineside(trx, line, userId, companyId);
+        if (lines.length !== lineIds.length) {
+          throw new NotFoundRefusal({
+            message: "Picking list line not found"
+          });
+        }
+        const tracked = await trx
+          .selectFrom("item")
+          .where(
+            "id",
+            "in",
+            pluckUnique(lines, (line) => line.itemId)
+          )
+          .where("itemTrackingType", "in", ["Serial", "Batch"])
+          .select("id")
+          .executeTakeFirst();
+        if (tracked) {
+          throw new ValidationRefusal({
+            message: "Serial and batch items are picked by scanning their lot"
+          });
+        }
+        const byId = new Map(lines.map((line) => [line.id, line]));
+        // The split was planned from what each line had picked. If another
+        // device picked since, the split is stale: refuse all of it.
+        for (const pick of picks) {
+          const line = byId.get(pick.pickingListLineId)!;
+          if (!equals(line.quantityPicked ?? 0, pick.expectedPicked)) {
+            throw new PickPlanStale({
+              stale: true,
+              message: "This list changed since the scan. Scan the item again."
+            });
+          }
+        }
+        for (const pick of picks) {
+          await pickUntrackedLine(trx, {
+            pickingListLineId: pick.pickingListLineId,
+            pickingListId,
+            quantity: pick.quantity,
+            locationId,
+            userId,
+            companyId,
+            today
+          });
+        }
       });
       break;
     }
