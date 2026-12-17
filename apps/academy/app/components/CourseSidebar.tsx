@@ -52,7 +52,7 @@ export function CourseSidebarNav({
           </div>
           <div className="h-[3px] w-full overflow-hidden rounded-full bg-ed-hairline">
             <div
-              className="h-full rounded-full bg-ed-brand transition-[width] duration-500"
+              className="h-full rounded-full bg-ed-brand transition-[width] duration-300 ease-out"
               style={{ width: `${overall}%` }}
             />
           </div>

@@ -429,6 +429,12 @@ export type BomLineSpec = {
   operation?: number;
 };
 
+/**
+ * A work instruction's paragraphs. A `{ item }` is the readableId of a part
+ * the operator can open from the text, written as an `@` mention.
+ */
+export type WorkInstructionSpec = (string | { item: string })[][];
+
 export type BopOperationSpec = {
   /** key into ctx.refs.processes */
   process: string;
@@ -447,6 +453,11 @@ export type BopOperationSpec = {
   operationUnitCost?: number;
   /** key into ctx.refs.misc, e.g. "procedure:TVAC Qualification Test" */
   procedure?: string;
+  /**
+   * Refused beside `procedure`: a job copies the procedure instead, so the
+   * instruction would never show.
+   */
+  workInstruction?: WorkInstructionSpec;
   tools?: { tool: string; quantity: number }[];
   parameters?: { key: string; value: string }[];
   /** Required on (and only on) an "Inspection" operation. */
@@ -1290,7 +1301,8 @@ export type ReceiptSpec = {
   status: string;
   /**
    * Required when Posted; dates the header and ledger. Posted mirrors post-receipt:
-   * one Purchase Receipt ledger row per line into its toShelf. Voided writes none.
+   * one Purchase Receipt ledger row per line (per unit on a line with units)
+   * into its toShelf. Voided writes none.
    */
   postedOffset?: DayOffset;
   lines: {
@@ -1301,6 +1313,7 @@ export type ReceiptSpec = {
     receivedQuantity: number;
     unitPrice: number;
     requiresBatchTracking?: boolean;
+    requiresSerialTracking?: boolean;
     /** Required on a Posted line with receivedQuantity > 0. */
     toShelf?: string;
     /**
@@ -1309,6 +1322,12 @@ export type ReceiptSpec = {
      */
     lotNumber?: string;
     lotExpiresOffset?: DayOffset;
+    /**
+     * Tracked entities a Posted line mints instead of one lotNumber: a Serial
+     * item's units (quantity 1 each) or several lots of a Batch item. Each gets
+     * its own ledger row; the quantities sum to receivedQuantity.
+     */
+    units?: { readableId: string; quantity: number }[];
   }[];
 };
 
@@ -1516,6 +1535,21 @@ export type GenealogyInputSpec = {
   item: string;
   readableId: string;
   quantity: number;
+  /**
+   * Ref of the Posted receipt whose line minted this lot/serial. Tier 06 then
+   * consumes that entity (with a Job Consumption ledger row) instead of
+   * creating an already-consumed one with no purchase history.
+   */
+  receipt?: string;
+};
+
+export type ProductionRecordInputSpec = {
+  /** ctx.refs.items key; a component on the record job item's BOM. */
+  item: string;
+  readableId: string;
+  quantity: number;
+  /** Ref of the Posted receipt whose line minted this lot. */
+  receipt: string;
 };
 
 export type GenealogyAssemblySpec = {
@@ -1657,8 +1691,12 @@ export type MaterialRequestSpec = {
   job: string;
   operationOrder: number;
   item?: string;
+  /** How much of `item` is asked for. */
+  quantity?: number;
   note?: string;
-  status: "Open" | "Resolved";
+  status: "Open" | "Resolved" | "Dismissed" | "Cancelled";
+  /** Why a Dismissed request was dismissed. */
+  dismissedReason?: string;
 };
 
 export type ProductionData = {
@@ -1666,10 +1704,18 @@ export type ProductionData = {
   /** Production-event blocks, indexed by operation position — not shift rows. */
   shifts: ShiftEventSpec[][];
   genealogyInputs: GenealogyInputSpec[];
+  /**
+   * Lots the productionRecordJobKey job consumed, each minted by a Posted
+   * receipt line, so its Production Record lists their purchases. A lot drawn
+   * whole is Consumed; a partial draw leaves the rest Available.
+   */
+  productionRecordInputs: ProductionRecordInputSpec[];
   /** Null only on a walkthrough dataset, as are the other job stories below. */
   genealogyAssembly: GenealogyAssemblySpec | null;
   /** JobSpec.key whose operations get production events. */
   eventsJobKey: string | null;
+  /** JobSpec.key of the Completed job that gets a Confirmed Production Record. */
+  productionRecordJobKey: string | null;
   /** JobSpec.key the as-built genealogy hangs off. */
   genealogyJobKey: string | null;
   /** Open Setup event (null endTime) on the events job; use the op overridden to "In Progress". */

@@ -8,7 +8,7 @@
 // settlements, so that is what the void must read. An accounting sync does
 // write Paid (a bill paid in Xero), and that refuses the void too.
 
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
@@ -28,7 +28,7 @@ import { invokePosting } from "~/modules/shared/shared.service";
 /** Pays 30 of the supplies invoice's 60 with a posted disbursement. */
 async function payPartOfPurchaseInvoice(company: Company, invoiceId: string) {
   const paymentId = `${company.prefix}-disbursement`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -84,7 +84,7 @@ async function seedPostedReceipt(
   }
 ) {
   const paymentId = `${company.prefix}-posted-receipt`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -235,7 +235,7 @@ test("a Credit Note Issued sales invoice with a posted payment cannot be voided"
   });
   // The view shows a base status such as Credit Note Issued as it is,
   // never Paid, whatever settles the invoice.
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoice")
       .set({ status: "Credit Note Issued" })
@@ -256,7 +256,7 @@ test("a purchase invoice an accounting sync marked Paid cannot be voided", async
 }) => {
   const invoiceId = await postSuppliesInvoice(company);
   // No settlement in Carbon: the bill was paid in the accounting system.
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoice")
       .set({ status: "Paid" })

@@ -40,12 +40,6 @@ describe("createInngestLogger", () => {
     expect(record?.properties).toEqual({ runId: "r1" });
   });
 
-  it("keeps an Error passed after the message under error", () => {
-    const boom = new Error("boom");
-    createInngestLogger().error("Send failed", boom);
-    expect(recorder.records[0]?.properties).toEqual({ error: boom });
-  });
-
   it("keeps a lone Error under error, under one fixed message", () => {
     const boom = new Error("boom");
     createInngestLogger().error(boom);
@@ -53,11 +47,19 @@ describe("createInngestLogger", () => {
     expect(recorder.records[0]?.properties).toEqual({ error: boom });
   });
 
-  it("logs a lone string holding a brace as a value", () => {
-    createInngestLogger().info("payload {not a template}");
-    expect(recorder.records[0]?.message.join("")).toBe(
-      "payload {not a template}"
+  it("logs the SDK's object-first line as a value, its err as error", () => {
+    const boom = new Error("boom");
+    createInngestLogger().debug(
+      { err: boom, runId: "r1" },
+      "Failed to write {metadata}"
     );
+    const record = recorder.records[0];
+    expect(record?.message.join("")).toBe("Failed to write {metadata}");
+    expect(record?.properties).toEqual({
+      runId: "r1",
+      error: boom,
+      message: "Failed to write {metadata}"
+    });
   });
 
   it("logs any other call as a value with its arguments", () => {

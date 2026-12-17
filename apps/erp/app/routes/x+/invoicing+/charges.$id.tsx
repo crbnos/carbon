@@ -123,7 +123,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
       // The charge number of each line, read-only: editing charge lines is
-      // .ai/specs/2026-09-23-editable-imported-spend-documents.md.
+      // .ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md.
       projectIds.length > 0
         ? client
             .from("project")

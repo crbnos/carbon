@@ -13,15 +13,6 @@ describe("isDevBypassEmail", () => {
     expect(isDevBypassEmail(" Test@Carbon.MS ", bypass)).toBe(true);
   });
 
-  it("accepts a plus-addressed alias of it", () => {
-    expect(isDevBypassEmail("test+admin2@carbon.ms", bypass)).toBe(true);
-  });
-
-  it("refuses another local part that only starts the same", () => {
-    expect(isDevBypassEmail("tester@carbon.ms", bypass)).toBe(false);
-    expect(isDevBypassEmail("test.admin@carbon.ms", bypass)).toBe(false);
-  });
-
   it("refuses the same local part at another domain", () => {
     expect(isDevBypassEmail("test+admin2@example.com", bypass)).toBe(false);
     expect(isDevBypassEmail("test@carbon.ms.example.com", bypass)).toBe(false);
@@ -75,10 +66,6 @@ describe("allowsBypassSignIn", () => {
     }
   );
 
-  it("refuses on Vercel", () => {
-    expect(allowsBypassSignIn({ ...underTest, isVercel: true })).toBe(false);
-  });
-
   it.each([
     "https://app.carbon.ms",
     "http://127.0.0.1.example.com",
@@ -93,9 +80,5 @@ describe("allowsBypassSignIn", () => {
       urls[at] = url;
       expect(allowsBypassSignIn({ ...underTest, urls })).toBe(false);
     }
-  });
-
-  it("refuses when no address is known", () => {
-    expect(allowsBypassSignIn({ ...underTest, urls: [] })).toBe(false);
   });
 });

@@ -4,7 +4,7 @@
 
 The real app is **standalone and light-only**:
 
-- **No `@carbon/react`, no ERP theme tokens, no Geist, no dark mode.** It uses **DM Sans** (body) + **Fira Code** (mono) and a **warm-paper palette** styled with **inline Tailwind arbitrary values** (`bg-[#FBFBF9]`, `text-[#262323]`, `border-[#E7E7E3]`, accent `#1E84B0`).
+- **No `@carbon/react`, no Geist, no dark mode.** It uses **Archivo** (body) + **JetBrains Mono** (mono) and a **warm-paper palette** styled with **`ed-*` @theme tokens** from `docs/app/global.css` (`bg-ed-paper`, `text-ed-ink`, `border-ed-hairline`, accent `ed-brand-ink`).
 - Shiki maps both "light" and "dark" to `github-dark-default` precisely _because_ there is no dark mode.
 - The Carbon wordmark lockup is `docs/public/carbon-word-light.svg` (mark + "carbon"); the `*-light` assets are dark ink for the light background.
 

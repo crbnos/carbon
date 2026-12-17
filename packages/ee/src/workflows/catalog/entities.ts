@@ -218,6 +218,27 @@ export const WORKFLOW_ENTITY_REGISTRY = {
       shippingMethodId: "The shipping carrier or method used"
     }
   }),
+  // Raised from the shop floor ("need material"). It has no number of its own, so
+  // a message names it by its note; with none it falls back to the id.
+  materialRequest: entity({
+    table: "materialRequest",
+    label: "Material request",
+    display: ["note"],
+    watch: {
+      status: { label: "status" },
+      locationId: { label: "location", ref: "location" }
+    },
+    describe: {
+      status: "Open until it is resolved, dismissed or cancelled",
+      itemId: "The item requested",
+      quantity: "How many were requested",
+      locationId: "The location the material is needed at",
+      workCenterId: "The work center that asked for it",
+      jobOperationId: "The job operation the material is for",
+      note: "What the operator wrote when asking",
+      createdBy: "The person who asked for it"
+    }
+  }),
   quote: entity({
     table: "quote",
     label: "Quote",

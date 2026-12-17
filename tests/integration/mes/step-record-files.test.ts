@@ -9,9 +9,9 @@
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { now } from "@internationalized/date";
-import { deleteAttributeRecord } from "@mes/services/operations.service";
+import { deleteStepRecord } from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
@@ -29,7 +29,7 @@ const PHOTO_CAPTURES = {
 async function inspectionStep(client: Client, company: Company) {
   const floor = await mesFloor(company, { later: false });
   const stepId = `${company.prefix}-inspection`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("jobOperationStep")
       .values({
@@ -314,14 +314,32 @@ test("deleting an Inspection record deletes its step files", async ({
   await step.record([step.file("front", "a"), step.file("side", "b")]);
   const { records } = await step.rows();
 
-  const deleted = await deleteAttributeRecord(client, {
+  const deleted = await deleteStepRecord(company.db, {
     id: records[0]?.id ?? "",
     companyId: company.companyId,
     userId: USER
   });
 
-  expect(deleted.error).toBeNull();
+  expect(deleted).toEqual({ deleted: true });
   expect(await step.rows()).toEqual({ records: [], files: [] });
+});
+
+test("another operator cannot delete an operator's Inspection record", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  await step.record([step.file("front", "a"), step.file("side", "b")]);
+  const { records } = await step.rows();
+
+  const deleted = await deleteStepRecord(company.db, {
+    id: records[0]?.id ?? "",
+    companyId: company.companyId,
+    userId: "another-operator"
+  });
+
+  expect(deleted).toEqual({ deleted: false });
+  expect((await step.rows()).records).toHaveLength(1);
 });
 
 test("a photo of a view the engineer later removed stays with the record on a re-record", async ({
@@ -332,7 +350,7 @@ test("a photo of a view the engineer later removed stays with the record on a re
   await step.record([step.file("front", "a"), step.file("side", "b")]);
 
   // The engineer drops "Side" from the step after the unit was recorded.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("jobOperationStep")
       .set({

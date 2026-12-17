@@ -2,6 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Json } from "./types";
+
+/** Whether `value` is what a `json` / `jsonb` column stores. An object member
+ *  may be undefined: serialising leaves it out. */
+export function isJson(value: unknown): value is Json {
+  switch (typeof value) {
+    case "string":
+    case "number":
+    case "boolean":
+      return true;
+    case "object":
+      if (value === null) return true;
+      if (Array.isArray(value)) return value.every(isJson);
+      return Object.values(value).every((v) => v === undefined || isJson(v));
+    default:
+      return false;
+  }
+}
+
 /**
  * Encodes a value for a `json` / `jsonb` column written through Kysely.
  *

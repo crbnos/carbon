@@ -25,7 +25,7 @@ The sources of truth, highest first: the code and database schema; the product d
 - When you change a package's public API (exports, key patterns, validation commands), update `packages/{name}/AGENTS.md`.
 - When you change a module's data model, business rules or service functions, update `apps/erp/app/modules/{name}/AGENTS.md`.
 - When you add a module or package, create its `AGENTS.md` from an existing sibling.
-- Update the root `AGENTS.md` Task Router only when a subsystem or guide file is added. It points at guides, not code.
+- Update the root `AGENTS.md` Task Router only when a subsystem, guide or top-level rule is added or removed. It points at guides, not code.
 - Update a spec in `.ai/specs/` when the implementation diverges from it. Move it to `.ai/specs/implemented/` when done.
 - Update `.ai/ds-rules.md` when the component library adds, removes or renames a component or variant.
 - Update `.ai/docs/module-conventions.md` when the module layout conventions change.
@@ -43,7 +43,10 @@ The sources of truth, highest first: the code and database schema; the product d
 
 ## Enforced by a check
 
-None. Nothing checks that a doc matches the code.
+- A path, code name or `cd <folder> && vitest` command a guide or rule names exists: `guide-path-exists`, `guide-symbol-exists`, `guide-command-exists`.
+- A rule's `paths:` globs match files, and the root Task Router lists every top-level rule: `rule-glob-matches`, `rule-in-task-router`, `rule-covers-one-feature`.
+- A feature doc is named in its nearest `AGENTS.md`, no `CLAUDE.md` exists, and guides stay in their size budgets: `feature-doc-linked`, `no-claude-md`, `guide-size-budget`, `file-load-budget`.
+- No check reads whether a sentence is still true.
 
 ## See also
 

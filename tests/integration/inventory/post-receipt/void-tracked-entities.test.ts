@@ -18,9 +18,9 @@ import {
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -42,7 +42,7 @@ describe("voiding a receipt", () => {
     serialItemId = `${f.prefix}-serial`;
     inspectedItemId = `${f.prefix}-tank`;
     otherBin = `${f.prefix}-other-bin`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values([
@@ -151,7 +151,7 @@ describe("voiding a receipt", () => {
   /** A draft receipt for `quantity` of `itemId` on a new purchase order. */
   async function draftReceipt(key: string, itemId: string, quantity: number) {
     const purchaseOrderId = `${f.prefix}-po-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const interaction = await trx
         .insertInto("supplierInteraction")
         .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -297,7 +297,7 @@ describe("voiding a receipt", () => {
     );
     // One unit waits on a receipt inspection, the other was rejected by it.
     const [held, rejected] = await entitiesOf(receiptId);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("trackedEntity")
         .set({ status: "On Hold" })
@@ -379,7 +379,7 @@ describe("voiding a receipt", () => {
     const receivedBin = before[0]!.bin;
 
     // A stock transfer moves the whole batch to another bin.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values(

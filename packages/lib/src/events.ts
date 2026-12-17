@@ -107,6 +107,8 @@ export type Events = {
     data: {
       to: string | string[];
       cc?: string | string[];
+      // Gets a copy the other recipients can't see.
+      bcc?: string | string[];
       from?: string;
       subject: string;
       text: string;
@@ -455,6 +457,14 @@ export type Events = {
   };
 
   // Post transaction (accounting)
+  /** Issue the untracked parts a recorded step owns (`readStepRecordIssues`). */
+  "carbon/step-record-backflush": {
+    data: {
+      jobOperationStepId: string;
+      companyId: string;
+      userId: string;
+    };
+  };
   "carbon/post-transaction": {
     data: {
       documentId: string;
@@ -683,6 +693,23 @@ export type Events = {
   "carbon/mrp": {
     data: {
       companyId?: string;
+    };
+  };
+  // A change that needs the company re-planned without waiting for the next
+  // scheduled run (planning from stock levels switched). Runs MRP for the
+  // company in the background (`mrpRequestedFunction`).
+  "carbon/mrp.requested": {
+    data: {
+      companyId: string;
+      userId: string;
+    };
+  };
+  // Sent once an MRP run has committed. Creates the jobs of the items set to
+  // create their own (`itemPlanning.autoCreateJobs`), as the system.
+  "carbon/mrp.completed": {
+    data: {
+      companyId: string;
+      userId: string;
     };
   };
 

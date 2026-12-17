@@ -264,6 +264,7 @@ function ControlRail() {
   const hiddenCount = useHiddenBlockCount();
   // One record's document keeps the template's blocks, font and colors.
   const isDocument = useEditorStore((s) => s.document !== null);
+  const locked = useEditorStore((s) => s.document?.locked ?? false);
   // Labels print on thermal stock with fixed printer fonts and no page chrome.
   const isLabel = documentType === "trackingLabel";
   // Only show Colors when the document actually uses theme colors.
@@ -280,7 +281,7 @@ function ControlRail() {
         <RememberedSection
           id="rail:body"
           title={isLabel ? t`Blocks` : t`Body`}
-          action={isDocument ? undefined : <AddBlockMenu />}
+          action={locked ? undefined : <AddBlockMenu />}
         >
           <BodyBlockList />
         </RememberedSection>

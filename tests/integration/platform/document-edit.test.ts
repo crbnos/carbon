@@ -4,7 +4,11 @@
 
 // Saving a document's edits, and carrying them to a quote revision.
 //
-import { createJob, seed, USER } from "@tests/helpers/company";
+import {
+  getDocumentEdit,
+  getPrintedTemplate
+} from "@packages/lib/src/document-edit.server";
+import { createJob, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   type GetMethodResult,
@@ -34,7 +38,7 @@ test("a locked record refuses a save and keeps what it had", async ({
     await saveDocumentEditRow(db, { ...key, edit: titled("Open"), notes })
   ).toBe("saved");
 
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Cancelled" })
@@ -72,13 +76,50 @@ test("a locked record refuses a save and keeps what it had", async ({
   ).toBe("notFound");
 });
 
+test("a document keeps its added section, order and header parts, and prints them", async ({
+  company,
+  client,
+  db
+}) => {
+  const { jobId } = await createJob(company);
+  const key = {
+    companyId: company.companyId,
+    documentType: "jobTraveler" as const,
+    documentId: jobId
+  };
+  const order = ["header", "added", "jobDetails", "operations", "notes"];
+  const edit = {
+    blocks: {},
+    settings: {
+      added: [
+        {
+          id: "added",
+          type: "richText" as const,
+          visible: true,
+          content: { type: "doc", content: [] }
+        }
+      ],
+      order,
+      headerOptions: { showLogo: false }
+    }
+  };
+  expect(await saveDocumentEditRow(db, { ...key, edit, userId: USER })).toBe(
+    "saved"
+  );
+
+  expect(await getDocumentEdit(client, key)).toEqual(edit);
+  const printed = await getPrintedTemplate(client, key);
+  expect(printed.blocks.map((block) => block.id)).toEqual(order);
+  expect(printed.settings.headerOptions).toEqual({ showLogo: false });
+});
+
 test("a revision keeps each line's changed values, even on identical lines", async ({
   company,
   db
 }) => {
   const quoteId = `${company.prefix}-quote`;
   const lineIds = [`${company.prefix}-line-a`, `${company.prefix}-line-b`];
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({

@@ -141,6 +141,10 @@ const documentEditReader = or(
   and(
     where<"documentEdit">((eb) => eb("documentType", "=", "issue")),
     inCompany("companyId", anyPageOf("quality"))
+  ),
+  and(
+    where<"documentEdit">((eb) => eb("documentType", "=", "productionRecord")),
+    inCompany("companyId", anyPageOf("production"))
   )
 );
 
@@ -178,6 +182,16 @@ const materialRequestReferences = and(
   or(
     isNull("itemId"),
     exists("item", "itemId", "employee", { sameCompany: true })
+  ),
+  or(
+    isNull("jobMaterialId"),
+    exists("jobMaterial", "jobMaterialId", "employee", { sameCompany: true })
+  ),
+  or(
+    isNull("parentTrackedEntityId"),
+    exists("trackedEntity", "parentTrackedEntityId", "employee", {
+      sameCompany: true
+    })
   )
 );
 
@@ -892,6 +906,13 @@ export const manifest = {
   jobOperationStep: company({ read: "employee" }),
   jobOperationStepRecord: company({ read: "employee", create: "employee" }),
   jobOperationStepRecordFile: company({ read: "employee", create: "employee" }),
+  // Written by the inspection result service only (system connection).
+  jobOperationStepResult: policies({
+    select: inCompany("companyId", "employee")
+  }),
+  jobOperationStepResultFile: policies({
+    select: inCompany("companyId", "employee")
+  }),
   jobOperationStepSlide: company({ read: "employee" }),
   jobOperationTool: company({ read: "employee" }),
   // Written by the trigger-rework posting only (system connection).
@@ -904,6 +925,8 @@ export const manifest = {
     update: exists("jobOperationTool", "jobOperationToolId", "update"),
     delete: exists("jobOperationTool", "jobOperationToolId", "delete")
   }),
+  // Written only by the job pause interceptor: read-only through the API.
+  jobPause: policies({ select: inCompany("companyId", "employee") }),
   // Provisional and Superseded are the accounting cutover's automatic statuses
   // (.ai/specs/implemented/2026-10-08-accounting-cutover.md): only the posting
   // server functions and the enable write them, as the service connection. A
@@ -1058,24 +1081,24 @@ export const manifest = {
   }),
   // Any employee raises a "Need material" request, as its author: the insert
   // requires createdBy to be the caller, so a request cannot be filed in
-  // another user's name (and give that user the author's resolve right). A
-  // line feeder (Picking Lists Edit) or its author resolves it. USING is also
-  // the CHECK, so an update never moves a row to another company, nor points
-  // it at another company's operation or item.
+  // another user's name. It starts Open, with nothing delivered: what closes
+  // it, and what it records as delivered, is written only by the server
+  // (`resolveMaterialRequest`, `dismissMaterialRequest`,
+  // `cancelMaterialRequest`), so no update policy.
   materialRequest: company({
     read: "employee",
     create: and(
       owner("createdBy"),
       inCompany("companyId", "employee"),
+      where<"materialRequest">((eb) => eb("status", "=", "Open")),
+      isNull("resolvedBy"),
+      isNull("resolvedAt"),
+      isNull("storageUnitId"),
+      isNull("deliveredQuantity"),
+      isNull("dismissedReason"),
       materialRequestReferences
     ),
-    update: and(
-      or(
-        inCompany("companyId", "update"),
-        and(owner("createdBy"), inCompany("companyId", "employee"))
-      ),
-      materialRequestReferences
-    )
+    update: false
   }),
   materialSubstance: policies({
     select: or(isNull("companyId"), inCompany("companyId", "view")),
@@ -1173,6 +1196,8 @@ export const manifest = {
   oauthClient: serviceOnly(),
   oauthCode: serviceOnly(),
   oauthToken: serviceOnly(),
+  // The MES idle check's heartbeats: written and read by the server only.
+  operatorActivity: serviceOnly(),
   // Quotes owns it, but a new RFQ and a new sales order each insert their
   // opportunity as the caller.
   opportunity: company({
@@ -1186,6 +1211,7 @@ export const manifest = {
   part: company({ read: "employee" }),
   partner: company({ read: "employee" }),
   passkeyCredential: policies({ all: owner("userId") }),
+  pauseReason: company({ read: "employee" }),
   payment: policies({
     select: inCompany("companyId", "employee"),
     insert: inCompany("companyId", "create"),
@@ -1246,6 +1272,12 @@ export const manifest = {
   process: company({ read: "employee" }),
   productionEvent: company(),
   productionQuantity: company({ read: "employee" }),
+  // Written only by the production record service functions (system connection).
+  productionRecord: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
   project: company({ read: "employee" }),
   projectBaseline: company({ read: "employee", update: false, delete: false }),
   projectChangeRequest: company({ read: "employee" }),
@@ -1394,6 +1426,9 @@ export const manifest = {
     select: viaParent("purchaseOrderId", "purchaseOrder", "view"),
     insert: viaParent("purchaseOrderId", "purchaseOrder", "update")
   }),
+  // Every read and write goes through the purchasing operations, which gate the
+  // requester (any employee) and the buyer (Purchase Orders) apart.
+  purchaseRequisition: serviceOnly(),
   purchaseReturnOrder: company({ read: "employee" }),
   purchaseReturnOrderCreditLine: company({ read: "employee" }),
   purchaseReturnOrderLine: company({ read: "employee" }),

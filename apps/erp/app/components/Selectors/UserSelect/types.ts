@@ -147,4 +147,7 @@ export interface UserSelectionGenericQueryFilters {
   excludeSelf?: boolean;
   onlyEmployeeTypes?: string[];
   allowedIds?: string[];
+  /** People never offered, in browse, search or an exploded group. Groups
+   *  stay selectable. */
+  excludedIds?: string[];
 }

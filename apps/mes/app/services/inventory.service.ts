@@ -9,6 +9,8 @@ import {
   fetchAllRecords,
   getLocationTimeZone
 } from "@carbon/database";
+import { materialRequestDelivery } from "@carbon/database/material-request";
+import { round } from "@carbon/database/precision";
 import type {
   DocumentTemplate,
   DocumentTemplateType
@@ -692,6 +694,81 @@ export async function insertManualInventoryAdjustment(
   return { data: result.data?.itemLedger ?? null, error: null };
 }
 
+export type LineFeedItemStock = {
+  storageUnitId: string | null;
+  storageUnitName: string | null;
+  quantity: number;
+};
+
+/**
+ * What the line feed's part card shows: the item master's fields and where
+ * the location holds it, one row per bin that is not empty, most first. A bin
+ * below zero is listed too, so the bins add up to the location's on-hand. The
+ * board already has the part's name and stations; this is read only when a
+ * part is opened, so the board's own read stays as small as it is.
+ */
+export async function getLineFeedItem(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; locationId: string; itemId: string }
+) {
+  const { companyId, locationId, itemId } = args;
+  const [item, ledger] = await Promise.all([
+    client
+      .from("item")
+      .select(
+        "id, readableId, readableIdWithRevision, name, description, type, unitOfMeasureCode, replenishmentSystem, itemTrackingType, thumbnailPath, active"
+      )
+      .eq("id", itemId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    // One row per bin, serial and project, a used-up serial included: the
+    // zero rows stay in the database, and the rest is paged past the row cap
+    // in the order of the group key, which is unique.
+    fetchAllRecords(() =>
+      client
+        .rpc("get_item_quantities_by_tracking_id", {
+          item_id: itemId,
+          company_id: companyId,
+          location_id: locationId
+        })
+        .neq("quantity", 0)
+        .order("storageUnitId")
+        .order("trackedEntityId")
+        .order("projectId")
+    )
+  ]);
+  const error = item.error ?? ledger.error;
+  if (error) return { data: null, error };
+  if (!item.data) return { data: null, error: null };
+
+  const byUnit = new Map<string, LineFeedItemStock>();
+  for (const row of ledger.data ?? []) {
+    const key = row.storageUnitId ?? "";
+    const unit = byUnit.get(key);
+    if (unit) unit.quantity += row.quantity ?? 0;
+    else
+      byUnit.set(key, {
+        storageUnitId: row.storageUnitId,
+        storageUnitName: row.storageUnitName,
+        quantity: row.quantity ?? 0
+      });
+  }
+  const stock: LineFeedItemStock[] = [];
+  let onHand = 0;
+  for (const unit of byUnit.values()) {
+    unit.quantity = round(unit.quantity);
+    if (unit.quantity === 0) continue;
+    stock.push(unit);
+    onHand += unit.quantity;
+  }
+  stock.sort((a, b) => b.quantity - a.quantity);
+
+  return {
+    data: { item: item.data, stock, onHand: round(onHand) },
+    error: null
+  };
+}
+
 /**
  * The line feed for one location: a lane per work center (`buildLaneBoard`)
  * with its raw shelf, kit rack and station card (open material requests,
@@ -711,7 +788,7 @@ export async function getLineFeed(
         client
           .from("materialRequest")
           .select(
-            "*, item(readableIdWithRevision), workCenter(name), jobOperation(job(jobId))"
+            "*, item(id, readableIdWithRevision, type, itemTrackingType), jobMaterial(itemId, methodType), workCenter(name), jobOperation(job(jobId))"
           )
           .eq("status", "Open")
           .eq("locationId", locationId)
@@ -787,7 +864,14 @@ export async function getLineFeed(
     lanes.error;
   if (error) return { data: null, error };
 
-  const requestRows = requests.data ?? [];
+  const requestRows = (requests.data ?? []).map((request) => ({
+    ...request,
+    delivery: materialRequestDelivery({
+      item: request.item,
+      line: request.jobMaterial,
+      hasUnit: !!request.parentTrackedEntityId
+    })
+  }));
   const shortageRows = shortages.data ?? [];
   const transferRows = transfers.data ?? [];
   const laneRows = lanes.data ?? [];

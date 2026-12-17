@@ -336,6 +336,38 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "status" }
   },
+  "materialRequest.created": {
+    outputs: { record: { kind: "entity", of: "materialRequest" } },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "INSERT" }
+  },
+  "materialRequest.deleted": {
+    outputs: { record: { kind: "entity", of: "materialRequest" } },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "DELETE" }
+  },
+  "materialRequest.locationId.changed": {
+    outputs: {
+      record: { kind: "entity", of: "materialRequest" },
+      before: { kind: "entity", of: "materialRequest" },
+      after: { kind: "entity", of: "materialRequest" }
+    },
+    permission: "inventory.pickingLists",
+    match: {
+      table: "materialRequest",
+      operation: "UPDATE",
+      field: "locationId"
+    }
+  },
+  "materialRequest.status.changed": {
+    outputs: {
+      record: { kind: "entity", of: "materialRequest" },
+      before: { kind: "entity", of: "materialRequest" },
+      after: { kind: "entity", of: "materialRequest" }
+    },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "UPDATE", field: "status" }
+  },
   "nonConformance.assignee.changed": {
     outputs: {
       record: { kind: "entity", of: "nonConformance" },
@@ -1021,7 +1053,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     mpn: { kind: "primitive", of: "string" },
     revisionStatus: { kind: "primitive", of: "string" },
     changeOrderId: { kind: "primitive", of: "string" },
-    taxable: { kind: "primitive", of: "boolean" }
+    taxable: { kind: "primitive", of: "boolean" },
+    looseKit: { kind: "primitive", of: "boolean" }
   },
   job: {
     id: { kind: "primitive", of: "string" },
@@ -1068,7 +1101,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     consumeToProject: { kind: "primitive", of: "boolean" },
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
-    customerContractLineId: { kind: "primitive", of: "string" }
+    customerContractLineId: { kind: "primitive", of: "string" },
+    createdByMrp: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },
@@ -1139,6 +1173,25 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     inspectionStorageUnitId: { kind: "primitive", of: "string" },
     rejectedStorageUnitId: { kind: "primitive", of: "string" },
     planningTimeFenceDays: { kind: "primitive", of: "number" }
+  },
+  materialRequest: {
+    id: { kind: "primitive", of: "string" },
+    locationId: { kind: "entity", of: "location" },
+    workCenterId: { kind: "primitive", of: "string" },
+    jobOperationId: { kind: "entity", of: "jobOperation" },
+    itemId: { kind: "entity", of: "item" },
+    note: { kind: "primitive", of: "string" },
+    status: { kind: "primitive", of: "string" },
+    resolvedBy: { kind: "entity", of: "user" },
+    resolvedAt: { kind: "primitive", of: "date" },
+    createdBy: { kind: "entity", of: "user" },
+    createdAt: { kind: "primitive", of: "date" },
+    quantity: { kind: "primitive", of: "number" },
+    jobMaterialId: { kind: "primitive", of: "string" },
+    storageUnitId: { kind: "primitive", of: "string" },
+    deliveredQuantity: { kind: "primitive", of: "number" },
+    dismissedReason: { kind: "primitive", of: "string" },
+    parentTrackedEntityId: { kind: "primitive", of: "string" }
   },
   nonConformance: {
     id: { kind: "primitive", of: "string" },
@@ -1428,6 +1481,7 @@ export const WORKFLOW_ENTITY_PAGES: Record<string, EventPermission> = {
   job: "production.jobs",
   jobOperation: "production.jobs",
   location: "resources.locations",
+  materialRequest: "inventory.pickingLists",
   nonConformance: "quality.issues",
   nonConformanceType: "quality.issueTypes",
   purchaseInvoice: "invoicing.purchaseInvoices",
@@ -1532,6 +1586,7 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
       "Waiting"
     ]
   },
+  materialRequest: { status: ["Open", "Resolved", "Dismissed", "Cancelled"] },
   nonConformance: {
     source: ["Internal", "External"],
     status: ["Registered", "In Progress", "Closed"],

@@ -26,7 +26,8 @@ export async function loader(args: LoaderFunctionArgs) {
   });
   if (!supplierStage.data) {
     return respond(args.request, supplierStage).redirect(
-      path.to.supplierStages
+      path.to.supplierStages,
+      { onError: path.to.supplierStages }
     );
   }
 

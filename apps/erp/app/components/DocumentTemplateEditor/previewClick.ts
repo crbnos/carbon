@@ -6,6 +6,7 @@ import type { DocumentTemplateType } from "@carbon/documents/template";
 import {
   FOOTER_LINE_TEXT_KEYS,
   HEADER_TEXT_KEYS,
+  printsValuesAsRecorded,
   TOKEN_RE
 } from "@carbon/documents/template";
 import { normalize, type PrintedText } from "./previewText";
@@ -277,7 +278,7 @@ export function resolveClick(
   { lines, at, top, pageNumber }: PageClick,
   documentType: DocumentTemplateType,
   texts: PrintedText[]
-): { scope: string; key: string; exact: boolean } | null {
+): { scope: string; key: string; exact: boolean; recordedValue?: true } | null {
   // A section's paragraphs print above the line, so they are found as text.
   const isFooterLine = (text: PrintedText) =>
     text.scope === "document" &&
@@ -307,13 +308,30 @@ export function resolveClick(
     at,
     texts.filter((text) => !isFooterLine(text))
   );
-  return (
-    hit && {
-      scope: hit.scope,
-      key: hit.key,
-      exact: !hit.nearby && !hit.isSection
+  if (!hit) return null;
+  // Its values print from code, so a click that is not on a text's own words is on a value.
+  if (printsValuesAsRecorded(documentType)) {
+    const clicked = squash(lines[at.line]?.[at.run]?.text ?? "");
+    const ownWords = (hit.printed ?? [hit.text]).some((printed) => {
+      const words = squash(printed);
+      return (
+        words.length > 0 && (clicked.includes(words) || words.includes(clicked))
+      );
+    });
+    if (!ownWords) {
+      return {
+        scope: hit.scope,
+        key: hit.key,
+        exact: false,
+        recordedValue: true
+      };
     }
-  );
+  }
+  return {
+    scope: hit.scope,
+    key: hit.key,
+    exact: !hit.nearby && !hit.isSection
+  };
 }
 
 /**

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { invokeCreate } from "~/modules/shared/shared.service";
@@ -16,7 +16,7 @@ async function purchaseOrderWithTrackedLines(
   const purchaseOrderId = `${company.prefix}-po-tracked`;
   const batchItemId = `${company.prefix}-batch`;
   const serialItemId = `${company.prefix}-serial`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values(

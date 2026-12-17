@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/settings
 cd apps/erp && pnpm exec vitest list app/modules/settings
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/settings/`; what a test can make and do: `tests/e2e/records/settings/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - The database guards of a base-currency change and of document edits: `tests/integration/sql/base-currency-change.test.sql`, `tests/integration/sql/document-edit-authz.test.sql`.
 - What a backup covers and what a purge removes: `tests/integration/platform/backup-scope.test.ts`, `tests/integration/platform/purge-company.test.ts`.
 
@@ -30,6 +30,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 - Every settings page's save: `saveCompanySettings` (`settings.service.ts`), under one update operation per page (`updatePlanningSettings` (`settings.server.ts`), `updateSalesSettings` (`settings.server.ts`)).
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
+- A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
@@ -46,6 +47,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Owner — the user who owns the company group. Billing and the ownership transfer need the owner, on top of the page permission.
 - Responsible employee — who owns an MRP action. The ladder is item, item group at a location, location, company default.
 - Logo — `company` stores a storage path, not a URL. Readers add the prefix.
+- Sandbox — a company with `company.isSandbox`. Its mail reaches only its employees and `company.sandboxRecipients` (`filterOutbound` in `@carbon/jobs`). Both columns are on `company` because a backup never restores that row.
 - Withheld integration — an internal-only integration a customer cannot install yet.
 
 ## Never
@@ -55,6 +57,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Store or log a raw API key.
 - Write an integration or a custom field definition without clearing its cache (`clearCompanyIntegrationCache`, `clearCustomFieldsCache`).
 - Change `company.baseCurrencyCode` outside `updateCompanyWithBaseCurrencyChange`. The database refuses it.
+- Change `company.isSandbox` outside `updateCompanySandbox`. Only Carbon staff may call it, and the `guard_company_sandbox_flag` trigger refuses the API roles.
 - Redirect a flag-, plan- or environment-gated page to its own module root when it is off: `moduleIndexLoader` can send the person back. Use `path.to.authenticatedRoot`.
 
 ## How it connects
@@ -78,4 +81,4 @@ pnpm exec turbo run typecheck --filter=erp
 - Backups: `packages/jobs/src/backups/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 - Audit log: `.claude/rules/audit-log-system.md`
-- Base currency: `.ai/specs/2026-11-21-base-currency-change.md`
+- Base currency: `.ai/specs/implemented/2026-11-21-base-currency-change.md`

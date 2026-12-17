@@ -29,7 +29,7 @@ name: "E2E: browser"
 # (`crbn test --erp-image …`).
 #
 # A pull request that changes this workflow or the suite's settings runs it
-# too, to prove it.
+# too, to prove it, unless it comes from a fork.
 on:
   pull_request:
     branches: [main]
@@ -89,6 +89,9 @@ concurrency:
 jobs:
   start:
     name: Start
+    # A fork's pull request runs only when an owner, member or collaborator
+    # comments /e2e (e2e-command.yml), never on its own push.
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -254,7 +257,9 @@ jobs:
     name: Build the apps
     needs: start
     if: ${{ !inputs.images }}
-    runs-on: ubuntu-latest
+    # Blacksmith (blacksmith.sh) bills by the minute; a pull request from a fork
+    # runs only on GitHub's free runners, so no stranger's code is billed.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -269,7 +274,7 @@ jobs:
       # (guides, tests). The push trigger's paths are these.
       - name: Key the build by its files
         id: key
-        run: echo "key=e2e-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=e2e-test-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
       - name: Look for the build in the cache
         id: cached
         uses: actions/cache/restore@v6
@@ -291,6 +296,9 @@ jobs:
         env:
           # What the image build gives it (build-images.sh).
           NODE_OPTIONS: --max-old-space-size=4096
+          # No brotli copies and no minifying: the tests serve it on localhost
+          # (packages/dev/vite.js). Its cache key says so.
+          CARBON_TEST_BUILD: "1"
         run: |
           pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
           tar -cf - apps/erp/build apps/mes/build | zstd -T0 -3 -q -o "$RUNNER_TEMP/e2e-apps.tar.zst"
@@ -309,6 +317,22 @@ jobs:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           compression-level: 0
           retention-days: 1
+      # The test files' times the result job saved last: this branch's newest,
+      # or main's. Read once per run and kept with it, so a machine run again
+      # (/e2e failed) is dealt the same files.
+      - name: Restore the test files' times
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with:
+          path: e2e-times.json
+          key: e2e-times-${{ github.run_id }}
+          restore-keys: e2e-times-
+      - if: github.event_name != 'push' && hashFiles('e2e-times.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-times
+          path: e2e-times.json
+          retention-days: 14
 
   test:
     name: Browser tests
@@ -317,13 +341,16 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success'
       && needs.build.result != 'failure' }}
-    runs-on: ubuntu-latest
+    # 16 vCPUs on Blacksmith, a fork's on GitHub's free runners (see `build`).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-16vcpu-ubuntu-2404' }}
     timeout-minutes: 60
     permissions:
       contents: read
-    # Four machines, each with its own stack and a quarter of the tests
-    # (`playwright test --shard`): the tests take ten minutes on one, the setup under
-    # two.
+    # Four machines, each with its own stack and the test files dealt to it
+    # by their last times, so they end together (`dealFiles` in `crbn test`;
+    # a quarter of the tests, `--shard`, before there are times), and as
+    # many workers as the machine carries (`getWorkerConcurrency` in
+    # @carbon/config/machine).
     strategy:
       fail-fast: false
       matrix:
@@ -430,9 +457,16 @@ jobs:
       # and runs the tests in Playwright's runner image, so nothing installs a
       # browser. Each worker signs a person up and sets up a company. No retry: a test that fails
       # once has failed. A shard of a small selection can have no test.
+      # The run's test files' times (`build`); none before any run saved them.
+      - name: Take the test files' times
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-times
+          merge-multiple: true
       - name: Run the tests
         id: run
         env:
+          CARBON_TEST_TIMES: ${{ github.workspace }}/e2e-times.json
           # Where the result's table links a failed line.
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
         run: >-
@@ -479,7 +513,9 @@ jobs:
     needs: [start, test]
     # A run whose start failed has no result; a push tests nothing.
     if: ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success' }}
-    runs-on: ubuntu-latest
+    # On the test machines' kind: Blacksmith's machines keep a cache of their
+    # own, and the test files' times saved here are read there.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -509,6 +545,28 @@ jobs:
           mkdir report
           node packages/testing/src/merge-results.ts --machines 4 shards/*/report.json > report/results.md
           node packages/testing/src/merge-results.ts --summary --machines 4 shards/*/report.json > report/comment.md
+      - name: Take the test files' times
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-times
+          merge-multiple: true
+      # This run's times over the ones it was dealt by: a file it did not run
+      # keeps its time (`fileTimes`). The next run's build reads them.
+      - name: Time the test files
+        id: times
+        run: |
+          shopt -s nullglob
+          reports=(shards/*/report.json)
+          [ "${#reports[@]}" -gt 0 ] || exit 0
+          node packages/testing/src/merge-results.ts --times e2e-times.json "${reports[@]}" > e2e-times.next.json
+          mv e2e-times.next.json e2e-times.json
+          echo "timed=true" >> "$GITHUB_OUTPUT"
+      - name: Save the test files' times
+        if: steps.times.outputs.timed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: e2e-times.json
+          key: e2e-times-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v7
         with:
           name: browser-tests

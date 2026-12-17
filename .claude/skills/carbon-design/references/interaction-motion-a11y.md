@@ -38,12 +38,12 @@ Motion is sparse and functional (framer-motion in ~43 files; no page transitions
 
 - **Durations:** 150–200ms default (`duration-150`, `duration-200`); 75ms for press; ≤300ms for panels. Nothing slow.
 - **Easing:** `ease-out`; sidebar/panels ease-out-quint `cubic-bezier(0.23,1,0.32,1)`.
-- **Transitions are property-scoped:** `transition-colors`, `transition-transform`, `transition-opacity`, `transition-[background-color,color,transform,box-shadow]`. Never `transition-all` in new code.
-- **Press, not hover:** `active:scale-[0.96]` (Button has it). No `hover:scale-*`.
+- **Transitions are property-scoped:** `transition-colors`, `transition-transform`, `transition-opacity`, `transition-[background-color,color,scale,box-shadow]`. Never `transition-all` in new code.
+- **Press, not hover:** `Button` presses to `active:scale-[0.98]`; a hand-rolled pressable uses 0.96–0.98, never below 0.95. No `hover:scale-*`.
 - **Enter/exit:** overlays animate via primitives (`animate-in fade-in zoom-in-95`) — don't add your own. `AnimatePresence initial={false}` so nothing animates on page load.
 - **Icon swaps:** scale 0.25 → 1, opacity 0 → 1, blur 4px → 0, spring `bounce: 0`, `duration: 0.3`, `AnimatePresence mode="wait" initial={false}` (`apps/mes/app/components/JobOperation/components/Controls.tsx`).
 - **Height changes:** animate height (shared panel) rather than a geometry jump (BoM/BoP expand).
-- **Reduced motion:** every new motion gets a `motion-reduce:` fallback (`motion-reduce:transform-none`, `motion-reduce:transition-none`) or `useReducedMotion`.
+- **Reduced motion:** every new motion gets a `motion-reduce:` fallback (`motion-reduce:transition-none`; `motion-reduce:active:scale-100` for a press scale, which `transform-none` does not reset) or `useReducedMotion`.
 - **Stagger** only for small groups revealed together (~60ms in, ~30ms out).
 - Brand motion (CarbonPulse sweep, NProgress shine, VOID//SYS glitch) is for loading/error edges only.
 
@@ -58,7 +58,7 @@ Motion is sparse and functional (framer-motion in ~43 files; no page transitions
 - **Field help:** `LabelWithHelp` (HoverCard + `sr-only` definition).
 - **Hit areas:** ERP default buttons are 32px; for small custom targets extend the hit area with a pseudo-element (`before:-inset-2`) rather than growing the visual. MES targets ≥44px.
 - **Clickable non-buttons:** avoid `onClick` on `div`/`tr`; use `Button`, `Link` or a `<label>`.
-- **Known gaps to not copy:** untranslated aria-labels (esp. MES), hover-only reveals, `transition-all` + `hover:scale-105` on MES buttons without reduced-motion.
+- **Known gaps to not copy:** untranslated aria-labels (esp. MES), hover-only reveals.
 
 ## 4. Responsive (ERP) — summary
 

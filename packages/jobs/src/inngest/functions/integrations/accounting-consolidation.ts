@@ -1126,8 +1126,12 @@ export async function consolidateIntegration(args: {
 }
 
 export const accountingConsolidationFunction = inngest.createFunction(
-  { id: "accounting-consolidation", retries: 3 },
-  { cron: "0 2 * * *" }, // 02:00 UTC daily
+  {
+    id: "accounting-consolidation",
+    retries: 3,
+    // 02:00 UTC daily
+    triggers: { cron: "0 2 * * *" }
+  },
   async ({ step }) => {
     const client = getCarbonServiceRole();
 

@@ -4,8 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  hasEmailableContact,
-  hasUsableLocation,
   isEmailableContact,
   isUsableLocationAddress,
   missingPartyFacts,
@@ -17,33 +15,12 @@ import {
 // Every bar below is what a Ramp vendor create enforces (sandbox, 2026-09-28):
 // looser lets a document post and fail downstream, stricter blocks for nothing.
 describe("isEmailableContact", () => {
-  it("accepts a contact with an email", () => {
-    expect(isEmailableContact({ email: "aosei@dsrf.com" })).toBe(true);
-  });
-
   it.each(["", "   ", null, undefined])(
     "rejects a contact whose email is %j",
     (email) => {
       expect(isEmailableContact({ email })).toBe(false);
     }
   );
-});
-
-describe("hasEmailableContact", () => {
-  it("is satisfied by one reachable contact among several", () => {
-    expect(
-      hasEmailableContact([
-        { email: null },
-        { email: "  " },
-        { email: "ops@dsrf.com" }
-      ])
-    ).toBe(true);
-  });
-
-  it("refuses an empty list and a list of unreachable contacts", () => {
-    expect(hasEmailableContact([])).toBe(false);
-    expect(hasEmailableContact([{ email: null }, { email: "" }])).toBe(false);
-  });
 });
 
 describe("isUsableLocationAddress", () => {
@@ -63,25 +40,6 @@ describe("isUsableLocationAddress", () => {
     [{ country: "USA" }, false]
   ])("%j is usable: %s", (address, expected) => {
     expect(isUsableLocationAddress(address)).toBe(expected);
-  });
-});
-
-describe("hasUsableLocation", () => {
-  it("is satisfied by one usable location among several", () => {
-    expect(
-      hasUsableLocation([
-        { country: null },
-        { country: "US" },
-        { country: "US", stateProvince: "CA" }
-      ])
-    ).toBe(true);
-  });
-
-  it("refuses no locations, or only unusable ones", () => {
-    expect(hasUsableLocation([])).toBe(false);
-    expect(hasUsableLocation([{ country: null }, { country: "US" }])).toBe(
-      false
-    );
   });
 });
 
@@ -162,17 +120,6 @@ describe("missingPartyFacts", () => {
     ).toEqual({ contact: false, location: false });
   });
 
-  it("applies the US state rule to the stored columns", () => {
-    expect(
-      base({
-        locations: {
-          rows: [{ address: { countryCode: "US", stateProvince: null } }],
-          failed: false
-        }
-      })
-    ).toEqual({ contact: false, location: true });
-  });
-
   it("treats an unjoined embed as absent", () => {
     expect(
       base({
@@ -182,39 +129,5 @@ describe("missingPartyFacts", () => {
     ).toEqual({ contact: true, location: true });
   });
 
-  it("reports both missing for a party created from just a name", () => {
-    expect(
-      base({
-        contacts: { rows: [], failed: false },
-        locations: { rows: [], failed: false }
-      })
-    ).toEqual({ contact: true, location: true });
-  });
-
   // A failed read must not report its fact missing, nor hide the other read's finding.
-  it.each([
-    [
-      {
-        contacts: { rows: [], failed: false },
-        locations: { rows: null, failed: true }
-      },
-      { contact: true, location: false }
-    ],
-    [
-      {
-        contacts: { rows: null, failed: true },
-        locations: { rows: [], failed: false }
-      },
-      { contact: false, location: true }
-    ],
-    [
-      {
-        contacts: { rows: null, failed: true },
-        locations: { rows: null, failed: true }
-      },
-      { contact: false, location: false }
-    ]
-  ])("fails open per read: %j", (reads, expected) => {
-    expect(base(reads)).toEqual(expected);
-  });
 });

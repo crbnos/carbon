@@ -325,8 +325,8 @@ const AccessGrid = ({
               onPointerEnter={() => setHover({ key, step })}
               onPointerLeave={() => setHover(null)}
               className={cn(
-                "align-middle transition-[background-color,border-color,opacity,transform] duration-150 ease-out motion-reduce:transition-none",
-                !isDisabled && "active:scale-[0.9]",
+                "align-middle transition-[background-color,border-color,opacity,scale] duration-150 ease-out motion-reduce:transition-none",
+                !isDisabled && "active:scale-[0.96]",
                 checked &&
                   inheritedRow &&
                   "data-[state=checked]:border-primary/40 data-[state=checked]:bg-primary/40 dark:data-[state=checked]:bg-primary/40",
@@ -448,7 +448,7 @@ const AccessGrid = ({
                   isIndeterminate={state === "some"}
                   disabled={isDisabled}
                   onCheckedChange={() => toggleModule(module)}
-                  className={cn(!isDisabled && "active:scale-[0.9]")}
+                  className={cn(!isDisabled && "active:scale-[0.96]")}
                 />
               </div>
               {isOpen ? (

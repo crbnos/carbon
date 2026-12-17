@@ -12,7 +12,7 @@
 -- completion is the only event that can relieve WIP:
 --   - WIP discharges to Cost of Goods Sold instead of Raw Materials/Finished
 --     Goods (Epicor "Make Direct" pattern; spec
---     .ai/specs/2026-07-14-service-make-to-order-jobs.md)
+--     .ai/specs/implemented/2026-07-14-service-make-to-order-jobs.md)
 --   - no 'Assembly Output' itemLedger entries, no pickMethod update,
 --     no costLedger 'Output' layer, no itemCost.unitCost update
 --   - the linked sales-order line is fulfilled here (quantitySent/sentComplete/

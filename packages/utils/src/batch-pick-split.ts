@@ -5,7 +5,7 @@
 // Pro-rata split of one physical material pick across a batch's member
 // operations, weighted by each member's REMAINING requirement so a multi-lot
 // pick sequence converges on exactly the per-member BOM quantities.
-// See .ai/specs/2026-09-16-batch-materials-and-output-lots.md.
+// See .ai/specs/implemented/2026-09-16-batch-materials-and-output-lots.md.
 
 import {
   distributeRoundingResidual,

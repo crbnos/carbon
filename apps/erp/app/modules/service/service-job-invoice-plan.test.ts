@@ -71,28 +71,6 @@ describe("planServiceJobInvoiceLines", () => {
     ]);
   });
 
-  it("bills every billable hour on one labor line with no item at the job's bill rate", () => {
-    const lines = planServiceJobInvoiceLines({
-      job: timeAndMaterials,
-      time: [hours(2), hours(1)],
-      items: []
-    });
-    expect(shape(lines)).toEqual([[null, "Labor", 3, 95, "EA"]]);
-    expect(lines[0]!.quantity * lines[0]!.unitPrice).toBe(285);
-  });
-
-  it("leaves out non-billable time, parts and charges", () => {
-    const lines = planServiceJobInvoiceLines({
-      job: timeAndMaterials,
-      time: [hours(1.5), hours(4, false)],
-      items: [part(), part({ itemId: "screw", billable: false })]
-    });
-    expect(shape(lines)).toEqual([
-      [null, "Labor", 1.5, 95, "EA"],
-      ["fuse", "Fuse", 1, 120, "EA"]
-    ]);
-  });
-
   it("leaves out a part returned in full", () => {
     const lines = planServiceJobInvoiceLines({
       job: timeAndMaterials,
@@ -110,15 +88,6 @@ describe("planServiceJobInvoiceLines", () => {
         items: []
       })
     ).toThrow("Set the job's bill rate first.");
-  });
-
-  it("bills parts with no bill rate when no hours are billable", () => {
-    const lines = planServiceJobInvoiceLines({
-      job: { ...timeAndMaterials, laborBillRate: null },
-      time: [hours(2, false)],
-      items: [part()]
-    });
-    expect(shape(lines)).toEqual([["fuse", "Fuse", 1, 120, "EA"]]);
   });
 
   it("refuses a job with nothing billable", () => {

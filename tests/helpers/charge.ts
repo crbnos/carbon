@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { insertCompany, newCompany, seed } from "./company";
+import { insertCompany, newCompany, seedBatch } from "./company";
 import type { Db } from "./database";
 
 export async function createCharge(
@@ -16,7 +16,7 @@ export async function createCharge(
   const costCenterId = `${prefix}-cost-center`;
   const dimensionId = `${prefix}-dimension`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: {
         card: "Liability",

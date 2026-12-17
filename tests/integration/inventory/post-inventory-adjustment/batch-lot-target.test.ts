@@ -9,8 +9,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -29,7 +29,7 @@ describe("adjustment of a named lot", () => {
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     binC = `${f.prefix}-bin-c`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values(
@@ -55,7 +55,7 @@ describe("adjustment of a named lot", () => {
 
   async function item(key: string, itemTrackingType: "Batch" | "Serial") {
     const id = `${f.prefix}-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -87,7 +87,7 @@ describe("adjustment of a named lot", () => {
     stock: [bin: string, quantity: number][]
   ) {
     const id = `${itemId}-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values({

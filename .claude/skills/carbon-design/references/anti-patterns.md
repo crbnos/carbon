@@ -122,7 +122,7 @@ Three kinds:
 
 | Where Carbon is inconsistent | Do this |
 | --- | --- |
-| Detail content pane background: `6409f4bc4e` moved it to `bg-card`, the Returns PR `9b26ab2dc1` put `bg-muted dark:bg-card` back; all 23 3-pane routes use the latter today | Copy the sibling route shell verbatim for consistency; mention it in your summary as an open question — don't introduce a third value |
+| Detail content pane background: `6409f4bc4e` moved it to `bg-card`, the Returns PR `9b26ab2dc1` put `bg-muted dark:bg-card` back; today most 3-pane routes use `bg-card`, and contract, lease and rental-agreement still use `bg-muted dark:bg-card` | Copy the sibling route shell verbatim for consistency; mention it in your summary as an open question — don't introduce a third value |
 | Card radius: docs say `rounded-2xl`/`rounded-lg`, code is `rounded-xl` | Trust the primitive; never override Card radius |
 | "Shadows over borders" (conventions-ui) vs borders dominant in app code | Shadows belong to primitives; app inner boxes use `border rounded-lg` |
 | Header transitions: show-all-disabled (Quote) vs show-only-valid (RMA) | Either, consistently within the header; next step always visible and primary |
@@ -130,7 +130,7 @@ Three kinds:
 | Status word colors (`Closed`, `Pending`, `In Progress`) | Choose by lifecycle position; follow the entity family's existing map |
 | Success toast grammar mixed | "Updated X" / "X created" / "X deleted" |
 | Arbitrary micro text sizes (~170 uses) | `text-xs`, or `text-xxs` if you must |
-| `text-amber-*` (~50 uses) | amber only as an icon/dot accent |
+| `text-amber-*` (~120 uses) | amber only as an icon/dot accent |
 | Raw status enums in ~26 wrappers | translate in the wrapper |
 | Hover reveals without focus reveals | add `focus-visible`/`group-focus-within` |
 | Ellipsis aria-labels vary | "More options" |

@@ -1,6 +1,6 @@
 # Plan: GL + cost posting for inspection reject & NCR disposition
 
-Addresses the gaps in `.ai/research/2026-07-25-inspection-disposition-accounting-audit.md`: inspection/disposition move inventory quantity but post no cost or GL. Goal: every inventory-value movement in these flows also relieves/creates cost layers and posts a balanced GL journal, gated on `accountingEnabled`, reusing the proven `bookAdjustment`/`calculateCOGS` core — with a proper scrap (cost-of-quality) expense.
+Addresses the gaps an accounting audit found: inspection/disposition move inventory quantity but post no cost or GL. Goal: every inventory-value movement in these flows also relieves/creates cost layers and posts a balanced GL journal, gated on `accountingEnabled`, reusing the proven `bookAdjustment`/`calculateCOGS` core — with a proper scrap (cost-of-quality) expense.
 
 ## Key decisions (recommendations — confirm before building)
 

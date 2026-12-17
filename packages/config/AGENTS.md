@@ -1,10 +1,14 @@
 # @carbon/config
 
-Shared build configuration: the Vitest preset, the TypeScript configs and the Tailwind theme. It holds no runtime code and nothing here is built.
+Shared build configuration: the Vitest preset, the TypeScript configs and the Tailwind theme. Its one runtime module, `machine.ts` (`@carbon/config/machine`), sizes worker pools. Nothing here is built.
 
 ## The rules are the test titles
 
-This package has no tests. A mistake here shows as a failing typecheck or test in the packages that extend it.
+```bash
+cd packages/config && pnpm exec vitest list
+```
+
+Only the worker sizing in `machine.ts` has tests. A mistake elsewhere here shows as a failing typecheck or test in the packages that extend it.
 
 ## Rules no test proves yet
 
@@ -18,11 +22,13 @@ This package has no tests. A mistake here shows as a failing typecheck or test i
 - The `carbon` test environment: `packages/config/environment.ts`.
 - The TypeScript configs: `packages/config/tsconfig/`.
 - The theme: `packages/config/tailwind/theme.css`.
+- How many workers a run starts: `workersFor`, `getWorkerConcurrency` (`packages/config/machine.ts`).
 
 ## Domain terms
 
 - Which tsconfig — `base.json` for a library, `react-library.json` for a React package, `app.json` for a React Router app, `nextjs.json` for the docs site.
 - Preset — a package's `vitest.config.ts` exports `@carbon/config/vitest`. Node loads `vitest.mts` as it is.
+- Shared workers — `shareWorkers(config, import.meta.dirname)` from `@carbon/config/vitest-shared` splits a package's test files in two projects as the config loads: files that mock, stub, spy or name their own environment run `isolated`, the rest `shared` (`isolate: false`). A new test file needs no list. A config split in projects ignores `vitest run --exclude`.
 - Test environment — a test file that needs its own variables names them in a `@vitest-environment-options` comment and uses `@carbon/config/environment`. `@carbon/env` reads them as it loads.
 - Theme — an app's CSS imports `@carbon/config/tailwind/theme.css`. It loads the plugins and the custom variants once for every app.
 - Declaration for generated data — a large generated data file gets a declaration file, so TypeScript does not infer a type from its literals. `tool-metadata.d.json.ts` and `swagger-docs-schema.types.d.ts` are the models.

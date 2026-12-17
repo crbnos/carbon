@@ -7,7 +7,7 @@
 // Finalizing a purchase order checks its project lines against the project's
 // budget: the only budget gate an API caller meets.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -25,7 +25,7 @@ async function planProjectOrder(
   const projectId = `${companyId}-project`;
   const projectElementId = `${companyId}-element`;
   const stateId = `${companyId}-todo`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("project")
       .values({
@@ -107,8 +107,7 @@ test("finalizing an order that takes a Block project over its budget is refused"
 
   const result = await f.finalize();
 
-  expect(result.data).toBeNull();
-  expect(result.error).toMatchObject({
+  expect(result).toBeRefused({
     category: "rule",
     message: expect.stringContaining("TP-1")
   });
@@ -125,13 +124,10 @@ test("a planned order's own saved commitment is left out of its check", async ({
     budget: 100
   });
 
-  expect(await f.finalize()).toEqual({
-    data: {
-      purchaseOrderId: f.ids.order,
-      needsApproval: true,
-      budgetWarning: null
-    },
-    error: null
+  expect(await f.finalize()).toBeOk({
+    purchaseOrderId: f.ids.order,
+    needsApproval: true,
+    budgetWarning: null
   });
   expect(await f.order()).toEqual({ status: "Needs Approval" });
 });
@@ -141,13 +137,10 @@ test("finalizing an order that takes a Warn project over its budget goes on and 
 }) => {
   const f = await planProjectOrder(db, { budgetControl: "Warn", budget: 99 });
 
-  expect(await f.finalize()).toEqual({
-    data: {
-      purchaseOrderId: f.ids.order,
-      needsApproval: true,
-      budgetWarning: expect.stringContaining("TP-1")
-    },
-    error: null
+  expect(await f.finalize()).toBeOk({
+    purchaseOrderId: f.ids.order,
+    needsApproval: true,
+    budgetWarning: expect.stringContaining("TP-1")
   });
   expect(await f.order()).toEqual({ status: "Needs Approval" });
 });

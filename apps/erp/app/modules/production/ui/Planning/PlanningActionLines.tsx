@@ -24,6 +24,7 @@ import { useMemo } from "react";
 import {
   LuArrowLeftRight,
   LuBan,
+  LuCalendarX,
   LuChevronsDown,
   LuChevronsUp,
   LuCirclePlay,
@@ -67,11 +68,13 @@ export function isNewSupplyAction(action: PlanningAction) {
 
 /** One-click Apply: an Open change action whose target is still uncommitted
  *  — read from the order's live status, not MRP's stamp (see planning-review).
- *  A Release is done on the order itself, never applied from here. */
+ *  A Release and an Overdue are handled on the order itself, never applied
+ *  from here. */
 export function isApplyablePlanningAction(action: PlanningAction) {
   return (
     action.status === "Open" &&
     action.type !== "Release" &&
+    action.type !== "Overdue" &&
     !planningActionNeedsReview(action) &&
     !isNewSupplyAction(action)
   );
@@ -98,12 +101,14 @@ const TYPE_ICONS: Record<PlanningActionType, ReactNode> = {
   Increase: <LuPlus />,
   Decrease: <LuMinus />,
   Cancel: <LuBan />,
+  Overdue: <LuCalendarX />,
   Release: <LuSend />,
   Transfer: <LuArrowLeftRight />,
   Borrow: <LuHandCoins />
 };
 
 const TYPE_ORDER: PlanningActionType[] = [
+  "Overdue",
   "Expedite",
   "Cancel",
   "Decrease",
@@ -130,6 +135,7 @@ export function usePlanningActionTypeLabels(): Record<
       Increase: t`Increase`,
       Decrease: t`Decrease`,
       Cancel: t`Cancel`,
+      Overdue: t`Overdue`,
       Release: t`Release`,
       Transfer: t`Transfer`,
       Borrow: t`Borrow`
@@ -401,6 +407,15 @@ export function PlanningActionRowActions({
             </Button>
           )
         )
+      ) : action.type === "Overdue" ? (
+        // overdue and still needed: chased on the order, never applied
+        reviewPathFor(action) && (
+          <Button asChild size="sm" variant="secondary">
+            <Link to={reviewPathFor(action)!}>
+              <Trans>Review</Trans>
+            </Link>
+          </Button>
+        )
       ) : reviewPath ? (
         <Button asChild size="sm" variant="secondary">
           <Link to={reviewPath}>
@@ -664,6 +679,17 @@ function PlanningActionSentence({
         <Trans>Cancel job {target}</Trans>
       ) : (
         <Trans>Cancel purchase order {target}</Trans>
+      );
+      break;
+    case "Overdue":
+      sentence = isJob ? (
+        <Trans>
+          Job {target} was due {date} and is still needed
+        </Trans>
+      ) : (
+        <Trans>
+          Purchase order {target} was due {date} and is still needed
+        </Trans>
       );
       break;
     case "Release":

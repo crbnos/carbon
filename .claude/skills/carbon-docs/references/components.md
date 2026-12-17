@@ -76,7 +76,7 @@ You <Term id="pull-from-inventory">pull it from stock</Term> when the parent is 
 ```
 
 - `id?: string` (explicit glossary slug), `children` (display text — slugified to the entry key when `id` is omitted).
-- Definitions live in `docs/lib/glossary.ts` (`slug → { term, definition, href? }`). Add the entry there first, grounded in source. Omit `href` → definition-only popover; the "Learn more" link auto-hides when it would point at the current page. Unknown slug → renders plain text (fails safe).
+- Definitions live in `docs/content/src/glossary/terms.ts` (`slug → { term, definition, href? }`). Add the entry there first, grounded in source. Omit `href` → definition-only popover; the "Learn more" link auto-hides when it would point at the current page. Unknown slug → renders plain text (fails safe).
 - **Same component on the Reference surface.** First occurrence per page only — see SKILL.md "Interlinking & the glossary".
 
 **Rail:** every `##` heading becomes a sidebar entry. Structure a chapter as 3–5 `##` sections + a short intro; `###` is for sub-structure (not in the rail).
@@ -134,10 +134,38 @@ Field / parameter / option rows (hairline-divided).
 
 - `EnvVar`: `name: string`, `type?`, `default?`, `required?: boolean`, `children` (description).
 
+### `<FieldTable>` / `<Field>`
+
+Accordion field reference (`components/editorial/field-table.tsx`). Use it for an entity's fields, not `<EnvVars>`.
+
+```mdx
+<FieldTable>
+  <Field name="replenishmentSystem" type="enum" required>
+    How the item is sourced: `Buy`, `Make` or `Buy and Make`.
+  </Field>
+</FieldTable>
+```
+
+- `FieldTable`: `defaultOpen?: boolean`. `Field`: `name: string`, `type?`, `required?: boolean`, `defaultOpen?`, `children` (the description, as MDX). Rules: SKILL.md "Reference — entity pages".
+
+### `<StatusFlow>` / `<Status>`
+
+Interactive lifecycle widget (`components/editorial/status-flow.tsx`). It replaces a linear `| Status | Meaning |` table.
+
+```mdx
+<StatusFlow entity="job">
+  <Status name="Draft">Not released to the floor yet.</Status>
+  <Status name="In Progress" accent>Work has started.</Status>
+  <Status name="Cancelled" terminal>Stopped before completion.</Status>
+</StatusFlow>
+```
+
+- `StatusFlow`: `entity` (required in practice: without it every pill is gray), `label?`. `Status`: `name: string`, `accent?`, `branch?`, `terminal?`, `children` (the meaning, as MDX). Rules: SKILL.md "Reference — entity pages".
+
 ### Standard
 
 - `<Steps>/<Step>`, `<Tabs>/<Tab>` (fumadocs-ui) for sub-procedures and alternative paths.
-- **Markdown tables** for field references (`| Field | Type | Description |`).
+- **Markdown tables** for small enum lists and comparison matrices. Field references use `<FieldTable>`.
 - **Code fences** render in the dark API-playground panel (`MdxCodeBlock`). Reference pages _may_ use fences — but mind the shiki theme gotcha (SKILL.md).
 
 ### `<Term>`
@@ -173,7 +201,8 @@ Wrap content that should reach the **in-app agent** but never the human docs sit
 | Flag a must-not-miss truth / gotcha | `<Callout tone badge title>` | `<Callout type>` |
 | Fan out to related pages | inline links | `<Cards>` |
 | Gloss a jargon term inline | `<Term>` | `<Term>` |
-| Document fields/params | (prose) | markdown table or `<EnvVars>` |
+| Document fields/params | (prose) | `<FieldTable>` (`<EnvVars>` for env vars) |
+| Show a linear status lifecycle | (prose) | `<StatusFlow entity>` |
 | A short ordered procedure | (narrate it) | `<Steps>` |
 | Alternative paths | — | `<Tabs>` |
 

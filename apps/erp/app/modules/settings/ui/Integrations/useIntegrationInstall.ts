@@ -35,7 +35,7 @@ export type InstallableIntegration = {
  */
 export function startOAuthConnect(integrationId: string, mode?: string) {
   const url = new URL(
-    `/api/integrations/${integrationId}/connect`,
+    path.to.api.integrationOAuthConnect(integrationId),
     window.location.origin
   );
   if (mode) url.searchParams.set("mode", mode);

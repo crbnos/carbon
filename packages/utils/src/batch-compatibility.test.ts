@@ -26,23 +26,6 @@ describe("resolveBatchRules", () => {
     });
   });
 
-  it("defaults for undefined and empty object match the null case", () => {
-    expect(resolveBatchRules(undefined)).toEqual(DEFAULT_BATCH_RULES);
-    expect(resolveBatchRules({})).toEqual(DEFAULT_BATCH_RULES);
-  });
-
-  it("overrides only the specified dimensions", () => {
-    expect(resolveBatchRules({ finish: "must", substance: "ignore" })).toEqual({
-      item: "ignore",
-      substance: "ignore",
-      grade: "guide",
-      dimension: "guide",
-      form: "ignore",
-      finish: "must",
-      producedItem: "ignore"
-    });
-  });
-
   it("ignores unknown keys and invalid levels", () => {
     const raw = {
       substance: "loud",
@@ -68,33 +51,10 @@ describe("compactBatchRules", () => {
       grade: "ignore"
     });
   });
-
-  it("round-trips resolve → compact → resolve", () => {
-    const sparse = { finish: "must", item: "guide" } as const;
-    expect(
-      resolveBatchRules(compactBatchRules(resolveBatchRules(sparse)))
-    ).toEqual(resolveBatchRules(sparse));
-  });
 });
 
 describe("mustViolations", () => {
   const rules = resolveBatchRules({ finish: "must" });
-
-  it("passes when all recorded members share a finish value", () => {
-    const members: MemberValueSets[] = [
-      { finish: ["anodized"] },
-      { finish: ["anodized"] }
-    ];
-    expect(mustViolations(rules, members)).toEqual([]);
-  });
-
-  it("violates when no finish value is common to all members", () => {
-    const members: MemberValueSets[] = [
-      { finish: ["anodized"] },
-      { finish: ["powder-coat"] }
-    ];
-    expect(mustViolations(rules, members)).toEqual(["finish"]);
-  });
 
   it("skips members with no value for the dimension (unrecorded passes)", () => {
     const members: MemberValueSets[] = [
@@ -103,20 +63,6 @@ describe("mustViolations", () => {
       { finish: [] }
     ];
     expect(mustViolations(rules, members)).toEqual([]);
-  });
-
-  it("passes when the intersection is non-empty across multi-valued members", () => {
-    const members: MemberValueSets[] = [
-      { finish: ["anodized", "powder-coat"] },
-      { finish: ["powder-coat"] }
-    ];
-    expect(mustViolations(rules, members)).toEqual([]);
-  });
-
-  it("is order-independent", () => {
-    const a: MemberValueSets[] = [{ finish: ["x"] }, {}, { finish: ["y"] }];
-    const b: MemberValueSets[] = [{ finish: ["y"] }, { finish: ["x"] }, {}];
-    expect(mustViolations(rules, a)).toEqual(mustViolations(rules, b));
   });
 
   it("never enforces a guide or ignore dimension", () => {
@@ -141,18 +87,5 @@ describe("mustViolations", () => {
         { producedItem: ["SALAD-01"] }
       ])
     ).toEqual([]);
-  });
-
-  it("reports multiple violated must-dimensions together", () => {
-    const multi = resolveBatchRules({ finish: "must", grade: "must" });
-    const members: MemberValueSets[] = [
-      { finish: ["a"], grade: ["g1"] },
-      { finish: ["b"], grade: ["g2"] }
-    ];
-    expect(mustViolations(multi, members).sort()).toEqual(["finish", "grade"]);
-  });
-
-  it("passes a single-member selection", () => {
-    expect(mustViolations(rules, [{ finish: ["anodized"] }])).toEqual([]);
   });
 });

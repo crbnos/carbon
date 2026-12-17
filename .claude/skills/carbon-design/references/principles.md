@@ -25,7 +25,7 @@ So Carbon is a **working tool, not a showcase**. It optimises for:
 - trusting what the screen says (honest states, one color meaning per color),
 - doing it with the keyboard on a desk, or with gloves on a tablet on the floor.
 
-The named aesthetic reference in commits and rules is **"Vercel/Geist"**: neutral base, monochrome chrome, thin edges, sparse semantic color, quick motion. On top of that Carbon has its own voice only at the edges: serif page titles, the animated Carbon mark loader, the "VOID//SYS" error screen, "Looks empty here 👀".
+The named aesthetic reference in commits and rules is **"Vercel/Geist"**: neutral base, monochrome chrome, thin edges, sparse semantic color, quick motion. On top of that Carbon has its own voice only at the edges: the animated Carbon mark loader, the "VOID//SYS" error screen, "Looks empty here 👀".
 
 ---
 
@@ -107,7 +107,7 @@ Body text is `text-sm` (14px), labels and metadata `text-xs` (12px), default but
 
 ### P11. Hierarchy by size, weight and tone — not by boxes and color
 
-Hierarchy comes from: serif `Heading` for page titles only; `text-base font-medium` for card/modal/drawer titles; `text-sm` content; `text-xs text-muted-foreground` for labels and secondary metadata; `Subheading` for eyebrow labels. Secondary metadata is visually subordinate to the entity and never competes with the main action.
+Hierarchy comes from: `Heading` for page titles only; `text-base font-medium` for card/modal/drawer titles; `text-sm` content; `text-xs text-muted-foreground` for labels and secondary metadata; `Subheading` for eyebrow labels. Secondary metadata is visually subordinate to the entity and never competes with the main action.
 
 - **Why:** calm, editorial hierarchy survives density; boxes-in-boxes and colored headings do not.
 - **Test:** _Squint: is the most important thing the most prominent, and does metadata recede?_
@@ -178,7 +178,7 @@ Use this table when a design "works" but feels generic.
 | Generic SaaS reflex | What Carbon does instead |
 | --- | --- |
 | Brand-colored primary buttons, colorful icons everywhere | Ink primary; icons inherit text color or `text-muted-foreground`; hue only for meaning |
-| Big hero header with title, subtitle, illustration | List pages: `Table` title (serif h2) + one "Add X" button. Detail: 50px header strip |
+| Big hero header with title, subtitle, illustration | List pages: `Table` title (`Heading` h2) + one "Add X" button. Detail: 50px header strip |
 | Cards with big shadows, `rounded-2xl`/`3xl`, gradients | `Card` primitive (tray + white content), inner boxes `rounded-lg border` |
 | Green "Success!" text, amber warning paragraphs | Status pills / red badge only when late; muted text + `Lu*` icon for inline notes |
 | Page-level client tabs | Route tabs (`DetailsTopbar`) or Explorer sections |

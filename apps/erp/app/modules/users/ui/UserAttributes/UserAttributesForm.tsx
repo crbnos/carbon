@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { storage } from "@carbon/files";
+import { safeStorageFileName, storage } from "@carbon/files";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -785,7 +785,7 @@ function FileAttributeForm({
     setFile(fileUpload);
     toast.info(t`Uploading ${fileUpload.name}`);
 
-    const fileName = `${company.id}/person/${userId}/${fileUpload.name}`;
+    const fileName = `${company.id}/person/${userId}/${safeStorageFileName(fileUpload.name) ?? "file"}`;
 
     const upload = await storage(carbon)
       .company(company.id)

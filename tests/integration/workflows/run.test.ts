@@ -13,7 +13,7 @@ import {
 } from "@packages/jobs/src/workflows/engine/execute";
 import { executeManualWorkflowRun } from "@packages/jobs/src/workflows/engine/manual";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 
@@ -47,7 +47,7 @@ async function queued(
     sourceEventId: "pgmq:1",
     trigger
   };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("workflow")

@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 ```
 
 - The Sense webhook route: the Sense block of `tests/integration/integrations/webhooks.test.ts`.
-- Load and unload, and the load retention: `tests/integration/sql/work-center-loaded-operation.test.sql`. It is run by hand with psql; its header has the command.
+- Load and unload, and the load retention: `tests/integration/sql/work-center-loaded-operation.test.sql`. It runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone.
 
 ## Rules no test proves yet
 
@@ -39,7 +39,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 
 - Attribution rules — the sensor decides whether the machine ran; the owner of each moment decides who gets it. A moment while maintenance blocks the work center goes to the queue. A moment after an operator press in the same run goes to the queue. Else it goes to the operation loaded then, if `machineTimeRefusal` allows it. Else the queue. The queue is `unattributedMachineTime`, a review list with no status; assigning a row turns it into a Machine event. The order in which reports and presses arrive does not change the owner.
 - Loaded operation — the open `workCenterLoad` row. Any event inserted with no `endTime` loads its operation; Done, Canceled, delete or a move unloads it; a Pause does not. `jobOperationId` has no foreign key: a second `jobOperation`↔`workCenter` relationship makes PostgREST refuse existing embeds (PGRST201).
-- Press — an operator's Machine Start or Pause. A machine has one machine time, shared by operators, so a press ends every open Machine event on the work center.
+- Press — an operator's Machine Start or Pause. A machine has one machine time, shared by operators, so a press ends every open Machine event on the work center. On a work center set to one job at a time (`workCenter.oneJobAtATime`), a Start is refused instead while another occupant's machine time is open, sensor time included, and ends nothing (`startMachineProductionEvent`, `tests/integration/production/machine-occupancy.test.ts`).
 - Blocked — a Down dispatch blocks from its creation until Completed or Cancelled. This is broader than the view `workCentersWithBlockingStatus`, which counts In Progress only.
 - `minimumStateSeconds` — the debounce. A shorter state is dropped, and closed queue rows shorter than it are deleted on each sync.
 - One device per work center — across every OEE provider (`workCenterDevice_workCenter_key`), though several OEE integrations may be active at once.
@@ -71,7 +71,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- Spec: `.ai/specs/2026-10-12-oee-provider-integration.md`
+- Spec: `.ai/specs/implemented/2026-10-12-oee-provider-integration.md`
 - Production: `apps/erp/app/modules/production/AGENTS.md`
 - Locks and the press order: `packages/database/AGENTS.md`
 - Gates: `packages/ee/AGENTS.md`

@@ -12,6 +12,7 @@ import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
+import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
@@ -98,30 +99,45 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const serviceRole = getCarbonServiceRole();
-  const [customer, opportunity, companySettings, orgHasCredits, currency, tax] =
-    await Promise.all([
-      salesInvoice.data?.customerId
-        ? getCustomer(client, salesInvoice.data.customerId)
-        : null,
-      salesInvoice.data?.opportunityId
-        ? getOpportunity(client, salesInvoice.data.opportunityId)
-        : null,
-      getCompanySettings(serviceRole, companyId),
-      api.invoicing
-        .getCompanyHasOpenCredits({ side: "sales" })
-        .then(dataOrThrow),
-      salesInvoice.data?.currencyCode
-        ? getCurrencyByCode(
-            serviceRole,
-            companyGroupId,
-            salesInvoice.data.currencyCode
-          )
-        : null,
-      resolveSalesDocumentTaxes(client, companyId, {
-        document: "salesInvoice",
-        documentId: invoiceId
-      })
-    ]);
+  const [
+    customer,
+    opportunity,
+    companySettings,
+    orgHasCredits,
+    currency,
+    tax,
+    paymentTerm
+  ] = await Promise.all([
+    salesInvoice.data?.customerId
+      ? getCustomer(client, salesInvoice.data.customerId)
+      : null,
+    salesInvoice.data?.opportunityId
+      ? getOpportunity(client, salesInvoice.data.opportunityId)
+      : null,
+    getCompanySettings(serviceRole, companyId),
+    api.invoicing.getCompanyHasOpenCredits({ side: "sales" }).then(dataOrThrow),
+    salesInvoice.data?.currencyCode
+      ? getCurrencyByCode(
+          serviceRole,
+          companyGroupId,
+          salesInvoice.data.currencyCode
+        )
+      : null,
+    resolveSalesDocumentTaxes(client, companyId, {
+      document: "salesInvoice",
+      documentId: invoiceId
+    }),
+    // The post dialog calculates the due date as its Invoice Date changes.
+    // A user who can post the invoice can see its term.
+    salesInvoice.data?.status === "Draft" && salesInvoice.data.paymentTermId
+      ? serviceRole
+          .from("paymentTerm")
+          .select("daysDue, calculationMethod")
+          .eq("companyId", companyId)
+          .eq("id", salesInvoice.data.paymentTermId)
+          .maybeSingle()
+      : null
+  ]);
 
   const defaultCc = customer?.data?.defaultCc?.length
     ? customer.data.defaultCc
@@ -168,6 +184,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     salesInvoice: salesInvoice.data,
+    paymentTerm: paymentTerm?.error
+      ? null
+      : (paymentTerm?.data ?? DEFAULT_PAYMENT_TERM),
     expectedLiquidation,
     currency: currency?.data ?? null,
     salesInvoiceLines: salesInvoiceLines.data ?? [],

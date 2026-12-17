@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -157,7 +157,7 @@ test("a reversal copies each line's dimensions onto the line that negates it", a
     .select(["id", "accountId"])
     .where("journalId", "=", original.id)
     .execute();
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("dimension")
       .values({

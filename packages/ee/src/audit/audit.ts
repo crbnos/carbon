@@ -14,6 +14,7 @@ import type {
   AuditLogResponse,
   CreateAuditLogEntry
 } from "@carbon/database/audit.types";
+import { nothingWritten } from "@carbon/database/database-error";
 import {
   createEventSystemSubscription,
   deleteEventSystemSubscriptionsByName
@@ -209,18 +210,6 @@ export async function getGlobalAuditLog(
   };
 }
 
-// Postgres and PostgREST errors that say nothing was committed: a serialization
-// failure, a deadlock, a lock timeout, no connection, a schema cache reloading.
-const NOT_WRITTEN = new Set([
-  "40001",
-  "40P01",
-  "55P03",
-  "PGRST000",
-  "PGRST001",
-  "PGRST002",
-  "PGRST003"
-]);
-
 /**
  * Inserts audit log entries a service function writes itself. Tried three
  * times while the error says nothing was written, then throws.
@@ -241,7 +230,7 @@ export async function insertAuditLogEntries(
       }
     );
     if (!error) return data ?? 0;
-    if (attempt === 3 || !NOT_WRITTEN.has(error.code)) {
+    if (attempt === 3 || !nothingWritten(error)) {
       throw new Error(`Failed to insert audit log entries: ${error.message}`);
     }
     await new Promise((resolve) => setTimeout(resolve, attempt * 200));

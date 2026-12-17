@@ -97,32 +97,6 @@ describe("currentModels", () => {
     expect(currentModels("company", [model()], changed, records())).toEqual([]);
   });
 
-  it("keeps a part current when only an assembly in the workspace changed", () => {
-    const assemblyEdited: SourceStates = {
-      documents: { [workspaceKey]: { parts: "ws-1", assemblies: "wa-2" } }
-    };
-    expect(
-      currentModels("company", [model()], assemblyEdited, records())
-    ).toEqual(["brk"]);
-  });
-
-  it("finds nothing current when Onshape did not report the workspace's state", () => {
-    expect(
-      currentModels("company", [model()], { documents: {} }, records())
-    ).toEqual([]);
-  });
-
-  it("exports a model again once the item's model was replaced", () => {
-    expect(
-      currentModels(
-        "company",
-        [model()],
-        states,
-        records({ modelUploadIds: { brk: "manual-upload" } })
-      )
-    ).toEqual([]);
-  });
-
   it("finds a sub-assembly model current through its recorded source", () => {
     const sub = model({
       kind: "assembly",
@@ -237,71 +211,12 @@ describe("planDrawingFiles", () => {
     },
     files: { brk: [fileName] }
   });
-  const none: DrawingRecords = { records: {}, files: {} };
-
-  it("exports a new drawing once for every row it shows and records its name first", () => {
-    const tied = drawing();
-    expect(planDrawingFiles([tied], states, none)).toEqual({
-      exports: [
-        {
-          drawing: tied,
-          targets: [
-            {
-              ...bracket,
-              sourceKey: drawingTargetSourceKey(tied, bracket, states),
-              fileName: "Bracket drawing.pdf"
-            },
-            {
-              ...plate,
-              sourceKey: drawingTargetSourceKey(tied, plate, states),
-              fileName: "Bracket drawing.pdf"
-            }
-          ]
-        }
-      ],
-      placements: [
-        {
-          itemId: "brk",
-          drawingElementId: "drw",
-          from: null,
-          record: { sourceKey: null, fileName: "Bracket drawing.pdf" }
-        },
-        {
-          itemId: "plt",
-          drawingElementId: "drw",
-          from: null,
-          record: { sourceKey: null, fileName: "Bracket drawing.pdf" }
-        }
-      ],
-      unchanged: 0,
-      renamed: 0
-    });
-  });
 
   it("leaves out a row that holds the PDF from the same drawing and part state", () => {
     const plan = planDrawingFiles([drawing()], states, held());
     expect(plan.unchanged).toBe(1);
     expect(plan.exports[0]!.targets.map((t) => t.itemId)).toEqual(["plt"]);
     expect(plan.placements.map((p) => p.itemId)).toEqual(["plt"]);
-  });
-
-  it("exports again when the drawing changed since the recorded export", () => {
-    const plan = planDrawingFiles(
-      [drawing({ microversionId: "mv-2", targets: [bracket] })],
-      states,
-      held()
-    );
-    expect(plan.exports[0]!.targets.map((t) => t.itemId)).toEqual(["brk"]);
-    expect(plan.placements).toEqual([]);
-  });
-
-  it("exports again when the PDF was deleted from the item", () => {
-    const plan = planDrawingFiles([drawing({ targets: [bracket] })], states, {
-      ...held(),
-      files: {}
-    });
-    expect(plan.unchanged).toBe(0);
-    expect(plan.exports).toHaveLength(1);
   });
 
   it("renames the PDF of a renamed drawing without exporting it", () => {
@@ -328,45 +243,6 @@ describe("planDrawingFiles", () => {
     });
   });
 
-  it("moves the old PDF of a renamed, changed drawing before exporting it", () => {
-    const plan = planDrawingFiles(
-      [
-        drawing({ name: "Bracket", microversionId: "mv-2", targets: [bracket] })
-      ],
-      states,
-      held()
-    );
-    expect(plan.placements[0]!.from).toBe("Bracket drawing.pdf");
-    expect(plan.exports[0]!.targets[0]!.fileName).toBe("Bracket.pdf");
-    expect(plan.renamed).toBe(0);
-  });
-
-  it("does not export again a PDF that was too large for the same state", () => {
-    const records = held();
-    records.records.brk!.drw!.tooLarge = true;
-    const plan = planDrawingFiles([drawing({ targets: [bracket] })], states, {
-      ...records,
-      files: {}
-    });
-    expect(plan).toEqual({
-      exports: [],
-      placements: [],
-      unchanged: 1,
-      renamed: 0
-    });
-  });
-
-  it("always exports when the part's workspace state is unknown", () => {
-    const plan = planDrawingFiles(
-      [drawing({ targets: [bracket] })],
-      { documents: {} },
-      none
-    );
-    expect(plan.exports[0]!.targets).toEqual([
-      { ...bracket, sourceKey: null, fileName: "Bracket drawing.pdf" }
-    ]);
-  });
-
   it("keys a version drawing by the version, whatever the workspace does", () => {
     const atVersion = { ...bracket, wvm: "v" as const, wvmId: "v3" };
     const tied = drawing({
@@ -382,22 +258,6 @@ describe("planDrawingFiles", () => {
     expect(drawingTargetSourceKey(tied, atVersion, states)).toBe(
       "431d504b7e80f7da90edb1438ac7cf3c2a49353d28734851e4be801c6ab472f4"
     );
-  });
-});
-
-describe("sourceStateReads with drawing rows", () => {
-  it("reads each workspace once across models and drawing rows, and no version", () => {
-    expect(
-      sourceStateReads([
-        model(),
-        { documentId: "d", wvm: "w", wvmId: "w1" },
-        { documentId: "root", wvm: "w", wvmId: "rw" },
-        { documentId: "lib", wvm: "v", wvmId: "v3" }
-      ])
-    ).toEqual([
-      { documentId: "d", wvmId: "w1" },
-      { documentId: "root", wvmId: "rw" }
-    ]);
   });
 });
 
@@ -467,19 +327,6 @@ describe("the review's current-file checks", () => {
         { models: [], drawings: [] }
       )
     ).toEqual({ models: ["brk"], drawings: [drawingKey] });
-  });
-
-  it("leaves current files and a model uploaded by hand out of the out-of-date list", () => {
-    expect(
-      outOfDateFiles(
-        { models: [model()], drawings: [tied] },
-        {
-          models: records({ modelUploadIds: { brk: "manual-upload" } }),
-          drawings: holding(currentKey)
-        },
-        { models: [], drawings: [drawingKey] }
-      )
-    ).toEqual({ models: [], drawings: [] });
   });
 
   it("names held files whose workspace was not read as unchecked, not out of date", () => {

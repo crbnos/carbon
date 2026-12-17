@@ -121,7 +121,8 @@ export function mergeBatchResults(
     results,
     successCount: results.filter((r) => r.status === "success").length,
     errorCount: results.filter((r) => r.status === "error").length,
-    skippedCount: results.filter((r) => r.status === "skipped").length
+    skippedCount: results.filter((r) => r.status === "skipped").length,
+    ...(rest?.stoppedBy !== undefined ? { stoppedBy: rest.stoppedBy } : {})
   };
 }
 

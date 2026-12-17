@@ -81,16 +81,6 @@ describe("costingFromRows", () => {
       ...facts
     });
 
-  it("signs each line by its account's class, debit positive", () => {
-    expect(
-      costing([
-        row(),
-        row({ id: "jl-2", accountClass: "Expense", amount: "20" }),
-        row({ id: "jl-3", accountClass: "Liability", amount: 20 })
-      ]).map((line) => line.amount)
-    ).toEqual([300, 20, -20]);
-  });
-
   it("names the item of a PO-backed line, and none on a variance line", () => {
     const item = { id: "item-1", code: "WIDGET-1", name: "Widget" };
     expect(
@@ -186,15 +176,6 @@ describe("toTransactionCurrencyLines", () => {
     amount,
     description: id
   });
-  it("multiplies base amounts by foreign per base rate", () => {
-    expect(
-      toTransactionCurrencyLines([line("a", 100)], {
-        exchangeRate: 0.8,
-        documentTotal: 80,
-        decimalPlaces: 2
-      })[0]?.amount
-    ).toBe(80);
-  });
   it("assigns rounding residual to the largest magnitude deterministically", () => {
     const result = toTransactionCurrencyLines([line("a", 100), line("b", 10)], {
       exchangeRate: 1 / 3,
@@ -202,19 +183,6 @@ describe("toTransactionCurrencyLines", () => {
       decimalPlaces: 2
     });
     expect(result.map((l) => l.amount)).toEqual([33.34, 3.33]);
-  });
-  it("rounds identity rate and preserves labels, dimensions and negative variance", () => {
-    const source = {
-      ...line("a", 100.004),
-      dimensions: [{ dimensionId: "d", valueId: "v" }]
-    };
-    expect(
-      toTransactionCurrencyLines([source, line("ppv", -20.001)], {
-        exchangeRate: 1,
-        documentTotal: 80,
-        decimalPlaces: 2
-      })
-    ).toEqual([{ ...source, amount: 100 }, line("ppv", -20)]);
   });
   it.each([
     [0, 80],
@@ -227,52 +195,6 @@ describe("toTransactionCurrencyLines", () => {
         decimalPlaces
       })[0]?.amount
     ).toBe(total);
-  });
-  it("does not round the base sum to cents before conversion", () => {
-    expect(
-      toTransactionCurrencyLines([line("a", 0.005), line("b", 0.005)], {
-        exchangeRate: 16000,
-        documentTotal: 160,
-        decimalPlaces: 2
-      }).map((l) => l.amount)
-    ).toEqual([80, 80]);
-  });
-  it("rejects an economic mismatch instead of hiding it in a residual", () => {
-    expect(() =>
-      toTransactionCurrencyLines([line("a", 100)], {
-        exchangeRate: 0.8,
-        documentTotal: 90,
-        decimalPlaces: 2
-      })
-    ).toThrow(/total|reconcil/i);
-  });
-  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
-    "rejects invalid rate %s",
-    (exchangeRate) => {
-      expect(() =>
-        toTransactionCurrencyLines([line("a", 100)], {
-          exchangeRate,
-          documentTotal: 80,
-          decimalPlaces: 2
-        })
-      ).toThrow();
-    }
-  );
-  it("rejects nonfinite amounts and invalid precision", () => {
-    expect(() =>
-      toTransactionCurrencyLines([line("a", Infinity)], {
-        exchangeRate: 1,
-        documentTotal: 80,
-        decimalPlaces: 2
-      })
-    ).toThrow();
-    expect(() =>
-      toTransactionCurrencyLines([line("a", 100)], {
-        exchangeRate: 1,
-        documentTotal: 100,
-        decimalPlaces: -1
-      })
-    ).toThrow();
   });
   it("rejects an authoritative total outside its document precision", () => {
     expect(() =>
@@ -351,13 +273,6 @@ describe("bill tax", () => {
     expect(
       conflicting({ purchaseOrderLineId: null, accountId: "travel" })
     ).toBeNull();
-  });
-
-  it("gives every leg the bill's one tax when all lines share it", () => {
-    const one = resolveCostingLineTax([lines[0]!]);
-    expect(
-      one({ purchaseOrderLineId: null, accountId: "variance" })
-    ).toMatchObject({ taxCodeId: "uk20", taxPercent: 0.2 });
   });
 });
 

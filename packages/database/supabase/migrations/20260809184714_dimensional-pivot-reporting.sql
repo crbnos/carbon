@@ -1,5 +1,5 @@
 -- ============================================================
--- Dimensional pivot reporting (spec: .ai/specs/2026-08-09-dimensional-pivot-reporting.md)
+-- Dimensional pivot reporting (spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md)
 --
 -- 1. reportView: named, shareable saved pivot views for the generic
 --    analytics reports (revenue / expenses / cogs / inventory-change /

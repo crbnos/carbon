@@ -10,9 +10,9 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -29,7 +29,7 @@ describe("consumption bins", () => {
     f = await createCompany(db);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values([
@@ -53,7 +53,7 @@ describe("consumption bins", () => {
   });
 
   const newItem = (suffix: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("item")
         .values({
@@ -76,7 +76,7 @@ describe("consumption bins", () => {
     quantity: number,
     projectId: string | null = null
   ) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({
@@ -259,7 +259,7 @@ describe("consumption bins", () => {
   test("a project job draws its project's stock in every bin before common stock", async () => {
     const item = await newItem("project-first");
     const projectId = `${f.prefix}-project`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("project")
         .values({
@@ -278,7 +278,7 @@ describe("consumption bins", () => {
     await receive(item, binA, 10);
     await receive(item, binB, 2, projectId);
     const job = await createJob(f, "project-first");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ projectId })

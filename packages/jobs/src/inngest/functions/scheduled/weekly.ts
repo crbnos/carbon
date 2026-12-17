@@ -82,8 +82,7 @@ async function isStillDueForDeletion(
 }
 
 export const weeklyFunction = inngest.createFunction(
-  { id: "weekly", retries: 2 },
-  { cron: "0 21 * * 0" },
+  { id: "weekly", retries: 2, triggers: { cron: "0 21 * * 0" } },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
 

@@ -105,7 +105,8 @@ export async function runTier5(ctx: Ctx): Promise<void> {
 
     // Draft/Voided are header+lines only; Posted mirrors post-receipt's
     // PO branch: one Purchase Receipt ledger row per line into its toShelf. A
-    // batch-tracked line mints its lot as update_receipt_line_batch_tracking does.
+    // batch-tracked line mints its lot as update_receipt_line_batch_tracking does;
+    // a line with units mints one entity and one ledger row per unit.
     if (spec.receipt) {
       const posted = spec.receipt.status === "Posted";
       if (posted && spec.receipt.postedOffset === undefined) {
@@ -150,26 +151,22 @@ export async function runTier5(ctx: Ctx): Promise<void> {
           storageUnitId: shelfId,
           unitOfMeasure: "EA",
           unitPrice: line.unitPrice,
-          requiresBatchTracking: line.requiresBatchTracking
+          requiresBatchTracking: line.requiresBatchTracking,
+          requiresSerialTracking: line.requiresSerialTracking
         });
         // Receipt lines by (receipt, item) — quality inspects one (tier 07).
         ctx.refs.documents[`rline:${spec.receipt.ref}:${line.item}`] =
           receiptLineId;
-        if (posted && line.receivedQuantity > 0) {
-          let trackedEntityId: string | undefined;
-          if (line.requiresBatchTracking) {
-            if (line.lotNumber === undefined) {
-              throw new Error(
-                `Seed: posted batch line "${line.item}" on receipt "${spec.receipt.ref}" has no lotNumber`
-              );
-            }
-            trackedEntityId = await insertId(ctx, "trackedEntity", {
-              quantity: line.receivedQuantity,
+        // shelfId is set here: a Posted line without one threw above.
+        if (posted && line.receivedQuantity > 0 && shelfId !== undefined) {
+          const mintEntity = (readableId: string, quantity: number) =>
+            insertId(ctx, "trackedEntity", {
+              quantity,
               status: "Available",
               sourceDocument: "Item",
               sourceDocumentId: item.id,
               sourceDocumentReadableId: item.readableId,
-              readableId: line.lotNumber,
+              readableId,
               itemId: item.id,
               attributes: JSON.stringify({
                 "Receipt Line": receiptLineId,
@@ -182,21 +179,53 @@ export async function runTier5(ctx: Ctx): Promise<void> {
                   : resolveDate(ctx.anchor, line.lotExpiresOffset),
               updatedBy: userId
             });
-            ctx.refs.misc[`te:${line.lotNumber}`] = trackedEntityId;
+          const receiptLedger = (quantity: number, trackedEntityId?: string) =>
+            insertRow(ctx, "itemLedger", {
+              entryType: "Positive Adjmt.",
+              documentType: "Purchase Receipt",
+              documentId: receiptId,
+              itemId: item.id,
+              locationId: plantId,
+              storageUnitId: shelfId,
+              quantity,
+              trackedEntityId,
+              postingDate,
+              companyId,
+              createdBy: userId
+            });
+
+          if (line.units !== undefined) {
+            // One entity and one ledger row per unit; tier 06 consumes the
+            // genealogy inputs from the shelf recorded here.
+            if (!line.requiresBatchTracking && !line.requiresSerialTracking) {
+              throw new Error(
+                `Seed: posted line "${line.item}" on receipt "${spec.receipt.ref}" has units but no tracking`
+              );
+            }
+            for (const unit of line.units) {
+              const unitId = await mintEntity(unit.readableId, unit.quantity);
+              ctx.refs.misc[`te:${unit.readableId}`] = unitId;
+              ctx.refs.misc[`teShelf:${unit.readableId}`] = shelfId;
+              await receiptLedger(unit.quantity, unitId);
+            }
+            continue;
           }
-          await insertRow(ctx, "itemLedger", {
-            entryType: "Positive Adjmt.",
-            documentType: "Purchase Receipt",
-            documentId: receiptId,
-            itemId: item.id,
-            locationId: plantId,
-            storageUnitId: shelfId,
-            quantity: line.receivedQuantity,
-            trackedEntityId,
-            postingDate,
-            companyId,
-            createdBy: userId
-          });
+
+          let trackedEntityId: string | undefined;
+          if (line.requiresBatchTracking) {
+            if (line.lotNumber === undefined) {
+              throw new Error(
+                `Seed: posted batch line "${line.item}" on receipt "${spec.receipt.ref}" has no lotNumber`
+              );
+            }
+            trackedEntityId = await mintEntity(
+              line.lotNumber,
+              line.receivedQuantity
+            );
+            ctx.refs.misc[`te:${line.lotNumber}`] = trackedEntityId;
+            ctx.refs.misc[`teShelf:${line.lotNumber}`] = shelfId;
+          }
+          await receiptLedger(line.receivedQuantity, trackedEntityId);
         }
       }
       ctx.refs.documents[spec.receipt.ref] = receiptId;

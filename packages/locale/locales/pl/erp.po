@@ -79,6 +79,10 @@ msgstr "(poza tym działem)"
 msgid "{0, plural, =0 {Its process needs a qualified operator, so its operations can't be scheduled until someone is added.} one {Its process needs a qualified operator: # operation can't be scheduled until someone is added.} other {Its process needs a qualified operator: # operations can't be scheduled until someone is added.}}"
 msgstr "{0, plural, =0 {Ten proces wymaga wykwalifikowanego operatora, więc jego operacje nie mogą być zaplanowane, dopóki ktoś nie zostanie dodany.} one {Ten proces wymaga wykwalifikowanego operatora: # operacja nie może być zaplanowana, dopóki ktoś nie zostanie dodany.} other {Ten proces wymaga wykwalifikowanego operatora: # operacje nie mogą być zaplanowane, dopóki ktoś nie zostanie dodany.}}"
 
+#. placeholder {0}: firstRows?.length ?? 0
+msgid "{0, plural, one {(# row)} other {(# rows)}}"
+msgstr "{0, plural, one {(# wiersz)} few {(# wiersze)} many {(# wierszy)} other {(# wierszy)}}"
+
 #. placeholder {0}: pending.approvalRules
 msgid "{0, plural, one {# approval rule} other {# approval rules}}"
 msgstr "{0, plural, one {# reguła zatwierdzania} few {# reguły zatwierdzania} many {# reguł zatwierdzania} other {# reguły zatwierdzania}}"
@@ -127,6 +131,10 @@ msgstr "{0, plural, one {# dzień luzu} few {# dni luzu} many {# dni luzu} other
 #. placeholder {0}: -target.slackDays
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# dzień za krótko} few {# dni za krótko} many {# dni za krótko} other {# dni za krótko}}"
+
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}"
 
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
@@ -180,6 +188,10 @@ msgstr "{0, plural, one {# odnośnik} other {# odnośniki}}"
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# wymaga uwagi} few {# wymagają uwagi} many {# wymaga uwagi} other {# wymaga uwagi}}"
+
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# otwarte zapotrzebowanie} few {# otwarte zapotrzebowania} many {# otwartych zapotrzebowań} other {# otwartych zapotrzebowań}}"
 
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
@@ -257,6 +269,10 @@ msgstr "{0, plural, one {Agregacja # komponentu biznesowego} other {Agregacja # 
 msgid "{0, plural, one {All matching rows selected (about #)} other {All matching rows selected (about #)}}"
 msgstr "{0, plural, one {Zaznaczono wszystkie pasujące wiersze (około #)} other {Zaznaczono wszystkie pasujące wiersze (około #)}}"
 
+#. placeholder {0}: approved.length
+msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
+msgstr "{0, plural, one {Zatwierdzono # zamówienie zakupu.} other {Zatwierdzono # zamówień zakupu.}}"
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
 msgstr "{0, plural, one {Ukończ lub anuluj # zlecenie produkcyjne, które poniosło koszty przed ich zarejestrowaniem przez Carbon.} other {Ukończ lub anuluj # zleceń produkcyjnych, które poniosły koszty przed ich zarejestrowaniem przez Carbon.}}"
@@ -265,9 +281,17 @@ msgstr "{0, plural, one {Ukończ lub anuluj # zlecenie produkcyjne, które ponio
 msgid "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 msgstr "{0, plural, one {Skopiowano # przypisanie} other {Skopiowano # przypisania}}"
 
+#. placeholder {0}: failed.length
+msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
+msgstr "{0, plural, one {Nie udało się zatwierdzić # zamówienia zakupu:} other {Nie udało się zatwierdzić # zamówień zakupu:}}"
+
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {Tworzy # element} other {Tworzy # elementy}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {Odrzuć # zapotrzebowanie} few {Odrzuć # zapotrzebowania} many {Odrzuć # zapotrzebowań} other {Odrzuć # zapotrzebowań}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -292,6 +316,10 @@ msgstr "{0, plural, one {Stawki na # stanowisku roboczym} few {Stawki na # stano
 #. placeholder {0}: removal.count
 msgid "{0, plural, one {Removing this path will also disconnect # connection.} other {Removing this path will also disconnect # connections.}}"
 msgstr "{0, plural, one {Usunięcie tej ścieżki spowoduje też odłączenie # połączenia.} few {Usunięcie tej ścieżki spowoduje też odłączenie # połączeń.} many {Usunięcie tej ścieżki spowoduje też odłączenie # połączeń.} other {Usunięcie tej ścieżki spowoduje też odłączenie # połączenia.}}"
+
+#. placeholder {0}: skipped.length
+msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
+msgstr "{0, plural, one {Pominięto # zamówienie, którego nie możesz zatwierdzić albo które nie wymaga już zatwierdzenia.} other {Pominięto # zamówień, których nie możesz zatwierdzić albo które nie wymagają już zatwierdzenia.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -571,6 +599,10 @@ msgstr "{0} linii do mapowania"
 msgid "{0} months"
 msgstr "{0} miesięcy"
 
+#. placeholder {0}: folded.length
+msgid "{0} more"
+msgstr "{0} więcej"
+
 #. placeholder {0}: formatQuantity(allocated)
 msgid "{0} moving"
 msgstr "{0} w przemieszczeniu"
@@ -826,34 +858,17 @@ msgstr "{0}/{1} wyświetlone"
 msgid "{0}/h"
 msgstr "{0}/h"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}d"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}d wcześniej"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}d gdzie indziej"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}d opóźnienia"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}d wolny"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h wolne"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h wymagane"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -868,6 +883,15 @@ msgstr "Przyjęto {acceptedQuantity} z {lotSize}. Reszta pozostaje wstrzymana do
 
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} ma zaksięgowaną historię, dlatego nie można go usunąć."
+
+msgid "{added, plural, one {# serial number added to your draft.} other {# serial numbers added to your draft.}}"
+msgstr "{added, plural, one {Do wersji roboczej dodano # numer seryjny.} other {Liczba numerów seryjnych dodanych do wersji roboczej: #.}}"
+
+msgid "{already} already entered + {added} new = {toReceive} to receive"
+msgstr "{already} już wprowadzono + {added} nowe = {toReceive} do przyjęcia"
+
+msgid "{already} previously entered · {added} new"
+msgstr "Wprowadzono wcześniej: {already} · Nowe: {added}"
 
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} części pominięto — już mają otwarte zlecenia produkcyjne"
@@ -923,6 +947,9 @@ msgstr "{bucket3Start}-{b3} dni"
 
 msgid "{bucket4Start}+ Days"
 msgstr "{bucket4Start}+ dni"
+
+msgid "{cannotApproveCount, plural, one {# approver cannot approve} other {# approvers cannot approve}}"
+msgstr "{cannotApproveCount, plural, one {# osoba zatwierdzająca nie może zatwierdzać} few {# osoby zatwierdzające nie mogą zatwierdzać} many {# osób zatwierdzających nie może zatwierdzać} other {# osób zatwierdzających nie może zatwierdzać}}"
 
 msgid "{categoryLabel} markup for quantity {quantity}"
 msgstr "Narzut {categoryLabel} dla ilości {quantity}"
@@ -990,6 +1017,9 @@ msgstr "{count, plural, one {około # wiersz} few {około # wiersze} many {okoł
 
 msgid "{count, plural, one {All # matching row selected} other {All # matching rows selected}}"
 msgstr "{count, plural, one {Zaznaczono # pasujący wiersz} few {Zaznaczono wszystkie # pasujące wiersze} many {Zaznaczono wszystkie # pasujących wierszy} other {Zaznaczono wszystkie # pasującego wiersza}}"
+
+msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
+msgstr "{count, plural, one {Zatwierdź # zamówienie zakupu} other {Zatwierdź # zamówień zakupu}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {Rozpuść # partię produkcyjną} few {Rozpuść # partie produkcyjne} many {Rozpuść # partii produkcyjnych} other {Rozpuść # partii produkcyjnych}}"
@@ -1060,8 +1090,14 @@ msgstr "{days}d"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {Opóźniony o # dzień} other {Opóźniony o # dni}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr "{daysElsewhere} dn. w innych działach"
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# dzień} other {# dni}} do {due}"
+
+msgid "{daysOff}d off"
+msgstr "{daysOff} dn. wolnych"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "${delegatedTo} wysyła to do Twojej księgi, więc Carbon tego nie wysyła. Twój zapisany wybór jest zachowywany na wypadek zmian."
@@ -1086,6 +1122,9 @@ msgstr "{done} z {total} faz ukończonych"
 
 msgid "{dpi} dpi"
 msgstr "{dpi} dpi"
+
+msgid "{empty, plural, one {# box still to fill before posting} other {# boxes still to fill before posting}}"
+msgstr "{empty, plural, one {# pole jeszcze do uzupełnienia przed zaksięgowaniem} few {# pola jeszcze do uzupełnienia przed zaksięgowaniem} many {# pól jeszcze do uzupełnienia przed zaksięgowaniem} other {# pól jeszcze do uzupełnienia przed zaksięgowaniem}}"
 
 msgid "{errors, plural, one {# row needs fixing} other {# rows need fixing}}"
 msgstr "{errors, plural, one {# wiersz wymaga naprawy} other {# wiersze wymagają naprawy}}"
@@ -1112,6 +1151,9 @@ msgstr "{fieldLabel}: wartość szesnastkowa"
 msgid "{foundHere} found here"
 msgstr "{foundHere} znalezione tutaj"
 
+msgid "{freeHours}h free"
+msgstr "{freeHours} godz. wolnych"
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1127,6 +1169,12 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# grupa} few {# grupy} many {# grup} other {# grup}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# zapotrzebowanie zostało już obsłużone} few {# zapotrzebowania zostały już obsłużone} many {# zapotrzebowań zostało już obsłużonych} other {# zapotrzebowań zostało już obsłużonych}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr "{headcount, plural, one {# osoba} few {# osoby} many {# osób} other {# osób}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {I jeszcze # rekord.} other {I jeszcze # rekordy.}}"
@@ -1151,8 +1199,20 @@ msgstr "{inserted, plural, one {# część utworzona} other {# części utworzon
 msgid "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgstr "{inserted} wstawiono, {updated} zaktualizowano, {0} wymagają naprawy, {1} pominięte."
 
+msgid "{issueCount, plural, one {Correct the problem below and upload the complete file again.} other {Correct the # problems below and upload the complete file again.}}"
+msgstr "{issueCount, plural, one {Popraw poniższy błąd i ponownie prześlij cały plik.} other {Popraw poniższe błędy (#) i ponownie prześlij cały plik.}}"
+
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# zmiana} other {# zmiany}}"
+
+msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
+msgstr "{itemReadableId}: wpisz numer seryjny, aby zapisać właściwości pozycji, lub je wyczyść."
+
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr "{itemReadableId}: właściwości pozycji nie zostały jeszcze zapisane. Spróbuj ponownie za chwilę."
+
+msgid "{itemReadableId}: the properties did not save. {reason}"
+msgstr "{itemReadableId}: właściwości nie zostały zapisane. {reason}"
 
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} kończy się po docelowej dacie {elementName}"
@@ -1205,6 +1265,9 @@ msgstr "{manual} cele są zatwierdzone — przegląd w zamówieniu"
 msgid "{mappedCount} of {totalCount} mapped"
 msgstr "Przypisano {mappedCount} z {totalCount}"
 
+msgid "{matched, plural, one {# serial in the file is already on this receipt} other {# serials in the file are already on this receipt}}"
+msgstr "{matched, plural, one {# numer seryjny z pliku jest już na tym przyjęciu} few {# numery seryjne z pliku są już na tym przyjęciu} many {# numerów seryjnych z pliku jest już na tym przyjęciu} other {# numerów seryjnych z pliku jest już na tym przyjęciu}}"
+
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limit"
 
@@ -1228,6 +1291,9 @@ msgstr "{missingCount} brakujących dowodów księgowych i {mismatchCount} niedo
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wybierz dostawcę albo odznacz ją.} few {# zaznaczone części wymagają dostawcy. Wybierz dostawcę albo odznacz je.} many {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.} other {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.}}"
+
+msgid "{more} more"
+msgstr "{more} więcej"
 
 msgid "{name} at {station}"
 msgstr "{name} na {station}"
@@ -1256,11 +1322,17 @@ msgstr "{name} w dniu {day}"
 msgid "{name} path"
 msgstr "{name} ścieżka"
 
+msgid "{name} removed for the week"
+msgstr "{name} usunięto z tego tygodnia"
+
 msgid "{name} replaced"
 msgstr "{name} zastąpiono"
 
 msgid "{name} returns!"
 msgstr "{name} wraca!"
+
+msgid "{name} unassigned"
+msgstr "Cofnięto przypisanie: {name}"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1348,6 +1420,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {okres} few {okresy} many {okresów} other {okresu}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr "{personDays, plural, one {# osobodzień} few {# osobodni} many {# osobodni} other {# osobodnia}}"
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, one {Umieszczono # pasującą osobę, podświetlono} few {Umieszczono # pasujące osoby, podświetlono} many {Umieszczono # pasujących osób, podświetlono} other {Umieszczono # pasujących osób, podświetlono}}"
+
 msgid "{position} of {total}"
 msgstr "{position} z {total}"
 
@@ -1421,8 +1499,17 @@ msgstr "Zaznaczono: {selectedTotal} — działania"
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} nie ma komponentów zarejestrowanych w Carbon. Zamiast tego zbuduj z listy materiałowej artykułu."
 
+msgid "{shownDocuments} of {differingDocuments} Documents That Differ"
+msgstr "{shownDocuments} z {differingDocuments} dokumentów z różnicami"
+
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# wiersz pominięty} other {# wiersze pominięte}}"
+
+msgid "{staffed}h staffed"
+msgstr "{staffed} h obsadzone"
+
+msgid "{staffedHours}h staffed"
+msgstr "{staffedHours} godz. obsadzonych"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} zmienił się od załadowania strony"
@@ -1433,6 +1520,12 @@ msgstr "{state} · zsynchronizowano {syncedAgo}"
 msgid "{statusTotal, plural, one {# issue in total} other {# issues in total}}"
 msgstr "{statusTotal, plural, one {# niezgodność łącznie} few {# niezgodności łącznie} many {# niezgodności łącznie} other {# niezgodności łącznie}}"
 
+msgid "{stayOpen} will stay open"
+msgstr "{stayOpen} pozostanie otwarte"
+
+msgid "{stoppingCount, plural, one {# running timer will stop} other {# running timers will stop}}"
+msgstr "{stoppingCount, plural, one {# aktywny licznik czasu zostanie zatrzymany} few {# aktywne liczniki czasu zostaną zatrzymane} many {# aktywnych liczników czasu zostanie zatrzymanych} other {# aktywnego licznika czasu zostanie zatrzymanego}}"
+
 msgid "{suppliersWithoutTaxCode, plural, one {# supplier has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# suppliers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{suppliersWithoutTaxCode, plural, one {# dostawca ma procent podatku i brak kodu podatku. Wybierz go i wybierz Przypisz Kod Podatku.} other {# dostawcy mają procent podatku i brak kodu podatku. Wybierz ich i wybierz Przypisz Kod Podatku.}}"
 
@@ -1441,6 +1534,12 @@ msgstr "Podatek {taxRate}"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# miesiąc} other {# miesięcy}}"
+
+msgid "{toReceive} to receive"
+msgstr "{toReceive} do przyjęcia"
+
+msgid "{total, plural, one {# serial number entered} other {# serial numbers entered}}"
+msgstr "{total, plural, one {Wprowadzono # numer seryjny} other {Liczba wprowadzonych numerów seryjnych: #}}"
 
 msgid "{total, plural, one {Joined # value.} other {Joined # values.}}"
 msgstr "{total, plural, one {Połączono # wartość.} few {Połączono # wartości.} many {Połączono # wartości.} other {Połączono # wartości.}}"
@@ -1553,6 +1652,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} więcej"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} w zamówieniu"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Dodaj część dostawcy</0> do tego artykułu, aby ustawić preferowanego dostawcę."
@@ -1712,6 +1814,9 @@ msgstr "Model 3D"
 msgid "3h"
 msgstr "3h"
 
+msgid "4 digits"
+msgstr "4 cyfry"
+
 msgid "4 digits for a CLIN; 2 letters or digits more for a SubCLIN"
 msgstr "4 cyfry dla CLIN; 2 litery lub cyfry więcej dla SubCLIN"
 
@@ -1796,9 +1901,6 @@ msgstr "Reguła \"muszą się zgadzać\" w tym procesie blokuje wspólne tworzen
 msgid "A 3D model the operator can turn around"
 msgstr "Model 3D, który operator może obracać"
 
-msgid "A 4-digit PIN is generated when the operator is created."
-msgstr "4-cyfrowy PIN jest generowany podczas tworzenia operatora."
-
 msgid "A 4\" x 2\" or 3\" x 2\" label prints one card per label, for a thermal printer such as a Zebra."
 msgstr "Etykieta 4\" x 2\" lub 3\" x 2\" drukuje jedną kartę na etykietę, dla drukarki termicznej, np. Zebra."
 
@@ -1862,6 +1964,9 @@ msgstr "Firma łączy się z tylko jednym Onshape na raz. Odinstaluj Onshape Gov
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Firma łączy się z tylko jednym Onshape na raz. Odinstaluj Onshape, a następnie połącz Onshape Government."
 
+msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
+msgstr "Firma do testowania przed prawdziwą pracą. Jej e-maile trafiają tylko do Twojego zespołu i dozwolonych odbiorców."
+
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Firma, która projektuje i buduje własne produkty końcowe od początku do końca (tutaj sklep budujący roboty humanoidalne) zamiast wytwarzać części zgodnie ze specyfikacją innej firmy."
 
@@ -1882,6 +1987,9 @@ msgstr "Wyjście ukończonego zlecenia produkcyjnego, przyjęte do zapasów w rz
 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Materiał eksploatacyjny to przedmiot fizyczny używany do wykonania części, który może być używany w wielu zleceniach produkcyjnych"
+
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Pojemnik luźnych części, odpisywanych jako braki pojedynczo"
 
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Numer pozycji linii umowy na linii umowy: 4 cyfry, takie jak 0001. Faktura rozliczeniowa projektu pokazuje oddzielną kwotę na CLIN."
@@ -2119,6 +2227,18 @@ msgstr "Ręczne przypięcie rezerwuje zamówienie grupy planowania dla tego proj
 
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Materiał to przedmiot fizyczny używany do wykonania części, który może być używany w wielu zleceniach produkcyjnych"
+
+msgid "A material request is created"
+msgstr "Zapotrzebowanie materiałowe zostaje utworzone"
+
+msgid "A material request is deleted"
+msgstr "Zapotrzebowanie materiałowe zostaje usunięte"
+
+msgid "A material request's location changes"
+msgstr "Zmienia się lokalizacja zapotrzebowania materiałowego"
+
+msgid "A material request's status changes"
+msgstr "Zmienia się status zapotrzebowania materiałowego"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Przyrząd pomiarowy (suwmiarka, mikrometr, czop wzorcujący, CMM) śledzony jako rekord i poddawany cyklicznym okresom wzorcowania."
@@ -2435,6 +2555,9 @@ msgstr "Krok marszruty w zwolnionym zleceniu produkcyjnym, własna kopia operacj
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Przebieg rozpoczyna się, gdy okres się blokuje, lub z przebiegiem okresu. Każdy przebieg oblicza stawki rzeczywiste, obciąża projekty i rozlicza obciążenie na liniach na zasadzie kosztów plus."
 
+msgid "A running timer runs until the operator stops it."
+msgstr "Działający licznik pracuje, dopóki operator go nie zatrzyma."
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Dokument sprzedaży, który rozlicza klienta za pozycje Usługi zgodnie z umową: jednorazowe opłaty i powtarzające się stawki, fakturowane zgodnie z zaplanowanym harmonogramem od potwierdzenia do zakończenia lub anulowania."
 
@@ -2585,6 +2708,9 @@ msgstr "Krok może mieć maksymalnie {MAX_PHOTO_CAPTURES} zdjęć"
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Krok może mieć maksymalnie {MAX_PHOTO_CAPTURES} zdjęć."
 
+msgid "A step can start only when the steps it depends on are done or canceled."
+msgstr "Krok może zostać uruchomiony dopiero wtedy, gdy kroki, od których zależy, będą gotowe lub anulowane."
+
 msgid "A step needs a name."
 msgstr "Krok wymaga nazwy."
 
@@ -2594,8 +2720,8 @@ msgstr "Zapisana rezerwacja stanowiska roboczego lub operatora dla przedziału c
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 cyfry jego macierzystego CLIN na tej samej umowie, plus 2 litery lub cyfry, takie jak 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Propozycja, którą MRP zapisuje po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia albo Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne lub zlecenie planowane. Zastosuj ją na stronie planowania, odrzuć lub przypisz."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Propozycja, którą MRP tworzy po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia; Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne albo zaplanowane zamówienie; Po terminie dla otwartego zamówienia, które się spóźnia i nadal jest potrzebne; Zwolnij zaplanowany dokument; Przesunięcie lub pożyczenie zapasu między właścicielami. Zastosuj ją ze strony planowania, odrzuć ją lub przypisz ją."
 
 msgid "A supplier contact and location are optional"
 msgstr "Kontakt dostawcy i lokalizacja są opcjonalne"
@@ -3169,6 +3295,9 @@ msgstr "Dodaj {phrase}"
 msgid "Add & Issue"
 msgstr "Dodaj i wydaj"
 
+msgid "Add <0>pause reasons</0> for this to take effect"
+msgstr "Dodaj <0>powody wstrzymania</0>, aby to zadziałało"
+
 msgid "Add a charge number to start logging time."
 msgstr "Dodaj numer rozliczenia, aby rozpocząć rejestrowanie czasu."
 
@@ -3211,8 +3340,11 @@ msgstr "Dodaj parametr (tylko procedury)"
 msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Dodaj drukarkę w ustawieniach drukowania, aby drukować etykiety bezpośrednio."
 
-msgid "Add a promised date before you finalize this purchase order."
-msgstr "Dodaj datę potwierdzoną przed sfinalizowaniem tego zamówienia zakupu."
+msgid "Add a promised date to {list} before you approve this purchase order."
+msgstr "Przed zatwierdzeniem tego zamówienia zakupu dodaj datę potwierdzoną do: {list}."
+
+msgid "Add a promised date to {list} before you finalize this purchase order."
+msgstr "Przed sfinalizowaniem tego zamówienia zakupu dodaj datę potwierdzoną do: {list}."
 
 msgid "Add a requirement"
 msgstr "Dodaj wymaganie"
@@ -3228,6 +3360,9 @@ msgstr "Dodaj krok"
 
 msgid "Add a step or question"
 msgstr "Dodaj krok lub pytanie"
+
+msgid "Add a supplier part"
+msgstr "Dodaj część u dostawcy"
 
 msgid "Add Ability"
 msgstr "Dodaj Umiejętność"
@@ -3279,6 +3414,9 @@ msgstr "Dodaj co najmniej jedno aktywo."
 
 msgid "Add at least one line."
 msgstr "Dodaj co najmniej jedną pozycję."
+
+msgid "Add at least one row below the column headings and try again."
+msgstr "Dodaj co najmniej jeden wiersz pod nagłówkami kolumn i spróbuj ponownie."
 
 msgid "Add at least one service."
 msgstr "Dodaj co najmniej jedną usługę."
@@ -3358,6 +3496,12 @@ msgstr "Dodaj wpis"
 msgid "Add Event"
 msgstr "Dodaj zdarzenie"
 
+msgid "Add expiration date"
+msgstr "Dodaj datę ważności"
+
+msgid "Add file"
+msgstr "Dodaj plik"
+
 msgid "Add filter"
 msgstr "Dodaj filtr"
 
@@ -3390,6 +3534,9 @@ msgstr "Dodaj nagłówek"
 
 msgid "Add Invoice"
 msgstr "Dodaj Fakturę"
+
+msgid "Add it to your app's redirect URLs."
+msgstr "Dodaj go do adresów URL przekierowania w swojej aplikacji."
 
 msgid "Add Item"
 msgstr "Dodaj element"
@@ -3441,6 +3588,9 @@ msgstr "Dodaj materiał"
 
 msgid "Add Member"
 msgstr "Dodaj Członka"
+
+msgid "Add metric"
+msgstr "Dodaj metrykę"
 
 msgid "Add Model"
 msgstr "Dodaj model"
@@ -3654,6 +3804,9 @@ msgstr "Dodaj do"
 msgid "Add to batch"
 msgstr "Dodaj do partii produkcyjnej"
 
+msgid "Add to PO"
+msgstr "Dodaj do ZZ"
+
 msgid "Add to stock for future use"
 msgstr "Dodaj do zapasów do przyszłego użytku"
 
@@ -3735,6 +3888,9 @@ msgstr "Linia adresu 2"
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Dodaje koszt, którym składnik majątku nigdy nie został obciążony, taki jak robocizna i materiały ze zlecenia produkcyjnego, które nic nie zarejestrowały. Wartość jest księgowana na składnik majątku z konta, z którego została wydatkowana: Zyski zatrzymane za wcześniejszy rok, lub wydatek na robocizę lub materiały za ten rok."
 
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "Zostanie dodane do {draftPurchaseOrderReadableId}"
+
 msgid "Adds to an existing batch"
 msgstr "Dodaje do istniejącej partii produkcyjnej"
 
@@ -3788,6 +3944,21 @@ msgstr "Po"
 
 msgid "After (calculation method)"
 msgstr "Po (metoda obliczenia)"
+
+msgid "After 1 hour"
+msgstr "Po 1 godzinie"
+
+msgid "After 10 minutes"
+msgstr "Po 10 minutach"
+
+msgid "After 15 minutes"
+msgstr "Po 15 minutach"
+
+msgid "After 30 minutes"
+msgstr "Po 30 minutach"
+
+msgid "After 5 minutes"
+msgstr "Po 5 minutach"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Gdy dział jakości zwolni jednostkę, otwórz ponownie zlecenie, aby przyjąć ją do magazynu."
@@ -3894,6 +4065,9 @@ msgstr "Wszystkie elementy"
 
 msgid "All Items"
 msgstr "Wszystkie elementy"
+
+msgid "All locations"
+msgstr "Wszystkie lokalizacje"
 
 msgid "All Locations"
 msgstr "Wszystkie lokalizacje"
@@ -4380,6 +4554,9 @@ msgstr "Roczna stawka, po której czynsz jest dyskontowany"
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Rocznie. Zaczyna się od przyrostowej stopy oprocentowania firmy."
 
+msgid "Another change was saved at the same time. Try again."
+msgstr "W tym samym czasie zapisano inną zmianę. Spróbuj ponownie."
+
 msgid "Another company in the group has transactions"
 msgstr "Inna firma w grupie ma transakcje"
 
@@ -4424,6 +4601,9 @@ msgstr "Którykolwiek z tych administratorów"
 
 msgid "Any of these Admins can approve it: {names}."
 msgstr "Może to zatwierdzić którykolwiek z tych administratorów: {names}."
+
+msgid "Any order"
+msgstr "Dowolna kolejność"
 
 msgid "Any promised date saves without a warning."
 msgstr "Każda obiecana data zapisuje się bez ostrzeżenia."
@@ -4571,6 +4751,9 @@ msgstr "Zastosuj do"
 msgid "Apply to {0}"
 msgstr "Zastosuj do {0}"
 
+msgid "Apply to draft"
+msgstr "Zastosuj do wersji roboczej"
+
 msgid "Apply to invoice"
 msgstr "Zastosuj do faktury"
 
@@ -4588,6 +4771,9 @@ msgstr "Stosowanie"
 
 msgid "Applying demo data"
 msgstr "Stosowanie danych demonstracyjnych"
+
+msgid "Applying saves these serial numbers and received quantities to your draft. Inventory will update when you post the receipt."
+msgstr "Po zastosowaniu zmian numery seryjne i przyjęte ilości zostaną zapisane w wersji roboczej. Stan zapasów zmieni się po zaksięgowaniu przyjęcia."
 
 msgid "Apportioned"
 msgstr "Rozdzielony"
@@ -4638,11 +4824,20 @@ msgstr "Zatwierdź {displayName}"
 msgid "Approve all"
 msgstr "Zatwierdź wszystko"
 
+msgid "Approve all ({count})"
+msgstr "Zatwierdź wszystkie ({count})"
+
 msgid "Approve and delete"
 msgstr "Zatwierdź i usuń"
 
 msgid "Approve and Delete"
 msgstr "Zatwierdź i usuń"
+
+msgid "Approve every matching purchase order"
+msgstr "Zatwierdź wszystkie pasujące zamówienia zakupu"
+
+msgid "Approve Purchase Orders"
+msgstr "Zatwierdź zamówienia zakupu"
 
 msgid "Approve Request"
 msgstr "Zatwierdź żądanie"
@@ -4983,6 +5178,10 @@ msgstr "Czy chcesz usunąć powód odmowy oferty: {0}? Tej czynności nie można
 msgid "Are you sure you want to delete the partner: {name}? This cannot be undone."
 msgstr "Czy na pewno chcesz usunąć partnera: {name}? Tej czynności nie można cofnąć."
 
+#. placeholder {0}: pauseReason.name
+msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
+msgstr "Czy na pewno chcesz usunąć powód wstrzymania: {0}? Tej operacji nie można cofnąć."
+
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
 msgstr "Czy chcesz usunąć warunki płatności: {0}? Tej czynności nie można cofnąć."
@@ -5306,6 +5505,9 @@ msgstr "Rosnąco"
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Poproś administratora z uprawnieniami {0} o dodanie pierwszego {1}."
 
+msgid "Ask whether the operator is still working after"
+msgstr "Zapytaj, czy operator nadal pracuje po upływie"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Pyta amortyzację, co nowy przebieg w tym okresie amortyzowałby teraz, i sprawdza przebiegi w wersji roboczej kończące się w okresie. Utwórz przebieg i zaksięguj go, aby okres miał swój wydatek amortyzacji i umorzenie. Pomiń z powodem, jeśli amortyzacja nie dotyczy tego okresu."
 
@@ -5405,11 +5607,23 @@ msgstr "Aktywa"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Aktywa, pasywa i kapitał własny na określony dzień"
 
+msgid "Assign"
+msgstr "Przypisz"
+
+msgid "Assign {employee} to…"
+msgstr "Przypisz {employee} do…"
+
+msgid "Assign {name}'s week to…"
+msgstr "Przypisz tydzień {name} do…"
+
 msgid "Assign a Batch"
 msgstr "Przypisz partię produkcyjną"
 
 msgid "Assign Batch"
 msgstr "Przypisz partię produkcyjną"
+
+msgid "Assign for the week"
+msgstr "Przypisz na tydzień"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Przypisz czas obróbki, który żadna załadowana operacja nie roszczył sobie do właściwego zlecenia produkcyjnego, lub odrzuć to."
@@ -5477,6 +5691,9 @@ msgstr "Założenia"
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "Przy {billRate} za godzinę (stawka rozliczeniowa zlecenia produkcyjnego)"
 
+msgid "at {elsewhereStationNames}"
+msgstr "na {elsewhereStationNames}"
+
 msgid "At {locationName}"
 msgstr "W {locationName}"
 
@@ -5516,6 +5733,9 @@ msgstr "Załącz zlecenie produkcyjne"
 msgid "Attach Part Files Automatically"
 msgstr "Automatycznie załączaj pliki części"
 
+msgid "Attach supporting documents"
+msgstr "Dołącz dokumenty uzupełniające"
+
 msgid "Attach to line"
 msgstr "Dołącz do pozycji"
 
@@ -5530,6 +5750,9 @@ msgstr "Załączniki"
 
 msgid "Attachments could not be loaded"
 msgstr "Nie można załadować załączników"
+
+msgid "Attempt"
+msgstr "Próba"
 
 msgid "Attempts"
 msgstr "Próby"
@@ -5615,6 +5838,9 @@ msgstr "Automatyczne tworzenie"
 msgid "Auto-create {dimensionName}"
 msgstr "Automatycznie utwórz {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr "Automatycznie twórz zlecenia produkcyjne"
+
 msgid "Auto-generated QR Code"
 msgstr "Automatycznie generowany kod QR"
 
@@ -5682,6 +5908,9 @@ msgstr "Dostępne akcje (kliknij, aby dodać)"
 msgid "Available after {0}"
 msgstr "Dostępne po {0}"
 
+msgid "Available all week"
+msgstr "Dostępny przez cały tydzień"
+
 msgid "Available hours"
 msgstr "Dostępne godziny"
 
@@ -5693,6 +5922,9 @@ msgstr "Dostępne w planie Business"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Dostępne lub wstrzymane numery seryjne i partie produkcyjne. Dostępne zostaną wstrzymane do czasu rozstrzygnięcia kontroli."
+
+msgid "Available to promise"
+msgstr "Dostępny do realizacji"
 
 msgid "Avatar style"
 msgstr "Styl awatara"
@@ -5914,6 +6146,9 @@ msgstr "Numery partii produkcyjnych wpisywane są ręcznie"
 msgid "Batch numbers are generated"
 msgstr "Numery partii produkcyjnych są generowane"
 
+msgid "Batch or Serial"
+msgstr "Partia produkcyjna lub numer seryjny"
+
 msgid "Batch or Serial Number"
 msgstr "Numer partii lub numer seryjny"
 
@@ -5925,6 +6160,9 @@ msgstr "Ilości partii"
 
 msgid "Batch Size"
 msgstr "Rozmiar partii"
+
+msgid "Batch timers will keep running: a batch covers other jobs too."
+msgstr "Liczniki partii produkcyjnej będą działać dalej: partia obejmuje także inne zlecenia produkcyjne."
 
 msgid "Batch tracking"
 msgstr "Śledzenie partii"
@@ -5949,6 +6187,9 @@ msgstr "Partie do zwrotu"
 
 msgid "Batching"
 msgstr "Tworzenie Partii Produkcyjnych"
+
+msgid "BCC"
+msgstr "UDW"
 
 msgid "BCC Email"
 msgstr "E-mail UDW"
@@ -6299,6 +6540,9 @@ msgstr "Zarezerwuj rozmowę z Carbon"
 msgid "Book Depreciation"
 msgstr "Amortyzacja księgowa"
 
+msgid "Booked in other departments"
+msgstr "Zarezerwowane w innych działach"
+
 msgid "Books lock date (manual)"
 msgstr "Data zablokowania ksiąg (ręczna)"
 
@@ -6498,6 +6742,9 @@ msgstr "Moment biznesowy"
 msgid "Business moments"
 msgstr "Momenty biznesowe"
 
+msgid "Busy"
+msgstr "Zajęte"
+
 msgid "Buy"
 msgstr "Kup"
 
@@ -6541,6 +6788,9 @@ msgstr "Akceptując zaproszenie, zgadzasz się na <0>Warunki Usługi</0> i <1>Po
 msgid "By characteristic"
 msgstr "Według charakterystyki"
 
+msgid "By Customer"
+msgstr "Według klienta"
+
 msgid "By default it'll be 30 min post start time"
 msgstr "Domyślnie będzie to 30 minut po czasie rozpoczęcia"
 
@@ -6561,6 +6811,9 @@ msgstr "Według artykułu"
 
 msgid "By Item"
 msgstr "Wg pozycji"
+
+msgid "By Job"
+msgstr "Według zlecenia produkcyjnego"
 
 msgid "By Location"
 msgstr "Wg lokalizacji"
@@ -6678,6 +6931,9 @@ msgstr "Nie można wyłączyć jedynej aktywnej przerwy. Dodaj kolejną przerwę
 
 msgid "Can't download this file"
 msgstr "Nie można pobrać tego pliku."
+
+msgid "Can't post on this date"
+msgstr "Nie można zaksięgować w tym dniu"
 
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
@@ -6872,6 +7128,18 @@ msgstr "Klient Carbon nie znaleziony"
 msgid "Carbon column"
 msgstr "Kolumna Carbon"
 
+msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
+msgstr "Carbon nie mógł odczytać zapisanego sekretu klienta. Połącz Ramp ponownie."
+
+msgid "Carbon field"
+msgstr "Pole w Carbon"
+
+msgid "Carbon generates a new 4-digit PIN unless you choose one."
+msgstr "Carbon wygeneruje nowy 4-cyfrowy PIN, chyba że wybierzesz własny."
+
+msgid "Carbon generates a PIN unless you choose one."
+msgstr "Carbon wygeneruje PIN, chyba że wybierzesz własny."
+
 msgid "Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live."
 msgstr "Carbon jest skonfigurowany w taki sposób, w jaki działa Twoja firma, Twoje dane są załadowane, a Twój zespół pewnie go używa. Gdy tak się stanie, będziesz gotowy do uruchomienia."
 
@@ -6899,6 +7167,9 @@ msgstr "Numer części Carbon, potem numer części dostawcy"
 msgid "Carbon Posted"
 msgstr "Carbon Zaksięgowano"
 
+msgid "Carbon posts {integrationName}'s demo data to this company's ledger, and it stays there. Connect the sandbox only to a test company."
+msgstr "Carbon zaksięguje dane demonstracyjne {integrationName} w księdze tej firmy, a pozostaną one tam na stałe. Połącz sandbox wyłącznie z firmą testową."
+
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon zaksięgowuje każdy dokument datowany na ten dzień lub później. Wybierz pierwszy dzień bieżącego okresu lub jeden z 3 okresów przed nim."
 
@@ -6907,6 +7178,9 @@ msgstr "Carbon zaksięgowuje otwarciowy dowód księgowy, zaksięgowuje każdy d
 
 msgid "Carbon starts every company on its default chart. Import your own chart now, before the trial balance, which matches accounts by number. The import needs two files: your chart, and the default accounts template filled with your account numbers. To keep Carbon's chart, continue."
 msgstr "Carbon uruchamia każdą firmę na domyślnym planie kont. Zaimportuj teraz swój plan, zanim saldo próbne dopasuje konta po numerze. Import wymaga dwóch plików: twojego planu i szablonu domyślnych kont wypełnionego numerami twoich kont. Aby zachować plan Carbon, kontynuuj."
+
+msgid "Carbon takes the invoice off the day it is posted on and books it on the new day. The invoice keeps its number, payments and due date. Both accounting periods must be open."
+msgstr "Carbon przenosi fakturę z dnia, w którym została zaksięgowana, na nowy dzień i księguje ją w tym dniu. Faktura zachowuje swój numer, płatności i termin. Oba okresy księgowe muszą być otwarte."
 
 msgid "Carbon value"
 msgstr "Wartość Carbon"
@@ -6930,6 +7204,9 @@ msgstr "Tylko dla Carbon · wpisz rzeczywiste cele dla tego klienta. Widzi warto
 msgid "Carbon-only · the customer sees this text, locked."
 msgstr "Tylko dla Carbon · klient widzi ten tekst, zablokowany."
 
+msgid "Carbon's {integrationName} app"
+msgstr "Aplikacja Carbon {integrationName}"
+
 msgid "Carbon's default passwordless sign-in: an emailed one-time link that signs you in when opened, with no password to remember or leak."
 msgstr "Domyślne logowanie bez hasła w Carbon: wysłany e-mailem jednorazowy link, który Cię zaloguje po otwarciu, bez hasła do zapamiętania lub ujawnienia."
 
@@ -6941,6 +7218,9 @@ msgstr "Przebieg planowania Carbon zestawia pokrycie wobec zapotrzebowania i roz
 
 msgid "Carbon's production order — one job builds a quantity of one item from its own copied method and routing."
 msgstr "Zlecenie produkcji Carbon — jedno zlecenie produkcyjne tworzy ilość jednego artykułu z jego własnej skopiowanej metody i marszruty."
+
+msgid "Carbon's Ramp app isn't available here"
+msgstr "Aplikacja Carbon Ramp nie jest tutaj dostępna"
 
 msgid "Carbon's shop-floor app where operators run operations, report quantities, issue material, and log time against released jobs in real time."
 msgstr "Aplikacja Carbon do pracy na hali, gdzie operatorzy uruchamiają operacje, zgłaszają ilości, wydają materiały i rejestrują czas wobec zwolnionych zleceń produkcyjnych w czasie rzeczywistym."
@@ -7095,6 +7375,9 @@ msgstr "Zmień właściciela"
 msgid "Change parent"
 msgstr "Zmień rodzica"
 
+msgid "Change Posting Date"
+msgstr "Zmień datę księgowania"
+
 msgid "Change priority"
 msgstr "Zmień priorytet"
 
@@ -7112,6 +7395,12 @@ msgstr "Zmień stan"
 
 msgid "Change status"
 msgstr "Zmień status"
+
+msgid "Change status of {taskName}"
+msgstr "Zmień status: {taskName}"
+
+msgid "Change supplier"
+msgstr "Zmień dostawcę"
 
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Zmień typ artykułu (np. Część, Materiał, Narzędzie, itp.)"
@@ -7152,6 +7441,12 @@ msgstr "Newsletter Historii zmian"
 
 msgid "Changes"
 msgstr "Zmiany"
+
+msgid "Changes to the receipt are still saving."
+msgstr "Zmiany w przyjęciu są nadal zapisywane."
+
+msgid "Changing received quantities needs Edit on receipts"
+msgstr "Zmiana przyjętych ilości wymaga uprawnienia Edytuj dla przyjęć"
 
 msgid "Changing the base currency converts no amounts"
 msgstr "Zmiana waluty bazowej nie przelicza żadnych kwot"
@@ -7231,6 +7526,9 @@ msgstr "Podlegający rozliczeniu"
 msgid "Charged on each rent invoice line"
 msgstr "Naliczane na każdej pozycji faktury wynajmu"
 
+msgid "Charged to WIP"
+msgstr "Obciążono produkcję w toku"
+
 msgid "Charges"
 msgstr "Obciążenia"
 
@@ -7302,6 +7600,9 @@ msgstr "Sprawdź swoją pocztę"
 msgid "Checked for each unit once units are added"
 msgstr "Sprawdzane dla każdej sztuki po dodaniu sztuk"
 
+msgid "Checked from <0/>, when accounting starts"
+msgstr "Sprawdzono od <0/>, od momentu uruchomienia księgowości"
+
 msgid "Checked value"
 msgstr "Sprawdzona wartość"
 
@@ -7356,8 +7657,14 @@ msgstr "Wybierz numer partii"
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Wybierz proces wsadowy, aby zobaczyć operacje, które mogą działać razem."
 
+msgid "Choose a column"
+msgstr "Wybierz kolumnę"
+
 msgid "Choose a CSV file"
 msgstr "Wybierz plik CSV"
+
+msgid "Choose a CSV file of 5 MB or less."
+msgstr "Wybierz plik CSV o rozmiarze do 5 MB."
 
 msgid "Choose a customer"
 msgstr "Wybierz klienta"
@@ -7420,6 +7727,12 @@ msgstr "Wybierz sposób dodania pozycji do tego zwrotu."
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Wybierz działanie Przenieś przy zapasie, aby wysłać go gdzie indziej, albo Uzupełnij przy jednostce magazynowej, która potrzebuje zapasu."
 
+msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
+msgstr "Wybierz jeden plik CSV. Przed przesłaniem zapisz arkusz jako plik .csv."
+
+msgid "Choose Production or Sandbox, then connect again."
+msgstr "Wybierz środowisko: Produkcja albo Sandbox, a następnie połącz ponownie."
+
 msgid "Choose Return To for {unitName}"
 msgstr "Wybierz lokalizację zwrotu dla {unitName}"
 
@@ -7474,6 +7787,9 @@ msgstr "Wybierz, dokąd trafia"
 msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
 msgstr "Wybierz, czy eksplorator listy materiałów w artykułach, ofertach i zleceniach produkcyjnych wyświetla dla każdej pozycji jej opis czy ID artykułu."
 
+msgid "Choose which column Carbon should read for each field."
+msgstr "Wybierz kolumnę, z której Carbon ma odczytać wartość każdego pola."
+
 msgid "Choose which part numbers new purchase order lines print. A supplier can override this choice, and each line can change it."
 msgstr "Wybierz, które numery części drukują się w nowych pozycjach zamówienia zakupu. Dostawca może zastąpić ten wybór własnym, a każda pozycja może go zmienić."
 
@@ -7485,6 +7801,9 @@ msgstr "Wybierz swój styl"
 
 msgid "Chosen"
 msgstr "Wybrano"
+
+msgid "Chosen when you connected and fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Wybrane podczas połączenia i stałe dla tej instalacji. Po zsynchronizowaniu dokumentów środowisko jest ustalone dla tej firmy."
 
 msgid "Chosen when you connected and fixed for this install. To change it, uninstall and reconnect in a different mode."
 msgstr "Wybrane podczas połączenia i ustalone dla tej instalacji. Aby to zmienić, odinstaluj i ponownie połącz się w innym trybie."
@@ -7588,6 +7907,12 @@ msgstr "Kliknij lub przeciągnij aby zastąpić"
 msgid "Click to rename"
 msgstr "Kliknij, aby zmienić nazwę"
 
+msgid "Client ID"
+msgstr "ID klienta"
+
+msgid "Client secret"
+msgstr "Sekret klienta"
+
 msgid "CLIN"
 msgstr "CLIN"
 
@@ -7655,6 +7980,9 @@ msgstr "Zamknij raporty"
 msgid "Close Status"
 msgstr "Status Zamknięcia"
 
+msgid "Close the dialog and connect again."
+msgstr "Zamknij okno dialogowe i połącz ponownie."
+
 msgid "Closed"
 msgstr "Zamknięty"
 
@@ -7670,11 +7998,17 @@ msgstr "Zamknięto przez"
 msgid "Closed Date"
 msgstr "Data zamknięcia"
 
+msgid "Closed Job With WIP"
+msgstr "Zamknięte zlecenie produkcyjne z produkcją w toku"
+
 msgid "Closing"
 msgstr "Zamknięcie"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Zamknięcie kończy umowę. Każda jednostka musi być zwrócona lub sprzedana, a każdy okres rozliczeniowy musi być zafakturowany."
+
+msgid "Closing WIP"
+msgstr "Stan końcowy produkcji w toku"
 
 msgid "Closure blocked"
 msgstr "Zamknięcie zablokowane"
@@ -7761,6 +8095,9 @@ msgstr "Wymiar kolumny"
 msgid "Column field"
 msgstr "Pole kolumny"
 
+msgid "Column headings only"
+msgstr "Tylko nagłówki kolumn"
+
 msgid "Column visibility and order"
 msgstr "Widoczność i kolejność kolumn"
 
@@ -7792,6 +8129,9 @@ msgstr "Wkrótce"
 
 msgid "Coming up"
 msgstr "Nadchodzący"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "Oddziel przecinkami; etykieta po '=' (A1=Przód lewo). Puste: jeden wynik na sztukę."
 
 msgid "comma-separated values"
 msgstr "wartości oddzielone przecinkami"
@@ -7868,6 +8208,9 @@ msgstr "Domyślnie dla firmy ({companyLabel})"
 
 msgid "Company default updated"
 msgstr "Domyślna firma zaktualizowana"
+
+msgid "Company details"
+msgstr "Dane firmy"
 
 msgid "Company Email"
 msgstr "E-mail firmy"
@@ -8211,6 +8554,9 @@ msgstr "Potwierdź usunięcie"
 msgid "Confirm disconnect"
 msgstr "Potwierdź rozłączenie"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "Potwierdzenie zamraża tę wersję. Nikt nie może jej później zmienić ani usunąć."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "Potwierdź, jak działa Twoja firma i zablokuj zakres."
 
@@ -8228,6 +8574,21 @@ msgstr "Potwierdź mapowanie"
 
 msgid "Confirm Skip"
 msgstr "Potwierdź Pominięcie"
+
+msgid "Confirm this is a test company"
+msgstr "Potwierdź, że to firma testowa"
+
+msgid "Confirm version {version}"
+msgstr "Potwierdź wersję {version}"
+
+msgid "Confirmation Date"
+msgstr "Data potwierdzenia"
+
+msgid "Confirmed"
+msgstr "Potwierdzono"
+
+msgid "Confirmed By"
+msgstr "Potwierdził"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "Potwierdzone zapasy przychodzące — zamówienia zakupu i produkcji (słupki powyżej zera)."
@@ -8259,6 +8620,9 @@ msgstr "Połącz"
 msgid "Connect {appName}"
 msgstr "Połącz {appName}"
 
+msgid "Connect {integrationName}"
+msgstr "Połącz {integrationName}"
+
 msgid "Connect Carbon to your accounting, project management, and CAD tools and much more."
 msgstr "Połącz Carbon ze swoimi narzędziami księgowości, zarządzania projektami, CAD i wieloma innymi."
 
@@ -8271,6 +8635,9 @@ msgstr "Połącz problem Linear"
 msgid "Connect machine monitoring devices to work centers so machine time is recorded against the operation that is loaded."
 msgstr "Podłącz urządzenia do monitorowania maszyn do stanowisk roboczych, aby czas maszynowy był rejestrowany dla załadowanej operacji."
 
+msgid "Connect Ramp in that environment, or use another company for this one."
+msgstr "Połącz Ramp w tym środowisku albo użyj do tego innej firmy."
+
 msgid "Connect Slack under Settings → Integrations first."
 msgstr "Najpierw połącz Slack w Ustawienia → Integracje."
 
@@ -8282,6 +8649,12 @@ msgstr "Połącz uchwyt Otherwise z węzłem do uruchomienia, gdy żaden warunek
 
 msgid "Connect the outside tools your company already runs on"
 msgstr "Połącz zewnętrzne narzędzia, które Twoja firma już wykorzystuje"
+
+msgid "Connect this integration first"
+msgstr "Najpierw połącz tę integrację"
+
+msgid "Connect this integration from Install"
+msgstr "Połącz tę integrację z karty Instalacja"
 
 msgid "Connect your identity provider by pasting either its metadata URL or its raw metadata XML — exactly one of the two."
 msgstr "Połącz dostawcę tożsamości, wklejając adres URL jego metadanych lub surowy kod XML metadanych — dokładnie jeden z nich."
@@ -8320,8 +8693,14 @@ msgstr "Ustawienia trybu konsoli zaktualizowane"
 msgid "Console Operator"
 msgstr "Operator Konsoli"
 
+msgid "Console Operator accounts cannot approve: {consoleOperatorNames}"
+msgstr "Konta operatora konsoli nie mogą zatwierdzać: {consoleOperatorNames}"
+
 msgid "Console Operator Created"
 msgstr "Operator konsoli utworzony"
+
+msgid "Console terminals start the timer"
+msgstr "Terminale konsolowe uruchamiają licznik czasu"
 
 msgid "Construction in Progress"
 msgstr "Budowa w toku"
@@ -8524,8 +8903,8 @@ msgstr "Kontroluj, czy identyfikatory pozycji (części, materiały, materiały 
 msgid "Controller, Accountant"
 msgstr "Kontroler, Księgowy"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Kontroluje, jak planowanie obsługuje wycofany artykuł: Najpierw zużyj wyczerpuje zapasy przed przejściem na następnika, Preferuj nowy natychmiast przekierowuje nowe zapotrzebowanie do następnika, Tylko zapas utrzymuje minimalną rezerwę serwisową, a Bez zapasu usuwa artykuł z planowania całkowicie."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Określa, jak planowanie obsługuje wycofany artykuł: Najpierw zużyj wyczerpuje zapas przed przejściem na następnik, Preferuj nowy kieruje nowe zapotrzebowanie na następnik od chwili jego obowiązywania, Tylko zapas kieruje nowe zapotrzebowanie na następnik i zachowuje minimalny zapas bezpieczeństwa starego artykułu, a Bez zapasu usuwa artykuł z planowania całkowicie."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Kontroluje, czy można edytować BOM i listę operacji zwolnionej rewizji (Produkcja) poza zleceniem zmiany."
@@ -8794,6 +9173,9 @@ msgstr "Skopiuj numer oferty"
 msgid "Copy quote unique identifier"
 msgstr "Skopiuj unikalny identyfikator oferty"
 
+msgid "Copy redirect URL"
+msgstr "Kopiuj adres URL przekierowania"
+
 msgid "Copy return number"
 msgstr "Skopiuj numer zwrotu"
 
@@ -8891,6 +9273,9 @@ msgstr "Korekta"
 msgid "Correction {correctionNumber}"
 msgstr "Korekta {correctionNumber}"
 
+msgid "Correction reason"
+msgstr "Powód korekty"
+
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
 msgstr "Korekta: {0}"
@@ -8939,6 +9324,9 @@ msgstr "Koszt naliczony projektom z kontraktową produkcją w toku. Rozliczenie 
 
 msgid "Cost charged to Expense projects"
 msgstr "Koszt rozliczony na projekty wydatkowe"
+
+msgid "Cost Consumed"
+msgstr "Zużyty koszt"
 
 msgid "Cost goes into the pool. Base is what the pool's rate applies to."
 msgstr "Koszt trafia do puli. Podstawa to wartość, do której stosowana jest stawka puli."
@@ -8990,6 +9378,9 @@ msgstr "Cost Plus i Procent Ukończenia wymagają aktualizacji."
 
 msgid "Cost Plus billing and Percent Complete revenue need an upgrade. Time & Materials billing and Right to Invoice revenue are included."
 msgstr "Rozliczanie Cost Plus i przychód Procent Ukończenia wymagają aktualizacji. Rozliczanie Time & Materials i prawo do przychodu z fakturowania są dołączone."
+
+msgid "Cost Produced"
+msgstr "Wyprodukowany koszt"
 
 msgid "Cost Rate"
 msgstr "Stawka kosztów"
@@ -9094,6 +9485,9 @@ msgstr "Nie można odczytać dokumentu: {0}"
 msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
 msgstr "Nie udało się odczytać zleceń planowanych. Zamiast tego zlecenia wyliczono na podstawie akcji planowania."
 
+msgid "Could not read this file. Save it as a CSV and try again."
+msgstr "Nie można odczytać pliku. Zapisz go jako plik CSV i spróbuj ponownie."
+
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
 #. placeholder {1}: data.failed .map((f) => `${f.readableId} (${f.message})`) .join(", ")
@@ -9155,6 +9549,12 @@ msgstr "Nie udało się załadować celów wymiarów dostawcy — sprawdź poł�
 msgid "Couldn't load the provider's tax rates — check the connection and reload."
 msgstr "Nie udało się załadować stawek podatku dostawcy — sprawdź połączenie i przeładuj."
 
+msgid "Couldn't read the connect form"
+msgstr "Nie udało się odczytać formularza połączenia"
+
+msgid "Couldn't read your Ramp app"
+msgstr "Nie udało się odczytać Twojej aplikacji Ramp"
+
 msgid "Couldn't reschedule the job. Please try again."
 msgstr "Nie można przeplanować zadania. Spróbuj ponownie."
 
@@ -9178,6 +9578,9 @@ msgstr "Nie można rozpocząć połączenia z {name}"
 
 msgid "Couldn't start the authorization."
 msgstr "Nie można rozpocząć autoryzacji."
+
+msgid "Couldn't start the Ramp connection"
+msgstr "Nie udało się rozpocząć połączenia z Ramp"
 
 msgid "Count"
 msgstr "Liczba"
@@ -9298,6 +9701,9 @@ msgstr "Utwórz problem"
 msgid "Create and approve purchase orders"
 msgstr "Utwórz i zatwierdź zamówienia zakupu"
 
+msgid "Create and release"
+msgstr "Utwórz i zwolnij"
+
 msgid "Create audit trail entries"
 msgstr "Utwórz wpisy dziennika audytu"
 
@@ -9361,11 +9767,17 @@ msgstr "Utwórz operatora"
 msgid "Create picking lists on release"
 msgstr "Utwórz listy kompletacyjne po zwolnieniu"
 
+msgid "Create PO"
+msgstr "Utwórz ZZ"
+
 msgid "Create PO Line"
 msgstr "Utwórz pozycję ZZ"
 
 msgid "Create PO Revision"
 msgstr "Utwórz rewizję zamówienia zakupu"
+
+msgid "Create POs"
+msgstr "Utwórz ZZ"
 
 msgid "Create Production Event"
 msgstr "Utwórz Zdarzenie Produkcji"
@@ -9450,6 +9862,9 @@ msgstr "Utworzono przez"
 msgid "Created By"
 msgstr "Utworzono przez"
 
+msgid "Created by mrp"
+msgstr "Utworzone przez MRP"
+
 msgid "Created change notice action"
 msgstr "Utworzono działanie zawiadomienia o zmianie"
 
@@ -9525,6 +9940,9 @@ msgstr "Utworzono typ niezgodności"
 
 msgid "Created part"
 msgstr "Część utworzona"
+
+msgid "Created pause reason"
+msgstr "Utworzono powód wstrzymania"
 
 msgid "Created payment term"
 msgstr "Utworzono warunki płatności"
@@ -9675,6 +10093,9 @@ msgstr "Obszar kadrowania: {0}% od lewej, {1}% od góry. Klawisze strzałek prze
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "Rozmiar kadrowania: {0}% szerokości, {1}% wysokości. Klawisze strzałek zmieniają rozmiar."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "Kolumna CSV"
@@ -10212,6 +10633,9 @@ msgstr "Dni"
 msgid "Days After Entry"
 msgstr "Dni po wpisaniu"
 
+msgid "Days at this station this week"
+msgstr "Dni na tym stanowisku w tym tygodniu"
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Liczba dni przed datą powiadomienia lub datą końcową leasingu, kiedy właściciel otrzyma przypomnienie."
 
@@ -10227,11 +10651,17 @@ msgstr "Dni od zamówienia części do jej dostępności. Przesunięcie planisty
 msgid "Days Off"
 msgstr "Dni wolne"
 
+msgid "Days off this week"
+msgstr "Dni wolne w tym tygodniu"
+
 msgid "Days Past Due"
 msgstr "Liczba dni po terminie"
 
 msgid "Days Remaining"
 msgstr "Dni pozostałe"
+
+msgid "Days Since Last Activity"
+msgstr "Dni od ostatniej aktywności"
 
 msgid "DCAA rules"
 msgstr "Reguły DCAA"
@@ -11029,6 +11459,9 @@ msgstr "Dostarczona"
 msgid "Delivered on"
 msgstr "Dostarczono dnia"
 
+msgid "Delivered quantity"
+msgstr "Dostarczona ilość"
+
 msgid "Deliveries"
 msgstr "Dostawy"
 
@@ -11089,6 +11522,9 @@ msgstr "Prognoza zapotrzebowania = Zapotrzebowanie rozwinięte z BOM pochodzące
 
 msgid "Demand Forecasts"
 msgstr "Prognozy zapotrzebowania"
+
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Prognozy zapotrzebowania są przenoszone do nowego tygodnia, który pokrywa się z nimi w sześciu z siedmiu dni."
 
 msgid "Demand projection"
 msgstr "Projekcja zapotrzebowania"
@@ -11194,6 +11630,9 @@ msgstr "Początek amortyzacji"
 
 msgid "Depreciation Start Date"
 msgstr "Data Rozpoczęcia Amortyzacji"
+
+msgid "Depreciation starts in the month of this date. Until an asset is placed in service it stays on the books at cost."
+msgstr "Amortyzacja rozpoczyna się w miesiącu tej daty. Dopóki środek trwały nie zostanie przyjęty do użytkowania, pozostaje w ewidencji według kosztu."
 
 msgid "Derive this item's shelf life from the shortest shelf life of its components, ignoring the Days field above."
 msgstr "Oblicz okres przydatności tego artykułu na podstawie najkrótszego okresu przydatności jego komponentów, ignorując powyższe pole Dni."
@@ -11393,6 +11832,9 @@ msgstr "Rabat (%)"
 msgid "discount {was} → {now}"
 msgstr "rabat {was} → {now}"
 
+msgid "Discount %"
+msgstr "Rabat %"
+
 msgid "Discount and tax"
 msgstr "Rabat i podatek"
 
@@ -11443,6 +11885,9 @@ msgstr "Odrzucono {changed} akcji planowania"
 
 msgid "Dismissed 1 planning action"
 msgstr "Odrzucone 1 działanie planowania"
+
+msgid "Dismissed reason"
+msgstr "Powód odrzucenia"
 
 msgid "Dispatch"
 msgstr "Zlecenie utrzymania ruchu"
@@ -11529,6 +11974,9 @@ msgstr "Szablon dokumentu"
 msgid "Document Templates"
 msgstr "Szablony dokumentów"
 
+msgid "Document Total"
+msgstr "Suma dokumentu"
+
 msgid "Document Type"
 msgstr "Typ dokumentu"
 
@@ -11550,8 +11998,14 @@ msgstr "Dokumenty zaksięgowane zanim Carbon prowadził dowody nie posiadają po
 msgid "Documents pushes invoices, bills and payments as native provider documents; their journals are recorded as covered by the document. It also pulls payments recorded in the provider back into Carbon, closing the matching invoice or bill and posting a Carbon GL journal. Off records them as deliberately excluded."
 msgstr "Dokumenty wysyłają faktury, rachunki i płatności jako natywne dokumenty dostawcy; ich dowody księgowe są zapisywane jako objęte dokumentem. Pobiera również płatności zarejestrowane u dostawcy z powrotem do Carbon, zamykając pasującą fakturę lub rachunek i księgując dowód księgowy w Księdze głównej Carbon. Off je zapisuje jako celowo wykluczone."
 
+msgid "Documents That Differ"
+msgstr "Dokumenty z różnicami"
+
 msgid "Documents you open will show up here for quick access."
 msgstr "Dokumenty, które otworzysz, pojawią się tutaj w celu szybkiego dostępu."
+
+msgid "Does not tie"
+msgstr "Brak zgodności"
 
 msgid "Dollar Utilization"
 msgstr "Wykorzystanie dolara"
@@ -11568,8 +12022,14 @@ msgstr "Nie anuluj"
 msgid "Don't let them work on this process until they have the ability."
 msgstr "Nie pozwól im pracować nad tym procesem, dopóki nie będą posiadać umiejętności."
 
+msgid "Don't Pause"
+msgstr "Nie wstrzymuj"
+
 msgid "Don't see a serial number?"
 msgstr "Nie widzisz numeru seryjnego?"
+
+msgid "Don't send"
+msgstr "Nie wysyłaj"
 
 msgid "Don't show this again"
 msgstr "Nie pokazuj tego ponownie"
@@ -11680,9 +12140,6 @@ msgstr "Przeciągnij kroki tutaj, aby zbudować je oddzielnie."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Przeciągnij czerwone punkty orientacyjne w przeglądarce"
 
-msgid "Drag to assign"
-msgstr "Przeciągnij aby przypisać"
-
 msgid "Drag to place on drawing"
 msgstr "Przeciągnij, aby umieścić na rysunku"
 
@@ -11712,6 +12169,9 @@ msgstr "Rysunek zastąpiony. Umieszczenia balonów zostały usunięte; wiersze c
 
 msgid "drawings"
 msgstr "rysunki"
+
+msgid "Drop a CSV here or click to browse"
+msgstr "Upuść tu plik CSV lub kliknij, aby go wybrać"
 
 msgid "Drop a drawing or model"
 msgstr "Upuść rysunek lub model"
@@ -11928,6 +12388,9 @@ msgstr "Klasyfikacja każdego zasobu i testy za nią stoją na <0>szczegółach 
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Wiersze płatności każdego aktywa poniżej są obliczane na podstawie tych warunków przy jego własnej płatności. Zmiana warunku powoduje ich ponowne obliczenie."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "Każda próba rejestruje metryki, pliki i pozycję. Krok jest zakończony, gdy każda pozycja ma wynik."
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "W każdej komórce znajdują się przydzieleni pracownicy w stosunku do pracowników potrzebnych do pracy tego dnia."
 
@@ -11978,6 +12441,9 @@ msgstr "Każdego miesiąca cykl leasingu zaksięgowuje odsetki i amortyzację pr
 
 msgid "Each operation's unused material returns as soon as the operation is done."
 msgstr "Niewykorzystany materiał z każdej operacji powraca natychmiast po zakończeniu operacji."
+
+msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
+msgstr "Każde zamówienie, które możesz zatwierdzić, zostanie zwolnione, a jego PDF zapisany. Pozostałe zostaną pominięte. Dostawcy nie otrzymują wiadomości e-mail."
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Każda płatność jest należna pierwszego dnia okresu."
@@ -12268,6 +12734,12 @@ msgstr "Edytuj grupę"
 
 msgid "Edit Holiday"
 msgstr "Edytuj Święto"
+
+msgid "Edit hours or split the day…"
+msgstr "Edytuj godziny lub podziel dzień…"
+
+msgid "Edit hours…"
+msgstr "Edytuj godziny…"
 
 msgid "Edit Inspection Plan"
 msgstr "Edytuj plan kontroli"
@@ -12607,6 +13079,9 @@ msgstr "Adres e-mail do ustawienia jako nagłówek \"Odpowiedź do\""
 msgid "Email Domains"
 msgstr "Domeny e-mail"
 
+msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
+msgstr "Email nie jest skonfigurowany. Faktury są zaksięgowane, ale nie wysyłane e-mailem, a każda pokazuje status Nie wysłano."
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "Powiadomienia e-mail nie są uwzględnione w bieżącym planie Twojej firmy; preferencje e-mail będą obowiązywać, jeśli zostaną włączone."
 
@@ -12624,6 +13099,12 @@ msgstr "Wysłane e-mailem"
 
 msgid "Emails"
 msgstr "Wiadomości e-mail"
+
+msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
+msgstr "Tematy e-maili otrzymują [Sandbox]. Wysyłki Stripe są wyłączone."
+
+msgid "Emails go only to your team"
+msgstr "E-maile trafiają tylko do Twojego zespołu"
 
 msgid "Emails of the attendees (guests)"
 msgstr "Adresy e-mail uczestników (gości)"
@@ -12763,6 +13244,9 @@ msgstr "Włącz, aby kierować wszystkie faktury zobowiązań na jeden adres roz
 
 msgid "Enable to route all AR invoices to a single billing address."
 msgstr "Włącz, aby kierować wszystkie faktury należności na jeden adres rozliczeniowy."
+
+msgid "Enable to send email only to your team and the recipients you allow."
+msgstr "Włącz, aby wysyłać e-maile tylko do Twojego zespołu i dozwolonych odbiorców."
 
 msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
 msgstr "Włącz, aby pokazać czytelny identyfikator klienta na listach, formularzach i listach rozwijanych."
@@ -12909,6 +13393,9 @@ msgstr "Wprowadź adres internetowy, np. https://example.com"
 msgid "Enter a YouTube video link"
 msgstr "Wpisz link do wideo z YouTube"
 
+msgid "Enter an email address or an @domain"
+msgstr "Wpisz adres e-mail lub @domenę"
+
 msgid "Enter an item and quantity yourself."
 msgstr "Wpisz artykuł i ilość samodzielnie."
 
@@ -12926,6 +13413,9 @@ msgstr "Wpisz debety jako wartości dodatnie, a kredyty jako wartości ujemne. C
 
 msgid "Enter how much of the lot of {lotSize} passed. The accepted quantity is ready for putaway. The rest stays held until its NCR is closed."
 msgstr "Podaj, ile z partii {lotSize} przeszło kontrolę. Przyjęta ilość jest gotowa do rozlokowania. Reszta pozostaje wstrzymana do zamknięcia jej NCR."
+
+msgid "Enter its client ID and client secret as Ramp shows them, then connect again."
+msgstr "Wprowadź ID klienta i sekret klienta tak, jak pokazuje je Ramp, a następnie połącz ponownie."
 
 msgid "Enter number…"
 msgstr "Wprowadź liczbę…"
@@ -12966,6 +13456,9 @@ msgstr "Wpisz numer seryjny lub partii, a nie artykuł"
 
 msgid "Enter what it cost to make. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Wpisz, ile kosztowało to wytworzenie. Wartość jest księgowana na składnik majątku z konta, z którego została wydatkowana: Zyski zatrzymane za wcześniejszy rok, lub wydatek na robocizę lub materiały za ten rok."
+
+msgid "Entered"
+msgstr "Wprowadzono"
 
 msgid "Entered At Receipt"
 msgstr "Wprowadzono przy odbiorze"
@@ -13024,11 +13517,17 @@ msgstr "Zaktualizowano wpis"
 msgid "Entry window (days)"
 msgstr "Okno wpisania (dni)"
 
+msgid "Environment"
+msgstr "Środowisko"
+
 msgid "Environmental"
 msgstr "Wpis zaktualizowany"
 
 msgid "EORI"
 msgstr "EORI"
+
+msgid "Equipment"
+msgstr "Urządzenie"
 
 msgid "Equity"
 msgstr "Kapitał Własny"
@@ -13235,6 +13734,9 @@ msgstr "Każdy wpis w zakresie i każda zmiana dokonana na nim"
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Każdy test w zakresie przechodzi w Twoim skonfigurowanym systemie, z Twoimi danymi."
 
+msgid "Every invoice and memo line posted in a period, with GL tie-out"
+msgstr "Wszystkie pozycje faktur i not zaksięgowane w okresie, z uzgodnieniem z Księgą główną"
+
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Każde zlecenie produkcyjne {name} jest zakończone. Czy jest gotowe?"
 
@@ -13293,6 +13795,9 @@ msgstr "Każda sztuka ma stawkę."
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Każdy użytkownik pasujący do filtrów listy. Użytkownicy, których ta akcja nie dotyczy, zostaną pominięci."
 
+msgid "Everyone is assigned"
+msgstr "Wszyscy przypisani"
+
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Każdy musi skonfigurować aplikację uwierzytelniającą przed otwarciem tej firmy."
 
@@ -13323,11 +13828,17 @@ msgstr "Przekracza {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB łącznie — usuń kilka z
 msgid "Excepted"
 msgstr "Wyłączone"
 
+msgid "Exception"
+msgstr "Wyjątek"
+
 msgid "Exception project"
 msgstr "Projekt wyjątkowy"
 
 msgid "Exception Project"
 msgstr "Projekt Wyjątku"
+
+msgid "Exceptions"
+msgstr "Wyjątki"
 
 msgid "Excess Rule"
 msgstr "Reguła Nadwyżki"
@@ -13522,8 +14033,14 @@ msgstr "Data ważności"
 msgid "Expiration Date"
 msgstr "Data Ważności"
 
-msgid "Expiration Date (applies to all serials on this line)"
-msgstr "Data Ważności (dotyczy wszystkich seriali w tej pozycji)"
+msgid "Expiration date for new serials"
+msgstr "Data ważności dla nowych numerów seryjnych"
+
+msgid "Expiration date for new serials of {itemReadableId}"
+msgstr "Data ważności dla nowych numerów seryjnych {itemReadableId}"
+
+msgid "Expiration date of serial {position} for {itemReadableId}"
+msgstr "Data ważności numeru seryjnego {position} dla {itemReadableId}"
 
 msgid "Expired"
 msgstr "Wygasło"
@@ -13551,6 +14068,9 @@ msgstr "Obowiązuje do (składnik podatku)"
 #. placeholder {0}: formatDate(status.expiresAt)
 msgid "Expires {0}"
 msgstr "Wygasa {0}"
+
+msgid "Expires {shownDate}"
+msgstr "Ważność do {shownDate}"
 
 msgid "Expires <0/>"
 msgstr "Wygasa <0/>"
@@ -13708,37 +14228,18 @@ msgstr "Nie udało się sprawdzić zleceń partii produkcyjnej"
 msgid "Failed to convert image"
 msgstr "Nie udało się przekonwertować obrazu."
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Nie udało się utworzyć klasy środków trwałych: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Nie udało się utworzyć materiału eksploatacyjnego: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Nie udało się utworzyć miejsca powstawania kosztów: {0}"
+msgid "Failed to create asset class"
+msgstr "Nie udało się utworzyć klasy środków trwałych"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Nie udało się utworzyć portalu klienta: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Nie udało się utworzyć statusu klienta: {0}"
+msgid "Failed to create customer status"
+msgstr "Nie udało się utworzyć statusu klienta"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Nie udało się utworzyć typu klienta: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Nie udało się utworzyć klienta: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Nie udało się utworzyć działu: {0}"
+msgid "Failed to create customer type"
+msgstr "Nie udało się utworzyć typu klienta"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13749,73 +14250,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Nie udało się utworzyć typu przyrządu: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Nie udało się utworzyć grupy pozycji: {0}"
-
-msgid "Failed to create location"
-msgstr "Nie udało się utworzyć lokalizacji"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Nie udało się utworzyć wymiaru materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Nie udało się utworzyć wykończenia materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Nie udało się utworzyć formularza materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Nie udało się utworzyć gatunku: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Nie udało się utworzyć substancji materiałowej: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Nie udało się utworzyć typu materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Nie udało się utworzyć materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Nie udało się utworzyć przyczyny odmowy oferty: {0}"
-
-msgid "Failed to create part"
-msgstr "Nie udało się utworzyć części"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Nie udało się utworzyć warunku płatności: {0}"
-
-msgid "Failed to create process"
-msgstr "Nie udało się utworzyć procesu"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Nie udało się utworzyć przyczyny zwrotu: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Nie udało się utworzyć usługi: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Nie udało się utworzyć kontaktu dostawcy"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Nie udało się utworzyć etapu dostawcy: {0}"
+msgid "Failed to create supplier location"
+msgstr "Nie udało się utworzyć lokalizacji dostawcy"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Nie udało się utworzyć dostawcy: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Nie udało się Utwórz urząd podatkowy: {0}"
+msgid "Failed to create supplier type"
+msgstr "Nie udało się utworzyć typu dostawcy"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13828,15 +14277,8 @@ msgid "Failed to create the label"
 msgstr "Nie udało się utworzyć etykiety"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Nie udało się utworzyć narzędzia: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Nie udało się utworzyć webhook: {0}"
-
-msgid "Failed to create work center"
-msgstr "Nie udało się utworzyć stanowiska roboczego"
 
 msgid "Failed to delete file from old location"
 msgstr "Nie udało się usunąć pliku ze starej lokalizacji"
@@ -13937,6 +14379,9 @@ msgstr "Nie udało się załadować linii zwrotów dostawcy"
 msgid "Failed to load supplier returns"
 msgstr "Nie udało się załadować zwrotów dostawcy"
 
+msgid "Failed to load the receipt's serial and batch numbers. Try again."
+msgstr "Nie udało się wczytać numerów seryjnych i partii przyjęcia. Spróbuj ponownie."
+
 msgid "Failed to load the supplier part"
 msgstr "Nie udało się załadować części dostawcy"
 
@@ -14026,6 +14471,9 @@ msgstr "Nie udało się zapisać kosztu"
 
 msgid "Failed to save the earned value"
 msgstr "Nie udało się zapisać uzyskanej wartości"
+
+msgid "Failed to save the serial number"
+msgstr "Nie udało się zapisać numeru seryjnego"
 
 msgid "Failed to save tools"
 msgstr "Nie udało się zapisać narzędzi"
@@ -14192,6 +14640,12 @@ msgstr "Pola"
 msgid "FIFO"
 msgstr "FIFO"
 
+msgid "Figure"
+msgstr "Kwota"
+
+msgid "File"
+msgstr "Plik"
+
 msgid "File deleted successfully"
 msgstr "Plik został pomyślnie usunięty"
 
@@ -14320,6 +14774,9 @@ msgstr "Wykończenie"
 msgid "Finish onboarding"
 msgstr "Zakończ wdrażanie"
 
+msgid "Finish the receipt's changes first"
+msgstr "Najpierw dokończ zmiany w przyjęciu"
+
 msgid "Finish To"
 msgstr "Zakończyć do"
 
@@ -14359,6 +14816,9 @@ msgstr "Ustal"
 msgid "First {count}"
 msgstr "Pierwsze {count}"
 
+msgid "First Date"
+msgstr "Pierwsza data"
+
 msgid "First invoice"
 msgstr "Pierwsza faktura"
 
@@ -14379,6 +14839,9 @@ msgstr "Imię"
 
 msgid "First Operation"
 msgstr "Pierwsza operacja"
+
+msgid "First page"
+msgstr "Pierwsza strona"
 
 msgid "First week the projected stock goes below zero"
 msgstr "Pierwszy tydzień, w którym prognozowany zapas przechodzi poniżej zera"
@@ -14434,6 +14897,10 @@ msgstr "Środek trwały"
 msgid "Fixed Asset (at cost)"
 msgstr "Środek trwały (w cenie nabycia)"
 
+#. placeholder {0}: other.serialNumber
+msgid "Fixed asset {0}"
+msgstr "Środek trwały {0}"
+
 msgid "Fixed asset class"
 msgstr "Klasa środków trwałych"
 
@@ -14454,6 +14921,9 @@ msgstr "Istnieją środki trwałe"
 
 msgid "Fixed cost amortization variance when batch size differs from standard"
 msgstr "Odchylenie amortyzacji kosztu stałego gdy wielkość partii produkcyjnej różni się od normy"
+
+msgid "Fixed for this install. Once documents sync, the environment is fixed for this company."
+msgstr "Stałe dla tej instalacji. Po zsynchronizowaniu dokumentów środowisko jest ustalone dla tej firmy."
 
 msgid "Fixed once accounting periods have been posted to or closed. Delete all open periods to change it."
 msgstr "Ustalone po zaksięgowaniu lub zamknięciu okresów księgowych. Aby zmienić, usuń wszystkie otwarte okresy."
@@ -14539,6 +15009,12 @@ msgstr "Na przykład Oddział lub Zamówione przez"
 msgid "For Form 6765 Section E"
 msgstr "Na potrzeby formularza 6765 sekcja E"
 
+msgid "For job {jobReadableId}"
+msgstr "Dla zlecenia produkcyjnego {jobReadableId}"
+
+msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
+msgstr "Jeśli okres przydatności to „{mode}”, wypełnij dla nowych sztuk pole „Data ważności” w formacie YYYY-MM-DD. W przypadku innych części pozostaw je puste."
+
 msgid "Force delete"
 msgstr "Wymuś usunięcie"
 
@@ -14615,11 +15091,20 @@ msgstr "Kontrola czterema oczami wyłączona"
 msgid "Four-eyes enforcement enabled"
 msgstr "Zasada czterech oczu włączona"
 
+msgid "Free"
+msgstr "Wolne"
+
 msgid "Free stock by {promised} is only {free}."
 msgstr "Wolny zapas na {promised} to tylko {free}."
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Wolny zapas w każdym tygodniu, w którym można obiecać nowe zamówienie sprzedaży, liczony wyłącznie z rzeczywistych zamówień i zleceń produkcyjnych — przerywana linia schodkowa."
+
 msgid "Freeze the old system, no new transactions"
 msgstr "Zamroź stary system, brak nowych transakcji"
+
+msgid "Freight"
+msgstr "Koszty transportu"
 
 msgid "Freight billed to the customer for this line, separate from the line's unit price."
 msgstr "Koszt frachtu naliczony klientowi za tę pozycję, oddzielnie od ceny jednostkowej tej linii."
@@ -14878,9 +15363,6 @@ msgstr "Księga główna i zamknięcie na koniec miesiąca"
 msgid "Generate"
 msgstr "Generuj"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Wygeneruj nowy 4-cyfrowy PIN. Obecny PIN operatora przestaje działać natychmiast."
-
 msgid "Generate and send customer invoices"
 msgstr "Generuj i wysyłaj faktury dla klientów"
 
@@ -14902,8 +15384,14 @@ msgstr "Generuj identyfikatory materiałów i opisy na podstawie właściwości 
 msgid "Generate Picking List"
 msgstr "Generuj Listę kompletacyjną"
 
+msgid "Generate the PIN"
+msgstr "Generuj PIN"
+
 msgid "Generated {created} steps from the motion plan"
 msgstr "Wygenerowano {created} kroków z planu ruchu"
+
+msgid "Generated by Carbon"
+msgstr "Wygenerowany przez Carbon"
 
 msgid "Generated from a rental agreement. Change the agreement to change this line."
 msgstr "Wygenerowana z umowy wynajmu. Zmień umowę, aby zmienić tę pozycję."
@@ -15314,6 +15802,9 @@ msgstr "Wartość szesnastkowa"
 msgid "Hidden"
 msgstr "Ukryte"
 
+msgid "Hidden from the other recipients"
+msgstr "Ukryty przed pozostałymi odbiorcami"
+
 msgid "Hidden on this step"
 msgstr "Ukryte na tym kroku"
 
@@ -15410,8 +15901,8 @@ msgstr "Wstrzymaj dowód księgowy jako ostrzeżenie do naprawy."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Wstrzymaj, zwolnij, odpraw lub wycen znowu pozycje w <0>Projekty → Zatwierdzenia</0>, na karcie Rozliczenia."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Przechowuje gotowe zestawy. Artykuł, którego domyślną jednostką magazynową jest stojak na zestawy, to zestaw na zasilaniu linii. Stojak na zestawy nie może być magazynem przyliniowym."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Przechowuje gotowe zestawy, które czekają tutaj, aż stanowisko ich potrzebuje. Regał na zestawy nie może być magazynem przyliniowym."
 
 msgid "Holiday"
 msgstr "Święto"
@@ -15616,6 +16107,9 @@ msgstr "Ile faktycznie pobrano?"
 msgid "How many, and the rate each one bills."
 msgstr "Ile sztuk i stawka rozliczeniowa dla każdej."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "Jak MRP planuje artykuły, których zasady zamawiania to Stała ilość ponownego zamówienia lub Maksymalna ilość."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Jak często Klient jest fakturowany i od kiedy. Poniższe faktury wynikają z tego."
 
@@ -15742,6 +16236,9 @@ msgstr "Eksport ICE, RO{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Emoji ikony"
 
+msgid "id"
+msgstr "id"
+
 msgid "Id"
 msgstr "Id"
 
@@ -15771,6 +16268,18 @@ msgstr "Dostawca tożsamości (IdP)"
 
 msgid "Idle"
 msgstr "Bezczynny"
+
+msgid "Idle check disabled"
+msgstr "Kontrola bezczynności wyłączona"
+
+msgid "Idle check enabled"
+msgstr "Kontrola bezczynności włączona"
+
+msgid "Idle timers are stopped"
+msgstr "Liczniki bezczynności są zatrzymane"
+
+msgid "Idle timers keep running"
+msgstr "Liczniki bezczynności nadal działają"
 
 msgid "IdP Metadata URL"
 msgstr "Adres URL metadanych IdP"
@@ -15874,6 +16383,15 @@ msgstr "Importuj CSV"
 msgid "Import results"
 msgstr "Wyniki Importu"
 
+msgid "Import serial numbers"
+msgstr "Importuj numery seryjne"
+
+msgid "Import serial numbers from a supplier CSV. Carbon calculates the quantities to receive and lets you review them before saving."
+msgstr "Importuj numery seryjne z pliku CSV dostawcy. Carbon obliczy ilości do przyjęcia i umożliwi ich sprawdzenie przed zapisaniem."
+
+msgid "Import supplier serial numbers"
+msgstr "Importuj numery seryjne dostawcy"
+
 msgid "Import WBS"
 msgstr "Importuj WBS"
 
@@ -15921,6 +16439,9 @@ msgstr "W rachunku czasu DCAA każdy wpis arkusza czasu datowany w okresie powin
 msgid "In DCAA timekeeping, only the project's members can charge time to it"
 msgstr "W rachunku czasu DCAA tylko członkowie projektu mogą naliczać czas"
 
+msgid "In file, already entered"
+msgstr "W pliku, już wprowadzone"
+
 msgid "In Maintenance"
 msgstr "W utrzymaniu"
 
@@ -15954,6 +16475,9 @@ msgstr "W toku"
 msgid "In Progress"
 msgstr "W toku"
 
+msgid "In Ramp, open the bill and copy the link from the browser's address bar."
+msgstr "W Ramp otwórz rachunek i skopiuj link z paska adresu przeglądarki."
+
 msgid "In Review"
 msgstr "W przeglądzie"
 
@@ -15968,6 +16492,9 @@ msgstr "w wybranym okresie"
 
 msgid "In Service"
 msgstr "W serwisie"
+
+msgid "In service since <0/>"
+msgstr "W użytkowaniu od <0/>"
 
 msgid "In stock"
 msgstr "W magazynie"
@@ -16269,6 +16796,9 @@ msgstr "Plany kontroli"
 
 msgid "Inspection required"
 msgstr "Wymagana kontrola"
+
+msgid "Inspection Results"
+msgstr "Wyniki kontroli"
 
 msgid "Inspection status"
 msgstr "Status kontroli"
@@ -16642,6 +17172,9 @@ msgstr "Faktury"
 msgid "Invoices and bills sync after you activate accounting"
 msgstr "Faktury są synchronizowane po aktywacji księgowości"
 
+msgid "Invoices and Memos"
+msgstr "Faktury i noty"
+
 msgid "Invoices are created as drafts. Nothing is posted or emailed until you do it."
 msgstr "Faktury są tworzone jako wersje robocze. Nic nie jest zaksięgowane ani wysłane e-mailem, dopóki tego nie zrobisz."
 
@@ -16846,6 +17379,9 @@ msgstr "Problemy: wstrzymywanie jednostek"
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "Cofa także jego przyjęcia {receipts}: zapas, który wprowadziły, zostaje usunięty, a ich księgowania zostają wystornowane. Operacja jest odrzucana, jeśli od tego czasu ten zapas został zużyty."
 
+msgid "It connects to Ramp production only. Use your own Ramp app."
+msgstr "Łączy się wyłącznie z Ramp w środowisku Produkcja. Użyj własnej aplikacji Ramp."
+
 msgid "It could not start. Try again."
 msgstr "Nie można było rozpocząć. Spróbuj ponownie."
 
@@ -16866,6 +17402,9 @@ msgstr "Wkrótce będzie dostępna. Skontaktuj się z Carbon, aby skonfigurować
 
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Jest nadal używane przez rekord „{table}\"; usuń je najpierw."
+
+msgid "It is still used by another record; remove that first."
+msgstr "Jest nadal używany przez inny rekord; najpierw usuń go z listy."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nigdy nie zmienia strony dostawcy w księgach. Najpierw unieważnij wysyłki i zaliczki zamówienia oraz usuń z listy jego pozycje z faktur zakupu. Operacja jest odrzucana, dopóki tego nie zrobisz."
@@ -17011,6 +17550,9 @@ msgstr "Jego kwoty wracają do pozostałej do zafakturowania kwoty każdej Pozyc
 msgid "Its design may change before the change notice is released."
 msgstr "Jego projekt może się zmienić przed wydaniem zawiadomienia o zmianie."
 
+msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
+msgstr "Jego aplikacja Ramp została zastąpiona lub nie została zapisana. Połącz Ramp ponownie."
+
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "Przychody ze sprzedaży powracają do tego, co każda pozycja ma jeszcze do rozpoznania."
 
@@ -17027,6 +17569,9 @@ msgstr "Zlecenie produkcyjne · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Zlecenie produkcyjne {0} dla {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Zlecenie produkcyjne {target} miało termin {date} i nadal jest potrzebne"
+
 msgid "Job cancelled"
 msgstr "Zlecenie produkcyjne anulowane"
 
@@ -17039,11 +17584,20 @@ msgstr "Zlecenie produkcyjne ukończone pomyślnie"
 msgid "Job completions"
 msgstr "Ukończenia zleceń produkcyjnych"
 
+msgid "Job cost starts on <0/>"
+msgstr "Koszt zlecenia produkcyjnego od <0/>"
+
+msgid "Job cost starts when accounting is set up"
+msgstr "Koszt zlecenia produkcyjnego od uruchomienia księgowości"
+
 msgid "Job ID"
 msgstr "ID zadania"
 
 msgid "Job in progress"
 msgstr "Zadanie w toku"
+
+msgid "Job Item"
+msgstr "Artykuł zlecenia"
 
 msgid "Job Location"
 msgstr "Lokalizacja Zadania"
@@ -17053,6 +17607,9 @@ msgstr "Zlecenie zablokowane"
 
 msgid "Job make method"
 msgstr "Metoda produkcji zlecenia"
+
+msgid "Job material"
+msgstr "Materiał zlecenia"
 
 msgid "Job material issues"
 msgstr "Wydania materiałów zleceń"
@@ -17081,6 +17638,9 @@ msgstr "operacje zlecenia produkcyjnego"
 msgid "Job Operations"
 msgstr "Operacje zlecenia"
 
+msgid "Job paused"
+msgstr "Zlecenie produkcyjne wstrzymane"
+
 msgid "Job Priority"
 msgstr "Priorytet zadania"
 
@@ -17092,6 +17652,9 @@ msgstr "Zwolniono zlecenie produkcyjne"
 
 msgid "Job reopened"
 msgstr "Wznowiono zlecenie produkcyjne"
+
+msgid "Job Status"
+msgstr "Status zlecenia"
 
 msgid "Job Traveler"
 msgstr "Przewodnik zlecenia"
@@ -17110,6 +17673,9 @@ msgstr "Zlecenia produkcyjne dla {orderId}: {jobCount}, {jobsStatusLabel}"
 
 msgid "Jobs in Production"
 msgstr "Zlecenia produkcyjne w produkcji"
+
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr "Zlecenia produkcyjne, które MRP tworzy dla tego artykułu na podstawie propozycji. Opcja „Utwórz i zwolnij” dodatkowo zwalnia je na halę produkcyjną."
 
 msgid "Jobs Required"
 msgstr "Wymagane zlecenia produkcyjne"
@@ -17153,6 +17719,9 @@ msgstr "Dowody księgowe"
 
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "Dowody księgowe datowane na dzień lub wcześniej są traktowane jako zablokowane. Scalane z datą blokady zgłoszoną przez dostawcę, gdy oba istnieją."
+
+msgid "JSON"
+msgstr "JSON"
 
 msgid "Just one"
 msgstr "Tylko jeden"
@@ -17202,6 +17771,9 @@ msgstr "Zachowaj pełną rozdzielczość"
 msgid "Keep Job"
 msgstr "Zachowaj zlecenie produkcyjne"
 
+msgid "Keep leading zeros. No quantity column needed."
+msgstr "Zachowaj zera wiodące. Kolumna ilości nie jest potrzebna."
+
 msgid "Keep Line"
 msgstr "Zachowaj pozycję"
 
@@ -17247,11 +17819,17 @@ msgstr "Zachowano {kept} z {total}."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Zachowane tak, jak wprowadzono, i odczytywane w {toCode}:"
 
+msgid "key"
+msgstr "klucz"
+
 msgid "Key"
 msgstr "Klucz"
 
 msgid "Keyboard shortcuts"
 msgstr "Skróty klawiaturowe"
+
+msgid "Kind"
+msgstr "Rodzaj"
 
 msgid "Kind of record"
 msgstr "Rodzaj rekordu"
@@ -17320,6 +17898,9 @@ msgstr "Robocizna i odchylenie maszyn"
 
 msgid "Labor & Machine Variance (default)"
 msgstr "Robocizna i odchylenie maszyn (domyślnie)"
+
+msgid "Labor and Overhead Absorption"
+msgstr "Rozliczenie robocizny i kosztów pośrednich"
 
 msgid "Labor and parts on billable and contract service jobs. Falls back to Cost of Goods Sold."
 msgstr "Robocizna i części dla zleceń usługowych do rozliczenia i umownych. Powraca do Kosztu własnego sprzedaży."
@@ -17664,6 +18245,9 @@ msgstr "Opuść tę stronę"
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Pozostaw Wartość pustą, aby wydrukować pole niestandardowe „{0}”."
 
+msgid "Ledger"
+msgstr "Księga"
+
 msgid "Left item"
 msgstr "Element po lewej stronie"
 
@@ -17991,6 +18575,9 @@ msgstr "link poza firmę"
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Połącz tego klienta Carbon z jednym z nich, lub utwórz osobnego klienta Stripe."
 
+msgid "Link to Ramp bill"
+msgstr "Link do rachunku w Ramp"
+
 msgid "Link to sales order line"
 msgstr "Łącze do pozycji zamówienia sprzedaży"
 
@@ -18022,6 +18609,9 @@ msgstr "Powiązany rekord"
 
 msgid "Linked to a shared section. Edit it in the library to update it everywhere."
 msgstr "Połączono z sekcją współdzieloną. Edytuj ją w bibliotece, aby zaktualizować wszędzie."
+
+msgid "Linked to Ramp bill"
+msgstr "Powiązano z rachunkiem w Ramp"
 
 msgid "Links"
 msgstr "Łącza"
@@ -18055,8 +18645,14 @@ msgstr "Widok listy"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "Listy są podłączone do obu {0} i {1}, więc ten krok nie może określić, którą z nich powtarzać. Pozostaw listę tylko w jednej z nich."
 
+msgid "Live"
+msgstr "Aktywne"
+
 msgid "Live on Carbon"
 msgstr "Na żywo w Carbon"
+
+msgid "Live record"
+msgstr "Aktywny rekord"
 
 msgid "Live reloading"
 msgstr "Odświeżanie na żywo"
@@ -18227,6 +18823,12 @@ msgstr "Zajrzyj w przód (tygodnie)"
 msgid "Look back (weeks)"
 msgstr "Zajrzyj wstecz (tygodnie)"
 
+msgid "Loose kit"
+msgstr "Zestaw luzem"
+
+msgid "Loose Kit"
+msgstr "Zestaw luzem"
+
 msgid "Loss on Disposal"
 msgstr "Strata na likwidacji"
 
@@ -18321,8 +18923,14 @@ msgstr "Stawka maszyny"
 msgid "Machine Rate (Hourly)"
 msgstr "Stawka maszyny (godzinowo)"
 
+msgid "Machine sensor"
+msgstr "Czujnik maszyny"
+
 msgid "machine state changes"
 msgstr "zmiany stanu maszyny"
+
+msgid "Machine Status"
+msgstr "Status maszyny"
 
 msgid "Machine time"
 msgstr "Czas maszyny"
@@ -18356,6 +18964,9 @@ msgstr "Klasa Właściwości MACRS"
 
 msgid "Made"
 msgstr "Wytworzono"
+
+msgid "Made by MRP"
+msgstr "Produkcja przez MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Wytworzone części są pomijane na listach kompletacyjnych"
@@ -18710,6 +19321,9 @@ msgstr "Rekordy główne"
 msgid "Match"
 msgstr "Dopasuj"
 
+msgid "Match {missingField} to preview."
+msgstr "Dopasuj pole „{missingField}”, aby zobaczyć podgląd."
+
 msgid "Match all"
 msgstr "Dopasuj wszystkie"
 
@@ -18731,14 +19345,23 @@ msgstr "Dopasuj po nazwie"
 msgid "Match by rate"
 msgstr "Dopasuj po stawce"
 
+msgid "Match columns"
+msgstr "Dopasuj kolumny"
+
 msgid "Match found: {matchedId}"
 msgstr "Znaleziono dopasowanie: {matchedId}"
 
 msgid "Match none"
 msgstr "Nie dopasuj żaden"
 
+msgid "Match Part Number and Serial Number to preview."
+msgstr "Dopasuj kolumny „Numer części” i „Numer seryjny”, aby wyświetlić podgląd."
+
 msgid "Matched"
 msgstr "Dopasowane"
+
+msgid "Matched columns"
+msgstr "Dopasowane kolumny"
 
 msgid "matches"
 msgstr "pasuje do"
@@ -18803,6 +19426,9 @@ msgstr "Ustawienie ID materiałów zaktualizowane"
 msgid "Material is pre-selected"
 msgstr "Materiały są wstępnie wybrane"
 
+msgid "Material Issued and Goods Received"
+msgstr "Wydany materiał i przyjęte towary"
+
 msgid "material item"
 msgstr "artykuł materiału"
 
@@ -18830,8 +19456,14 @@ msgstr "Wstępny wybór materiału włączony"
 msgid "Material Properties"
 msgstr "Właściwości materiału"
 
+msgid "Material Purchases"
+msgstr "Zakupy materiałów"
+
 msgid "Material Quantity"
 msgstr "Ilość materiału"
+
+msgid "Material request"
+msgstr "Zapotrzebowanie materiałowe"
 
 msgid "Material return timing updated"
 msgstr "Termin zwrotu materiału zaktualizowany"
@@ -18884,6 +19516,9 @@ msgstr "Odchylenie zużycia materiału (domyślne)"
 msgid "Material Variance"
 msgstr "Odchylenie materiału"
 
+msgid "Material Without Cost"
+msgstr "Materiał bez kosztu"
+
 msgid "materials"
 msgstr "Materiały"
 
@@ -18895,6 +19530,9 @@ msgstr "Materiały są uwzględnione"
 
 msgid "Materials are not included"
 msgstr "Materiały nie są uwzględnione"
+
+msgid "Materials Issued"
+msgstr "Wydane materiały"
 
 msgid "Materials missing a Pull From"
 msgstr "Materiały bez Pull From"
@@ -19057,6 +19695,9 @@ msgstr "Jednostki metryczne są wyłączone"
 msgid "Metric units are enabled"
 msgstr "Jednostki metryczne są włączone"
 
+msgid "Metrics"
+msgstr "Metryki"
+
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Konwencja połowy miesiąca / połowy kwartału / połowy roku, która określa potrącenie w pierwszym roku."
 
@@ -19095,6 +19736,9 @@ msgstr "min {minimumBatchQuantity} — niewystarczająco"
 
 msgid "Min Qty"
 msgstr "Min Ilość"
+
+msgid "Min. order {minimum}"
+msgstr "Min. zamówienie {minimum}"
 
 msgid "Minimum"
 msgstr "Minimum"
@@ -19315,6 +19959,9 @@ msgstr "Więcej opcji"
 msgid "More options for {0}"
 msgstr "Więcej opcji dla {0}"
 
+msgid "More options for {part}"
+msgstr "Więcej opcji dla {part}"
+
 msgid "More options for {readableId}"
 msgstr "Więcej opcji dla {readableId}"
 
@@ -19323,6 +19970,9 @@ msgstr "Więcej nadgodzin"
 
 msgid "More records are waiting. Push again to continue."
 msgstr "Więcej rekordów czeka. Wyślij ponownie, aby kontynuować."
+
+msgid "More than one column fits. Choose one."
+msgstr "Pasuje więcej niż jedna kolumna. Wybierz jedną."
 
 msgid "Morning, {name}."
 msgstr "Poranek, {name}."
@@ -19353,6 +20003,9 @@ msgstr "Przenieś {0}"
 msgid "Move {accountName}"
 msgstr "Przenieś {accountName}"
 
+msgid "Move {employee} to…"
+msgstr "Przenieś {employee} do…"
+
 msgid "Move {itemName} down"
 msgstr "Przenieś {itemName} w dół"
 
@@ -19364,6 +20017,9 @@ msgstr "Przenieś {itemName} w górę"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Przenieś {itemName} w górę w {listLabel}"
+
+msgid "Move {name}'s week to…"
+msgstr "Przenieś tydzień {name} do…"
 
 msgid "Move back to Planned"
 msgstr "Cofnij do statusu Zaplanowano"
@@ -19423,6 +20079,9 @@ msgstr "Przenieś do…"
 msgid "Move up"
 msgstr "Przesuń w górę"
 
+msgid "Move week to…"
+msgstr "Przenieś tydzień do…"
+
 msgid "Moved"
 msgstr "Przeniesiono"
 
@@ -19431,11 +20090,11 @@ msgstr "Przeniesiono"
 msgid "Moved {0} to {1} bucket"
 msgstr "Przeniesiono {0} do zasobnika {1}"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "Przeniesiono {employeeName} do {targetName}"
+msgid "Moved {employee} to {station}"
+msgstr "Przeniesiono {employee} do {station}"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "Przeniesiono tydzień {employeeName} do {targetName}"
+msgid "Moved {employee}'s week to {station}"
+msgstr "Przeniesiono tydzień {employee} na {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "Przeniesiono {itemName} na pozycję {newPosition}"
@@ -19455,12 +20114,18 @@ msgstr "przeniesiono do {0}"
 msgid "Moved. Recorded on <0>{0}</0>"
 msgstr "Przeniesiono. Zarejestrowano w <0>{0}</0>"
 
+msgid "Movement"
+msgstr "Zmiana"
+
 msgid "Movements"
 msgstr "Ruchy"
 
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "Przeniesienie {0} anulowano"
+
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Średnia ruchoma zapasu na stanie. Aktualizują ją przyjęcia, faktury zakupu i zakończenia zleceń produkcyjnych."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -19517,6 +20182,9 @@ msgstr "Wzajemnie uzgodniona niedopuszczalna"
 msgid "My Documents"
 msgstr "Moje dokumenty"
 
+msgid "My Requisitions"
+msgstr "Moje zapotrzebowania"
+
 msgid "My Saved View"
 msgstr "Mój zapisany widok"
 
@@ -19546,6 +20214,9 @@ msgstr "Wyznacz wewnętrznego właściciela projektu z uprawnieniami decyzyjnymi
 
 msgid "Name the new element, then press Enter"
 msgstr "Nazwij nowy element, a następnie naciśnij Enter"
+
+msgid "name@company.com or @company.com"
+msgstr "name@company.com lub @company.com"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Nazwy pojawiają się wszędzie tam, gdzie te role są przywoływane w całym hubie."
@@ -19587,11 +20258,17 @@ msgstr "Termin zapotrzebowania"
 msgid "Needed {0}"
 msgstr "Potrzebne {0}"
 
+msgid "Needed By"
+msgstr "Potrzebne do"
+
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Wymagane są godziny przezbrojenia i roboczej, które harmonogram rezerwuje na tym stanowisku tego dnia, podzielone przez {personDayHours}h i zaokrąglone w górę — zmianę, którą filtrujesz, lub najczęstszą długość zmiany na tej lokalizacji. Jeśli zmiana jest wybrana, tylko godziny zarezerwowane w tej zmianie liczą się. Czas maszynowy nikogo nie wymaga, podobnie jak stanowisko bez oświetlenia, chyba że jego proces wymaga wykwalifikowanego operatora."
 
 msgid "Needed when the date is before the entry window"
 msgstr "Potrzebne, gdy data jest przed oknem wpisu"
+
+msgid "Needs {abilities}"
+msgstr "Wymaga: {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Wymaga planu Business lub Partner."
@@ -19678,6 +20355,12 @@ msgstr "Netto prawo do użytkowania aktywów:"
 
 msgid "Net ROU Asset"
 msgstr "Netto ROU Aktywa"
+
+msgid "Net Sales"
+msgstr "Sprzedaż netto"
+
+msgid "Net Sales, Add-Ons and Freight"
+msgstr "Sprzedaż netto, dodatki i transport"
 
 msgid "Net Unit Price"
 msgstr "Cena jednostkowa netto"
@@ -19944,6 +20627,9 @@ msgstr "Nowa Lista kompletacyjna"
 msgid "New Planning Group"
 msgstr "Nowa grupa planowania"
 
+msgid "New PO"
+msgstr "Nowe ZZ"
+
 msgid "New Pool"
 msgstr "Nowa pula"
 
@@ -20000,6 +20686,9 @@ msgstr "Nowa umowa wynajmu"
 
 msgid "New Request"
 msgstr "Nowe żądanie"
+
+msgid "New Requisition"
+msgstr "Nowe zapotrzebowanie"
 
 msgid "New Revision"
 msgstr "Nowa Rewizja"
@@ -20421,6 +21110,9 @@ msgstr "Brak zmian"
 
 msgid "No changes recorded"
 msgstr "Brak zarejestrowanych zmian"
+
+msgid "No changes were made"
+msgstr "Nie wprowadzono zmian"
 
 msgid "No changes yet."
 msgstr "Brak zmian."
@@ -20862,11 +21554,8 @@ msgstr "Brak notatek"
 msgid "No notes were given."
 msgstr "Nie podano żadnych notatek."
 
-msgid "No one assigned"
-msgstr "Nikogo nie przydzielono"
-
-msgid "No one to assign"
-msgstr "Nikt do przypisania"
+msgid "No one to assign matches"
+msgstr "Brak pasujących osób do przypisania"
 
 msgid "No open change requests"
 msgstr "Brak otwartych żądań zmian"
@@ -20897,6 +21586,9 @@ msgstr "Brak otwartych operacji"
 
 msgid "No open orders for this item are available to link."
 msgstr "Brak dostępnych otwartych zamówień dla tego produktu do powiązania."
+
+msgid "No open purchase requisitions"
+msgstr "Brak otwartych zapotrzebowań zakupu"
 
 msgid "No open reimbursements"
 msgstr "Brak otwartych zwrotów kosztów"
@@ -21082,6 +21774,9 @@ msgstr "Brak przesunięć zapasów projektowych"
 msgid "No projects yet"
 msgstr "Brak projektów"
 
+msgid "No purchase orders were approved: none of them are waiting for your approval."
+msgstr "Nie zatwierdzono żadnego zamówienia zakupu: żadne nie czeka na Twoje zatwierdzenie."
+
 msgid "No purchases in this period"
 msgstr "Brak zakupów w tym okresie"
 
@@ -21096,6 +21791,9 @@ msgstr "Powód odmowy oferty"
 
 msgid "No Quote Reasons"
 msgstr "Przyczyny odmowy oferty"
+
+msgid "No Ramp environment chosen"
+msgstr "Nie wybrano środowiska Ramp"
 
 msgid "No rate"
 msgstr "Brak kursu"
@@ -21138,6 +21836,9 @@ msgstr "Brak wyników"
 
 msgid "No results found"
 msgstr "Nie znaleziono wyników"
+
+msgid "No results yet"
+msgstr "Brak wyników"
 
 msgid "No returnable lines for this customer"
 msgstr "Brak zwracalnych pozycji dla tego klienta"
@@ -21258,6 +21959,9 @@ msgstr "Brak zgodnych jednostek magazynowych ani numerów śledzenia."
 
 msgid "No Supplier"
 msgstr "Brak dostawcy"
+
+msgid "No supplier found."
+msgstr "Nie znaleziono dostawcy."
 
 msgid "No supplier parts have been added yet."
 msgstr "Żadne części dostawcy nie zostały jeszcze dodane."
@@ -21410,6 +22114,15 @@ msgstr "Nikt nie jest wykwalifikowany do {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nikt nie jest wykwalifikowany. Dodaj kogoś do umiejętności procesu."
 
+msgid "Nobody staffed"
+msgstr "Nikt nie jest obsadzony"
+
+msgid "Nobody this week"
+msgstr "Nikt w tym tygodniu"
+
+msgid "Nobody yet"
+msgstr "Jeszcze nikt"
+
 msgid "Nobody yet."
 msgstr "Jeszcze nikt."
 
@@ -21488,6 +22201,9 @@ msgstr "Normalny"
 msgid "Not a table but a general-ledger balance: cost accumulates as job materials are issued and clears when the job is received to stock."
 msgstr "To nie jest tabela, lecz saldo konta głównego: koszt gromadzi się gdy materiały zlecenia produkcyjnego są wydawane i czyszczą się gdy zlecenie jest przyjęte do zapasów."
 
+msgid "Not an active employee: {inactiveNames}"
+msgstr "Nie jest aktywnym pracownikiem: {inactiveNames}"
+
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
 msgstr "Nie zastosowano: {0}"
@@ -21519,8 +22235,14 @@ msgstr "Niewystarczająco danych sztuki"
 msgid "Not feasible"
 msgstr "Niemożliwe do wykonania"
 
+msgid "Not for a company with real books"
+msgstr "Nie dla firmy z rzeczywistymi księgami rachunkowymi"
+
 msgid "Not funded"
 msgstr "Nie sfinansowane"
+
+msgid "Not in service"
+msgstr "Nie w użytkowaniu"
 
 msgid "Not job time"
 msgstr "To nie czas zlecenia"
@@ -21539,11 +22261,17 @@ msgstr "Nie jest wymagane"
 msgid "Not now"
 msgstr "Nie teraz"
 
+msgid "Not on a Job"
+msgstr "Poza zleceniem produkcyjnym"
+
 msgid "Not on the page"
 msgstr "Poza stroną"
 
 msgid "Not posted"
 msgstr "Niezaksięgowane"
+
+msgid "Not qualified"
+msgstr "Brak kwalifikacji"
 
 msgid "Not Qualified"
 msgstr "Niekwalifikowany"
@@ -21607,6 +22335,9 @@ msgstr "Jeszcze nie"
 
 msgid "Note"
 msgstr "Notatka"
+
+msgid "Note: {note}"
+msgstr "Notatka: {note}"
 
 msgid "Notes"
 msgstr "Notatki"
@@ -21688,6 +22419,9 @@ msgstr "Nic nie wymaga zapasu"
 msgid "Nothing owed"
 msgstr "Nic się nie należy"
 
+msgid "Nothing recorded."
+msgstr "Nic nie zarejestrowano."
+
 msgid "Nothing scheduled — add a station below."
 msgstr "Nic nie zaplanowano — dodaj stanowisko poniżej."
 
@@ -21712,8 +22446,17 @@ msgstr "Nic do rozpoznania. Przychody ze sprzedaży wynikają z tego, co faktury
 msgid "Nothing to review"
 msgstr "Nic do przeglądu"
 
+msgid "Nothing to tie to before accounting is set up"
+msgstr "Brak danych do uzgodnienia przed uruchomieniem księgowości"
+
+msgid "Nothing was applied. Review the updated proposal and apply again."
+msgstr "Nic nie zostało zastosowane. Sprawdź zaktualizowaną propozycję i zastosuj ponownie."
+
 msgid "Nothing was imported. Fix these lines:"
 msgstr "Nic nie zostało zaimportowane. Napraw te pozycje:"
+
+msgid "Nothing will be sent."
+msgstr "Nic nie zostanie wysłane."
 
 msgid "Nothing yet. A step only offers values once it is configured."
 msgstr "Nic jeszcze. Krok oferuje wartości dopiero po skonfigurowaniu."
@@ -21792,6 +22535,9 @@ msgstr "Sekwencja numeracji"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Numery wystawione po zapisaniu liczą tygodnie w ten sposób. Numery już wystawione zachowują swój tydzień."
+
+msgid "Occurred"
+msgstr "Wystąpiło"
 
 msgid "OEE Impact"
 msgstr "Wpływ OEE"
@@ -22000,6 +22746,9 @@ msgstr "Jedno wykonanie przepływu pracy, zarejestrowane krok po kroku z wartoś
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Jeden element drzewa projektu o typie System, Wymaganie, Funkcja, Zadanie, Przypadek testowy lub Parameter, z czytelnym identyfikatorem takim jak ST-12: identyfikator projektu i numer z numeracji."
 
+msgid "One job at a time"
+msgstr "Jedno zlecenie produkcyjne naraz"
+
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Jedna pozycja na CLIN. Pozycje Time & Materials i Cost Plus rozliczają się z kosztu projektu; pozycja Fixed Price rozlicza swoją cenę. Kliknij komórkę, aby to zmienić."
 
@@ -22097,6 +22846,9 @@ msgstr "Tam jest tylko {quantity} z numerem seryjnym"
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Na zamówieniu pozostało do zafakturowania tylko {remaining}"
 
+msgid "Only Carbon staff can turn on sandbox mode."
+msgstr "Tylko personel Carbon może włączyć tryb sandbox."
+
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "Edytowalne są tylko procedury w wersji roboczej. Utwórz nową wersję, aby zmienić aktywną lub zarchiwizowaną procedurę."
 
@@ -22129,6 +22881,9 @@ msgstr "Tylko serializowane jednostki kapitalizowane jako środki trwałe mogą 
 
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Na wykresie pokazano tylko ostatnie {RUN_LIMIT} przebiegów."
+
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Tylko punkt zamawiania i maksimum wyzwalają zamówienia nowego pokrycia. Zamówienia sprzedaży, materiały zleceń i zapotrzebowanie artykułów nadrzędnych są wyświetlane, ale nie są planowane. Zapotrzebowanie na projekt z własnym zapasem projektu nadal jest planowane."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Tylko ci pracownicy mogą naliczać czas na projekt w rejestrze czasu DCAA."
@@ -22220,6 +22975,9 @@ msgstr "Otwórz szczegóły: {0}"
 
 msgid "Open {appName} accounts"
 msgstr "Otwórz konta {appName}"
+
+msgid "Open {poNumber}"
+msgstr "Otwórz {poNumber}"
 
 msgid "Open a change notice"
 msgstr "Otwórz zawiadomienie o zmianie"
@@ -22345,6 +23103,9 @@ msgstr "Otwórz NCR"
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "Otwórz jeden, aby zmienić plan w wersji roboczej, którą recenzenci zatwierdzają przed zastosowaniem."
 
+msgid "Open orders"
+msgstr "Otwarte zamówienia"
+
 msgid "Open Orders"
 msgstr "Otwarte Zamówienia"
 
@@ -22439,8 +23200,8 @@ msgstr "Otwarty"
 msgid "Opening"
 msgstr "Otwarcie"
 
-msgid "Opening an operation starts its timer, so time is tracked from the moment work begins."
-msgstr "Otwarcie operacji uruchamia jej timer, więc czas jest liczony od momentu, gdy praca się zaczyna."
+msgid "Opening at Cutover"
+msgstr "Stan otwarcia na dzień uruchomienia"
 
 msgid "Opening balance of depreciation already booked before this asset was added to Carbon (use 0 for new acquisitions)."
 msgstr "Saldo otwarcia amortyzacji już zaksięgowanej przed dodaniem tego zasobu do Carbon (użyj 0 dla nowych przejęć)."
@@ -22448,8 +23209,14 @@ msgstr "Saldo otwarcia amortyzacji już zaksięgowanej przed dodaniem tego zasob
 msgid "Opening balances as of"
 msgstr "Salda otwarcia na dzień"
 
+msgid "Opening to closing work in progress by job, with GL tie-out"
+msgstr "Stan produkcji w toku od otwarcia do zamknięcia według zlecenia, z uzgodnieniem z Księgą główną"
+
 msgid "Opening Value"
 msgstr "Wartość Otwarcia"
+
+msgid "Opening WIP"
+msgstr "Stan początkowy produkcji w toku"
 
 msgid "Operating"
 msgstr "Operacyjny"
@@ -22557,6 +23324,9 @@ msgstr "Operator musi wybrać inną partię/numer seryjny."
 msgid "Operator must record this step"
 msgstr "Operator musi zarejestrować ten krok"
 
+msgid "Operator or device"
+msgstr "Operator lub urządzenie"
+
 msgid "Operator Pool"
 msgstr "Pula Operatorów"
 
@@ -22572,8 +23342,20 @@ msgstr "Operator widzi brakujące pozycje, może potwierdzić i zakończyć. Lis
 msgid "Operators"
 msgstr "Operatorzy"
 
+msgid "Operators can open and start any job on the schedule."
+msgstr "Operatorzy mogą otwierać i uruchamiać dowolne zlecenie produkcyjne z harmonogramu."
+
+msgid "Operators can start any step."
+msgstr "Operatorzy mogą uruchamiać dowolny krok."
+
+msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
+msgstr "Operatorzy mogą uruchomić tylko następne zlecenie produkcyjne na harmonogramie swojego stanowiska roboczego albo zlecenie, które już uruchomili. Pozostałe zlecenia produkcyjne nadal można otwierać do odczytu. Osoby, które mogą edytować priorytety, mogą wybrać dowolne zlecenie produkcyjne."
+
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Operatorzy mogą używać wspólnych stanowisk pracy z uwierzytelnianiem PIN."
+
+msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
+msgstr "Operatorzy wybierają powód z menu Produkcja → Powody wstrzymania, gdy wstrzymują licznik czasu."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Operatorzy muszą wykonać każde wymagane zdjęcie, zanim zarejestrują krok."
@@ -22689,6 +23471,9 @@ msgstr "Razem zamówienie"
 msgid "Ordered"
 msgstr "Zamówiono"
 
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "Zamówiono {count, plural, one {# zapotrzebowanie} few {# zapotrzebowania} many {# zapotrzebowań} other {# zapotrzebowań}} w: {names}"
+
 msgid "Ordered Quantity"
 msgstr "Zamówiona ilość"
 
@@ -22748,6 +23533,9 @@ msgstr "Konto księgowe Pozostałych przychodów dla miesięcznych odsetek uzysk
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Inne płatności, które finansują lub zwracają ten dokument, są najpierw od niego odłączane; pozostają zaksięgowane."
+
+msgid "Other Sources"
+msgstr "Inne źródła"
 
 msgid "Other Type"
 msgstr "Inny typ"
@@ -23016,6 +23804,9 @@ msgstr "Artykuły nadrzędne. (Jeśli klikniesz w jedną z części nadrzędnych
 msgid "Parent Storage Unit"
 msgstr "Nadrzędna jednostka magazynowa"
 
+msgid "Parent tracked entity"
+msgstr "Nadrzędna jednostka śledzona"
+
 msgid "Pareto by Type"
 msgstr "Pareto wg typu"
 
@@ -23112,6 +23903,12 @@ msgstr "Częściowo Zaliczona"
 msgid "Partially Returned"
 msgstr "Częściowo zwrócone"
 
+msgid "Partly assigned"
+msgstr "Częściowo przypisani"
+
+msgid "Partly booked in other departments"
+msgstr "Częściowo zaplanowano w innych działach"
+
 msgid "Partly Recognized"
 msgstr "Częściowo rozpoznane"
 
@@ -23194,8 +23991,23 @@ msgstr "Ścieżka"
 msgid "Pause"
 msgstr "Wstrzymaj"
 
+msgid "Pause Job"
+msgstr "Wstrzymaj zlecenie produkcyjne"
+
+msgid "Pause Reason"
+msgstr "Powód wstrzymania"
+
+msgid "Pause Reasons"
+msgstr "Powody wstrzymania"
+
 msgid "Paused"
 msgstr "Wstrzymane"
+
+msgid "Pausing asks for a reason"
+msgstr "Wstrzymanie wymaga podania powodu"
+
+msgid "Pausing needs no reason"
+msgstr "Wstrzymanie nie wymaga powodu"
 
 msgid "Pay"
 msgstr "Opłacić"
@@ -23306,6 +24118,9 @@ msgstr "Harmonogram płatności"
 
 msgid "Payment to Supplier"
 msgstr "Płatność dla Dostawcy"
+
+msgid "Payment voided"
+msgstr "Unieważniono płatność"
 
 msgid "Payments"
 msgstr "Płatności"
@@ -23673,10 +24488,16 @@ msgstr "Sztuk/Minutę"
 msgid "Pin"
 msgstr "Przypnij"
 
+msgid "PIN"
+msgstr "PIN"
+
 #. placeholder {0}: report.name
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "Przypnij {0}"
+
+msgid "Pin {label}"
+msgstr "Przypnij {label}"
 
 msgid "Pin or unpin"
 msgstr "Przypnij lub odepnij"
@@ -23711,6 +24532,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Planuj z wyprzedzeniem, projektując zapotrzebowanie dla każdego artykułu i lokalizacji, a następnie wprowadź je bezpośrednio do MRP i harmonogramu."
 
+msgid "Plan from stock levels and demand"
+msgstr "Planuj na podstawie stanów zapasów i zapotrzebowania"
+
+msgid "Plan from stock levels only"
+msgstr "Planuj wyłącznie na podstawie stanów zapasów"
+
 msgid "Plan lock"
 msgstr "Blokada planu"
 
@@ -23719,6 +24546,9 @@ msgstr "Nazwy planów kontroli"
 
 msgid "Plan order"
 msgstr "Zaplanuj zamówienie"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Planuj artykuły z punktem zamawiania wyłącznie na podstawie stanów zapasów"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Zaplanuj wiele projektów razem, kup raz dla wszystkich i zobacz, dla którego projektu każde zamówienie jest."
@@ -23862,6 +24692,15 @@ msgstr "Horyzont zamrożenia planowania (dni)"
 msgid "Planning time fence days"
 msgstr "Horyzont zamrożenia planowania (dni)"
 
+msgid "Planning Week"
+msgstr "Tydzień planowania"
+
+msgid "Planning week start updated"
+msgstr "Zaktualizowano początek tygodnia planowania"
+
+msgid "Planning week start updated, but MRP did not run. Recalculate on a planning page."
+msgstr "Zaktualizowano początek tygodnia planowania, ale MRP nie został uruchomiony. Przelicz ponownie na stronie planowania."
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Dolna granica planowania dla sugerowanej ilości uzupełnienia; różni się od MOQ dostawcy, która znajduje się w rekordie części dostawcy."
 
@@ -23943,8 +24782,14 @@ msgstr "Link do portalu"
 msgid "Portals"
 msgstr "Portale"
 
+msgid "Position"
+msgstr "Pozycja"
+
 msgid "Position changed"
 msgstr "Pozycja zmieniona"
+
+msgid "Positions"
+msgstr "Pozycje"
 
 msgid "Positive Adjustment"
 msgstr "Dodatnia Korekta"
@@ -24022,6 +24867,9 @@ msgstr "Opublikowane raz, poprawione 1 raz."
 msgid "Posted once, no corrections."
 msgstr "Opublikowane raz, bez korekt."
 
+msgid "Posted without sending. You can send it from the invoice later."
+msgstr "Zaksięgowano bez wysyłania. Możesz ją wysłać później z poziomu faktury."
+
 msgid "Posting"
 msgstr "Księgowanie"
 
@@ -24030,6 +24878,9 @@ msgstr "Data księgowania"
 
 msgid "Posting Date"
 msgstr "Data księgowania"
+
+msgid "Posting date changed"
+msgstr "Data księgowania została zmieniona"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "Zaksięgowanie zwraca zaliczki przechowywane dla tego dokumentu."
@@ -24064,11 +24915,17 @@ msgstr "Przewidź czas realizacji na podstawie harmonogramu produkcji"
 msgid "Predicting lead time…"
 msgstr "Prognozowanie czasu realizacji…"
 
+msgid "Preferred"
+msgstr "Preferowany"
+
 msgid "Preferred Supplier"
 msgstr "Preferowany dostawca"
 
 msgid "Prefix"
 msgstr "Prefiks"
+
+msgid "Preparing preview…"
+msgstr "Przygotowywanie podglądu…"
 
 msgid "Preparing the backup for restore…"
 msgstr "Przygotowywanie kopii zapasowej do przywrócenia…"
@@ -24115,6 +24972,12 @@ msgstr "Naciśnij ? na dowolnej stronie, aby otworzyć tę listę. Skróty są i
 msgid "Press '/' for commands"
 msgstr "Naciśnij '/' aby wyświetlić polecenia"
 
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Naciśnij „/”, aby wyświetlić polecenia, lub {mentionChar}, aby wspomnieć o części"
+
+msgid "Press Install on its card to connect it."
+msgstr "Kliknij Zainstaluj na jej karcie, aby ją połączyć."
+
 msgid "Prev"
 msgstr "Poprz"
 
@@ -24129,6 +24992,9 @@ msgstr "Harmonogramy zapobiegawczego utrzymania ruchu dla twojego urządzenia"
 
 msgid "Preview"
 msgstr "Podgląd"
+
+msgid "Preview and Cancel leave your draft unchanged."
+msgstr "Opcje „Podgląd” i „Anuluj” nie zmieniają wersji roboczej."
 
 msgid "Preview failed: {error}"
 msgstr "Podgląd nie powiódł się: {error}"
@@ -24387,6 +25253,9 @@ msgstr "Procesy (tylko dostawcy)"
 msgid "Procurement status — needs ordering, planned, on order, or received. The same indicator shown in the BoM tree."
 msgstr "Status zaopatrzenia — wymaga zamówienia, zaplanowane, zamówione lub odebrane. Ten sam wskaźnik wyświetlany w drzewie BoM."
 
+msgid "Produced"
+msgstr "Wyprodukowano"
+
 msgid "produced item"
 msgstr "artykuł wyprodukowany"
 
@@ -24404,6 +25273,16 @@ msgstr "Wsparcie produktu"
 
 msgid "Production"
 msgstr "Produkcja"
+
+msgctxt "provider environment"
+msgid "Production"
+msgstr "Produkcja"
+
+msgid "Production by Item"
+msgstr "Produkcja według artykułu"
+
+msgid "Production by Job"
+msgstr "Produkcja według zlecenia produkcyjnego"
 
 msgid "Production Dashboard"
 msgstr "Panel produkcji"
@@ -24423,6 +25302,12 @@ msgstr "Zdarzenia produkcji"
 msgid "Production Events"
 msgstr "Zdarzenia produkcyjne"
 
+msgid "Production Exceptions"
+msgstr "Wyjątki produkcyjne"
+
+msgid "Production Lines"
+msgstr "Pozycje produkcyjne"
+
 msgid "Production planning"
 msgstr "Planowanie produkcji"
 
@@ -24437,6 +25322,9 @@ msgstr "Ilość produkcji"
 
 msgid "Production Quantity"
 msgstr "Ilość Produkcji"
+
+msgid "Production Record"
+msgstr "Zapis produkcyjny"
 
 msgid "Production settings updated"
 msgstr "Ustawienia produkcji zaktualizowane"
@@ -24510,6 +25398,9 @@ msgstr "Kontrola projektu"
 
 msgid "Project element"
 msgstr "Element projektu"
+
+msgid "Project Element"
+msgstr "Element Projektu"
 
 msgid "Project elements"
 msgstr "Elementy projektu"
@@ -24796,6 +25687,9 @@ msgstr "Zamówienie zakupu"
 msgid "Purchase Order"
 msgstr "Zamówienie Zakupu"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Zamówienie zakupu {target} miało termin {date} i nadal jest potrzebne"
+
 msgid "Purchase Order Amount"
 msgstr "Kwota Zamówienia Zakupu"
 
@@ -25061,6 +25955,9 @@ msgstr "Ilość"
 msgid "Quantity ({0})"
 msgstr "Ilość ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "Ilość ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "Ilość {0}"
@@ -25079,6 +25976,9 @@ msgstr "Ilość ukończona"
 
 msgid "Quantity Completed"
 msgstr "Ilość ukończona"
+
+msgid "Quantity Consumed"
+msgstr "Zużyta ilość"
 
 #. placeholder {0}: index + 1
 msgid "Quantity for batch {0}"
@@ -25111,11 +26011,17 @@ msgstr "Ilość na zamówieniu sprzedaży"
 msgid "Quantity Per Job"
 msgstr "Ilość na zadanie"
 
+msgid "Quantity Per Job ({unit})"
+msgstr "Ilość na zadanie ({unit})"
+
 msgid "Quantity per Parent"
 msgstr "Ilość na wyrób nadrzędny"
 
 msgid "Quantity physically on the material's assigned storage unit (shelf). Turns red when it's below what that unit needs to supply."
 msgstr "Ilość fizycznie na jednostce magazynowej (półce) przypisanej do materiału. Zmienia kolor na czerwony, gdy ilość jest poniżej tego, co ta jednostka musi dostarczyć."
+
+msgid "Quantity Produced"
+msgstr "Wyprodukowana ilość"
 
 msgid "Quantity Range"
 msgstr "Zakres Ilości"
@@ -25291,6 +26197,9 @@ msgstr "Ramp pozwala tylko na jeden. Odłącz drugi system w Ramp lub ponownie p
 msgid "Ramp authorized the connection but saving it failed. Try connecting again."
 msgstr "Ramp autoryzował połączenie, ale nie udało się go zapisać. Spróbuj połączyć się ponownie."
 
+msgid "Ramp bill link or ID"
+msgstr "Link lub ID rachunku w Ramp"
+
 msgid "Ramp connected but setup didn't finish"
 msgstr "Połączono z Ramp, ale konfiguracja nie została ukończona"
 
@@ -25300,8 +26209,14 @@ msgstr "Ramp odrzucił połączenie"
 msgid "Ramp didn't return an authorization code"
 msgstr "Ramp nie zwrócił kodu autoryzacyjnego"
 
+msgid "Ramp is connected to another environment"
+msgstr "Ramp jest połączony z innym środowiskiem"
+
 msgid "Ramp rejected the authorization"
 msgstr "Ramp odrzucił autoryzację"
+
+msgid "Ramp sandbox data posts to this company's ledger. Connect the sandbox only to a test company."
+msgstr "Dane sandboksa Ramp są księgowane w księdze tej firmy. Połącz sandbox wyłącznie z firmą testową."
 
 msgid "Ran at the time"
 msgstr "Pracowało w tym czasie"
@@ -25392,6 +26307,9 @@ msgstr "Ponownie aktywuj"
 
 msgid "Reactivation"
 msgstr "Ponowna aktywacja"
+
+msgid "Read the receipt again"
+msgstr "Wczytaj przyjęcie ponownie"
 
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Przeczytaj to uważnie — co Carbon będzie i nie będzie robić dla Twojej konfiguracji. Gdy będzie wyglądać dobrze, oznacz to jako zaakceptowane poniżej."
@@ -25522,6 +26440,9 @@ msgstr "ID Paragonu"
 msgid "Receipt Line"
 msgstr "Linia Przyjęcia"
 
+msgid "Receipt line {lineNumber}"
+msgstr "Pozycja przyjęcia {lineNumber}"
+
 msgid "Receipt Lines"
 msgstr "Linie przyjęcia"
 
@@ -25539,6 +26460,9 @@ msgstr "Data żądanego odbioru"
 
 msgid "Receipt voided"
 msgstr "Przyjęcie unieważnione"
+
+msgid "Receipt Without Cost"
+msgstr "Przyjęcie bez kosztu"
 
 msgid "Receipts"
 msgstr "Paragony"
@@ -25606,6 +26530,9 @@ msgstr "Data przyjęcia"
 msgid "Received lines from this supplier with quantity remaining to return"
 msgstr "Otrzymane linie od tego dostawcy z pozostałą ilością do zwrotu"
 
+msgid "Received on the draft: {current} now, {toReceive} after applying"
+msgstr "Przyjęto w wersji roboczej: {current} teraz, {toReceive} po zastosowaniu"
+
 msgid "Received parts that need inspection go to the inspection storage unit. Rejected stock moves to the rejected storage unit. To keep their stock out of planning, make them non-nettable in their own settings."
 msgstr "Przyjęte części wymagające kontroli trafiają do jednostki magazynowej kontroli. Odrzucony zapas jest przenoszony do jednostki magazynowej odrzutów. Aby ich zapas nie był uwzględniany w planowaniu, ustaw je jako nieuwzględniane w MRP w ich własnych ustawieniach."
 
@@ -25623,6 +26550,9 @@ msgstr "Przyjęta ilość dla {itemName}"
 
 msgid "Received quantity not yet credited. The credit memo is created as a draft."
 msgstr "Ilość otrzymana nie została jeszcze zaakceptowana. Faktura korygująca jest tworzona jako wersja robocza."
+
+msgid "Received to Stock"
+msgstr "Przyjęto na stan"
 
 msgid "Received: {assetName}"
 msgstr "Przyjęto: {assetName}"
@@ -25659,6 +26589,9 @@ msgstr "Ostatnio używane"
 
 msgid "Recertify Every (Days)"
 msgstr "Ponownie certyfikuj co (Dni)"
+
+msgid "Recipients"
+msgstr "Odbiorcy"
 
 msgid "Recognition"
 msgstr "Rozpoznanie"
@@ -25735,6 +26668,9 @@ msgstr "Zarejestruj kontrole powiązane z częścią i zleceniem produkcyjnym"
 msgid "Record Payment"
 msgstr "Zarejestruj płatność"
 
+msgid "Record results"
+msgstr "Zapisz wyniki"
+
 msgid "Record scan"
 msgstr "Rejestruj skan"
 
@@ -25761,6 +26697,9 @@ msgstr "Zanotowano, że przyrząd pomiarowy został dostrojony podczas tego wzor
 
 msgid "Recorded the customer's answer"
 msgstr "Zanotowano odpowiedź klienta"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Zarejestrowane wartości drukują się tak, jak zostały zapisane, i nie można ich edytować."
 
 msgid "Records"
 msgstr "Rekordy"
@@ -25827,6 +26766,9 @@ msgstr "Czerwony"
 msgid "Red is short-staffed, green is covered, amber is more people than the work needs."
 msgstr "Czerwony oznacza niedobór personelu, zielony oznacza pokrycie, żółty oznacza więcej pracowników niż praca wymaga."
 
+msgid "Redirect URL"
+msgstr "Adres URL przekierowania"
+
 msgid "Redirecting to verification page..."
 msgstr "Przekierowanie na stronę weryfikacji..."
 
@@ -25865,6 +26807,9 @@ msgstr "Zwróć zaliczkę dla"
 
 msgid "Refund to Customer"
 msgstr "Zwrot dla Klienta"
+
+msgid "Refuse a Machine start while another job's machine time runs here."
+msgstr "Odmawiaj uruchomienia maszyny, gdy na tym stanowisku trwa czas maszynowy innego zlecenia produkcyjnego."
 
 msgid "Regenerate"
 msgstr "Ponownie wygeneruj"
@@ -26065,6 +27010,9 @@ msgstr "Zwolnienie zlecenia produkcyjnego tworzy jego listę kompletacyjną"
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "Zwolnienie partii produkcyjnej zwalnia jej zlecenia produkcyjne, a każde musi być gotowe na halę produkcyjną."
 
+msgid "Reload the page"
+msgstr "Przeładuj stronę"
+
 msgid "Reload the page to try again."
 msgstr "Odśwież stronę, aby spróbować ponownie."
 
@@ -26135,6 +27083,9 @@ msgstr "Usuń {deletingName} z planu?"
 msgid "Remove {email}"
 msgstr "Usuń z listy {email}"
 
+msgid "Remove {entry}"
+msgstr "Usuń {entry} z listy"
+
 #. placeholder {0}: index + 1
 msgid "Remove {itemLabel} {0}"
 msgstr "Usuń z listy {itemLabel} {0}"
@@ -26178,6 +27129,9 @@ msgstr "Usuń uszkodzone dane i przywróć"
 msgid "Remove Employee"
 msgstr "Usuń pracownika"
 
+msgid "Remove file"
+msgstr "Usuń z listy plik"
+
 msgid "Remove filter"
 msgstr "Usuń z listy filtr"
 
@@ -26189,6 +27143,9 @@ msgstr "Usuń filtr {filterName}: {valueLabel}"
 
 msgid "Remove Filters"
 msgstr "Usuń z listy Filtry"
+
+msgid "Remove for the week"
+msgstr "Usuń z listy na ten tydzień"
 
 msgid "Remove from batch"
 msgstr "Usuń z partii"
@@ -26207,6 +27164,9 @@ msgstr "Usuń z listy pozycję"
 
 msgid "Remove Line"
 msgstr "Usuń pozycję"
+
+msgid "Remove metric"
+msgstr "Usuń z listy metrykę"
 
 msgid "Remove order"
 msgstr "Usuń z listy zamówienie"
@@ -26318,6 +27278,9 @@ msgstr "Faktura za najem"
 msgid "Rental"
 msgstr "Wynajmu"
 
+msgid "Rental {agreement}"
+msgstr "Umowa najmu {agreement}"
+
 msgid "Rental agreement"
 msgstr "Umowa wynajmu"
 
@@ -26406,6 +27369,9 @@ msgstr "Zmień kolejność: {itemName}"
 msgid "Reorder {itemName} in {listLabel}"
 msgstr "Zmień kolejność: {itemName} w {listLabel}"
 
+msgid "Reorder {label}"
+msgstr "Zmień kolejność: {label}"
+
 msgid "Reorder Group"
 msgstr "Zmień kolejność grupy"
 
@@ -26438,6 +27404,15 @@ msgstr "Ilość do Zamówienia"
 
 msgid "Reorder Quantity:"
 msgstr "Ilość do ponownego zamówienia:"
+
+msgid "Reorder-Point Items"
+msgstr "Artykuły z punktem zamawiania"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Artykuły z punktem zamawiania są planowane wyłącznie na podstawie stanów zapasów"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Artykuły z punktem zamawiania są planowane na podstawie ich zapotrzebowania"
 
 msgid "Reordering"
 msgstr "Ponowne zamawianie"
@@ -26481,6 +27456,9 @@ msgstr "Zastąpić rysunek?"
 msgid "Replace existing pricing with source values"
 msgstr "Zastąp istniejące ustalanie cen wartościami ze źródła"
 
+msgid "Replace file"
+msgstr "Zastąp plik"
+
 msgid "Replace PDF"
 msgstr "Zamień PDF"
 
@@ -26498,6 +27476,9 @@ msgstr "Zamówienie zastępcze"
 
 msgid "replacement parts"
 msgstr "części zamienne"
+
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "Zastępuje sprawdzony stan aktualnymi danymi zlecenia produkcyjnego."
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Zastąpienie PDF-a usuwa wszystkie umieszczenia balonów na tym dokumencie. Wiersze charakterystyk i ich wartości zostają; możesz ponownie umieścić balony na nowym rysunku."
@@ -26525,6 +27506,9 @@ msgstr "Email Odpowiedź do"
 
 msgid "Report"
 msgstr "Raport"
+
+msgid "Report to Ledger"
+msgstr "Porównanie z księgą"
 
 msgid "Reporting"
 msgstr "Raportowanie"
@@ -26582,6 +27566,12 @@ msgstr "Wymuszenie usunięcia żądania"
 msgid "Request marked paid"
 msgstr "Wniosek oznaczono jako opłacony"
 
+msgid "Request purchase"
+msgstr "Zgłoś zakup"
+
+msgid "Request Purchase"
+msgstr "Zgłoś zakup"
+
 msgid "Request Quote"
 msgstr "Zapytaj o ofertę"
 
@@ -26611,6 +27601,9 @@ msgstr "Wymagaj 6-cyfrowego kodu z aplikacji Authenticator przy logowaniu."
 
 msgid "Require a Customer Contact and Location"
 msgstr "Wymagaj kontaktu klienta i lokalizacji"
+
+msgid "Require a pause reason"
+msgstr "Wymagaj powodu wstrzymania"
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "Wymagaj daty potwierdzonej do sfinalizowania zamówień zakupu"
@@ -26694,6 +27687,9 @@ msgstr "Data zapotrzebowania"
 msgid "Required Date"
 msgstr "Data Zapotrzebowania"
 
+msgid "Required for parts configured as {mode}. Use YYYY-MM-DD, for example 2027-06-30."
+msgstr "Wymagane dla części z ustawieniem „{mode}”. Użyj formatu YYYY-MM-DD, np. 2027-06-30."
+
 msgid "Required in a controlled environment — audit logging cannot be turned off."
 msgstr "Wymagane w kontrolowanym środowisku — rejestrowanie audytu nie może być wyłączone."
 
@@ -26732,6 +27728,9 @@ msgstr "Wymaga naprawy"
 
 msgid "Requires staffing"
 msgstr "Wymaga obsady"
+
+msgid "Requisitions"
+msgstr "Zapotrzebowania"
 
 msgid "Reschedule from today"
 msgstr "Zaplanuj ponownie od dziś"
@@ -26830,6 +27829,12 @@ msgstr "Rozwiąż to przed ukończeniem NCR: każdy wiersz musi mieć dyspozycj�
 msgid "Resolved"
 msgstr "Rozwiązane"
 
+msgid "Resolved at"
+msgstr "Data rozpatrzenia"
+
+msgid "Resolved by"
+msgstr "Rozpatrzone przez"
+
 msgid "Resolved Price"
 msgstr "Cena rozliczona"
 
@@ -26902,6 +27907,9 @@ msgstr "Mapowania wyników"
 
 msgid "Results"
 msgstr "Wyniki"
+
+msgid "Results from"
+msgstr "Wyniki z"
 
 msgid "Results recorded: {done}"
 msgstr "Zapisane wyniki: {done}"
@@ -26977,8 +27985,14 @@ msgstr "Lokalizacja zwrotu"
 msgid "Return Number"
 msgstr "Numer zwrotu"
 
+msgid "Return Order"
+msgstr "Zamówienie zwrotu"
+
 msgid "Return Quantity"
 msgstr "Ilość zwrotu"
+
+msgid "Return Quantity ({unit})"
+msgstr "Ilość zwrotu ({unit})"
 
 msgid "Return Reason"
 msgstr "Powód zwrotu"
@@ -27084,6 +28098,9 @@ msgstr "Przychody ze sprzedaży"
 
 msgid "Revenue account for shipping charged to customers"
 msgstr "Konto przychodów ze sprzedaży za wysyłkę naliczaną klientom"
+
+msgid "Revenue Accounts"
+msgstr "Konta przychodów"
 
 msgid "Revenue and expenses over a period"
 msgstr "Przychody ze sprzedaży i wydatki za okres"
@@ -27232,8 +28249,26 @@ msgstr "Przegląd"
 msgid "Review & create"
 msgstr "Przejrzyj i utwórz"
 
+msgid "Review a correction"
+msgstr "Przejrzyj korektę"
+
+msgid "Review again"
+msgstr "Przejrzyj ponownie"
+
+msgid "Review Date"
+msgstr "Data przeglądu"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Przejrzyj zmiany w każdym artykule, a następnie potwierdź — uwolnienie nie może być cofnięte."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "Przegląd otwiera się ponownie, gdy zlecenie produkcyjne zostanie zakończone, aby wprowadzić poprawkę w kolejnej wersji."
+
+msgid "Review opens when the Job is completed."
+msgstr "Przegląd otwiera się po zakończeniu zlecenia produkcyjnego."
+
+msgid "Review receipt"
+msgstr "Sprawdź przyjęcie"
 
 msgid "Review Status"
 msgstr "Status przeglądu"
@@ -27244,11 +28279,23 @@ msgstr "Przejrzyj najpierw zmiany w twojej karcie czasu pracy"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Przejrzyj bilans i rachunek zysków i strat za okres i potwierdź, że liczby wyglądają prawidłowo. Jest to ręczne podpisanie — oznacz jako gotowe po ich przejrzeniu."
 
+msgid "Review the receipt and select Post when you're ready to receive these units into inventory."
+msgstr "Sprawdź przyjęcie. Gdy towar jest gotowy do przyjęcia na stan zapasów, wybierz „Opublikuj”, aby zaksięgować przyjęcie."
+
+msgid "Review the record to make a correction as the next version."
+msgstr "Przejrzyj rekord, aby wprowadzić korektę jako następną wersję."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "Przejrzyj sugerowane dopasowania przed zastosowaniem. To jest najlepsze przypuszczenie — potwierdź, że każde jest prawidłowe."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "Przejrzyj ostrzeżenia poniżej, a następnie zaksięguj liczbę, aby zastosować korekty."
+
+msgid "Reviewed"
+msgstr "Przejrzane"
+
+msgid "Reviewed By"
+msgstr "Przejrzał"
 
 msgid "Reviewer"
 msgstr "Osoba sprawdzająca"
@@ -27608,6 +28655,9 @@ msgstr "Sprzedaż i Wycena"
 msgid "Sales & Revenue"
 msgstr "Sprzedaż i przychód"
 
+msgid "Sales by Customer"
+msgstr "Sprzedaż według klienta"
+
 msgid "Sales contact"
 msgstr "Kontakt sprzedaży"
 
@@ -27616,6 +28666,9 @@ msgstr "Kontakt sprzedażowy"
 
 msgid "Sales Dashboard"
 msgstr "Panel sprzedaży"
+
+msgid "Sales Detail"
+msgstr "Szczegóły sprzedaży"
 
 msgid "Sales Discounts"
 msgstr "Rabaty na sprzedaż"
@@ -27682,6 +28735,9 @@ msgstr "Zamówienia sprzedaży"
 
 msgid "Sales Orders"
 msgstr "Zamówienia sprzedaży"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Zamówienia sprzedaży, materiały zleceń i zapotrzebowanie artykułów nadrzędnych zmniejszają zapas, a gdy zapas spadnie do punktu zamawiania, zamawia się więcej."
 
 msgid "Sales Person"
 msgstr "Pracownik sprzedaży"
@@ -27750,6 +28806,9 @@ msgstr "Wielkość próbki"
 msgid "Sample size {0} · accept up to {1} failed · reject at {2}"
 msgstr "Liczność próbki {0} · akceptuj do {1} niezgodnych · odrzuć przy {2}"
 
+msgid "Sample values"
+msgstr "Przykładowe wartości"
+
 msgid "Sampling"
 msgstr "Kontrola wyrywkowa"
 
@@ -27764,6 +28823,16 @@ msgstr "Normalna kontrola wyrywkowa"
 
 msgid "Sampling standard updated"
 msgstr "Standard kontroli wyrywkowej zaktualizowany"
+
+msgid "Sandbox"
+msgstr "Sandbox"
+
+msgctxt "provider environment"
+msgid "Sandbox"
+msgstr "Sandbox"
+
+msgid "Sandbox Recipients"
+msgstr "Odbiorcy sandbox"
 
 msgid "Satisfied by"
 msgstr "Spełnione przez"
@@ -27884,6 +28953,9 @@ msgstr "Zapisane widoki"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Zapisano. Pozostaw puste, aby zachować bez zmian"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "Zapisuje rekord jako wersję oczekującą na potwierdzenie."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -28035,6 +29107,9 @@ msgstr "Braki / Koszt jakości"
 msgid "scrap +{scrap}"
 msgstr "braki +{scrap}"
 
+msgid "Scrap Not Posted"
+msgstr "Braki niezaksięgowane"
+
 msgid "Scrap Percent"
 msgstr "Procent braków"
 
@@ -28073,6 +29148,9 @@ msgstr "Braki jednostki"
 
 msgid "Scrapped"
 msgstr "Złomowany"
+
+msgid "Scrapped Quantity"
+msgstr "Ilość braków"
 
 msgid "Search"
 msgstr "Szukaj"
@@ -28212,8 +29290,14 @@ msgstr "Wyszukaj operatory..."
 msgid "Search or create..."
 msgstr "Szukaj lub utwórz..."
 
+msgid "Search or enter email..."
+msgstr "Szukaj lub wpisz e-mail..."
+
 msgid "Search parts..."
 msgstr "Wyszukaj części..."
+
+msgid "Search people or skills"
+msgstr "Szukaj pracowników lub umiejętności"
 
 msgid "Search processes..."
 msgstr "Szukaj procesów..."
@@ -28606,6 +29690,12 @@ msgstr "Wybierz typ dostawcy"
 msgid "Select surfaces"
 msgstr "Wybierz powierzchnie"
 
+msgid "Select the column containing each unit's unique serial number. Preserve leading zeros."
+msgstr "Wybierz kolumnę z unikalnym numerem seryjnym każdej sztuki. Zachowaj zera na początku."
+
+msgid "Select the column containing the Carbon part number shown on your purchase order."
+msgstr "Wybierz kolumnę z numerem części Carbon podanym na zamówieniu zakupu."
+
 msgid "Select the customer's units to service or replace under warranty."
 msgstr "Wybierz jednostki klienta do serwisu lub wymiany na gwarancji."
 
@@ -28710,14 +29800,32 @@ msgstr "Wyślij potwierdzenie zamówienia"
 msgid "Send Reminder"
 msgstr "Wyślij przypomnienie"
 
+msgid "Send Requisition"
+msgstr "Wyślij zapotrzebowanie"
+
 msgid "Send RFQ to Suppliers"
 msgstr "Wyślij zapytanie ofertowe do dostawców"
 
+msgid "Send the estimate"
+msgstr "Wyślij wycenę"
+
+msgid "Send the invoice"
+msgstr "Wyślij fakturę"
+
+msgid "Send the purchase order"
+msgstr "Wyślij zamówienie zakupu"
+
+msgid "Send the quote"
+msgstr "Wyślij ofertę"
+
+msgid "Send the sales order"
+msgstr "Wyślij zamówienie sprzedaży"
+
+msgid "Send the supplier quote"
+msgstr "Wyślij ofertę dostawcy"
+
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"
-
-msgid "Send Via"
-msgstr "Wyślij przez"
 
 msgid "Send via email"
 msgstr "Wyślij e-mailem"
@@ -28739,6 +29847,9 @@ msgstr "Wysyłanie faktury"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Wysyła ten dokument do zatwierdzenia, zanim będzie mógł zostać aktywny."
+
+msgid "Sensor"
+msgstr "Czujnik"
 
 msgid "Sent"
 msgstr "Wysłano"
@@ -28769,6 +29880,9 @@ msgstr "Sekwencyjnie"
 
 msgid "Serial"
 msgstr "Seryjny"
+
+msgid "Serial {position} of {itemReadableId}: {reason}"
+msgstr "Numer seryjny {position} dla {itemReadableId}: {reason}"
 
 msgid "Serial / Batch"
 msgstr "Numer seryjny / Partia"
@@ -28860,6 +29974,9 @@ msgstr "Serializuj i sprzedawaj swoje części"
 
 msgid "Serials and batches on hand that were received from this supplier"
 msgstr "Numery seryjne i partie dostępne, które zostały otrzymane od tego dostawcy"
+
+msgid "Serials for {partNumber}"
+msgstr "Numery seryjne części {partNumber}"
 
 msgid "Series"
 msgstr "Seria"
@@ -29049,6 +30166,12 @@ msgstr "Skonfiguruj księgowość aby używać raportów, wpisów w dowodach ksi
 msgid "Set up authenticator app"
 msgstr "Skonfiguruj aplikację authenticator"
 
+msgid "Set up Email"
+msgstr "Skonfiguruj Email"
+
+msgid "Set up Email in Integrations first"
+msgstr "Najpierw skonfiguruj Email w Integracjach"
+
 msgid "Set up the right way"
 msgstr "Prawidłowa konfiguracja"
 
@@ -29153,9 +30276,6 @@ msgstr "Udostępnij link do portalu ze swoją marką, aby klienci mogli śledzi�
 
 msgid "Share link"
 msgstr "Udostępnij link"
-
-msgid "Share Link"
-msgstr "Udostępnij Link"
 
 msgid "Share Quote"
 msgstr "Udostępnij Ofertę"
@@ -29428,6 +30548,9 @@ msgstr "Brakuje"
 msgid "short {0}"
 msgstr "brakuje {0}"
 
+msgid "Short {shortBy}h"
+msgstr "Brak {shortBy} godz."
+
 msgid "Short Description"
 msgstr "Krótki opis"
 
@@ -29463,6 +30586,9 @@ msgstr "Pokaż {0} więcej"
 
 msgid "Show {count} results"
 msgstr "Pokaż {count} wyników"
+
+msgid "Show {hidden} more"
+msgstr "Pokaż jeszcze {hidden}"
 
 msgid "Show {label}"
 msgstr "Pokaż {label}"
@@ -29516,6 +30642,9 @@ msgstr "Pokaż rysunek"
 msgid "Show Durations"
 msgstr "Pokaż czasy trwania"
 
+msgid "Show fewer"
+msgstr "Pokaż mniej"
+
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Pokaż identyfikatory artykułów w wierszach eksploratora BOM"
 
@@ -29533,6 +30662,12 @@ msgstr "Pokaż przychody ze sprzedaży co miesiąc"
 
 msgid "Show more"
 msgstr "Pokaż więcej"
+
+msgid "Show on the shop floor"
+msgstr "Pokaż na hali produkcyjnej"
+
+msgid "Show on this document"
+msgstr "Pokaż w tym dokumencie"
 
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Wyświetl jeden numer inwentaryzacji, któremu ufają zarówno hala, jak i biuro"
@@ -29581,6 +30716,9 @@ msgstr "Pokazano {shown} z {total}, do {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "Wyświetlanie w {parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "Pokazano {limit} najwcześniej potrzebnych. Zamów lub odrzuć niektóre, aby zobaczyć pozostałe."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Pokazano pierwsze {limit} wierszy. Szukaj lub filtruj, aby zobaczyć resztę."
@@ -29650,6 +30788,9 @@ msgstr "Kod logowania"
 
 msgid "Sign-in failed. Try again."
 msgstr "Logowanie nie powiodło się. Spróbuj ponownie."
+
+msgid "Sign-off"
+msgstr "Zatwierdzenie"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "Przegląd zatwierdzający przed przejściem do następnego kroku"
@@ -29813,6 +30954,9 @@ msgstr "Inżynier Rozwiązań"
 
 msgid "Some balances have no Carbon account"
 msgstr "Niektóre salda nie mają konta Carbon"
+
+msgid "Some days off"
+msgstr "Kilka dni wolnych"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Niektóre dane wejściowe mają inną jednostkę i są pominięte"
@@ -30094,8 +31238,8 @@ msgstr "Początek roku podatkowego"
 msgid "Start Receipt Quantities at Zero"
 msgstr "Rozpocznij ilości przyjęcia od zera"
 
-msgid "Start the timer automatically"
-msgstr "Uruchom czasomierz automatycznie"
+msgid "Start the timer on a console terminal"
+msgstr "Uruchom licznik czasu na terminalu konsolowym"
 
 msgid "Start Time"
 msgstr "Czas rozpoczęcia"
@@ -30111,6 +31255,12 @@ msgstr "Rozpoczynanie"
 
 msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
 msgstr "Rozpoczęcie listy kompletacyjnej drukuje jeden przewodnik na sztukę. Pierwsza operacja nie drukuje etykiety."
+
+msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
+msgstr "Uruchomienie kroku, zanim kroki, od których zależy, zostaną oznaczone jako gotowe, wymaga potwierdzenia operatora."
+
+msgid "Starting out of order asks for a confirmation"
+msgstr "Uruchamianie poza kolejnością wymaga potwierdzenia"
 
 msgid "Starting…"
 msgstr "Uruchamianie…"
@@ -30138,6 +31288,9 @@ msgstr "Stany"
 
 msgid "Station"
 msgstr "Stacja"
+
+msgid "Stations"
+msgstr "Stanowiska"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -30198,11 +31351,17 @@ msgstr "Krok dodany"
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Szczegóły kroku są przechowywane przez 30 dni. Kroki tego uruchomienia zostały usunięte."
 
+msgid "Step key"
+msgstr "Klucz kroku"
+
 msgid "Step name"
 msgstr "Nazwa kroku"
 
 msgid "Step Name"
 msgstr "Nazwa kroku"
+
+msgid "Step order"
+msgstr "Kolejność kroków"
 
 msgid "Step Records"
 msgstr "Rekordy Kroków"
@@ -30230,6 +31389,12 @@ msgstr "Kroki są dziedziczone z planu kontroli."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Kroki zbudowane niezależnie, a następnie zmontowane jako jeden element: w kroku, który go wykorzystuje, lub tuż po jego własnych krokach, jeśli nic go nie wykorzystuje."
+
+msgid "Steps can start in any order"
+msgstr "Kroki można uruchamiać w dowolnej kolejności"
+
+msgid "Steps must start in order"
+msgstr "Kroki muszą być uruchamiane po kolei"
 
 msgid "Still dark out on the floor."
 msgstr "Jeszcze ciemno na hali."
@@ -30403,6 +31568,9 @@ msgstr "Przechowuj przez ustaloną liczbę dni na tym artykule. Data rozpoczęci
 
 msgid "Store a fixed number of days on this item. Expiry start date is set on each batch or serial when it's received."
 msgstr "Przechowuj przez ustaloną liczbę dni na tym artykule. Data rozpoczęcia terminu ważności jest ustawiana na każdej partii produkcyjnej lub numerze seryjnym podczas jej otrzymania."
+
+msgid "Stored encrypted."
+msgstr "Przechowywane w formie zaszyfrowanej."
 
 msgid "Straight line"
 msgstr "Metoda liniowa"
@@ -30648,7 +31816,7 @@ msgstr "Sugeruj dopasowanie"
 msgid "Suggest with AI"
 msgstr "Zasugeruj przy pomocy AI"
 
-#. placeholder {0}: coverageLabels[suggestCoverage(asset, today)]
+#. placeholder {0}: coverageLabels[suggestCoverage(unit, today)]
 msgid "Suggested from the asset's warranty: {0}"
 msgstr "Sugerowane z gwarancji zasobu: {0}"
 
@@ -30694,8 +31862,15 @@ msgstr "Podsumowanie"
 msgid "Sunday"
 msgstr "Niedziela"
 
+msgid "Superseded"
+msgstr "Zastąpiona"
+
 msgid "Superseded By"
 msgstr "Zastąpione przez"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "Zastąpiona przez wersję {0} dnia {supersededOn}"
 
 msgid "Supersedes"
 msgstr "Zastępuje"
@@ -30993,8 +32168,8 @@ msgstr "Pokrycie / Zapotrzebowanie"
 msgid "Supply & Demand"
 msgstr "Pokrycie i zapotrzebowanie"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany stan na magazynie zaczyna się od {start}, kończy na {end}, najniższy {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany zapas na stanie zaczyna się od {start}, kończy na {end}, najniżej {lowest}; {free} dostępne do realizacji w tym tygodniu."
 
 msgid "Supply and demand chart: no data."
 msgstr "Wykres pokrycia i zapotrzebowania: brak danych."
@@ -31887,6 +33062,9 @@ msgstr "Przewidywana tygodniowa dostępność wykonawcy, wyłącznie informacyjn
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "Poprawiona data wygaśnięcia dla tego lotu/numeru seryjnego; istniejące zapasy w ręce są ponownie oceniane na podstawie polityki żywotności przechowywania po zmianie."
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "Korekta staje się następną wersją. Potwierdzona wersja pozostaje bez zmian."
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Klasa kosztu godziny projektu, takiej jak Engineer II, ze stawką kosztu efektywnie datowaną za godzinę, która wyznacza cenę czasu podczas księgowania."
 
@@ -31907,6 +33085,9 @@ msgstr "Waluty, w których handlujesz, i ich kursy"
 
 msgid "The current account could not be loaded."
 msgstr "Nie udało się wczytać bieżącego konta."
+
+msgid "The current PIN will stop working immediately."
+msgstr "Obecny PIN przestanie działać natychmiast."
 
 msgid "The current plan changed under this change request"
 msgstr "Bieżący plan zmienił się w ramach tego żądania zmiany"
@@ -31963,6 +33144,9 @@ msgstr "Codzienne uruchomienie fakturuje tylko sztuki traktowane jako sprzedaż.
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Próg przerywanej linii, poniżej którego nie chcesz, aby inwentarz spadł."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "Baza danych nie jest teraz dostępna. Spróbuj ponownie za chwilę."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "Data, w której potrzebna jest ilość zlecenia produkcyjnego — miernik, względem którego mierzy się opóźnienie, i (z Typem Terminu) porządek, w którym zlecenia produkcyjne roszczą sobie pojemność. Nie punkt zakotwiczenia; zlecenie produkcyjne bez terminu wciąż się planuje."
 
@@ -32004,6 +33188,9 @@ msgstr "Data, do której operacja musi zostać ukończona, aby utrzymać zadanie
 
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "Data, w którym otrzymałeś zapytanie ofertowe (RFQ) od klienta. Domyślnie ustawione na dzisiaj."
+
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "Dzień, w którym zaczynają się tygodnie MRP, Planowania materiałów, Planowania produkcji, Prognoz zapotrzebowania i zamówień zakupu z Planowania. Poniedziałek z tygodniami kalendarzowymi daje tygodnie ISO 8601."
 
 msgid "The deadline to send your quote to the customer."
 msgstr "Termin na wysłanie wyceny do klienta."
@@ -32115,6 +33302,9 @@ msgstr "Pierwszy dzień, od którego obowiązuje składnik podatku; puste pole o
 
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "Pierwszy dzień miesiąca leasingu (dzień {commencementDay}), w którym rozpoczyna się okres płatności, po ostatnim zaksięgowanym cyklu leasingu"
+
+msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
+msgstr "Za pierwszym razem, gdy Operator otworzy operację na terminalu konsolowym, jej licznik czasu rusza, dzięki czemu czas jest liczony od chwili rozpoczęcia pracy."
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Stała liczba jednostek do zbadania z przodu każdej partii, niezależnie od wielkości partii."
@@ -32269,6 +33459,10 @@ msgstr "Artykuły na tej liście nie mają pól do pobrania."
 msgid "The items in that list have no reading as text."
 msgstr "Elementów tej listy nie da się odczytać jako tekstu."
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "Zlecenie produkcyjne zmieniło się po potwierdzeniu wersji {0}"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "Zlecenie produkcyjne zamyka się bez pracy. Zlecenie produkcyjne z wpisami czasu lub wydanymi częściami nie może być anulowane."
 
@@ -32345,6 +33539,9 @@ msgstr "Leasingu"
 
 msgid "The leased asset becomes a fixed asset that depreciates from the exercise date. Its payments due after it are removed. The lease's other assets do not change."
 msgstr "Aktywo dzierżawione staje się środkiem trwałym, który amortyzuje się od daty wykonania. Płatności należne po tej dacie są usuwane z listy. Inne aktywa leasingu nie zmieniają się."
+
+msgid "The ledger could not be read. Reload to try again."
+msgstr "Nie udało się odczytać księgi. Odśwież stronę, aby spróbować ponownie."
 
 msgid "The ledger has entries"
 msgstr "Księga główna ma wpisy"
@@ -32626,6 +33823,9 @@ msgstr "Osoba, do której przypisana jest akcja planowania: właściciel artyku�
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Zaplanowane faktury umowy, podzielone na jej pozycje według częstotliwości rozliczeń, wyrównania i harmonogramu; dopóki umowa jest wersją roboczą, możesz zmieniać, dodawać i usuwać faktury, o ile każda pozycja nadal rozlicza swoją pełną kwotę."
 
+msgid "The planning data could not be loaded"
+msgstr "Nie udało się wczytać danych planowania"
+
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Grupa planowania nie ma otwartego zamówienia zakupu ani zlecenia produkcyjnego dla tego artykułu."
 
@@ -32738,6 +33938,9 @@ msgstr "Oferta zostanie skopiowana z przyrostkiem rewizji"
 msgid "The Ramp connection expired"
 msgstr "Połączenie z Ramp wygasło"
 
+msgid "The Ramp sync has not accepted this link yet. Unlink it if it names the wrong bill, then link the right one."
+msgstr "Synchronizacja z Ramp jeszcze nie zaakceptowała tego linku. Jeśli wskazuje zły rachunek, odłącz go i powiąż właściwy."
+
 msgid "The rate applies from this period to the end of the year"
 msgstr "Stawka stosuje się od tego okresu do końca roku"
 
@@ -32768,8 +33971,17 @@ msgstr "Powody, które rejestrujesz, gdy części są złomowane"
 msgid "The reasons you record when you decline an RFQ"
 msgstr "Powody, które rejestrujesz, gdy odrzucisz zapytanie ofertowe"
 
+msgid "The receipt changed"
+msgstr "Przyjęcie zostało zmienione"
+
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr "Przyjęcie jeszcze ich nie pokazuje. Wczytaj je ponownie przed wprowadzeniem kolejnych zmian."
+
 msgid "The receipt was not voided"
 msgstr "Przyjęcie nie zostało unieważnione"
+
+msgid "The received quantity of {itemName} did not save. {reason}"
+msgstr "Przyjęta ilość dla {itemName} nie została zapisana. {reason}"
 
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "Rekord wskazywany przez powiadomienie przepływu pracy, nazwany jako identyfikator plus jego rodzaj; pozostaw puste, a powiadomienie będzie odsyłać do samego uruchomienia przepływu pracy."
@@ -32855,6 +34067,9 @@ msgstr "Klasa środków trwałych dla jednostek, które budujesz lub kapitalizuj
 
 msgid "the selected class"
 msgstr "wybranej klasy"
+
+msgid "The serial numbers were applied"
+msgstr "Numery seryjne zostały przypisane"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "Zlecenie usługowe zostanie otwarte po zaksięgowaniu paragonu."
@@ -32955,6 +34170,9 @@ msgstr "Pojemnik magazynowy, z którego ta pozycja pobiera; jeśli puste, komple
 msgid "The storage service didn't respond in time. Please try again."
 msgstr "Usługa magazynowania nie odpowiedziała w czasie. Spróbuj ponownie."
 
+msgid "The storage unit of {itemName} did not save. {reason}"
+msgstr "Jednostka magazynowa dla {itemName} nie została zapisana. {reason}"
+
 msgid "The substances your materials are made of"
 msgstr "Substancje, z których wykonane są Twoje materiały"
 
@@ -33008,9 +34226,6 @@ msgstr "Tekst twojej wiadomości. W przypadku korzystania z bloków Block Kit je
 
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "Wątek, który łączy RFQ sprzedaży, jej wycenę i wynikające z tego zamówienie sprzedaży - połączenie, a nie dokument ze swoim statusem."
-
-msgid "The timer starts automatically"
-msgstr "Timer uruchamia się automatycznie"
 
 msgid "The timer starts manually"
 msgstr "Timer uruchamia się ręcznie"
@@ -33243,6 +34458,9 @@ msgstr "Te zlecenia produkcyjne mają operacje przypisane do tego stanowiska rob
 msgid "These journal entries are still Draft, so their debits and credits aren't in the ledger for this period. Post each one, or re-date it into a later open period."
 msgstr "Te dowody księgowe są wciąż w wersji roboczej, dlatego ich wpisy Winien i Ma nie znajdują się w księdze dla tego okresu. Zaksięguj każdy z nich lub przesyć go do późniejszego otwartego okresu."
 
+msgid "These lines will also post with this receipt"
+msgstr "Te pozycje również zostaną zaksięgowane wraz z przyjęciem"
+
 msgid "These operations use a process with multiple suppliers. Choose a supplier for each."
 msgstr "Te operacje korzystają z procesu z wieloma dostawcami. Wybierz dostawcę dla każdej."
 
@@ -33260,6 +34478,9 @@ msgstr "Te wiersze łączą się z danymi spoza tej firmy, dlatego nie można wy
 
 msgid "These rows link to data outside this company, so they could never be restored. Everything else was backed up."
 msgstr "Te wiersze są połączone z danymi spoza tej firmy, dlatego nigdy nie mogły być przywrócone. Wszystko inne miało kopię zapasową."
+
+msgid "These serial numbers are already on your draft."
+msgstr "Te numery seryjne są już w wersji roboczej."
 
 msgid "These shipments recorded costs in this period, but some quantities were not invoiced by period end. New sales invoices post with today's date, so invoicing after period end will not clear this warning. Review the timing difference and any required accounting adjustment, then skip with a reason documenting the treatment if the warning remains."
 msgstr "Te wysyłki spowodowały ujęcie kosztów w tym okresie, ale część ilości nie została zafakturowana do końca okresu. Nowe faktury sprzedaży są księgowane z dzisiejszą datą, więc wystawienie faktury po zakończeniu okresu nie usunie tego ostrzeżenia. Sprawdź różnicę w terminach i ewentualne wymagane korekty księgowe, a jeśli ostrzeżenie pozostanie, pomiń zadanie, podając powód dokumentujący sposób rozliczenia."
@@ -33326,6 +34547,21 @@ msgstr "To zawiadomienie o zmianie jest zamknięte, dlatego jego zmiany są tylk
 msgid "This change notice is waiting for approval. Its changes are locked until it is approved or rejected."
 msgstr "To zawiadomienie o zmianie oczekuje na zatwierdzenie. Jego zmiany są zablokowane do czasu zatwierdzenia lub odrzucenia."
 
+msgid "This company already synced with another Ramp environment"
+msgstr "Ta firma została już zsynchronizowana z innym środowiskiem Ramp"
+
+msgid "This company is a sandbox"
+msgstr "Ta firma jest sandboxem"
+
+msgid "This company is live"
+msgstr "Ta firma działa produkcyjnie"
+
+msgid "This company is now a sandbox"
+msgstr "Ta firma jest teraz sandboxem"
+
+msgid "This company is now live"
+msgstr "Ta firma działa teraz produkcyjnie"
+
 msgid "This company's data is replaced with the contents of this backup. Today's data is saved first, so you can revert."
 msgstr "Dane tej firmy są zastępowane zawartością tej kopii zapasowej. Dane z dzisiaj są najpierw zapisywane, aby można było cofnąć."
 
@@ -33367,6 +34603,9 @@ msgstr "Ten dział nie ma stanowisk roboczych w {locationName}. Wybierz inny dzi
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "Ten dział nie ma stanowisk roboczych w tej lokalizacji. Wybierz inny dział lub lokalizację."
+
+msgid "This document cannot print this layout."
+msgstr "Ten dokument nie może wydrukować tego układu."
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "Ten link do pobrania wygasł. Poproś o nowy."
@@ -33417,6 +34656,9 @@ msgstr "Ten plan kontroli nie ma instrukcji roboczych."
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Tej integracji nie można połączyć w tej instancji Carbon."
 
+msgid "This integration can't be connected this way"
+msgstr "Tej integracji nie można połączyć w ten sposób"
+
 msgid "This integration isn't available yet"
 msgstr "Ta integracja nie jest jeszcze dostępna"
 
@@ -33429,6 +34671,9 @@ msgstr "To zaproszenie do dołączenia do {0} wygasło. Możesz poprosić o wys�
 
 msgid "This invoice has no usable due date — choose one for Stripe."
 msgstr "Ta faktura nie ma użytecznego terminu — wybierz jeden dla Stripe."
+
+msgid "This invoice posts today, not on its invoice date:"
+msgstr "Ta faktura zostanie zaksięgowana dzisiaj, a nie w dniu faktury:"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Ta faktura używa kursu 1 dla {currencyCode}, ale dzisiejszy kurs wynosi {currentRate}"
@@ -33450,6 +34695,9 @@ msgstr "To jest kontrola zgodny / niezgodny. Naciśnij P lub F."
 
 msgid "This is a purchased item — it has no BoM/BoP; only its attributes and documents can change."
 msgstr "To jest element nabywany — nie ma BoM/BoP; mogą zmieniać się tylko jego atrybuty i dokumenty."
+
+msgid "This is a test company"
+msgstr "To jest firma testowa"
 
 msgid "This is a unique identifier for the webhook"
 msgstr "To jest unikalny identyfikator dla webhooka"
@@ -33581,9 +34829,6 @@ msgstr "Ten PIN nie będzie już więcej wyświetlany."
 msgid "This PIN will not be shown again. If it is lost, reset it from the operators list."
 msgstr "Ten PIN nie będzie już więcej wyświetlany. Jeśli zostanie utracony, zresetuj go z listy operatorów."
 
-msgid "This PIN will not be shown again. You will need it to exit console mode on MES terminals."
-msgstr "Ten PIN nie będzie już więcej wyświetlany. Będzie ci potrzebny do wyjścia z trybu konsoli na terminalach MES."
-
 msgid "This preview is paused because a text changes a figure."
 msgstr "Podgląd jest wstrzymany, ponieważ tekst zmienia wartość."
 
@@ -33709,6 +34954,9 @@ msgstr "Ta wersja nie może być otwarta"
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Ta wersja jest wersją roboczą. Opublikowanie ustawia ją jako Aktywną i archiwizuje Aktywną wersję."
 
+msgid "This version is kept for history. It is not the valid record."
+msgstr "Ta wersja jest zachowana w historii. Nie jest to ważny rekord."
+
 msgid "This version is published"
 msgstr "Ta wersja jest opublikowana"
 
@@ -33722,8 +34970,8 @@ msgid "This week"
 msgstr "Ten tydzień"
 
 #. placeholder {0}: formatDate(periodEnd)
-msgid "This will create a draft depreciation run for the period ending {0}. All active assets will be calculated automatically."
-msgstr "Spowoduje to utworzenie wersji roboczej przebiegu amortyzacji na okres kończący się {0}. Wszystkie aktywne środki trwałe będą obliczane automatycznie."
+msgid "This will create a draft depreciation run for the period ending {0}. Every active asset placed in service is calculated automatically."
+msgstr "Zostanie utworzona wersja robocza rozliczenia amortyzacji za okres kończący się {0}. Amortyzacja jest obliczana automatycznie dla każdego aktywnego środka trwałego przyjętego do użytkowania."
 
 #. placeholder {0}: formatDate(nextPeriodEnd)
 msgid "This will create a draft lease run for the next period, ending {0}. Every lease and rental schedule row due on or before that date will be included."
@@ -33852,6 +35100,9 @@ msgstr "Uzgodnienie niedostępne"
 msgid "Tier"
 msgstr "Poziom"
 
+msgid "Ties to Trial Balance"
+msgstr "Zgodne z bilansem próbnym"
+
 msgid "tight"
 msgstr "ciasne"
 
@@ -33885,8 +35136,14 @@ msgstr "Czas i materiały"
 msgid "Time entered after the entry window, with the reason given"
 msgstr "Czas wpisany po oknie wpisywania z podanym powodem"
 
+msgid "Time logged so far will be saved. Operators won't be able to log more time on this job until it's resumed."
+msgstr "Dotychczas zarejestrowany czas zostanie zapisany. Operatorzy nie będą mogli rejestrować więcej czasu w tym zleceniu produkcyjnym, dopóki nie zostanie wznowione."
+
 msgid "Time moved between charge numbers, with the reason and approver"
 msgstr "Czas przeniesiony między numerami opłat z powodem i zatwierdzającym"
+
+msgid "Time Not Posted"
+msgstr "Czas niezaksięgowany"
 
 msgid "Time not posted yet"
 msgstr "Czas jeszcze nie zaksięgowany"
@@ -33908,6 +35165,9 @@ msgstr "Ustawienia czasu zostały zaktualizowane"
 
 msgid "Time Utilization"
 msgstr "Wykorzystanie czasowe"
+
+msgid "Time Without Cost"
+msgstr "Czas bez kosztu"
 
 msgid "Timecard"
 msgstr "Karta czasu pracy"
@@ -33982,6 +35242,9 @@ msgstr "do {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "Do {sentTo} w dniu {sentDate}"
 
+msgid "To assign"
+msgstr "Do przypisania"
+
 msgid "To date"
 msgstr "Data końcowa"
 
@@ -34050,9 +35313,6 @@ msgstr "Przełącz"
 
 msgid "Toggle break active"
 msgstr "Przełącz aktywność podziału"
-
-msgid "Toggle column"
-msgstr "Przełącz kolumnę"
 
 msgid "Toggle dark/light mode"
 msgstr "Przełącz tryb ciemny/jasny"
@@ -34430,6 +35690,9 @@ msgstr "Przenieś Własność"
 msgid "Transfer ownership of this company to another user"
 msgstr "Przenieś własność tej firmy na innego użytkownika"
 
+msgid "Transferred to Asset"
+msgstr "Przeniesiono do środków trwałych"
+
 msgid "Transfers"
 msgstr "Przesunięcia"
 
@@ -34501,6 +35764,9 @@ msgstr "Spróbuj innej nazwy."
 
 msgid "Try again"
 msgstr "Spróbuj ponownie"
+
+msgid "Try connecting again."
+msgstr "Spróbuj połączyć się ponownie."
 
 msgid "Try this first"
 msgstr "Najpierw spróbuj tego"
@@ -34605,9 +35871,6 @@ msgstr "Wpisz nazwę, aby utworzyć etykietę."
 msgid "Type a value and press Enter…"
 msgstr "Wpisz wartość i naciśnij Enter…"
 
-msgid "Type an email and press Enter to add an external recipient"
-msgstr "Wpisz adres e-mail i naciśnij Enter, aby dodać zewnętrznego odbiorcy"
-
 msgid "Type of Permission Update"
 msgstr "Typ aktualizacji uprawnień"
 
@@ -34652,6 +35915,9 @@ msgstr "Nieprzypisana gotówka jest przechowywana jako przedpłata na poczet teg
 
 msgid "Unapproved Supplier"
 msgstr "Niezatwierdzony dostawca"
+
+msgid "Unassign"
+msgstr "Cofnij przypisanie"
 
 msgid "Unassign rule"
 msgstr "Usuń przypisanie reguły"
@@ -34719,6 +35985,9 @@ msgstr "Płatności bez dyskonta, które jeszcze przyjdą, wg roku obrachunkoweg
 msgid "Undo"
 msgstr "Cofnij"
 
+msgid "Undone"
+msgstr "Niewykonane"
+
 msgid "Unfirm"
 msgstr "Cofnij zatwierdzenie"
 
@@ -34746,6 +36015,9 @@ msgstr "Najpierw odinstaluj {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Najpierw odinstaluj {conflictsWith}"
+
+msgid "Uninstall Ramp, then connect it in the environment you want."
+msgstr "Odinstaluj Ramp, a następnie połącz go w wybranym środowisku."
 
 msgid "Uninvoiced Shipments"
 msgstr "Niezafakturowane wysyłki"
@@ -34839,8 +36111,8 @@ msgstr "Sztuki zgłoszone jako nie do odzyskania na operacji, z podaniem przyczy
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Jednostki, które nie przeszły próbki, pozostają odrzucone. Wszystkie pozostałe, także nigdy niepróbkowane, są gotowe do rozlokowania."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Sztuki posiadane przez tego klienta pojawiają się tutaj po zarejestrowaniu."
+msgid "Units this customer bought or rents show here."
+msgstr "Tutaj pojawią się sztuki, które klient kupił lub wynajmuje."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Jednostki z otwartym problemem są teraz wstrzymywane"
@@ -34887,6 +36159,9 @@ msgstr "Nieograniczone rekordy"
 msgid "Unlink"
 msgstr "Odłącz"
 
+msgid "Unlink from Ramp bill"
+msgstr "Odłącz od rachunku w Ramp"
+
 msgid "Unlink job from sales order?"
 msgstr "Odłączyć zadanie od zamówienia sprzedaży?"
 
@@ -34895,6 +36170,9 @@ msgstr "Odłączyć zwrot od zamówienia zakupu?"
 
 msgid "Unlink RMA from sales order?"
 msgstr "Odłączyć RMA od zamówienia sprzedaży?"
+
+msgid "Unlinked from Ramp bill"
+msgstr "Odłączono od rachunku w Ramp"
 
 #. placeholder {0}: formatMoney.format(financing.unliquidated)
 msgid "Unliquidated: {0}"
@@ -34938,6 +36216,9 @@ msgstr "Cofnij {0}"
 #. placeholder {0}: view.name
 msgid "Unpin {0}"
 msgstr "Odepnij {0}"
+
+msgid "Unpin {label}"
+msgstr "Odepnij {label}"
 
 msgid "Unposted Documents"
 msgstr "Nieopublikowane dokumenty"
@@ -35135,6 +36416,9 @@ msgstr "Zaktualizowany status zlecenia produkcyjnego"
 msgid "Updated posting sync settings"
 msgstr "Zaktualizowane ustawienia synchronizacji księgowania"
 
+msgid "Updated sandbox recipients"
+msgstr "Zaktualizowano odbiorców sandbox"
+
 msgid "Updated successfully"
 msgstr "Pomyślnie zaktualizowano"
 
@@ -35306,6 +36590,12 @@ msgstr "Użyj kontrolek DCAA"
 msgid "Use metric system for default material dimensions."
 msgstr "Użyj systemu metrycznego dla domyślnych wymiarów materiału."
 
+msgid "Use one row per serialized unit with the PO part number and serial number."
+msgstr "W osobnym wierszu dla każdej sztuki wpisz numer części z zamówienia zakupu i numer seryjny."
+
+msgid "Use separate columns for part numbers and serial numbers."
+msgstr "Użyj osobnych kolumn dla numerów części i numerów seryjnych."
+
 msgid "Use Sub-Assembly"
 msgstr "Użyj podzespołu"
 
@@ -35318,6 +36608,9 @@ msgstr "Użyj obliczonego kosztu dla {0}"
 
 msgid "Use the record's value"
 msgstr "Użyj wartości z rekordu"
+
+msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+msgstr "Użyj tego, gdy faktura została wprowadzona w Carbon, a ten sam rachunek znajduje się w Ramp. Przy następnej synchronizacji Carbon sprawdza rachunek względem tej faktury i oznacza go jako zsynchronizowany w Ramp, bez księgowania czegokolwiek. Płatność z Ramp opłaci wtedy tę fakturę."
 
 msgid "Used by"
 msgstr "Używane przez"
@@ -35489,6 +36782,9 @@ msgstr "Zmienne"
 msgid "Variance"
 msgstr "Odchylenie"
 
+msgid "Variance at Close"
+msgstr "Odchylenie przy zamknięciu"
+
 msgid "Variance at completion"
 msgstr "Odchylenie przy ukończeniu"
 
@@ -35567,6 +36863,9 @@ msgstr "Wersja {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Wersja {0} jest teraz opublikowana i zostanie zastąpiona."
+
+msgid "Version {version} confirmed"
+msgstr "Wersja {version} potwierdzona"
 
 msgid "Version published"
 msgstr "Opublikowano wersję"
@@ -35776,6 +37075,9 @@ msgstr "Wyświetl Paragon"
 msgid "View Receivables"
 msgstr "Wyświetl należności"
 
+msgid "View Rental Agreement"
+msgstr "Wyświetl umowę najmu"
+
 msgid "View replacement purchase order"
 msgstr "Wyświetl zamówienie zakupu zastępcze"
 
@@ -35839,9 +37141,11 @@ msgid "Void"
 msgstr "Unieważnij"
 
 #. placeholder {0}: memo.memoId
-#. placeholder {0}: payment.paymentId
 msgid "Void {0}"
 msgstr "Unieważnij {0}"
+
+msgid "Void {readableId}"
+msgstr "Unieważnij {readableId}"
 
 msgid "Void Charge"
 msgstr "Unieważnij obciążenie"
@@ -36085,6 +37389,9 @@ msgstr "Numerację tygodni ustawia się w Ustawienia → Firma."
 msgid "Weeks Open"
 msgstr "Tygodnie otwarte"
 
+msgid "Weeks start on"
+msgstr "Tygodnie zaczynają się w"
+
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Tygodnie zaczynają się w poniedziałek. Tydzień 1 to tydzień, w którym przypada pierwszy czwartek roku, więc tydzień nigdy nie jest dzielony: piątek 1 stycznia 2027 roku należy do 53. tygodnia 2026 roku."
 
@@ -36094,8 +37401,8 @@ msgstr "Tygodnie zaczynają się w niedzielę. Tydzień 1 to tydzień, w którym
 msgid "Weighted Average"
 msgstr "Średnia ważona"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Średni ważony koszt z ostatniego roku obliczony podczas księgowania faktury"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Średni ważony koszt zakupu z ostatniego roku. Ustawienia Zakupów określają, kiedy jest aktualizowany."
 
 msgid "Weighted-average discount rate"
 msgstr "Średnia ważona stopa dyskontowa"
@@ -36114,6 +37421,9 @@ msgstr "Witaj, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Co zawiera kopia zapasowa"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "Nazwa, pod jaką urządzenie lub skrypt identyfikuje ten krok. Opcjonalne."
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "Za co pobierana jest stawka wynajmu jednostki: za dzień, tydzień lub miesiąc. Każdy okres rozliczeniowy obciąża całe dni, tygodnie lub miesiące, które obejmuje, z wyjątkiem stawki miesięcznej w umowie na miesiąc kalendarzowy, która jest rozliczana proporcjonalnie za częściowy miesiąc."
@@ -36153,6 +37463,9 @@ msgstr "Co się stanie ze sztukami gdy okres się kończy, i stawka, po której 
 
 msgid "What happens when a journal is dated in a locked period."
 msgstr "Co się dzieje, gdy dowód księgowy jest datowany w zablokowanym okresie."
+
+msgid "What happens when an operator starts a step before the steps it depends on are done."
+msgstr "Co się dzieje, gdy operator uruchomi krok, zanim kroki, od których zależy, zostaną oznaczone jako gotowe."
 
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "Co faktycznie zostało pobrane do magazynu przyliniowego dla tego materiału, na każdą część. Pobranie może przynieść inną część niż wymieniona na materiale (podział Najpierw zużyj, rezerwowy Preferuj nowy) — tutaj widzisz, które części są przy maszynie."
@@ -36397,6 +37710,9 @@ msgstr "Gdy lokalizacja przyjęcia oczekuje na przybycie zapasu; napędza dostę
 msgid "When the rental starts, and whether it has an end."
 msgstr "Kiedy rozpoczyna się wynajęcie i czy ma koniec."
 
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr "Gdy aplikacja hali produkcyjnej pozostaje nieużywana, a zegar operatora działa, pyta, czy nadal pracuje. Jeśli w ciągu minuty nie ma odpowiedzi, jego czas przezbrojenia i czas robocizny zatrzymuje się na ostatnim wpisie. Jeśli aplikacja została zamknięta, czas zatrzymuje się kilka minut później."
+
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Kiedy dostawca zobowiązał się do dostawy; planowanie wykorzystuje tę datę do projekcji przybycia zapasów przychodzących."
 
@@ -36559,6 +37875,9 @@ msgstr "Które zdarzenie produkcyjne uruchamia zegar czasu przechowywania — na
 msgid "Which operation was this?"
 msgstr "Która to była operacja?"
 
+msgid "While the job is paused, the machine's run time will go to Unattributed Time."
+msgstr "Gdy zlecenie produkcyjne jest wstrzymane, czas obróbki maszyny zostanie zaliczony do czasu nieprzypisanego."
+
 msgid "While this dispatch is open, the work center is unavailable to the schedule (until the planned end time, or until the dispatch is completed)."
 msgstr "Dopóki to zlecenie utrzymania ruchu jest otwarte, stanowisko robocze jest niedostępne dla harmonogramu (do zaplanowanego czasu zakończenia lub do czasu ukończenia zlecenia)."
 
@@ -36576,6 +37895,9 @@ msgstr "Kto może robić co"
 
 msgid "Who does what, across the six steps. Your side is highlighted up top. Own it well and the project moves."
 msgstr "Kto robi co, przez sześć kroków. Twoja strona jest wyróżniona u góry. Weź ją na siebie dobrze, a projekt posunie się do przodu."
+
+msgid "Who else may receive sandbox emails. Your team always does."
+msgstr "Kto jeszcze może otrzymywać e-maile sandbox. Twój zespół zawsze je otrzymuje."
 
 msgid "Who gets trained on what, in what format. Your part: protect the hands-on session time on your champions' calendars early. It's what slips most when companies get busy."
 msgstr "Kto otrzymuje szkolenie na temat czego, w jakim formacie. Twoja rola: zarezerwuj czas praktycznych sesji w kalendarzach swoich liderów jak najwcześniej. To właśnie najczęściej się przesuwane, gdy firmy są zajęte."
@@ -36688,6 +38010,9 @@ msgstr "Dlaczego ta linia jest odrzucana; wyświetlane na drukowanym cytacie i z
 msgid "Why this restore failed"
 msgstr "Dlaczego to przywrócenie nie powiodło się"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "Dlaczego to nie zostanie zamówione? Wnioskodawca to widzi."
+
 msgid "Will remain as a comment line"
 msgstr "Pozostanie jako linia komentarza"
 
@@ -36784,11 +38109,17 @@ msgstr "Praca ukończona"
 msgid "Work Complete"
 msgstr "Praca Ukończona"
 
+msgid "Work Date"
+msgstr "Data pracy"
+
 msgid "Work in process (WIP)"
 msgstr "Produkcja w toku"
 
 msgid "Work in progress"
 msgstr "Prace w toku"
+
+msgid "Work in Progress"
+msgstr "Produkcja w toku"
 
 msgid "Work in Progress (default)"
 msgstr "W toku (domyślnie)"
@@ -36820,6 +38151,12 @@ msgstr "Śledzenie zmian pracy jest aktywne."
 msgid "Work Site"
 msgstr "Miejsce pracy"
 
+msgid "Workers may pick any job"
+msgstr "Pracownicy mogą wybrać dowolne zlecenie produkcyjne"
+
+msgid "Workers must take the next job"
+msgstr "Pracownicy muszą podjąć następne zlecenie produkcyjne"
+
 msgid "Workflow"
 msgstr "Przepływ pracy"
 
@@ -36831,9 +38168,6 @@ msgstr "Przebieg przepływu pracy"
 
 msgid "Workflows"
 msgstr "Przepływy pracy"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "pracujący w {elsewhereStationNames}"
 
 msgid "Working sessions on configuration and data"
 msgstr "Sesje robocze dotyczące konfiguracji i danych"
@@ -36985,6 +38319,9 @@ msgstr "Masz {0} linii wyodrębnionych z pliku PDF, które nie są mapowane na �
 msgid "You haven't created any contacts yet."
 msgstr "Nie utworzyłeś jeszcze żadnych kontaktów."
 
+msgid "You haven't requested anything yet"
+msgstr "Nie złożono jeszcze żadnego wniosku"
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Utrzymujesz jednostkę w swoich księgach i amortyzujesz ją. Czynsz to przychód ze sprzedaży, gdy jest zarabiany."
 
@@ -37093,6 +38430,12 @@ msgstr "Twoje imię"
 msgid "Your organization requires an authenticator app."
 msgstr "Twoja organizacja wymaga aplikacji authenticator."
 
+msgid "Your own {integrationName} app"
+msgstr "Twoja własna aplikacja {integrationName}"
+
+msgid "Your own {integrationName} app ({ownClientId})"
+msgstr "Twoja własna aplikacja {integrationName} ({ownClientId})"
+
 msgid "Your own answer"
 msgstr "Twoja własna odpowiedź"
 
@@ -37111,6 +38454,9 @@ msgstr "Twój projekt od początku do końca: plan, bramy i wdrożenie"
 msgid "Your Project Team"
 msgstr "Twój Zespół Projektowy"
 
+msgid "Your Ramp app is missing"
+msgstr "Brakuje Twojej aplikacji Ramp"
+
 msgid "Your rate"
 msgstr "Twój kurs"
 
@@ -37119,6 +38465,9 @@ msgstr "Twoje rzeczywiste dane są załadowane i sprawdziłeś próbkę oraz ją
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "Twój powód i decyzja są zapisywane w dzienniku audytu."
+
+msgid "Your session has ended. Sign in again."
+msgstr "Twoja sesja wygasła. Zaloguj się ponownie."
 
 msgid "Your session was locked after inactivity."
 msgstr "Twoja sesja została zablokowana z powodu braku aktywności."
