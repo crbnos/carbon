@@ -16,6 +16,11 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
+  NumberDecrementStepper,
+  NumberField,
+  NumberIncrementStepper,
+  NumberInput,
+  NumberInputGroup,
   useDebounce
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
@@ -23,10 +28,10 @@ import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { parseDate } from "@internationalized/date";
 import { SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
-import { LuFilePen, LuTriangleAlert } from "react-icons/lu";
+import { LuFilePen, LuMinus, LuPlus, LuTriangleAlert } from "react-icons/lu";
 import { useSpinDelay } from "spin-delay";
 import { useDocumentEditModal } from "~/components/DocumentEditModal";
-import { Hidden, NumberControlled, Submit } from "~/components/Form";
+import { Hidden, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import PdfPreview from "~/components/PdfPreview";
 import SegmentedControl from "~/components/SegmentedControl";
@@ -45,6 +50,9 @@ import type { RentalAgreement } from "./types";
 const SPINNER_DELAY_MS = 300;
 // Stepping through N renders one PDF, for where the stepping stops.
 const PDF_DEBOUNCE_MS = 400;
+// − and + sit inside the field's border, full height, square.
+const STEPPER_BUTTON =
+  "w-9 flex-none rounded-none border-0 text-muted-foreground hover:bg-muted hover:text-foreground max-md:w-11";
 
 type Outcome = "Draft" | "Schedule";
 
@@ -145,22 +153,36 @@ function RentalInvoiceBody({
           value={invoice?.firstPeriodStart ?? ""}
         />
         <Hidden name="schedule" value={String(outcome === "Schedule")} />
+        <Hidden name="periods" value={String(periods)} />
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[320px_1fr]">
           <aside className="flex min-h-0 flex-col gap-6 overflow-y-auto border-border p-6 md:border-r">
             <Field label={t`Periods`}>
               <div className="flex items-center gap-2">
-                <div className="w-28">
-                  <NumberControlled
-                    name="periods"
-                    aria-label={t`Periods to invoice`}
-                    value={periods}
-                    onChange={choosePeriods}
-                    minValue={initialPeriods === 0 ? 0 : 1}
-                    maxValue={
-                      remainingPeriods ?? RENTAL_EARLY_INVOICE_MAX_PERIODS
-                    }
-                  />
-                </div>
+                <NumberField
+                  aria-label={t`Periods to invoice`}
+                  value={periods}
+                  onChange={(value) => {
+                    if (!Number.isNaN(value)) choosePeriods(value);
+                  }}
+                  minValue={initialPeriods === 0 ? 0 : 1}
+                  maxValue={
+                    remainingPeriods ?? RENTAL_EARLY_INVOICE_MAX_PERIODS
+                  }
+                  className="w-auto"
+                >
+                  <NumberInputGroup className="flex h-10 w-32 items-stretch overflow-hidden rounded-md border border-input shadow-xs transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 max-md:h-11">
+                    <NumberDecrementStepper className={STEPPER_BUTTON}>
+                      <LuMinus className="size-3.5" />
+                    </NumberDecrementStepper>
+                    <NumberInput
+                      borderless
+                      className="h-full min-w-0 flex-1 px-0 text-center tabular-nums shadow-none focus-visible:ring-0"
+                    />
+                    <NumberIncrementStepper className={STEPPER_BUTTON}>
+                      <LuPlus className="size-3.5" />
+                    </NumberIncrementStepper>
+                  </NumberInputGroup>
+                </NumberField>
                 {typeof remainingPeriods === "number" &&
                   periods !== remainingPeriods && (
                     <Button
