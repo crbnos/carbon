@@ -67,9 +67,10 @@ export function historyScope(
  * bills posted from that date, those posted before it that are still open,
  * every posted payment settling one of them or dated from that date, credit
  * memos and supplier credits from that date, and journals from that date.
- * An open document goes with its earlier cash payments. A credit applied to
- * it is not sent (credit-funded payments park Skipped), so until it is booked
- * there its open balance in the ledger is higher than Carbon's.
+ * An open document goes with its earlier cash payments, and with an earlier
+ * credit applied only to documents being sent. A credit also applied to an
+ * older closed document stays behind: sent whole, it would leave the party
+ * more credit in the ledger than in Carbon.
  *
  * @throws when a read fails: a partial list would send part of the history
  * and report it as the whole.
@@ -135,6 +136,56 @@ export async function collectHistoryCandidates(
           query.eq("status", "Posted").gte("memoDate", fromDate)
         )
       : [];
+  const taken = new Set(memos.map((memo) => memo.id));
+  for (const [on, target, party, ids] of [
+    [scope.creditMemo, "targetSalesInvoiceId", "customerId", invoice],
+    [scope.supplierCredit, "targetPurchaseInvoiceId", "supplierId", bill]
+  ] as const) {
+    if (!on) continue;
+    const sent = new Set(ids);
+    const applied = new Set<string>();
+    for (let i = 0; i < ids.length; i += SETTLEMENT_CHUNK) {
+      const settlements = await client
+        .from("invoiceSettlement")
+        .select("memoId")
+        .eq("companyId", companyId)
+        .not("memoId", "is", null)
+        .in(target, ids.slice(i, i + SETTLEMENT_CHUNK));
+      if (settlements.error) {
+        throw new Error("Failed to read credits for the history send");
+      }
+      for (const row of settlements.data ?? []) {
+        if (row.memoId && !taken.has(row.memoId)) applied.add(row.memoId);
+      }
+    }
+    const appliedIds = [...applied];
+    for (let i = 0; i < appliedIds.length; i += SETTLEMENT_CHUNK) {
+      const chunk = appliedIds.slice(i, i + SETTLEMENT_CHUNK);
+      const [posted, uses] = await Promise.all([
+        client
+          .from("memo")
+          .select("id, customerId, supplierId")
+          .eq("companyId", companyId)
+          .eq("status", "Posted")
+          .not(party, "is", null)
+          .in("id", chunk),
+        client
+          .from("invoiceSettlement")
+          .select("memoId, targetSalesInvoiceId, targetPurchaseInvoiceId")
+          .eq("companyId", companyId)
+          .in("memoId", chunk)
+      ]);
+      if (posted.error || uses.error) {
+        throw new Error("Failed to read credits for the history send");
+      }
+      const elsewhere = new Set(
+        uses.data
+          .filter((use) => !use[target] || !sent.has(use[target]))
+          .map((use) => use.memoId)
+      );
+      memos.push(...posted.data.filter((memo) => !elsewhere.has(memo.id)));
+    }
+  }
 
   const payment = new Set<string>();
   if (scope.payment) {
@@ -221,5 +272,5 @@ export function describeHistoryCandidates(
   if (listed.length === 0) {
     return `Nothing posted from ${fromDate}, and no open document before it, is left to send.`;
   }
-  return `Sends ${listed.join(", ")}: posted from ${fromDate}, or posted before it and still open, with their cash payments. Records already in the ledger are not sent again.`;
+  return `Sends ${listed.join(", ")}: posted from ${fromDate}, or posted before it and still open, with their cash payments and, where credits sync, the credits applied to them. Records already in the ledger are not sent again.`;
 }

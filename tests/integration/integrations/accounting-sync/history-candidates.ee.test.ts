@@ -9,6 +9,7 @@
 // payments of those.
 
 import { collectHistoryCandidates } from "@carbon/ee/accounting";
+import { seedBatch } from "@tests/helpers/company";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 
@@ -91,4 +92,77 @@ test("a history send takes nothing its integration does not push", async ({
     payment: [],
     journalEntry: []
   });
+});
+
+test("a history send takes an earlier credit applied only to what it sends", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const closed = await f.invoice();
+  const { companyId } = f;
+  const memo = (name: string) => `${companyId}-${name}`;
+  await seedBatch(f, async (trx) => {
+    for (const [id, status] of [
+      [f.invoiceId, "Partially Paid"],
+      [closed, "Paid"]
+    ] as const) {
+      await trx
+        .updateTable("salesInvoice")
+        .set({ postingDate: "2026-08-15", status })
+        .where("id", "=", id)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+    await trx
+      .insertInto("memo")
+      .values(
+        (["whole", "shared", "draft"] as const).map((name) => ({
+          id: memo(name),
+          memoId: name,
+          direction: "Credit" as const,
+          status: name === "draft" ? ("Draft" as const) : ("Posted" as const),
+          customerId: f.customerId,
+          memoDate: "2026-08-20",
+          currencyCode: "EUR",
+          exchangeRate: 1,
+          amount: 20,
+          companyId,
+          createdBy: "system"
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("invoiceSettlement")
+      .values(
+        [
+          ["whole", f.invoiceId],
+          ["shared", f.invoiceId],
+          ["shared", closed],
+          ["draft", f.invoiceId]
+        ].map(([name, targetSalesInvoiceId]) => ({
+          memoId: memo(name!),
+          targetSalesInvoiceId: targetSalesInvoiceId!,
+          sourceAmount: 10,
+          appliedAmount: 10,
+          sourceExchangeRate: 1,
+          targetExchangeRate: 1,
+          appliedDate: "2026-08-20",
+          companyId,
+          createdBy: "system"
+        }))
+      )
+      .execute();
+  });
+
+  const collect = async (creditMemo: boolean) =>
+    (
+      await collectHistoryCandidates(client, {
+        companyId,
+        fromDate: "2026-09-05",
+        scope: { ...NOTHING_ELSE, invoice: true, creditMemo }
+      })
+    ).creditMemo;
+  expect(await collect(true)).toEqual([memo("whole")]);
+  expect(await collect(false)).toEqual([]);
 });
