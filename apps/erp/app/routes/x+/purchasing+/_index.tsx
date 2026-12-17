@@ -64,6 +64,7 @@ import {
   LuCreditCard,
   LuEllipsisVertical,
   LuFile,
+  LuHandCoins,
   LuInbox,
   LuLayoutList,
   LuPackageSearch,
@@ -80,6 +81,7 @@ import {
   SupplierAvatar
 } from "~/components";
 import { CSVLink } from "~/components/CSVLink";
+import HeadlineMoney from "~/components/HeadlineMoney";
 import { useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import type { PurchaseInvoice } from "~/modules/invoicing/types";
@@ -228,6 +230,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const [
     openPurchaseOrders,
+    openPurchaseOrderTotal,
     openPurchaseInvoices,
     openSupplierQuotes,
     purchaseOrdersNeedingApproval,
@@ -248,6 +251,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
           .eq("companyId", companyId)
           .limit(10)
       : none,
+    can.purchaseOrders
+      ? api.purchasing.getOpenPurchaseOrderTotal({}).then(dataOrThrow)
+      : 0,
     can.purchaseInvoices
       ? client
           .from("purchaseInvoices")
@@ -334,6 +340,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       (kpi) => kpi.key
     ),
     openPurchaseOrders: openPurchaseOrders,
+    openPurchaseOrderTotal,
     openSupplierQuotes: openSupplierQuotes,
     openPurchaseInvoices: openPurchaseInvoices,
     purchaseOrdersNeedingApproval: {
@@ -366,6 +373,7 @@ export default function PurchaseDashboard() {
     can,
     kpis,
     openPurchaseOrders,
+    openPurchaseOrderTotal,
     openSupplierQuotes,
     openPurchaseInvoices,
     purchaseOrdersNeedingApproval,
@@ -562,7 +570,7 @@ export default function PurchaseDashboard() {
       <h1 className="sr-only">
         <Trans>Purchasing Dashboard</Trans>
       </h1>
-      <div className="grid w-full gap-4 grid-cols-1 lg:grid-cols-3 max-md:grid-cols-2 max-md:gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2">
+      <div className="grid w-full gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 max-md:grid-cols-2 max-md:gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2">
         {can.supplierQuotes && (
           <MetricCard
             icon={<LuPackageSearch />}
@@ -580,6 +588,23 @@ export default function PurchaseDashboard() {
             icon={<LuLayoutList />}
             title={<Trans>Open Purchase Orders</Trans>}
             value={openPurchaseOrders.count ?? 0}
+            to={`${
+              path.to.purchaseOrders
+            }?filter=status:in:${OPEN_PURCHASE_ORDER_STATUSES.join(",")}`}
+            linkLabel={t`View Open POs`}
+          />
+        )}
+
+        {can.purchaseOrders && (
+          <MetricCard
+            icon={<LuHandCoins />}
+            title={<Trans>Open Purchase Order Value</Trans>}
+            value={
+              <HeadlineMoney
+                value={openPurchaseOrderTotal}
+                currency={company.baseCurrencyCode}
+              />
+            }
             to={`${
               path.to.purchaseOrders
             }?filter=status:in:${OPEN_PURCHASE_ORDER_STATUSES.join(",")}`}

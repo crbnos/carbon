@@ -7,6 +7,10 @@ import type { PageGate } from "@carbon/database/access";
 import { invoiceLinePricing } from "@carbon/database/contract-schedule";
 import { equals, round } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
+import {
+  type ValueEdits,
+  withoutLockedValueEdits
+} from "@carbon/documents/template";
 import { getFileExtension } from "@carbon/files";
 import type { LeasePaymentTerms, Timing } from "@carbon/utils/lessor-lease";
 import {
@@ -1461,4 +1465,104 @@ export function contractInvoiceTotals(args: {
       taxPercents
     };
   });
+}
+
+/** One drafted invoice line, as the agreement's edit needs it. */
+export type RentalInvoiceEditLine = {
+  /** The invoice line's id: the key of its row in the invoice's edit. */
+  id: string;
+  rentalAgreementLineId: string | null;
+  rentalLineType: Database["public"]["Enums"]["rentalInvoiceLineType"] | null;
+  /** A rent line's period without its unit (`rentLinePeriodText`); null with
+   *  no period. */
+  periodText: string | null;
+};
+
+/** One line of a rental invoice that is not drafted yet, as its preview prints it. */
+export type RentalInvoicePreviewLine = RentalInvoiceEditLine & {
+  description: string;
+  unitPrice: number;
+  taxPercent: number;
+  taxCodeId: string | null;
+};
+
+/**
+ * The agreement edit's values as one drafted invoice prints them: each rent
+ * line of a unit with a saved row gets every value of that row. Changed wording
+ * prints the line's period (not its unit) below it, unless the row sets its own
+ * Line Details.
+ * The values the edit type locks, the invoice's dates among them, are dropped.
+ */
+export function rentalInvoiceValueEdits(
+  edits: ValueEdits | undefined,
+  lines: RentalInvoiceEditLine[]
+): ValueEdits {
+  const rows: Record<string, Record<string, string>> = {};
+  for (const line of lines) {
+    if (line.rentalLineType !== "Rent") continue;
+    const saved = edits?.rows?.[`line:${line.rentalAgreementLineId}`];
+    if (!saved) continue;
+    // The wording names the unit, so its details are the period alone; a line
+    // with no period (a Draft agreement's sample) gets none.
+    const period =
+      "line.description" in saved && !("line.details" in saved)
+        ? line.periodText
+        : null;
+    rows[`line:${line.id}`] = period
+      ? { ...saved, "line.details": period }
+      : saved;
+  }
+  return withoutLockedValueEdits("rentalAgreementInvoice", {
+    document: edits?.document,
+    rows
+  });
+}
+
+/** Where the dialog starts: 1 while a Pending period is left, else 0 (the
+ *  due charges alone). A unit treated as a sale is never invoiced early, so
+ *  its periods do not count. */
+export function initialInvoicePeriods(
+  lines: { id: string | null; lessorClassification: string | null }[],
+  periods: {
+    status: string | null;
+    isAdjustment: boolean | null;
+    rentalAgreementLineId: string | null;
+  }[]
+): number {
+  const saleLineIds = new Set(
+    lines
+      .filter((line) => line.lessorClassification === "Sale")
+      .map((line) => line.id)
+  );
+  const hasPendingPeriod = periods.some(
+    (period) =>
+      period.status === "Pending" &&
+      !period.isAdjustment &&
+      !saleLineIds.has(period.rentalAgreementLineId)
+  );
+  return hasPendingPeriod ? 1 : 0;
+}
+
+/**
+ * The refusal for confirming a service contract whose first unbilled day is
+ * more than a year before `today`: confirming invoices every period since then
+ * at once, so a mistyped start year drafts hundreds of invoices. A contract
+ * invoiced elsewhere before sets Billed Through to move that day.
+ *
+ * @returns The message, or null when the contract may be confirmed.
+ */
+export function contractBackBillingRefusal(args: {
+  startDate: string;
+  billedThrough: string | null;
+  today: string;
+}): string | null {
+  const firstUnbilled = args.billedThrough
+    ? parseDate(args.billedThrough).add({ days: 1 })
+    : parseDate(args.startDate);
+  if (
+    firstUnbilled.compare(parseDate(args.today).subtract({ years: 1 })) >= 0
+  ) {
+    return null;
+  }
+  return `Confirming would invoice every billing period from ${firstUnbilled.toString()} to today at once. Correct the start date, or set Billed Through to the last day already invoiced.`;
 }

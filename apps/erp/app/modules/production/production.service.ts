@@ -141,6 +141,7 @@ import {
   type SupersessionRow,
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
+import { rewriteValueEditRowKeys } from "@carbon/documents/template";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   deleteDemandProjections,
@@ -26313,11 +26314,12 @@ export async function getMethod(
         if (asRevision) {
           await copyDocumentEdit(trx, {
             companyId,
-            documentType: "quote",
-            fromId: sourceQuoteId,
-            toId: newQuoteId,
+            from: { documentType: "quote", documentId: sourceQuoteId },
+            to: { documentType: "quote", documentId: newQuoteId },
             userId,
-            rowIds: newLineIds
+            mapValueEdits: (edits) =>
+              edits &&
+              rewriteValueEditRowKeys(edits, (id) => newLineIds.get(id))
           });
         }
       });

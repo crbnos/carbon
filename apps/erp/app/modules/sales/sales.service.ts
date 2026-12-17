@@ -191,14 +191,16 @@ import {
   takeWithinFunding
 } from "@carbon/utils/project-billing";
 import {
+  earlyInvoiceAutomateOn,
   effectiveInvoiceAutomation,
   type InvoiceAutomation,
   type PlannedInvoice,
   planAgreementRentalInvoices,
-  RENTAL_HOLD_EARLY_INVOICE,
+  RENTAL_HOLD_UNSCHEDULED,
   type RentalInvoiceLineValues,
   rentalInvoiceTotals,
-  rentLineDescription
+  rentLineDescription,
+  rentLinePeriodText
 } from "@carbon/utils/rental-invoice-plan";
 import {
   billingHorizon,
@@ -235,6 +237,7 @@ import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
 import {
+  copyDocumentEdit,
   getCompany,
   getCompanySettings
 } from "~/modules/settings/settings.service";
@@ -362,11 +365,16 @@ import {
   SERVICE_RETURN_LINE_QUANTITY_MESSAGE
 } from "./sales.models";
 import { renderSalesOrderPdf } from "./sales.pdf";
-import type { CategoryMarkups, QuoteLinePriceSource } from "./sales.utils";
+import type {
+  CategoryMarkups,
+  QuoteLinePriceSource,
+  RentalInvoicePreviewLine
+} from "./sales.utils";
 import {
   applyPriceRules,
   asConfiguration,
   canDeleteRentalAgreement,
+  contractBackBillingRefusal,
   type ContractInvoiceTotal,
   type CustomerPortalRefusal,
   configuredQuoteBasePrice,
@@ -386,6 +394,7 @@ import {
   priceListOverrideScopes,
   priceOverrideScopeError,
   QUOTE_BASE_PRICE_SOURCES,
+  rentalInvoiceValueEdits,
   resolvePreservedQuoteLinePriceFields,
   saveIsCurrent,
   toMatchedRule,
@@ -9847,6 +9856,7 @@ function rentalAgreementTerms(
 ) {
   return {
     customerId: terms.customerId,
+    customerReference: terms.customerReference ?? null,
     customerLocationId: terms.customerLocationId,
     customerContactId: terms.customerContactId,
     salesPersonId: terms.salesPersonId,
@@ -10003,10 +10013,10 @@ export async function updateRentalAgreement(
     .single();
 }
 
-/** The payment terms, the tax code and percent, or the Rental Site of a
- *  Draft or Active agreement. Each invoice copies them when it is drafted, so
+/** The payment terms, the customer PO, the tax code and percent, or the
+ *  Rental Site of a Draft or Active agreement. Each invoice copies them when it is drafted, so
  *  a change reaches only the invoices drafted after it; drafted and posted
- *  invoices keep theirs. Writes the given field only — every other term stays
+ *  invoices keep theirs. Writes the given fields only — every other term stays
  *  locked once Active. The Rental Site must be the customer's. */
 export async function updateRentalAgreementInvoiceTerms(
   client: SupabaseClient<Database>,
@@ -10014,22 +10024,26 @@ export async function updateRentalAgreementInvoiceTerms(
     id: string;
     companyId: string;
     updatedBy: string;
-    terms:
-      | { paymentTermId: string | null }
-      | { taxPercent: number; taxCodeId: string | null }
-      | { customerLocationId: string | null };
+    terms: Partial<
+      Pick<
+        Database["public"]["Tables"]["rentalAgreement"]["Row"],
+        | "paymentTermId"
+        | "customerReference"
+        | "customerLocationId"
+        | "taxPercent"
+        | "taxCodeId"
+      >
+    >;
     /** The agreement's customer, which the Rental Site must belong to. */
     customerId: string;
   }
 ) {
-  if ("customerLocationId" in args.terms) {
-    const foreignSite = await refuseForeignRentalSite(client, {
-      companyId: args.companyId,
-      customerId: args.customerId,
-      customerLocationId: args.terms.customerLocationId
-    });
-    if (foreignSite) return foreignSite;
-  }
+  const foreignSite = await refuseForeignRentalSite(client, {
+    companyId: args.companyId,
+    customerId: args.customerId,
+    customerLocationId: args.terms.customerLocationId
+  });
+  if (foreignSite) return foreignSite;
 
   return client
     .from("rentalAgreement")
@@ -17627,6 +17641,7 @@ function pendingRentalPeriods(
       "p.rateUnitApplied",
       "p.isAdjustment",
       "p.voidedSalesInvoiceId",
+      "p.dueOn",
       "l.lessorClassification",
       "fa.name as assetName",
       "fa.serialNumber"
@@ -17634,6 +17649,73 @@ function pendingRentalPeriods(
     .where("l.rentalAgreementId", "=", agreementId)
     .where("p.companyId", "=", companyId)
     .where("p.status", "=", "Pending");
+}
+
+/**
+ * The sample invoice the agreement's Edit invoice document shows: one rent
+ * line per unit, keyed by the unit, priced and worded from its next Pending
+ * period. A unit with no Pending period (a Draft agreement) shows its name at 0.
+ */
+export async function getRentalAgreementSampleInvoiceLines(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; rentalAgreementId: string }
+): Promise<{ asOf: string | null; lines: RentalInvoicePreviewLine[] }> {
+  const { companyId, rentalAgreementId } = args;
+  const [agreement, units, periods] = await Promise.all([
+    db
+      .selectFrom("rentalAgreement")
+      .select(["billingCycle", "taxPercent", "taxCodeId", "exchangeRate"])
+      .where("id", "=", rentalAgreementId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("rentalAgreementLine as l")
+      .leftJoin("fixedAsset as fa", (join) =>
+        join
+          .onRef("fa.id", "=", "l.fixedAssetId")
+          .onRef("fa.companyId", "=", "l.companyId")
+      )
+      .select(["l.id", "fa.name as assetName", "fa.serialNumber"])
+      .where("l.rentalAgreementId", "=", rentalAgreementId)
+      .where("l.companyId", "=", companyId)
+      .orderBy("l.createdAt")
+      .orderBy("l.id")
+      .execute(),
+    pendingRentalPeriods(db, companyId, rentalAgreementId)
+      .where("p.isAdjustment", "=", false)
+      .orderBy("p.periodStart")
+      .execute()
+  ]);
+  if (!agreement) return { asOf: null, lines: [] };
+
+  // Periods come in `periodStart` order, so the first per line is its next.
+  const nextPeriod = new Map<string, (typeof periods)[number]>();
+  for (const period of periods) {
+    if (!nextPeriod.has(period.rentalAgreementLineId)) {
+      nextPeriod.set(period.rentalAgreementLineId, period);
+    }
+  }
+
+  const cycle = agreement.billingCycle;
+  const lines = units.map((unit) => {
+    const period = nextPeriod.get(unit.id);
+    return {
+      // The unit's own id: each sample line is its unit's rent line.
+      id: unit.id,
+      rentalAgreementLineId: unit.id,
+      rentalLineType: "Rent" as const,
+      description: period
+        ? rentLineDescription({ ...period, cycle })
+        : (unit.assetName ?? unit.serialNumber ?? ""),
+      periodText: period ? rentLinePeriodText({ ...period, cycle }) : null,
+      unitPrice: period
+        ? toBaseAmount(period.amount, agreement.exchangeRate)
+        : 0,
+      taxPercent: agreement.taxPercent,
+      taxCodeId: agreement.taxCodeId
+    };
+  });
+  return { asOf: periods[0]?.periodStart ?? null, lines };
 }
 
 /** An agreement's unbilled charges dated on or before `asOf`. */
@@ -18061,7 +18143,7 @@ async function draftAgreementInvoices(
       args,
       agreement,
       invoice.lines,
-      invoice.holdReason
+      { holdReason: invoice.holdReason, automateOn: null }
     );
     drafted.push({
       invoiceId,
@@ -18094,6 +18176,12 @@ export type EarlyRentalInvoicePreview = {
   /** The due early-return credits, net (a positive amount), drafted on their
    *  own credit memo; 0 when none is due. */
   earlyReturnCredit: number;
+  /** The day the daily run posts it, per the agreement's mode: the first
+   *  period's due date. Null when a person posts it (`holdReason`, or a mode
+   *  that never posts). */
+  postsOn: string | null;
+  /** Why it waits for a person, as the daily run would hold these lines. */
+  holdReason: string | null;
 };
 
 type EarlyRentalInvoiceArgs = {
@@ -18105,7 +18193,11 @@ type EarlyRentalInvoiceArgs = {
   /** The preview's `firstPeriodStart`: refuses when the first period to bill
    *  is another, because an earlier call billed it. Drafting periods
    *  (`periods` > 0) requires it, so a retry cannot bill the next ones. */
-  fromPeriodStart?: string | null;
+  fromPeriodStart?:
+    | string
+    | null /** False leaves the invoice a draft a person posts, even when the
+   *  agreement's Invoicing would post it on its due date. Default true. */;
+  schedule?: boolean;
 };
 
 /** Plans one invoice for the next `periods` Pending periods of each line of
@@ -18217,17 +18309,35 @@ async function planEarlyRentalInvoice(
     );
   }
 
-  // One combined invoice; the caller holds it. The adjustments never go on
-  // it (`planAgreementRentalInvoices`).
+  const companySettings = await trx
+    .selectFrom("companySettings")
+    .select("invoiceAutomation")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  const mode = effectiveInvoiceAutomation(
+    agreement.invoiceAutomation,
+    companySettings?.invoiceAutomation ?? "Draft Only"
+  );
+  // One combined invoice, held when the daily run would hold any invoice it
+  // drafts from these lines. The adjustments never go on it
+  // (`planAgreementRentalInvoices`).
   const { planned, agreementTaxPercent } = await planRentalRows(trx, {
     companyId,
     agreement,
-    mode: "Draft Only",
+    mode,
     asOf: today,
     periods: [...next.periods, ...adjustments],
     charges
   });
-  const lines = planned[0]?.lines ?? [];
+  const lines = planned.flatMap((invoice) => invoice.lines);
+  const holdReason =
+    planned.find((invoice) => invoice.holdReason)?.holdReason ?? null;
+  const { automateOn, postsOn } = earlyInvoiceAutomateOn({
+    dueOns: next.periods.map((period) => period.dueOn),
+    today,
+    mode,
+    holdReason
+  });
   if (lines.length === 0 && adjustments.length === 0) {
     throw new RentalEarlyInvoiceRefusal(
       "Nothing is left to invoice on this agreement"
@@ -18242,13 +18352,16 @@ async function planEarlyRentalInvoice(
     earlyReturnCredit: round(
       -adjustments.reduce((sum, row) => sum + Number(row.amount), 0),
       decimals
-    )
+    ),
+    postsOn,
+    holdReason
   };
   return {
     agreement,
     lines,
     credit: { adjustments, decimals, taxPercent: agreementTaxPercent },
-    preview
+    preview,
+    automateOn
   };
 }
 
@@ -18315,8 +18428,9 @@ export async function previewEarlyRentalInvoice(
   });
 }
 
-/** Drafts the early invoice, held so the daily automation never posts it,
- *  whatever the mode or who drafted it. With an early-return credit due it
+/** Drafts the early invoice. Under a mode that posts, the daily run posts
+ *  (and sends) it on its first period's due date unless its lines would be
+ *  held; a person may post it sooner. With an early-return credit due it
  *  also drafts the credit memo, and refuses, writing nothing, unless
  *  `canDraftCreditMemo`. */
 export async function draftEarlyRentalInvoice(
@@ -18338,11 +18452,8 @@ export async function draftEarlyRentalInvoice(
     );
   }
   return db.transaction().execute(async (trx) => {
-    const { agreement, lines, credit, preview } = await planEarlyRentalInvoice(
-      trx,
-      args,
-      true
-    );
+    const { agreement, lines, credit, preview, automateOn } =
+      await planEarlyRentalInvoice(trx, args, true);
     // Before anything is written, so a refusal also rolls back the cut periods.
     if (credit.adjustments.length > 0 && !args.canDraftCreditMemo) {
       throw new RentalCreditMemoForbidden(
@@ -18355,21 +18466,31 @@ export async function draftEarlyRentalInvoice(
       asOf: args.today,
       rentalAgreementId: args.rentalAgreementId
     };
+    // Unscheduled under a mode that posts: held, so the daily run never
+    // takes it. Under one that does not, it is a draft already.
+    const unscheduled = args.schedule === false && preview.postsOn !== null;
     const invoiceId =
       lines.length > 0
-        ? await insertRentalInvoice(
-            trx,
-            generation,
-            agreement,
-            lines,
-            RENTAL_HOLD_EARLY_INVOICE
-          )
+        ? await insertRentalInvoice(trx, generation, agreement, lines, {
+            holdReason: unscheduled
+              ? RENTAL_HOLD_UNSCHEDULED
+              : preview.holdReason,
+            automateOn: unscheduled ? null : automateOn
+          })
         : null;
     const creditMemoId =
       credit.adjustments.length > 0
         ? await insertRentalCreditMemo(trx, generation, agreement, credit)
         : null;
-    return { ...preview, invoiceId, creditMemoId };
+    return {
+      ...preview,
+      ...(unscheduled && {
+        postsOn: null,
+        holdReason: RENTAL_HOLD_UNSCHEDULED
+      }),
+      invoiceId,
+      creditMemoId
+    };
   });
 }
 
@@ -18504,7 +18625,12 @@ async function insertRentalInvoice(
   args: RentalInvoiceGenerationArgs,
   agreement: RentalAgreementRecord,
   lines: LineValues[],
-  holdReason: string | null
+  draft: {
+    holdReason: string | null;
+    /** A person's early invoice: the day the daily run takes it, if its
+     *  agreement's Invoicing posts then and it carries no hold. */
+    automateOn: string | null;
+  }
 ): Promise<string> {
   const { companyId, asOf, userId } = args;
 
@@ -18534,6 +18660,7 @@ async function insertRentalInvoice(
       invoiceCustomerLocationId: agreement.customerLocationId,
       locationId: agreement.locationId,
       paymentTermId: agreement.paymentTermId,
+      customerReference: agreement.customerReference,
       currencyCode: agreement.currencyCode,
       exchangeRate: agreement.exchangeRate,
       dateIssued: asOf,
@@ -18542,7 +18669,8 @@ async function insertRentalInvoice(
       totalTax,
       totalAmount,
       opportunityId: opportunity.id,
-      automationHoldReason: holdReason,
+      automationHoldReason: draft.holdReason,
+      automateOn: draft.automateOn,
       companyId,
       createdBy: userId
     })
@@ -18562,10 +18690,10 @@ async function insertRentalInvoice(
     })
     .execute();
 
-  await trx
+  const insertedLines = await trx
     .insertInto("salesInvoiceLine")
     .values(
-      lines.map((line, index) => ({
+      lines.map(({ periodText: _, ...line }, index) => ({
         invoiceId: invoice.id,
         invoiceLineType: "Rental" as const,
         rentalAgreementId: agreement.id,
@@ -18581,6 +18709,7 @@ async function insertRentalInvoice(
         createdBy: userId
       }))
     )
+    .returning(["id", "sortOrder"])
     .execute();
 
   // Stamp what was billed with the line that billed it.
@@ -18613,6 +18742,26 @@ async function insertRentalInvoice(
     .where("sil.invoiceId", "=", invoice.id)
     .where("c.companyId", "=", companyId)
     .execute();
+
+  const lineIdBySortOrder = new Map(
+    insertedLines.map((row) => [row.sortOrder, row.id])
+  );
+  // In the drafting transaction, before any post, PDF or email reads it.
+  await copyDocumentEdit(trx, {
+    companyId,
+    from: { documentType: "rentalAgreementInvoice", documentId: agreement.id },
+    to: { documentType: "salesInvoice", documentId: invoice.id },
+    userId,
+    mapValueEdits: (edits) =>
+      rentalInvoiceValueEdits(
+        edits,
+        // RETURNING promises no order: each line's id by its sortOrder.
+        lines.map((line, index) => ({
+          ...line,
+          id: lineIdBySortOrder.get(index + 1)!
+        }))
+      )
+  });
 
   return invoice.id;
 }
@@ -23194,6 +23343,15 @@ async function confirm(
     );
     if (problems.length > 0)
       throw new ValidationRefusal({ message: problems.join("; ") });
+
+    if (contract.billingBasis !== "Project") {
+      const backBilling = contractBackBillingRefusal({
+        startDate: contract.startDate,
+        billedThrough: contract.billedThrough,
+        today: payload.asOf
+      });
+      if (backBilling) throw new ValidationRefusal({ message: backBilling });
+    }
 
     const terms = toTerms(contract);
     const through = horizon(terms, payload.asOf);

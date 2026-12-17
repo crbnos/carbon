@@ -19,6 +19,7 @@ import {
   getTaxTotal,
   getTotal
 } from "../../utils/sales-invoice";
+import { getMoneyFormatter } from "../../utils/shared";
 import {
   addressVars,
   companyVars,
@@ -28,34 +29,42 @@ import {
 } from "./textVars";
 import type { SalesInvoiceData } from "./types";
 
+/** The `SalesInvoicePDF` props a Sales Invoice's merge fields read. */
+export type SalesInvoiceVarsProps = Pick<
+  SalesInvoiceData,
+  | "salesInvoice"
+  | "salesInvoiceLines"
+  | "salesInvoiceLocations"
+  | "salesInvoiceShipment"
+  | "salesOrderIds"
+  | "paymentTerms"
+  | "shippingMethods"
+  | "shippingTerms"
+  | "company"
+  | "formats"
+> & {
+  currencyDecimals?: number | null;
+  sellerRegistration?: string | null;
+};
+
 /**
  * Build the merge-field variable map for a Sales Invoice. Tokens here must stay
  * in sync with `SALES_INVOICE_MERGE_FIELDS` in template/merge.ts (the catalog
  * the editor offers). Missing values resolve to "" so a token never prints raw.
  */
 export function buildSalesInvoiceVars(
-  data: Pick<
-    SalesInvoiceData,
-    | "salesInvoice"
-    | "salesInvoiceLines"
-    | "salesInvoiceLocations"
-    | "salesInvoiceShipment"
-    | "salesOrderIds"
-    | "paymentTerms"
-    | "shippingMethods"
-    | "shippingTerms"
-    | "company"
-    | "currencyCode"
-    | "formats"
-    | "numberFormatter"
-    | "sellerRegistration"
-  >
+  data: SalesInvoiceVarsProps
 ): Record<MergeToken<"salesInvoice">, string> {
   const inv = data.salesInvoice;
   const lines = data.salesInvoiceLines;
   const loc = data.salesInvoiceLocations;
   const shipment = data.salesInvoiceShipment;
-  const money = (v: number) => data.numberFormatter.format(v);
+  const currencyCode = inv.currencyCode ?? data.company.baseCurrencyCode;
+  const numberFormatter = getMoneyFormatter(
+    data.formats,
+    data.currencyDecimals
+  );
+  const money = (v: number) => numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
     formatDocumentDate(v, data.formats);
 
@@ -93,7 +102,7 @@ export function buildSalesInvoiceVars(
     "invoice.dateIssued": date(inv?.dateIssued),
     "invoice.dateDue": date(inv?.dateDue),
     "invoice.customerReference": str(inv?.customerReference),
-    "invoice.currency": str(data.currencyCode),
+    "invoice.currency": str(currencyCode),
     "invoice.salesOrders": (data.salesOrderIds ?? []).join(", "),
     "invoice.paymentTerms": str(
       data.paymentTerms?.find((term) => term.id === inv?.paymentTermId)?.name
