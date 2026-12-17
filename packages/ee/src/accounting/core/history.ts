@@ -12,6 +12,7 @@ import {
   purchaseInvoiceStatus,
   salesInvoiceStatus
 } from "@carbon/database/lifecycle";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PAYMENT_PUSH_PROVIDERS } from "./payment-syncer";
 import { resolveSyncConfig } from "./service";
@@ -170,26 +171,28 @@ export async function collectHistoryCandidates(
     for (const row of settlements.data) {
       if (row.memoId && !taken.has(row.memoId)) applied.add(row.memoId);
     }
-    const appliedIds = [...applied];
-    for (let i = 0; i < appliedIds.length; i += ID_CHUNK) {
-      const chunk = appliedIds.slice(i, i + ID_CHUNK);
-      const [posted, uses] = await Promise.all([
-        client
-          .from("memo")
-          .select("id, customerId, supplierId")
-          .eq("companyId", companyId)
-          .eq("status", "Posted")
-          .not(party, "is", null)
-          .in("id", chunk),
-        fetchAllByIds(chunk, (batch) =>
+    const pages = await Promise.all(
+      chunkArray([...applied], ID_CHUNK).map((chunk) =>
+        Promise.all([
           client
-            .from("invoiceSettlement")
-            .select("memoId, targetSalesInvoiceId, targetPurchaseInvoiceId")
+            .from("memo")
+            .select("id, customerId, supplierId")
             .eq("companyId", companyId)
-            .in("memoId", batch)
-            .order("id")
-        )
-      ]);
+            .eq("status", "Posted")
+            .not(party, "is", null)
+            .in("id", chunk),
+          fetchAllByIds(chunk, (batch) =>
+            client
+              .from("invoiceSettlement")
+              .select("memoId, targetSalesInvoiceId, targetPurchaseInvoiceId")
+              .eq("companyId", companyId)
+              .in("memoId", batch)
+              .order("id")
+          )
+        ])
+      )
+    );
+    for (const [posted, uses] of pages) {
       if (posted.error || uses.error) {
         throw new Error("Failed to read credits for the history send");
       }
@@ -230,14 +233,17 @@ export async function collectHistoryCandidates(
         if (row.paymentId) settling.add(row.paymentId);
       }
     }
-    const settlingIds = [...settling];
-    for (let i = 0; i < settlingIds.length; i += ID_CHUNK) {
-      const posted = await client
-        .from("payment")
-        .select("id")
-        .eq("companyId", companyId)
-        .eq("status", "Posted")
-        .in("id", settlingIds.slice(i, i + ID_CHUNK));
+    const pages = await Promise.all(
+      chunkArray([...settling], ID_CHUNK).map((chunk) =>
+        client
+          .from("payment")
+          .select("id")
+          .eq("companyId", companyId)
+          .eq("status", "Posted")
+          .in("id", chunk)
+      )
+    );
+    for (const posted of pages) {
       if (posted.error) {
         throw new Error("Failed to read payments for the history send");
       }

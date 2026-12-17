@@ -21,6 +21,7 @@ import {
   DOCUMENT_SYNC_FAMILY,
   type GlobalSyncConfig,
   HISTORY_SEND_PROVIDERS,
+  loadExternalBillJournalIds,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
   type PostingSyncFamily,
@@ -48,7 +49,6 @@ import {
   insertTerminalSyncOperations,
   isJournalEntryPostingEnabled,
   loadChargePolicyInputs,
-  loadExternalBillJournalIds,
   resolveMemoJournalParty,
   resolvePaymentJournalFamily,
   type SyncOperationRequest,
@@ -707,17 +707,21 @@ async function loadPaymentsPostedElsewhere(
     );
   });
 
-  const linked = new Set<string>();
   const documentIds = [...new Set(settled.map((row) => row.documentId))];
-  for (const documentIdChunk of chunkArray(documentIds, 100)) {
-    const links = await client
-      .from("externalIntegrationMapping")
-      .select("entityType, entityId")
-      .eq("companyId", args.companyId)
-      .eq("integration", args.providerId)
-      .in("entityType", ["invoice", "bill", "reimbursement"])
-      .not("externalId", "is", null)
-      .in("entityId", documentIdChunk);
+  const pages = await Promise.all(
+    chunkArray(documentIds, 100).map((documentIdChunk) =>
+      client
+        .from("externalIntegrationMapping")
+        .select("entityType, entityId")
+        .eq("companyId", args.companyId)
+        .eq("integration", args.providerId)
+        .in("entityType", ["invoice", "bill", "reimbursement"])
+        .not("externalId", "is", null)
+        .in("entityId", documentIdChunk)
+    )
+  );
+  const linked = new Set<string>();
+  for (const links of pages) {
     if (links.error) {
       throw new Error(
         `Failed to load settled-document links: ${links.error.message}`

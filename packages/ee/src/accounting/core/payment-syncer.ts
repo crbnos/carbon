@@ -612,19 +612,20 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         ) &&
         (await this.sendsPaymentsWhole()) &&
         // One that began as a payment per document is finished that way.
-        !(await this.hasSettlementLinks(entityId))
+        !(await this.hasSettlementLinks(toSend.map((item) => item.key)))
       ) {
         const contexts = toSend.flatMap((item) => item.contexts);
         toSend.splice(0, toSend.length, { key: entityId, contexts });
       }
 
       let firstRemoteId: string | null = null;
+      const linked = await this.mappingService.getByEntities(
+        "payment",
+        toSend.map((item) => item.key),
+        this.provider.id
+      );
       for (const { key, contexts } of toSend) {
-        const covered = await this.mappingService.getByEntity(
-          "payment",
-          key,
-          this.provider.id
-        );
+        const covered = linked.get(key);
         if (covered?.externalId) {
           firstRemoteId ??= covered.externalId;
           continue;
@@ -668,19 +669,19 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     }
   }
 
-  /** Whether part of the payment was already sent, one document at a time. */
-  private async hasSettlementLinks(paymentId: string): Promise<boolean> {
+  /**
+   * Whether part of the payment was already sent, one document at a time:
+   * any of its settlement keys is linked. Exact keys, so the mapping's unique
+   * index serves the read.
+   */
+  private async hasSettlementLinks(keys: string[]): Promise<boolean> {
     const link = await this.database
       .selectFrom("externalIntegrationMapping")
       .select("id")
       .where("companyId", "=", this.companyId)
       .where("integration", "=", this.provider.id)
       .where("entityType", "=", "payment")
-      .where(
-        sql<string>`split_part("entityId", ${SETTLEMENT_KEY_SEPARATOR}, 1)`,
-        "=",
-        paymentId
-      )
+      .where("entityId", "in", keys)
       .limit(1)
       .executeTakeFirst();
     return link !== undefined;

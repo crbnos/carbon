@@ -7,7 +7,10 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
-import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import {
+  accountingSyncOperationStatus,
+  MoveRefusedError
+} from "@carbon/database/lifecycle";
 import { datetime } from "@carbon/utils/datetime";
 import type { JournalEntrySyncErrorCode } from "./posting";
 
@@ -32,6 +35,8 @@ export type RecreateRemoteOutcome =
  * @param isDeleted - Asks the provider whether the linked record is gone. It
  * must throw when it cannot tell: dropping the link of a record that is still
  * there makes a second one.
+ * @throws MoveRefusedError when the operation could not move back to Pending;
+ * the link stays.
  */
 export async function recreateDeletedRemote(
   db: Kysely<KyselyDatabase>,
@@ -90,7 +95,7 @@ export async function recreateDeletedRemote(
       .where("integration", "=", integration)
       .where("entityType", "=", entityType)
       .where("entityId", "=", entityId)
-      .where("status", "in", ["Pending", "In Flight"])
+      .where("status", "in", accountingSyncOperationStatus.sets.live)
       .executeTakeFirst();
     if (live) return "already-queued";
 
@@ -104,7 +109,7 @@ export async function recreateDeletedRemote(
       .executeTakeFirst();
     if (!unlinked) return "not-waiting";
 
-    await trx
+    const queued = await trx
       .updateTable("accountingSyncOperation")
       .set({
         status: "Pending",
@@ -114,7 +119,14 @@ export async function recreateDeletedRemote(
       .where("id", "=", args.operationId)
       .where("companyId", "=", companyId)
       .where("status", "in", accountingSyncOperationStatus.from("Pending"))
-      .execute();
+      .returning("id")
+      .executeTakeFirst();
+    // Throwing rolls the unlink back with it.
+    if (!queued) {
+      throw new MoveRefusedError(
+        accountingSyncOperationStatus.refusal("Failed", "Pending")
+      );
+    }
     return "queued";
   });
 }

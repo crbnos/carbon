@@ -183,6 +183,22 @@ describe("dependencyFailure", () => {
     ).toMatchObject({ errorCode: "DEPENDENCY_FAILED", warning: false });
   });
 
+  it("passes a refused connection through as the document's own failure", () => {
+    const refused = {
+      errorCode: "AUTH_REVOKED" as const,
+      message: "The connection was revoked",
+      warning: true
+    };
+    expect(
+      dependencyFailure({
+        type: "customer",
+        localId: "cust_1",
+        skipped: false,
+        cause: refused
+      })
+    ).toBe(refused);
+  });
+
   it("says when the record's sync is turned off", () => {
     expect(
       dependencyFailure({

@@ -25,7 +25,6 @@ import {
 } from "./external-mapping";
 import type {
   AccountingSyncSchema,
-  LedgerProfile,
   BillLineSchema,
   BillSchema,
   ContactSchema,
@@ -50,7 +49,9 @@ import type {
   SyncOperationTriggerSchema,
   SyncProviderID
 } from "./models";
+import type { LedgerProfile } from "./organization-change";
 import {
+  isJournalEntrySyncFailure,
   JournalEntrySyncError,
   type JournalEntrySyncFailure,
   providerAuthFailure
@@ -283,28 +284,29 @@ export function dependencyFailure(args: {
   skipped: boolean;
   cause: unknown;
 }): JournalEntrySyncFailure {
+  const { cause } = args;
+  const fields = typeof cause === "object" && cause !== null ? cause : null;
   // A refused connection is the problem, not the record that met it.
-  const causeCode =
-    args.cause && typeof args.cause === "object" && "errorCode" in args.cause
-      ? String((args.cause as { errorCode: unknown }).errorCode)
-      : null;
-  if (causeCode === "AUTH_REVOKED" || causeCode === "AUTH_FORBIDDEN") {
-    return args.cause as JournalEntrySyncFailure;
+  if (
+    isJournalEntrySyncFailure(fields) &&
+    (fields.errorCode === "AUTH_REVOKED" ||
+      fields.errorCode === "AUTH_FORBIDDEN")
+  ) {
+    return fields;
   }
+  const causeCode =
+    fields && "errorCode" in fields ? String(fields.errorCode) : null;
   const reason =
-    args.cause && typeof args.cause === "object" && "message" in args.cause
-      ? String((args.cause as { message: unknown }).message)
-      : typeof args.cause === "string"
-        ? args.cause
+    fields && "message" in fields
+      ? String(fields.message)
+      : typeof cause === "string"
+        ? cause
         : args.skipped
           ? "its sync is turned off"
           : "no remote id was returned";
   // A person's fix (a duplicate name, an unmapped account) parks a Warning;
   // anything else (a rate limit, a dropped connection) is a Failed retry.
-  const fixable =
-    !!args.cause &&
-    typeof args.cause === "object" &&
-    (args.cause as { warning?: unknown }).warning === true;
+  const fixable = !!fields && "warning" in fields && fields.warning === true;
   return {
     errorCode: "DEPENDENCY_FAILED",
     warning: args.skipped || fixable,
