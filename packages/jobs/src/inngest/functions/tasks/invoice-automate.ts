@@ -20,13 +20,18 @@ import { inngest } from "../../client";
  * drafted, and by the invoice's Send action with `resend: true` to retry a
  * failed send — through Stripe when that is the configured mode, else by
  * email. The daily recurring-billing job runs the same steps inline. One run
- * per invoice at a time; every step is idempotent.
+ * per contract at a time for a contract's invoices, else per invoice: posting
+ * a contract invoice checks the contract lines' revenue position, and two
+ * postings at once refuse each other. Every step is idempotent.
  */
 export const invoiceAutomateFunction = inngest.createFunction(
   {
     id: "invoice-automate",
     retries: 2,
-    concurrency: { key: "event.data.invoiceId", limit: 1 },
+    concurrency: {
+      key: "has(event.data.contractId) ? event.data.contractId : event.data.invoiceId",
+      limit: 1
+    },
     triggers: { event: "carbon/invoice.automate" }
   },
   async ({ event, step, logger }) => {

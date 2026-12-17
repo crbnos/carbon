@@ -1206,6 +1206,8 @@ export type Events = {
        * via Stripe when that is the effective mode, else by email.
        */
       resend?: boolean;
+      /** Set for a contract's invoices, so they post one at a time. */
+      contractId?: string;
     };
   };
 };
