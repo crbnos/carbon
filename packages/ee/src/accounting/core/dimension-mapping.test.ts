@@ -146,13 +146,14 @@ describe("validateDimensionSlots", () => {
     { id: "department", label: "Department" }
   ];
 
-  it("rejects unknown provider targets", () => {
-    const errors = validateDimensionSlots({
-      slots: [{ dimensionId: "dim_loc", target: "tracking:abc" }],
-      targets
-    });
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain('Unknown provider target "tracking:abc"');
+  it("rejects a target the provider does not offer, naming the ones it does", () => {
+    const slots = [{ dimensionId: "dim_loc", target: "Class" }];
+    expect(validateDimensionSlots({ slots, targets })).toEqual([
+      'Unknown provider target "Class". The provider offers: class, department.'
+    ]);
+    expect(validateDimensionSlots({ slots, targets: [] })).toEqual([
+      'Unknown provider target "Class". The provider offers none.'
+    ]);
   });
 
   it("rejects a dimension slotted twice", () => {

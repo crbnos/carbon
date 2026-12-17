@@ -6,12 +6,15 @@
 
 // The QuickBooks Online settings screens, end to end but for Intuit's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
-import { type Company } from "@tests/helpers/company";
+import { type Company, USER } from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test as base } from "@tests/helpers/test";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 // The callback reads the stored integration through `api`, bound here.
 import "~/modules/carbon.server";
+import * as settings from "~/modules/settings/settings.server";
+import { upsertCompanyIntegration } from "~/modules/settings/settings.service";
 import { loader as oauthCallback } from "~/routes/api+/integrations.quickbooks.oauth";
 
 /** Intuit's answer to a read of `/v3/company/<realm>/<path>` or a token call. */
@@ -46,6 +49,29 @@ const refused = () =>
     { Fault: { Error: [{ Message: "refused" }] } },
     { status: 400 }
   );
+
+/** An install as the callback leaves it, its tokens in the vault. */
+const connect = async (company: Company, id = "quickbooks") => {
+  const saved = await upsertCompanyIntegration(getTestServiceRoleClient(), {
+    id,
+    active: true,
+    metadata: {
+      credentials: {
+        type: "oauth2",
+        accessToken: "access",
+        refreshToken: "refresh",
+        expiresAt: "2999-01-01T00:00:00.000Z",
+        providerMetadata: { realmId: "realm-1", tenantId: "tenant-1" }
+      },
+      settings: { syncEnabled: false }
+    },
+    companyId: company.companyId,
+    updatedBy: USER
+  });
+  if (saved.error) throw saved.error;
+};
+
+const INTEGRATIONS = { "settings.integrations": "all" } as const;
 
 const test = base.extend("session", async ({ company }) =>
   employeeSession(company, [
@@ -126,4 +152,28 @@ describe("the QuickBooks connection", () => {
       });
     }
   );
+});
+
+describe("dimension sync", () => {
+  test("names the targets QuickBooks offers when it refuses one", async ({
+    as,
+    company
+  }) => {
+    await connect(company);
+
+    const result = await settings.updateDimensionSync(
+      as.employee(INTEGRATIONS),
+      {
+        integrationId: "quickbooks",
+        slots: [{ dimensionId: "location", target: "Class" }],
+        onUnmappedDimensionValue: "warn"
+      }
+    );
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message:
+        'Invalid dimension slot configuration. Unknown provider target "Class". The provider offers: class, department.'
+    });
+  });
 });

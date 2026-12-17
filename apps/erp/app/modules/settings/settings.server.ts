@@ -3338,8 +3338,9 @@ export const saveAccountMappings = defineServiceFn({
  *
  * @remarks
  * Each slot pairs a Carbon dimension with one of the provider's analytics
- * targets; the slots are checked against the targets the provider declares
- * and its slot limit. No slots turns dimension sync off. Unmapped values are
+ * targets, by the target's id ("class" or "department" on QuickBooks Online);
+ * the slots are checked against the targets the provider declares and its
+ * slot limit. No slots turns dimension sync off. Unmapped values are
  * warned about or dropped.
  *
  * @mcp
@@ -3376,8 +3377,7 @@ export const updateDimensionSync = defineServiceFn({
     });
     if (slotErrors.length > 0) {
       return new RuleRefusal({
-        message: "Invalid dimension slot configuration",
-        cause: slotErrors.join(" ")
+        message: `Invalid dimension slot configuration. ${slotErrors.join(" ")}`
       });
     }
 
