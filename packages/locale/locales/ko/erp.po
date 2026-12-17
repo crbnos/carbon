@@ -1278,16 +1278,16 @@ msgid "{methodsMissingPullFrom, plural, one {# active method has materials with 
 msgstr "{methodsMissingPullFrom, plural, one {# 개의 활성 방법이 출처가 없는 자재를 포함합니다} other {# 개의 활성 방법이 출처가 없는 자재를 포함합니다}}"
 
 msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
-msgstr ""
+msgstr "{mismatchCount, plural, one {합계가 일치하지 않는 달 #개월} other {합계가 일치하지 않는 달 #개월}}"
 
 msgid "{missing} missing"
 msgstr "{missing} 누락됨"
 
 msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
-msgstr ""
+msgstr "{missingCount, plural, one {제공업체에 없는 전표 #건} other {제공업체에 없는 전표 #건}}"
 
 msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
-msgstr ""
+msgstr "{missingCount, plural, one {누락된 전표 #건} other {누락된 전표 #건}}, {mismatchCount, plural, one {일치하지 않는 달 #개월} other {일치하지 않는 달 #개월}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {선택한 부품 #개에 공급업체가 필요합니다. 공급업체를 선택하거나 선택을 해제하세요.} other {선택한 부품 #개에 공급업체가 필요합니다. 공급업체를 선택하거나 선택을 해제하세요.}}"
@@ -3205,7 +3205,7 @@ msgid "Active"
 msgstr "활성"
 
 msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
-msgstr ""
+msgstr "연결되지 않은 활성 고객과 공급업체는 제공업체에 생성됩니다. 이미 있는 항목을 연결하려면 먼저 가져오세요."
 
 msgid "Active Jobs"
 msgstr "진행 중인 작업 지시"
@@ -4197,7 +4197,7 @@ msgid "Always"
 msgstr "항상"
 
 msgid "Always on"
-msgstr ""
+msgstr "항상 켜짐"
 
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "항상 전송됨 — 모든 알림이 벨 메뉴에 표시됩니다."
@@ -7123,7 +7123,7 @@ msgid "Carbon account"
 msgstr "Carbon 계정"
 
 msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
-msgstr ""
+msgstr "Carbon은 이전 회사의 고객, 공급업체, 품목, 문서, 계정, 세금 코드, 차원에 대한 연결을 지우고, 해당 회사의 미완료 동기화 작업을 건너뛰며, 대사 결과를 삭제합니다. 그런 다음 계정과 세금 코드를 다시 매핑합니다. 이 작업은 취소할 수 없습니다."
 
 msgid "Carbon client is not available"
 msgstr "Carbon 클라이언트를 사용할 수 없음"
@@ -8675,7 +8675,7 @@ msgid "Connected to"
 msgstr "연결 대상"
 
 msgid "Connected to another company than the one Carbon's links belong to."
-msgstr ""
+msgstr "Carbon의 연결이 속한 회사와 다른 회사에 연결되어 있습니다."
 
 msgid "Connection"
 msgstr "연결"
@@ -9583,7 +9583,7 @@ msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government 연동을 저장할 수 없습니다."
 
 msgid "Couldn't save the QuickBooks connection"
-msgstr ""
+msgstr "QuickBooks 연결을 저장할 수 없습니다"
 
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp 연결을 저장할 수 없습니다"
@@ -10477,7 +10477,7 @@ msgid "Customers"
 msgstr "고객"
 
 msgid "Customers to create"
-msgstr ""
+msgstr "생성할 고객"
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "{fromCode}(으)로 설정된 고객, 공급업체, 공급업체 부품 및 은행 계좌. 그 외에는 {toCode}(으)로 이동합니다."
@@ -15635,7 +15635,7 @@ msgid "Go-live and acceptance sign-off"
 msgstr "도입 및 승인 서명"
 
 msgid "Go-live date"
-msgstr ""
+msgstr "가동 시작일"
 
 msgid "Go-Live Date"
 msgstr "운영 개시 날짜"
@@ -19200,7 +19200,7 @@ msgid "Map each Carbon tax code to a provider tax rate, once for sales and once 
 msgstr "각 Carbon 세금 코드를 제공업체 세율에 매핑하세요. 판매용과 구매용을 각각 한 번씩 매핑합니다. 전송된 문서에는 매핑된 세율로 계산한 Carbon의 세액이 담겨 전송됩니다. 리버스 차지 코드는 판매에 세금을 부과하지 않으므로, 영세율 EC 판매와 같은 0% 세율에 매핑하세요. 구매 문서는 세금 없이 전송되며 세율 매핑이 필요 없습니다."
 
 msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
-msgstr ""
+msgstr "각 Carbon 세금 코드를 제공업체 세율에 매핑하세요. 전송된 판매 문서에는 매핑된 세율과 함께 Carbon의 세액이 담깁니다."
 
 msgid "Map Extracted Invoice Lines"
 msgstr "추출한 송장 라인 매핑"
@@ -19224,7 +19224,7 @@ msgid "Map these accounts in the {providerName} integration settings and pull ag
 msgstr "이 계정들을 {providerName} 연동 설정에서 매핑한 후 다시 끌어오기하거나, 아래에 잔액을 입력하세요."
 
 msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
-msgstr ""
+msgstr "계정과목표를 제공업체의 계정과목표에 매핑하세요. 동기화되는 문서와 전표에서 사용하는 계정은 필수로 표시됩니다. 그 밖의 계정은 매핑될 때까지 해당 계정을 사용하는 레코드만 중지합니다."
 
 msgid "Map your current process, systems, and data"
 msgstr "현재 프로세스, 시스템, 데이터를 매핑하세요"
@@ -19370,7 +19370,7 @@ msgid "Match by rate"
 msgstr "요율로 일치"
 
 msgid "Match by type"
-msgstr ""
+msgstr "유형으로 일치"
 
 msgid "Match columns"
 msgstr "열 연결"
@@ -22048,7 +22048,7 @@ msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "아직 단위가 없습니다. 이 계약이 렌트하는 플릿 단위를 추가하세요."
 
 msgid "No unmapped accounts match a provider account type"
-msgstr ""
+msgstr "제공업체 계정 유형과 일치하는 매핑되지 않은 계정이 없습니다"
 
 msgid "No unmapped accounts match a provider code"
 msgstr "매핑되지 않은 계정이 공급자 코드와 일치하지 않음"
@@ -24886,10 +24886,10 @@ msgid "Posted hours"
 msgstr "전기된 시간"
 
 msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
-msgstr ""
+msgstr "켜진 유형의 전기된 전표는 제공업체에 전표당 한 건씩 동기화됩니다."
 
 msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
-msgstr ""
+msgstr "켜진 유형의 전기된 전표는 제공업체에 동기화됩니다. 매일 요약은 하루의 전표를 계정별로 한 건으로 묶습니다."
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "한 번 게시되었으며 {corrections}번 수정되었습니다."
@@ -26123,22 +26123,22 @@ msgid "Queued sync operation for sync"
 msgstr "동기화를 위해 동기화 공정을 대기열에 등록함"
 
 msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
-msgstr ""
+msgstr "QuickBooks에서 연결을 승인했지만 저장하지 못했습니다. 다시 연결해 보세요."
 
 msgid "QuickBooks denied the connection"
-msgstr ""
+msgstr "QuickBooks에서 연결을 거부했습니다"
 
 msgid "QuickBooks didn't return an authorization code"
-msgstr ""
+msgstr "QuickBooks에서 인증 코드를 반환하지 않았습니다"
 
 msgid "QuickBooks isn't configured"
-msgstr ""
+msgstr "QuickBooks가 설정되지 않았습니다"
 
 msgid "QuickBooks rejected the authorization"
-msgstr ""
+msgstr "QuickBooks에서 인증을 거부했습니다"
 
 msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr ""
+msgstr "QuickBooks가 현재고를 추적하므로 Carbon의 전표와 별도로 매출원가를 한 번 더 전기합니다. QuickBooks에서 재고 추적을 끄세요."
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "{name}님, 오늘 밤 현장이 조용하네요."
@@ -27721,7 +27721,7 @@ msgid "Required"
 msgstr "필수"
 
 msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
-msgstr ""
+msgstr "제공업체에 해당 유형의 계정이 하나뿐인 필수 계정입니다. 확인할 때까지 아무것도 저장되지 않습니다."
 
 msgid "Required Action"
 msgstr "필수 조치"
@@ -28076,7 +28076,7 @@ msgid "Return to Integrations and connect Onshape again."
 msgstr "연동으로 돌아가서 Onshape를 다시 연결하세요."
 
 msgid "Return to Integrations and connect QuickBooks again."
-msgstr ""
+msgstr "연동으로 돌아가 QuickBooks를 다시 연결하세요."
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "연동으로 돌아가 Ramp를 다시 연결하세요."
@@ -30212,7 +30212,7 @@ msgid "Set these account defaults to an active account."
 msgstr "이 계정 기본값을 활성 계정으로 설정하십시오."
 
 msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr ""
+msgstr "동기화를 처음 켠 날로 설정됩니다. 자동 동기화는 그 이전 날짜의 항목을 전송하지 않습니다. “Send history”는 이 날짜부터 전기된 항목과 아직 미결인 이전 문서를 전송합니다."
 
 msgid "Set up accounting"
 msgstr "회계 설정"
@@ -31281,10 +31281,10 @@ msgid "Start expiration on process start"
 msgstr "공정 시작 시 유효기한 시작"
 
 msgid "Start fresh"
-msgstr ""
+msgstr "새로 시작"
 
 msgid "Start fresh with this company"
-msgstr ""
+msgstr "이 회사로 새로 시작"
 
 msgid "Start from a copy"
 msgstr "복사본에서 시작"
@@ -32226,7 +32226,7 @@ msgid "Suppliers"
 msgstr "공급업체"
 
 msgid "Suppliers to create"
-msgstr ""
+msgstr "생성할 공급업체"
 
 msgid "Supply"
 msgstr "공급"
@@ -32321,7 +32321,7 @@ msgid "Sync"
 msgstr "동기화"
 
 msgid "Sync {sourceType} journals"
-msgstr ""
+msgstr "{sourceType} 전표 동기화"
 
 msgid "Sync Activity"
 msgstr "동기화 활동"
@@ -32336,7 +32336,7 @@ msgid "Sync Tie-Out"
 msgstr "동기화 일치"
 
 msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
-msgstr ""
+msgstr "{integrationName}와(과)의 동기화가 중지되고 연결이 종료됩니다. 이미 전송된 레코드는 양쪽 시스템에 남습니다."
 
 msgid "Synced"
 msgstr "동기화됨"
@@ -32942,7 +32942,7 @@ msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Onshape에서 인증이 거부되었습니다. 다시 연결해 보세요."
 
 msgid "The authorization was refused in QuickBooks. Try connecting again."
-msgstr ""
+msgstr "QuickBooks에서 인증이 거부되었습니다. 다시 연결해 보세요."
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Ramp에서 인증이 거부되었습니다. 다시 연결해 보세요."
@@ -33974,7 +33974,7 @@ msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "제공자가 세금 율을 반환하지 않았습니다 — 연결을 확인하고 다시 로드하세요."
 
 msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
-msgstr ""
+msgstr "제공업체의 자국 통화는 {ledgerCurrency}이고, 이 회사의 기준 통화는 {companyCurrency}입니다."
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -34011,7 +34011,7 @@ msgid "The quantity range over which this rule applies; orders outside the range
 msgstr "이 규칙이 적용되는 수량 범위입니다. 범위를 벗어난 주문은 다음 규칙으로 넘어갑니다."
 
 msgid "The QuickBooks connection expired"
-msgstr ""
+msgstr "QuickBooks 연결 만료됨"
 
 msgid "The quote has been created"
 msgstr "견적이 생성되었습니다"
@@ -34105,7 +34105,7 @@ msgid "The response from Onshape was missing required parameters. Try connecting
 msgstr "Onshape의 응답에 필수 매개변수가 없습니다. 다시 연결해 보세요."
 
 msgid "The response from QuickBooks was missing required parameters. Try connecting again."
-msgstr ""
+msgstr "QuickBooks 응답에 필수 매개변수가 없습니다. 다시 연결해 보세요."
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp 응답에 필수 매개변수가 없습니다. 다시 연결해 보세요."
@@ -34393,7 +34393,7 @@ msgid "The units to deliver"
 msgstr "배송 개수"
 
 msgid "The unlinked records could not be counted."
-msgstr ""
+msgstr "연결되지 않은 레코드를 셀 수 없습니다."
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0>의 업로드가 {stopped}%에서 중단되었습니다. 계속하려면 같은 파일을 다시 드롭하세요."
@@ -34989,7 +34989,7 @@ msgid "This serial"
 msgstr "이 일련번호"
 
 msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
-msgstr ""
+msgstr "이 서버에 QuickBooks 클라이언트 ID와 시크릿이 없습니다. 관리자에게 설정을 요청하세요."
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "이 공유 섹션은 더 이상 존재하지 않습니다. 블록을 제거하거나 섹션을 다시 만드세요."
@@ -35880,7 +35880,7 @@ msgid "Turn on government contracting"
 msgstr "정부 계약 켜기"
 
 msgid "Turn on sync"
-msgstr ""
+msgstr "동기화 켜기"
 
 msgid "Turn on the built-in pieces"
 msgstr "내장 기능을 켜세요"
@@ -36113,7 +36113,7 @@ msgid "Uninstall {conflictsWith} first"
 msgstr "먼저 {conflictsWith}를 제거하세요"
 
 msgid "Uninstall {integrationName}"
-msgstr ""
+msgstr "{integrationName} 제거"
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp를 제거한 후 원하는 환경에서 연결하세요."

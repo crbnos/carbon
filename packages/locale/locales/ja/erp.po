@@ -1278,16 +1278,16 @@ msgid "{methodsMissingPullFrom, plural, one {# active method has materials with 
 msgstr "{methodsMissingPullFrom, plural, one {#個の有効な製法に引き出し元がない材料があります} other {#個の有効な製法に引き出し元がない材料があります}}"
 
 msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
-msgstr ""
+msgstr "{mismatchCount, plural, one {合計が一致しない月が#か月} other {合計が一致しない月が#か月}}"
 
 msgid "{missing} missing"
 msgstr "{missing} が不足"
 
 msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
-msgstr ""
+msgstr "{missingCount, plural, one {連携先にない仕訳が#件} other {連携先にない仕訳が#件}}"
 
 msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
-msgstr ""
+msgstr "{missingCount, plural, one {不足している仕訳が#件} other {不足している仕訳が#件}}、{mismatchCount, plural, one {一致しない月が#か月} other {一致しない月が#か月}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。} other {#件のチェックした部品に仕入先が必要です。仕入先を選択するか、チェックを外してください。}}"
@@ -3205,7 +3205,7 @@ msgid "Active"
 msgstr "有効"
 
 msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
-msgstr ""
+msgstr "リンクのない有効な得意先と仕入先は連携先に作成されます。連携先に既にあるものをリンクするには、先にインポートしてください。"
 
 msgid "Active Jobs"
 msgstr "有効な製造指図"
@@ -4197,7 +4197,7 @@ msgid "Always"
 msgstr "常に"
 
 msgid "Always on"
-msgstr ""
+msgstr "常にオン"
 
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "常に送信 — すべての通知がベルメニューに表示されます。"
@@ -7123,7 +7123,7 @@ msgid "Carbon account"
 msgstr "Carbon勘定科目"
 
 msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
-msgstr ""
+msgstr "Carbon は、以前の会社の得意先、仕入先、品目、文書、勘定科目、税コード、ディメンションへのリンクを消去し、その会社の未完了の同期操作をスキップして、照合結果を破棄します。その後、勘定科目と税コードをもう一度マッピングします。この操作は元に戻せません。"
 
 msgid "Carbon client is not available"
 msgstr "Carbonクライアントは利用できません。"
@@ -8675,7 +8675,7 @@ msgid "Connected to"
 msgstr "接続先"
 
 msgid "Connected to another company than the one Carbon's links belong to."
-msgstr ""
+msgstr "Carbon のリンクが属する会社とは別の会社に接続されています。"
 
 msgid "Connection"
 msgstr "接続"
@@ -9583,7 +9583,7 @@ msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government接続を保存できませんでした"
 
 msgid "Couldn't save the QuickBooks connection"
-msgstr ""
+msgstr "QuickBooks 接続を保存できませんでした"
 
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp 接続を保存できませんでした"
@@ -10477,7 +10477,7 @@ msgid "Customers"
 msgstr "得意先"
 
 msgid "Customers to create"
-msgstr ""
+msgstr "作成される得意先"
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "{fromCode} に設定されている得意先、仕入先、仕入先部品、銀行口座。それ以外は {toCode} に移動します。"
@@ -15635,7 +15635,7 @@ msgid "Go-live and acceptance sign-off"
 msgstr "本番稼働と承認サインオフ"
 
 msgid "Go-live date"
-msgstr ""
+msgstr "稼働開始日"
 
 msgid "Go-Live Date"
 msgstr "運用開始日"
@@ -19200,7 +19200,7 @@ msgid "Map each Carbon tax code to a provider tax rate, once for sales and once 
 msgstr "Carbon の税コードそれぞれを、販売用と仕入用の2回に分けて連携先の税率にマッピングしてください。送信される文書には、マッピングした税率で Carbon の税額が含まれます。リバースチャージのコードは販売で税を課さないため、0%の税率（例：ゼロ税率のEC販売）にマッピングしてください。仕入の文書は税なしで送信されるため、税率は不要です。"
 
 msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
-msgstr ""
+msgstr "Carbon の税コードそれぞれを連携先の税率にマッピングしてください。送信される販売文書には、マッピングした税率で Carbon の税額が含まれます。"
 
 msgid "Map Extracted Invoice Lines"
 msgstr "抽出された請求書明細をマップ"
@@ -19224,7 +19224,7 @@ msgid "Map these accounts in the {providerName} integration settings and pull ag
 msgstr "これらのアカウントを{providerName}の連携設定でマップしてからもう一度プルするか、以下に残高を入力してください。"
 
 msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
-msgstr ""
+msgstr "勘定科目表を連携先の勘定科目表にマッピングしてください。同期する文書と仕訳で使用する勘定科目には「必須」と表示されます。それ以外の勘定科目は、マッピングされるまで、それを使用するレコードだけを止めます。"
 
 msgid "Map your current process, systems, and data"
 msgstr "現在のプロセス、システム、データをマップする"
@@ -19370,7 +19370,7 @@ msgid "Match by rate"
 msgstr "レートで一致"
 
 msgid "Match by type"
-msgstr ""
+msgstr "タイプで一致"
 
 msgid "Match columns"
 msgstr "列の対応付け"
@@ -22048,7 +22048,7 @@ msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "個がまだありません。このアグリーメントでレンタルするフリート個を追加してください。"
 
 msgid "No unmapped accounts match a provider account type"
-msgstr ""
+msgstr "連携先の勘定科目タイプに一致する未マッピングの勘定科目はありません"
 
 msgid "No unmapped accounts match a provider code"
 msgstr "マップされていない勘定科目でプロバイダーコードと一致するものがありません"
@@ -24886,10 +24886,10 @@ msgid "Posted hours"
 msgstr "転記済時間"
 
 msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
-msgstr ""
+msgstr "オンになっているタイプの転記済の仕訳は、連携先に1件ずつ同期されます。"
 
 msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
-msgstr ""
+msgstr "オンになっているタイプの転記済の仕訳は連携先に同期されます。「毎日のサマリー」では、1日分の仕訳を勘定科目ごとに1件にまとめます。"
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "1回投稿され、{corrections}回訂正されました。"
@@ -26123,22 +26123,22 @@ msgid "Queued sync operation for sync"
 msgstr "同期操作をキュー待ちに追加しました"
 
 msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
-msgstr ""
+msgstr "QuickBooks は接続を承認しましたが、保存に失敗しました。もう一度接続してください。"
 
 msgid "QuickBooks denied the connection"
-msgstr ""
+msgstr "QuickBooks が接続を拒否しました"
 
 msgid "QuickBooks didn't return an authorization code"
-msgstr ""
+msgstr "QuickBooks が認可コードを返しませんでした"
 
 msgid "QuickBooks isn't configured"
-msgstr ""
+msgstr "QuickBooks が設定されていません"
 
 msgid "QuickBooks rejected the authorization"
-msgstr ""
+msgstr "QuickBooks が認可を拒否しました"
 
 msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
-msgstr ""
+msgstr "QuickBooks が現在庫数を管理しているため、Carbon の仕訳に加えて売上原価が二重に計上されます。QuickBooks の在庫追跡をオフにしてください。"
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "今夜のフロアは静かですね、{name}さん。"
@@ -27721,7 +27721,7 @@ msgid "Required"
 msgstr "必須"
 
 msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
-msgstr ""
+msgstr "連携先に同じタイプの勘定科目が1つしかない必須の勘定科目です。確認するまで何も保存されません。"
 
 msgid "Required Action"
 msgstr "必須アクション"
@@ -28076,7 +28076,7 @@ msgid "Return to Integrations and connect Onshape again."
 msgstr "連携に戻り、Onshape に再度接続してください。"
 
 msgid "Return to Integrations and connect QuickBooks again."
-msgstr ""
+msgstr "連携に戻り、QuickBooks にもう一度接続してください。"
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "連携に戻り、Ramp にもう一度接続してください。"
@@ -30212,7 +30212,7 @@ msgid "Set these account defaults to an active account."
 msgstr "これらの勘定デフォルトを有効な勘定に設定します。"
 
 msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
-msgstr ""
+msgstr "同期を初めてオンにした日に設定されます。自動同期では、それより前の日付のものは送信されません。「Send history」は、この日以降に転記されたものと、それ以前の未完了の文書を送信します。"
 
 msgid "Set up accounting"
 msgstr "会計を設定"
@@ -31281,10 +31281,10 @@ msgid "Start expiration on process start"
 msgstr "プロセス開始時に有効期限を開始"
 
 msgid "Start fresh"
-msgstr ""
+msgstr "最初からやり直す"
 
 msgid "Start fresh with this company"
-msgstr ""
+msgstr "この会社で最初からやり直す"
 
 msgid "Start from a copy"
 msgstr "コピーから開始"
@@ -32226,7 +32226,7 @@ msgid "Suppliers"
 msgstr "仕入先"
 
 msgid "Suppliers to create"
-msgstr ""
+msgstr "作成される仕入先"
 
 msgid "Supply"
 msgstr "供給"
@@ -32321,7 +32321,7 @@ msgid "Sync"
 msgstr "同期"
 
 msgid "Sync {sourceType} journals"
-msgstr ""
+msgstr "{sourceType} の仕訳を同期"
 
 msgid "Sync Activity"
 msgstr "同期アクティビティ"
@@ -32336,7 +32336,7 @@ msgid "Sync Tie-Out"
 msgstr "同期一致"
 
 msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
-msgstr ""
+msgstr "{integrationName} との同期が停止し、接続が終了します。送信済みのレコードは両方のシステムに残ります。"
 
 msgid "Synced"
 msgstr "同期済み"
@@ -32942,7 +32942,7 @@ msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Onshape で認可が拒否されました。もう一度接続してください。"
 
 msgid "The authorization was refused in QuickBooks. Try connecting again."
-msgstr ""
+msgstr "QuickBooks で認可が拒否されました。もう一度接続してください。"
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Ramp で認可が拒否されました。もう一度接続してください。"
@@ -33974,7 +33974,7 @@ msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "プロバイダーが税率を返していません。接続を確認して再度読み込んでください。"
 
 msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
-msgstr ""
+msgstr "連携先の自国通貨は {ledgerCurrency}、この会社の基準通貨は {companyCurrency} です。"
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
@@ -34011,7 +34011,7 @@ msgid "The quantity range over which this rule applies; orders outside the range
 msgstr "このルールが適用される数量範囲。範囲外の注文は次のルールに優先します。"
 
 msgid "The QuickBooks connection expired"
-msgstr ""
+msgstr "QuickBooks 接続が期限切れになりました"
 
 msgid "The quote has been created"
 msgstr "見積書が作成されました"
@@ -34105,7 +34105,7 @@ msgid "The response from Onshape was missing required parameters. Try connecting
 msgstr "Onshape からの応答に必須パラメーターが含まれていませんでした。もう一度接続してください。"
 
 msgid "The response from QuickBooks was missing required parameters. Try connecting again."
-msgstr ""
+msgstr "QuickBooks からの応答に必須パラメーターが含まれていませんでした。もう一度接続してください。"
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp からの応答に必須パラメーターが含まれていませんでした。もう一度接続してください。"
@@ -34393,7 +34393,7 @@ msgid "The units to deliver"
 msgstr "配送予定の個"
 
 msgid "The unlinked records could not be counted."
-msgstr ""
+msgstr "リンクされていないレコードを数えられませんでした。"
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0>のアップロードが{stopped}%で停止しました。同じファイルを再度ドロップして続行してください。"
@@ -34989,7 +34989,7 @@ msgid "This serial"
 msgstr "このシリアル"
 
 msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
-msgstr ""
+msgstr "このサーバーには QuickBooks のクライアント ID とシークレットがありません。管理者に設定を依頼してください。"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "この共有セクションは存在しません。ブロックを除去するか、セクションを作成し直してください。"
@@ -35880,7 +35880,7 @@ msgid "Turn on government contracting"
 msgstr "Government Contractingをオンにする"
 
 msgid "Turn on sync"
-msgstr ""
+msgstr "同期をオンにする"
 
 msgid "Turn on the built-in pieces"
 msgstr "組み込み機能をオンにする"
@@ -36113,7 +36113,7 @@ msgid "Uninstall {conflictsWith} first"
 msgstr "まず{conflictsWith}をアンインストールしてください"
 
 msgid "Uninstall {integrationName}"
-msgstr ""
+msgstr "{integrationName} をアンインストール"
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp をアンインストールしてから、使用する環境で接続してください。"
