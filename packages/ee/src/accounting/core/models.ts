@@ -923,6 +923,11 @@ const PostingSyncStoredSchema = z.object({
    * account and check number, a sent one all its documents in one payment.
    */
   paymentDetail: z.boolean().default(false),
+  /**
+   * A linked customer or vendor keeps the ledger's capital letters and spaces
+   * when its name differs from Carbon's in nothing else.
+   */
+  keepPartyNames: z.boolean().default(false),
   /** Manually captured provider lock date (YYYY-MM-DD) — required for providers whose API cannot report it (QBO); merged with the provider-reported lock date when both exist. */
   lockDate: z.string().optional()
 });

@@ -20,6 +20,9 @@ import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeEach, vi } from "vitest";
 
 const writes: string[] = [];
+/** The customer QuickBooks holds, and the names it was sent. */
+let held: { Id: string; SyncToken: string; DisplayName: string } | null = null;
+const names: string[] = [];
 const realFetch = globalThis.fetch;
 vi.stubGlobal(
   "fetch",
@@ -28,8 +31,17 @@ vi.stubGlobal(
     if (!url.host.endsWith("quickbooks.api.intuit.com"))
       return realFetch(input, init);
     if ((init.method ?? "GET") === "GET")
-      return jsonResponse({ QueryResponse: {} });
+      return jsonResponse(
+        held
+          ? { Customer: held, QueryResponse: { Customer: [held] } }
+          : { QueryResponse: {} }
+      );
     writes.push(url.pathname);
+    if (held) {
+      const body = JSON.parse(String(init.body)) as { DisplayName: string };
+      names.push(body.DisplayName);
+      return jsonResponse({ Customer: { ...held, ...body } });
+    }
     return jsonResponse(
       {
         Fault: {
@@ -50,6 +62,8 @@ vi.stubGlobal(
 afterAll(() => vi.unstubAllGlobals());
 beforeEach(() => {
   writes.length = 0;
+  names.length = 0;
+  held = null;
 });
 
 async function customerPush(db: Db) {
@@ -108,3 +122,34 @@ test("a linked customer that has not changed since is not sent", async ({
   });
   expect(writes).toEqual([]);
 });
+
+test.for([
+  ["keeps QuickBooks' capitals when the company chose that", true, true],
+  ["takes Carbon's capitals while the setting is missing", undefined, false]
+] as const)(
+  "a linked customer %s",
+  async ([, keepPartyNames, kept], { db }) => {
+    const { syncer, companyId, customerId } = await customerPush(db);
+    const ours = customerId.replace(/-customer$/, "");
+    const theirs = ours.toUpperCase();
+    await db
+      .insertInto("companyIntegration")
+      .values({
+        id: ProviderID.QUICKBOOKS,
+        companyId,
+        active: true,
+        metadata: {
+          settings: { postingSync: { keepPartyNames } }
+        } as never,
+        updatedBy: "system"
+      })
+      .execute();
+    held = { Id: "42", SyncToken: "0", DisplayName: theirs };
+
+    expect(await syncer.pushToAccounting(customerId)).toMatchObject({
+      status: "success",
+      remoteId: "42"
+    });
+    expect(names).toEqual([kept ? theirs : ours]);
+  }
+);

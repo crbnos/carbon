@@ -441,6 +441,7 @@ export class QboCustomerSyncer extends QboEntitySyncer<
       const remoteId = existingRemoteId;
       // QuickBooks fixes a party's currency at create: an update leaves it out.
       const { CurrencyRef: _fixedAtCreate, ...updatable } = data;
+      let body = updatable;
       const updated = await updateWithSyncTokenRetry({
         entityLabel: "customer",
         remoteId,
@@ -451,11 +452,12 @@ export class QboCustomerSyncer extends QboEntitySyncer<
             current,
             payload: updatable
           });
+          body = await this.withPartyName(updatable, current);
           return current;
         },
         update: (syncToken) =>
           this.qboProvider.updateCustomer({
-            ...updatable,
+            ...body,
             Id: remoteId,
             SyncToken: syncToken
           })

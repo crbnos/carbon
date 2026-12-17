@@ -12,6 +12,7 @@ import type { LedgerProfile } from "../../../core/models";
 import {
   JournalEntrySyncError,
   type JournalEntrySyncFailure,
+  resolvePostingSyncSettings,
   roundCurrency
 } from "../../../core/posting";
 import {
@@ -384,6 +385,10 @@ export function mapContactToQboContact(
   };
 }
 
+function plainName(name: string | undefined): string {
+  return (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /**
  * Refuse an update that would reactivate a QuickBooks record someone
  * inactivated there (QuickBooks names it "… (deleted)"): the push sent
@@ -482,6 +487,35 @@ export abstract class QboEntitySyncer<
       syncToken: remote.SyncToken,
       lastUpdatedTime: remote.MetaData?.LastUpdatedTime
     });
+  }
+
+  private keepsPartyNames?: Promise<boolean>;
+
+  /**
+   * The update to send, with QuickBooks' own name where the company keeps it
+   * (`keepPartyNames`) and only capitals or spaces differ.
+   */
+  protected async withPartyName<T extends { DisplayName?: string }>(
+    payload: T,
+    current: { DisplayName?: string } | null
+  ): Promise<T> {
+    if (
+      !current?.DisplayName ||
+      current.DisplayName === payload.DisplayName ||
+      plainName(current.DisplayName) !== plainName(payload.DisplayName)
+    ) {
+      return payload;
+    }
+    this.keepsPartyNames ??= this.database
+      .selectFrom("companyIntegration")
+      .select("metadata")
+      .where("id", "=", this.provider.id)
+      .where("companyId", "=", this.companyId)
+      .executeTakeFirst()
+      .then((row) => resolvePostingSyncSettings(row?.metadata).keepPartyNames);
+    return (await this.keepsPartyNames)
+      ? { ...payload, DisplayName: current.DisplayName }
+      : payload;
   }
 
   protected getRemoteUpdatedAt(remote: TRemote): Date | null {
