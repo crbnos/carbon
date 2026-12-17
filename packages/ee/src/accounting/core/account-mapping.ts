@@ -4,11 +4,17 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { sql } from "kysely";
 import type z from "zod";
+import type { EffectivePostingSyncSettings } from "../../sync/delegation";
 import { createMappingService } from "./external-mapping";
-import type {
-  ProviderChartAccountSchema,
-  UpsertAccountMappingSchema
+import {
+  JOURNAL_ENTRY_SOURCE_TYPES,
+  type JournalEntrySourceType,
+  POSTING_POLICY,
+  type PostingSyncFamily,
+  type ProviderChartAccountSchema,
+  type UpsertAccountMappingSchema
 } from "./models";
 
 /**
@@ -49,11 +55,8 @@ export interface AccountMapping {
 }
 
 /**
- * A Carbon account referenced by an accountDefault column that has no mapping
- * for the integration yet. Automated (synced) postings always run through an
- * accountDefault account, so this is the complete set that needs mapping —
- * accounts seen only on historical/manual journal lines are intentionally
- * excluded (they never sync).
+ * A Carbon account sync needs (`loadRequiredMappingAccountIds`) that has no
+ * mapping for the integration yet.
  */
 export interface UnmappedPostingAccount {
   id: string;
@@ -82,7 +85,7 @@ export interface MappableChartAccount {
  */
 export interface AccountMatchProposal {
   accountId: string;
-  accountNumber: string;
+  accountNumber: string | null;
   accountName: string;
   externalId: string;
   externalCode: string;
@@ -125,20 +128,124 @@ type AssertAccountSuffix<T extends `${string}Account` | `${string}AccountId`> =
 type _accountDefaultColumnsAllMatchCollectorPattern =
   AssertAccountSuffix<AccountDefaultAccountColumns>;
 
+/** What sends an account to the provider: a document family or a journal type. */
+export type PostingUse = PostingSyncFamily | JournalEntrySourceType;
+
 /**
- * Every account reference on the accountDefault row lives in a column
- * ending in "Account" (or "AccountId" for the deferred-tax pair), and since
- * the chart-of-accounts reset every one of them stores an account.id FK.
- * Collects the distinct non-empty ids; robust to future column additions.
+ * The document families and journal types an integration sends. A family
+ * another system posts still counts while its documents send the difference.
+ */
+export function enabledPostingUses(
+  settings: EffectivePostingSyncSettings
+): ReadonlySet<PostingUse> {
+  const families = Object.entries(settings.families) as [
+    PostingSyncFamily,
+    string
+  ][];
+  return new Set<PostingUse>([
+    ...families
+      .filter(
+        ([family, mode]) =>
+          mode !== "none" || settings.adjustedFamilies?.includes(family)
+      )
+      .map(([family]) => family),
+    ...JOURNAL_ENTRY_SOURCE_TYPES.filter((sourceType) => {
+      const policy = POSTING_POLICY[sourceType];
+      return (
+        policy.representation === "journal" &&
+        policy.syncable !== false &&
+        (policy.defaultEnabled || settings.sourceTypes[sourceType].enabled)
+      );
+    })
+  ]);
+}
+
+const CUSTOMER_DOCUMENTS = ["ar", "creditMemo"] as const;
+const SUPPLIER_DOCUMENTS = ["ap", "supplierCredit"] as const;
+const LEASE_JOURNALS = ["Lease", "Lease Run"] as const;
+
+/**
+ * The default accounts only some families or journal types post to. An account
+ * not listed is always required, so a new default is asked for until somebody
+ * decides who posts it; one posted by a type left out here parks that type's
+ * first journal, which names it. Empty: no synced journal posts it.
+ */
+const DEFAULT_ACCOUNT_USES: Partial<
+  Record<AccountDefaultAccountColumns, readonly PostingUse[]>
+> = {
+  receivablesAccount: CUSTOMER_DOCUMENTS,
+  intercompanyReceivablesAccount: CUSTOMER_DOCUMENTS,
+  prepaymentAccount: CUSTOMER_DOCUMENTS,
+  taxReceivedAccount: CUSTOMER_DOCUMENTS,
+  salesDiscountAccount: CUSTOMER_DOCUMENTS,
+  salesReturnsAccount: CUSTOMER_DOCUMENTS,
+  salesShippingRevenueAccount: CUSTOMER_DOCUMENTS,
+  customerPaymentDiscountAccount: CUSTOMER_DOCUMENTS,
+  customerWriteOffAccount: CUSTOMER_DOCUMENTS,
+  // The processor fee withheld from a customer's card payment.
+  serviceChargeAccount: CUSTOMER_DOCUMENTS,
+  deferredRevenueAccount: [...CUSTOMER_DOCUMENTS, "Revenue Recognition"],
+  contractAssetAccount: [...CUSTOMER_DOCUMENTS, "Revenue Recognition"],
+  serviceRevenueAccount: [...CUSTOMER_DOCUMENTS, "Revenue Recognition"],
+  rentalIncomeAccount: [...CUSTOMER_DOCUMENTS, "Revenue Recognition"],
+  netInvestmentInLeasesAccount: [
+    ...CUSTOMER_DOCUMENTS,
+    ...LEASE_JOURNALS,
+    "Revenue Recognition"
+  ],
+  leaseRevenueAccount: [...CUSTOMER_DOCUMENTS, ...LEASE_JOURNALS],
+  leaseInterestIncomeAccount: [...LEASE_JOURNALS, "Revenue Recognition"],
+  contractLossProvisionAccount: ["Revenue Recognition"],
+
+  payablesAccount: [...SUPPLIER_DOCUMENTS, "Project Expense"],
+  employeeReimbursementsPayableAccount: [
+    ...SUPPLIER_DOCUMENTS,
+    "Project Expense"
+  ],
+  intercompanyPayablesAccount: SUPPLIER_DOCUMENTS,
+  supplierPrepaymentAccount: SUPPLIER_DOCUMENTS,
+  taxPaidAccount: SUPPLIER_DOCUMENTS,
+  reverseChargeSalesTaxPayableAccount: SUPPLIER_DOCUMENTS,
+  purchaseVarianceAccount: SUPPLIER_DOCUMENTS,
+  supplierPaymentDiscountAccount: SUPPLIER_DOCUMENTS,
+  supplierWriteOffAccount: SUPPLIER_DOCUMENTS,
+  leaseLiabilityAccount: [...SUPPLIER_DOCUMENTS, ...LEASE_JOURNALS],
+  operatingLeaseExpenseAccount: [...SUPPLIER_DOCUMENTS, ...LEASE_JOURNALS],
+  variableLeaseExpenseAccount: [...SUPPLIER_DOCUMENTS, ...LEASE_JOURNALS],
+  rightOfUseAssetAccount: LEASE_JOURNALS,
+  accumulatedRightOfUseAmortizationAccount: LEASE_JOURNALS,
+  rightOfUseAmortizationExpenseAccount: LEASE_JOURNALS,
+  leaseInterestExpenseAccount: LEASE_JOURNALS,
+
+  bankForeignCurrencyAccount: [],
+  bankLocalCurrencyAccount: [],
+  currencyTranslationAccount: [],
+  interestAccount: [],
+  laborAndMachineVarianceAccount: [],
+  lotSizeVarianceAccount: [],
+  migrationClearingAccount: [],
+  overheadVarianceAccount: [],
+  subcontractingVarianceAccount: []
+};
+
+/**
+ * The distinct accounts of an accountDefault row that `uses` can post to
+ * (`DEFAULT_ACCOUNT_USES`). Every account reference lives in a column ending
+ * in "Account" (or "AccountId" for the deferred-tax pair) and stores an
+ * account.id.
  */
 export function collectAccountDefaultAccountIds(
-  row: Record<string, unknown> | null | undefined
+  row: Record<string, unknown> | null | undefined,
+  uses: ReadonlySet<PostingUse>
 ): string[] {
   if (!row) return [];
 
   const ids = new Set<string>();
   for (const [column, value] of Object.entries(row)) {
     if (!/Account(Id)?$/.test(column)) continue;
+    const postedBy =
+      DEFAULT_ACCOUNT_USES[column as AccountDefaultAccountColumns];
+    if (postedBy && !postedBy.some((use) => uses.has(use))) continue;
     if (typeof value === "string" && value.length > 0) ids.add(value);
   }
 
@@ -240,6 +347,63 @@ export function proposeAccountMatchesByCode(args: {
   }
 
   return proposals;
+}
+
+/**
+ * The account types where a provider's only account of the type is where the
+ * money belongs. A lone "Other Current Asset" or "Fixed Asset" account says
+ * nothing: those types hold unrelated balances.
+ */
+const TYPES_WITH_ONE_PLACE: ReadonlySet<string> = new Set([
+  "Bank",
+  "Credit Card",
+  "Accounts Receivable",
+  "Accounts Payable",
+  "Income",
+  "Cost of Goods Sold",
+  "Expense",
+  "Other Income",
+  "Other Expense"
+]);
+
+/**
+ * Propose the provider's account for each Carbon account whose type only one
+ * provider account has. Several Carbon accounts may share that one account.
+ * A provider whose chart carries no types proposes nothing. The UI confirms
+ * each proposal; nothing is written here.
+ */
+export function proposeAccountMatchesByType(args: {
+  accounts: Pick<
+    MappableChartAccount,
+    "id" | "number" | "name" | "accountType"
+  >[];
+  providerAccounts: ProviderChartAccount[];
+}): AccountMatchProposal[] {
+  const onlyAccountOfType = new Map<string, ProviderChartAccount | null>();
+  for (const account of args.providerAccounts) {
+    if (!account.accountType) continue;
+    onlyAccountOfType.set(
+      account.accountType,
+      onlyAccountOfType.has(account.accountType) ? null : account
+    );
+  }
+
+  return args.accounts.flatMap((account) => {
+    const type = account.accountType;
+    if (!type || !TYPES_WITH_ONE_PLACE.has(type)) return [];
+    const match = onlyAccountOfType.get(type);
+    if (!match) return [];
+    return [
+      {
+        accountId: account.id,
+        accountNumber: account.number,
+        accountName: account.name,
+        externalId: match.id,
+        externalCode: match.code ?? match.id,
+        externalName: match.name ?? null
+      }
+    ];
+  });
 }
 
 /**
@@ -386,86 +550,65 @@ export async function upsertAccountMappings(
   }
 }
 
+/** The document lines that name an account directly, and what sends them.
+ *  Purchase orders and card charges go out whatever the families say. */
+const ACCOUNT_LINE_TABLES: readonly {
+  table: string;
+  sentBy?: PostingSyncFamily;
+}[] = [
+  { table: "purchaseOrderLine" },
+  { table: "chargeLine" },
+  { table: "purchaseInvoiceLine", sentBy: "ap" },
+  { table: "reimbursementLine", sentBy: "ap" }
+];
+
 /**
- * The Carbon account ids referenced by the company's accountDefault row —
- * the complete set of accounts automated postings run through, and the only
- * accounts the mapping tab manages. Loads the row and collects every
- * *Account / *AccountId FK on it.
+ * The accounts a company must map before an accounting integration may sync:
+ * the default accounts its enabled families and journal types post to, and the
+ * Expense accounts its document lines already name. Any other account parks
+ * the first document or journal that uses it, with a message that names it.
+ * The Account Mapping tab badges exactly this set as Required.
  */
-export async function loadAccountDefaultAccountIds(
+export async function loadRequiredMappingAccountIds(
   db: Db,
-  companyId: string
+  args: { companyId: string; uses: ReadonlySet<PostingUse> }
 ): Promise<string[]> {
-  const row = await db
-    .selectFrom("accountDefault")
-    .selectAll()
-    .where("companyId", "=", companyId)
-    .executeTakeFirst();
-
-  return collectAccountDefaultAccountIds(row ? { ...row } : null);
-}
-
-/**
- * Carbon accounts that automated postings hit but that have no mapping yet:
- * the accounts referenced by accountDefault columns, minus already-mapped
- * ids, minus group headers. accountDefault is the whole mappable set —
- * every synced transaction posts through one of these accounts — so accounts
- * seen only on historical/manual journal lines are intentionally excluded.
- */
-export async function getUnmappedPostingAccounts(
-  db: Db,
-  args: { companyId: string; integration: string }
-): Promise<{ data: UnmappedPostingAccount[] | null; error: string | null }> {
-  try {
-    const accountDefaultIds = await loadAccountDefaultAccountIds(
-      db,
-      args.companyId
-    );
-    if (accountDefaultIds.length === 0) {
-      return { data: [], error: null };
-    }
-
-    const mappedRows = await db
-      .selectFrom("externalIntegrationMapping")
-      .select("entityId")
-      .where("entityType", "=", ACCOUNT_MAPPING_ENTITY_TYPE)
-      .where("integration", "=", args.integration)
+  const onLines = ACCOUNT_LINE_TABLES.filter(
+    ({ sentBy }) => !sentBy || args.uses.has(sentBy)
+  ).map(
+    ({ table }) =>
+      sql`EXISTS (SELECT 1 FROM ${sql.table(table)} l WHERE l."accountId" = "account"."id" AND l."companyId" = ${args.companyId})`
+  );
+  const [defaults, expenses] = await Promise.all([
+    db
+      .selectFrom("accountDefault")
+      .selectAll()
       .where("companyId", "=", args.companyId)
-      .execute();
-    const mapped = new Set(mappedRows.map((row) => row.entityId));
-
-    const unmappedIds = accountDefaultIds.filter((id) => !mapped.has(id));
-    if (unmappedIds.length === 0) {
-      return { data: [], error: null };
-    }
-
-    const companyGroupId = await getCompanyGroupId(db, args.companyId);
-    if (!companyGroupId) {
-      return {
-        data: null,
-        error: `No company group found for company ${args.companyId}`
-      };
-    }
-
-    const accounts = await db
+      .executeTakeFirst(),
+    db
       .selectFrom("account")
-      .select(["id", "number", "name"])
-      .where("companyGroupId", "=", companyGroupId)
-      .where("isGroup", "=", false)
-      .where("id", "in", unmappedIds)
-      .orderBy("number", "asc")
-      .execute();
+      .innerJoin("company", "company.companyGroupId", "account.companyGroupId")
+      .select("account.id")
+      .where("company.id", "=", args.companyId)
+      .where("account.class", "=", "Expense")
+      .where(sql<boolean>`(${sql.join(onLines, sql` OR `)})`)
+      .execute()
+  ]);
 
-    return { data: accounts, error: null };
-  } catch (err) {
-    return { data: null, error: toErrorMessage(err) };
-  }
+  return [
+    ...new Set([
+      ...collectAccountDefaultAccountIds(
+        defaults ? { ...defaults } : null,
+        args.uses
+      ),
+      ...expenses.map((account) => account.id)
+    ])
+  ];
 }
 
 /**
  * Every postable (leaf) Carbon account in the company's chart of accounts —
- * the full mappable set for the account-mapping UI's "All accounts" view.
- * Unlike getUnmappedPostingAccounts this is NOT scoped to accountDefault: any
+ * the full mappable set for the account-mapping UI's "All accounts" view: any
  * account a transaction can hit (e.g. an Expense account on a PO G/L-account
  * line) must be mappable. Group headers are excluded.
  */
@@ -507,37 +650,15 @@ export async function getFullChartMappableAccounts(
 }
 
 /**
- * The accounts a company must map before an accounting integration may sync:
- * every accountDefault posting account plus every Expense account (any
- * Expense account can be charged directly on a PO G/L-account line). The
- * Account Mapping tab badges exactly this set as Required.
- */
-export function selectRequiredMappingAccountIds(
-  accountDefaultIds: string[],
-  chart: Pick<MappableChartAccount, "id" | "class">[]
-): string[] {
-  return [
-    ...new Set([
-      ...accountDefaultIds,
-      ...chart
-        .filter((account) => account.class === "Expense")
-        .map((account) => account.id)
-    ])
-  ];
-}
-
-/**
- * Required accounts (selectRequiredMappingAccountIds) in the active chart that
- * have no provider account yet. Turning sync on is refused while any remain.
+ * Required accounts in the active chart that have no provider account yet.
+ * Turning sync on is refused while any remain.
  */
 export function selectUnmappedRequiredAccounts(args: {
-  accountDefaultIds: string[];
+  requiredAccountIds: readonly string[];
   chart: MappableChartAccount[];
   mappedAccountIds: Set<string>;
 }): UnmappedPostingAccount[] {
-  const required = new Set(
-    selectRequiredMappingAccountIds(args.accountDefaultIds, args.chart)
-  );
+  const required = new Set(args.requiredAccountIds);
   return args.chart
     .filter(
       (account) =>
@@ -548,11 +669,15 @@ export function selectUnmappedRequiredAccounts(args: {
 
 export async function getUnmappedRequiredAccounts(
   db: Db,
-  args: { companyId: string; integration: string }
+  args: {
+    companyId: string;
+    integration: string;
+    uses: ReadonlySet<PostingUse>;
+  }
 ): Promise<{ data: UnmappedPostingAccount[] | null; error: string | null }> {
   try {
-    const [accountDefaultIds, chart, mappedRows] = await Promise.all([
-      loadAccountDefaultAccountIds(db, args.companyId),
+    const [requiredAccountIds, chart, mappedRows] = await Promise.all([
+      loadRequiredMappingAccountIds(db, args),
       getFullChartMappableAccounts(db, { companyId: args.companyId }),
       db
         .selectFrom("externalIntegrationMapping")
@@ -569,7 +694,7 @@ export async function getUnmappedRequiredAccounts(
 
     return {
       data: selectUnmappedRequiredAccounts({
-        accountDefaultIds,
+        requiredAccountIds,
         chart: chart.data,
         mappedAccountIds: new Set(mappedRows.map((row) => row.entityId))
       }),

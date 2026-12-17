@@ -21,11 +21,12 @@ import { quickbooksOnInstall } from "@carbon/ee/quickbooks/hooks.server";
 import { getLogger } from "@carbon/logger";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { data } from "react-router";
 import {
   integrationPlanRefusal,
   upsertCompanyIntegration
 } from "~/modules/settings/settings.service";
+import type { IntegrationErrorCode } from "~/modules/settings/settings.utils";
+import { integrationErrorSearch } from "~/modules/settings/settings.utils";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
@@ -35,6 +36,24 @@ export const config = {
 
 const logger = getLogger("erp", "quickbooks", "oauth");
 
+/** Back to the integrations page, which words the reason. */
+function connectionFailed(
+  reason: IntegrationErrorCode<"quickbooks">,
+  stateCookie: string
+) {
+  return redirectExternal(
+    `${getAppUrl()}${path.to.integrations}${integrationErrorSearch(
+      "quickbooks",
+      reason
+    )}`,
+    { headers: { "Set-Cookie": stateCookie } }
+  );
+}
+
+/**
+ * Intuit's redirect back: a code and the company's `realmId`, or an `error`
+ * when the person refused the connection there.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const caller = await authorize(request, { "settings.integrations": "Edit" });
   const { client, userId, companyId } = caller;
@@ -42,35 +61,49 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const searchParams = Object.fromEntries(url.searchParams.entries());
 
-  const quickBooksAuthResponse = oAuthCallbackSchema.safeParse(searchParams);
-
-  if (!quickBooksAuthResponse.success) {
-    return data({ error: "Invalid QuickBooks auth response" }, { status: 400 });
-  }
-
-  const { data: params } = quickBooksAuthResponse;
-
   // The state must be the one the integrations page issued to THIS browser
   // for this user and company (IntegrationCard puts it on the authorize URL).
   // Without the check anyone could send a victim a callback URL carrying the
   // attacker's own authorization code, linking the victim's company to the
   // attacker's QuickBooks account. Single-use: consumed whether it matches or not.
-  const consumedState = await consumeOAuthState(request, params.state, {
-    integrationId: QuickBooks.id,
-    userId,
-    companyId
-  });
+  const consumedState = await consumeOAuthState(
+    request,
+    searchParams.state ?? "",
+    { integrationId: QuickBooks.id, userId, companyId }
+  );
 
   if (!consumedState.valid) {
     logger.error("Invalid QuickBooks OAuth state", { companyId, userId });
-    return data(
-      { error: "Invalid state parameter" },
-      { status: 400, headers: { "Set-Cookie": consumedState.cookie } }
-    );
+    return connectionFailed("invalid-state", consumedState.cookie);
   }
 
+  if (searchParams.error) {
+    logger.warning("QuickBooks authorization refused", {
+      companyId,
+      error: searchParams.error,
+      errorDescription: searchParams.error_description
+    });
+    return connectionFailed("denied", consumedState.cookie);
+  }
+
+  const quickBooksAuthResponse = oAuthCallbackSchema.safeParse(searchParams);
+  // Intuit sends the company (realm) id alongside the auth code — no
+  // discovery call needed (unlike Xero's GET /connections)
+  const { realmId } = searchParams;
+
+  if (!quickBooksAuthResponse.success || !realmId) {
+    logger.error("Invalid QuickBooks auth response", {
+      companyId,
+      params: Object.keys(searchParams)
+    });
+    return connectionFailed("invalid-response", consumedState.cookie);
+  }
+
+  const { data: params } = quickBooksAuthResponse;
+
   if (!QUICKBOOKS_CLIENT_ID || !QUICKBOOKS_CLIENT_SECRET) {
-    return data({ error: "QuickBooks OAuth not configured" }, { status: 500 });
+    logger.error("QuickBooks OAuth is not configured");
+    return connectionFailed("not-configured", consumedState.cookie);
   }
 
   // The connect route checks the plan too; a callback reached directly must
@@ -84,17 +117,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return redirectExternal(
       `${getAppUrl()}${path.to.integrations}?error=plan-required&integration=${QuickBooks.id}`,
       { headers: { "Set-Cookie": consumedState.cookie } }
-    );
-  }
-
-  // Intuit sends the company (realm) id alongside the auth code — no
-  // discovery call needed (unlike Xero's GET /connections)
-  const realmId = url.searchParams.get("realmId");
-
-  if (!realmId) {
-    return data(
-      { error: "No realmId found in QuickBooks callback" },
-      { status: 400 }
     );
   }
 
@@ -126,10 +148,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
 
     if (!auth || auth.type !== "oauth2") {
-      return data(
-        { error: "Failed to exchange code for token" },
-        { status: 500 }
-      );
+      logger.error("QuickBooks gave no tokens for the code", { companyId });
+      return connectionFailed("token-exchange", consumedState.cookie);
     }
 
     // A failed read keeps the old company's links attached: a wrong "no
@@ -203,16 +223,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
         headers: { "Set-Cookie": consumedState.cookie }
       });
     } else {
-      return data(
-        { error: "Failed to save QuickBooks integration" },
-        { status: 500 }
-      );
+      logger.error("Failed to save the QuickBooks integration", {
+        companyId,
+        error: createdQuickBooksIntegration?.error
+      });
+      return connectionFailed("save-failed", consumedState.cookie);
     }
   } catch (err) {
     logger.error("QuickBooks OAuth code exchange failed", { error: err });
-    return data(
-      { error: "Failed to exchange code for token" },
-      { status: 500 }
-    );
+    return connectionFailed("token-exchange", consumedState.cookie);
   }
 }

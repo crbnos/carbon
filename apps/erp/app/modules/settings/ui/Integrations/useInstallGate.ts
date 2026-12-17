@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { OAuthConnectStep } from "@carbon/ee";
+import {
+  getIntegrationConfigById,
+  type IntegrationID,
+  type OAuthConnectStep
+} from "@carbon/ee";
 import { isIntegrationComingSoon } from "@carbon/ee/plan";
 import { useEdition, useRouteData } from "@carbon/react";
 import { useUser } from "~/hooks/useUser";
@@ -27,8 +31,9 @@ type GatedIntegration = {
  * install past every one of these.
  *
  * - `comingSoon`: the install is withheld (a company that installed it keeps it).
- * - `conflictsWith`: another integration holds the provider role, and a database
- *   trigger allows one active per role, so the install would fail after consent.
+ * - `conflictsWith`: the name of the integration that holds the provider role. A
+ *   database trigger allows one active per role, so the install would fail after
+ *   consent.
  * - `needsInstallDialog`: an OAuth install whose mode decides the scopes it
  *   asks for, or whose environment and app are chosen before consent
  *   (`connectStep`).
@@ -71,7 +76,10 @@ export function useInstallGate(
       ? (routeData?.activeRoles?.[providerRole] ?? null)
       : null;
   const conflictsWith =
-    roleIncumbent && roleIncumbent !== integration.id ? roleIncumbent : null;
+    roleIncumbent && roleIncumbent !== integration.id
+      ? (getIntegrationConfigById(roleIncumbent as IntegrationID)?.name ??
+        roleIncumbent)
+      : null;
 
   const modes = integration.modes ?? [];
   const connectStep =

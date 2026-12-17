@@ -202,6 +202,8 @@ export const path = {
         `${generatePath(`${api}/integrations/${id}/sync-activity.csv`)}${
           status ? `?${new URLSearchParams({ status })}` : ""
         }`,
+      integrationUnlinkedParties: (id: string) =>
+        generatePath(`${api}/integrations/${id}/unlinked-parties`),
       inventoryCountCsv: (inventoryCountId: string) =>
         generatePath(`${api}/inventory-count/${inventoryCountId}.csv`),
       inventoryCountGroup: (

@@ -141,23 +141,28 @@ export function IntegrationCard({
     <Card data-whitelisted={isGated && isWhitelisted ? "true" : undefined}>
       <div className="pt-6 px-6 h-16 flex items-center justify-between gap-6">
         <integration.logo className="h-10 w-auto" />
-        {integration.active ? (
-          installed ? (
-            <div className="flex flex-shrink-0 items-center gap-2">
-              {connectedEnvironment && (
-                <Badge variant="orange">
-                  {connectEnvironmentLabel(i18n, connectedEnvironment)}
-                </Badge>
-              )}
-              <Badge variant="green">
-                <Trans>Installed</Trans>
+        {installed ? (
+          <div className="flex flex-shrink-0 items-center gap-2">
+            {!integration.active && (
+              <Badge variant="secondary">
+                <Trans>Not Configured</Trans>
               </Badge>
-            </div>
-          ) : comingSoon ? (
+            )}
+            {connectedEnvironment && (
+              <Badge variant="orange">
+                {connectEnvironmentLabel(i18n, connectedEnvironment)}
+              </Badge>
+            )}
+            <Badge variant="green">
+              <Trans>Installed</Trans>
+            </Badge>
+          </div>
+        ) : integration.active ? (
+          comingSoon && (
             <Badge className="flex-shrink-0" variant="secondary">
               <Trans>Coming soon</Trans>
             </Badge>
-          ) : null
+          )
         ) : (
           <Badge className="flex-shrink-0" variant="secondary">
             <Trans>Not Configured</Trans>
@@ -221,12 +226,15 @@ export function IntegrationCard({
             <Trans>Uninstall {conflictsWith} first</Trans>
           </span>
         )}
-        {installed && integration.active && (
-          <StatusBadge
-            status={installed.health}
-            reason={installed.healthReason}
-          />
-        )}
+        {/* Without its credentials on this server nothing syncs, whatever the
+            last health check said. */}
+        {installed &&
+          (integration.active || installed.health !== "healthy") && (
+            <StatusBadge
+              status={installed.health}
+              reason={installed.healthReason}
+            />
+          )}
       </CardFooter>
       <Confirm
         isOpen={uninstallDialog.isOpen}

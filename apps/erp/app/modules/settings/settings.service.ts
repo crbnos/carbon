@@ -140,6 +140,7 @@ import {
   type OAuthConnectTarget,
   picksCredentialFreeEmail,
   resolveIntegrationSecrets,
+  resolveIntegrationTopology,
   splitSecrets
 } from "@carbon/ee";
 import {
@@ -154,6 +155,8 @@ import {
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
+  resolvePostingSyncSettings,
+  resolveSyncConfig,
   type RilletProvider,
   TAX_DIRECTIONS,
   type TaxDirection,
@@ -265,7 +268,7 @@ import {
   hasIntegrationEarlyAccess
 } from "@carbon/ee/plan.server";
 import { patchRampSettings } from "@carbon/ee/ramp.server";
-import { resolveCapabilities } from "@carbon/ee/sync";
+import { applyLedgerDelegation, resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
 import { isStorageNotFound } from "@carbon/files";
 import { type Events, trigger } from "@carbon/jobs";
@@ -10494,9 +10497,10 @@ export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
  * The provider's active tax rates as mapping options, and the directions the
  * company maps codes in (both, except sales only for a US QuickBooks company).
  * Xero's read returns [] on failure, and an organisation always has active
- * rates, so an empty Xero list sets `optionsError` like a thrown read. The
- * settings drawer shows what loaded; saving a mapping refuses when the read
- * fails.
+ * rates, so an empty Xero list sets `optionsError` like a thrown read. A
+ * failed QuickBooks read answers the sales direction, which every company
+ * maps. The settings drawer shows what loaded; saving a mapping refuses when
+ * the read fails.
  */
 export async function getProviderTaxRateOptions(
   client: SupabaseClient<Database>,
@@ -10529,8 +10533,42 @@ export async function getProviderTaxRateOptions(
       "Failed to load provider tax rates",
       { companyId, integrationId, error: err }
     );
-    return { options: [], optionsError: true, directions: TAX_DIRECTIONS };
+    return {
+      options: [],
+      optionsError: true,
+      // Which country the QuickBooks company files in is unknown here. Asking
+      // for purchase rates would show a US company's mapped codes as unmapped.
+      directions:
+        integrationId === ProviderID.QUICKBOOKS ? ["sales"] : TAX_DIRECTIONS
+    };
   }
+}
+
+/**
+ * What an accounting integration sends for this company: its posting settings
+ * and entity switches, with the families another installed integration posts
+ * turned off.
+ */
+export async function getEffectivePostingState(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; integrationId: string; metadata: unknown }
+) {
+  const installs = await client
+    .from("companyIntegration")
+    // `metadata` carries the install mode, which decides what a spend
+    // provider owns.
+    .select("id, active, metadata")
+    .eq("companyId", args.companyId);
+  if (installs.error) return { data: null, error: installs.error };
+  return {
+    data: applyLedgerDelegation({
+      settings: resolvePostingSyncSettings(args.metadata),
+      syncConfig: resolveSyncConfig(args.metadata),
+      topology: resolveIntegrationTopology(installs.data),
+      integrationId: args.integrationId
+    }),
+    error: null
+  };
 }
 
 /**

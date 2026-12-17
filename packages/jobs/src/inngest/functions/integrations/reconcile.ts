@@ -518,7 +518,8 @@ function reconcileDocument(input: ReconcileEntityInput): ReconcileDecision {
 /**
  * Payments (Rillet only). Posted payments enqueue once. Voided payments with
  * active Carbon-originated mappings enqueue again, independently of the prior
- * posting operation, until native deletion is durably recorded.
+ * posting operation, until native deletion is durably recorded. A payment
+ * pulled from the provider is there already and records no push.
  */
 function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
   const snapshot = input.snapshot;
@@ -582,6 +583,14 @@ function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
     input.hasUnvoidedPushMapping !== true;
   if (latest !== null && !phantom) {
     return nothing("payment already has a recorded push operation");
+  }
+
+  if (
+    snapshot.status === "Posted" &&
+    input.hasMappingWithExternalId &&
+    input.hasUnvoidedPushMapping !== true
+  ) {
+    return nothing("payment was pulled from the provider");
   }
 
   return {

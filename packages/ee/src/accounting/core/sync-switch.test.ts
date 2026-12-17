@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import {
   type MappableChartAccount,
-  selectRequiredMappingAccountIds,
   selectUnmappedRequiredAccounts
 } from "./account-mapping";
 import {
@@ -77,16 +76,10 @@ describe("required account mapping", () => {
     }
   ];
 
-  it("requires every posting-default account plus every Expense account", () => {
-    expect(
-      selectRequiredMappingAccountIds(["sales", "rent"], chart).sort()
-    ).toEqual(["rent", "sales", "travel"]);
-  });
-
   it("lists required accounts that are not mapped, ignoring optional ones", () => {
     expect(
       selectUnmappedRequiredAccounts({
-        accountDefaultIds: ["sales"],
+        requiredAccountIds: ["sales", "rent", "travel", "inactive"],
         chart,
         mappedAccountIds: new Set(["rent", "cash"])
       })
@@ -186,6 +179,7 @@ describe("metadataOnConnect", () => {
       homeCurrency: "USD",
       multiCurrency: false,
       salesTax: "classic",
+      tracksInventory: false,
       checkedAt: "2026-12-07T08:00:00.000Z"
     };
     expect(
@@ -214,6 +208,7 @@ describe("syncSwitchBlockers", () => {
     homeCurrency,
     multiCurrency: false,
     salesTax: "classic",
+    tracksInventory: false,
     checkedAt: "2026-12-07T08:00:00.000Z"
   });
 

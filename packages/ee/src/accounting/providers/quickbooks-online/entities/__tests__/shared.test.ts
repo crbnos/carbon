@@ -10,6 +10,7 @@ const profile = (overrides: Partial<LedgerProfile> = {}): LedgerProfile => ({
   homeCurrency: "USD",
   multiCurrency: false,
   salesTax: "classic",
+  tracksInventory: false,
   checkedAt: "2026-12-07T08:00:00.000Z",
   ...overrides
 });

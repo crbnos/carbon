@@ -3,46 +3,98 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { asCarbonOwnedSettings } from "../../sync/delegation";
 import {
   buildAccountMappingMetadata,
   collectAccountDefaultAccountIds,
+  enabledPostingUses,
   getAccountMappingDisplayMetadata,
-  proposeAccountMatchesByCode
+  proposeAccountMatchesByCode,
+  proposeAccountMatchesByType
 } from "./account-mapping";
+import {
+  type JournalEntrySourceType,
+  type PostingSyncFamily,
+  PostingSyncSettingsSchema
+} from "./models";
+import type { PostingSyncSettings } from "./posting";
+
+function uses(
+  families: Partial<PostingSyncSettings["families"]>,
+  options: {
+    optIn?: JournalEntrySourceType[];
+    adjustedFamilies?: PostingSyncFamily[];
+  } = {}
+) {
+  return enabledPostingUses({
+    ...asCarbonOwnedSettings(
+      PostingSyncSettingsSchema.parse({
+        families,
+        sourceTypes: Object.fromEntries(
+          (options.optIn ?? []).map((sourceType) => [
+            sourceType,
+            { enabled: true, granularity: "individual" }
+          ])
+        )
+      })
+    ),
+    ...(options.adjustedFamilies
+      ? { adjustedFamilies: options.adjustedFamilies }
+      : {})
+  });
+}
 
 describe("collectAccountDefaultAccountIds", () => {
-  it("collects ids from *Account and *AccountId columns only", () => {
-    const ids = collectAccountDefaultAccountIds({
-      companyId: "company-1",
-      updatedBy: "user-1",
-      salesAccount: "acc-sales",
-      inventoryAccount: "acc-inventory",
-      receivablesAccount: "acc-ar",
-      deferredTaxExpenseAccountId: "acc-deferred-tax",
-      intercompanyReceivablesAccount: null
-    });
+  const defaults = {
+    companyId: "company-1",
+    updatedBy: "user-1",
+    receivablesAccount: "acc-ar",
+    taxReceivedAccount: "acc-sales-tax",
+    payablesAccount: "acc-ap",
+    leaseLiabilityAccount: "acc-lease",
+    rightOfUseAssetAccount: "acc-rou",
+    goodsReceivedNotInvoicedAccount: "acc-grni",
+    deferredTaxExpenseAccountId: "acc-deferred-tax",
+    overheadVarianceAccount: "acc-never-posted",
+    intercompanyReceivablesAccount: null,
+    scrapAccount: ""
+  };
+  const always = ["acc-grni", "acc-deferred-tax"];
 
-    expect(ids.sort()).toEqual([
-      "acc-ar",
-      "acc-deferred-tax",
-      "acc-inventory",
-      "acc-sales"
-    ]);
-    // Non-account columns are never collected
-    expect(ids).not.toContain("company-1");
-    expect(ids).not.toContain("user-1");
+  it.each([
+    {
+      name: "an untouched connection",
+      uses: uses({}),
+      expected: ["acc-ar", "acc-sales-tax", "acc-ap", "acc-lease", ...always]
+    },
+    {
+      name: "receivables off",
+      uses: uses({ ar: "none" }),
+      expected: ["acc-ap", "acc-lease", ...always]
+    },
+    {
+      name: "receivables off with customer credits on",
+      uses: uses({ ar: "none", ap: "none", creditMemo: "journals" }),
+      expected: ["acc-ar", "acc-sales-tax", ...always]
+    },
+    {
+      name: "bills posted by another system that sends the difference",
+      uses: uses({ ar: "none", ap: "none" }, { adjustedFamilies: ["ap"] }),
+      expected: ["acc-ap", "acc-lease", ...always]
+    },
+    {
+      name: "both families off and lease journals turned on",
+      uses: uses({ ar: "none", ap: "none" }, { optIn: ["Lease"] }),
+      expected: ["acc-lease", "acc-rou", ...always]
+    }
+  ])("needs what $name can post", ({ uses, expected }) => {
+    expect(collectAccountDefaultAccountIds(defaults, uses).sort()).toEqual(
+      expected.sort()
+    );
   });
 
-  it("skips null and empty values and handles a missing row", () => {
-    expect(
-      collectAccountDefaultAccountIds({
-        salesAccount: null,
-        inventoryAccount: "",
-        payablesAccount: "acc-ap"
-      })
-    ).toEqual(["acc-ap"]);
-    expect(collectAccountDefaultAccountIds(null)).toEqual([]);
-    expect(collectAccountDefaultAccountIds(undefined)).toEqual([]);
+  it("handles a company with no defaults", () => {
+    expect(collectAccountDefaultAccountIds(null, uses({}))).toEqual([]);
   });
 });
 
@@ -179,6 +231,51 @@ describe("proposeAccountMatchesByCode", () => {
         externalCode: "4010",
         externalName: "Sales"
       }
+    ]);
+  });
+});
+
+describe("proposeAccountMatchesByType", () => {
+  const account = (id: string, accountType: string | null) => ({
+    id,
+    number: null,
+    name: id,
+    accountType
+  });
+  const provider = (id: string, accountType?: string) => ({
+    id,
+    code: id,
+    name: id,
+    accountType
+  });
+
+  it("offers the provider's only account of a type, and guesses nothing else", () => {
+    const proposals = proposeAccountMatchesByType({
+      accounts: [
+        account("receivables", "Accounts Receivable"),
+        account("cogs", "Cost of Goods Sold"),
+        account("freight", "Cost of Goods Sold"),
+        account("rent", "Expense"),
+        account("prepaid", "Other Current Asset"),
+        account("untyped", null)
+      ],
+      providerAccounts: [
+        provider("84", "Accounts Receivable"),
+        provider("80", "Cost of Goods Sold"),
+        provider("7", "Expense"),
+        provider("8", "Expense"),
+        provider("9", "Expense"),
+        provider("81", "Other Current Asset"),
+        provider("99")
+      ]
+    });
+
+    expect(
+      proposals.map(({ accountId, externalId }) => [accountId, externalId])
+    ).toEqual([
+      ["receivables", "84"],
+      ["cogs", "80"],
+      ["freight", "80"]
     ]);
   });
 });

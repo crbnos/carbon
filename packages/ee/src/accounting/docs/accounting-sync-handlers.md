@@ -20,7 +20,6 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 ## Rules no test proves yet
 
-- Sync cannot be turned on while a required account or a used tax code is unmapped (`update-sync-enabled` in `apps/erp/app/modules/settings/settings.server.ts`). A US QuickBooks company maps sales only (`qboTaxDirections`).
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
@@ -31,6 +30,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - What should happen to one entity now: `computeReconcileDecision` (`reconcile.ts`), applied by `reconcileEntities`.
 - The ledger: `enqueueSyncOperations`, `drainSyncOperations`, `getSyncOperationCloseDecision` (`accounting-sync-operations.ts`).
 - Which journals push: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- What must be mapped before sync can be turned on: `loadRequiredMappingAccountIds`, `getUnmappedTaxCodes`. New code that posts a default account adds its use to `DEFAULT_ACCOUNT_USES`.
 - One entity's push or pull: `SyncFactory`, then `BaseEntitySyncer` (`core/types.ts`) and the provider's `entities/` folder.
 - Document lines: `loadBillCostingLines`, `buildSalesDocumentComponents`, `planBillTaxLines`.
 - The crons: the `accounting-*.ts` files beside the ledger.
@@ -48,7 +48,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Versioned link — a push links its mapping with the `updatedAt` it sent (`getPushedVersion`), so an edit made during the push goes out next.
 - Sync switch — `syncEnabled` in the integration's metadata, read only through `isAccountingSyncEnabled`. Not `companyIntegration.active`. While off, only Import customers & vendors runs.
 - Linked organization — the ledger organization the integration's links were made in (`settings.linkedOrganizationId`, `linkedOrganizationId`). A connect to another one keeps it (`metadataOnConnect`), so `pendingOrganizationChange` locks the sync switch, Import and Push until `resetIntegrationLinks` clears the links, the open operations and the tie-out (`clearOrganizationLinks`). Ledgers reuse record ids across organizations, so an old link writes over an unrelated record.
-- Ledger profile — the provider's home currency, multicurrency switch and sales-tax mode (`getLedgerProfile`, stored as `settings.ledgerProfile` at connect and when sync is turned on). A home currency other than the company's base currency blocks the switch (`syncSwitchBlockers`).
+- Ledger profile — the provider's home currency, multicurrency switch, sales-tax mode and inventory tracking (`getLedgerProfile`, stored as `settings.ledgerProfile` at connect and when sync is turned on). A home currency other than the company's base currency blocks the switch (`syncSwitchBlockers`).
 - Disposition — a journal whose document syncs as a provider document is Excluded as `DOC_BACKED`. `Manual` and `Opening Balance` journals never sync (`syncable: false`). Source types with `defaultEnabled: false` in `POSTING_POLICY` push only when the company turns them on.
 - The accounting cutover — a Provisional or Superseded journal never syncs. Documents sync by their own status: a bill, a charge or an invoice's revenue read needs a Posted journal and parks `UNMAPPED_ACCOUNTS` without one; payments, memos and reimbursements read no journal. Journals the enable rebuilds are recorded Excluded (`keepOutOfProviderSync`).
 - Account-costed replay — a bill, a charge and an invoice's revenue account are replayed from the posted journal, never from today's defaults or the item. Provider items are non-tracked.

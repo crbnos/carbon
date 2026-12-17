@@ -756,7 +756,11 @@ export function validateDimensionSlots(args: {
     );
     if (!targetsById.has(slot.target)) {
       errors.push(
-        `Unknown provider target "${slot.target}" — the provider does not offer it.`
+        `Unknown provider target "${slot.target}". ${
+          targetsById.size > 0
+            ? `The provider offers: ${[...targetsById.keys()].join(", ")}.`
+            : "The provider offers none."
+        }`
       );
     }
   }

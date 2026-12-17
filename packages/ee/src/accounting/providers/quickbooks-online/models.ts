@@ -627,7 +627,15 @@ export namespace Qbo {
         // Automated Sales Tax: QuickBooks computes US sales tax itself.
         PartnerTaxEnabled: z.boolean().optional()
       })
+      .optional(),
+    ProductAndServicesPrefs: z
+      .object({
+        QuantityOnHand: z.boolean().optional()
+      })
       .optional()
+      // Only a warning reads it: an odd value must not lose the currency
+      // the pre-flights check.
+      .catch(undefined)
   });
 
   export type Preferences = z.infer<typeof PreferencesSchema>;

@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# step} other {# steps}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} months with mismatched totals"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
 
 msgid "{missing} missing"
 msgstr "{missing} missing"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} journals missing in the provider"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} missing journals and {mismatchCount} mismatched months"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
@@ -3204,6 +3204,9 @@ msgstr "Activation fee · we advise"
 msgid "Active"
 msgstr "Active"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+
 msgid "Active Jobs"
 msgstr "Active Jobs"
 
@@ -4192,6 +4195,9 @@ msgstr "Also notify"
 
 msgid "Always"
 msgstr "Always"
+
+msgid "Always on"
+msgstr "Always on"
 
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "Always sent — every notification shows in the bell menu."
@@ -9576,6 +9582,9 @@ msgstr "Couldn't save the Onshape Government connection"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Couldn't save the Onshape V2 Government connection"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr "Couldn't save the QuickBooks connection"
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Couldn't save the Ramp connection"
 
@@ -10469,6 +10478,9 @@ msgstr "customers"
 
 msgid "Customers"
 msgstr "Customers"
+
+msgid "Customers to create"
+msgstr "Customers to create"
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
@@ -19190,6 +19202,9 @@ msgstr "Map accounts"
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+
 msgid "Map Extracted Invoice Lines"
 msgstr "Map Extracted Invoice Lines"
 
@@ -19211,8 +19226,8 @@ msgstr "Map the \"No tax code (exempt or non-taxable)\" row for sales. Until the
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
 
 msgid "Map your current process, systems, and data"
 msgstr "Map your current process, systems, and data"
@@ -19356,6 +19371,9 @@ msgstr "Match by name"
 
 msgid "Match by rate"
 msgstr "Match by rate"
+
+msgid "Match by type"
+msgstr "Match by type"
 
 msgid "Match columns"
 msgstr "Match columns"
@@ -22031,6 +22049,9 @@ msgstr "No units yet. Add a fleet unit from the Units list before activating the
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "No units yet. Add the fleet units this agreement rents."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr "No unmapped accounts match a provider account type"
 
 msgid "No unmapped accounts match a provider code"
 msgstr "No unmapped accounts match a provider code"
@@ -24867,11 +24888,11 @@ msgstr "Posted By"
 msgid "Posted hours"
 msgstr "Posted hours"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
-msgstr "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
+msgstr "Posted journals of the types that are on sync to the provider, one provider entry each."
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "Posted once, corrected {corrections} times."
@@ -26103,6 +26124,24 @@ msgstr "Queued finish"
 
 msgid "Queued sync operation for sync"
 msgstr "Queued sync operation for sync"
+
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr "QuickBooks authorized the connection but saving it failed. Try connecting again."
+
+msgid "QuickBooks denied the connection"
+msgstr "QuickBooks denied the connection"
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr "QuickBooks didn't return an authorization code"
+
+msgid "QuickBooks isn't configured"
+msgstr "QuickBooks isn't configured"
+
+msgid "QuickBooks rejected the authorization"
+msgstr "QuickBooks rejected the authorization"
+
+msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgstr "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Quiet on the floor tonight, {name}."
@@ -27684,6 +27723,9 @@ msgstr "Require two-factor authentication"
 msgid "Required"
 msgstr "Required"
 
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+
 msgid "Required Action"
 msgstr "Required Action"
 
@@ -28035,6 +28077,9 @@ msgstr "Return To Country"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "Return to Integrations and connect Onshape again."
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr "Return to Integrations and connect QuickBooks again."
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "Return to Integrations and connect Ramp again."
@@ -32186,6 +32231,9 @@ msgstr "suppliers"
 msgid "Suppliers"
 msgstr "Suppliers"
 
+msgid "Suppliers to create"
+msgstr "Suppliers to create"
+
 msgid "Supply"
 msgstr "Supply"
 
@@ -32277,6 +32325,9 @@ msgstr "Switching the type changes the levels this person inherits on every modu
 
 msgid "Sync"
 msgstr "Sync"
+
+msgid "Sync {sourceType} journals"
+msgstr "Sync {sourceType} journals"
 
 msgid "Sync Activity"
 msgstr "Sync Activity"
@@ -32895,6 +32946,9 @@ msgstr "The authorization was refused in Onshape. Save the integration settings 
 
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "The authorization was refused in Onshape. Try connecting again."
+
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr "The authorization was refused in QuickBooks. Try connecting again."
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "The authorization was refused in Ramp. Try connecting again."
@@ -33962,6 +34016,9 @@ msgstr "The quantity of the item to be reordered on scan-based replenishment."
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 
+msgid "The QuickBooks connection expired"
+msgstr "The QuickBooks connection expired"
+
 msgid "The quote has been created"
 msgstr "The quote has been created"
 
@@ -34052,6 +34109,9 @@ msgstr "The response from Onshape was missing required parameters. Check the pri
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "The response from Onshape was missing required parameters. Try connecting again."
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr "The response from QuickBooks was missing required parameters. Try connecting again."
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "The response from Ramp was missing required parameters. Try connecting again."
@@ -34337,6 +34397,9 @@ msgstr "The units of measure you buy, stock, and sell in"
 
 msgid "The units to deliver"
 msgstr "The units to deliver"
+
+msgid "The unlinked records could not be counted."
+msgstr "The unlinked records could not be counted."
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
@@ -34930,6 +34993,9 @@ msgstr "This sample was removed"
 
 msgid "This serial"
 msgstr "This serial"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "This shared section no longer exists. Remove the block or recreate the section."
@@ -35818,6 +35884,9 @@ msgstr "Turn on <0>Short-Term Lease Expedient in Settings → Accounting</0>, or
 
 msgid "Turn on government contracting"
 msgstr "Turn on government contracting"
+
+msgid "Turn on sync"
+msgstr "Turn on sync"
 
 msgid "Turn on the built-in pieces"
 msgstr "Turn on the built-in pieces"

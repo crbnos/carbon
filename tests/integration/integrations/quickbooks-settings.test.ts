@@ -1,0 +1,417 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// @vitest-environment-options {"CARBON_EDITION":"enterprise","QUICKBOOKS_CLIENT_ID":"client","QUICKBOOKS_CLIENT_SECRET":"secret"}
+
+// The QuickBooks Online settings screens, end to end but for Intuit's own API.
+import { issueOAuthState } from "@carbon/auth/oauth-state.server";
+import {
+  createMappingService,
+  upsertAccountMappings
+} from "@carbon/ee/accounting";
+import {
+  type AccountName,
+  ACCOUNTS,
+  type Company,
+  seedBatch,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
+import { employeeSession } from "@tests/helpers/session";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
+import { expect, test as base } from "@tests/helpers/test";
+import { afterEach, beforeEach, describe, vi } from "vitest";
+// The callback reads the stored integration through `api`, bound here.
+import "~/modules/carbon.server";
+import * as settings from "~/modules/settings/settings.server";
+import {
+  getProviderTaxRateOptions,
+  upsertCompanyIntegration
+} from "~/modules/settings/settings.service";
+import { loader as unlinkedParties } from "~/routes/api+/integrations.$id.unlinked-parties";
+import { loader as oauthCallback } from "~/routes/api+/integrations.quickbooks.oauth";
+
+/** Intuit's answer to a read of `/v3/company/<realm>/<path>` or a token call. */
+let intuit: (path: string, query: string) => Response | undefined;
+
+beforeEach(() => {
+  intuit = () => undefined;
+  const real = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (["localhost", "127.0.0.1"].includes(url.hostname))
+      return real(input, init);
+    if (url.hostname.endsWith(".xero.com"))
+      return new Response("down", { status: 400 });
+    if (!url.hostname.endsWith(".intuit.com"))
+      throw new Error(`Unexpected call to ${url}`);
+    const path = url.pathname.replace(/^\/v3\/company\/[^/]+/, "");
+    return (
+      intuit(path, url.searchParams.get("query") ?? "") ??
+      Response.json(
+        path.endsWith("/tokens/bearer")
+          ? { access_token: "access", refresh_token: "refresh", expires_in: 60 }
+          : { QueryResponse: {}, Preferences: {} }
+      )
+    );
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const refused = () =>
+  Response.json(
+    { Fault: { Error: [{ Message: "refused" }] } },
+    { status: 400 }
+  );
+
+/** An install as the callback leaves it, its tokens in the vault. */
+const connect = async (
+  company: Company,
+  id = "quickbooks",
+  postingSync: { families?: Record<string, string> } = {}
+) => {
+  const saved = await upsertCompanyIntegration(getTestServiceRoleClient(), {
+    id,
+    active: true,
+    metadata: {
+      credentials: {
+        type: "oauth2",
+        accessToken: "access",
+        refreshToken: "refresh",
+        expiresAt: "2999-01-01T00:00:00.000Z",
+        providerMetadata: { realmId: "realm-1", tenantId: "tenant-1" }
+      },
+      settings: { syncEnabled: false, postingSync }
+    },
+    companyId: company.companyId,
+    updatedBy: USER
+  });
+  if (saved.error) throw saved.error;
+};
+
+const INTEGRATIONS = { "settings.integrations": "all" } as const;
+
+const test = base.extend("session", async ({ company }) =>
+  employeeSession(company, [
+    { module: "Settings", page: "settings.integrations", level: "Edit" }
+  ])
+);
+
+describe("the QuickBooks connection", () => {
+  /** Where Intuit's redirect back sends the browser. */
+  const callback = async (
+    company: Company,
+    session: { userId: string; headers: { Cookie: string } },
+    /** Appended, so its `state` wins over the one issued. */
+    query: string
+  ) => {
+    const issued = await issueOAuthState({
+      integrationId: "quickbooks",
+      userId: session.userId,
+      companyId: company.companyId
+    });
+    const url = new URL("http://localhost/api/integrations/quickbooks/oauth");
+    url.search = `state=${encodeURIComponent(issued.state)}&${query}`;
+    const response = (await oauthCallback({
+      request: new Request(url, {
+        headers: {
+          Cookie: [session.headers.Cookie, issued.cookie]
+            .map((cookie) => cookie.split(";")[0])
+            .join("; ")
+        }
+      }),
+      params: {}
+    } as never)) as Response;
+    const location = new URL(response.headers.get("Location") ?? "about:blank");
+    return {
+      location: location.pathname + location.search,
+      cookie: response.headers.get("Set-Cookie")
+    };
+  };
+
+  test.for([
+    {
+      when: "the person refuses it in QuickBooks",
+      query: "error=access_denied",
+      reason: "denied"
+    },
+    {
+      when: "the state is not the one issued",
+      query: "code=code&realmId=realm-1&state=another",
+      reason: "invalid-state"
+    },
+    {
+      when: "QuickBooks names no company",
+      query: "code=code",
+      reason: "invalid-response"
+    },
+    {
+      when: "QuickBooks refuses the code",
+      query: "code=code&realmId=realm-1",
+      token: refused,
+      reason: "token-exchange"
+    },
+    {
+      // A route's own user client reaches nothing in a test.
+      when: "the connection cannot be saved",
+      query: "code=code&realmId=realm-1",
+      reason: "save-failed"
+    }
+  ])(
+    "returns to the integrations page with the reason when $when",
+    async ({ query, token, reason }, { company, session }) => {
+      intuit = (path) =>
+        path.endsWith("/tokens/bearer") ? token?.() : undefined;
+
+      expect(await callback(company, session, query)).toEqual({
+        location: `/x/settings/integrations?integration=quickbooks&error=${reason}`,
+        // The state is used up either way.
+        cookie: expect.stringContaining("oauth")
+      });
+    }
+  );
+});
+
+describe("dimension sync", () => {
+  test("names the targets QuickBooks offers when it refuses one", async ({
+    as,
+    company
+  }) => {
+    await connect(company);
+
+    const result = await settings.updateDimensionSync(
+      as.employee(INTEGRATIONS),
+      {
+        integrationId: "quickbooks",
+        slots: [{ dimensionId: "location", target: "Class" }],
+        onUnmappedDimensionValue: "warn"
+      }
+    );
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message:
+        'Invalid dimension slot configuration. Unknown provider target "Class". The provider offers: class, department.'
+    });
+  });
+});
+
+describe("the tax directions shown after a failed read", () => {
+  test.for([
+    // A US company maps sales codes only: purchases would show its mapped
+    // codes as unmapped.
+    { provider: "quickbooks", directions: ["sales"] },
+    { provider: "xero", directions: ["sales", "purchase"] }
+  ])(
+    "are $directions for $provider",
+    async ({ provider, directions }, { company }) => {
+      await connect(company, provider);
+      intuit = refused;
+
+      expect(
+        await getProviderTaxRateOptions(
+          getTestServiceRoleClient(),
+          company.companyId,
+          provider
+        )
+      ).toMatchObject({ optionsError: true, directions });
+    }
+  );
+});
+
+describe("turning sync on", () => {
+  test("counts the active customers and suppliers QuickBooks would get", async ({
+    company,
+    // Made so its customer and supplier are there to be left out.
+    otherCompany: _,
+    session
+  }) => {
+    const { companyId, prefix } = company;
+    await seedBatch(company, async (trx) => {
+      const { id: customerStatusId } = await trx
+        .insertInto("customerStatus")
+        .values({ name: "Inactive ", companyId, createdBy: USER })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("customer")
+        .values([
+          {
+            id: `${prefix}-linked`,
+            readableId: "C-1",
+            name: "Linked",
+            companyId
+          },
+          {
+            id: `${prefix}-elsewhere`,
+            readableId: "C-2",
+            name: "Linked in Xero",
+            companyId
+          },
+          {
+            id: `${prefix}-inactive`,
+            readableId: "C-3",
+            name: "Inactive",
+            customerStatusId,
+            companyId
+          }
+        ])
+        .execute();
+      await trx
+        .insertInto("supplier")
+        .values({
+          id: `${prefix}-inactive-supplier`,
+          readableId: "S-1",
+          name: "Inactive",
+          supplierStatus: "Inactive",
+          companyId
+        })
+        .execute();
+    });
+    const link = (entityId: string, integration: string) =>
+      createMappingService(company.db, companyId).link(
+        "customer",
+        entityId,
+        integration,
+        entityId
+      );
+    await link(`${prefix}-linked`, "quickbooks");
+    await link(`${prefix}-elsewhere`, "xero");
+
+    // The company's own customer and the one linked elsewhere; its supplier.
+    expect(
+      await unlinkedParties({
+        request: new Request("http://localhost/", {
+          headers: session.headers
+        }),
+        params: { id: "quickbooks" }
+      } as never)
+    ).toEqual({ customers: 2, suppliers: 1 });
+  });
+
+  /** A customer taxed under a code with no rate in QuickBooks, and an order
+   *  line charged to the supplies account. */
+  const withUnmappedUses = (company: Company) =>
+    seedBatch(company, async (trx) => {
+      const { companyId, customerId, prefix, supplierId } = company;
+      const taxCodeId = `${prefix}-code`;
+      await trx
+        .insertInto("taxCode")
+        .values({
+          id: taxCodeId,
+          name: "State 7%",
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("customerTax")
+        .values({ customerId, companyId, taxCodeId })
+        .onConflict((oc) => oc.column("customerId").doUpdateSet({ taxCodeId }))
+        .execute();
+      const interaction = await trx
+        .insertInto("supplierInteraction")
+        .values({ supplierId, companyId })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("purchaseOrder")
+        .values({
+          id: `${prefix}-po`,
+          purchaseOrderId: "PO-1",
+          supplierId,
+          supplierInteractionId: interaction.id,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          status: "Draft",
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("purchaseOrderLine")
+        .values({
+          purchaseOrderId: `${prefix}-po`,
+          purchaseOrderLineType: "G/L Account",
+          accountId: company.account("supplies"),
+          exchangeRate: 1,
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+
+  const OFF = { ar: "none", ap: "documents" };
+
+  // Labor absorption is an Expense account nothing uses: it is never asked for.
+  const UNUSED: AccountName = "labor-absorption";
+
+  test.for<{
+    when: string;
+    families?: Record<string, string>;
+    unmapped: AccountName[];
+    refusal?: string;
+  }>([
+    {
+      when: "customer accounts and a used expense account are not mapped",
+      unmapped: ["receivables", "sales-discount", "supplies", UNUSED],
+      refusal: "Map the remaining 3 required accounts before turning on sync"
+    },
+    {
+      when: "the same are not mapped and receivables are off",
+      families: OFF,
+      unmapped: ["receivables", "sales-discount", "supplies", UNUSED],
+      refusal: "Map the remaining 1 required account before turning on sync"
+    },
+    {
+      when: "only a sales tax code has no rate",
+      unmapped: [UNUSED],
+      refusal: "Map the remaining 1 tax code before turning on sync"
+    },
+    {
+      when: "only customer accounts and a sales tax code are left, with receivables off",
+      families: OFF,
+      unmapped: ["receivables", "sales-discount", UNUSED]
+    }
+  ])(
+    "asks only for what this company sends: $when",
+    async ({ families, unmapped, refusal }, { as, company }) => {
+      await connect(company, "quickbooks", families ? { families } : {});
+      await withUnmappedUses(company);
+      unwrap(
+        await upsertAccountMappings(company.db, {
+          companyId: company.companyId,
+          integration: "quickbooks",
+          userId: USER,
+          mappings: (Object.keys(ACCOUNTS) as AccountName[])
+            .filter((name) => !unmapped.includes(name))
+            .map((name) => ({
+              accountId: company.account(name),
+              externalId: name
+            }))
+        }).then(({ data, error }) => ({
+          data,
+          error: error ? new Error(error) : null
+        }))
+      );
+      intuit = (path) =>
+        path.startsWith("/companyinfo/")
+          ? Response.json({ CompanyInfo: { Id: "1", Country: "US" } })
+          : undefined;
+
+      const result = await settings.setIntegrationSyncEnabled(
+        as.employee(INTEGRATIONS),
+        { integrationId: "quickbooks", syncEnabled: true }
+      );
+
+      if (refusal) {
+        expect(result).toBeRefused({ category: "rule", message: refusal });
+      } else {
+        expect(result).toBeOk({ syncEnabled: true });
+      }
+    }
+  );
+});

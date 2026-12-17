@@ -29,7 +29,7 @@ import {
   Tr,
   toast
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -272,7 +272,10 @@ function getEntityReference(operation: SyncActivityOperation): {
   };
 }
 
+/** The Trigger column, on screen and in the CSV. */
 export function formatTrigger(trigger: string): string {
+  // Stored for a webhook and for the poll that reads the provider's changes.
+  if (trigger === "webhook") return "Provider change";
   return trigger.charAt(0).toUpperCase() + trigger.slice(1);
 }
 
@@ -829,13 +832,30 @@ function ReconciliationDrift({
           <span className="text-xs text-muted-foreground">
             {missingCount > 0 && mismatchCount > 0 ? (
               <Trans>
-                {missingCount} missing journals and {mismatchCount} mismatched
-                months
+                <Plural
+                  value={missingCount}
+                  one="# missing journal"
+                  other="# missing journals"
+                />{" "}
+                and{" "}
+                <Plural
+                  value={mismatchCount}
+                  one="# mismatched month"
+                  other="# mismatched months"
+                />
               </Trans>
             ) : missingCount > 0 ? (
-              <Trans>{missingCount} journals missing in the provider</Trans>
+              <Plural
+                value={missingCount}
+                one="# journal missing in the provider"
+                other="# journals missing in the provider"
+              />
             ) : (
-              <Trans>{mismatchCount} months with mismatched totals</Trans>
+              <Plural
+                value={mismatchCount}
+                one="# month with mismatched totals"
+                other="# months with mismatched totals"
+              />
             )}{" "}
             <Trans>
               — last checked {formatDateTime(lastReconciliation.runAt)}

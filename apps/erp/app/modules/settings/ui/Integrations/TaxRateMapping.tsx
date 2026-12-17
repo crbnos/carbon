@@ -207,7 +207,8 @@ export function TaxRateMapping({
       salesOptions={salesOptions}
       purchaseOptions={purchaseOptions}
       required={requiredByCode.get(code.id) ?? null}
-      mapsPurchases={directions.includes("purchase")}
+      // Unknown after a failed read: "Not needed" would be a guess.
+      mapsPurchases={optionsError || directions.includes("purchase")}
       canUpdate={canUpdate}
     />
   );
@@ -218,13 +219,21 @@ export function TaxRateMapping({
         {tabs}
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-            <Trans>
-              Map each Carbon tax code to a provider tax rate, once for sales
-              and once for purchases. Pushed documents send Carbon's tax amount
-              with the mapped rate. A Reverse Charge code charges no tax on
-              sales, so map it to a 0% rate such as zero-rated EC sales; its
-              purchase documents go out with no tax and need no rate.
-            </Trans>
+            {directions.includes("purchase") ? (
+              <Trans>
+                Map each Carbon tax code to a provider tax rate, once for sales
+                and once for purchases. Pushed documents send Carbon's tax
+                amount with the mapped rate. A Reverse Charge code charges no
+                tax on sales, so map it to a 0% rate such as zero-rated EC
+                sales; its purchase documents go out with no tax and need no
+                rate.
+              </Trans>
+            ) : (
+              <Trans>
+                Map each Carbon tax code to a provider tax rate. Pushed sales
+                documents send Carbon's tax amount with the mapped rate.
+              </Trans>
+            )}
           </p>
           {options.length > 0 && codes.length > 0 && (
             <Button

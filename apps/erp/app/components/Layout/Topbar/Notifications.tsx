@@ -86,13 +86,19 @@ function getNotificationBody(
   payload: NotificationRecord["payload"],
   event: NotificationEvent
 ): string | undefined {
-  // Workflow is the only event whose body is authored text rather than a
-  // restatement of the description — every other event would render twice.
-  if (event !== NotificationEvent.Workflow) return undefined;
+  // Only these two carry text that is not a restatement of the description —
+  // every other event would render twice. Labels as the notify job writes them.
+  const label =
+    event === NotificationEvent.Workflow
+      ? "Message"
+      : event === NotificationEvent.IntegrationSync
+        ? "Detail"
+        : null;
+  if (!label) return undefined;
   const details = (payload as { details?: { label: string; value: string }[] })
     .details;
   if (!Array.isArray(details)) return undefined;
-  const message = details.find((detail) => detail?.label === "Message")?.value;
+  const message = details.find((detail) => detail?.label === label)?.value;
   return typeof message === "string" && message.length > 0
     ? message
     : undefined;
