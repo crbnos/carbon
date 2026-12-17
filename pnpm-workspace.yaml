@@ -77,7 +77,7 @@ patchedDependencies:
   linguito@0.5.2: patches/linguito@0.5.2.patch
   playwright-core@1.65.1: patches/playwright-core@1.65.1.patch
   react-router@7.18.5: patches/react-router@7.18.5.patch
-  vite@8.3.3: patches/vite@8.3.3.patch
+  vite@8.3.7: patches/vite@8.3.7.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
 # The Linux builds of native packages too: `crbn test` runs the browser tests
@@ -170,7 +170,7 @@ overrides:
   "nanoid@3": 3.3.18
   "nanoid@5": 5.1.16
   next: 16.4.6
-  postcss: 8.5.29
+  postcss: 8.5.32
   "postcss-selector-parser@6": 6.1.5
   protobufjs: 7.6.5
   qs: 6.16.1
@@ -187,7 +187,7 @@ overrides:
   "undici@5": 7.30.1
   "undici@7": 7.30.1
   valibot: 1.4.2
-  "vite-node>vite": 7.3.7
+  "vite-node>vite": 7.3.8
   "ws@8": 8.23.1
   "zod@4": 4.6.6
 
@@ -310,7 +310,7 @@ catalog:
   # A port of the TypeScript below: the local erp typecheck runs it. Bump both together.
   tsrs: 7.1.0-beta.tsrs9
   typescript: 7.1.0-beta
-  vite: 8.3.3
+  vite: 8.3.7
   vitest: 5.1.1
   zbsearch: 4.0.0
   zod: 4.6.6

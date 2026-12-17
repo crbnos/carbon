@@ -50,8 +50,14 @@ const check = (args: {
   checkStepFiles({
     stepType: "Inspection",
     pathPrefix: prefix,
-    stored: new Map(args.files.map((file) => [file.path, "image/jpeg"])),
-    ...args
+    ...args,
+    // Each case names the content type storage holds for a path.
+    stored: new Map(
+      [
+        ...(args.stored ??
+          new Map(args.files.map((file) => [file.path, "image/jpeg"])))
+      ].map(([path, contentType]) => [path, { contentType, size: null }])
+    )
   });
 
 describe("checkStepFiles", () => {
