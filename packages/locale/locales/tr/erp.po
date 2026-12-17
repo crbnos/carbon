@@ -19214,8 +19214,8 @@ msgstr "Satışlar için “Vergi kodu yok (muaf veya vergiye tabi olmayan)” s
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Bu hesapları {providerName} entegrasyon ayarlarında eşleyin ve tekrar çekin, ya da aşağıda bakiyelerini girin."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Hesap planınızı sağlayıcının hesap planına eşleyin. Muhasebeleştirme varsayılanı ve Gider hesapları Gerekli olarak işaretlenmiştir; Muhasebeleştirildi Muhasebe fişleri eşlenen sağlayıcı hesap kodunu kullanarak gönderilir."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "Mevcut sürecinizi, sistemlerinizi ve verilerinizi eşleyin"
@@ -19359,6 +19359,9 @@ msgstr "Ada göre eşleştir"
 
 msgid "Match by rate"
 msgstr "Orana Göre Eşleştir"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "Sütunları eşleştir"
@@ -22034,6 +22037,9 @@ msgstr "Henüz adet yok. Anlaşmayı etkinleştirmeden önce Adet listesinden bi
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Henüz adet yok. Bu anlaşmanın kiraladığı filo adetlerini ekleyin."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "Haritalanmamış hesaplar sağlayıcı kodundan herhangi biriyle uyuşmıyor"
@@ -27704,6 +27710,9 @@ msgstr "İki faktörlü kimlik doğrulamayı gerektir"
 
 msgid "Required"
 msgstr "Gerekli"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "Gerekli Eylem"

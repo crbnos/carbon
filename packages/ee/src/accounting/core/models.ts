@@ -1473,7 +1473,10 @@ export const SyncOperationTransitionSchema = z.object({
 export const ProviderChartAccountSchema = z.object({
   id: z.string(),
   code: z.string().nullish(),
-  name: z.string().nullish()
+  name: z.string().nullish(),
+  /** In Carbon's own words ("Accounts Receivable"); absent when the provider
+   *  gives no type that reads the same. */
+  accountType: z.string().nullish()
 });
 
 /**

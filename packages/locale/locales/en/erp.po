@@ -19214,8 +19214,8 @@ msgstr "Map the \"No tax code (exempt or non-taxable)\" row for sales. Until the
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
 
 msgid "Map your current process, systems, and data"
 msgstr "Map your current process, systems, and data"
@@ -19359,6 +19359,9 @@ msgstr "Match by name"
 
 msgid "Match by rate"
 msgstr "Match by rate"
+
+msgid "Match by type"
+msgstr "Match by type"
 
 msgid "Match columns"
 msgstr "Match columns"
@@ -22034,6 +22037,9 @@ msgstr "No units yet. Add a fleet unit from the Units list before activating the
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "No units yet. Add the fleet units this agreement rents."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr "No unmapped accounts match a provider account type"
 
 msgid "No unmapped accounts match a provider code"
 msgstr "No unmapped accounts match a provider code"
@@ -27704,6 +27710,9 @@ msgstr "Require two-factor authentication"
 
 msgid "Required"
 msgstr "Required"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
 
 msgid "Required Action"
 msgstr "Required Action"

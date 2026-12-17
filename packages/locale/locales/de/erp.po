@@ -19214,8 +19214,8 @@ msgstr "Den Eintrag „Kein Steuercode (steuerbefreit oder nicht steuerpflichtig
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Ordnen Sie diese Konten in den {providerName}-Integrationseinstellungen zu, rufen Sie erneut ab, oder geben Sie ihre Salden unten ein."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Ordnen Sie Ihren Kontenplan dem des Anbieters zu. Buchungs-Standardkonten und Aufwandkonten sind als erforderlich gekennzeichnet. Gebuchte Buchungssätze werden mit dem zugeordneten Anbieterkontokode übertragen."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "Ordnen Sie Ihren aktuellen Prozess, Ihre Systeme und Daten"
@@ -19359,6 +19359,9 @@ msgstr "Nach Namen abgleichen"
 
 msgid "Match by rate"
 msgstr "Nach Satz abgleichen"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "Spalten zuordnen"
@@ -22034,6 +22037,9 @@ msgstr "Noch keine Einheiten. Fügen Sie eine Flotten-Einheit aus der Einheitenl
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Noch keine Einheiten. Fügen Sie die Flotteneinheiten hinzu, die diese Vereinbarung mietet."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "Keine nicht zugeordneten Konten entsprechen einem Provider-Code"
@@ -27704,6 +27710,9 @@ msgstr "Zwei-Faktor-Authentifizierung erforderlich"
 
 msgid "Required"
 msgstr "Erforderlich"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "Erforderliche Maßnahme"

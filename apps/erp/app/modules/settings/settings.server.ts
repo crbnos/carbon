@@ -50,6 +50,7 @@ import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   clearOrganizationLinks,
+  enabledPostingUses,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
   HISTORY_SEND_PROVIDERS,
@@ -58,6 +59,7 @@ import {
   pendingOrganizationChange,
   POSTING_POLICY,
   resolvePostingSyncSettings,
+  sentTaxDirections,
   suggestAccountMatchesWithAI,
   syncSwitchBlockerMessage,
   syncSwitchBlockers,
@@ -3581,9 +3583,11 @@ export const saveTaxCodeMappings = defineServiceFn({
  *
  * @remarks
  * A new connection starts with sync off. Turning it on is refused until
- * every required account is mapped, so the first push cannot park a wall of
- * unmapped-account warnings. Xero and QuickBooks Online also need a provider
- * rate for every tax code in each direction it is used in.
+ * every required account is mapped: the default accounts the enabled families
+ * and journal types post to, and the expense accounts document lines already
+ * use. Any other account stops only the records that use it. Xero and
+ * QuickBooks Online also need a provider rate for every tax code in each
+ * direction it is used in and sent.
  *
  * @mcp
  */
@@ -3634,9 +3638,21 @@ export const setIntegrationSyncEnabled = defineServiceFn({
         return new RuleRefusal({ message: syncSwitchBlockerMessage(blocker) });
       }
 
+      // Only what this integration sends has to be mapped.
+      const sends = await service.getEffectivePostingState(
+        ctx.asSystem.supabase,
+        { companyId: ctx.company.id, integrationId, metadata }
+      );
+      if (sends.error) {
+        return new InternalFailure({
+          message: "Failed to read the company's integrations",
+          cause: sends.error
+        });
+      }
       const unmapped = await getUnmappedRequiredAccounts(ctx.asSystem.pg, {
         companyId: ctx.company.id,
-        integration: integrationId
+        integration: integrationId,
+        uses: enabledPostingUses(sends.data.settings)
       });
       if (unmapped.error || !unmapped.data) {
         return new InternalFailure({
@@ -3670,7 +3686,9 @@ export const setIntegrationSyncEnabled = defineServiceFn({
         const unmappedTaxCodes = await getUnmappedTaxCodes(ctx.asSystem.pg, {
           companyId: ctx.company.id,
           integration: integrationId,
-          directions: directions.data
+          directions: sentTaxDirections(sends.data.syncConfig).filter(
+            (direction) => directions.data.includes(direction)
+          )
         });
         if (unmappedTaxCodes.error || !unmappedTaxCodes.data) {
           return new InternalFailure({

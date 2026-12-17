@@ -19214,8 +19214,8 @@ msgstr "बिक्री के लिए “कोई कर-संबंध�
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "{providerName} एकीकरण सेटिंग्स में इन खातों को मैप करें और फिर से खींचें, या नीचे उनकी शेष राशि दर्ज करें।"
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "अपने खातों का चार्ट को प्रदाता के साथ मैप करें। पोस्टिंग-डिफ़ॉल्ट और व्यय खाते आवश्यक के रूप में चिह्नित हैं; पोस्ट किए गए जर्नल मैप किए गए प्रदाता खाता कोड का उपयोग करके पुश किए जाते हैं।"
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "अपनी वर्तमान प्रक्रिया, सिस्टम और डेटा को मैप करें"
@@ -19359,6 +19359,9 @@ msgstr "नाम से मेल खाएं"
 
 msgid "Match by rate"
 msgstr "दर से मेल खाएँ"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "कॉलम मिलाएँ"
@@ -22034,6 +22037,9 @@ msgstr "अभी कोई इकाई नहीं। समझौते क�
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "अभी कोई इकाई नहीं। उन फ्लीट इकाइयों को जोड़ें जो यह समझौता किराए पर देता है।"
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "कोई भी अनमैप किया गया खाता प्रदाता कोड से मेल नहीं खाता"
@@ -27704,6 +27710,9 @@ msgstr "दो-कारक प्रमाणीकरण की आवश्�
 
 msgid "Required"
 msgstr "आवश्यक"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "आवश्यक कार्रवाई"

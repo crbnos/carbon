@@ -39,9 +39,9 @@ Xero and QuickBooks Online use **OAuth**. Rillet uses a per-company **API key**.
   ### Turn on sync
 
   Turn on the **Sync** switch at the top of the integration. It stays locked until every account marked
-  **Required** on the Account Mapping tab is mapped. For Xero and QuickBooks Online, every tax code in use
-  must also have a provider rate on the **Tax Rates** tab. Turning it off later pauses the sync again; a reconnect
-  to the same organization keeps it where it was.
+  **Required** on the Account Mapping tab is mapped. For Xero and QuickBooks Online, every tax code used on
+  documents the integration sends must also have a provider rate on the **Tax Rates** tab. Turning it off later
+  pauses the sync again; a reconnect to the same organization keeps it where it was.
   </Step>
   <Step>
   ### Run the initial sync
@@ -77,7 +77,7 @@ Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; QuickBooks Online needs `Q
 An accounting integration has these tabs beyond the basic connection settings. **Tax Rates** shows for Xero and QuickBooks Online only.
 
 <FieldTable>
-  <Field name="Account Mapping">Map each Carbon posting account to a code in the provider's chart of accounts. Posted journals push using the mapped provider account. Use **Suggest with AI** or **Match by code** to fill the map, then resolve anything left unmapped.</Field>
+  <Field name="Account Mapping">Map each Carbon posting account to a code in the provider's chart of accounts. Posted journals push using the mapped provider account. **Required** marks the default accounts that the representations and source types you turned on use, and the expense accounts already on your purchase orders, bills, reimbursements and card charges. With receivables off, for example, no receivables account is required. Any other account stops only the records that use it, with a warning that names it, until it is mapped. Use **Suggest with AI**, **Match by code** or, on QuickBooks Online, **Match by type** to fill the map. Match by type proposes the QuickBooks account when it is the only one of its type. Nothing is saved until you confirm.</Field>
   <Field name="Dimensions">Map Carbon dimensions to the provider's tracking slots. Xero and QuickBooks expose two slots. Rillet sends every dimension on each line and provisions the matching fields automatically, so the slot editor does not apply to it.</Field>
   <Field name="Tax Rates">Map each <Term>tax code</Term> to a provider tax rate, once for sales and once for purchases (see below).</Field>
   <Field name="Posting Sync">Choose how posted journals reach the ledger (see below).</Field>

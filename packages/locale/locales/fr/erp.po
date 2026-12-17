@@ -19214,8 +19214,8 @@ msgstr "Associez la ligne « Aucun code de taxe (exonéré ou non imposable) » 
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Mettez en correspondance ces comptes dans les paramètres de l'intégration {providerName} et récupérez à nouveau, ou entrez leurs soldes ci-dessous."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Mappez votre plan comptable au plan comptable du fournisseur. Les comptes de comptabilisation par défaut et les comptes de charge sont marqués Requis ; les écritures comptabilisées utilisent le code de compte du fournisseur mappé."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "Cartographiez votre processus actuel, vos systèmes et vos données"
@@ -19359,6 +19359,9 @@ msgstr "Correspondance par nom"
 
 msgid "Match by rate"
 msgstr "Correspondre par taux"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "Associer les colonnes"
@@ -22034,6 +22037,9 @@ msgstr "Aucune unité pour le moment. Ajoutez une unité de flotte de la liste d
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Aucune unité pour le moment. Ajoutez les unités de parc que cet accord loue."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "Aucun compte non mappé ne correspond à un code fournisseur"
@@ -27704,6 +27710,9 @@ msgstr "Exiger l'authentification à deux facteurs"
 
 msgid "Required"
 msgstr "Requis"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "Action requise"

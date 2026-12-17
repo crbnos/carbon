@@ -19214,8 +19214,8 @@ msgstr "请为销售映射“无税码（免税或不应税）”行。在此之
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "在 {providerName} 集成设置中映射这些账户并重新拉取，或在下方输入它们的余额。"
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "将您的会计科目表映射到提供商的。过账默认账户和费用账户标记为必需；已过账凭证使用映射的提供商账户代码进行推送。"
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "映射您当前的流程、系统和数据"
@@ -19359,6 +19359,9 @@ msgstr "按名称匹配"
 
 msgid "Match by rate"
 msgstr "按税率匹配"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "匹配列"
@@ -22034,6 +22037,9 @@ msgstr "还没有单位。在启用协议前，从单位列表中添加一个车
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "还没有设备。添加本协议租赁的设备。"
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "没有未映射的账户与提供商代码匹配"
@@ -27704,6 +27710,9 @@ msgstr "需要双因素认证"
 
 msgid "Required"
 msgstr "必需"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "必需操作"

@@ -27,6 +27,7 @@ import {
   buildDimensionValueMappingEntityId,
   buildTaxCodeMappingEntityId,
   computeUnmappedTaxCodes,
+  enabledPostingUses,
   getAccountingIntegration,
   getAccountMappings,
   getAccountsBlockingSync,
@@ -35,11 +36,10 @@ import {
   getProviderIntegration,
   getSyncOperations,
   getTaxCodeMappings,
-  getUnmappedPostingAccounts,
   getUnmappedSlottedDimensionValues,
   isAccountingSyncEnabled,
   JOURNAL_ENTRY_SOURCE_TYPES,
-  loadAccountDefaultAccountIds,
+  loadRequiredMappingAccountIds,
   loadTaxCodeUsage,
   matchAccountsByCode,
   matchDimensionValuesByName,
@@ -47,19 +47,24 @@ import {
   NO_TAX_CODE_FALLBACK_PROVIDERS,
   NO_TAX_CODE_MAPPING_ID,
   POSTING_POLICY,
+  type PostingUse,
+  type ProviderChartAccount,
   ProviderID,
+  proposeAccountMatchesByType,
   type QboProvider,
   // Aliased: the PostingSyncSettings component is imported below.
   type PostingSyncSettings as ResolvedPostingSyncSettings,
   type RilletProvider,
   resolveDimensionValueLabels,
   resolvePostingSyncSettings,
+  resolveSyncConfig,
   type SyncOperation,
   type SyncOperationStatus,
   SyncOperationStatusSchema,
-  selectRequiredMappingAccountIds,
   selectUnmappedRequiredAccounts,
+  sentTaxDirections,
   syncSwitchBlockers,
+  type TaxDirection,
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
@@ -87,7 +92,11 @@ import {
 } from "@carbon/ee/onshape.server";
 import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { requireFeature } from "@carbon/ee/plan.server";
-import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
+import {
+  applyLedgerDelegation,
+  LEDGER_FAMILY_KEYS,
+  type LedgerFamilyKey
+} from "@carbon/ee/sync";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
 import { trigger } from "@carbon/jobs";
@@ -246,6 +255,12 @@ function unfoldRilletCredentials(
   };
 }
 
+/** A provider account with a code, which every mapping here needs. */
+type MappableProviderAccount = ProviderChartAccount & {
+  code: string;
+  name: string;
+};
+
 /**
  * Account-mapping data for the integration drawer's Account Mapping tab.
  * The @carbon/ee account-mapping services are Kysely-based (DISTINCT +
@@ -257,35 +272,29 @@ async function getAccountMappingTabData(
   client: SupabaseClient<Database>,
   companyId: string,
   integrationId: string,
-  chart: Array<{ id: string; code: string; name: string }>
+  chart: MappableProviderAccount[],
+  uses: ReadonlySet<PostingUse>
 ) {
   const db = getDatabaseClient();
 
-  const [
-    mappings,
-    unmapped,
-    proposals,
-    accountDefaultIds,
-    allAccounts,
-    blocking
-  ] = await Promise.all([
-    getAccountMappings(db, { companyId, integration: integrationId }),
-    getUnmappedPostingAccounts(db, { companyId, integration: integrationId }),
-    chart.length > 0
-      ? matchAccountsByCode(db, {
-          companyId,
-          integration: integrationId,
-          providerAccounts: chart
-        })
-      : Promise.resolve({ data: [], error: null }),
-    loadAccountDefaultAccountIds(db, companyId),
-    getFullChartMappableAccounts(db, { companyId }),
-    getAccountsBlockingSync(client, { companyId, integration: integrationId })
-  ]);
+  const [mappings, proposals, requiredAccountIds, allAccounts, blocking] =
+    await Promise.all([
+      getAccountMappings(db, { companyId, integration: integrationId }),
+      chart.length > 0
+        ? matchAccountsByCode(db, {
+            companyId,
+            integration: integrationId,
+            providerAccounts: chart
+          })
+        : Promise.resolve({ data: [], error: null }),
+      loadRequiredMappingAccountIds(db, { companyId, uses }),
+      getFullChartMappableAccounts(db, { companyId }),
+      getAccountsBlockingSync(client, { companyId, integration: integrationId })
+    ]);
 
   // Don't block the settings drawer on a mapping load failure — render
   // what loaded and log the cause.
-  for (const result of [mappings, unmapped, proposals, allAccounts, blocking]) {
+  for (const result of [mappings, proposals, allAccounts, blocking]) {
     if (result.error) {
       logger.error("Failed to load account mapping data", {
         error: result.error
@@ -294,31 +303,30 @@ async function getAccountMappingTabData(
   }
 
   // The tab spans the FULL chart of accounts (getAccountMappings is unscoped and
-  // the syncers already see every mapping). The "required" set — badged, and
-  // what must be mapped before sync can be turned on — is the accountDefault
-  // posting accounts PLUS every Expense account.
+  // the syncers already see every mapping). The "required" set is badged, and is
+  // what must be mapped before sync can be turned on.
   const fullChart = allAccounts.data ?? [];
-  const requiredAccountIds = selectRequiredMappingAccountIds(
-    accountDefaultIds,
-    fullChart
-  );
-  const unmappedRequiredCount = selectUnmappedRequiredAccounts({
-    accountDefaultIds,
+  const unmapped = selectUnmappedRequiredAccounts({
+    requiredAccountIds,
     chart: fullChart,
     mappedAccountIds: new Set(
       (mappings.data ?? [])
         .filter((mapping) => mapping.externalId)
         .map((mapping) => mapping.accountId)
     )
-  }).length;
+  });
+  const unmappedIds = new Set(unmapped.map((account) => account.id));
 
   return {
     mappings: mappings.data ?? [],
-    unmapped: unmapped.data ?? [],
-    chart,
+    unmapped,
+    chart: chart.map(({ id, code, name }) => ({ id, code, name })),
     proposals: proposals.data ?? [],
+    typeProposals: proposeAccountMatchesByType({
+      accounts: fullChart.filter((account) => unmappedIds.has(account.id)),
+      providerAccounts: chart
+    }),
     requiredAccountIds,
-    unmappedRequiredCount,
     allAccounts: fullChart,
     blocking: blocking.data ?? []
   };
@@ -475,9 +483,14 @@ async function getDimensionSyncTabData(
  */
 async function getTaxRateTabData(
   client: SupabaseClient<Database>,
-  args: { companyId: string; integrationId: string }
+  args: {
+    companyId: string;
+    integrationId: string;
+    /** The directions the integration sends documents with a tax code in. */
+    sentDirections: TaxDirection[];
+  }
 ) {
-  const { companyId, integrationId } = args;
+  const { companyId, integrationId, sentDirections } = args;
   if (!TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) return null;
 
   const db = getDatabaseClient();
@@ -561,11 +574,15 @@ async function getTaxRateTabData(
     unmapped: computeUnmappedTaxCodes({
       usage,
       mappings,
-      directions: provider.directions
+      directions: sentDirections.filter((direction) =>
+        provider.directions.includes(direction)
+      )
     }),
     // Exempt and zero-rated lines go out at "no tax" until the fallback is mapped.
     unmappedFallbackDirections: noTaxCodeFallback
-      ? unmappedNoTaxCodeDirections(usage, mappings)
+      ? unmappedNoTaxCodeDirections(usage, mappings).filter((direction) =>
+          sentDirections.includes(direction)
+        )
       : [],
     proposals: matchTaxCodesByRate({
       codes: activeCodes,
@@ -855,7 +872,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Provider chart of accounts for the Account Mapping tab. Xero manual
   // journals reference accounts by code, so only coded accounts are
   // mappable.
-  let chartAccounts: Array<{ id: string; code: string; name: string }> = [];
+  let chartAccounts: MappableProviderAccount[] = [];
   let tracksInventory = false;
 
   if (integrationId === "xero" && integrationData.data.active) {
@@ -1035,17 +1052,45 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
-  const accountMapping = isAccountingInstalled
+  const resolvedPostingSettings = isAccountingInstalled
+    ? resolvePostingSyncSettings(metadata)
+    : null;
+
+  // Another installed integration can post a family of the ledger, which this
+  // one then leaves alone.
+  const installs = resolvedPostingSettings
+    ? await client
+        .from("companyIntegration")
+        // `metadata` carries the install mode, which is what decides a spend
+        // provider's capabilities — without it push-only resolves as provider.
+        .select("id, active, metadata")
+        .eq("companyId", companyId)
+    : null;
+  if (installs?.error) {
+    logger.error("Failed to read the company's integrations", {
+      companyId,
+      error: installs.error
+    });
+  }
+  const topology = resolveIntegrationTopology(installs?.data ?? []);
+  // What this integration sends, which decides what has to be mapped.
+  const sends = resolvedPostingSettings
+    ? applyLedgerDelegation({
+        settings: resolvedPostingSettings,
+        syncConfig: resolveSyncConfig(metadata),
+        topology,
+        integrationId
+      })
+    : null;
+
+  const accountMapping = sends
     ? await getAccountMappingTabData(
         client,
         companyId,
         integrationId,
-        chartAccounts
+        chartAccounts,
+        enabledPostingUses(sends.settings)
       )
-    : null;
-
-  const resolvedPostingSettings = isAccountingInstalled
-    ? resolvePostingSyncSettings(metadata)
     : null;
 
   /**
@@ -1064,13 +1109,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
    */
   let delegatedFamilies: Partial<Record<LedgerFamilyKey, string>> = {};
   if (isAccountingInstalled) {
-    const integrationRows = await client
-      .from("companyIntegration")
-      // `metadata` carries the install mode, which is what decides a spend
-      // provider's capabilities — without it push-only resolves as provider.
-      .select("id, active, metadata")
-      .eq("companyId", companyId);
-    const topology = resolveIntegrationTopology(integrationRows.data ?? []);
     delegatedFamilies = Object.fromEntries(
       LEDGER_FAMILY_KEYS.flatMap((family) => {
         const owner = topology.ledgerOwnership[family];
@@ -1130,8 +1168,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Tax-rate mapping tab data — Xero and QuickBooks Online only (guarded
   // inside the helper).
-  const taxRates = isAccountingInstalled
-    ? await getTaxRateTabData(client, { companyId, integrationId })
+  const taxRates = sends
+    ? await getTaxRateTabData(client, {
+        companyId,
+        integrationId,
+        sentDirections: sentTaxDirections(sends.syncConfig)
+      })
     : null;
 
   // An allowlisted workflow piece has no settings — what it has is the accounts a
@@ -1193,7 +1235,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const accountingSync = accountMapping
     ? {
         enabled: isAccountingSyncEnabled(metadata),
-        unmappedRequiredCount: accountMapping.unmappedRequiredCount,
+        unmappedRequiredCount: accountMapping.unmapped.length,
         unmappedTaxCodeCount: taxRates
           ? new Set(taxRates.unmapped.map((code) => code.taxCodeId)).size
           : 0,
@@ -1905,6 +1947,7 @@ export default function IntegrationRoute() {
           unmapped={accountMapping.unmapped}
           chart={accountMapping.chart}
           proposals={accountMapping.proposals}
+          typeProposals={accountMapping.typeProposals}
           requiredAccountIds={accountMapping.requiredAccountIds}
           allAccounts={accountMapping.allAccounts}
           blocking={accountMapping.blocking}

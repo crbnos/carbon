@@ -19214,8 +19214,8 @@ msgstr "販売用に「No tax code (exempt or non-taxable)」の行を対応付�
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "これらのアカウントを{providerName}の連携設定でマップしてからもう一度プルするか、以下に残高を入力してください。"
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "勘定科目表をプロバイダーの表にマップしてください。転記用デフォルト科目と費用科目は「必須」とマークされています。転記済の仕訳はマップされたプロバイダー科目を使用して送信されます。"
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "現在のプロセス、システム、データをマップする"
@@ -19359,6 +19359,9 @@ msgstr "名前で一致"
 
 msgid "Match by rate"
 msgstr "レートで一致"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "列の対応付け"
@@ -22034,6 +22037,9 @@ msgstr "個がまだありません。契約を有効化する前に、ユニッ
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "個がまだありません。このアグリーメントでレンタルするフリート個を追加してください。"
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "マップされていない勘定科目でプロバイダーコードと一致するものがありません"
@@ -27704,6 +27710,9 @@ msgstr "二要素認証が必要です"
 
 msgid "Required"
 msgstr "必須"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "必須アクション"

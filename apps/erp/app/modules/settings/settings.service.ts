@@ -140,6 +140,7 @@ import {
   type OAuthConnectTarget,
   picksCredentialFreeEmail,
   resolveIntegrationSecrets,
+  resolveIntegrationTopology,
   splitSecrets
 } from "@carbon/ee";
 import {
@@ -154,6 +155,8 @@ import {
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
+  resolvePostingSyncSettings,
+  resolveSyncConfig,
   type RilletProvider,
   TAX_DIRECTIONS,
   type TaxDirection,
@@ -265,7 +268,7 @@ import {
   hasIntegrationEarlyAccess
 } from "@carbon/ee/plan.server";
 import { patchRampSettings } from "@carbon/ee/ramp.server";
-import { resolveCapabilities } from "@carbon/ee/sync";
+import { applyLedgerDelegation, resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
 import { isStorageNotFound } from "@carbon/files";
 import { type Events, trigger } from "@carbon/jobs";
@@ -10539,6 +10542,33 @@ export async function getProviderTaxRateOptions(
         integrationId === ProviderID.QUICKBOOKS ? ["sales"] : TAX_DIRECTIONS
     };
   }
+}
+
+/**
+ * What an accounting integration sends for this company: its posting settings
+ * and entity switches, with the families another installed integration posts
+ * turned off.
+ */
+export async function getEffectivePostingState(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; integrationId: string; metadata: unknown }
+) {
+  const installs = await client
+    .from("companyIntegration")
+    // `metadata` carries the install mode, which decides what a spend
+    // provider owns.
+    .select("id, active, metadata")
+    .eq("companyId", args.companyId);
+  if (installs.error) return { data: null, error: installs.error };
+  return {
+    data: applyLedgerDelegation({
+      settings: resolvePostingSyncSettings(args.metadata),
+      syncConfig: resolveSyncConfig(args.metadata),
+      topology: resolveIntegrationTopology(installs.data),
+      integrationId: args.integrationId
+    }),
+    error: null
+  };
 }
 
 /**

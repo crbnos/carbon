@@ -19214,8 +19214,8 @@ msgstr "Zmapuj wiersz „Brak kodu podatkowego (zwolnione lub nieopodatkowane)�
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Zmapuj te konta w ustawieniach integracji {providerName} i pobierz ponownie lub wpisz ich salda poniżej."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Zmapuj swój plan kont na plan kont dostawcy. Konta domyślne dla księgowania i wydatkowe są oznaczone jako Wymagane; zaksięgowane dowody księgowe będą wysyłane przy użyciu zmapowanego kodu konta dostawcy."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "Zmapuj swój obecny proces, systemy i dane"
@@ -19359,6 +19359,9 @@ msgstr "Dopasuj po nazwie"
 
 msgid "Match by rate"
 msgstr "Dopasuj po stawce"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "Dopasuj kolumny"
@@ -22034,6 +22037,9 @@ msgstr "Brak sztuk. Dodaj sztukę floty z listy sztuk przed aktywacją umowy."
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Brak sztuk. Dodaj sztuki floty wynajmowane w ramach tej umowy."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "Żadne niezamapowane konta nie pasują do kodu dostawcy"
@@ -27704,6 +27710,9 @@ msgstr "Wymagaj uwierzytelniania dwuskładnikowego"
 
 msgid "Required"
 msgstr "Wymagane"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "Wymagane działanie"

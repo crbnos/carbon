@@ -6,7 +6,15 @@
 
 // The QuickBooks Online settings screens, end to end but for Intuit's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
-import { type Company, USER } from "@tests/helpers/company";
+import { upsertAccountMappings } from "@carbon/ee/accounting";
+import {
+  type AccountName,
+  ACCOUNTS,
+  type Company,
+  seedBatch,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test as base } from "@tests/helpers/test";
@@ -56,7 +64,11 @@ const refused = () =>
   );
 
 /** An install as the callback leaves it, its tokens in the vault. */
-const connect = async (company: Company, id = "quickbooks") => {
+const connect = async (
+  company: Company,
+  id = "quickbooks",
+  postingSync: { families?: Record<string, string> } = {}
+) => {
   const saved = await upsertCompanyIntegration(getTestServiceRoleClient(), {
     id,
     active: true,
@@ -68,7 +80,7 @@ const connect = async (company: Company, id = "quickbooks") => {
         expiresAt: "2999-01-01T00:00:00.000Z",
         providerMetadata: { realmId: "realm-1", tenantId: "tenant-1" }
       },
-      settings: { syncEnabled: false }
+      settings: { syncEnabled: false, postingSync }
     },
     companyId: company.companyId,
     updatedBy: USER
@@ -202,6 +214,131 @@ describe("the tax directions shown after a failed read", () => {
           provider
         )
       ).toMatchObject({ optionsError: true, directions });
+    }
+  );
+});
+
+describe("turning sync on", () => {
+  /** A customer taxed under a code with no rate in QuickBooks, and an order
+   *  line charged to the supplies account. */
+  const withUnmappedUses = (company: Company) =>
+    seedBatch(company, async (trx) => {
+      const { companyId, customerId, prefix, supplierId } = company;
+      const taxCodeId = `${prefix}-code`;
+      await trx
+        .insertInto("taxCode")
+        .values({
+          id: taxCodeId,
+          name: "State 7%",
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("customerTax")
+        .values({ customerId, companyId, taxCodeId })
+        .onConflict((oc) => oc.column("customerId").doUpdateSet({ taxCodeId }))
+        .execute();
+      const interaction = await trx
+        .insertInto("supplierInteraction")
+        .values({ supplierId, companyId })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("purchaseOrder")
+        .values({
+          id: `${prefix}-po`,
+          purchaseOrderId: "PO-1",
+          supplierId,
+          supplierInteractionId: interaction.id,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          status: "Draft",
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("purchaseOrderLine")
+        .values({
+          purchaseOrderId: `${prefix}-po`,
+          purchaseOrderLineType: "G/L Account",
+          accountId: company.account("supplies"),
+          exchangeRate: 1,
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+
+  const OFF = { ar: "none", ap: "documents" };
+
+  // Labor absorption is an Expense account nothing uses: it is never asked for.
+  const UNUSED: AccountName = "labor-absorption";
+
+  test.for<{
+    when: string;
+    families?: Record<string, string>;
+    unmapped: AccountName[];
+    refusal?: string;
+  }>([
+    {
+      when: "customer accounts and a used expense account are not mapped",
+      unmapped: ["receivables", "sales-discount", "supplies", UNUSED],
+      refusal: "Map the remaining 3 required accounts before turning on sync"
+    },
+    {
+      when: "the same are not mapped and receivables are off",
+      families: OFF,
+      unmapped: ["receivables", "sales-discount", "supplies", UNUSED],
+      refusal: "Map the remaining 1 required account before turning on sync"
+    },
+    {
+      when: "only a sales tax code has no rate",
+      unmapped: [UNUSED],
+      refusal: "Map the remaining 1 tax code before turning on sync"
+    },
+    {
+      when: "only customer accounts and a sales tax code are left, with receivables off",
+      families: OFF,
+      unmapped: ["receivables", "sales-discount", UNUSED]
+    }
+  ])(
+    "asks only for what this company sends: $when",
+    async ({ families, unmapped, refusal }, { as, company }) => {
+      await connect(company, "quickbooks", families ? { families } : {});
+      await withUnmappedUses(company);
+      unwrap(
+        await upsertAccountMappings(company.db, {
+          companyId: company.companyId,
+          integration: "quickbooks",
+          userId: USER,
+          mappings: (Object.keys(ACCOUNTS) as AccountName[])
+            .filter((name) => !unmapped.includes(name))
+            .map((name) => ({
+              accountId: company.account(name),
+              externalId: name
+            }))
+        }).then(({ data, error }) => ({
+          data,
+          error: error ? new Error(error) : null
+        }))
+      );
+      intuit = (path) =>
+        path.startsWith("/companyinfo/")
+          ? Response.json({ CompanyInfo: { Id: "1", Country: "US" } })
+          : undefined;
+
+      const result = await settings.setIntegrationSyncEnabled(
+        as.employee(INTEGRATIONS),
+        { integrationId: "quickbooks", syncEnabled: true }
+      );
+
+      if (refusal) {
+        expect(result).toBeRefused({ category: "rule", message: refusal });
+      } else {
+        expect(result).toBeOk({ syncEnabled: true });
+      }
     }
   );
 });

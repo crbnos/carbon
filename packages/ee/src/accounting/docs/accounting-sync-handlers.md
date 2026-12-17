@@ -20,7 +20,6 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 ## Rules no test proves yet
 
-- Sync cannot be turned on while a required account or a used tax code is unmapped (`update-sync-enabled` in `apps/erp/app/modules/settings/settings.server.ts`). A US QuickBooks company maps sales only (`qboTaxDirections`).
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
 - After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
@@ -32,6 +31,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - What should happen to one entity now: `computeReconcileDecision` (`reconcile.ts`), applied by `reconcileEntities`.
 - The ledger: `enqueueSyncOperations`, `drainSyncOperations`, `getSyncOperationCloseDecision` (`accounting-sync-operations.ts`).
 - Which journals push: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- What must be mapped before sync can be turned on: `loadRequiredMappingAccountIds`, `getUnmappedTaxCodes`. New code that posts a default account adds its use to `DEFAULT_ACCOUNT_USES`.
 - One entity's push or pull: `SyncFactory`, then `BaseEntitySyncer` (`core/types.ts`) and the provider's `entities/` folder.
 - Document lines: `loadBillCostingLines`, `buildSalesDocumentComponents`, `planBillTaxLines`.
 - The crons: the `accounting-*.ts` files beside the ledger.

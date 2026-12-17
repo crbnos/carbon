@@ -6,6 +6,7 @@ import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { sql } from "kysely";
 import { createMappingService } from "./external-mapping";
 import { ProviderID } from "./models";
+import type { AccountingEntityType, GlobalSyncConfig } from "./types";
 
 /**
  * Tax-code mapping: a Carbon tax code, per direction, to a provider tax rate
@@ -452,6 +453,23 @@ export type UnmappedTaxCode = {
   name: string;
   direction: TaxDirection;
 };
+
+/** The documents that carry a tax code, by direction. */
+const TAX_CODE_DOCUMENTS = {
+  sales: ["invoice", "creditMemo", "salesOrder"],
+  purchase: ["bill", "supplierCredit", "purchaseOrder"]
+} as const satisfies Record<TaxDirection, readonly AccountingEntityType[]>;
+
+/** The directions in which an integration sends documents with a tax code. */
+export function sentTaxDirections(
+  syncConfig: GlobalSyncConfig
+): TaxDirection[] {
+  return TAX_DIRECTIONS.filter((direction) =>
+    TAX_CODE_DOCUMENTS[direction].some(
+      (entityType) => syncConfig.entities[entityType].enabled
+    )
+  );
+}
 
 /**
  * The (code, direction) pairs that hold the sync switch off: a code used in

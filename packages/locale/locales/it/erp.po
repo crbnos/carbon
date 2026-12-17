@@ -19214,8 +19214,8 @@ msgstr "Associa la riga «Nessun codice imposta (esente o non imponibile)» per 
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Associa questi account nelle impostazioni di integrazione {providerName} ed estrai di nuovo, oppure inserisci i loro saldi di seguito."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Associa il tuo piano dei conti a quello del provider. I conti di registrazione predefiniti e i conti spese sono contrassegnati come Obbligatori; la prima nota registrata viene inviata utilizzando il codice conto provider associato."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "Mappa il tuo processo attuale, i sistemi e i dati"
@@ -19359,6 +19359,9 @@ msgstr "Corrispondi per nome"
 
 msgid "Match by rate"
 msgstr "Abbina per aliquota"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "Associa colonne"
@@ -22034,6 +22037,9 @@ msgstr "Nessuna unità ancora. Aggiungi un'unità della flotta dall'elenco Unit�
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Nessuna unità ancora. Aggiungi le unità flotta che questo accordo noleggia."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "Nessun conto non mappato corrisponde a un codice provider"
@@ -27704,6 +27710,9 @@ msgstr "Richiedi autenticazione a due fattori"
 
 msgid "Required"
 msgstr "Obbligatorio"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "Azione Richiesta"

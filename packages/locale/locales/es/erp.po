@@ -19214,8 +19214,8 @@ msgstr "Asigne la fila «Sin código de impuesto (exento o no gravable)» para v
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Asigne estas cuentas en la configuración de integración {providerName} y extraiga nuevamente, o ingrese sus saldos a continuación."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Asigne su Plan de cuentas al del proveedor. Las cuentas predeterminadas de contabilización y de gasto están marcadas como Requeridas; los asientos contabilizados se impulsan utilizando el código de cuenta del proveedor asignado."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr ""
 
 msgid "Map your current process, systems, and data"
 msgstr "Mapea tu proceso actual, sistemas y datos"
@@ -19359,6 +19359,9 @@ msgstr "Coincidir por nombre"
 
 msgid "Match by rate"
 msgstr "Coincidir por tasa"
+
+msgid "Match by type"
+msgstr ""
 
 msgid "Match columns"
 msgstr "Asociar columnas"
@@ -22034,6 +22037,9 @@ msgstr "Sin unidades aún. Agrega una unidad de flota de la lista de Unidades an
 
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Sin unidades aún. Agregar las unidades de flota que este acuerdo renta."
+
+msgid "No unmapped accounts match a provider account type"
+msgstr ""
 
 msgid "No unmapped accounts match a provider code"
 msgstr "Ninguna cuenta no asignada coincide con un código de proveedor"
@@ -27704,6 +27710,9 @@ msgstr "Requerir autenticación de dos factores"
 
 msgid "Required"
 msgstr "Requerido"
+
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr ""
 
 msgid "Required Action"
 msgstr "Acción Requerida"
