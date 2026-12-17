@@ -193,6 +193,8 @@ export function toQboNameExistsError(
  * SyncToken, send the update, and on a Stale Object fault (5010) refetch
  * the token and retry EXACTLY once — a second stale fault propagates (the
  * operation lands Failed).
+ *
+ * @throws the REMOTE_NOT_FOUND failure when QuickBooks returns no record
  */
 export async function updateWithSyncTokenRetry<T>(args: {
   entityLabel: string;
@@ -205,9 +207,11 @@ export async function updateWithSyncTokenRetry<T>(args: {
 
   const current = await args.fetchCurrent();
   if (!current) {
-    throw new Error(
-      `Cannot update ${args.entityLabel} ${args.remoteId}: entity not found in QuickBooks Online`
-    );
+    throw new JournalEntrySyncError({
+      errorCode: "REMOTE_NOT_FOUND",
+      warning: false,
+      message: `Cannot update ${args.entityLabel} ${args.remoteId}: entity not found in QuickBooks Online`
+    });
   }
 
   try {

@@ -37,6 +37,7 @@ import {
   LuArrowUpRight,
   LuCircleSlash,
   LuDownload,
+  LuFilePlus,
   LuRefreshCw,
   LuRotateCw,
   LuScale,
@@ -295,6 +296,16 @@ function getAvailableTransitions(status: SyncOperationStatus): {
   };
 }
 
+/**
+ * The failure a person resolves by creating the record again in QuickBooks,
+ * the one provider that reports it.
+ */
+function canRecreate(operation: SyncActivityOperation): boolean {
+  return (
+    operation.status === "Failed" && operation.errorCode === "REMOTE_NOT_FOUND"
+  );
+}
+
 export function SyncActivity({
   tabs,
   integrationId,
@@ -348,6 +359,16 @@ export function SyncActivity({
         formData.append("ids", id);
       }
       fetcher.submit(formData, { method: "post" });
+    },
+    [fetcher]
+  );
+
+  const submitRecreate = useCallback(
+    (id: string) => {
+      fetcher.submit(
+        { intent: "recreate-synced-record", id },
+        { method: "post" }
+      );
     },
     [fetcher]
   );
@@ -597,6 +618,23 @@ export function SyncActivity({
                       </Td>
                       <Td className="px-4" onClick={(e) => e.stopPropagation()}>
                         <HStack className="justify-end gap-0.5">
+                          {canRecreate(operation) && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <IconButton
+                                  aria-label={t`Create again in QuickBooks`}
+                                  icon={<LuFilePlus />}
+                                  variant="ghost"
+                                  size="sm"
+                                  isDisabled={!canUpdate || isTransitioning}
+                                  onClick={() => submitRecreate(operation.id)}
+                                />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <Trans>Create again in QuickBooks</Trans>
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
                           {transitions.retry && (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -692,6 +730,7 @@ export function SyncActivity({
         canUpdate={canUpdate}
         isTransitioning={isTransitioning}
         onTransition={submitTransition}
+        onRecreate={submitRecreate}
         onClose={() => setSelectedId(null)}
       />
     </>
@@ -900,12 +939,14 @@ function SyncOperationDetailDrawer({
   canUpdate,
   isTransitioning,
   onTransition,
+  onRecreate,
   onClose
 }: {
   operation: SyncActivityOperation | null;
   canUpdate: boolean;
   isTransitioning: boolean;
   onTransition: (ids: string[], to: "Pending" | "Skipped") => void;
+  onRecreate: (id: string) => void;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -1070,6 +1111,16 @@ function SyncOperationDetailDrawer({
         </DrawerBody>
         <DrawerFooter>
           <HStack>
+            {canRecreate(operation) && (
+              <Button
+                variant="secondary"
+                leftIcon={<LuFilePlus />}
+                isDisabled={!canUpdate || isTransitioning}
+                onClick={() => onRecreate(operation.id)}
+              >
+                <Trans>Create again in QuickBooks</Trans>
+              </Button>
+            )}
             {transitions.retry && (
               <Button
                 leftIcon={<LuRotateCw />}

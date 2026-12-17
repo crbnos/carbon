@@ -24,6 +24,7 @@ export * from "./core/payment-syncer";
 export * from "./core/payment-tombstone";
 export * from "./core/posting";
 export * from "./core/provider-tax";
+export * from "./core/recreate-remote";
 export * from "./core/reimbursement-source";
 export * from "./core/remote-journal";
 export * from "./core/remote-trial-balance";

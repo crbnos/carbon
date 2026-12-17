@@ -73,7 +73,7 @@ Rillet:
 
 QuickBooks Online:
 
-- A repeated `requestid` replays the stored create, even of a record since deleted. A refused create is not stored (`QboCreateRetry`).
+- A repeated `requestid` replays the stored create, even of a record since deleted (a person re-creates it: `recreateDeletedRemote`). A refused create is not stored (`QboCreateRetry`).
 - A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
 - Closed books answer 6200 (create) or 6210 (update): PERIOD_LOCKED (`toQboPeriodLockedError`).
 - A payment discount or write-off goes as a journal entry the QuickBooks payment applies (`qboSettlementAdjustmentEntry`); voiding the payment deletes it.

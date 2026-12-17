@@ -9698,6 +9698,9 @@ msgstr "アカウントを作成"
 msgid "Create adjusting entry"
 msgstr "調整仕訳を作成"
 
+msgid "Create again in QuickBooks"
+msgstr "QuickBooksで再作成"
+
 msgid "Create an account"
 msgstr "アカウントを作成"
 

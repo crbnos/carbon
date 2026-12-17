@@ -50,6 +50,8 @@ import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   clearOrganizationLinks,
+  getAccountingIntegration,
+  getProviderIntegration,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
   HISTORY_SEND_PROVIDERS,
@@ -57,6 +59,10 @@ import {
   loadReverseChargeCodeIds,
   pendingOrganizationChange,
   POSTING_POLICY,
+  ProviderID,
+  type QboProvider,
+  type RecreateRemoteOutcome,
+  recreateDeletedRemote,
   resolvePostingSyncSettings,
   suggestAccountMatchesWithAI,
   syncSwitchBlockerMessage,
@@ -3271,6 +3277,82 @@ export const transitionSyncOperations = defineServiceFn({
       });
     }
     return { count: result.moved, to };
+  }
+});
+
+const RECREATE_REFUSALS: Record<
+  Exclude<RecreateRemoteOutcome, "queued">,
+  string
+> = {
+  "not-waiting":
+    "This sync operation no longer waits on a deleted record. Refresh Sync Activity, or retry the sync.",
+  "still-exists":
+    "QuickBooks still has this record, so it was not created again. Retry the sync instead.",
+  "already-queued":
+    "A sync of this record is already queued. Wait for it to finish, then try again."
+};
+
+/**
+ * Create a record again in QuickBooks after it was deleted there.
+ *
+ * Only for a failed push whose record QuickBooks could not find. QuickBooks is
+ * asked first, and nothing changes while it still has the record.
+ */
+export const recreateSyncedRecord = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { id }) {
+    const companyId = ctx.company.id;
+    const integration = ProviderID.QUICKBOOKS;
+    const existing = await service.integrationSettings(ctx, integration);
+    if (!existing?.active) {
+      return new NotFoundRefusal({ message: "QuickBooks is not connected" });
+    }
+    // The links name records of another QuickBooks company: none is in this one.
+    const change = pendingOrganizationChange(existing.metadata);
+    if (change) {
+      return new RuleRefusal({
+        message: syncSwitchBlockerMessage({
+          code: "ORGANIZATION_CHANGED",
+          ...change
+        })
+      });
+    }
+
+    const result = await Result.tryPromise({
+      try: async () => {
+        const client = ctx.asCaller.supabase;
+        const { metadata } = await getAccountingIntegration(
+          client,
+          companyId,
+          integration
+        );
+        const quickBooks = getProviderIntegration(
+          client,
+          companyId,
+          integration,
+          metadata
+        ) as QboProvider;
+        return recreateDeletedRemote(ctx.asSystem.pg, {
+          companyId,
+          integration,
+          operationId: id,
+          userId: ctx.auditUserId,
+          isDeleted: (entityType, externalId) =>
+            quickBooks.isDeleted(entityType, externalId)
+        });
+      },
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to check the record in QuickBooks",
+          cause
+        })
+    });
+    if (result.isErr()) return result.error;
+    if (result.value !== "queued") {
+      return new RuleRefusal({ message: RECREATE_REFUSALS[result.value] });
+    }
+    return { count: 1, to: "Pending" as const };
   }
 });
 

@@ -9698,6 +9698,9 @@ msgstr "계정 생성"
 msgid "Create adjusting entry"
 msgstr "조정 전표 생성"
 
+msgid "Create again in QuickBooks"
+msgstr "QuickBooks에서 다시 만들기"
+
 msgid "Create an account"
 msgstr "계정 생성"
 

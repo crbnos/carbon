@@ -9698,6 +9698,9 @@ msgstr "खाता बनाएं"
 msgid "Create adjusting entry"
 msgstr "समायोजन प्रविष्टि बनाएं"
 
+msgid "Create again in QuickBooks"
+msgstr "QuickBooks में फिर से बनाएँ"
+
 msgid "Create an account"
 msgstr "एक खाता बनाएं"
 

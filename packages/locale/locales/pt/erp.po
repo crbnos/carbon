@@ -9698,6 +9698,9 @@ msgstr "Criar Conta"
 msgid "Create adjusting entry"
 msgstr "Criar entrada de ajuste"
 
+msgid "Create again in QuickBooks"
+msgstr "Criar novamente no QuickBooks"
+
 msgid "Create an account"
 msgstr "Criar uma conta"
 

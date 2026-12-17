@@ -114,7 +114,7 @@ A purchase order goes to Xero in the order's currency: the supplier's unit price
 
 ## Watch it run
 
-The **Sync Activity** tab lists each operation's **Status**, **Entity**, **Direction**, **Trigger**, **Attempts**, **Last Attempt**, and **Error**. Filter by status, **Retry** or **Skip** a failed operation, **Re-send** a completed operation, or **Retry all**. A record that fails again for the same reason keeps one row, the latest. **Export CSV** downloads every operation under the current status filter, with the document number, provider ID, and full error. Carbon creates an in-app notification when failures remain after an outbound run.
+The **Sync Activity** tab lists each operation's **Status**, **Entity**, **Direction**, **Trigger**, **Attempts**, **Last Attempt**, and **Error**. Filter by status, **Retry** or **Skip** a failed operation, **Re-send** a completed operation, or **Retry all**. A record that fails again for the same reason keeps one row, the latest. When someone deleted a record in QuickBooks, its next push fails and shows **Create again in QuickBooks**, which checks that the record is gone and then sends it as a new one. **Export CSV** downloads every operation under the current status filter, with the document number, provider ID, and full error. Carbon creates an in-app notification when failures remain after an outbound run.
 
 After repeated failed sign-ins, Carbon disconnects the integration and notifies the person who configured it. Nothing reaches the ledger until it is connected again.
 

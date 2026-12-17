@@ -22,6 +22,7 @@ import {
   getSyncOperationsByIds,
   ProviderID,
   type QboProvider,
+  recreateDeletedRemote,
   type SyncOperation,
   transitionOperation,
   type XeroProvider
@@ -253,7 +254,12 @@ class FakeQuickBooks {
       const customer = this.customers.find((c) => c.Id === read[1]);
       return customer
         ? json({ Customer: customer })
-        : json({ Fault: { Error: [{ Message: "Object Not Found" }] } }, 400);
+        : json(
+            {
+              Fault: { Error: [{ Message: "Object Not Found", code: "610" }] }
+            },
+            400
+          );
     }
     if (method === "POST" && path === "/customer") {
       const body = JSON.parse(String(init.body)) as Json;
@@ -273,7 +279,10 @@ class FakeQuickBooks {
         ...body,
         Id: String(++this.sequence),
         SyncToken: "0",
-        MetaData: { LastUpdatedTime: "2026-11-02T00:00:00Z" }
+        MetaData: {
+          CreateTime: "2026-11-02T00:00:00Z",
+          LastUpdatedTime: "2026-11-02T00:00:00Z"
+        }
       };
       this.customers.push(created);
       const reply = { Customer: { ...created } };
@@ -875,6 +884,87 @@ describe("accounting sync retries (Postgres)", () => {
       ["1", "After"]
     ]);
     expect(mapping.externalId).toBe("1");
+  });
+
+  // Intuit answers a repeated requestid with the record it made even after
+  // that record was deleted, and a replacement can be deleted in its turn.
+  test("a QuickBooks customer deleted there is created again once a person asks, and once per request", async () => {
+    const scope = await quickBooksCompany();
+    const customerId = `${scope.prefix}-deleted`;
+    await db
+      .insertInto("customer")
+      .values({ id: customerId, name: "Acme", companyId: scope.companyId })
+      .execute();
+    const push = async () => {
+      await db
+        .updateTable("customer")
+        .set({ updatedAt: sql<string>`now()` })
+        .where("id", "=", customerId)
+        .where("companyId", "=", scope.companyId)
+        .execute();
+      const op = await enqueue(
+        scope.companyId,
+        "customer",
+        customerId,
+        undefined,
+        "quickbooks"
+      );
+      await drain(scope);
+      return op.id;
+    };
+    const recreate = (operationId: string) =>
+      recreateDeletedRemote(db, {
+        companyId: scope.companyId,
+        integration: "quickbooks",
+        operationId,
+        userId: "system",
+        isDeleted: (entityType, externalId) =>
+          scope.provider.isDeleted(entityType, externalId)
+      });
+    const linkedTo = async () =>
+      (
+        await db
+          .selectFrom("externalIntegrationMapping")
+          .select("externalId")
+          .where("companyId", "=", scope.companyId)
+          .where("entityType", "=", "customer")
+          .where("entityId", "=", customerId)
+          .executeTakeFirst()
+      )?.externalId;
+
+    await push();
+    quickBooks.customers = [];
+    const failed = await push();
+    expect(await operation(scope.companyId, failed)).toMatchObject({
+      status: "Failed",
+      errorCode: "REMOTE_NOT_FOUND"
+    });
+    expect(quickBooks.customers).toEqual([]);
+
+    const clicks = await Promise.all([recreate(failed), recreate(failed)]);
+    expect(clicks.sort()).toEqual(["not-waiting", "queued"]);
+    expect(await linkedTo()).toBeUndefined();
+
+    quickBooks.next("lose");
+    await drain(scope);
+    expect((await operation(scope.companyId, failed)).status).toBe("Failed");
+    await transitionOperation(client, {
+      id: failed,
+      companyId: scope.companyId,
+      to: "Pending",
+      userId: "system"
+    });
+    await drain(scope);
+    expect(quickBooks.customers.map((c) => c.Id)).toEqual(["2"]);
+    expect(await linkedTo()).toBe("2");
+    expect(await recreate(failed)).toBe("not-waiting");
+
+    quickBooks.customers = [];
+    const failedAgain = await push();
+    expect(await recreate(failedAgain)).toBe("queued");
+    await drain(scope);
+    expect(quickBooks.customers.map((c) => c.Id)).toEqual(["3"]);
+    expect(await linkedTo()).toBe("3");
   });
 
   /** A company that consolidates Transfer Receipts daily, with one posted journal per name queued. */

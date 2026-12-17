@@ -9698,6 +9698,9 @@ msgstr "创建账户"
 msgid "Create adjusting entry"
 msgstr "创建调整分录"
 
+msgid "Create again in QuickBooks"
+msgstr "在 QuickBooks 中重新创建"
+
 msgid "Create an account"
 msgstr "创建账户"
 

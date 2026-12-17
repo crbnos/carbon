@@ -761,6 +761,12 @@ export const syncOperationTransitionValidator = z.object({
   to: z.enum(["Pending", "Skipped"])
 });
 
+/** Create a record again in QuickBooks after it was deleted there. */
+export const recreateSyncedRecordValidator = z.object({
+  intent: z.literal("recreate-synced-record"),
+  id: z.string().min(1)
+});
+
 export const workCenterDeviceUpsertValidator = z.object({
   intent: z.literal("upsert-work-center-device"),
   externalDeviceId: z.string().min(1, { message: "Device is required" }),
