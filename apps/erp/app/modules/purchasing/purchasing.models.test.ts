@@ -9,7 +9,8 @@ import {
   defaultPurchaseOrderSupplierParties,
   isPurchaseOrderBulkDeletable,
   isPurchaseOrderForceDeleteConfirmed,
-  isPurchaseOrderMissingPromisedDate,
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal,
   leaseDetailsValidator,
   leaseDurationOf,
   leaseEndDate,
@@ -683,25 +684,63 @@ describe("supplierContactEmailRequiredValidator", () => {
   });
 });
 
-describe("isPurchaseOrderMissingPromisedDate", () => {
-  const line = (promisedDate: string | null, type = "Part") => ({
+describe("linesMissingPromisedDate", () => {
+  const line = (
+    promisedDate: string | null,
+    itemReadableId: string | null,
+    type = "Part",
+    description: string | null = null
+  ) => ({
     purchaseOrderLineType: type,
-    promisedDate
+    promisedDate,
+    itemReadableId,
+    description
   });
 
-  it("finds a line with no date on an order with no date", () => {
+  it("names the lines with no date by item, else description, else place", () => {
     expect(
-      isPurchaseOrderMissingPromisedDate([line("2026-12-01"), line(null)], null)
-    ).toBe(true);
-  });
-
-  it("skips Comment lines", () => {
-    expect(
-      isPurchaseOrderMissingPromisedDate(
-        [line("2026-12-01"), line(null, "Comment")],
+      linesMissingPromisedDate(
+        [
+          line("2026-12-01", "P-1"),
+          line(null, "P-2"),
+          line(null, null, "Service", "Calibration"),
+          line(null, null)
+        ],
         null
       )
-    ).toBe(false);
+    ).toEqual(["P-2", "Calibration", "line 4"]);
+  });
+
+  it("skips Comment lines, and the order's date covers every line", () => {
+    expect(
+      linesMissingPromisedDate([line(null, null, "Comment")], null)
+    ).toEqual([]);
+    expect(linesMissingPromisedDate([line(null, "P-1")], "2026-12-01")).toEqual(
+      []
+    );
+  });
+});
+
+describe("missingPromisedDateRefusal", () => {
+  it("names up to three lines", () => {
+    expect(missingPromisedDateRefusal([])).toBeNull();
+    expect(missingPromisedDateRefusal(["P-1"])).toBe(
+      "Add a promised date to P-1 before you finalize this purchase order."
+    );
+    expect(missingPromisedDateRefusal(["P-1", "P-2"])).toBe(
+      "Add a promised date to P-1 and P-2 before you finalize this purchase order."
+    );
+    expect(
+      missingPromisedDateRefusal(["P-1", "P-2", "P-3", "P-4", "P-5"])
+    ).toBe(
+      "Add a promised date to P-1, P-2, P-3 and 2 more before you finalize this purchase order."
+    );
+  });
+
+  it("names the action it blocks", () => {
+    expect(missingPromisedDateRefusal(["P-1"], "approve")).toBe(
+      "Add a promised date to P-1 before you approve this purchase order."
+    );
   });
 });
 

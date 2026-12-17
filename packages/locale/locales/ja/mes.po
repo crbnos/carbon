@@ -98,6 +98,10 @@ msgstr "{0}は{1}です"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}はクローズ済です。時間は変更できません。"
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} は想定されたファイルの種類ではありません"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0}個の品目"
@@ -163,6 +167,9 @@ msgstr "{0} スクラップ"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} アクティブ"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} 回の試行"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}、サンプル {sample}"
@@ -269,6 +276,9 @@ msgstr "{open} 件オープン"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "部品 {parts} 件 · スクラップ合計 {total}"
+
+msgid "{passed} of {total} passed"
+msgstr "{total} 件中 {passed} 件が合格"
 
 msgid "{quantity} on this operation"
 msgstr "この工程に {quantity}"
@@ -435,7 +445,7 @@ msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr "手持ちの在庫をビンに追加し、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
+msgstr "手持ちの在庫をビンに追加してから、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
 
 msgid "Add to bin"
 msgstr "ビンに追加"
@@ -448,6 +458,10 @@ msgstr "作業を追加して時間記録を開始してください。"
 
 msgid "Add your signature"
 msgstr "署名を追加"
+
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "追加: {0}"
 
 msgid "Added"
 msgstr "追加完了"
@@ -579,6 +593,10 @@ msgstr "担当者"
 
 msgid "Attach file"
 msgstr "ファイルを添付"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "試行 {0}"
 
 msgid "Attempt limit reached"
 msgstr "試行回数の上限に到達しました"
@@ -808,6 +826,9 @@ msgstr "製造指図を選択"
 msgid "Choose a PNG or JPG image"
 msgstr "PNGまたはJPG画像を選択"
 
+msgid "Choose a position"
+msgstr "位置を選択"
+
 msgid "Choose an option"
 msgstr "オプションを選択"
 
@@ -856,12 +877,6 @@ msgstr "既定ステーションをクリア"
 
 msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
-
-msgid "Click to issue, scrap or request"
-msgstr "出庫、スクラップ、または依頼するにはクリック"
-
-msgid "Click to request"
-msgstr "依頼するにはクリック"
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -1775,6 +1790,9 @@ msgstr "製造指図現品票"
 msgid "Jobs"
 msgstr "製造指図"
 
+msgid "Judged against the limits"
+msgstr "上下限値に基づいて判定"
+
 msgid "Keep navigation open"
 msgstr "ナビゲーションを開いたままにする"
 
@@ -2157,6 +2175,10 @@ msgstr "この工程で次に行うこと"
 msgid "Next week"
 msgstr "来週"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "次へ: {0}"
+
 msgid "No"
 msgstr "いいえ"
 
@@ -2331,6 +2353,9 @@ msgstr "解決策なし"
 
 msgid "No resolved material requests"
 msgstr "解決済の材料依頼はありません"
+
+msgid "No result yet"
+msgstr "まだ結果がありません"
 
 msgid "No results"
 msgstr "結果なし"
@@ -2653,6 +2678,9 @@ msgstr "在庫切れ"
 msgid "Output lot"
 msgstr "出力ロット"
 
+msgid "Outside limits"
+msgstr "上下限外"
+
 msgid "Overall result"
 msgstr "全体的な結果"
 
@@ -2851,6 +2879,9 @@ msgstr "PM スケジュール失効"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG または JPG、平らな背景に濃いインク"
+
+msgid "Position"
+msgstr "位置"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "任意のページで「?」を押すとこのリストが表示されます。フィールドへの入力中はショートカットが無視されます。"
@@ -3118,6 +3149,9 @@ msgstr "署名を除去"
 msgid "Rename"
 msgstr "名前変更"
 
+msgid "Rental"
+msgstr "レンタル"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "サブアセンブリを再オープンし、代替品を作成"
 
@@ -3171,6 +3205,15 @@ msgstr "解決済"
 
 msgid "Result"
 msgstr "結果"
+
+msgid "Results"
+msgstr "結果"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} の結果"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "このステップの結果はデバイスから取得されます。位置をやり直すには、再度ネジを締めてください。最新の試行が有効になります。"
 
 msgid "Results recorded: {done}"
 msgstr "記録した結果: {done}"
@@ -3493,7 +3536,7 @@ msgid "Send to Carbon"
 msgstr "Carbonに送信"
 
 msgid "Sent to purchasing"
-msgstr "購買に送信しました"
+msgstr "購買に送信済み"
 
 msgid "Separate lots"
 msgstr "個別のロット"
@@ -3969,6 +4012,12 @@ msgstr "ロットは「合格」とマークされ、{remaining}個の残りユ�
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "結果は記録され次第、ここに表示されます。"
+
+msgid "The serial lookup failed. Try again."
+msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "タイマーと完了はすべての{0}製造指図で共有されます。ステップ、材料、ファイルはこの製造指図専用です。"
@@ -4400,11 +4449,20 @@ msgstr "表示または開く"
 msgid "View Traceability"
 msgstr "トレーサビリティを表示"
 
+msgid "Wait for the files to upload"
+msgstr "ファイルのアップロードが完了するまでお待ちください"
+
 msgid "Wait for the photo to upload"
 msgstr "写真のアップロードが完了するまでお待ちください"
 
 msgid "Waiting"
 msgstr "待機中"
+
+msgid "Waiting for a result"
+msgstr "結果を待機中"
+
+msgid "Waiting for the device"
+msgstr "装置の応答を待機中"
 
 msgid "Waiting on"
 msgstr "応答待ち"
@@ -4420,6 +4478,9 @@ msgstr "サインインリンクと6桁コードをメールで送信しまし�
 
 msgid "What do you need?"
 msgstr "何をお探しですか？"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "不合格の内容 (例: ねじ山の食い違い)"
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}とは何ですか?"

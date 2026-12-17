@@ -23,9 +23,8 @@ export async function loader(args: LoaderFunctionArgs) {
     supplierStageId
   });
   if (!supplierStage.data) {
-    return respond(args.request, supplierStage).redirect(
-      `${path.to.supplierStages}?${getParams(args.request)}`
-    );
+    const to = `${path.to.supplierStages}?${getParams(args.request)}`;
+    return respond(args.request, supplierStage).redirect(to, { onError: to });
   }
 
   return { supplierStage: supplierStage.data };

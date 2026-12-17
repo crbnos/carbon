@@ -242,7 +242,7 @@ export const getProjects = defineServiceFn({
       await service.getProjects(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1185,7 +1185,7 @@ export const getProjectLedger = defineServiceFn({
       await service.getProjectLedger(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4382,7 +4382,7 @@ export const getLaborCategories = defineServiceFn({
         payload(ctx, {
           ...input,
           search: input.search ?? null
-        }).build() as never
+        }).build()
       )
     );
   }
@@ -5411,7 +5411,7 @@ export const getContractBillableItems = defineServiceFn({
       ctx,
       await service.getContractBillableItems(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5507,7 +5507,7 @@ export const getPlanningGroups = defineServiceFn({
       await service.getPlanningGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5701,7 +5701,7 @@ export const getProjectStockTransfers = defineServiceFn({
       await service.getProjectStockTransfers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }

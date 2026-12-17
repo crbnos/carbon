@@ -66,14 +66,12 @@ function overwriteIdentityKeys(ctx: ServiceContext, value: unknown): unknown {
  * `userId` is overwritten only when listed: some inputs name a target user
  * with it.
  */
-function stamp<T>(
+function stamp(
   ctx: ServiceContext,
-  value: T,
+  value: unknown,
   fields: StampField[],
   operation?: "create" | "update"
-): T {
-  if (!value || typeof value !== "object") return value;
-
+): unknown {
   if (Array.isArray(value)) {
     // A row of a list is spread into an INSERT: only createdBy is added (on a
     // create), the other identity keys only overwritten.
@@ -86,10 +84,11 @@ function stamp<T>(
       if ("companyId" in row) row.companyId = ctx.company.id;
       if ("companyGroupId" in row) row.companyGroupId = ctx.company.groupId;
       return row;
-    }) as T;
+    });
   }
 
-  const stamped: Record<string, unknown> = { ...(value as object) };
+  if (!isRecord(value)) return value;
+  const stamped: Record<string, unknown> = { ...value };
   const sets = (field: StampField) =>
     fields.includes(field) || field in stamped;
   // Fields that name one audit column name the operation: an update must not
@@ -114,7 +113,7 @@ function stamp<T>(
       ? nested.map((element) => overwriteIdentityKeys(ctx, element))
       : overwriteIdentityKeys(ctx, nested);
   }
-  return stamped as T;
+  return stamped;
 }
 
 /**
@@ -134,60 +133,77 @@ function stamp<T>(
  * forge who wrote it. `userId` is set only with `withUser`, since some
  * inputs name a target user with it.
  */
-export function payload<T>(ctx: ServiceContext, value: T) {
-  const fields = new Set<StampField>(["companyId"]);
-  const done = (audit: StampField[], operation?: "create" | "update") =>
-    stamp(ctx, value, [...fields, ...audit], operation);
-  const builder = {
-    /** Also `userId`, as the caller. */
-    withUser() {
-      fields.add("userId");
-      return builder;
-    },
-    /** Also `companyGroupId`. */
-    withGroup() {
-      fields.add("companyGroupId");
-      return builder;
-    },
-    /** No `companyId`: the table has none. */
-    withoutCompany() {
-      fields.delete("companyId");
-      return builder;
-    },
-    forCreate: (): T => done(["createdBy"], "create"),
-    forUpdate: (): T => done(["updatedBy"], "update"),
-    forUpsert: (): T => done(["createdBy", "updatedBy"]),
-    for: (operation: "create" | "update" | undefined): T =>
-      done(["createdBy", "updatedBy"], operation),
-    build: (): T => done([])
-  };
-  return builder;
+export function payload<T>(
+  ctx: ServiceContext,
+  value: T
+): Payload<T, { companyId: string }> {
+  return payloadBuilder(ctx, value, new Set(["companyId"]));
 }
 
-/**
- * What the service returned, as the tool's result: its `data` (with the
- * `count` of a paged list), or the refusal it reported. A service does not
- * throw: its failure is an `error` in what it returns, a failed element of a
- * list of results, or `{ ok: false }`.
- */
-function read(result: unknown, paginates = false): unknown {
-  if (!isRecord(result)) return result;
+function payloadBuilder<T, Fields>(
+  ctx: ServiceContext,
+  value: T,
+  fields: ReadonlySet<StampField>
+): Payload<T, Fields> {
+  const next = <Next>(change: (fields: Set<StampField>) => void) => {
+    const changed = new Set(fields);
+    change(changed);
+    return payloadBuilder<T, Next>(ctx, value, changed);
+  };
+  // The one place the compiler cannot follow: `stamp` adds `fields` at
+  // runtime, which is what the terminal's type says it has.
+  const done = <Out>(audit: StampField[], operation?: "create" | "update") =>
+    stamp(ctx, value, [...fields, ...audit], operation) as Out;
+  return {
+    withUser: () => next((set) => set.add("userId")),
+    withGroup: () => next((set) => set.add("companyGroupId")),
+    withoutCompany: () => next((set) => set.delete("companyId")),
+    forCreate: () => done(["createdBy"], "create"),
+    forUpdate: () => done(["updatedBy"], "update"),
+    forUpsert: () => done(["createdBy", "updatedBy"]),
+    for: (operation) => done(["createdBy", "updatedBy"], operation),
+    build: () => done([])
+  };
+}
 
+/** A terminal's row: `T` without `Drop` and the stamped `Fields`, typed as
+ *  stamped. A list's rows only gain `createdBy` (on a create or an upsert);
+ *  their other identity keys are overwritten, never added. */
+type Stamped<
+  T,
+  Fields,
+  Drop extends PropertyKey = never
+> = T extends readonly (infer Row)[]
+  ? Fields extends { createdBy: string }
+    ? (Row extends object ? Row & { createdBy: string } : Row)[]
+    : T
+  : {
+      [K in keyof T as K extends keyof Fields | Drop ? never : K]: T[K];
+    } & Fields;
+
+type Payload<T, Fields> = {
+  /** Also `userId`, as the caller. */
+  withUser(): Payload<T, Fields & { userId: string }>;
+  /** Also `companyGroupId`. */
+  withGroup(): Payload<T, Fields & { companyGroupId: string }>;
+  /** No `companyId`: the table has none. */
+  withoutCompany(): Payload<T, Omit<Fields, "companyId">>;
+  forCreate(): Stamped<T, Fields & { createdBy: string }, "updatedBy">;
+  forUpdate(): Stamped<T, Fields & { updatedBy: string }, "createdBy">;
+  forUpsert(): Stamped<T, Fields & { createdBy: string; updatedBy: string }>;
+  for(
+    operation: "create" | "update" | undefined
+  ): Stamped<T, Fields & { createdBy?: string; updatedBy?: string }>;
+  build(): Stamped<T, Fields>;
+};
+
+/** The `error` a building block or posting reported, as the service
+ *  function's refusal: `if (posted.error) return refusalOf(posted.error)`. */
+export function refusalOf(error: unknown): ServiceError {
   // A posting's failure of ours comes with no message (`engineRefusal`).
-  if (isServiceError(result.error) && !result.error.message) {
-    return withFailureMessage(
-      result.error,
-      "The operation could not be completed."
-    );
-  }
-  if (result.error) return refusal(result.error);
-
-  if ("data" in result) {
-    return paginates
-      ? { rows: result.data, count: (result.count as number | null) ?? null }
-      : result.data;
-  }
-  return result;
+  return isServiceError(error) && !error.message
+    ? withFailureMessage(error, "The operation could not be completed.")
+    : refusal(error);
 }
 
 type Envelope = { data?: unknown; error?: unknown; count?: number | null };
@@ -217,21 +233,40 @@ export function unwrap<R extends Envelope[]>(
 export function unwrap(_ctx: ServiceContext, ...results: Envelope[]): unknown {
   const values: unknown[] = [];
   for (const result of results) {
-    const value = read(result);
-    if (isServiceError(value)) return value;
-    values.push(value);
+    if (!isRecord(result)) {
+      values.push(result);
+      continue;
+    }
+    if (result.error) return refusalOf(result.error);
+    values.push("data" in result ? result.data : result);
   }
   return results.length === 1 ? values[0] : values;
 }
 
 /** A paged list's `{ data, count, error }`: its rows and total, or its refusal. */
 export function paged<R extends Envelope>(
-  _ctx: ServiceContext,
+  ctx: ServiceContext,
   result: R
-): { rows: DataOf<R>; count: number | null } | ServiceError {
-  return read(result, true) as
-    | { rows: DataOf<R>; count: number | null }
-    | ServiceError;
+): Page<DataOf<R>> | ServiceError;
+export function paged(
+  _ctx: ServiceContext,
+  result: Envelope
+): Page<unknown> | ServiceError {
+  if (result.error) return refusalOf(result.error);
+  return { rows: result.data, count: result.count ?? null };
+}
+
+/** What `paged` gives: the rows, and how many there are in all. */
+export type Page<T> = { rows: T; count: number | null };
+
+/** Whether a service function's value is a `paged` one: for a caller that
+ *  only knows the function from the manifest. */
+export function isPage(value: unknown): value is Page<unknown> {
+  return (
+    isRecord(value) &&
+    "rows" in value &&
+    (value.count === null || typeof value.count === "number")
+  );
 }
 
 /**
@@ -248,7 +283,7 @@ export async function run<R>(
   defaultStatus = 500
 ): Promise<R | ServiceError> {
   const out = await attempt(ctx, name, body, defaultStatus);
-  return out.error ? (read(out) as ServiceError) : out.data;
+  return out.error ? refusalOf(out.error) : out.data;
 }
 
 /**

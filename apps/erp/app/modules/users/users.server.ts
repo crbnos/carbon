@@ -55,6 +55,7 @@ import {
 } from "~/modules/shared/shared.service";
 import {
   bulkPermissionEditTypes,
+  consolePinValidator,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
@@ -937,15 +938,17 @@ export const updateGroup = defineServiceFn({
  * Add a console operator: a PIN-only person who pins in at MES consoles.
  *
  * @remarks
- * The operator gets the company's Console Operator employee type and a new
- * 4-digit PIN, stored only as a hash and returned once. The subscription's
- * seat count is updated. When the PIN cannot be set, the operator stays and
- * the error says to reset the PIN.
+ * The operator gets the company's Console Operator employee type and a 4-digit
+ * PIN: the one given, or a generated one. An easy PIN is refused. The PIN is
+ * stored only as a hash and returned once. The
+ * subscription's seat count is updated. When the PIN cannot be set, the
+ * operator stays and the error says to reset the PIN.
+ * @param pin - The PIN to give. Leave it out to generate one.
  */
 export const addConsoleOperator = defineServiceFn({
   input: createOperatorValidator,
   permission: { "users.operators": "Create" },
-  async run(ctx, { firstName, lastName, locationId }) {
+  async run(ctx, { firstName, lastName, locationId, pin: chosenPin }) {
     const companyId = ctx.company.id;
     const operatorType = await ctx.asSystem.supabase
       .from("employeeType")
@@ -975,7 +978,7 @@ export const addConsoleOperator = defineServiceFn({
       });
     }
 
-    const pin = generateConsolePin();
+    const pin = chosenPin ?? generateConsolePin();
     const pinned = await Result.tryPromise({
       try: () =>
         setEmployeePin(ctx.asSystem.pg, {
@@ -1009,16 +1012,18 @@ export const addConsoleOperator = defineServiceFn({
  * console operator (the Console Operator type); anyone else also needs Edit on
  * Accounts and on Settings → People. Only an Admin resets an Admin's PIN, and
  * no one resets the PIN of someone with more access than they hold on any page
- * (`pinResetRefusal`). The PIN is stored only as a hash and returned once.
+ * (`pinResetRefusal`). The new PIN is the one given, or a generated one; an
+ * easy PIN is refused. It is stored only as a hash and returned once.
+ * @param pin - The PIN to give. Leave it out to generate one.
  */
 export const resetConsoleOperatorPin = defineServiceFn({
-  input: z.object({ operatorId: z.string().min(1) }),
+  input: consolePinValidator.extend({ operatorId: z.string().min(1) }),
   permission: { "users.operators": "Edit" },
-  async run(ctx, { operatorId }) {
+  async run(ctx, { operatorId, pin: chosenPin }) {
     const refused = await service.refusePinReset(ctx, operatorId);
     if (refused) return refused;
 
-    const pin = generateConsolePin();
+    const pin = chosenPin ?? generateConsolePin();
     const pinned = await Result.tryPromise({
       try: () =>
         setEmployeePin(ctx.asSystem.pg, {
@@ -1221,7 +1226,7 @@ export const deleteGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGroup(ctx.asCaller.supabase, input.groupId as never)
+      await service.deleteGroup(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
@@ -1253,7 +1258,7 @@ export const getCustomers = defineServiceFn({
       await service.getCustomers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1272,11 +1277,7 @@ export const getEmployee = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployee(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
+      await service.getEmployee(ctx.asCaller.supabase, input.id, ctx.company.id)
     );
   }
 });
@@ -1350,7 +1351,7 @@ export const getEmployees = defineServiceFn({
       await service.getEmployees(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1384,7 +1385,7 @@ export const getConsoleOperators = defineServiceFn({
       await service.getConsoleOperators(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1403,10 +1404,7 @@ export const getEmployeeType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployeeType(
-        ctx.asCaller.supabase,
-        input.employeeTypeId as never
-      )
+      await service.getEmployeeType(ctx.asCaller.supabase, input.employeeTypeId)
     );
   }
 });
@@ -1436,7 +1434,7 @@ export const getEmployeeTypes = defineServiceFn({
       await service.getEmployeeTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1491,7 +1489,7 @@ export const getGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGroup(ctx.asCaller.supabase, input.groupId as never)
+      await service.getGroup(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
@@ -1512,10 +1510,7 @@ export const getGroupMembers = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGroupMembers(
-        ctx.asCaller.supabase,
-        input.groupId as never
-      )
+      await service.getGroupMembers(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
@@ -1548,7 +1543,7 @@ export const getGroups = defineServiceFn({
       await service.getGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1571,7 +1566,7 @@ export const getGroupEmails = defineServiceFn({
   async run(ctx, input) {
     return await service.getGroupEmails(
       ctx.asCaller.supabase,
-      payload(ctx, input.groupIds).build() as never
+      payload(ctx, input.groupIds).build()
     );
   }
 });
@@ -1605,7 +1600,7 @@ export const getUserSelectGroups = defineServiceFn({
       await service.getUserSelectGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1627,7 +1622,7 @@ export const getUserSelectGroupMembers = defineServiceFn({
       await service.getUserSelectGroupMembers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.groupId as never
+        input.groupId
       )
     );
   }
@@ -1661,7 +1656,7 @@ export const searchUsersForSelect = defineServiceFn({
       await service.searchUsersForSelect(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -1686,7 +1681,7 @@ export const resolveUserSelectIds = defineServiceFn({
     return await service.resolveUserSelectIds(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.ids).build() as never
+      payload(ctx, input.ids).build()
     );
   }
 });
@@ -1718,7 +1713,7 @@ export const getSuppliers = defineServiceFn({
       await service.getSuppliers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2000,7 +1995,7 @@ export const upsertNotificationPreference = defineServiceFn({
       ctx,
       await service.upsertNotificationPreference(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -2019,7 +2014,7 @@ export const getAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAccount(ctx.asCaller.supabase, input.id as never)
+      await service.getAccount(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2083,7 +2078,7 @@ export const getAttributeCategoryWithValues = defineServiceFn({
       ctx,
       await service.getAttributeCategoryWithValues(
         ctx.asCaller.supabase,
-        input.categoryId as never,
+        input.categoryId,
         ctx.auditUserId,
         ctx.company.id
       )
@@ -2114,7 +2109,7 @@ export const updatePublicAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.updatePublicAccount(ctx.asCaller.supabase, input as never)
+      await service.updatePublicAccount(ctx.asCaller.supabase, input)
     );
   }
 });

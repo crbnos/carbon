@@ -7,7 +7,7 @@
 // than a copy that could drift.
 
 import { getAppUrl } from "@carbon/env";
-import type { OpenAPIGeneratorGenerateOptions } from "@orpc/openapi";
+import type { OpenAPI, OpenAPIGeneratorGenerateOptions } from "@orpc/openapi";
 
 export function specOptions(): OpenAPIGeneratorGenerateOptions {
   return {
@@ -37,7 +37,7 @@ export function specOptions(): OpenAPIGeneratorGenerateOptions {
   };
 }
 
-const ERROR_SCHEMA = {
+const ERROR_SCHEMA: OpenAPI.SchemaObject = {
   type: "object",
   description:
     "An operation's refusal. `message` is written for a person; `data.category` names the kind of refusal.",
@@ -99,18 +99,26 @@ const ERROR_SCHEMA = {
     }
   },
   required: ["code", "status", "message"]
-} as const;
+};
 
 const json = {
   "application/json": { schema: { $ref: "#/components/schemas/Error" } }
-};
-const text = { "text/plain": { schema: { type: "string" } } };
+} satisfies Record<string, OpenAPI.MediaTypeObject>;
+const text = {
+  "text/plain": { schema: { type: "string" } }
+} satisfies Record<string, OpenAPI.MediaTypeObject>;
+
+// What an operation's `responses` holds: openapi-types merges its 3.0 and 3.1
+// operation types there, so this is narrower than `OpenAPI.ResponsesObject`.
+type Responses = NonNullable<
+  NonNullable<OpenAPI.PathItemObject["get"]>["responses"]
+>;
 
 /**
  * The responses besides 200. An operation's refusal is a JSON `Error`; the
  * API key check runs before any operation and answers in plain text.
  */
-const ERROR_RESPONSES = {
+const ERROR_RESPONSES: Responses = {
   "400": {
     description: "The input is invalid; `message` names each field.",
     content: json
@@ -149,25 +157,34 @@ const ERROR_RESPONSES = {
     description: "A service the operation needs is unavailable; retry.",
     content: json
   }
-} as const;
+};
+
+const HTTP_METHODS = [
+  "get",
+  "put",
+  "post",
+  "delete",
+  "options",
+  "head",
+  "patch",
+  "trace"
+] as const;
 
 /**
  * Adds the shared `Error` schema and every error response to each operation;
  * a response the operation already defines is kept.
  */
-export function withErrorResponses<
-  T extends {
-    paths?: Record<string, Record<string, { responses?: object }>>;
-    components?: { schemas?: Record<string, unknown> };
-  }
->(spec: T): T {
+export function withErrorResponses(spec: OpenAPI.Document): OpenAPI.Document {
   spec.components = {
     ...spec.components,
     schemas: { ...spec.components?.schemas, Error: ERROR_SCHEMA }
   };
   for (const item of Object.values(spec.paths ?? {})) {
-    for (const operation of Object.values(item)) {
-      operation.responses = { ...ERROR_RESPONSES, ...operation.responses };
+    for (const method of HTTP_METHODS) {
+      const operation = item?.[method];
+      if (operation) {
+        operation.responses = { ...ERROR_RESPONSES, ...operation.responses };
+      }
     }
   }
   return spec;

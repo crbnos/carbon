@@ -52,9 +52,7 @@ const mockRules = [
 export default function SalesRulesUpgradeOverlay() {
   return (
     <RulesUpgradeOverlay
-      preview={
-        <SalesRulesTable data={mockRules as never} count={mockRules.length} />
-      }
+      preview={<SalesRulesTable data={mockRules} count={mockRules.length} />}
       title={<Trans>Sales Rules</Trans>}
       description={
         <Trans>

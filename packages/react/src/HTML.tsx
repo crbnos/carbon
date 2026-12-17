@@ -27,18 +27,7 @@ const toRichTextDoc = (content: unknown): JSONContent | null =>
       : null
     : ((content as JSONContent | null | undefined) ?? null);
 
-type GenerateHTMLOptions = {
-  /**
-   * Render mentions as focusable buttons, for a view that handles their
-   * clicks and keys itself (by delegation, from the container).
-   */
-  interactiveMentions?: boolean;
-};
-
-const generateHTML = (
-  content: JSONContent,
-  { interactiveMentions = false }: GenerateHTMLOptions = {}
-) => {
+const generateHTML = (content: JSONContent) => {
   if (typeof window === "undefined") {
     return "";
   }
@@ -51,11 +40,7 @@ const generateHTML = (
     TextStyle,
     StarterKit,
     Underline,
-    Mention.configure({
-      HTMLAttributes: interactiveMentions
-        ? { class: "mention", role: "button", tabindex: "0" }
-        : { class: "mention" }
-    })
+    Mention.configure({ HTMLAttributes: { class: "mention" } })
   ]);
   return sanitize(raw);
 };
@@ -138,4 +123,4 @@ const RichTextView = ({
   );
 };
 
-export { generateHTML, HTML, isRichTextEmpty, RichTextView };
+export { generateHTML, HTML, isRichTextEmpty, RichTextView, toRichTextDoc };

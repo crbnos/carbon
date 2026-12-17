@@ -89,15 +89,15 @@ Because an invite is a real record, each employee has a **status** that comes fr
 
 An invite is keyed by email within one company. The person's levels come from their employee type, so their access is ready the moment they accept. While an invite is open, you can **resend** the email or **revoke** the invite from the accounts list.
 
-Deactivating an active employee removes them from the company, deletes their personal overrides and marks them inactive. It does not delete the person, who may still belong to other companies. If you invite them again, they start with their employee type's levels. For the full picture of a person's record, see [people](/docs/reference/people).
+Deactivating an active employee removes them from the company, deletes their personal overrides and their console PIN, and marks them inactive. It does not delete the person, who may still belong to other companies. If you invite them again, they start with their employee type's levels and no PIN; an admin sets a new one. For the full picture of a person's record, see [people](/docs/reference/people).
 
 ## Shop-floor PIN accounts
 
 **Console operators** sign in to [MES](/docs/reference/mes) on a shared station with a **4-digit PIN** instead of an email login. They are a separate kind of account.
 
-Add one under **Users → Operators** with a name and a location. The screen shows only when console mode is on for the company. Carbon creates an account with no email login, gives it the **Console Operator** type and generates a PIN that it shows once. Carbon stores only a hash of the PIN, so copy it then.
+Add one under **Users → Operators** with a name and a location. The screen shows only when console mode is on for the company. Carbon creates an account with no email login, gives it the **Console Operator** type and a PIN. Carbon generates the PIN unless you flip the toggle on the **PIN** field and type one. Carbon refuses an easy PIN: one digit four times, a run such as 1234 or 4321, two digits taking turns such as 1212, the keypad line 2580, or a year. The PIN shows once and Carbon stores only a hash of it, so copy it then.
 
-On the shop floor, the operator taps their name and enters the PIN. If a PIN is lost, reset it from the same screen; the old PIN stops working at once. Resetting an operator's PIN needs Edit on **Operators**. Setting a console PIN for any other employee, from the **Accounts** list, also needs Edit on **Accounts** and on **Settings → People**. Either way you must hold at least the person's access on every page, and only an Admin can reset an Admin's PIN.
+On the shop floor, the operator taps their name and enters the PIN. If a PIN is lost, reset it from the same screen, with a generated or a chosen PIN; the old PIN stops working at once. Resetting an operator's PIN needs Edit on **Operators**. Setting a console PIN for any other employee, from the **Accounts** list, also needs Edit on **Accounts** and on **Settings → People**. Either way you must hold at least the person's access on every page, and only an Admin can reset an Admin's PIN.
 
 <Callout type="note" title="An operator can become a full user">
 When a PIN account needs ERP access, convert it: give it an email and an employee type, and Carbon makes the same person a normal invited user. Their floor activity stays attached to the one identity. Converting needs Edit on both **Operators** and **Accounts**.
@@ -134,7 +134,7 @@ The 4-digit PIN entered on the shop-floor station doesn't match the operator's a
 Five wrong PINs for one person within 15 minutes lock that person's pin-in for a while, from every station; the lock lasts a minute at first and doubles on repeat offenses. A single station is also capped at 30 wrong PINs in 15 minutes across everyone, and stations signed in with the same login share that cap. Wait it out. A correct PIN afterwards clears the person's count.
 
 ### "No PIN set. Ask an admin to set a console PIN for you."
-The person has no PIN on record, and PINs are never chosen on the floor: an admin generates one. For an operator, use **Reset PIN** on **Users → Operators** (needs Edit on Users). For any other employee, use **Set Console PIN** on the **Accounts** list, which also needs Edit on Settings, because a PIN lets whoever holds it act as that person on the floor.
+The person has no PIN on record, and PINs are never chosen on the floor: an admin sets one, generated or chosen. For an operator, use **Reset PIN** on **Users → Operators** (needs Edit on Users). For any other employee, use **Set Console PIN** on the **Accounts** list, which also needs Edit on Settings, because a PIN lets whoever holds it act as that person on the floor.
 
 ### "Group members are required"
 A bulk action (bulk permission edit, group edit, deactivate, resend or revoke invite) was submitted with no users selected. Select at least one user first.

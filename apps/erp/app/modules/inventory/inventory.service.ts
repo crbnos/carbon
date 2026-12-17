@@ -648,7 +648,7 @@ export async function getInventoryItems(
   locationId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     // The stock stripe (Projects Phase 2a): a project id, '' for common
     // stock, or omitted for every stripe.
     projectId?: string | null;
@@ -682,7 +682,7 @@ export async function getInventoryItemsCount(
   locationId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -849,7 +849,7 @@ export async function getKanbans(
   locationId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -895,7 +895,7 @@ export async function getKanbanItems(
   locationId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1031,8 +1031,8 @@ export async function getStockTransfers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    locationId: string | null;
+    search?: string | null;
+    locationId?: string | null;
   }
 ) {
   let query = client
@@ -1118,7 +1118,7 @@ export async function getReceipts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -3177,7 +3177,7 @@ export async function getStorageUnits(
   locationId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   // Query the recursive view so the table gets depth + ancestorPath + parentId
@@ -3233,7 +3233,7 @@ export async function getStorageUnitRoots(
   client: SupabaseClient<Database>,
   companyId: string,
   locationId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("storageUnits_recursive")
@@ -3401,7 +3401,7 @@ export async function getStockMovements(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -3438,7 +3438,7 @@ export async function getShipments(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -3630,7 +3630,7 @@ export async function getShippingMethods(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -3720,7 +3720,7 @@ export async function getTrackedEntities(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   // `itemMatch` is an empty embed: no field on a row, null unless the item
@@ -4007,7 +4007,7 @@ export async function getWarehouseTransfers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -4234,7 +4234,7 @@ export const INVENTORY_COUNTS_PAGING: Paging = {
 export async function getInventoryCounts(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("inventoryCount")
@@ -4279,7 +4279,7 @@ export async function getInventoryCountLines(
   client: SupabaseClient<Database>,
   inventoryCountId: string,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   // Read from the `inventoryCountLines` view: it flattens item + material +
   // storage-unit attributes as top-level columns so the count detail table can
@@ -4322,7 +4322,7 @@ export async function getInventoryCountGroups(
   client: SupabaseClient<Database>,
   inventoryCountId: string,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("inventoryCountGroups")
@@ -6080,15 +6080,24 @@ export async function refuseNonNettableKanbanUnits(
   });
 }
 
+type KanbanWrite = Omit<
+  z.infer<typeof kanbanValidator>,
+  "id" | "autoRelease" | "autoStartJob" | "conversionFactor"
+> & {
+  autoRelease?: boolean;
+  autoStartJob?: boolean;
+  conversionFactor?: number;
+};
+
 export async function upsertKanban(
   client: SupabaseClient<Database>,
   kanban:
-    | (Omit<z.infer<typeof kanbanValidator>, "id"> & {
+    | (KanbanWrite & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof kanbanValidator>, "id"> & {
+    | (KanbanWrite & {
         id: string;
         companyId: string;
         updatedBy: string;
@@ -6193,8 +6202,9 @@ export async function upsertStorageUnit(
   storageUnit:
     | (Omit<
         z.infer<typeof storageUnitValidator>,
-        "id" | "nonNettable" | "kitRack"
+        "id" | "storageTypeIds" | "nonNettable" | "kitRack"
       > & {
+        storageTypeIds?: string[];
         nonNettable?: boolean;
         kitRack?: boolean;
         companyId: string;
@@ -6203,8 +6213,9 @@ export async function upsertStorageUnit(
       })
     | (Omit<
         z.infer<typeof storageUnitValidator>,
-        "id" | "nonNettable" | "kitRack"
+        "id" | "storageTypeIds" | "nonNettable" | "kitRack"
       > & {
+        storageTypeIds?: string[];
         nonNettable?: boolean;
         kitRack?: boolean;
         id: string;
@@ -6581,7 +6592,7 @@ export const STORAGE_TYPES_PAGING: Paging = {
 export async function getStorageTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("storageType")
@@ -6695,10 +6706,10 @@ export async function getPickingLists(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    assignee: string | null;
-    locationId: string | null;
+    search?: string | null;
+    status?: string | null;
+    assignee?: string | null;
+    locationId?: string | null;
   }
 ) {
   let query = client
@@ -17366,7 +17377,7 @@ export async function postReceipt(
               .updateTable("receipt")
               .set({
                 status: "Voided",
-                updatedAt: today,
+                updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
               .where("id", "=", receiptId)
@@ -17986,7 +17997,7 @@ export async function postReceipt(
             .updateTable("receipt")
             .set({
               status: "Voided",
-              updatedAt: today,
+              updatedAt: datetime.timestamp(),
               updatedBy: userId
             })
             .where("id", "=", receiptId)
@@ -18997,7 +19008,6 @@ export async function postReceipt(
           | "id"
           | "status"
           | "acquisitionDate"
-          | "depreciationStartDate"
           | "acquisitionCost"
           | "locationId"
           | "fixedAssetClassId"
@@ -19021,7 +19031,6 @@ export async function postReceipt(
                     "id",
                     "status",
                     "acquisitionDate",
-                    "depreciationStartDate",
                     "acquisitionCost",
                     "locationId",
                     "fixedAssetClassId"
@@ -19074,11 +19083,8 @@ export async function postReceipt(
           if (!asset.acquisitionDate) {
             updateData.acquisitionDate = today;
           }
-          // A CIP asset does not depreciate until it is capitalized, so its
-          // depreciation start date stays null and it goes Under Construction.
-          if (!isConstructionInProgress && !asset.depreciationStartDate) {
-            updateData.depreciationStartDate = today;
-          }
+          // The depreciation start date stays null: an asset depreciates from
+          // the day it is placed in service, a CIP asset from its capitalization.
           if (asset.status === "Draft") {
             updateData.status = isConstructionInProgress
               ? "Under Construction"
@@ -25341,7 +25347,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -25650,7 +25656,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -25883,7 +25889,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -26212,7 +26218,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -26645,7 +26651,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
-                  updatedAt: today,
+                  updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -34385,7 +34391,7 @@ export const MATERIAL_REQUESTS_PAGING: Paging = {
 export async function getMaterialRequests(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialRequests")

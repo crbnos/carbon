@@ -76,6 +76,7 @@ import {
   type WorkType
 } from "#/utils/startGates";
 import type { UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
 import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
 import DispositionModal from "./DispositionModal";
@@ -297,13 +298,13 @@ export function InspectionView({
   // whole open remainder; Partial routes only the failed units.
   const allocatableUnits = useMemo<AllocatableUnit[]>(() => {
     if (!isSerial) return [];
-    const units = trackedEntities
-      .filter((entity) => entityOpenAtOp(entity))
-      .map((entity) => ({
-        trackedEntityId: entity.id,
-        label: entity.readableId ?? entity.id.slice(0, 8),
-        failed: failedEntityIds.has(entity.id)
-      }));
+    const units = bySerialNumber(
+      trackedEntities.filter((entity) => entityOpenAtOp(entity))
+    ).map((entity) => ({
+      trackedEntityId: entity.id,
+      label: entity.readableId ?? entity.id.slice(0, 8),
+      failed: failedEntityIds.has(entity.id)
+    }));
     // Failed first — they're the reason the operator is here.
     return units.sort((a, b) => Number(b.failed) - Number(a.failed));
   }, [isSerial, trackedEntities, entityOpenAtOp, failedEntityIds]);
@@ -735,7 +736,7 @@ export function InspectionView({
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
           unitHolds={unitHolds}
-          trackedEntities={trackedEntities as never}
+          trackedEntities={trackedEntities}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
         />

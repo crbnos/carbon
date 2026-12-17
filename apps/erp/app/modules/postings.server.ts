@@ -119,7 +119,9 @@ export const postings: Postings = {
   "post-payment": (handles, input) =>
     invokePosting(handles, "post-payment", input, invoicing.postPayment, {
       as: postingPermissions["post-payment"],
-      schema: invoicing.postPaymentInput
+      schema: invoicing.postPaymentInput,
+      // A void's past date needs Edit on Journal Entries, decided by the body.
+      callerGrants: true
     }),
   "post-charge": (handles, input) =>
     invokePosting(handles, "post-charge", input, accounting.postCharge, {

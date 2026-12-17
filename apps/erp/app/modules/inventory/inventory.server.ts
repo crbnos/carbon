@@ -89,6 +89,8 @@ import {
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
+import type { GenericQueryFilters } from "~/utils/query";
+import { customFieldValues } from "../shared/shared.models";
 import {
   applyReceiptSerialImportValidator,
   finishPickingList,
@@ -2561,10 +2563,14 @@ export const voidShipment = defineServiceFn({
       service.postShipment
     );
     if (voided.error) {
-      return refusal(voided.error.category, {
-        message: "Failed to void shipment",
-        cause: voided.error
-      });
+      // Below 500 the posting refused the void, in words for the person
+      // (a shipment from before the accounting cutover, say).
+      return voided.error.status < 500
+        ? voided.error
+        : new InternalFailure({
+            message: "Failed to void shipment",
+            cause: voided.error
+          });
     }
     return { shipmentId };
   }
@@ -4783,7 +4789,7 @@ export const getMaterialRequests = defineServiceFn({
       await service.getMaterialRequests(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4857,7 +4863,7 @@ export const updatePickingList = defineServiceFn({
     assignee: z.string().optional(),
     dueDate: z.string().optional(),
     notes: optionalTiptapDoc,
-    customFields: z.record(z.string(), z.unknown()).optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "inventory.pickingLists": "Edit" },
 
@@ -5423,7 +5429,7 @@ export const scanKanban = defineServiceFn({
 
       const line = await upsertPurchaseOrderLine(client, {
         purchaseOrderId,
-        purchaseOrderLineType: item.data.type as never,
+        purchaseOrderLineType: item.data.type,
         itemId: card.itemId!,
         purchaseQuantity: card.quantity!,
         supplierUnitPrice,
@@ -5516,10 +5522,7 @@ export const deleteBatchProperty = defineServiceFn({
     if (owned) return owned;
     return unwrap(
       ctx,
-      await service.deleteBatchProperty(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteBatchProperty(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -5542,7 +5545,7 @@ export const deleteKanban = defineServiceFn({
     if (owned) return owned;
     return unwrap(
       ctx,
-      await service.deleteKanban(ctx.asCaller.supabase, input.kanbanId as never)
+      await service.deleteKanban(ctx.asCaller.supabase, input.kanbanId)
     );
   }
 });
@@ -5579,10 +5582,7 @@ export const deleteReceipt = defineServiceFn({
     }
     return unwrap(
       ctx,
-      await service.deleteReceipt(
-        ctx.asCaller.supabase,
-        input.receiptId as never
-      )
+      await service.deleteReceipt(ctx.asCaller.supabase, input.receiptId)
     );
   }
 });
@@ -5656,7 +5656,7 @@ export const deleteShipment = defineServiceFn({
     }
     const deleted = await service.deleteShipment(
       ctx.asCaller.supabase,
-      input.shipmentId as never
+      input.shipmentId
     );
     if (!deleted.error) {
       await clearShipmentTags(ctx.asSystem.pg, {
@@ -5703,7 +5703,7 @@ export const deleteShipmentLine = defineServiceFn({
     }
     const deleted = await service.deleteShipmentLine(
       ctx.asCaller.supabase,
-      input.shipmentLineId as never
+      input.shipmentLineId
     );
     if (!deleted.error) {
       await clearShipmentTags(ctx.asSystem.pg, {
@@ -5738,7 +5738,7 @@ export const deleteShippingMethod = defineServiceFn({
       ctx,
       await service.deleteShippingMethod(
         ctx.asCaller.supabase,
-        input.shippingMethodId as never
+        input.shippingMethodId
       )
     );
   }
@@ -5766,7 +5766,7 @@ export const deleteStockTransfer = defineServiceFn({
       ctx,
       await service.deleteStockTransfer(
         ctx.asCaller.supabase,
-        input.stockTransferId as never
+        input.stockTransferId
       )
     );
   }
@@ -5809,7 +5809,7 @@ export const deleteStockTransferLine = defineServiceFn({
       ctx,
       await service.deleteStockTransferLine(
         ctx.asCaller.supabase,
-        input.stockTransferLineId as never
+        input.stockTransferLineId
       )
     );
   }
@@ -5835,7 +5835,7 @@ export const deleteWarehouseTransfer = defineServiceFn({
       ctx,
       await service.deleteWarehouseTransfer(
         ctx.asCaller.supabase,
-        input.transferId as never
+        input.transferId
       )
     );
   }
@@ -5868,7 +5868,7 @@ export const getItemLedgerActivity = defineServiceFn({
   async run(ctx, input) {
     const page = await utils.getItemLedgerActivity(
       ctx.asCaller.supabase,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
     const rows = unwrap(ctx, page);
     if (rows instanceof Error) return rows;
@@ -5900,7 +5900,7 @@ export const getItemLedgerBalance = defineServiceFn({
       ctx,
       await service.getItemLedgerBalance(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5956,9 +5956,9 @@ export const getInventoryItems = defineServiceFn({
       ctx,
       await service.getInventoryItems(
         ctx.asCaller.supabase,
-        input.locationId as never,
+        input.locationId,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5990,7 +5990,7 @@ export const getInventoryValuation = defineServiceFn({
       await service.getInventoryValuation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6018,7 +6018,7 @@ export const getInventoryValuationTieOut = defineServiceFn({
       await service.getInventoryValuationTieOut(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.asOfDate as never
+        input.asOfDate
       )
     );
   }
@@ -6046,7 +6046,7 @@ export const createInventoryReconciliationJournal = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
         ctx.company.id,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
@@ -6078,9 +6078,9 @@ export const getKanbans = defineServiceFn({
       ctx,
       await service.getKanbans(
         ctx.asCaller.supabase,
-        input.locationId as never,
+        input.locationId,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6099,7 +6099,7 @@ export const getKanban = defineServiceFn({
       ctx,
       await service.getKanban(
         ctx.asCaller.supabase,
-        input.kanbanId as never,
+        input.kanbanId,
         ctx.company.id
       )
     );
@@ -6202,7 +6202,7 @@ export const getStockTransfers = defineServiceFn({
       await service.getStockTransfers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6234,7 +6234,7 @@ export const getReceipts = defineServiceFn({
       await service.getReceipts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6299,8 +6299,8 @@ export const getReceiptRelatedItems = defineServiceFn({
     return await service.getReceiptRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.supplierInteractionId as never,
-      input.salesReturnOrderId as never
+      input.supplierInteractionId,
+      input.salesReturnOrderId
     );
   }
 });
@@ -6318,7 +6318,7 @@ export const getReceiptTracking = defineServiceFn({
       ctx,
       await utils.getReceiptTracking(
         ctx.asCaller.supabase,
-        input.receiptId as never,
+        input.receiptId,
         ctx.company.id
       )
     );
@@ -6366,7 +6366,7 @@ export const getSerialNumbersForItem = defineServiceFn({
       ctx,
       await service.getSerialNumbersForItem(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6397,7 +6397,7 @@ export const getAvailableTrackedEntities = defineServiceFn({
       ctx,
       await service.getAvailableTrackedEntities(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6418,7 +6418,7 @@ export const getPickOrder = defineServiceFn({
   async run(ctx, input) {
     return await service.getPickOrder(
       ctx.asCaller.supabase,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
   }
 });
@@ -6443,7 +6443,7 @@ export const getBatchNumbersForItem = defineServiceFn({
       ctx,
       await service.getBatchNumbersForItem(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6485,7 +6485,7 @@ export const getStorageUnitsListForLocation = defineServiceFn({
       await service.getStorageUnitsListForLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -6508,7 +6508,7 @@ export const getStorageUnitsTreeForLocation = defineServiceFn({
       await service.getStorageUnitsTreeForLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -6555,7 +6555,7 @@ export const getEffectiveWorkCenterId = defineServiceFn({
       ctx,
       await service.getEffectiveWorkCenterId(
         ctx.asCaller.supabase,
-        input.storageUnitId as never
+        input.storageUnitId
       )
     );
   }
@@ -6587,8 +6587,8 @@ export const getStorageUnitRoots = defineServiceFn({
       await service.getStorageUnitRoots(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
-        payload(ctx, input).build() as never
+        input.locationId,
+        payload(ctx, input).build()
       )
     );
   }
@@ -6639,9 +6639,9 @@ export const getStorageUnitSubtrees = defineServiceFn({
       await service.getStorageUnitSubtrees(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
+        input.locationId,
         input.rootIds,
-        input.maxDepth as never
+        input.maxDepth
       )
     );
   }
@@ -6664,7 +6664,7 @@ export const getStorageUnitParentIdsWithChildren = defineServiceFn({
       await service.getStorageUnitParentIdsWithChildren(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -6688,8 +6688,8 @@ export const searchStorageUnitsWithAncestors = defineServiceFn({
       await service.searchStorageUnitsWithAncestors(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
-        input.search as never
+        input.locationId,
+        input.search
       )
     );
   }
@@ -6721,7 +6721,7 @@ export const getStockMovements = defineServiceFn({
       await service.getStockMovements(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6753,7 +6753,7 @@ export const getShipments = defineServiceFn({
       await service.getShipments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6830,8 +6830,8 @@ export const getShipmentRelatedItems = defineServiceFn({
     if (owned) return owned;
     return await service.getShipmentRelatedItems(
       ctx.asCaller.supabase,
-      input.shipmentId as never,
-      input.sourceDocumentId as never
+      input.shipmentId,
+      input.sourceDocumentId
     );
   }
 });
@@ -6849,7 +6849,7 @@ export const getShipmentTracking = defineServiceFn({
       ctx,
       await utils.getShipmentTracking(
         ctx.asCaller.supabase,
-        input.shipmentId as never,
+        input.shipmentId,
         ctx.company.id
       )
     );
@@ -6873,7 +6873,7 @@ export const getRentalShipmentLines = defineServiceFn({
       ctx,
       await service.getRentalShipmentLines(
         ctx.asCaller.supabase,
-        input.shipmentId as never,
+        input.shipmentId,
         ctx.company.id
       )
     );
@@ -6897,7 +6897,7 @@ export const getRentalReceiptLines = defineServiceFn({
       ctx,
       await service.getRentalReceiptLines(
         ctx.asCaller.supabase,
-        input.receiptId as never,
+        input.receiptId,
         ctx.company.id
       )
     );
@@ -6949,7 +6949,7 @@ export const getShippingMethods = defineServiceFn({
       await service.getShippingMethods(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7016,7 +7016,7 @@ export const getTrackedEntities = defineServiceFn({
       await service.getTrackedEntities(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7038,7 +7038,7 @@ export const getTrackedEntitiesByMakeMethodId = defineServiceFn({
       ctx,
       await service.getTrackedEntitiesByMakeMethodId(
         ctx.asCaller.supabase,
-        input.jobMakeMethodId as never,
+        input.jobMakeMethodId,
         ctx.company.id
       )
     );
@@ -7167,7 +7167,7 @@ export const getWarehouseTransfers = defineServiceFn({
       await service.getWarehouseTransfers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7212,7 +7212,7 @@ export const getWarehouseTransferRelatedItems = defineServiceFn({
     return await service.getWarehouseTransferRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.transferId as never
+      input.transferId
     );
   }
 });
@@ -7280,7 +7280,7 @@ export const getStockMovementEffectiveQuantity = defineServiceFn({
       await service.getStockMovementEffectiveQuantity(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.itemLedgerId as never
+        input.itemLedgerId
       )
     );
   }
@@ -7327,7 +7327,7 @@ export const getInventoryCounts = defineServiceFn({
       await service.getInventoryCounts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7346,7 +7346,7 @@ export const getInventoryCount = defineServiceFn({
       ctx,
       await service.getInventoryCount(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7378,9 +7378,9 @@ export const getInventoryCountLines = defineServiceFn({
       ctx,
       await service.getInventoryCountLines(
         ctx.asCaller.supabase,
-        input.inventoryCountId as never,
+        input.inventoryCountId,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7424,10 +7424,10 @@ export const getInventoryCountGroups = defineServiceFn({
     const blind = utils.isBlindCountEntry(header.data);
     // A blind count withholds what the system expects: the values, and any
     // filter or sort on them, which would reveal them through the rows.
-    const args = payload(ctx, input).build() as {
-      filters?: { column: string }[];
-      sorts?: { sortBy: string }[];
-    };
+    const args: GenericQueryFilters & { search?: string | null } = payload(
+      ctx,
+      input
+    ).build();
     if (blind) {
       args.filters = args.filters?.filter(
         (filter) => !utils.BLIND_COUNT_GROUP_COLUMNS.includes(filter.column)
@@ -7438,9 +7438,9 @@ export const getInventoryCountGroups = defineServiceFn({
     }
     const groups = await service.getInventoryCountGroups(
       ctx.asCaller.supabase,
-      input.inventoryCountId as never,
+      input.inventoryCountId,
       ctx.company.id,
-      args as never
+      args
     );
     if (blind && groups.data) {
       groups.data = groups.data.map((group) => ({
@@ -7470,7 +7470,7 @@ export const getInventoryCountLineSummary = defineServiceFn({
   async run(ctx, input) {
     return await service.getInventoryCountLineSummary(
       ctx.asCaller.supabase,
-      input.inventoryCountId as never,
+      input.inventoryCountId,
       ctx.company.id
     );
   }
@@ -7493,7 +7493,7 @@ export const getInventoryCountMovements = defineServiceFn({
       await service.getInventoryCountMovements(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.inventoryCountId as never
+        input.inventoryCountId
       )
     );
   }
@@ -7534,7 +7534,7 @@ export const deleteInventoryCount = defineServiceFn({
       ctx,
       await service.deleteInventoryCount(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7899,7 +7899,7 @@ export const updateBatchPropertyOrder = defineServiceFn({
       ctx,
       await service.updateBatchPropertyOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -7946,7 +7946,7 @@ export const upsertBatchProperty = defineServiceFn({
           listOptions: input.dataType === "list" ? input.listOptions : undefined
         })
           .withUser()
-          .for(input.id ? "update" : "create") as never
+          .for(input.id ? "update" : "create")
       )
     );
   }
@@ -7974,7 +7974,7 @@ const kanbanInput = z
       )
       .optional(),
     replenishmentLevel: z.number().min(0).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   })
   .refine((d) => d.replenishmentSystem !== "Buy" || !!d.supplierId, {
     message: "Supplier is required",
@@ -8031,7 +8031,7 @@ export const createKanban = defineServiceFn({
       ctx,
       await service.upsertKanban(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
     if (isServiceError(created) || !created) return created;
@@ -8088,7 +8088,7 @@ export const updateKanban = defineServiceFn({
       ctx,
       await service.upsertKanban(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -8124,7 +8124,7 @@ export const createStorageUnit = defineServiceFn({
         "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
       )
       .optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "inventory.storageUnits": "Create" },
   async run(ctx, { id: _id, ...input }) {
@@ -8134,7 +8134,7 @@ export const createStorageUnit = defineServiceFn({
       ctx,
       await service.upsertStorageUnit(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -8170,7 +8170,7 @@ export const updateStorageUnit = defineServiceFn({
           "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
         )
         .optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The storage unit to update.").optional()
     })
     .required({ id: true }),
@@ -8197,7 +8197,7 @@ export const updateStorageUnit = defineServiceFn({
       ctx,
       await service.upsertStorageUnit(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -8217,7 +8217,7 @@ export const createShippingMethod = defineServiceFn({
     carrier: z.enum(["UPS", "FedEx", "USPS", "DHL", "Other"]),
     carrierAccountId: z.string().optional(),
     trackingUrl: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "inventory.shippingMethods": "Create" },
   async run(ctx, { id: _id, ...input }) {
@@ -8225,7 +8225,7 @@ export const createShippingMethod = defineServiceFn({
       ctx,
       await service.upsertShippingMethod(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -8246,7 +8246,7 @@ export const updateShippingMethod = defineServiceFn({
       carrier: z.enum(["UPS", "FedEx", "USPS", "DHL", "Other"]),
       carrierAccountId: z.string().optional(),
       trackingUrl: z.string().optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The shipping method to update.").optional()
     })
     .required({ id: true }),
@@ -8261,7 +8261,7 @@ export const updateShippingMethod = defineServiceFn({
       ctx,
       await service.upsertShippingMethod(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -8300,7 +8300,7 @@ export const createStockTransferLine = defineServiceFn({
       ctx,
       await service.upsertStockTransferLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -8378,7 +8378,7 @@ export const updateStockTransferLine = defineServiceFn({
       ctx,
       await service.upsertStockTransferLine(
         ctx.asCaller.supabase,
-        payload(ctx, update).forUpdate() as never
+        payload(ctx, update).forUpdate()
       )
     );
   }
@@ -8441,7 +8441,7 @@ export const getStorageTypeUsage = defineServiceFn({
       ctx,
       await service.getStorageTypeUsage(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -8530,7 +8530,7 @@ export const getStorageTypes = defineServiceFn({
       await service.getStorageTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -8588,7 +8588,7 @@ export const createStorageType = defineServiceFn({
       .boolean()
       .describe("Every storage unit of this type is non-nettable.")
       .optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { anyOf: storageTypesGate("Create") },
   async run(ctx, { id: _id, ...input }) {
@@ -8596,7 +8596,7 @@ export const createStorageType = defineServiceFn({
       ctx,
       await service.upsertStorageType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -8618,7 +8618,7 @@ export const updateStorageType = defineServiceFn({
         .boolean()
         .describe("Every storage unit of this type is non-nettable.")
         .optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The storage type to update.").optional()
     })
     .required({ id: true }),
@@ -8633,7 +8633,7 @@ export const updateStorageType = defineServiceFn({
       ctx,
       await service.upsertStorageType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -8725,7 +8725,7 @@ export const getPickingLists = defineServiceFn({
       await service.getPickingLists(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -8769,7 +8769,7 @@ export const getPicksByJobMaterial = defineServiceFn({
       ctx,
       await service.getPicksByJobMaterial(
         ctx.asCaller.supabase,
-        input.jobId as never,
+        input.jobId,
         ctx.company.id
       )
     );
@@ -8811,7 +8811,7 @@ export const getPickingListRelatedItems = defineServiceFn({
     return await service.getPickingListRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.pickingListId as never
+      input.pickingListId
     );
   }
 });
@@ -8835,7 +8835,7 @@ export const getPickingListAvailability = defineServiceFn({
     if (owned) return owned;
     return await service.getPickingListAvailability(
       ctx.asCaller.supabase,
-      input.pickingListId as never
+      input.pickingListId
     );
   }
 });
@@ -8860,7 +8860,7 @@ export const getPickingListRecommendations = defineServiceFn({
     if (owned) return owned;
     return await service.getPickingListRecommendations(
       ctx.asCaller.supabase,
-      input.pickingListId as never
+      input.pickingListId
     );
   }
 });
@@ -8908,7 +8908,7 @@ export const deletePickingList = defineServiceFn({
       ctx,
       await service.deletePickingList(
         ctx.asCaller.supabase,
-        input.pickingListId as never
+        input.pickingListId
       )
     );
   }
@@ -8935,7 +8935,7 @@ export const getPickingSchedule = defineServiceFn({
       ctx,
       await service.getPickingSchedule(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -8972,7 +8972,7 @@ export const generatePickingList = defineServiceFn({
       await service.generatePickingList(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -8997,7 +8997,7 @@ export const insertWarehouseTransfer = defineServiceFn({
     expectedReceiptDate: z.string().optional(),
     notes: z.string().optional(),
     reference: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "inventory.warehouseTransfers": "Create" },
   async run(ctx, input) {
@@ -9005,7 +9005,7 @@ export const insertWarehouseTransfer = defineServiceFn({
       ctx,
       await service.insertWarehouseTransfer(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -9030,7 +9030,7 @@ export const updateWarehouseTransfer = defineServiceFn({
     expectedReceiptDate: z.string().optional(),
     notes: z.string().optional(),
     reference: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "inventory.warehouseTransfers": "Edit" },
   async run(ctx, input) {
@@ -9040,7 +9040,7 @@ export const updateWarehouseTransfer = defineServiceFn({
       ctx,
       await service.updateWarehouseTransfer(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }

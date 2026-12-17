@@ -88,7 +88,6 @@ import { getLogger } from "@carbon/logger";
 import {
   isNotificationTopic,
   type NotificationPreferenceChannel,
-  type NotificationTopic,
   notificationPreferenceCompanyId
 } from "@carbon/notifications";
 import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.server";
@@ -98,6 +97,7 @@ import {
   indexByMapped,
   pluckUnique
 } from "@carbon/utils/arrays";
+import { CONSOLE_OPERATOR_EMAIL_DOMAIN } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
 import { getClientIp } from "@carbon/utils/headers";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -296,7 +296,7 @@ export async function getCustomers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   // TODO: this breaks on customerType filters -- convert to view
@@ -370,7 +370,7 @@ export async function getEmployees(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -412,14 +412,14 @@ export async function getConsoleOperators(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
     .from("employees")
     .select("*", { count: listCount(args) })
     .eq("companyId", companyId)
-    .like("email", "%@console.internal");
+    .like("email", `%${CONSOLE_OPERATOR_EMAIL_DOMAIN}`);
 
   if (args.search) {
     query = query.ilike("name", `%${args.search}%`);
@@ -447,7 +447,7 @@ export const EMPLOYEE_TYPES_PAGING: Paging = {
 export async function getEmployeeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("employeeType")
@@ -508,7 +508,7 @@ export async function getGroupMembers(
 export async function getGroups(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .rpc("groups_query", { _name: args?.search ?? "" })
@@ -637,7 +637,7 @@ export async function getSuppliers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   // TODO: this breaks on supplierType filters -- convert to view
@@ -2080,7 +2080,7 @@ export async function createConsoleOperator(
 > {
   const serviceRole = getCarbonServiceRole();
   const userId = crypto.randomUUID();
-  const syntheticEmail = `${userId}@console.internal`;
+  const syntheticEmail = `${userId}${CONSOLE_OPERATOR_EMAIL_DOMAIN}`;
 
   // 1. Insert user record (no Supabase Auth)
   // Note: isConsoleOperator field added by migration 20260319000000_console-mode.sql
@@ -3594,7 +3594,7 @@ export async function upsertNotificationPreference(
   preference: {
     userId: string;
     companyId: string;
-    topic: NotificationTopic;
+    topic: string;
     channel: NotificationPreferenceChannel;
     enabled: boolean;
   }
@@ -3602,10 +3602,12 @@ export async function upsertNotificationPreference(
   return client.from("notificationPreference").upsert(
     {
       ...preference,
-      companyId: notificationPreferenceCompanyId(
-        preference.topic,
-        preference.companyId
-      ),
+      companyId: isNotificationTopic(preference.topic)
+        ? notificationPreferenceCompanyId(
+            preference.topic,
+            preference.companyId
+          )
+        : preference.companyId,
       updatedAt: new Date().toISOString()
     },
     { onConflict: "userId,companyId,channel,topic" }

@@ -12,6 +12,7 @@ import {
   type ServiceContext,
   type ServiceFn
 } from "@carbon/api/service-fn.server";
+import { isPage } from "@carbon/api/service-tools.server";
 import { ORPCError } from "@orpc/server";
 import type { z } from "zod";
 import { router as services } from "~/modules/router.server";
@@ -87,12 +88,9 @@ export async function callServiceFn<I extends z.ZodType>(
       data: { category, code: _tag, ...refusalDetail(result.error) }
     });
   }
-  if (meta.paginates) {
+  if (meta.paginates && isPage(result.value)) {
     // A `paged` result: the rows go out as the list, the total beside them.
-    const { rows, count } = result.value as {
-      rows: unknown;
-      count: number | null;
-    };
+    const { rows, count } = result.value;
     return { data: rows, ...(count !== null ? { count } : {}) };
   }
   return { data: result.value };

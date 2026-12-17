@@ -234,6 +234,26 @@ export function seedBatch<T>(
   return batchedTransaction(db, [AS_SETUP], fn);
 }
 
+/**
+ * An active Email integration, so the company can email documents: without
+ * one, an operation that emails a document is refused.
+ */
+export const withEmail = (company: { db: Db; companyId: string }) =>
+  seedBatch(company, (trx) =>
+    trx
+      .insertInto("companyIntegration")
+      .values({
+        id: "email",
+        companyId: company.companyId,
+        active: true,
+        metadata: JSON.stringify({
+          provider: "resend",
+          fromEmail: "billing@example.com"
+        })
+      })
+      .execute()
+  );
+
 export const ACCOUNTS = {
   filler: "Asset",
   inventory: "Asset",
