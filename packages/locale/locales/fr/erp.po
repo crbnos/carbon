@@ -30780,6 +30780,9 @@ msgstr "Afficher un seul numéro d'inventaire en lequel l'atelier et le bureau o
 msgid "Show parent items"
 msgstr "Afficher les éléments parents"
 
+msgid "Show QR codes"
+msgstr "Afficher les codes QR"
+
 msgid "Show raw"
 msgstr "Afficher brut"
 
@@ -30803,6 +30806,9 @@ msgstr "Afficher les éléments sur {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Afficher les zéros de fin"
+
+msgid "Show work instructions"
+msgstr "Afficher les modes opératoires"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

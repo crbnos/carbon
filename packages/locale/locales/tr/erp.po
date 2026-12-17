@@ -30780,6 +30780,9 @@ msgstr "Tüm tarafların güvendiği tek bir envanter numarası göster"
 msgid "Show parent items"
 msgstr "Üst öğeleri göster"
 
+msgid "Show QR codes"
+msgstr "QR kodlarını göster"
+
 msgid "Show raw"
 msgstr "Ham göster"
 
@@ -30803,6 +30806,9 @@ msgstr "{label} üzerindeki öğeleri göster"
 
 msgid "Show Trailing Zeros"
 msgstr "Sondaki Sıfırları Göster"
+
+msgid "Show work instructions"
+msgstr "İş talimatlarını göster"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

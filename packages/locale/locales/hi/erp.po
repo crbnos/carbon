@@ -30780,6 +30780,9 @@ msgstr "एक इन्वेंटरी नंबर दिखाएं ज�
 msgid "Show parent items"
 msgstr "माता-पिता की वस्तुओं को दिखाएं"
 
+msgid "Show QR codes"
+msgstr "QR कोड दिखाएं"
+
 msgid "Show raw"
 msgstr "कच्चा दिखाएं"
 
@@ -30803,6 +30806,9 @@ msgstr "{label} पर आइटम्स दिखाएं"
 
 msgid "Show Trailing Zeros"
 msgstr "अनुगामी शून्य दिखाएं"
+
+msgid "Show work instructions"
+msgstr "कार्य निर्देश दिखाएँ"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

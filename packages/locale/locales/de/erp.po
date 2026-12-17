@@ -30780,6 +30780,9 @@ msgstr "Zeige eine Bestandsnummer an, der Werkstatt und Büro beide vertrauen"
 msgid "Show parent items"
 msgstr "Übergeordnete Elemente anzeigen"
 
+msgid "Show QR codes"
+msgstr "QR-Codes anzeigen"
+
 msgid "Show raw"
 msgstr "Rohdaten anzeigen"
 
@@ -30803,6 +30806,9 @@ msgstr "Die Artikel auf {label} anzeigen"
 
 msgid "Show Trailing Zeros"
 msgstr "Nachgestellte Nullen anzeigen"
+
+msgid "Show work instructions"
+msgstr "Arbeitsanweisungen anzeigen"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
