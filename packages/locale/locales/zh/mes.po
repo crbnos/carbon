@@ -46,6 +46,14 @@ msgstr "\"{column}\" 是必需的。"
 msgid "(Inactive)"
 msgstr "（已停用）"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# 个所选生产批次已超过到期日期。} other {# 个所选生产批次已超过到期日期。}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# 个所选序列号已超过到期日期。} other {# 个所选序列号已超过到期日期。}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {再显示 # 个料箱} other {再显示 # 个料箱}}"
@@ -427,7 +435,7 @@ msgid "Add stock to a bin"
 msgstr "向料箱添加库存"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "将现有库存添加到料箱中，然后从该料箱发料。若无库存，请向采购申请。"
 
 msgid "Add to bin"
 msgstr "添加到料箱"
@@ -815,6 +823,9 @@ msgstr "选择 Carbon 如何与您联系。"
 msgid "Choose Pass or Fail"
 msgstr "选择合格或不合格"
 
+msgid "Choose stock that has not expired."
+msgstr "请选择未过期的库存。"
+
 msgid "Choose the operation to open for this unit"
 msgstr "为此单件选择要打开的工序"
 
@@ -847,10 +858,10 @@ msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "点击以领料、报废或申请"
 
 msgid "Click to request"
-msgstr ""
+msgstr "点击申请"
 
 msgid "Clock In"
 msgstr "开工"
@@ -1295,6 +1306,9 @@ msgstr "空的工作中心"
 msgid "End Operations"
 msgstr "结束工序"
 
+msgid "Enter a reason below to record the override."
+msgstr "请在下方输入原因以记录覆盖。"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
 
@@ -1332,6 +1346,9 @@ msgstr "已过期"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "已过期 {0}"
+
+msgid "Expired stock selected"
+msgstr "已选择过期库存"
 
 msgid "Expires <0/>"
 msgstr "过期于 <0/>"
@@ -1419,7 +1436,7 @@ msgid "Failed to save the hours"
 msgstr "工时保存失败"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "发送至采购失败"
 
 msgid "Failed to submit the week"
 msgstr "周提交失败"
@@ -2645,6 +2662,9 @@ msgstr "已逾期"
 msgid "Overdue PMs?"
 msgstr "已逾期的PM？"
 
+msgid "Override required"
+msgstr "需要覆盖"
+
 msgid "Parameters"
 msgstr "参数"
 
@@ -2911,7 +2931,7 @@ msgid "Purchasing"
 msgstr "采购"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "已向采购申请该零件。"
 
 msgid "Quality"
 msgstr "质量"
@@ -3108,7 +3128,7 @@ msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "申请"
 
 msgid "Request cancelled"
 msgstr "申请已取消"
@@ -3123,7 +3143,7 @@ msgid "Request material"
 msgstr "申请物料"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "申请采购"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "登录时需要输入身份验证应用中的6位数代码。"
@@ -3473,7 +3493,7 @@ msgid "Send to Carbon"
 msgstr "发送至 Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "已发送至采购"
 
 msgid "Separate lots"
 msgstr "单独批次"
@@ -3918,6 +3938,9 @@ msgstr "检验将标记为已通过，其件将释放为可用。"
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "检验将标记为已通过。其件将释放为可用，但未通过样本检验的 {fails} 件仍保持已拒绝状态。"
+
+msgid "The issue will go through with a warning."
+msgstr "领料将继续进行，但会显示警告。"
 
 msgid "the job"
 msgstr "该工单"

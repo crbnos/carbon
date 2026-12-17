@@ -46,6 +46,14 @@ msgstr "«{column}» é obrigatório."
 msgid "(Inactive)"
 msgstr "(Inativo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lote de produção selecionado está com a data de validade vencida.} other {# lotes de produção selecionados estão com a data de validade vencida.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# número de série selecionado está com a data de validade vencida.} other {# números de série selecionados estão com a data de validade vencida.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostrar mais # compartimento} other {Mostrar mais # compartimentos}}"
@@ -427,7 +435,7 @@ msgid "Add stock to a bin"
 msgstr "Adicionar estoque a um compartimento"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Adicione o estoque disponível a um compartimento e depois entregue a partir dele. Se não houver nenhum, solicite-o às Compras."
 
 msgid "Add to bin"
 msgstr "Adicionar ao compartimento"
@@ -815,6 +823,9 @@ msgstr "Escolha como o Carbon se comunica com você."
 msgid "Choose Pass or Fail"
 msgstr "Escolha Aprovado ou Reprovado"
 
+msgid "Choose stock that has not expired."
+msgstr "Escolha estoque que não esteja vencido."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Escolha a operação para abrir nesta unidade"
 
@@ -847,10 +858,10 @@ msgid "Click or drop to replace"
 msgstr "Clique ou arraste para substituir"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "Clique para requisitar, refugar ou solicitar"
 
 msgid "Click to request"
-msgstr ""
+msgstr "Clique para solicitar"
 
 msgid "Clock In"
 msgstr "Apontar início"
@@ -1295,6 +1306,9 @@ msgstr "Centros de trabalho vazios"
 msgid "End Operations"
 msgstr "Encerrar Operações"
 
+msgid "Enter a reason below to record the override."
+msgstr "Informe um motivo abaixo para registrar a sobrescrita."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Insira o valor de cada ordem de produção ou preencha todas as ordens de produção de uma vez a partir da primeira linha. Linhas vazias são ignoradas."
 
@@ -1332,6 +1346,9 @@ msgstr "Vencido"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Vencido {0}"
+
+msgid "Expired stock selected"
+msgstr "Estoque vencido selecionado"
 
 msgid "Expires <0/>"
 msgstr "Expira em <0/>"
@@ -1419,7 +1436,7 @@ msgid "Failed to save the hours"
 msgstr "Falha ao salvar as horas"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Falha ao enviar para Compras"
 
 msgid "Failed to submit the week"
 msgstr "Falha ao enviar a semana"
@@ -2645,6 +2662,9 @@ msgstr "Atrasado"
 msgid "Overdue PMs?"
 msgstr "Manutenções preventivas atrasadas?"
 
+msgid "Override required"
+msgstr "Sobrescrita necessária"
+
 msgid "Parameters"
 msgstr "Parâmetros"
 
@@ -2911,7 +2931,7 @@ msgid "Purchasing"
 msgstr "Compras"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "As Compras foram acionadas para esta peça."
 
 msgid "Quality"
 msgstr "Qualidade"
@@ -3108,7 +3128,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Reposição solicitada: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Solicitar"
 
 msgid "Request cancelled"
 msgstr "Solicitação cancelada"
@@ -3123,7 +3143,7 @@ msgid "Request material"
 msgstr "Solicitar material"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Solicitar compra"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Exigir um código de 6 dígitos de um aplicativo autenticador ao fazer login."
@@ -3473,7 +3493,7 @@ msgid "Send to Carbon"
 msgstr "Enviar para Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Enviado para Compras"
 
 msgid "Separate lots"
 msgstr "Lotes separados"
@@ -3918,6 +3938,9 @@ msgstr "A inspeção será marcada como Aprovada e suas unidades passarão a Dis
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "A inspeção será marcada como Aprovada. Suas unidades passarão a Disponível, exceto as {fails} que foram reprovadas em uma amostra, que permanecerão Rejeitadas."
+
+msgid "The issue will go through with a warning."
+msgstr "A requisição será concluída com um aviso."
 
 msgid "the job"
 msgstr "a ordem de produção"

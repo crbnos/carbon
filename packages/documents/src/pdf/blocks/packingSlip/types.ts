@@ -54,6 +54,8 @@ export interface PackingSlipData {
   terms: JSONContent;
   /** Each shipment line's serials or batches, in the order they were assigned. */
   trackedEntitiesByLine: Record<string, PackingSlipTrackedEntity[]>;
+  /** What a line prints about its item, keyed by item id. */
+  itemFacts?: Record<string, PackingSlipItemFacts>;
   /** A rental shipment's units; when present they replace the shipment lines. */
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
@@ -80,4 +82,14 @@ export interface PackingSlipTrackedEntity {
   id: string;
   /** The serial or batch number printed for it. */
   serialBatch: string;
+  /** Its expiry date, ISO `YYYY-MM-DD`. */
+  expirationDate?: string | null;
+}
+
+/** What a line prints about its item, formatted. */
+export interface PackingSlipItemFacts {
+  /** Empty when the item's shelf life is not managed. */
+  shelfLifeType: string;
+  /** The item's custom field values, keyed by field id. */
+  customFields: Record<string, string>;
 }

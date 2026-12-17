@@ -52,6 +52,7 @@ import {
   ShelfLifeStartTiming,
   Submit
 } from "~/components/Form";
+import { useStorageTypes } from "~/components/Form/StorageTypes";
 import StorageUnit from "~/components/Form/StorageUnit";
 import { usePermissions, useSettings, useUser } from "~/hooks";
 import type { ListItem } from "~/types";
@@ -115,6 +116,7 @@ const PickMethodForm = ({
   const isTracked =
     itemTrackingType === "Serial" || itemTrackingType === "Batch";
   const pickOrderOptions = usePickOrderOptions();
+  const storageTypeOptions = useStorageTypes();
   const { trigger: shelfLifeHistoryTrigger, drawer: shelfLifeHistoryDrawer } =
     useAuditLog({
       entityType: "itemShelfLife",
@@ -209,6 +211,14 @@ const PickMethodForm = ({
                 options={pickOrderOptions}
               />
             )}
+
+            <Select
+              name="storageTypeId"
+              label={t`Storage Type`}
+              helperText={t`Applies at every location.`}
+              options={storageTypeOptions}
+              isOptional
+            />
 
             {isTracked && (
               <ShelfLifeFields

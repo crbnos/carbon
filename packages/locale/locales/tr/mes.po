@@ -46,6 +46,14 @@ msgstr "\"{column}\" gereklidir."
 msgid "(Inactive)"
 msgstr "(Pasif)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# seçili partinin son kullanma tarihi geçti.} other {# seçili partinin son kullanma tarihi geçti.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# seçili seri numarasının son kullanma tarihi geçti.} other {# seçili seri numarasının son kullanma tarihi geçti.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# göz daha göster} other {# göz daha göster}}"
@@ -427,7 +435,7 @@ msgid "Add stock to a bin"
 msgstr "Stoku göze ekle"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Elinizdeki stoku bir göze ekleyin, sonra oradan teslim edin. Hiç yoksa satın almadan talep edin."
 
 msgid "Add to bin"
 msgstr "Göze ekle"
@@ -815,6 +823,9 @@ msgstr "Carbon'un sizi nasıl ulaştığını seçin."
 msgid "Choose Pass or Fail"
 msgstr "Uygun veya Uygun değil seçin"
 
+msgid "Choose stock that has not expired."
+msgstr "Süresi dolmamış stok seçin."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Bu birim için açılacak operasyonu seçin"
 
@@ -847,10 +858,10 @@ msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "Malzeme çıkışı, fire veya talep için tıklayın"
 
 msgid "Click to request"
-msgstr ""
+msgstr "Talep etmek için tıklayın"
 
 msgid "Clock In"
 msgstr "İş başlangıcı"
@@ -1295,6 +1306,9 @@ msgstr "Boş iş merkezleri"
 msgid "End Operations"
 msgstr "Operasyonları Sonlandır"
 
+msgid "Enter a reason below to record the override."
+msgstr "Geçersiz kılmayı kaydetmek için aşağıya bir neden girin."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
 
@@ -1332,6 +1346,9 @@ msgstr "Süresi doldu"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Süresi {0} doldu"
+
+msgid "Expired stock selected"
+msgstr "Süresi dolmuş stok seçildi"
 
 msgid "Expires <0/>"
 msgstr "Süresi doluyor <0/>"
@@ -1419,7 +1436,7 @@ msgid "Failed to save the hours"
 msgstr "Saatler kaydedilemedi"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Satın almaya gönderilemedi"
 
 msgid "Failed to submit the week"
 msgstr "Hafta gönderilemedi"
@@ -2645,6 +2662,9 @@ msgstr "Gecikmiş"
 msgid "Overdue PMs?"
 msgstr "Gecikmiş PM'ler?"
 
+msgid "Override required"
+msgstr "Geçersiz kılma gerekli"
+
 msgid "Parameters"
 msgstr "Parametreler"
 
@@ -2911,7 +2931,7 @@ msgid "Purchasing"
 msgstr "Satın alma"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Bu parça için satın almadan talep edildi."
 
 msgid "Quality"
 msgstr "Kalite"
@@ -3108,7 +3128,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Talep et"
 
 msgid "Request cancelled"
 msgstr "Talep iptal edildi"
@@ -3123,7 +3143,7 @@ msgid "Request material"
 msgstr "Malzeme talep et"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Satın alma talep et"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Oturum açarken bir kimlik doğrulayıcı uygulamadan 6 haneli bir kod iste."
@@ -3473,7 +3493,7 @@ msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Satın almaya gönderildi"
 
 msgid "Separate lots"
 msgstr "Ayrı Lotlar"
@@ -3918,6 +3938,9 @@ msgstr "Muayene Geçti olarak işaretlenecek ve birimleri Kullanılabilir durumu
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Muayene Geçti olarak işaretlenecek. Birimleri Kullanılabilir durumuna geçecek; ancak numune testinde kalan {fails} adet Reddedildi durumunda kalacak."
+
+msgid "The issue will go through with a warning."
+msgstr "Malzeme çıkışı uyarıyla tamamlanacak."
 
 msgid "the job"
 msgstr "iş emri"

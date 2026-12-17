@@ -171,6 +171,7 @@ import {
   customFieldNames,
   DOCUMENT_EDIT_RECORDS,
   DOCUMENT_TERMS_FIELD,
+  documentCustomFieldTables,
   documentEditPermissions
 } from "./settings.utils";
 
@@ -2232,6 +2233,7 @@ export const getDocumentEditor = defineServiceFn({
       });
     }
     const termsField = DOCUMENT_TERMS_FIELD[documentType];
+    const headerTables = documentCustomFieldTables(documentType).header;
     const [template, edit, terms, partNumberLines, customFieldSchemas] =
       await Promise.all([
         getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
@@ -2248,15 +2250,17 @@ export const getDocumentEditor = defineServiceFn({
           documentId
         ),
         // A custom field block's panel names the field it prints.
-        getCustomFieldsSchemas(client, {
-          companyId: ctx.company.id,
-          table: documentType
-        })
+        Promise.all(
+          headerTables.map((table) =>
+            getCustomFieldsSchemas(client, { companyId: ctx.company.id, table })
+          )
+        )
       ]);
-    if (customFieldSchemas.error) {
+    const customFieldsFailed = customFieldSchemas.find((r) => r.error);
+    if (customFieldsFailed) {
       return new InternalFailure({
         message: "Failed to load the custom fields",
-        cause: customFieldSchemas.error
+        cause: customFieldsFailed.error
       });
     }
     if (partNumberLines.error) {
@@ -2284,7 +2288,10 @@ export const getDocumentEditor = defineServiceFn({
       edit,
       termsSeed,
       sections: Object.values(sections),
-      customFields: customFieldNames(customFieldSchemas.data, documentType)
+      customFields: customFieldNames(
+        customFieldSchemas.flatMap((r) => r.data ?? []),
+        headerTables
+      )
     };
   }
 });
@@ -2414,11 +2421,38 @@ export const saveDocumentTemplate = defineServiceFn({
     template.blocks = withoutDocumentValues(template.blocks as DocumentBlock[]);
     const { headerConfig, headerSectionId } = template;
 
-    const problems = validateTemplateText({
-      documentType: template.documentType,
-      blocks: template.blocks as DocumentBlock[],
-      settings: template.settings as DocumentSettings
-    });
+    // A `{line.custom.<id>}` or `{item.custom.<id>}` must name a field the company has.
+    const rowTables = documentCustomFieldTables(template.documentType).rows;
+    const itemFieldSchemas = await Promise.all(
+      rowTables.map((table) =>
+        getCustomFieldsSchemas(ctx.asCaller.supabase, {
+          companyId: ctx.company.id,
+          table
+        })
+      )
+    );
+    const itemFieldsFailed = itemFieldSchemas.find((r) => r.error);
+    if (itemFieldsFailed) {
+      return new InternalFailure({
+        message: "Failed to load the item custom fields",
+        cause: itemFieldsFailed.error
+      });
+    }
+    const customFieldIds = new Set(
+      customFieldNames(
+        itemFieldSchemas.flatMap((r) => r.data ?? []),
+        rowTables
+      ).map((field) => field.id)
+    );
+
+    const problems = validateTemplateText(
+      {
+        documentType: template.documentType,
+        blocks: template.blocks as DocumentBlock[],
+        settings: template.settings as DocumentSettings
+      },
+      customFieldIds
+    );
     if (problems.length > 0) {
       return new ValidationRefusal({
         message: problems.map((problem) => problem.message).join("\n")

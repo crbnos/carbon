@@ -4,19 +4,19 @@
 
 import { SUPABASE_URL } from "@carbon/auth";
 import type { Database } from "@carbon/database";
-import {
-  fetchAllByIds,
-  fetchAllRecords,
-  getLocationTimeZone
-} from "@carbon/database";
+import { fetchAllByIds, fetchAllRecords } from "@carbon/database";
+import { pickingListStatus } from "@carbon/database/lifecycle";
 import { materialRequestDelivery } from "@carbon/database/material-request";
+import {
+  type SuggestedAllocationLot,
+  sortLotsByPickMethod
+} from "@carbon/database/pick-order";
 import { round } from "@carbon/database/precision";
 import type {
   DocumentTemplate,
   DocumentTemplateType
 } from "@carbon/documents/template";
 import { toDocumentTemplate } from "@carbon/documents/template";
-import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -28,11 +28,8 @@ import {
   buildStationBoard,
   summarizeLanes
 } from "#/services/line-feed";
-import type { SuggestedAllocationLot } from "./allocation";
-import { greedyFillAllocation, sortLotsByPickMethod } from "./allocation";
 
 export type { SuggestedAllocationLot };
-export { greedyFillAllocation, sortLotsByPickMethod };
 
 /**
  * Load a stored document template as a `DocumentTemplate | null` to pass to a
@@ -133,6 +130,7 @@ export async function getIssueLotStock(
     trackedEntityId: string;
     storageUnitName: string | null;
     availableQuantity: number;
+    projectId: string | null;
   }>(() => {
     const query = client.rpc("get_issue_tracked_entity_stock", {
       p_company_id: args.companyId,
@@ -164,11 +162,15 @@ type IssueLot = {
  * The serial or batch lots of an item a job operation can issue: Available
  * stock in nettable bins at the job's own location, in the job's stripes
  * (`issue` refuses any other lot). The operator cannot pick what is at another
- * location, so those lots are never offered. Ordered expiring soonest first
- * (FEFO, no expiry last), then oldest first (FIFO).
+ * location, so those lots are never offered. Ordered by the item's pick
+ * method at the location, the ranking the suggested batches use.
+ *
+ * @param serviceRole - Reads the pick method, which only Parts viewers may
+ *   read: the suggestion ranks by it for every operator, so the list must too.
  */
 export async function getIssueLotsForItem(
   client: SupabaseClient<Database>,
+  serviceRole: SupabaseClient<Database>,
   args: { itemId: string; companyId: string; jobOperationId: string }
 ): Promise<{
   data: Array<IssueLot & { storageUnitName: string | null }> | null;
@@ -180,22 +182,41 @@ export async function getIssueLotsForItem(
   ]);
   if (!scope.locationId) return { data: [], error: null };
 
-  const stock = await getIssueLotStock(client, {
-    companyId: args.companyId,
-    locationId: scope.locationId,
-    itemIds,
-    stripes: scope.stripes
-  });
+  const [stock, sortMethod] = await Promise.all([
+    getIssueLotStock(client, {
+      companyId: args.companyId,
+      locationId: scope.locationId,
+      itemIds,
+      stripes: scope.stripes
+    }),
+    getPickOrder(serviceRole, {
+      itemId: args.itemId,
+      locationId: scope.locationId,
+      companyId: args.companyId
+    })
+  ]);
   if (stock.error) return { data: null, error: stock.error };
 
-  const stockByLot = new Map<string, { quantity: number; bins: Set<string> }>();
+  // A lot in two stripes is drawn from the first in draw order, as the pool ranks it.
+  const stripeIndex = (projectId: string | null) => {
+    const index = scope.stripes.indexOf(projectId);
+    return index === -1 ? scope.stripes.length : index;
+  };
+  const stockByLot = new Map<
+    string,
+    { quantity: number; bins: Set<string>; projectId: string | null }
+  >();
   for (const row of stock.data ?? []) {
     const current = stockByLot.get(row.trackedEntityId) ?? {
       quantity: 0,
-      bins: new Set<string>()
+      bins: new Set<string>(),
+      projectId: row.projectId
     };
     current.quantity += row.availableQuantity ?? 0;
     if (row.storageUnitName) current.bins.add(row.storageUnitName);
+    if (stripeIndex(row.projectId) < stripeIndex(current.projectId)) {
+      current.projectId = row.projectId;
+    }
     stockByLot.set(row.trackedEntityId, current);
   }
 
@@ -210,64 +231,24 @@ export async function getIssueLotsForItem(
   );
   if (lots.error) return { data: null, error: lots.error };
 
+  const ranked = sortLotsByPickMethod(
+    lots.data.map((lot) => ({
+      ...lot,
+      projectId: stockByLot.get(lot.id)!.projectId
+    })),
+    sortMethod,
+    scope.stripes
+  );
   return {
     error: null,
-    data: lots.data
-      .sort(
-        (a, b) =>
-          (a.expirationDate ?? "9999").localeCompare(
-            b.expirationDate ?? "9999"
-          ) || a.createdAt.localeCompare(b.createdAt)
-      )
-      .map((lot) => {
-        const held = stockByLot.get(lot.id)!;
-        return {
-          ...lot,
-          quantity: Math.min(lot.quantity, held.quantity),
-          storageUnitName: [...held.bins].join(", ") || null
-        };
-      })
-  };
-}
-
-/**
- * The tracking type a traveler label prints for each unit, from its item's
- * tracking type (Serial or Batch) — never from the unit's quantity, since a
- * batch lot can hold 1 or 0.5. A unit's item is `itemId`, else its
- * `sourceDocumentId` (as the print job resolves it). One paged read.
- */
-export async function getLabelTrackingTypes(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  units: { id: string; itemId: string | null; sourceDocumentId: string }[]
-): Promise<
-  | { data: Map<string, "Serial" | "Batch">; error: null }
-  | { data: null; error: unknown }
-> {
-  const itemIdOf = (unit: (typeof units)[number]) =>
-    unit.itemId ?? unit.sourceDocumentId;
-  const items = await fetchAllByIds(
-    [...new Set(units.map(itemIdOf))],
-    (batch) =>
-      client
-        .from("item")
-        .select("id, itemTrackingType")
-        .in("id", batch)
-        .eq("companyId", companyId)
-        .order("id")
-  );
-  if (items.error) return { data: null, error: items.error };
-  const typeByItem = new Map(
-    items.data.map((item) => [item.id, item.itemTrackingType])
-  );
-  return {
-    data: new Map(
-      units.map((unit) => [
-        unit.id,
-        typeByItem.get(itemIdOf(unit)) === "Batch" ? "Batch" : "Serial"
-      ])
-    ),
-    error: null
+    data: ranked.map(({ projectId: _stripe, ...lot }) => {
+      const held = stockByLot.get(lot.id)!;
+      return {
+        ...lot,
+        quantity: Math.min(lot.quantity, held.quantity),
+        storageUnitName: [...held.bins].join(", ") || null
+      };
+    })
   };
 }
 
@@ -449,76 +430,6 @@ export async function getPickingListRecommendations(
   return recommendations;
 }
 
-/**
- * On-the-fly batch/lot suggestion for issuing a single tracked material when no
- * picking list has allocated it — the same allocation the picking list would make,
- * computed per material. Sources the ordered, allocation-netted, warehouse-only
- * pool from `get_available_tracked_entities` honoring the item's `pickMethod`
- * sort, then greedily fills `quantity` across lots. Returns [] for non-tracked
- * items, zero/negative quantity, or when nothing is available.
- */
-export async function getSuggestedAllocationForMaterial(
-  client: SupabaseClient<Database>,
-  args: {
-    itemId: string;
-    companyId: string;
-    locationId: string;
-    quantity: number;
-    // The job's stock stripes, in draw order (getJobOperationIssueScope).
-    // Common stock only when omitted.
-    projectIds?: (string | null)[];
-  }
-): Promise<SuggestedAllocationLot[]> {
-  if (args.quantity <= 0) return [];
-
-  const sortMethod = await getPickOrder(client, {
-    itemId: args.itemId,
-    locationId: args.locationId,
-    companyId: args.companyId
-  });
-
-  const { data, error } = await getAvailableTrackedEntities(client, {
-    itemId: args.itemId,
-    companyId: args.companyId,
-    locationId: args.locationId,
-    excludeLineside: true,
-    excludeNonNettable: true,
-    excludeAllocated: true,
-    sortMethod,
-    projectIds: args.projectIds
-  });
-  if (error || !data) return [];
-
-  // Never suggest an expired lot. FEFO puts the earliest expiry FIRST, so with
-  // expired stock on hand the greedy fill would suggest exactly the lots the
-  // issue modal refuses to offer (expiredEntityPolicy 'Block' drops them from
-  // the options), netting the seed to nothing. An expired lot is never the
-  // "correct batch to use" — skip them regardless of policy.
-  const today = datetime
-    .today(await getLocationTimeZone(client, args.locationId, args.companyId))
-    .toString();
-  const unexpired = data.filter(
-    (row) => !row.expirationDate || row.expirationDate >= today
-  );
-
-  // Sort in the app: the RPC's internal ORDER BY is not guaranteed through
-  // PostgREST (SQL-function inlining), so ordering is authoritative here.
-  const ordered = sortLotsByPickMethod(
-    unexpired.map((row) => ({
-      trackedEntityId: row.trackedEntityId,
-      readableId: row.readableId,
-      availableQuantity: Number(row.availableQuantity ?? 0),
-      expirationDate: row.expirationDate,
-      createdAt: row.createdAt,
-      storageUnitId: row.storageUnitId,
-      storageUnitName: row.storageUnitName
-    })),
-    sortMethod
-  );
-
-  return greedyFillAllocation(ordered, args.quantity);
-}
-
 export type JobMaterialPickedItem = {
   itemId: string;
   itemReadableId: string;
@@ -556,7 +467,7 @@ export async function getPickedQuantitiesByJobMaterial(
     )
     .in("jobMaterialId", jobMaterialIds)
     .neq("status", "Cancelled")
-    .in("pickingList.status", ["In Progress", "Completed", "Partial"]);
+    .in("pickingList.status", pickingListStatus.sets.picked);
 
   if (error || !data) return picked;
 
@@ -621,7 +532,7 @@ export async function getPickedTrackedEntitiesForMaterial(
     .eq("jobMaterialId", args.jobMaterialId)
     .eq("companyId", args.companyId)
     .neq("status", "Cancelled")
-    .in("pickingList.status", ["In Progress", "Completed", "Partial"]);
+    .in("pickingList.status", pickingListStatus.sets.picked);
 
   if (error || !data) return [];
 

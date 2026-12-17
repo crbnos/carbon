@@ -18,6 +18,18 @@ Until you pick a record, the preview prints sample data that fills nearly every 
 
 Terms are edited on their own block. A record's notes belong to the record, so a template only sets their heading. The company name and address come from the company record; the Header only chooses whether they print. The header prints the company details left aligned, next to the logo.
 
+## Item values on labels and packing slips
+
+The packing slip's line rows and the tracking label can print facts of the line's item:
+
+| Value | Prints |
+| --- | --- |
+| **"Expiry Date"** | On a packing slip, the expiry of the line's batches, in the document's language format. Each batch or serial number with an expiry also prints *"Exp."* and its date under the number. On a label, the batch's expiry as `YYYY-MM-DD`. |
+| **"Shelf Life Type"** | *Fixed Shelf Life*, *Inherit From Materials* or *Entered At Receipt*, from the item's [shelf-life](/docs/reference/shelf-life) mode; nothing when the item has none. |
+| **Item custom fields** | Any custom field of parts, materials, tools, consumables or services. **Insert value** lists them under **"Item custom fields"**, each with its item type. |
+
+An item custom field prints from the line item's own type, so a material field prints nothing on a part line. Yes/No fields print *Yes* or *No*, dates print formatted, and user, customer and supplier fields print the name. A packing slip's **Custom Field** block offers the shipment's custom fields.
+
 ## Figures stay what the record says
 
 Money and quantities always print from the record. A template or a document can reword what surrounds a figure or hide its column, but it cannot remove a figure from a text that prints one, and a number or a sign typed next to a figure is refused, because `1{line.quantity}` would print 15 for 5.
@@ -43,5 +55,5 @@ On a [production record](/docs/reference/production-record), no value can change
 A revision of a quote starts with the same changes as the quote it revises. A record converted to another document starts clean.
 
 <AgentContext>
-Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). See `packages/documents/docs/document-template-customizer.md`.
+Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). Item custom field variables are `{line.custom.<fieldId>}` (packing slip line row) and `{item.custom.<fieldId>}` (tracking label); a save refuses one whose field id the company does not have (a field since deleted included: remove its token to save), or one in another place. See `packages/documents/docs/document-template-customizer.md`.
 </AgentContext>

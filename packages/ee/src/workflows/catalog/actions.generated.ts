@@ -58,6 +58,21 @@ export const WORKFLOW_ACTION_CATALOG: Record<string, BuiltAction> = {
     permission: { "production.jobs": "Create" },
     call: "production_insertJob"
   },
+  "job.issueMaterial": {
+    inputs: {
+      jobId: { type: { kind: "entity", of: "job" }, required: true },
+      itemId: { type: { kind: "entity", of: "item" }, required: true },
+      quantity: { type: { kind: "primitive", of: "number" }, required: true },
+      jobOperationId: {
+        type: { kind: "entity", of: "jobOperation" },
+        required: false
+      }
+    },
+    outputs: { record: { kind: "entity", of: "job" } },
+    batchable: true,
+    permission: { "production.jobs": "Edit" },
+    call: "production_issueJobMaterial"
+  },
   "job.update": {
     inputs: {
       job: { type: { kind: "entity", of: "job" }, required: true },

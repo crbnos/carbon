@@ -6,7 +6,8 @@ import type { DocumentBlock, TextEntry } from "@carbon/documents/template";
 import {
   allMergeFields,
   getTextEntries,
-  isHideable
+  isHideable,
+  itemCustomFieldToken
 } from "@carbon/documents/template";
 import {
   cn,
@@ -102,7 +103,7 @@ function WordsSection({
   onChange: (next: StoredText) => void;
 }) {
   const { t } = useLingui();
-  const { documentType } = useDocumentTemplate();
+  const { documentType, itemCustomFields } = useDocumentTemplate();
   const textErrors = useTextErrors();
   const textFocus = useEditorStore((s) => s.textFocus);
   const focusText = useEditorStore((s) => s.focusText);
@@ -112,10 +113,18 @@ function WordsSection({
   const fieldName = useMergeFieldName();
   const labels = useMemo(
     () =>
-      Object.fromEntries(
-        allMergeFields(documentType).map((f) => [f.token, fieldName(f.label)])
-      ),
-    [documentType, fieldName]
+      Object.fromEntries([
+        ...allMergeFields(documentType).map((f) => [
+          f.token,
+          fieldName(f.label)
+        ]),
+        // An item custom field shows as a chip named as the user typed it.
+        ...itemCustomFields.flatMap((field) => {
+          const token = itemCustomFieldToken(documentType, "line", field.id);
+          return token ? [[token, field.name]] : [];
+        })
+      ]),
+    [documentType, fieldName, itemCustomFields]
   );
 
   const sectionLabel: Record<NonNullable<TextEntry["section"]>, string> = {

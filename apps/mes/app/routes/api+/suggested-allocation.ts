@@ -4,10 +4,9 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
-import {
-  getJobOperationIssueScope,
-  getSuggestedAllocationForMaterial
-} from "#/services/inventory.service";
+import { getDatabaseClient } from "#/services/database.server";
+import { getJobOperationIssueScope } from "#/services/inventory.service";
+import { suggestIssueLots } from "#/services/issue.server";
 
 /**
  * On-the-fly batch/lot suggestion for issuing a tracked material with no picking
@@ -39,7 +38,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     : url.searchParams.get("locationId");
   if (!locationId) return { data: [], error: null };
 
-  const data = await getSuggestedAllocationForMaterial(client, {
+  const data = await suggestIssueLots(getDatabaseClient(), {
     itemId,
     companyId,
     locationId,

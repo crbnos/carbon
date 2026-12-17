@@ -46,6 +46,14 @@ msgstr "「{column}」は必須です。"
 msgid "(Inactive)"
 msgstr "(無効)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {#個の選択されたバッチは有効期限を過ぎています。} other {#個の選択されたバッチは有効期限を過ぎています。}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {#個の選択されたシリアルは有効期限を過ぎています。} other {#個の選択されたシリアルは有効期限を過ぎています。}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {さらに# 件のビンを表示} other {さらに# 件のビンを表示}}"
@@ -427,7 +435,7 @@ msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "手持ちの在庫をビンに追加し、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
 
 msgid "Add to bin"
 msgstr "ビンに追加"
@@ -815,6 +823,9 @@ msgstr "Carbon があなたに連絡する方法を選択します。"
 msgid "Choose Pass or Fail"
 msgstr "合格または不合格を選択"
 
+msgid "Choose stock that has not expired."
+msgstr "期限切れではない在庫を選択してください。"
+
 msgid "Choose the operation to open for this unit"
 msgstr "このユニットを開く工程を選択してください"
 
@@ -847,10 +858,10 @@ msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "出庫、スクラップ、または依頼するにはクリック"
 
 msgid "Click to request"
-msgstr ""
+msgstr "依頼するにはクリック"
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -1295,6 +1306,9 @@ msgstr "作業区が空です"
 msgid "End Operations"
 msgstr "工程を終了"
 
+msgid "Enter a reason below to record the override."
+msgstr "上書きを記録するには、下に理由を入力してください。"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "各製造指図の値を入力するか、最初の行からすべての製造指図を一度に入力します。空の行はスキップされます。"
 
@@ -1332,6 +1346,9 @@ msgstr "期限切れ"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "期限切れ {0}"
+
+msgid "Expired stock selected"
+msgstr "期限切れの在庫が選択されています"
 
 msgid "Expires <0/>"
 msgstr "有効期限：<0/>"
@@ -1419,7 +1436,7 @@ msgid "Failed to save the hours"
 msgstr "時間の保存に失敗しました"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "購買への送信に失敗しました"
 
 msgid "Failed to submit the week"
 msgstr "週の提出に失敗しました"
@@ -2645,6 +2662,9 @@ msgstr "期限超過"
 msgid "Overdue PMs?"
 msgstr "期限超過のPM?"
 
+msgid "Override required"
+msgstr "上書きが必要です"
+
 msgid "Parameters"
 msgstr "パラメーター"
 
@@ -2911,7 +2931,7 @@ msgid "Purchasing"
 msgstr "購買"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "この部品について購買に依頼済みです。"
 
 msgid "Quality"
 msgstr "品質"
@@ -3108,7 +3128,7 @@ msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "依頼"
 
 msgid "Request cancelled"
 msgstr "依頼がキャンセルされました"
@@ -3123,7 +3143,7 @@ msgid "Request material"
 msgstr "資材を依頼"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "購買を依頼"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリからの6桁コードが必要です。"
@@ -3473,7 +3493,7 @@ msgid "Send to Carbon"
 msgstr "Carbonに送信"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "購買に送信しました"
 
 msgid "Separate lots"
 msgstr "個別のロット"
@@ -3918,6 +3938,9 @@ msgstr "検査は合格とされ、個体は利用可能に振り替えられま
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "検査は合格とされます。個体は、サンプルで不合格となった{fails}個を除き利用可能に振り替えられます。その{fails}個は却下済のまま残ります。"
+
+msgid "The issue will go through with a warning."
+msgstr "警告付きで出庫されます。"
 
 msgid "the job"
 msgstr "製造指図"

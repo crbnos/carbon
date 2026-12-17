@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { formatDate } from "@carbon/utils/date";
-import type { MergeToken, RowVars } from "../../../template";
+import {
+  ITEM_CUSTOM_FIELD_PREFIX,
+  type MergeToken,
+  type RowVars
+} from "../../../template";
 import { formatLinePartNumber } from "../../../utils/part-number";
 import { addressVars, companyVars, linePartNumberVars, str } from "../textVars";
 import type {
@@ -63,14 +67,21 @@ export function buildPackingSlipVars(
 export function buildPackingSlipLineVars(
   line: PackingSlipData["shipmentLines"][number],
   entities: PackingSlipTrackedEntity[],
-  data: Pick<PackingSlipData, "partNumberDisplayDraft">
-): RowVars<"packingSlip", "line"> {
+  data: Pick<PackingSlipData, "partNumberDisplayDraft" | "itemFacts" | "locale">
+): RowVars<"packingSlip", "line"> &
+  Record<`${typeof ITEM_CUSTOM_FIELD_PREFIX.packingSlip}${string}`, string> {
+  const facts = line.itemId ? data.itemFacts?.[line.itemId] : undefined;
+  const custom: Record<string, string> = {};
+  for (const [id, value] of Object.entries(facts?.customFields ?? {})) {
+    custom[`${ITEM_CUSTOM_FIELD_PREFIX.packingSlip}${id}`] = value;
+  }
   const parts = {
     ours: line.itemReadableId,
     theirs: line.customerPartId,
     theirsRevision: line.customerPartRevision
   };
   return {
+    ...custom,
     // The part numbers per the line's display choice.
     "line.item": formatLinePartNumber(
       "packingSlip",
@@ -84,19 +95,26 @@ export function buildPackingSlipLineVars(
     "line.orderQuantity": str(line.orderQuantity),
     "line.unit": str(line.unitOfMeasure),
     "line.serialBatch": entities.map((e) => e.serialBatch).join(", "),
-    "line.trackedEntityId": entities.map((e) => e.id).join(", ")
+    "line.trackedEntityId": entities.map((e) => e.id).join(", "),
+    "line.expirationDate": entities
+      .map((e) => formatDate(e.expirationDate, undefined, data.locale))
+      .filter(Boolean)
+      .join(", "),
+    "line.shelfLifeType": facts?.shelfLifeType ?? ""
   };
 }
 
 export function buildPackingSlipEntityVars(
-  entity: PackingSlipTrackedEntity
+  entity: PackingSlipTrackedEntity,
+  locale: string
 ): Pick<
   RowVars<"packingSlip", "line">,
-  "line.serialBatch" | "line.trackedEntityId"
+  "line.serialBatch" | "line.trackedEntityId" | "line.expirationDate"
 > {
   return {
     "line.serialBatch": entity.serialBatch,
-    "line.trackedEntityId": entity.id
+    "line.trackedEntityId": entity.id,
+    "line.expirationDate": formatDate(entity.expirationDate, undefined, locale)
   };
 }
 

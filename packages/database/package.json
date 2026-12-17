@@ -65,6 +65,8 @@
     "./sequence-tokens": "./src/sequence-tokens.ts",
     "./serial-number-timing": "./src/serial-number-timing.ts",
     "./step-order-policy": "./src/step-order-policy.ts",
+    "./pick-order": "./src/pick-order.ts",
+    "./pick-order-reads": "./src/pick-order-reads.ts",
     "./stock-transfer": "./src/stock-transfer.ts",
     "./travelers": "./src/travelers.ts",
     "./receipt-batch-numbers": "./src/receipt-batch-numbers.ts",

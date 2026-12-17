@@ -46,6 +46,14 @@ msgstr "«{column}» требуется."
 msgid "(Inactive)"
 msgstr "(Неактивный)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# выбранная серия просрочена.} few {# выбранные серии просрочены.} many {# выбранных серий просрочены.} other {# выбранных серий просрочены.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# выбранный серийный номер просрочен.} few {# выбранных серийных номера просрочены.} many {# выбранных серийных номеров просрочены.} other {# выбранных серийных номеров просрочены.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Показать ещё # ячейку} few {Показать ещё # ячейки} many {Показать ещё # ячеек} other {Показать ещё # ячейки}}"
@@ -427,7 +435,7 @@ msgid "Add stock to a bin"
 msgstr "Добавить запас в ячейку"
 
 msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
-msgstr ""
+msgstr "Добавьте имеющийся запас в ячейку, а затем выдайте его оттуда. Если его нет, запросите у закупок."
 
 msgid "Add to bin"
 msgstr "Добавить в ячейку"
@@ -815,6 +823,9 @@ msgstr "Выберите, как Carbon будет вас уведомлять."
 msgid "Choose Pass or Fail"
 msgstr "Выберите Годен или Не годен"
 
+msgid "Choose stock that has not expired."
+msgstr "Выберите запас, срок годности которого не истек."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Выберите операцию для открытия этой единицы"
 
@@ -847,10 +858,10 @@ msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
 
 msgid "Click to issue, scrap or request"
-msgstr ""
+msgstr "Нажмите, чтобы списать в производство, отметить как брак или запросить"
 
 msgid "Click to request"
-msgstr ""
+msgstr "Нажмите, чтобы запросить"
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -1295,6 +1306,9 @@ msgstr "Пустые рабочие центры"
 msgid "End Operations"
 msgstr "Завершить операции"
 
+msgid "Enter a reason below to record the override."
+msgstr "Укажите причину ниже, чтобы зафиксировать переопределение."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Введите значение для каждого производственного заказа или заполните все производственные заказы одновременно из первой строки. Пустые строки пропускаются."
 
@@ -1332,6 +1346,9 @@ msgstr "Истек срок"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Истек срок {0}"
+
+msgid "Expired stock selected"
+msgstr "Выбран запас, срок которого истек"
 
 msgid "Expires <0/>"
 msgstr "Истекает <0/>"
@@ -1419,7 +1436,7 @@ msgid "Failed to save the hours"
 msgstr "Не удалось сохранить часы"
 
 msgid "Failed to send to purchasing"
-msgstr ""
+msgstr "Не удалось отправить в закупки"
 
 msgid "Failed to submit the week"
 msgstr "Не удалось отправить неделю"
@@ -2645,6 +2662,9 @@ msgstr "Просрочено"
 msgid "Overdue PMs?"
 msgstr "Просроченное ПМ?"
 
+msgid "Override required"
+msgstr "Требуется переопределение"
+
 msgid "Parameters"
 msgstr "Параметры"
 
@@ -2911,7 +2931,7 @@ msgid "Purchasing"
 msgstr "Закупки"
 
 msgid "Purchasing has been asked for this part."
-msgstr ""
+msgstr "Закупкам поступил запрос на эту деталь."
 
 msgid "Quality"
 msgstr "Качество"
@@ -3108,7 +3128,7 @@ msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
 
 msgid "Request"
-msgstr ""
+msgstr "Запрос"
 
 msgid "Request cancelled"
 msgstr "Запрос отменён"
@@ -3123,7 +3143,7 @@ msgid "Request material"
 msgstr "Запросить материал"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Запросить закупку"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Требуется 6-значный код из приложения аутентификации при входе."
@@ -3473,7 +3493,7 @@ msgid "Send to Carbon"
 msgstr "Отправить в Carbon"
 
 msgid "Sent to purchasing"
-msgstr ""
+msgstr "Отправлено в закупки"
 
 msgid "Separate lots"
 msgstr "Отдельные партии"
@@ -3918,6 +3938,9 @@ msgstr "Контроль будет помечен как Пройдено, а �
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Контроль будет помечен как Пройдено. Его единицы переводятся в Доступно, за исключением не прошедших образец ({fails}) — они останутся отклонёнными."
+
+msgid "The issue will go through with a warning."
+msgstr "Списание в производство будет проведено с предупреждением."
 
 msgid "the job"
 msgstr "производственный заказ"
