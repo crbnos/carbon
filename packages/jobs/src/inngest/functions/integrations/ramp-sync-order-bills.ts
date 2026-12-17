@@ -412,10 +412,17 @@ async function importOrderBill(
   const billDate = rampBillPostingDate(bill);
   const posted = await postRampInvoice(ctx, staged.invoiceRowId, billDate);
   if ("fail" in posted) throw new Error(posted.fail);
-  if (staged.status === "Draft") {
+  if (staged.status === "Draft" && bill.invoice_urls?.length) {
+    const invoice = await ctx.db
+      .selectFrom("purchaseInvoice")
+      .select("supplierInteractionId")
+      .where("id", "=", staged.invoiceRowId)
+      .where("companyId", "=", ctx.companyId)
+      .executeTakeFirstOrThrow();
     await attachBillDocuments(ctx, {
       invoiceRowId: staged.invoiceRowId,
-      urls: bill.invoice_urls ?? []
+      urls: bill.invoice_urls,
+      supplierInteractionId: invoice.supplierInteractionId
     });
   }
   const item: DatedSyncItem = {

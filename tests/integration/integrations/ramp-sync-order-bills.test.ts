@@ -59,6 +59,42 @@ describe("A bill matched to a Carbon purchase order", () => {
     expect(api.confirmations()).toEqual([]);
   });
 
+  test("puts the bill's file where the invoice's Files card lists it", async ({
+    db,
+    client
+  }) => {
+    const t = await createReceivedOrder(db, client, api);
+    const url = "https://files.ramp.test/invoice.pdf?signature=s";
+    api.files.set(url, "x".repeat(2048));
+    api.bills = [t.bill(undefined, { invoice_urls: [url] })];
+
+    await t.sync();
+
+    const [invoice] = await t.invoices();
+    const { supplierInteractionId } = await t.db
+      .selectFrom("purchaseInvoice")
+      .select("supplierInteractionId")
+      .where("id", "=", invoice!.id)
+      .where("companyId", "=", t.companyId)
+      .executeTakeFirstOrThrow();
+    const path = `${t.companyId}/supplier-interaction/${supplierInteractionId}/invoice.pdf`;
+    expect(api.uploads).toEqual([`${t.companyId}/${path}`]);
+    expect(
+      await t.db
+        .selectFrom("document")
+        .select(["path", "size", "sourceDocument", "sourceDocumentId"])
+        .where("companyId", "=", t.companyId)
+        .execute()
+    ).toEqual([
+      {
+        path,
+        size: 2,
+        sourceDocument: "Purchase Invoice",
+        sourceDocumentId: invoice!.id
+      }
+    ]);
+  });
+
   // An order for a supplier with no currency stores none.
   test("posts for an order in the company's own currency that names none", async ({
     db,

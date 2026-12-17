@@ -323,10 +323,17 @@ export function observedPost(
 /**
  * Attach a bill's `invoice_urls` PDFs to the invoice's private bucket + document
  * rows. Non-fatal by contract — any failure is logged and skipped.
+ *
+ * @param args.supplierInteractionId - The invoice's interaction, whose folder
+ * its Files card lists. Without it the file is only in Documents.
  */
 export async function attachBillDocuments(
   ctx: RampSyncContext,
-  args: { invoiceRowId: string; urls: string[] }
+  args: {
+    invoiceRowId: string;
+    urls: string[];
+    supplierInteractionId?: string;
+  }
 ): Promise<void> {
   if (args.urls.length === 0) return;
   const companyGroups = ctx.companyGroupId ? [ctx.companyGroupId] : [];
@@ -347,7 +354,10 @@ export async function attachBillDocuments(
       const basename =
         url.split("?")[0]?.split("/").pop() || `bill-${index}.pdf`;
       const name = stripSpecialCharacters(basename);
-      const path = `${ctx.companyId}/purchase-invoice/${args.invoiceRowId}/${name}`;
+      const folder = args.supplierInteractionId
+        ? `supplier-interaction/${args.supplierInteractionId}`
+        : `purchase-invoice/${args.invoiceRowId}`;
+      const path = `${ctx.companyId}/${folder}/${name}`;
 
       const uploaded = await storage(ctx.client)
         .company(ctx.companyId)
@@ -363,9 +373,15 @@ export async function attachBillDocuments(
       const inserted = await ctx.client.from("document").insert({
         path,
         name,
-        size: bytes.byteLength,
         type: documentTypeForFile(name),
         sourceDocumentId: args.invoiceRowId,
+        // Documents shows a size in kilobytes and links by the source's type.
+        ...(args.supplierInteractionId
+          ? {
+              size: round(bytes.byteLength / 1024, 0),
+              sourceDocument: "Purchase Invoice" as const
+            }
+          : { size: bytes.byteLength }),
         companyId: ctx.companyId,
         createdBy: "system",
         readGroups: companyGroups,

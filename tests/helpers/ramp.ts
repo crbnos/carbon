@@ -83,6 +83,10 @@ export function rampApi() {
     vendorContacts: new Map<string, RampVendorContact[]>(),
     /** Purchase orders by id, as Ramp returns them. */
     purchaseOrders: new Map<string, unknown>(),
+    /** Files by the address in a bill's `invoice_urls`. */
+    files: new Map<string, string>(),
+    /** Where Carbon stored files: the tests' stack has no file storage. */
+    uploads: [] as string[],
     requests,
     /** The outcomes Carbon reported, in order. */
     confirmations: () =>
@@ -91,6 +95,13 @@ export function rampApi() {
         .map((request) => request.body as SyncConfirmation),
     fetch: (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
+      const file = api.files.get(url.href);
+      if (file) return new Response(file);
+      const upload = url.pathname.split("/storage/v1/object/")[1];
+      if (upload) {
+        api.uploads.push(upload);
+        return Response.json({ Id: upload, Key: upload });
+      }
       if (url.host !== "api.ramp.com") return realFetch(input, init);
       if (url.pathname === "/developer/v1/token") {
         return Response.json({ access_token: "test", expires_in: 3600 });
