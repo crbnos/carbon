@@ -13,7 +13,7 @@ import {
   type DocumentTemplate,
   resolveTemplate
 } from "@packages/documents/src/template";
-import { getPrintedTemplate } from "@packages/lib/src/document-edit.server";
+import { getPrintedDocument } from "@packages/lib/src/document-edit.server";
 import {
   type Company,
   createJob,
@@ -120,16 +120,18 @@ async function editOf(f: Company, jobId: string) {
 
 // renderProductionRecordPdf prints the live record and every version with this
 // template: it keys the edit by the source's job id, never by a version.
-const printedTemplate = (
+const printedTemplate = async (
   f: Company,
-  client: Parameters<typeof getPrintedTemplate>[0],
+  client: Parameters<typeof getPrintedDocument>[0],
   jobId: string
-): Promise<DocumentTemplate> =>
-  getPrintedTemplate(client, {
+): Promise<DocumentTemplate> => {
+  const { template } = await getPrintedDocument(client, {
     companyId: f.companyId,
     documentType: "productionRecord",
     documentId: jobId
   });
+  return template;
+};
 
 /** Which sections print, and the Materials heading. */
 const layoutOf = (template: DocumentTemplate) => ({

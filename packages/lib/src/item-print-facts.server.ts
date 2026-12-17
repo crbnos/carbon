@@ -4,6 +4,7 @@
 
 import { type Database, fetchAllByIds } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
+import { formatDate } from "@carbon/utils/date";
 import type { ProductLabelItem } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -60,7 +61,7 @@ function must<T>(
 
 /**
  * Read once what each item prints: its revision, tracking type, shelf-life
- * type and its type table's custom fields, formatted in `locale`. A material
+ * type and its type table's custom fields, dates through `printDate`. A material
  * field is absent on a part. Throws when a read fails.
  *
  * @param client - Reads the item facts; a label picks it with `labelFactsClient`.
@@ -68,9 +69,13 @@ function must<T>(
  */
 export async function loadItemPrintFacts(
   client: Client,
-  args: { companyId: string; itemIds: readonly string[]; locale: string }
+  args: {
+    companyId: string;
+    itemIds: readonly string[];
+    printDate: (value: string) => string;
+  }
 ): Promise<Map<string, ItemPrintFacts>> {
-  const { companyId, locale } = args;
+  const { companyId, printDate } = args;
   const itemIds = [...new Set(args.itemIds)];
   const facts = new Map<string, ItemPrintFacts>();
   if (itemIds.length === 0) return facts;
@@ -182,7 +187,7 @@ export async function loadItemPrintFacts(
         value,
         fieldTypes.get(fieldId),
         names,
-        locale
+        printDate
       );
     }
     facts.set(item.id, {
@@ -314,7 +319,7 @@ export async function loadProductLabelItems(
   const facts = await loadItemPrintFacts(client, {
     companyId,
     itemIds: entities.flatMap((entity) => itemIdOf(entity) ?? []),
-    locale: "en-US"
+    printDate: (value) => formatDate(value, undefined, "en-US")
   });
 
   const byId = new Map(entities.map((entity) => [entity.id, entity]));

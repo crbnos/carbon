@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { formatDate } from "@carbon/utils/date";
 
 type ShelfLifeMode = Database["public"]["Enums"]["shelfLifeMode"];
 
@@ -54,21 +53,21 @@ export function customFieldNameKind(
 }
 
 /**
- * A custom field value as printed: Yes or No for a boolean, a date in the
- * locale, a user, customer or supplier as its name. An empty value prints "".
+ * A custom field value as printed: Yes or No for a boolean, a date through
+ * `printDate`, a user, customer or supplier as its name. An empty value prints "".
  */
 export function formatCustomFieldValue(
   value: unknown,
   dataType: CustomFieldPrintType | null | undefined,
   names: ReadonlyMap<string, string>,
-  locale: string
+  printDate: (value: string) => string
 ): string {
   // A switched-off Yes/No field is stored as "" or left out, never `false`.
   if (dataType?.isBoolean) {
     return value === true || value === "true" || value === "on" ? "Yes" : "No";
   }
   if (value == null || value === "") return "";
-  if (dataType?.isDate) return formatDate(String(value), undefined, locale);
+  if (dataType?.isDate) return printDate(String(value));
   if (customFieldNameKind(dataType)) return names.get(String(value)) ?? "";
   if (Array.isArray(value)) return value.map(String).join(", ");
   return String(value);

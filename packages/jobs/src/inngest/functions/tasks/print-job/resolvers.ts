@@ -345,8 +345,7 @@ export async function resolveSalesInvoiceData(
     taxClient: client,
     companyId,
     companyGroupId: company.data.companyGroupId,
-    invoiceId,
-    locale: "en-US"
+    invoiceId
   });
 
   return {
@@ -365,8 +364,7 @@ export async function resolvePackingSlipData(
     client,
     serviceRole: client,
     companyId,
-    shipmentId,
-    locale: "en-US"
+    shipmentId
   });
 
   return {

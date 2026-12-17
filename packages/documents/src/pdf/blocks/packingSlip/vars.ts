@@ -2,12 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import {
   ITEM_CUSTOM_FIELD_PREFIX,
   type MergeToken,
   type RowVars
 } from "../../../template";
+import {
+  type DocumentFormats,
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
 import { formatLinePartNumber } from "../../../utils/part-number";
 import { addressVars, companyVars, linePartNumberVars, str } from "../textVars";
 import type {
@@ -29,7 +33,7 @@ export function buildPackingSlipVars(
     | "shippingMethod"
     | "paymentTerm"
     | "company"
-    | "locale"
+    | "formats"
   >
 ): Record<MergeToken<"packingSlip">, string> {
   const s = data.shipment;
@@ -40,7 +44,7 @@ export function buildPackingSlipVars(
   return {
     "shipment.number": str(s?.shipmentId),
     "shipment.trackingNumber": str(s?.trackingNumber),
-    "shipment.date": formatDate(s?.postingDate, undefined, data.locale),
+    "shipment.date": formatDocumentDate(s?.postingDate, data.formats),
     "shipment.sourceDocument": hasSource ? str(data.sourceDocument) : "",
     "shipment.sourceDocumentId": hasSource ? str(data.sourceDocumentId) : "",
     "shipment.customerReference": str(data.customerReference),
@@ -67,7 +71,10 @@ export function buildPackingSlipVars(
 export function buildPackingSlipLineVars(
   line: PackingSlipData["shipmentLines"][number],
   entities: PackingSlipTrackedEntity[],
-  data: Pick<PackingSlipData, "partNumberDisplayDraft" | "itemFacts" | "locale">
+  data: Pick<
+    PackingSlipData,
+    "partNumberDisplayDraft" | "itemFacts" | "formats"
+  >
 ): RowVars<"packingSlip", "line"> &
   Record<`${typeof ITEM_CUSTOM_FIELD_PREFIX.packingSlip}${string}`, string> {
   const facts = line.itemId ? data.itemFacts?.[line.itemId] : undefined;
@@ -91,13 +98,19 @@ export function buildPackingSlipLineVars(
     ),
     ...linePartNumberVars(parts),
     "line.description": str(line.description),
-    "line.shippedQuantity": str(line.shippedQuantity),
-    "line.orderQuantity": str(line.orderQuantity),
+    "line.shippedQuantity": formatDocumentQuantity(
+      line.shippedQuantity,
+      data.formats
+    ),
+    "line.orderQuantity": formatDocumentQuantity(
+      line.orderQuantity,
+      data.formats
+    ),
     "line.unit": str(line.unitOfMeasure),
     "line.serialBatch": entities.map((e) => e.serialBatch).join(", "),
     "line.trackedEntityId": entities.map((e) => e.id).join(", "),
     "line.expirationDate": entities
-      .map((e) => formatDate(e.expirationDate, undefined, data.locale))
+      .map((e) => formatDocumentDate(e.expirationDate, data.formats))
       .filter(Boolean)
       .join(", "),
     "line.shelfLifeType": facts?.shelfLifeType ?? ""
@@ -106,7 +119,7 @@ export function buildPackingSlipLineVars(
 
 export function buildPackingSlipEntityVars(
   entity: PackingSlipTrackedEntity,
-  locale: string
+  formats: Pick<DocumentFormats, "language" | "dateFormat">
 ): Pick<
   RowVars<"packingSlip", "line">,
   "line.serialBatch" | "line.trackedEntityId" | "line.expirationDate"
@@ -114,18 +127,24 @@ export function buildPackingSlipEntityVars(
   return {
     "line.serialBatch": entity.serialBatch,
     "line.trackedEntityId": entity.id,
-    "line.expirationDate": formatDate(entity.expirationDate, undefined, locale)
+    "line.expirationDate": formatDocumentDate(entity.expirationDate, formats)
   };
 }
 
 /** One unit per row. */
 export function buildPackingSlipRentalUnitVars(
-  unit: PackingSlipRentalUnit
+  unit: PackingSlipRentalUnit,
+  { formats }: Pick<PackingSlipData, "formats">
 ): RowVars<"packingSlip", "unit"> {
   return {
     "unit.name": str(unit.name),
     "unit.assetId": str(unit.assetReadableId),
-    "unit.quantity": unit.quantity ?? "1",
+    "unit.quantity": [
+      formatDocumentQuantity(unit.quantity ?? 1, formats),
+      unit.unitOfMeasure
+    ]
+      .filter(Boolean)
+      .join(" "),
     "unit.serial": str(unit.serialNumber)
   };
 }

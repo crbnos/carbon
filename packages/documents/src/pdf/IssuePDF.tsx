@@ -52,7 +52,7 @@ const IssuePDF = ({
   assignees = {},
   jobOperationStepRecords = [],
   operationToJobId = {},
-  locale,
+  formats,
   template,
   sections = {}
 }: IssuePDFProps) => {
@@ -64,7 +64,7 @@ const IssuePDF = ({
       nonConformanceTypes,
       assignees,
       company,
-      locale
+      formats
     })
   );
   const chrome = documentChrome({
@@ -79,7 +79,7 @@ const IssuePDF = ({
     documentTitle,
     documentNumber,
     company,
-    locale,
+    formats,
     nonConformance,
     nonConformanceTypes,
     actionTasks,

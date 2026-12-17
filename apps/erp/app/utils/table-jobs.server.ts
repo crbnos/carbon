@@ -425,15 +425,13 @@ const BULK_ACTIONS = {
     // Each approval stores the order's PDF.
     idsPerStep: 10,
     params: z.object({
-      /** The user's locale, for the PDFs. */
-      locale: z.string().optional(),
       /** The pending requests the user saw (the dashboard's list). */
       approvalRequestIds: z.array(z.string()).optional()
     }),
-    run: async (ids, { locale, approvalRequestIds }, context) => {
+    run: async (ids, { approvalRequestIds }, context) => {
       const result = await approvePurchaseOrders(
         await jobServiceContext(context),
-        { purchaseOrderIds: ids, approvalRequestIds, locale }
+        { purchaseOrderIds: ids, approvalRequestIds }
       );
       if (result.isErr()) throw new Error(result.error.message);
       const { approved, failed } = result.value;

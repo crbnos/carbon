@@ -4,9 +4,10 @@
 
 // Saving a document's edits, and carrying them to a quote revision.
 //
+import { DEFAULT_DOCUMENT_SETTINGS } from "@packages/documents/src/template";
 import {
   getDocumentEdit,
-  getPrintedTemplate
+  getPrintedDocument
 } from "@packages/lib/src/document-edit.server";
 import { createJob, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -108,9 +109,66 @@ test("a document keeps its added section, order and header parts, and prints the
   );
 
   expect(await getDocumentEdit(client, key)).toEqual(edit);
-  const printed = await getPrintedTemplate(client, key);
+  const { template: printed } = await getPrintedDocument(client, key);
   expect(printed.blocks.map((block) => block.id)).toEqual(order);
   expect(printed.settings.headerOptions).toEqual({ showLogo: false });
+});
+
+test("a document prints with its company's formats until its template or the document sets its own", async ({
+  company,
+  client,
+  db
+}) => {
+  const { jobId } = await createJob(company);
+  const key = {
+    companyId: company.companyId,
+    documentType: "jobTraveler" as const,
+    documentId: jobId
+  };
+  const printed = async () => (await getPrintedDocument(client, key)).formats;
+
+  expect(await printed()).toEqual({
+    language: "en",
+    dateFormat: "MMM d, yyyy",
+    numberFormat: "1,234.56"
+  });
+
+  await seedBatch(company, async (trx) => {
+    await trx
+      .updateTable("companySettings")
+      .set({
+        language: "de",
+        dateFormat: "dd.MM.yyyy",
+        numberFormat: "1.234,56"
+      })
+      .where("id", "=", company.companyId)
+      .execute();
+    await trx
+      .insertInto("documentTemplate")
+      .values({
+        companyId: company.companyId,
+        documentType: "jobTraveler",
+        settings: JSON.stringify({
+          ...DEFAULT_DOCUMENT_SETTINGS,
+          formats: { language: "fr", dateFormat: "yyyy-MM-dd" }
+        }),
+        createdBy: USER
+      })
+      .execute();
+  });
+  expect(
+    await saveDocumentEditRow(db, {
+      ...key,
+      edit: { blocks: {}, settings: { formats: { language: "en" } } },
+      userId: USER
+    })
+  ).toBe("saved");
+
+  expect(await printed()).toEqual({
+    language: "en",
+    dateFormat: "yyyy-MM-dd",
+    numberFormat: "1.234,56"
+  });
 });
 
 test("a revision keeps each line's changed values, even on identical lines", async ({

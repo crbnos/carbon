@@ -35,7 +35,7 @@ const StockTransferPDF = ({
   stockTransfer,
   stockTransferLines,
   location,
-  locale,
+  formats,
   thumbnails,
   template,
   sections = {}
@@ -49,7 +49,7 @@ const StockTransferPDF = ({
       stockTransfer,
       location,
       company,
-      locale
+      formats
     })
   );
   const chrome = documentChrome({
@@ -64,7 +64,7 @@ const StockTransferPDF = ({
     documentTitle,
     documentNumber,
     company,
-    locale,
+    formats,
     stockTransfer,
     stockTransferLines,
     location,

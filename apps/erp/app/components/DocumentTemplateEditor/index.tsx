@@ -9,6 +9,7 @@ import type {
   DocumentTheme
 } from "@carbon/documents/template";
 import { getDocumentLabel } from "@carbon/documents/template";
+import type { DocumentFormats } from "@carbon/documents/utils";
 import type { JSONContent } from "@carbon/react";
 import {
   Button,
@@ -53,6 +54,7 @@ import {
   useLoadPrintedValues
 } from "./context";
 import { FontConfig } from "./FontConfig";
+import { FormatsConfig } from "./FormatsConfig";
 import { RememberedSection } from "./PanelSection";
 import { TemplatePreview } from "./TemplatePreview";
 import { hasThemeColors, ThemeConfig } from "./ThemeConfig";
@@ -72,6 +74,7 @@ export function DocumentTemplateEditor({
   previewEntities,
   termsSeed,
   hasWatermark,
+  companyFormats,
   initialLabelSizeId,
   canEdit
 }: {
@@ -88,6 +91,7 @@ export function DocumentTemplateEditor({
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
+  companyFormats: DocumentFormats;
   initialLabelSizeId?: string;
   canEdit: boolean;
 }) {
@@ -106,6 +110,7 @@ export function DocumentTemplateEditor({
       previewEntities={previewEntities}
       termsSeed={termsSeed}
       hasWatermark={hasWatermark}
+      companyFormats={companyFormats}
       initialLabelSizeId={initialLabelSizeId}
     >
       <div className="flex h-full w-full min-w-0 flex-col bg-background max-md:h-[calc(100dvh-var(--topbar-height)-var(--content-inset,0px))]">
@@ -124,9 +129,7 @@ export function DocumentTemplateEditor({
 /** The values of the sample or the picked record, for a click on the preview. */
 function TemplateValuesLoader({ actionPath }: { actionPath: string }) {
   const previewId = useEditorStore((s) => s.previewId);
-  useLoadPrintedValues(
-    `${actionPath}/values${previewId ? `?previewId=${encodeURIComponent(previewId)}` : ""}`
-  );
+  useLoadPrintedValues(`${actionPath}/values`, previewId);
   return null;
 }
 
@@ -258,8 +261,8 @@ const SAMPLE_DATA_VALUE = "__sample__";
 
 /**
  * Left rail: where blocks sit on the page (top, body, bottom), the blocks
- * switched off, then the document's font and colors. Every section folds, and
- * stays as the user left it.
+ * switched off, then the document's formats, font and colors. Every section
+ * folds, and stays as the user left it.
  */
 function ControlRail() {
   const { t } = useLingui();
@@ -301,6 +304,15 @@ function ControlRail() {
             count={hiddenCount}
           >
             <HiddenBlockList />
+          </RememberedSection>
+        )}
+        {!isLabel && (
+          <RememberedSection
+            id="rail:formats"
+            defaultOpen={false}
+            title={t`Language and formats`}
+          >
+            <FormatsConfig />
           </RememberedSection>
         )}
         {!isLabel && !isDocument && (
