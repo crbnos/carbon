@@ -2315,8 +2315,8 @@ msgstr "एक पार्ट में एक विशिष्ट आइट�
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "इस चरण में एक पार्ट रखे जाने के बाद गिर सकता है — एक फिक्स्चर या किसी अन्य की सहायता पर विचार करें।"
 
-msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr "QuickBooks से आया भुगतान अपना जमा खाता और चेक नंबर बनाए रखता है। Carbon से भेजा गया भुगतान अपने सभी इनवॉइस को एक QuickBooks भुगतान के रूप में चुकाता है।"
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "QuickBooks का भुगतान अपना जमा खाता और चेक नंबर रखता है। Carbon का भुगतान अपना संदर्भ रखता है और अपने सभी इनवॉइस को एक QuickBooks भुगतान के रूप में निपटाता है।"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "बैलून करने के लिए एक PDF ड्रॉइंग, या एक STEP मॉडल। फ़ाइल चुनने के लिए क्लिक करें।"

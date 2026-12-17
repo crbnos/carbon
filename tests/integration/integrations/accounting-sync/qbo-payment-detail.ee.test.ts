@@ -248,6 +248,40 @@ test("a receipt over two invoices is one QuickBooks payment, and its void remove
   expect(quickbooks.deleted).toEqual(["pay-1"]);
 });
 
+test.for([
+  [
+    "a reference that fits is the payment's number",
+    true,
+    "CHK-9001",
+    "CHK-9001"
+  ],
+  [
+    "a longer reference is left out",
+    true,
+    "WIRE 88213 for milestone 1 of 2",
+    undefined
+  ],
+  [
+    "a reference is not sent while the setting is missing",
+    undefined,
+    "CHK-9001",
+    undefined
+  ]
+] as const)("%s", async ([, paymentDetail, reference, sent], { db }) => {
+  const t = await setup(db, paymentDetail);
+  const id = await t.receipt();
+  await t.f.db
+    .updateTable("payment")
+    .set({ reference })
+    .where("id", "=", id)
+    .where("companyId", "=", t.f.companyId)
+    .execute();
+
+  await t.push(id);
+  expect(quickbooks.sent.length).toBeGreaterThan(0);
+  expect(quickbooks.sent[0]!.PaymentRefNum).toBe(sent);
+});
+
 test("a receipt whose link was cleared is linked again whole", async ({
   db
 }) => {

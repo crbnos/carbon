@@ -521,7 +521,7 @@ export function PostingSyncSettings({
             <Boolean
               name="paymentDetail"
               label={t`Keep payment detail`}
-              description={t`A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment.`}
+              description={t`A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment.`}
               bordered
             />
             <Boolean

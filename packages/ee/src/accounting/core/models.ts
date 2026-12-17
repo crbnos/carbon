@@ -920,7 +920,8 @@ const PostingSyncStoredSchema = z.object({
   periodLockPolicy: z.enum(["park", "redate"]).default("park"),
   /**
    * Payments keep the detail the provider holds: a pulled one its deposit
-   * account and check number, a sent one all its documents in one payment.
+   * account and check number, a sent one its reference and all its documents
+   * in one payment.
    */
   paymentDetail: z.boolean().default(false),
   /**

@@ -2160,6 +2160,8 @@ export type QboPaymentCreatePayload = {
   TotalAmt: number;
   TxnDate: string;
   DepositToAccountRef: Qbo.Ref;
+  /** The check or reference number, 21 characters at most. */
+  PaymentRefNum?: string;
   Line: Qbo.PaymentLine[];
   /** "Carbon payment <id>": how a pull recognises a payment Carbon made. */
   PrivateNote?: string;
@@ -2178,6 +2180,8 @@ export type QboBillPaymentCreatePayload = {
   TxnDate: string;
   PayType: "Check";
   CheckPayment: { BankAccountRef: Qbo.Ref };
+  /** The check or reference number, 21 characters at most. */
+  DocNumber?: string;
   Line: Qbo.PaymentLine[];
   PrivateNote?: string;
 };

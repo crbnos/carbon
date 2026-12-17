@@ -2315,8 +2315,8 @@ msgstr "Ein Teil enthält die Informationen über einen bestimmten Artikel, der 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Ein Teil in diesem Schritt kann nach dem Platzieren umkippen – erwägen Sie eine Vorrichtung oder eine zweite Person."
 
-msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr "Eine Zahlung aus QuickBooks behält ihr Einzahlungskonto und ihre Schecknummer. Eine Zahlung aus Carbon gleicht alle ihre Rechnungen als eine QuickBooks-Zahlung aus."
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "Eine Zahlung aus QuickBooks behält ihr Einzahlungskonto und ihre Schecknummer. Eine Zahlung aus Carbon behält ihre Referenz und begleicht alle ihre Rechnungen als eine QuickBooks-Zahlung."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Eine PDF-Zeichnung zum Ballonieren oder ein STEP-Modell. Klicken Sie, um eine Datei auszuwählen."

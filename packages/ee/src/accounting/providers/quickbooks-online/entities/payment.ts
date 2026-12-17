@@ -21,7 +21,7 @@ import { EMPLOYEE_VENDOR_ENTITY_TYPE } from "../../../core/reimbursement-source"
 import type { ShouldSyncContext } from "../../../core/types";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
-import { loadQboAccountRefsById } from "./shared";
+import { loadQboAccountRefsById, QBO_DOC_NUMBER_MAX_LENGTH } from "./shared";
 
 const logger = getLogger("ee", "accounting", "quickbooks");
 /**
@@ -717,6 +717,15 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       ? { [ADJUSTMENT_ENTRY_KEY]: adjustmentEntryId }
       : undefined;
 
+    const number = context.reference?.trim();
+    // QuickBooks refuses a longer one, and a cut one would be a wrong number.
+    const sentNumber =
+      number &&
+      number.length <= QBO_DOC_NUMBER_MAX_LENGTH &&
+      (await this.keepsPaymentDetail())
+        ? number
+        : null;
+
     const create = async () => {
       if (context.family === "ap") {
         // VERIFY (QBO sandbox): a bank-cleared BillPayment uses PayType "Check"
@@ -730,6 +739,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
             TxnDate: context.paidDate,
             PayType: "Check",
             CheckPayment: { BankAccountRef: bankRef },
+            ...(sentNumber ? { DocNumber: sentNumber } : {}),
             Line: lines,
             PrivateNote: carbonPaymentNote(context.carbonPaymentId)
           },
@@ -754,6 +764,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
           TotalAmt: cash,
           TxnDate: context.paidDate,
           DepositToAccountRef: bankRef,
+          ...(sentNumber ? { PaymentRefNum: sentNumber } : {}),
           Line: lines,
           PrivateNote: carbonPaymentNote(context.carbonPaymentId)
         },

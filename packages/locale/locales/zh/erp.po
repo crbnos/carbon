@@ -2315,8 +2315,8 @@ msgstr "零件包含可以购买或制造的特定项目的信息。"
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "此步骤中的零件放置后可能会翻倒 — 考虑使用工装夹具或另一个人员。"
 
-msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr "来自 QuickBooks 的付款保留其存款账户和支票号码。来自 Carbon 的付款将其所有发票作为一笔 QuickBooks 付款结清。"
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "来自 QuickBooks 的付款保留其存入账户和支票号码。来自 Carbon 的付款保留其参考号，并将其所有发票作为一笔 QuickBooks 付款结清。"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "用于标注的 PDF 图纸或 STEP 模型。点击选择文件。"

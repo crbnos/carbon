@@ -2315,8 +2315,8 @@ msgstr "Bir parça, satın alınabilir veya üretilebilir belirli bir öğe hakk
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Bu adımda yerleştirildikten sonra bir parça devrilebilir — bir bağlama aparatı veya ikinci bir kişi göz önünde bulundurun."
 
-msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr "QuickBooks'tan gelen ödeme, yatırma hesabını ve çek numarasını korur. Carbon'dan giden ödeme, tüm faturalarını tek bir QuickBooks ödemesi olarak kapatır."
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "QuickBooks'tan gelen ödeme, yatırma hesabını ve çek numarasını korur. Carbon'dan giden ödeme referansını korur ve tüm faturalarını tek bir QuickBooks ödemesi olarak kapatır."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."

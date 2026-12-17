@@ -2315,8 +2315,8 @@ msgstr "Деталь содержит информацию о конкретно
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Деталь на этом шаге может опрокинуться при размещении — рассмотрите использование приспособления или второго физического лица."
 
-msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr "Платёж из QuickBooks сохраняет счёт зачисления и номер чека. Платёж из Carbon погашает все свои счета одним платежом QuickBooks."
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "Платёж из QuickBooks сохраняет счёт зачисления и номер чека. Платёж из Carbon сохраняет свой номер и погашает все свои счета одним платежом QuickBooks."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "PDF-чертеж для нанесения выносок или модель STEP. Нажмите, чтобы выбрать файл."

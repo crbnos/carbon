@@ -2315,8 +2315,8 @@ msgstr "パーツには、購入または製造できる特定の品目に関す
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "このステップの部品は配置後に転倒する可能性があります。治具または第2作業者の使用を検討してください。"
 
-msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr "QuickBooks からの支払は入金口座と小切手番号を保持します。Carbon からの支払は、すべての請求書を 1 件の QuickBooks 支払として決済します。"
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "QuickBooks からの支払いは入金口座と小切手番号を保持します。Carbon からの支払いは参照番号を保持し、すべての請求書を 1 件の QuickBooks 支払いとして消し込みます。"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "バルーン付けするPDFの図面またはSTEPモデルです。クリックしてファイルを選択してください。"
