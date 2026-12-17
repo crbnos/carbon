@@ -111,6 +111,7 @@ import {
 import { parseItemCode } from "#/utils/itemScan";
 import { kanbanScanPath } from "#/utils/kanban";
 import { ERP_URL, MES_URL, path } from "#/utils/path";
+import { allowedQueues } from "#/utils/queues";
 import { parseTravelerCode } from "#/utils/traveler";
 import { postTravelerScan } from "#/utils/travelerScan";
 
@@ -274,13 +275,21 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   // Entering console mode needs Settings → People at Edit on the SESSION user (the
   // console.toggle action enforces it); the sidebar only offers the switch to
   // them, or to a terminal already in console mode so it can always leave.
+  const sessionClaims = await getUserClaims(userId, companyId);
   const canEnterConsoleMode =
     consoleEnabled &&
     holdsGate(
-      (await getUserClaims(userId, companyId)).permissions,
+      sessionClaims.permissions,
       { "settings.people": "Edit" },
       companyId
     );
+  // The menu follows the acting user: on a console, the pinned operator.
+  const queues = allowedQueues(
+    effectiveUserId === userId
+      ? sessionClaims.permissions
+      : (await getUserClaims(effectiveUserId, companyId)).permissions,
+    companyId
+  );
 
   // Org-enforced MFA, mirroring the ERP shell. Enrollment itself lives only in
   // the ERP (MES has no account settings), so the gate here points there.
@@ -328,6 +337,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
+    queues,
     company,
     companies: companies.data ?? [],
     consoleEnabled,

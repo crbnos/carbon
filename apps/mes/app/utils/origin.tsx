@@ -6,10 +6,11 @@ import { useLingui } from "@lingui/react/macro";
 import { useSearchParams } from "react-router";
 import {
   queueKeyForPath,
-  queuePath,
+  useAllowedQueueLinks,
   useQueueTitles
 } from "#/components/AppSidebar";
 import { path } from "#/utils/path";
+import { queuePath } from "#/utils/queues";
 
 /** The query parameter that carries the page an operation was opened from. */
 export const ORIGIN_PARAM = "from";
@@ -50,13 +51,18 @@ export function OriginInput() {
   ) : null;
 }
 
-/** Back on Operation, Assembly and Inspection: the `from` page, else Schedule. */
+/** Back on Operation, Assembly and Inspection: the `from` page, else the first allowed queue. */
 export function useOrigin(): { to: string; label: string } {
   const { t } = useLingui();
   const [searchParams] = useSearchParams();
   const titles = useQueueTitles();
+  const [home] = useAllowedQueueLinks();
   const from = readOrigin(searchParams);
-  if (!from) return { to: path.to.operations, label: titles.operations };
+  if (!from) {
+    return home
+      ? { to: home.to, label: titles[home.key] }
+      : { to: path.to.authenticatedRoot, label: t`Back` };
+  }
   // Back from a job graph returns to that job, not to the Jobs list.
   if (queuePath(from).startsWith(`${path.to.jobDag("")}/`)) {
     return { to: from, label: t`Job` };

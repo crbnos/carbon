@@ -2297,6 +2297,9 @@ msgstr "자재 없음"
 msgid "No materials on this batch."
 msgstr "이 배치에 자재가 없습니다."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "공유된 MES 화면이 없습니다. 관리자에게 액세스를 요청하세요."
+
 msgid "No open inspections"
 msgstr "미결 검사가 없습니다"
 

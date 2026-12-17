@@ -2297,6 +2297,9 @@ msgstr "Malzeme yok"
 msgid "No materials on this batch."
 msgstr "Bu Partide Malzeme yok."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Sizinle paylaşılan MES ekranı yok. Erişim için yöneticinize başvurun."
+
 msgid "No open inspections"
 msgstr "Açık muayene yok"
 

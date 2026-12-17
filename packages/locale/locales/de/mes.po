@@ -2297,6 +2297,9 @@ msgstr "Keine Materialien"
 msgid "No materials on this batch."
 msgstr "Keine Werkstoffe in diesem Los."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Für Sie sind keine MES-Bildschirme freigegeben. Bitten Sie Ihren Administrator um Zugriff."
+
 msgid "No open inspections"
 msgstr "Keine offenen Prüfungen"
 

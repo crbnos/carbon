@@ -9,7 +9,7 @@ A person's levels come from their **employee type**, and a personal override can
 
 ## Levels
 
-The modules are Accounting, Documents, Inventory, Invoicing, Items, People, Printing, Production, Purchasing, Quality, Resources, Sales, Settings, Users and Workflows. Each level includes everything the levels above it in this list allow:
+The modules are Accounting, Documents, Inventory, Invoicing, Items, MES, People, Printing, Production, Purchasing, Quality, Resources, Sales, Settings, Users and Workflows. Each level includes everything the levels above it in this list allow:
 
 <FieldTable>
   <Field name="None">No access. The module's pages stay hidden.</Field>
@@ -53,6 +53,18 @@ Every other type is yours to create, rename and delete. A type that someone stil
 <Callout type="note" title="Levels that grew in the conversion">
 Before levels, access was four checkboxes per module. Carbon converted each type, person and API key to the lowest level that covered all its checkboxes, so nobody lost access. For example, view and update without create became Edit. A level that grew this way has an amber mark in the type's editor and on the person's Access tab, so you can lower it.
 </Callout>
+
+## MES screens
+
+The **MES** module decides which screens a person sees in the [MES app](/docs/reference/mes). It has one page per entry of the MES menu: Schedule, Assigned, Active, Recent, Jobs, Maintenance, Picking, Service, Inspections, Line feed and Material requests. Each page is None or View.
+
+A person without View on a page does not see it in the MES menu, and opening its address sends them back with "Access Denied". To hide Jobs from a role, expand **MES** on the employee type and uncheck **View** on **Jobs**. Actions inside a screen still follow the other modules: completing an inspection needs Edit on **Quality → Inspections**.
+
+<Callout type="note" title="Line feed and Material requests also need Picking Lists">
+These two screens list picking-list data, so they also need View on **Inventory → Picking Lists**. Without it they stay hidden even with their MES page checked.
+</Callout>
+
+Employee types that existed before the MES module was added hold View on every MES page, so nobody lost a screen. A new employee type starts with None, like every other module. The Console Operator type gets View on every MES page when console mode creates it.
 
 ## Personal overrides and bulk edits
 
@@ -150,6 +162,9 @@ The conversion from checkboxes to levels rounded up to the lowest level that cov
 
 ### A permission change doesn't seem to take effect
 Saving clears the cached access of the person, or of everyone on an edited type. If a change still looks stale, have the person sign out and back in.
+
+### A screen is missing from the MES menu
+The person has None on that page of the **MES** module, through their employee type or a personal override. Line feed and Material requests also need View on **Inventory → Picking Lists**. Opening a hidden screen's address redirects with "Access Denied". In console mode, the menu follows the pinned operator's levels, not the station account's. A person with no MES page sees "No MES screens are shared with you. Ask your admin for access." when they open the MES. The pages are `mes.schedule`, `mes.assigned`, `mes.active`, `mes.recent`, `mes.jobs`, `mes.maintenance`, `mes.picking`, `mes.service`, `mes.inspections`, `mes.lineFeed` and `mes.materialRequests` (module enum `Mes`).
 
 ### The Operators screen isn't there
 **Users → Operators** (shop-floor PIN accounts) shows only when console mode is enabled for the company. Without it, there is no place to add PIN operators; regular users are invited by email under **Accounts** instead.

@@ -2297,6 +2297,9 @@ msgstr "No materials"
 msgid "No materials on this batch."
 msgstr "No materials on this batch."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "No MES screens are shared with you. Ask your admin for access."
+
 msgid "No open inspections"
 msgstr "No open inspections"
 

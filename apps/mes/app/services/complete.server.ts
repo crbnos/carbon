@@ -275,7 +275,7 @@ export async function completeOperationQuantity(
       }
 
       return redirect(
-        origin ?? path.to.operations,
+        origin ?? path.to.authenticatedRoot,
         await flash(request, {
           ...success("Operation finished successfully"),
           flash: "success"
@@ -353,7 +353,7 @@ export async function completeOperationQuantity(
       }
 
       return redirect(
-        origin ?? path.to.operations,
+        origin ?? path.to.authenticatedRoot,
         await flash(request, {
           ...success("Operation finished successfully"),
           flash: "success"
@@ -494,7 +494,7 @@ export async function completeOperationQuantity(
       }
 
       return redirect(
-        origin ?? path.to.operations,
+        origin ?? path.to.authenticatedRoot,
         await flash(request, {
           ...success("Operation finished successfully"),
           flash: "success"

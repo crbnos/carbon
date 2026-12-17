@@ -2297,6 +2297,9 @@ msgstr "没有原材料"
 msgid "No materials on this batch."
 msgstr "此生产批次上没有物料。"
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "没有与您共享的 MES 屏幕。请向管理员申请访问权限。"
+
 msgid "No open inspections"
 msgstr "没有未结的检验"
 

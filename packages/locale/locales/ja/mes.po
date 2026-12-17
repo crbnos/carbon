@@ -2297,6 +2297,9 @@ msgstr "材料なし"
 msgid "No materials on this batch."
 msgstr "このバッチに材料がありません。"
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "共有されている MES 画面はありません。管理者にアクセスを依頼してください。"
+
 msgid "No open inspections"
 msgstr "オープン中の検査はありません"
 

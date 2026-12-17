@@ -2297,6 +2297,9 @@ msgstr "कोई सामग्री नहीं"
 msgid "No materials on this batch."
 msgstr "इस बैच पर कोई सामग्री नहीं है।"
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "आपके साथ कोई MES स्क्रीन साझा नहीं की गई है। पहुँच के लिए अपने व्यवस्थापक से कहें।"
+
 msgid "No open inspections"
 msgstr "कोई खुला निरीक्षण नहीं"
 

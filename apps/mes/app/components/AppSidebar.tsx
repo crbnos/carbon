@@ -54,11 +54,13 @@ import {
   useMatches,
   useNavigate
 } from "react-router";
+import { useAllowedQueues } from "#/hooks/useAllowedQueues";
 import type { Location } from "#/services/types";
 import { MES_NAV_SHORTCUTS } from "#/shortcuts";
 import type { PinnedInUser } from "#/types";
 import type { Handle } from "#/utils/handle";
 import { ERP_URL, path } from "#/utils/path";
+import { QUEUE_KEYS, QUEUES, type QueueKey, queuePath } from "#/utils/queues";
 import { AdjustInventory } from "./AdjustInventory";
 import { EndShift } from "./EndShift";
 import { MoreSheet } from "./MoreSheet";
@@ -393,34 +395,24 @@ function BackToErpLink() {
   );
 }
 
-export type QueueKey = keyof typeof MES_NAV_SHORTCUTS | "materialRequests";
-
 /** Every digit has its queue, so a later queue has no shortcut. */
-const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
+export const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
   MES_NAV_SHORTCUTS;
 
-/** The task queues, in rail order; each one's ⌥-digit comes from its key. */
-export const QUEUES: { key: QueueKey; icon: typeof LuActivity; to: string }[] =
-  [
-    { key: "operations", icon: LuCalendarDays, to: path.to.operations },
-    { key: "assigned", icon: LuClipboardList, to: path.to.assigned },
-    { key: "active", icon: LuActivity, to: path.to.active },
-    { key: "recent", icon: LuHistory, to: path.to.recent },
-    { key: "jobs", icon: LuCirclePlay, to: path.to.jobs },
-    { key: "maintenance", icon: LuWrench, to: path.to.maintenance },
-    { key: "picking", icon: LuPackageCheck, to: path.to.picking },
-    { key: "service", icon: LuHeadphones, to: path.to.service },
-    { key: "inspections", icon: LuClipboardCheck, to: path.to.inspections },
-    { key: "lineFeed", icon: LuTruck, to: path.to.lineFeed },
-    {
-      key: "materialRequests",
-      icon: LuPackageSearch,
-      to: path.to.materialRequests
-    }
-  ];
-
-/** `path.to.operations` carries a `?saved=1` query; activity matches on paths. */
-export const queuePath = (to: string) => to.split("?")[0];
+/** Each queue's rail icon; `QUEUES` (#/utils/queues) holds its address and gate. */
+const QUEUE_ICONS: Record<QueueKey, typeof LuActivity> = {
+  operations: LuCalendarDays,
+  assigned: LuClipboardList,
+  active: LuActivity,
+  recent: LuHistory,
+  jobs: LuCirclePlay,
+  maintenance: LuWrench,
+  picking: LuPackageCheck,
+  service: LuHeadphones,
+  inspections: LuClipboardCheck,
+  lineFeed: LuTruck,
+  materialRequests: LuPackageSearch
+};
 
 /** The queue titles. The rail, the tab bar and Back labels share them. */
 export function useQueueTitles(): Record<QueueKey, string> {
@@ -445,33 +437,50 @@ export function useQueueTitles(): Record<QueueKey, string> {
 
 /** The queue a path belongs to. Job detail (`/x/job/:id`) belongs to Jobs. */
 export function queueKeyForPath(pathname: string): QueueKey | undefined {
-  const queue = QUEUES.find((q) => pathname.startsWith(queuePath(q.to)));
-  if (queue) return queue.key;
+  const key = QUEUE_KEYS.find((k) =>
+    pathname.startsWith(queuePath(QUEUES[k].to))
+  );
+  if (key) return key;
   // generatePath drops a trailing slash, so add it back for the prefix test.
   return pathname.startsWith(`${path.to.jobDag("")}/`) ? "jobs" : undefined;
+}
+
+/** The queues the acting user may open, in rail order; the server refuses the others. */
+export function useAllowedQueueLinks() {
+  const allowed = useAllowedQueues();
+  return useMemo(
+    () =>
+      allowed.map((key) => ({
+        key,
+        to: QUEUES[key].to,
+        icon: QUEUE_ICONS[key]
+      })),
+    [allowed]
+  );
 }
 
 function QueueLinks({ counts }: { counts: Partial<Record<QueueKey, number>> }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const titles = useQueueTitles();
+  const queues = useAllowedQueueLinks();
 
   useShortcutKeyMap(
     useMemo(
       () =>
-        QUEUES.flatMap((queue) => {
+        queues.flatMap((queue) => {
           const shortcut = QUEUE_SHORTCUTS[queue.key];
           return shortcut
             ? [{ shortcut, action: () => navigate(queue.to) }]
             : [];
         }),
-      [navigate]
+      [navigate, queues]
     )
   );
 
   return (
     <>
-      {QUEUES.map((queue) => (
+      {queues.map((queue) => (
         <NavRailLink
           key={queue.key}
           to={queue.to}

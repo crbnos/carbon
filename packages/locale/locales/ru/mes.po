@@ -2297,6 +2297,9 @@ msgstr "Нет материалов"
 msgid "No materials on this batch."
 msgstr "На этой серии нет материалов."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Вам не открыт доступ ни к одному экрану MES. Обратитесь к администратору."
+
 msgid "No open inspections"
 msgstr "Нет открытых контролей"
 
