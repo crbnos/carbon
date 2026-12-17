@@ -218,7 +218,7 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
 import type { PrinterRoute } from "@carbon/printing";
-import { credit, debit } from "@carbon/utils/accounting";
+import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
@@ -17700,6 +17700,9 @@ export async function resolveAccountingPeriod(
   }
 
   if (!period) {
+    const yearRefusal = postingYearRefusal(requestedDate);
+    if (yearRefusal) throw new ValidationRefusal({ message: yearRefusal });
+
     const date = parseDate(requestedDate);
     const fiscalSettings = await db
       .selectFrom("fiscalYearSettings")
@@ -22018,6 +22021,8 @@ export function readJournalEntryRow(
   if (!isCalendarDate(postingDate)) {
     return { error: "Posting Date must be a date as YYYY-MM-DD" };
   }
+  const yearRefusal = postingYearRefusal(postingDate);
+  if (yearRefusal) return { error: yearRefusal };
 
   const accountNumber = (record.accountNumber ?? "").trim();
   if (!accountNumber) return { error: "Account Number is required" };
