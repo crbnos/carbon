@@ -457,7 +457,8 @@ export const schema = define({
     group: "quickbooks",
     description:
       "Intuit webhook verifier token: checks the signature of inbound QuickBooks webhooks",
-    secret: true
+    secret: true,
+    aliases: ["QUICKBOOKS_WEBHOOK_VERIFIER_TOKEN"]
   },
 
   // ── jira ──────────────────────────────────────────────────────────────────

@@ -133,10 +133,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // Intuit signs webhooks with the app's "verifier token" (base64
-  // HMAC-SHA256 of the raw body). VERIFY: it currently lives on the QBO
-  // credentials as providerMetadata.webhookVerifierToken (per-company), with an
-  // env fallback for a single app-wide token — confirm where Carbon persists
-  // it during QBO setup and drop whichever branch is unused.
+  // HMAC-SHA256 of the raw body): the company's own, else the app-wide one.
   let verifierToken: string | null = null;
   let realmId: string | null = null;
   try {
