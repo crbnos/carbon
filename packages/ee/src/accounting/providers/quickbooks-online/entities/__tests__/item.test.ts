@@ -9,7 +9,11 @@ import {
 } from "../../../../core/posting";
 import type { Accounting } from "../../../../core/types";
 import type { Qbo } from "../../models";
-import { mapItemToQboItem, qboHelperItemMismatch } from "../item";
+import {
+  mapItemToQboItem,
+  qboHelperItemMismatch,
+  qboHelperItemName
+} from "../item";
 
 const makeItem = (overrides?: Partial<Accounting.Item>): Accounting.Item => ({
   id: "item-1",
@@ -161,18 +165,25 @@ describe("the QuickBooks item a revenue account posts through", () => {
   const helper = (overrides?: Partial<Qbo.Item>): Qbo.Item => ({
     Id: "12",
     SyncToken: "0",
-    Name: "Carbon Sales acc-sales",
+    Name: "Product sales",
     Type: "Service",
     Active: true,
     IncomeAccountRef: { value: "79", name: "Sales of Product Income" },
     ...overrides
   });
   const expected = {
-    name: "Carbon Sales acc-sales",
     incomeAccountRef: { value: "79", name: "Sales of Product Income" }
   };
 
-  it("is used when it matches, whatever its income account is called", () => {
+  it("is named after the account, in the form QuickBooks takes", () => {
+    expect(qboHelperItemName("Sales:  Parts")).toBe("Sales Parts");
+    expect(qboHelperItemName("S".repeat(120))).toHaveLength(100);
+    const marked = qboHelperItemName("S".repeat(120), " (Carbon)");
+    expect(marked).toHaveLength(100);
+    expect(marked.endsWith("S (Carbon)")).toBe(true);
+  });
+
+  it("is used when it matches, whatever it or its income account is called", () => {
     expect(
       qboHelperItemMismatch(
         helper({ IncomeAccountRef: { value: "79", name: "Renamed" } }),
@@ -185,7 +196,7 @@ describe("the QuickBooks item a revenue account posts through", () => {
     expect(
       qboHelperItemMismatch(
         helper({
-          Name: "Carbon Sales acc-sales (deleted)",
+          Name: "Product sales (deleted)",
           Active: false,
           Type: "NonInventory",
           IncomeAccountRef: { value: "81", name: "Billable Expense Income" }
@@ -193,7 +204,7 @@ describe("the QuickBooks item a revenue account posts through", () => {
         expected
       )
     ).toBe(
-      'the QuickBooks item "Carbon Sales acc-sales (deleted)" cannot be used: it is inactive; its name is not "Carbon Sales acc-sales"; its type is NonInventory, not Service; its income account is "Billable Expense Income", not "Sales of Product Income". Correct it in QuickBooks Online, then retry'
+      'the QuickBooks item "Product sales (deleted)" cannot be used: it is inactive; its type is NonInventory, not Service; its income account is "Billable Expense Income", not "Sales of Product Income". Correct it in QuickBooks Online, then retry'
     );
   });
 });
