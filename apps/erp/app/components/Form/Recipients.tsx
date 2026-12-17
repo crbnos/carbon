@@ -212,50 +212,62 @@ function Input({
   );
 }
 
-/**
- * An email's To row, with CC and BCC behind buttons at its end: inside a
- * `Root`. `to` is the caller's contact field, drawn bare (`label=""` and an
- * `aria-label`). Without `copies`, CC and BCC hide, keeping what was typed.
- */
-function Email({
-  to,
+type RecipientsSearch = Pick<
+  ComponentProps<typeof RecipientsInput>,
+  "type" | "customerId"
+>;
+
+/** The To row's CC and BCC buttons, which open the `Copies` rows. */
+function RevealCopies() {
+  const { t } = useLingui();
+  return (
+    <>
+      <Reveal row="cc">{t`CC`}</Reveal>
+      <Reveal row="bcc">{t`BCC`}</Reveal>
+    </>
+  );
+}
+
+/** The CC and BCC rows, collapsed until revealed. `hidden` keeps what was
+ *  typed while they do not apply. */
+function Copies({
   search,
-  hidden = false,
-  copies = true
+  hidden
 }: {
-  to: ReactNode;
   /** Whom CC and BCC suggest. */
-  search?: Pick<ComponentProps<typeof RecipientsInput>, "type" | "customerId">;
+  search?: RecipientsSearch;
   hidden?: boolean;
-  copies?: boolean;
 }) {
   const { t } = useLingui();
   return (
     <>
-      <Row
-        label={t`To`}
-        hidden={hidden}
-        end={
-          copies && (
-            <>
-              <Reveal row="cc">{t`CC`}</Reveal>
-              <Reveal row="bcc">{t`BCC`}</Reveal>
-            </>
-          )
-        }
-      >
-        {to}
-      </Row>
-      <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={!copies}>
+      <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={hidden}>
         <Input name="cc" {...search} />
       </Row>
-      <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={!copies}>
+      <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={hidden}>
         <Input
           name="bcc"
           placeholder={t`Hidden from the other recipients`}
           {...search}
         />
       </Row>
+    </>
+  );
+}
+
+/**
+ * An email's To row, with CC and BCC behind buttons at its end: inside a
+ * `Root`. `to` is the caller's contact field, drawn bare (`label=""` and an
+ * `aria-label`).
+ */
+function Email({ to, search }: { to: ReactNode; search?: RecipientsSearch }) {
+  const { t } = useLingui();
+  return (
+    <>
+      <Row label={t`To`} end={<RevealCopies />}>
+        {to}
+      </Row>
+      <Copies search={search} />
     </>
   );
 }
@@ -289,7 +301,7 @@ function Send<V extends string>({
   /** In place of the recipients, e.g. a share link. */
   note?: ReactNode;
   /** Whom CC and BCC suggest. */
-  search?: Pick<ComponentProps<typeof RecipientsInput>, "type" | "customerId">;
+  search?: RecipientsSearch;
   /** CC starts open: a collapsed row would post none of its addresses. */
   hasDefaultCc?: boolean;
   /** BCC starts open, as CC does. */
@@ -337,12 +349,14 @@ function Send<V extends string>({
             {shownNote}
           </div>
         )}
-        <Email
-          to={to}
-          search={search}
+        <Row
+          label={t`To`}
           hidden={!!shownNote}
-          copies={value === "Email"}
-        />
+          end={value === "Email" && <RevealCopies />}
+        >
+          {to}
+        </Row>
+        <Copies search={search} hidden={value !== "Email"} />
       </Root>
     </>
   );

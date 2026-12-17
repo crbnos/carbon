@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { datetime } from "@carbon/utils/datetime";
 import {
   CHARGES_PAGING,
   getCharges,
@@ -18,6 +19,7 @@ import {
   REIMBURSEMENTS_PAGING,
   SALES_INVOICES_PAGING
 } from "~/modules/invoicing/invoicing.service";
+import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
 import type { Filter } from "../query";
 import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
@@ -90,12 +92,19 @@ export const salesInvoicesList = searchList({
   paging: SALES_INVOICES_PAGING,
   service: getSalesInvoices,
   params: { customerId: "customerId" },
-  rows: async (rows, context) =>
-    withInvoiceGlCodes(
-      await withSalesInvoiceCustomerNames(rows, context),
+  rows: async (rows, context) => {
+    // Each invoice's state at the server's time, as its own page decides it.
+    const asOf = datetime.timestamp();
+    const withState = rows.map((row) => ({
+      ...row,
+      state: salesInvoiceState(row, asOf)
+    }));
+    return withInvoiceGlCodes(
+      await withSalesInvoiceCustomerNames(withState, context),
       context,
       "sales"
-    ),
+    );
+  },
   // The Customer columns hold ids; the file gets the authorized invoice names.
   exportValues: {
     customerId: (row) => row.customerName,

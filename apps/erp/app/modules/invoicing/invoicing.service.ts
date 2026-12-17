@@ -7405,8 +7405,9 @@ async function fileAndSendPostedSalesInvoice(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  const stampSendError = async (sendError: string) => {
-    if (!notification) return;
+  // Past the post nothing is undone: a failed send says so on the invoice.
+  const fail = async (warning: string, sendError = warning) => {
+    if (!notification) return warning;
     const { error } = await stampSalesInvoiceSendFailed(
       serviceRole,
       { companyId, invoiceId },
@@ -7419,24 +7420,6 @@ async function fileAndSendPostedSalesInvoice(
         error
       });
     }
-  };
-  const stampSent = async (sentTo: string) => {
-    if (!notification) return;
-    const { error } = await stampSalesInvoiceSent(
-      serviceRole,
-      { companyId, invoiceId },
-      { sentAt: datetime.timestamp(), sentTo, sendVia: notification }
-    );
-    if (error) {
-      logger.error("Failed to stamp sales invoice as sent", {
-        companyId,
-        invoiceId,
-        error
-      });
-    }
-  };
-  const fail = async (warning: string, sendError = warning) => {
-    await stampSendError(sendError);
     return warning;
   };
 
@@ -7583,7 +7566,18 @@ async function fileAndSendPostedSalesInvoice(
       );
     }
     // Stripe emails the invoice itself; the stamp names the channel.
-    await stampSent("Stripe");
+    const { error } = await stampSalesInvoiceSent(
+      serviceRole,
+      { companyId, invoiceId },
+      { sentAt: datetime.timestamp(), sentTo: "Stripe", sendVia: "Stripe" }
+    );
+    if (error) {
+      logger.error("Failed to stamp sales invoice as sent", {
+        companyId,
+        invoiceId,
+        error
+      });
+    }
   }
 
   return null;

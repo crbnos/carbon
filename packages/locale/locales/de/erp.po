@@ -33280,9 +33280,6 @@ msgstr "Die frühen Stunden, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "Die Acht-Disziplinen-Qualitätsmethode, modelliert mit den Aufgaben des Nichtkonformitäts-Workflows statt hartcodiert."
 
-msgid "The email did not go out"
-msgstr "Die E-Mail wurde nicht versendet"
-
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Der Mitarbeiter, der für diese Kostenstelle verantwortlich ist – wenn Bestellungsgenehmigungen aktiviert sind, ist er der Genehmiger für Ausgaben, die dagegen gebucht werden."
 
@@ -33474,6 +33471,9 @@ msgstr "Die Integration hat nicht mitgeteilt, welches Konto sich angemeldet hat,
 
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "Die Bestandskosten, die bei einer Lieferbuchung anerkannt werden, bewertet nach der Kalkulationsmethode des Artikels."
+
+msgid "The invoice did not go out"
+msgstr "Die Rechnung wurde nicht versendet"
 
 msgid "The invoice for this payment is drafted on this date"
 msgstr "Die Rechnung für diese Zahlung wird an diesem Datum entworfen."

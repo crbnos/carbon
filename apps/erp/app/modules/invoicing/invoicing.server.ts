@@ -944,20 +944,24 @@ export const postSalesInvoice = defineServiceFn({
     }
 
     if (notification === "Email") {
-      const unemailable = customerContact
-        ? await service.refuseUnemailableInvoiceContact(serviceRole, {
-            companyId,
-            customerContactId: customerContact,
-            billingCustomerId:
-              invoiceCustomer.data.invoiceCustomerId ??
-              invoiceCustomer.data.customerId
-          })
-        : new RuleRefusal({
-            message: "the invoice contact has no email address"
-          });
+      if (!customerContact) {
+        return new RuleRefusal({
+          message: "Invoice not posted. Choose a contact to email it to."
+        });
+      }
+      const unemailable = await service.refuseUnemailableInvoiceContact(
+        serviceRole,
+        {
+          companyId,
+          customerContactId: customerContact,
+          billingCustomerId:
+            invoiceCustomer.data.invoiceCustomerId ??
+            invoiceCustomer.data.customerId
+        }
+      );
       if (unemailable instanceof RuleRefusal) {
         return new RuleRefusal({
-          message: `Invoice not posted — ${unemailable.message}`
+          message: `Invoice not posted. ${unemailable.message}.`
         });
       }
       if (unemailable) return unemailable;

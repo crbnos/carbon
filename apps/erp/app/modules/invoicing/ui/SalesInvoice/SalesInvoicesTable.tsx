@@ -10,7 +10,6 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
-import { datetime } from "@carbon/utils/datetime";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo, useState } from "react";
@@ -46,7 +45,7 @@ import type { InfiniteOptions } from "~/components/Table";
 import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { salesInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
-import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
+import { STATUS_SHOWN } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoiceListItem } from "~/modules/invoicing/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -165,11 +164,12 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
           return (
             <span className="flex items-center gap-1">
               <SalesInvoiceStatus status={invoice.status} />
-              <SalesInvoiceStateBadge
-                state={salesInvoiceState(invoice, datetime.timestamp())}
-                invoice={invoice}
-                besideStatus
-              />
+              {!STATUS_SHOWN.has(invoice.state) && (
+                <SalesInvoiceStateBadge
+                  state={invoice.state}
+                  invoice={invoice}
+                />
+              )}
             </span>
           );
         },

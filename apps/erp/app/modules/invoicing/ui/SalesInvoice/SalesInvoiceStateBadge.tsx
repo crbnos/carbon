@@ -13,7 +13,6 @@ import { Link } from "react-router";
 import { useCompanyToday } from "~/hooks/useCompanyTimeZone";
 import {
   isAutomateDayHere,
-  STATUS_SHOWN,
   type SalesInvoiceState,
   type SalesInvoiceStateFields
 } from "~/modules/invoicing/invoicing.utils";
@@ -95,7 +94,7 @@ function useStateText(
       return {
         label: t(STATE_LABELS[state]),
         // A send that timed out, or failed with no message, has no error to show.
-        tooltip: invoice.sendError || t`The email did not go out`
+        tooltip: invoice.sendError || t`The invoice did not go out`
       };
     default:
       return { label: t(STATE_LABELS[state]), tooltip: null };
@@ -104,20 +103,17 @@ function useStateText(
 
 /**
  * An invoice's state (`salesInvoiceState`) as one colored badge, with what
- * the state needs said on hover. `besideStatus`: shown beside the status
- * badge, so none for a state the status already says.
+ * the state needs said on hover. Beside the status badge, show it only for a
+ * state the status does not say (`STATUS_SHOWN`).
  */
 export default function SalesInvoiceStateBadge({
   state,
-  invoice,
-  besideStatus = false
+  invoice
 }: {
   state: SalesInvoiceState;
   invoice: SalesInvoiceStateFields;
-  besideStatus?: boolean;
 }) {
   const { label, tooltip } = useStateText(state, invoice);
-  if (besideStatus && STATUS_SHOWN.has(state)) return null;
   const badge = (
     <Status color={STATE_COLORS[state]} tooltip={tooltip}>
       {label}

@@ -50,6 +50,8 @@ import {
 import { datetime } from "@carbon/utils/datetime";
 import {
   INVOICE_SEND_NOT_CONFIGURED,
+  invoiceEmailBcc,
+  invoiceEmailCc,
   STRIPE_SEND_SANDBOX_BLOCKED
 } from "@carbon/utils/invoice-send";
 import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
@@ -356,59 +358,6 @@ export async function postSalesInvoiceUnattended(args: {
   return { outcome: "held", reason };
 }
 
-/** The addresses trimmed, without blanks, repeats or any in `exclude`,
- *  whatever their case. */
-function uniqueEmails(emails: string[], exclude: string[]): string[] {
-  const seen = new Set(exclude.map((email) => email.toLowerCase()));
-  return emails
-    .map((email) => email.trim())
-    .filter((email) => {
-      const key = email.toLowerCase();
-      if (!email || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
-
-/** BCC: the person's chosen BCC (none chosen: the company's default BCC),
- *  and the sender's own copy, as a person's send always gave them; neither
- *  repeats a To or CC address. Only the chosen BCC is a recipient to record. */
-export function invoiceEmailBcc(args: {
-  to: string;
-  cc: string[];
-  chosen?: string[] | null;
-  senderEmail?: string | null;
-}): { chosen: string[]; senderCopy: string | null } {
-  const chosen = uniqueEmails(args.chosen ?? [], [args.to, ...args.cc]);
-  const [senderCopy = null] = args.senderEmail
-    ? uniqueEmails([args.senderEmail], [args.to, ...args.cc, ...chosen])
-    : [];
-  return { chosen, senderCopy };
-}
-
-/** CC: the person's chosen CC alone when set; else the customer's default
- *  CC, else the company's, plus the receivables mailbox — de-duplicated,
- *  never repeating the recipient. */
-export function invoiceEmailCc(args: {
-  to: string;
-  customerDefaultCc: string[] | null;
-  companyDefaultCc: string[] | null;
-  receivablesEmail: string | null;
-  chosen?: string[] | null;
-}): string[] {
-  const base =
-    args.customerDefaultCc && args.customerDefaultCc.length > 0
-      ? args.customerDefaultCc
-      : (args.companyDefaultCc ?? []);
-  return uniqueEmails(
-    args.chosen ?? [
-      ...base,
-      ...(args.receivablesEmail ? [args.receivablesEmail] : [])
-    ],
-    [args.to]
-  );
-}
-
 /** A storage-safe file name: no path separators or reserved characters. */
 function storageFileName(fileName: string) {
   // A company name can hold `/` (a folder in the key), `:` or `*` (refused by
@@ -562,7 +511,8 @@ async function hasFiledInvoicePdf(
   companyId: string,
   invoiceId: string,
   /** The invoice's number, which names its PDF. */
-  readableId: string | null
+  readableId: string | null,
+  companyName: string
 ): Promise<boolean> {
   if (!readableId) return false;
   const filed = await client
@@ -573,11 +523,11 @@ async function hasFiledInvoicePdf(
     .eq("sourceDocumentId", invoiceId);
   if (filed.error) throw new Error(filed.error.message);
   // Only the invoice's own PDF, not a file a person attached: a Post files
-  // it as `storedDocumentPdfName`, this job as `<company> - <number>.pdf`.
+  // it as `storedDocumentPdfName`, this job as `<company> - <number>.pdf`
+  // (`loadSalesInvoiceDocument`'s file name).
+  const jobPdfName = `${companyName} - ${readableId}.pdf`;
   return filed.data.some(
-    ({ name }) =>
-      isStoredDocumentPdf(name, [readableId]) ||
-      name.endsWith(` - ${readableId}.pdf`)
+    ({ name }) => isStoredDocumentPdf(name, [readableId]) || name === jobPdfName
   );
 }
 
@@ -881,11 +831,13 @@ async function emailLockedInvoice(
         .eq("companyId", companyId)
         .maybeSingle()
     : null;
+  // A failed read is retried, not recorded as a contact with no email.
+  if (contact?.error) throw new Error(contact.error.message);
   const recipient = contact?.data?.contact;
   if (!recipient?.email) return fail(INVOICE_SEND_NO_EMAIL);
 
   try {
-    const [company, settings, customer, ownerEmail, senderEmail, filed] =
+    const [company, settings, customer, ownerEmail, senderEmail] =
       await Promise.all([
         client
           .from("company")
@@ -908,13 +860,19 @@ async function emailLockedInvoice(
         getInvoiceOwnerEmail(client, companyId, invoiceId),
         args.senderUserId
           ? getSenderEmail(client, companyId, invoiceId, args.senderUserId)
-          : null,
-        hasFiledInvoicePdf(client, companyId, invoiceId, invoice.data.invoiceId)
+          : null
       ]);
     if (company.error) throw new Error(company.error.message);
     if (!company.data.companyGroupId) {
       throw new Error("The company has no company group");
     }
+    const filed = await hasFiledInvoicePdf(
+      client,
+      companyId,
+      invoiceId,
+      invoice.data.invoiceId,
+      company.data.name
+    );
 
     // Filed once, by the post or an earlier run: an unfiled one is filed here.
     const { document, pdf } = filed

@@ -15,6 +15,7 @@ import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
 import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
 import { datetime } from "@carbon/utils/datetime";
+import { invoiceEmailCc } from "@carbon/utils/invoice-send";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
@@ -142,9 +143,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       : null
   ]);
 
-  const defaultCc = customer?.data?.defaultCc?.length
-    ? customer.data.defaultCc
-    : (companySettings.data?.defaultCustomerCc ?? []);
+  // What the send job copies when no CC is chosen, so the Send and Post
+  // dialogs start with it: what the person keeps replaces it.
+  const defaultCc = invoiceEmailCc({
+    customerDefaultCc: customer?.data?.defaultCc ?? null,
+    companyDefaultCc: companySettings.data?.defaultCustomerCc ?? null,
+    receivablesEmail: companySettings.data?.accountsReceivableEmail || null
+  });
   const defaultBcc = companySettings.data?.defaultInvoiceBcc ?? [];
 
   // Fetch Stripe invoice URL if this invoice was posted via Stripe

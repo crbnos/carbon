@@ -33280,9 +33280,6 @@ msgstr "早晨时刻，{name}。"
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "八大纪律质量方法，通过不合格工作流的任务建模，而非硬编码。"
 
-msgid "The email did not go out"
-msgstr "邮件未发送"
-
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "对此成本中心负责的员工 — 当启用采购订单审批时，他们是针对其发生的支出的批准人。"
 
@@ -33474,6 +33471,9 @@ msgstr "集成未指定哪个账户登录，因此此连接保持不变。请重
 
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "发货过账时确认的库存管理成本，按物料的成本核算方法计值。"
+
+msgid "The invoice did not go out"
+msgstr "发票未发出"
 
 msgid "The invoice for this payment is drafted on this date"
 msgstr "此付款的发票在此日期草稿完成"

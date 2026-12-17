@@ -9,7 +9,10 @@ import type {
   ContractRevenueRow,
   RevenueMonth
 } from "@carbon/utils/contract-revenue";
-import type { SalesInvoiceStateFields } from "~/modules/invoicing/invoicing.utils";
+import type {
+  SalesInvoiceState,
+  SalesInvoiceStateFields
+} from "~/modules/invoicing/invoicing.utils";
 import type {
   getContractAmendments,
   getContractInvoiceSchedule,
@@ -60,7 +63,11 @@ export type ContractAmendment = NonNullable<
  *  planned invoice's stamped `salesInvoiceId`). */
 export type ContractInvoiceLinks = Record<
   string,
-  { id: string; invoiceId: string } & SalesInvoiceStateFields
+  {
+    id: string;
+    invoiceId: string;
+    state: SalesInvoiceState;
+  } & SalesInvoiceStateFields
 >;
 
 /** The credit memo a cancellation credit row sits on, keyed by memo id. */

@@ -16,6 +16,7 @@ import type {
   getSalesInvoiceShipment,
   getSalesInvoices
 } from "./invoicing.service";
+import type { SalesInvoiceState } from "./invoicing.utils";
 
 export type PurchaseInvoice =
   Database["public"]["Views"]["purchaseInvoices"]["Row"];
@@ -50,6 +51,8 @@ export type SalesInvoiceListItem = NonNullable<
   Awaited<ReturnType<typeof getSalesInvoices>>["data"]
 >[number] & {
   glCodes?: string | null;
+  /** Decided by the list's loader at the server's time. */
+  state: SalesInvoiceState;
 };
 
 export type SalesInvoiceShipment = NonNullable<

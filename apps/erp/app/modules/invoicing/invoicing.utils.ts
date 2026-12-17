@@ -718,13 +718,16 @@ export function salesInvoiceState(
   if (sendState) return sendState;
   // A post that crashed can leave its claim Pending until automation puts it back.
   if (invoice.status === "Pending") return "Pending";
-  if (invoice.status !== "Draft") return "Draft";
-  if (invoice.automationHoldReason) return "Needs Review";
-  if (
-    invoice.automateOn &&
-    invoiceAutomationPosts(invoice.agreementInvoiceAutomation)
-  ) {
-    return "Scheduled";
+  // Not posted: a Draft may be held or scheduled; any other unposted status
+  // reads as a draft.
+  if (invoice.status === "Draft") {
+    if (invoice.automationHoldReason) return "Needs Review";
+    if (
+      invoice.automateOn &&
+      invoiceAutomationPosts(invoice.agreementInvoiceAutomation)
+    ) {
+      return "Scheduled";
+    }
   }
   return "Draft";
 }

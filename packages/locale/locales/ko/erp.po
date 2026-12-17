@@ -33280,9 +33280,6 @@ msgstr "이른 시간, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "8D 품질 기법으로, 하드코딩되지 않고 부적합 워크플로의 작업으로 모델링됩니다."
 
-msgid "The email did not go out"
-msgstr "이메일이 발송되지 않았습니다"
-
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "이 원가 센터를 담당하는 직원으로, 발주서 승인이 켜져 있을 때는 이에 대해 전기된 지출의 승인자입니다."
 
@@ -33474,6 +33471,9 @@ msgstr "연동이 로그인한 계정을 말하지 않아서 이 연동이 변�
 
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "출하가 전기될 때 인식되는 재고 원가로, 품목의 원가 계산 방법에 따라 평가됩니다."
+
+msgid "The invoice did not go out"
+msgstr "송장이 발송되지 않았습니다"
 
 msgid "The invoice for this payment is drafted on this date"
 msgstr "이 지불에 대한 송장이 이 날짜에 초안으로 작성됩니다."

@@ -3,34 +3,37 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { HStack } from "@carbon/react";
-import { datetime } from "@carbon/utils/datetime";
 import { useLingui } from "@lingui/react/macro";
 import { Hyperlink } from "~/components";
-import {
-  type SalesInvoiceStateFields,
-  salesInvoiceState
+import type {
+  SalesInvoiceState,
+  SalesInvoiceStateFields
 } from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
 import SalesInvoiceStateBadge from "./SalesInvoiceStateBadge";
 
 /**
  * A link to the invoice a recurring source drafted (a rental period or
- * charge, a contract's planned invoice), with where it stands.
+ * charge, a contract's planned invoice), with where it stands: `state`, which
+ * the loader decides at the server's time.
  */
 export default function SalesInvoiceLink({
   invoice
 }: {
-  invoice: SalesInvoiceStateFields & { id: string; invoiceId: string | null };
+  invoice: SalesInvoiceStateFields & {
+    id: string;
+    invoiceId: string | null;
+    state: SalesInvoiceState;
+  };
 }) {
   const { t } = useLingui();
-  const state = salesInvoiceState(invoice, datetime.timestamp());
   return (
     // Wraps in a narrow table rather than pushing the badge off-screen.
     <HStack spacing={2} className="flex-wrap">
       <Hyperlink to={path.to.salesInvoiceDetails(invoice.id)}>
         {invoice.invoiceId ?? t`Invoice`}
       </Hyperlink>
-      <SalesInvoiceStateBadge state={state} invoice={invoice} />
+      <SalesInvoiceStateBadge state={invoice.state} invoice={invoice} />
     </HStack>
   );
 }

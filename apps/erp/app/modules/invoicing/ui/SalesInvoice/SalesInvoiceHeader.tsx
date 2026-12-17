@@ -61,6 +61,7 @@ import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
 import {
   canSendSalesInvoice,
+  STATUS_SHOWN,
   salesInvoiceState
 } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
@@ -357,11 +358,9 @@ const SalesInvoiceHeader = () => {
   const statusBadges = (
     <>
       <SalesInvoiceStatus status={salesInvoice.status} />
-      <SalesInvoiceStateBadge
-        state={state}
-        invoice={salesInvoice}
-        besideStatus
-      />
+      {!STATUS_SHOWN.has(state) && (
+        <SalesInvoiceStateBadge state={state} invoice={salesInvoice} />
+      )}
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a
           href={routeData.stripeInvoiceUrl}

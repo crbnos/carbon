@@ -33280,9 +33280,6 @@ msgstr "The early hours, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 
-msgid "The email did not go out"
-msgstr "The email did not go out"
-
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 
@@ -33474,6 +33471,9 @@ msgstr "The integration didn't say which account signed in, so this connection w
 
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "The inventory cost recognized when a shipment posts, valued by the item's costing method."
+
+msgid "The invoice did not go out"
+msgstr "The invoice did not go out"
 
 msgid "The invoice for this payment is drafted on this date"
 msgstr "The invoice for this payment is drafted on this date"

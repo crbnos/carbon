@@ -5836,19 +5836,29 @@ export const setRentalAgreementTerm = defineServiceFn({
 
     // A tax code, its rate, the payment terms, the PO and the Rental Site are read
     // when each invoice is drafted; an Active agreement writes only those.
+    const activeTermUpdate = (term: (typeof rentalActiveTerms)[number]) => {
+      switch (term) {
+        case "paymentTermId":
+          return { paymentTermId: data.paymentTermId ?? null };
+        case "customerReference":
+          return { customerReference: data.customerReference ?? null };
+        case "customerLocationId":
+          return { customerLocationId: data.customerLocationId ?? null };
+        case "taxPercent":
+        case "taxCodeId":
+          return {
+            taxPercent: data.taxPercent,
+            taxCodeId: (terms.taxCodeId as string | null) ?? null
+          };
+      }
+    };
     const update = activeTerm
       ? await service.updateRentalAgreementInvoiceTerms(client, {
           id,
           companyId,
           updatedBy: ctx.auditUserId,
           customerId: agreement.customerId ?? "",
-          terms:
-            activeTerm === "taxPercent" || activeTerm === "taxCodeId"
-              ? {
-                  taxPercent: data.taxPercent,
-                  taxCodeId: (terms.taxCodeId as string | null) ?? null
-                }
-              : { [activeTerm]: data[activeTerm] ?? null }
+          terms: activeTermUpdate(activeTerm)
         })
       : await service.updateRentalAgreement(client, {
           ...data,

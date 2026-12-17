@@ -33280,9 +33280,6 @@ msgstr "Les premières heures, {name}."
 msgid "The eight-disciplines quality method, modeled with the nonconformance workflow's tasks rather than hard-coded."
 msgstr "La méthode de qualité en huit disciplines, modélisée avec les tâches du flux de travail de non-conformité plutôt que codée en dur."
 
-msgid "The email did not go out"
-msgstr "L'e-mail n'a pas été envoyé"
-
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "L'employé responsable de ce centre de coûts — lorsque les approbations de bons de commande sont activées, c'est l'approbateur des dépenses enregistrées contre lui."
 
@@ -33474,6 +33471,9 @@ msgstr "L'intégration n'a pas indiqué quel compte s'est connecté, donc cette 
 
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "Le coût reconnu lors de la comptabilisation d'une expédition, évalué selon la méthode de calcul des coûts de l'article."
+
+msgid "The invoice did not go out"
+msgstr "La facture n’a pas été envoyée"
 
 msgid "The invoice for this payment is drafted on this date"
 msgstr "La facture pour ce paiement est rédigée à cette date"

@@ -6,12 +6,16 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { RecordOutlet, VStack } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
-import { SALES_INVOICE_STATE_COLUMNS } from "~/modules/invoicing/invoicing.utils";
+import {
+  SALES_INVOICE_STATE_COLUMNS,
+  salesInvoiceState
+} from "~/modules/invoicing/invoicing.utils";
 import { getRentalAgreementContacts } from "~/modules/sales/sales.service";
 import type {
   RentalInvoiceLinks,
@@ -172,9 +176,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   }
 
+  // Each invoice's state at the server's time, as its own page decides it.
+  const asOf = datetime.timestamp();
   const invoiceLinks: RentalInvoiceLinks = {};
   for (const line of invoiceLines?.data ?? []) {
-    if (line.salesInvoices) invoiceLinks[line.id] = line.salesInvoices;
+    if (line.salesInvoices) {
+      invoiceLinks[line.id] = {
+        ...line.salesInvoices,
+        state: salesInvoiceState(line.salesInvoices, asOf)
+      };
+    }
   }
 
   return {
