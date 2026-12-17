@@ -10,7 +10,6 @@ import {
   renderSalesInvoicePdf
 } from "@carbon/lib/sales-invoice-document.server";
 import { datetime } from "@carbon/utils/datetime";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { computeInvoiceDateDue } from "~/modules/invoicing/invoicing.service";
 import { getRentalNextInvoice } from "~/modules/sales/sales.service";
@@ -60,13 +59,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
 
   const exchangeRate = agreement.data.exchangeRate ?? 1;
-  const { locale } = getPreferenceHeaders(request);
   const { pdfProps, fileName } = await loadUnsavedSalesInvoiceDocument({
     client,
     taxClient: getCarbonServiceRole(),
     companyId,
     companyGroupId,
-    locale,
     invoice: {
       invoiceId: "Preview",
       customerId: agreement.data.customerId!,

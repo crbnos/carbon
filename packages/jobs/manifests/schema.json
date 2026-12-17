@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261216210655",
+  "schemaVersion": "20261216214752",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-16T21:16:39.818Z",
+  "exportedAt": "2026-12-16T22:36:49.208Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -533,7 +533,10 @@
         "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob"
+        "requireNextJob",
+        "language",
+        "dateFormat",
+        "numberFormat"
       ]
     },
     {

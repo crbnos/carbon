@@ -67,7 +67,7 @@ const PurchaseOrderPDF = ({
   purchaseOrderLocations,
   terms,
   thumbnails,
-  locale,
+  formats,
   currencyDecimals,
   template,
   sections = {},
@@ -75,10 +75,10 @@ const PurchaseOrderPDF = ({
 }: PurchaseOrderPDFProps) => {
   const currencyCode =
     purchaseOrder.currencyCode ?? company.baseCurrencyCode ?? "USD";
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
   // The unit-price COLUMN is a rate, not a settlement amount — see
   // getRateFormatter. Totals/tax/shipping stay on numberFormatter.
-  const rateFormatter = getRateFormatter(locale, currencyDecimals);
+  const rateFormatter = getRateFormatter(formats, currencyDecimals);
 
   const displayId = purchaseOrder
     ? getPurchaseOrderDisplayId(purchaseOrder)
@@ -96,7 +96,7 @@ const PurchaseOrderPDF = ({
       company,
       currencyCode,
       approval,
-      locale,
+      formats,
       paymentTerms: paymentTerms ?? [],
       accountsPayableBillingAddress,
       numberFormatter
@@ -124,7 +124,7 @@ const PurchaseOrderPDF = ({
   const data: PurchaseOrderData = {
     company,
     companySettings,
-    locale,
+    formats,
     purchaseOrder,
     purchaseOrderLines,
     purchaseOrderLocations,
