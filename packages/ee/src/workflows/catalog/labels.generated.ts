@@ -205,6 +205,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "entity.item.mpn": msg`Mpn`,
   "entity.item.name": msg`Name`,
   "entity.item.notes": msg`Notes`,
+  "entity.item.operatorPicksScrapReplacement": msg`Operator picks scrap replacement`,
   "entity.item.readableId": msg`Readable`,
   "entity.item.readableIdWithRevision": msg`Readable id with revision`,
   "entity.item.replenishmentSystem": msg`Replenishment system`,

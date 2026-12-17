@@ -1099,7 +1099,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     revisionStatus: { kind: "primitive", of: "string" },
     changeOrderId: { kind: "primitive", of: "string" },
     taxable: { kind: "primitive", of: "boolean" },
-    looseKit: { kind: "primitive", of: "boolean" }
+    looseKit: { kind: "primitive", of: "boolean" },
+    operatorPicksScrapReplacement: { kind: "primitive", of: "boolean" }
   },
   job: {
     id: { kind: "primitive", of: "string" },

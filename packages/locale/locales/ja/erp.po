@@ -22729,6 +22729,9 @@ msgstr "レンタル中"
 msgid "On Sales Order"
 msgstr "受注に対して"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "スクラップ時、作業者は棚から代替品を取り出すことができます"
+
 msgid "On Storage Unit"
 msgstr "保管ユニット上"
 
@@ -23369,6 +23372,9 @@ msgstr "作業者"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "作業者に警告が表示されます。在庫はそのまま処理されます。"
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "作業者がスクラップ代替品を取得"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "作業者は別のバッチ/シリアル番号を選択する必要があります。"
 
@@ -23377,6 +23383,9 @@ msgstr "作業者がこのステップを記録する必要があります"
 
 msgid "Operator or device"
 msgstr "作業者または装置"
+
+msgid "Operator picks scrap replacement"
+msgstr "作業者によるスクラップ代替品のピッキング"
 
 msgid "Operator Pool"
 msgstr "作業者プール"

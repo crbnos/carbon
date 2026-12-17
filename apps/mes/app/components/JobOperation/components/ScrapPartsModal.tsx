@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ScrappableGroup } from "@carbon/database/scrappable-parts";
+import {
+  type ScrappableGroup,
+  shelfReplacementAllowed
+} from "@carbon/database/scrappable-parts";
 import { Hidden, ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
@@ -23,7 +26,9 @@ import { type ReactNode, useMemo, useState } from "react";
 import {
   LuChevronLeft,
   LuChevronRight,
+  LuHand,
   LuMinus,
+  LuPersonStanding,
   LuPlus,
   LuSearch,
   LuX
@@ -36,6 +41,7 @@ import { QuantityKeypad } from "./QuantityKeypad";
 import { useScrapReasons } from "./ScrapReason";
 
 type Reason = { value: string; label: string };
+type Replacement = "Shelf" | "Water Spider";
 
 // The station's last few reasons, newest first: the reason list's shortcut
 // and its default. Browser storage can be missing or throw: the dialog works
@@ -213,8 +219,22 @@ function useScrapTicket(
   // A tracked part scrapped by count also needs its replacement scanned in.
   const anyTracked = counted.some((u) => u.entity || u.part.isTracked);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
+  // A hint only: the posting refuses the shelf for any other part.
+  const canPickShelf =
+    counted.length > 0 &&
+    counted.every((u) => !u.entity && shelfReplacementAllowed(u.part));
 
-  return { units, countOf, setCount, tap, counted, lines, anyTracked, total };
+  return {
+    units,
+    countOf,
+    setCount,
+    tap,
+    counted,
+    lines,
+    anyTracked,
+    total,
+    canPickShelf
+  };
 }
 
 /**
@@ -265,8 +285,10 @@ function useScrapReasonChoice() {
 
 /**
  * Scrap the parts one mistake ruined at an operation (loose parts, or parts
- * inside a kit), with the water spider bringing replacements, laid out as a
- * till: the parts on the left, tapped onto the ticket on the right. The dialog mounts
+ * inside a kit), laid out as a
+ * till: the parts on the left, tapped onto the ticket on the right. The water
+ * spider brings the replacements, unless every part allows the shelf and the
+ * operator picks it. The dialog mounts
  * its content per open, so each open loads afresh and is one idempotency key.
  */
 function ScrapPartsForm({
@@ -286,8 +308,23 @@ function ScrapPartsForm({
   // Phones show one pane at a time: the parts, then the ticket.
   const [step, setStep] = useState<"parts" | "review">("parts");
 
-  const { units, countOf, setCount, tap, counted, lines, anyTracked, total } =
-    useScrapTicket(loaded.data?.parts, focusMaterialId);
+  const {
+    units,
+    countOf,
+    setCount,
+    tap,
+    counted,
+    lines,
+    anyTracked,
+    total,
+    canPickShelf
+  } = useScrapTicket(loaded.data?.parts, focusMaterialId);
+  // Never preselected: the operator says who gets the replacement.
+  const [pickedReplacement, setPickedReplacement] =
+    useState<Replacement | null>(null);
+  const replacement: Replacement | null = canPickShelf
+    ? pickedReplacement
+    : "Water Spider";
   const {
     reasons,
     reasonId,
@@ -297,9 +334,14 @@ function ScrapPartsForm({
     ticketReasons
   } = useScrapReasonChoice();
 
-  const missing = useMissingStep(total, reasonId);
+  const missing = useMissingStep(total, reasonId, replacement);
 
-  const action = useScrapAction({ reasonId, anyTracked, onClose });
+  const action = useScrapAction({
+    reasonId,
+    replacement,
+    anyTracked,
+    onClose
+  });
 
   return (
     <ValidatedForm
@@ -313,16 +355,13 @@ function ScrapPartsForm({
       <Hidden name="idempotencyKey" value={idempotencyKey} />
       <Hidden name="lines" value={JSON.stringify(lines)} />
       <Hidden name="scrapReasonId" value={reasonId ?? ""} />
-      <Hidden name="replacement" value="Water Spider" />
+      <Hidden name="replacement" value={replacement ?? ""} />
       <ModalHeader className="mb-3">
         <ModalTitle className="text-xl">
           <Trans>Scrap parts</Trans>
         </ModalTitle>
         <ModalDescription>
-          <Trans>
-            Tap what is ruined and say why. The water spider brings the
-            replacement.
-          </Trans>
+          <Trans>Tap what is ruined and say why.</Trans>
         </ModalDescription>
       </ModalHeader>
 
@@ -374,6 +413,12 @@ function ScrapPartsForm({
                 onPick={setPickedReasonId}
                 onShowAll={() => setView("reasons")}
               />
+              {canPickShelf && (
+                <TicketReplacement
+                  picked={pickedReplacement}
+                  onPick={setPickedReplacement}
+                />
+              )}
             </div>
 
             <div className="flex flex-col gap-2 border-t bg-card p-4 md:p-5">
@@ -403,10 +448,12 @@ function ScrapPartsForm({
 /** Posts the scrap; on success remembers the reason and tells the operator. */
 function useScrapAction({
   reasonId,
+  replacement,
   anyTracked,
   onClose
 }: {
   reasonId: string | null;
+  replacement: Replacement | null;
   anyTracked: boolean;
   onClose: () => void;
 }) {
@@ -416,7 +463,9 @@ function useScrapAction({
       if (reasonId) rememberReason(reasonId);
       toast.success(
         [
-          t`Scrapped. The water spider is bringing replacements.`,
+          replacement === "Shelf"
+            ? t`Scrapped. Grab replacements from the shelf.`
+            : t`Scrapped. The water spider is bringing replacements.`,
           anyTracked ? t`Scan the replacement serials and batches in.` : ""
         ]
           .filter(Boolean)
@@ -429,10 +478,15 @@ function useScrapAction({
 }
 
 /** What is still needed before the scrap can post, or null when nothing is. */
-function useMissingStep(total: number, reasonId: string | null) {
+function useMissingStep(
+  total: number,
+  reasonId: string | null,
+  replacement: Replacement | null
+) {
   const { t } = useLingui();
   if (total === 0) return t`Tap the ruined parts`;
   if (!reasonId) return t`Say why`;
+  if (!replacement) return t`Say who gets the replacement`;
   return null;
 }
 
@@ -550,6 +604,34 @@ function TicketReasons({
           <Trans>All {reasonCount} reasons</Trans>
         </Button>
       )}
+    </Section>
+  );
+}
+
+/** Who gets the replacement, offered only when every part allows the shelf. */
+function TicketReplacement({
+  picked,
+  onPick
+}: {
+  picked: Replacement | null;
+  onPick: (replacement: Replacement) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section title={t`Replacement`}>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile selected={picked === "Shelf"} onClick={() => onPick("Shelf")}>
+          <LuHand className="size-6 shrink-0" aria-hidden />
+          <Trans>I'll grab it from the shelf</Trans>
+        </Tile>
+        <Tile
+          selected={picked === "Water Spider"}
+          onClick={() => onPick("Water Spider")}
+        >
+          <LuPersonStanding className="size-6 shrink-0" aria-hidden />
+          <Trans>Water spider brings it</Trans>
+        </Tile>
+      </div>
     </Section>
   );
 }

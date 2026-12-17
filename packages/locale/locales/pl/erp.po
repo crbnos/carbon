@@ -22729,6 +22729,9 @@ msgstr "Na wynajmie"
 msgid "On Sales Order"
 msgstr "Na zamówieniu sprzedaży"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "W przypadku braków operator może pobrać zamiennik z półki"
+
 msgid "On Storage Unit"
 msgstr "Na jednostce magazynowej"
 
@@ -23369,6 +23372,9 @@ msgstr "Operator"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Operator otrzymuje ostrzeżenie. Zapasy przechodzą dalej."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operator pobiera zamiennik za braki"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "Operator musi wybrać inną partię/numer seryjny."
 
@@ -23377,6 +23383,9 @@ msgstr "Operator musi zarejestrować ten krok"
 
 msgid "Operator or device"
 msgstr "Operator lub urządzenie"
+
+msgid "Operator picks scrap replacement"
+msgstr "Pobranie zamiennika za braki przez operatora"
 
 msgid "Operator Pool"
 msgstr "Pula Operatorów"

@@ -170,6 +170,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     partSummary: partSummary.data,
     taxable: itemFlags?.taxable ?? true,
     looseKit: itemFlags?.looseKit ?? false,
+    operatorPicksScrapReplacement:
+      itemFlags?.operatorPicksScrapReplacement ?? false,
     supersession,
     supersededBy,
     files: api.items.getItemFiles({ itemId }).then(dataOrThrow),

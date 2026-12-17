@@ -22729,6 +22729,9 @@ msgstr "렌탈 중"
 msgid "On Sales Order"
 msgstr "수주에"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "스크랩 시 작업자는 선반에서 대체품을 가져갈 수 있습니다"
+
 msgid "On Storage Unit"
 msgstr "보관 단위에"
 
@@ -23369,6 +23372,9 @@ msgstr "작업자"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "작업자에게 경고가 표시됩니다. 재고는 그대로 진행됩니다."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "작업자 스크랩 대체품 수령"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "작업자는 다른 배치/일련번호를 선택해야 합니다."
 
@@ -23377,6 +23383,9 @@ msgstr "작업자가 이 단계를 기록해야 합니다"
 
 msgid "Operator or device"
 msgstr "작업자 또는 장비"
+
+msgid "Operator picks scrap replacement"
+msgstr "작업자의 스크랩 대체품 피킹"
 
 msgid "Operator Pool"
 msgstr "작업자 풀"

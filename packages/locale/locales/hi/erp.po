@@ -22729,6 +22729,9 @@ msgstr "किराये पर"
 msgid "On Sales Order"
 msgstr "विक्रय आदेश पर"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "स्क्रैप होने पर, ऑपरेटर शेल्फ से प्रतिस्थापन ले सकता है"
+
 msgid "On Storage Unit"
 msgstr "भंडारण इकाई पर"
 
@@ -23369,6 +23372,9 @@ msgstr "ऑपरेटर"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "ऑपरेटर को एक चेतावनी मिलती है। स्टॉक अभी भी आगे बढ़ता है।"
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "ऑपरेटर को स्क्रैप प्रतिस्थापन मिलता है"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "ऑपरेटर को एक अलग बैच/सीरीज़ चुननी होगी।"
 
@@ -23377,6 +23383,9 @@ msgstr "ऑपरेटर को इस चरण को रिकॉर्ड 
 
 msgid "Operator or device"
 msgstr "ऑपरेटर या डिवाइस"
+
+msgid "Operator picks scrap replacement"
+msgstr "ऑपरेटर द्वारा स्क्रैप प्रतिस्थापन की पिकिंग"
 
 msgid "Operator Pool"
 msgstr "ऑपरेटर पूल"
