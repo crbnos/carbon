@@ -6,14 +6,7 @@ import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 
 /** A summary card's header total, so long documents show their worth without scrolling. */
-export function SummaryHeaderTotal({
-  value,
-  secondaryValue
-}: {
-  value: ReactNode;
-  /** The amount in the document's own currency when it differs from base. */
-  secondaryValue?: ReactNode;
-}) {
+export function SummaryHeaderTotal({ value }: { value: ReactNode }) {
   return (
     <div className="flex flex-col items-end max-md:items-start">
       <span className="flex items-baseline gap-1.5 text-sm font-semibold tabular-nums">
@@ -22,11 +15,6 @@ export function SummaryHeaderTotal({
         </span>
         {value}
       </span>
-      {secondaryValue ? (
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {secondaryValue}
-        </span>
-      ) : null}
     </div>
   );
 }
