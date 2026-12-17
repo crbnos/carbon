@@ -847,16 +847,16 @@ function useProgressByOperation(
   const { revalidate } = useRevalidator();
 
   // Seeded by the loader and kept current by realtime; a change that cannot
-  // be applied reloads it. A new loader set replaces it during render. The
-  // ref lets back-to-back changes build on each other before a re-render.
-  const [seed, setSeed] = useState(initial.progress);
-  const [summaries, setSummaries] = useState(initial.progress);
-  const latest = useRef(summaries);
-  if (seed !== initial.progress) {
-    setSeed(initial.progress);
-    setSummaries(initial.progress);
-    latest.current = initial.progress;
-  }
+  // be applied reloads it. Changes applied to an older loader set give way to
+  // a new one. The ref, written only by the handler, lets back-to-back changes
+  // build on each other before a re-render.
+  const [applied, setApplied] = useState({
+    seed: initial.progress,
+    progress: initial.progress
+  });
+  const summaries =
+    applied.seed === initial.progress ? applied.progress : initial.progress;
+  const latest = useRef(applied);
 
   // The loader's clock first, so the server and the hydrating client agree.
   const [nowMs, setNowMs] = useState(initial.asOf);
@@ -918,13 +918,17 @@ function useProgressByOperation(
     table: "productionEvent",
     columns: PRODUCTION_EVENT_COLUMNS,
     onChange: (change) => {
-      const result = applyProductionEventChange(latest.current, change);
+      const base =
+        latest.current.seed === initial.progress
+          ? latest.current.progress
+          : initial.progress;
+      const result = applyProductionEventChange(base, change);
       if (result.resync) {
         revalidate();
         return;
       }
-      latest.current = result.progress;
-      setSummaries(result.progress);
+      latest.current = { seed: initial.progress, progress: result.progress };
+      setApplied(latest.current);
     },
     onResync: revalidate
   });
