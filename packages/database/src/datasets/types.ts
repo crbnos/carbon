@@ -703,6 +703,8 @@ export type TrackedStockSpec = {
 export type ShelfLifeSpec = {
   item: string;
   days: number;
+  /** One of FoundationData.storageTypes; the item's storage type (`itemStorage`). */
+  storageType?: string;
 };
 
 export type KanbanItemSpec = {

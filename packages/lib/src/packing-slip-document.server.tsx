@@ -22,6 +22,7 @@ import {
   withPdfLogos
 } from "./document-data.server";
 import { getPrintedTemplate } from "./document-edit.server";
+import { loadItemPrintFacts } from "./item-print-facts.server";
 
 const logger = getLogger("lib", "packing-slip-document");
 
@@ -83,8 +84,8 @@ const address = (value: unknown) =>
 /**
  * Read a shipment and everything its packing slip renders. `client` reads the
  * company, shipment and template; the source document's customer, terms and
- * tracking are read with `serviceRole`, pinned to `companyId`. Throws when a
- * required read fails.
+ * tracking, and the item print facts, are read with `serviceRole`, pinned to
+ * `companyId`. Throws when a required read fails.
  */
 export async function loadPackingSlipDocument(args: {
   client: Client;
@@ -136,10 +137,15 @@ export async function loadPackingSlipDocument(args: {
   const thumbnailClient = templateShowsThumbnails(template, "packingSlip")
     ? thumbnailClientFor(shipment, client, serviceRole)
     : null;
-  const [sections, source, thumbnails] = await Promise.all([
+  const [sections, source, thumbnails, itemFacts] = await Promise.all([
     resolveSections(client, companyId, collectSectionIds(template)),
     loadSource(client, serviceRole, companyId, shipment),
     thumbnailClient ? loadThumbnails(thumbnailClient, shipmentLines) : {},
+    loadItemPrintFacts(serviceRole, {
+      companyId,
+      itemIds: shipmentLines.flatMap((line) => line.itemId ?? []),
+      locale
+    }),
     ensureFont(template.settings.fontFamily)
   ]);
 
@@ -154,6 +160,7 @@ export async function loadPackingSlipDocument(args: {
       shipmentLines,
       terms: (terms.salesTerms ?? {}) as PackingSlipPDFProps["terms"],
       thumbnails,
+      itemFacts: Object.fromEntries(itemFacts),
       template,
       sections,
       partNumberDisplayDraft: args.edit?.partNumberDisplay
@@ -250,7 +257,7 @@ async function getShipmentTracking(
   // `@>`, unlike `->>`, is served by the GIN index on attributes.
   const tracking = await client
     .from("trackedEntity")
-    .select("id, readableId, attributes")
+    .select("id, readableId, attributes, expirationDate")
     .contains("attributes", { Shipment: shipmentId })
     .eq("companyId", companyId);
   return groupByShipmentLine(must(tracking, "tracked entities"));
@@ -261,7 +268,12 @@ async function getShipmentTracking(
  * assigned. An entity without a serial or batch number prints its id.
  */
 export function groupByShipmentLine(
-  rows: { id: string; readableId: string | null; attributes: unknown }[]
+  rows: {
+    id: string;
+    readableId: string | null;
+    attributes: unknown;
+    expirationDate?: string | null;
+  }[]
 ): PackingSlipPDFProps["trackedEntitiesByLine"] {
   const assigned = rows
     .map((row) => {
@@ -269,7 +281,11 @@ export function groupByShipmentLine(
       return {
         lineId: attributes["Shipment Line"],
         position: attributes["Shipment Line Index"] ?? 0,
-        entity: { id: row.id, serialBatch: row.readableId || row.id }
+        entity: {
+          id: row.id,
+          serialBatch: row.readableId || row.id,
+          expirationDate: row.expirationDate
+        }
       };
     })
     .sort((a, b) => a.position - b.position);

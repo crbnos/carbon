@@ -509,8 +509,8 @@ export const shelfLifeSettingsValidator = z.object({
     .default("AllInputs"),
   // What happens when an operator tries to consume an expired tracked
   // entity. 'Warn' lets it through with a banner; 'Block' rejects;
-  // 'BlockWithOverride' rejects unless the caller has inventory:update
-  // and supplies an override reason that gets audit-logged.
+  // 'BlockWithOverride' rejects unless the operator enters a reason. The
+  // reason is saved on the batch's history.
   expiredEntityPolicy: z.enum(expiredEntityPolicies).default("Block")
 });
 

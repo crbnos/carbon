@@ -169,6 +169,83 @@ describe("validateTemplateText", () => {
     ).toMatchObject([{ code: "unknownVariable", token: "line.quantity" }]);
   });
 
+  describe("item custom fields", () => {
+    const slip = DEFAULT_TEMPLATES.packingSlip;
+    const slipWith = (text: Record<string, string>) => ({
+      documentType: slip.documentType,
+      blocks: slip.blocks.map((block) =>
+        block.type === "lineItems" ? { ...block, text } : block
+      ),
+      settings: slip.settings
+    });
+    const offered = new Set(["cf1"]);
+
+    it("refuses {line.custom.<unknown id>} when the offered list lacks it", () => {
+      expect(
+        validateTemplateText(
+          slipWith({ descriptionCell: "{line.custom.cf2}" }),
+          offered
+        )
+      ).toMatchObject([{ code: "unknownVariable", token: "line.custom.cf2" }]);
+    });
+
+    it("accepts an offered id", () => {
+      expect(
+        validateTemplateText(
+          slipWith({ descriptionCell: "{line.custom.cf1}" }),
+          offered
+        )
+      ).toEqual([]);
+    });
+
+    it("accepts a well-formed id when no list is offered", () => {
+      expect(
+        validateTemplateText(slipWith({ descriptionCell: "{line.custom.cf2}" }))
+      ).toEqual([]);
+    });
+
+    // Field ids are base58 from `id()`, with capitals; older ones are `cf_…`.
+    it.each(["VCE7bU3N3hmDy3QSZF1hs8", "cf_2kQ9xLmPq"])(
+      "accepts a real field id (%s) the company offers",
+      (id) => {
+        expect(
+          validateTemplateText(
+            slipWith({ descriptionCell: `{line.custom.${id}}` }),
+            new Set([id])
+          )
+        ).toEqual([]);
+        expect(
+          validateTemplateText(
+            slipWith({ descriptionCell: `{line.custom.${id}}` })
+          )
+        ).toEqual([]);
+      }
+    );
+
+    it("takes {line.custom.*} only in a packing slip line, {item.custom.*} only on a label", () => {
+      expect(
+        validateTemplateText(template([field("{line.custom.cf1}")]), offered)
+      ).toMatchObject([{ code: "unknownVariable" }]);
+      expect(
+        validateTemplateText(
+          slipWith({ descriptionCell: "{item.custom.cf1}" }),
+          offered
+        )
+      ).toMatchObject([{ code: "unknownVariable" }]);
+      const label = DEFAULT_TEMPLATES.trackingLabel;
+      expect(
+        validateTemplateText(
+          {
+            documentType: label.documentType,
+            blocks: [...label.blocks, field("{item.custom.cf1}")],
+            settings: label.settings
+          },
+          offered
+        )
+      ).toEqual([]);
+    });
+  });
+
   it("refuses a variable the document type does not offer", () => {
     expect(validateTemplateText(template([field("{order.totl}")]))).toEqual([
       {

@@ -135,7 +135,7 @@ describe("sales line part numbers", () => {
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       [],
-      {}
+      { locale: "en-US" }
     );
     expect(row["line.item"]).toBe("P000123.B");
   });
@@ -148,16 +148,59 @@ describe("sales line part numbers", () => {
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       entities,
-      {}
+      { locale: "en-US" }
     );
     expect(row["line.serialBatch"]).toBe("41013, 41014");
     expect(row["line.trackedEntityId"]).toBe(
       "sUEpWL7sFEEf7Ya5ZIQ4A, Hq2xK9vLmN3pR7sT1uW4Y"
     );
-    expect(buildPackingSlipEntityVars(entities[0]!)).toEqual({
+    expect(buildPackingSlipEntityVars(entities[0]!, "en-US")).toEqual({
       "line.serialBatch": "41013",
-      "line.trackedEntityId": "sUEpWL7sFEEf7Ya5ZIQ4A"
+      "line.trackedEntityId": "sUEpWL7sFEEf7Ya5ZIQ4A",
+      "line.expirationDate": ""
     });
+  });
+
+  it("prints each batch's expiry in the document locale, and none for a batch without one", () => {
+    const entities = [
+      { id: "te-a", serialBatch: "LOT-A", expirationDate: "2027-01-10" },
+      { id: "te-b", serialBatch: "LOT-B", expirationDate: null }
+    ];
+    const row = buildPackingSlipLineVars(
+      { ...customerPart, partNumberDisplay: null } as never,
+      entities,
+      { locale: "en-US" }
+    );
+    expect(row["line.expirationDate"]).toBe("Jan 10, 2027");
+    expect(
+      buildPackingSlipEntityVars(entities[0]!, "en-US")["line.expirationDate"]
+    ).toBe("Jan 10, 2027");
+    expect(
+      buildPackingSlipEntityVars(entities[1]!, "en-US")["line.expirationDate"]
+    ).toBe("");
+  });
+
+  it("prints the line item's shelf-life type and custom fields, and nothing for another item", () => {
+    const itemFacts = {
+      "item-1": {
+        shelfLifeType: "Fixed Shelf Life",
+        customFields: { cf1: "Yes" }
+      }
+    };
+    const own = buildPackingSlipLineVars(
+      { ...customerPart, itemId: "item-1", partNumberDisplay: null } as never,
+      [],
+      { locale: "en-US", itemFacts }
+    );
+    expect(own["line.shelfLifeType"]).toBe("Fixed Shelf Life");
+    expect(own["line.custom.cf1"]).toBe("Yes");
+    const other = buildPackingSlipLineVars(
+      { ...customerPart, itemId: "item-2", partNumberDisplay: null } as never,
+      [],
+      { locale: "en-US", itemFacts }
+    );
+    expect(other["line.shelfLifeType"]).toBe("");
+    expect(other["line.custom.cf1"]).toBeUndefined();
   });
 });
 

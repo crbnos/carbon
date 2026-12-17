@@ -4710,6 +4710,29 @@ export const getItemShelfLife = defineServiceFn({
 });
 
 /**
+ * Get an item's storage type.
+ *
+ * @remarks
+ * Null when the item has none.
+ *
+ * @mcp read
+ */
+export const getItemStorage = defineServiceFn({
+  input: z.looseObject({ itemId: z.string() }),
+  permission: service.itemRule("View", { id: "itemId" }),
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getItemStorage(
+        ctx.asCaller.supabase,
+        input.itemId as never,
+        ctx.company.id
+      )
+    );
+  }
+});
+
+/**
  * Check whether any input of an item's bill of materials has a managed shelf life.
  *
  * @remarks
@@ -4737,7 +4760,9 @@ export const getBomHasShelfLifeManagedInput = defineServiceFn({
  * Updates the existing pick method of the item at the location and the
  * item's shelf life in one transaction. The default storage unit and custom
  * fields left out are cleared; `sortMethod` left out keeps its stored value.
- * Fails when the item is not the company's.
+ * `storageTypeId` is the item's storage type at every location: null clears
+ * it, left out keeps it. Fails when the item or the storage type is not the
+ * company's.
  *
  * @param shelfLife - The shelf-life policy: mode, days, trigger process and
  *   timing, and whether to calculate from the bill of materials.
@@ -4751,6 +4776,7 @@ export const upsertPickMethodWithShelfLife = defineServiceFn({
     defaultStorageUnitId: z.string().nullable().optional(),
     sortMethod: z.enum(["Default", "FEFO", "FIFO", "LIFO"]).optional(),
     customFields: z.unknown().optional(),
+    storageTypeId: z.string().nullable().optional(),
     shelfLife: z.looseObject({
       mode: z
         .enum(["NotManaged", "Fixed Duration", "Calculated", "Set on Receipt"])

@@ -719,6 +719,55 @@ describe("creating a material", () => {
     expect(await policy()).toBeUndefined();
   });
 
+  test("saves an item's storage type from the inventory card, refuses another company's, and clears it", async () => {
+    const readableId = `${prefix}-MAT-CARD-STORAGE`;
+    const created = await items.createMaterial(ctx(), material(readableId));
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
+    const [ours, theirs] = [`${prefix}-st-frozen`, `${prefix}-st-other`];
+    await db
+      .insertInto("storageType")
+      .values([
+        {
+          id: ours,
+          name: "Frozen",
+          companyId: ids.company,
+          createdBy: "system"
+        },
+        {
+          id: theirs,
+          name: "Frozen",
+          companyId: ids.otherCompany,
+          createdBy: "system"
+        }
+      ])
+      .execute();
+    const card = (storageTypeId: string | null) =>
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" },
+        storageTypeId
+      });
+    const storageType = () =>
+      db
+        .selectFrom("itemStorage")
+        .select("storageTypeId")
+        .where("itemId", "=", itemId)
+        .executeTakeFirst();
+
+    await card(ours);
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await expect(card(theirs)).rejects.toThrow("Storage type not found");
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await card(null);
+    expect(await storageType()).toBeUndefined();
+  });
+
   test("rolls the whole create back when the shelf life is refused, and the ID stays free", async () => {
     const readableId = `${prefix}-MAT-SHELFLIFE`;
 

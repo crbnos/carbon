@@ -271,7 +271,7 @@ msgstr "{0, plural, one {Toutes les lignes correspondantes sont sélectionnées 
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {# bon de commande approuvé.} other {# bons de commande approuvés.}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -283,7 +283,7 @@ msgstr "{0, plural, one {# assignation copiée} other {# assignations copiées}}
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {Impossible d'approuver # bon de commande :} other {Impossible d'approuver # bons de commande :}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -319,7 +319,7 @@ msgstr "{0, plural, one {Retirer ce chemin déconnectera aussi # connexion.} oth
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {# bon de commande ignoré : vous ne pouvez pas l'approuver, ou il n'a plus besoin d'approbation.} other {# bons de commande ignorés : vous ne pouvez pas les approuver, ou ils n'ont plus besoin d'approbation.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1012,7 +1012,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {# ligne correspondante sélectionnée} other {Les # lignes correspondantes sont sélectionnées}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {Approuver # bon de commande} other {Approuver # bons de commande}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {Dissoudre # lot de production} other {Dissoudre # lots de production}}"
@@ -1197,6 +1197,9 @@ msgstr "{issueCount, plural, one {Corrigez le problème ci-dessous et télévers
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# modification} other {# modifications}}"
+
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# article utilise ce type de stockage. Sa suppression efface le type de stockage de l'article.} other {# articles utilisent ce type de stockage. Leur suppression efface leur type de stockage.}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId} : saisissez un numéro de série pour enregistrer les propriétés de la ligne, ou effacez-les."
@@ -4661,6 +4664,9 @@ msgstr "Appliqué à"
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Les montants appliqués, les remises et les passages en perte sont exprimés dans la devise de base de la société ({baseCurrency})."
 
+msgid "Applies at every location."
+msgstr "S'applique à chaque site."
+
 msgid "Applies to"
 msgstr "S'applique à"
 
@@ -4800,7 +4806,7 @@ msgid "Approve all"
 msgstr "Approuver tout"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "Tout approuver ({count})"
 
 msgid "Approve and delete"
 msgstr "Approuver et supprimer"
@@ -4809,10 +4815,10 @@ msgid "Approve and Delete"
 msgstr "Approuver et supprimer"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "Approuver chaque bon de commande correspondant"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "Approuver les bons de commande"
 
 msgid "Approve Request"
 msgstr "Approuver la demande"
@@ -5207,6 +5213,10 @@ msgstr "Êtes-vous sûr de vouloir supprimer l'équipe : {name} du site {locatio
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Êtes-vous sûr de vouloir supprimer le mode d'expédition : {0} ? Cette action ne peut pas être annulée."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Voulez-vous vraiment supprimer le type de stockage : {0} ? {itemsNote} Cette action est irréversible."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -8214,6 +8224,9 @@ msgstr "Comparer les devis des fournisseurs"
 msgid "Compare with current"
 msgstr "Comparer avec l'actuel"
 
+msgid "Compare with field"
+msgstr "Comparer avec le champ"
+
 msgid "Compare with…"
 msgstr "Comparer avec…"
 
@@ -8639,7 +8652,7 @@ msgid "Console Operator Created"
 msgstr "Opérateur console créé"
 
 msgid "Console terminals start the timer"
-msgstr ""
+msgstr "Les terminaux console démarrent le chronomètre"
 
 msgid "Construction in Progress"
 msgstr "Immobilisation en cours de construction"
@@ -12352,7 +12365,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "La matière inutilisée de chaque opération est restituée dès que l'opération est terminée."
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "Chaque bon de commande que vous pouvez approuver est émis et son PDF est enregistré. Les autres sont ignorés. Les fournisseurs ne reçoivent pas d'e-mail."
 
 msgid "Each payment is due on the first day of its period."
 msgstr "Chaque paiement est dû le premier jour de sa période."
@@ -13987,6 +14000,9 @@ msgstr "La péremption débute quand le procédé sélectionné se termine."
 
 msgid "Expiry begins when the selected process starts."
 msgstr "La péremption débute quand le procédé sélectionné démarre."
+
+msgid "Expiry Date"
+msgstr "Date de péremption"
 
 msgid "Expiry trace"
 msgstr "Trace de péremption"
@@ -17153,6 +17169,9 @@ msgstr "Sortie de stock de matière"
 msgid "Issue material (the open element)"
 msgstr "Sortie de stock de matière (l'élément ouvert)"
 
+msgid "Issue material to job"
+msgstr "Sortie de matière vers l'ordre de fabrication"
+
 msgid "Issue Name"
 msgstr "Nom du problème"
 
@@ -17296,6 +17315,9 @@ msgstr "Article"
 
 msgid "Item / Location"
 msgstr "Article / Emplacement"
+
+msgid "Item custom fields"
+msgstr "Champs personnalisés des articles"
 
 msgid "Item filters"
 msgstr "Filtres d'articles"
@@ -21585,7 +21607,7 @@ msgid "No projects yet"
 msgstr "Aucun projet pour l'instant"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "Aucun bon de commande n'a été approuvé : aucun n'attend votre approbation."
 
 msgid "No purchases in this period"
 msgstr "Aucun achat dans cette période"
@@ -23131,6 +23153,9 @@ msgstr "Les opérateurs peuvent utiliser des postes de travail partagés avec au
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Les opérateurs choisissent un motif dans Production → Motifs de pause lorsqu'ils mettent un chronomètre en pause."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Les opérateurs doivent saisir un motif. Le motif est enregistré dans l'historique du lot de production."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Les opérateurs doivent prendre chaque photo obligatoire avant de pouvoir enregistrer l'étape."
 
@@ -23422,9 +23447,6 @@ msgstr "Substitution de classification de {0}"
 
 msgid "Override line {line}"
 msgstr "Substitution de la ligne {line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "La substitution requiert l'autorisation stocks:modification et une raison."
 
 msgid "Override Peg"
 msgstr "Peg de substitution"
@@ -29970,6 +29992,9 @@ msgstr "Paramètres de durée de conservation et de péremption mis à jour"
 msgid "Shelf Life Start Process"
 msgstr "Processus de démarrage de la durée de conservation"
 
+msgid "Shelf Life Type"
+msgstr "Type de durée de conservation"
+
 msgid "Shelf-Life"
 msgstr "Durée de vie"
 
@@ -30896,7 +30921,7 @@ msgid "Start Receipt Quantities at Zero"
 msgstr "Initialiser les quantités de réception à zéro"
 
 msgid "Start the timer on a console terminal"
-msgstr ""
+msgstr "Démarrer le chronomètre sur un terminal console"
 
 msgid "Start Time"
 msgstr "Heure de début"
@@ -32955,7 +32980,7 @@ msgid "The first day of a lease month (day {commencementDay}) where a payment pe
 msgstr "Le premier jour du mois de location (jour {commencementDay}) où une période de paiement commence, après la dernière exécution de location comptabilisée"
 
 msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr ""
+msgstr "La première fois qu'un opérateur ouvre une opération sur un terminal console, son chronomètre démarre : le temps est suivi dès le début du travail."
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "Le nombre fixe d'unités à inspecter à partir de l'avant de chaque lot, quel que soit la taille du lot."

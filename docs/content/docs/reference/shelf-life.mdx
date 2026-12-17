@@ -7,7 +7,7 @@ description: How Carbon stamps expiration dates on tracked stock, and blocks con
 
 Three values control shelf life: an item-level **policy**, a tracked entity's **expiration date**, and a **company-wide rule** for expired stock.
 
-For example, receiving a batch under a **180-day** policy sets its expiration date 180 days later. After that date, Carbon blocks issue to a job unless an authorized user overrides the block.
+For example, receiving a batch under a **180-day** policy sets its expiration date 180 days later. After that date, Carbon blocks issue to a job. Under *BlockWithOverride*, an operator can still issue it by entering a reason.
 
 ## How a date gets set: the three modes
 
@@ -65,7 +65,7 @@ A company-wide **expired-entity policy** governs every material issue and stock 
 | --- | --- |
 | Warn | Allowed, with a warning. |
 | Block | Rejected. *(default)* |
-| BlockWithOverride | Rejected unless the user supplies an override reason. |
+| BlockWithOverride | Rejected unless the operator enters a reason. The reason is saved on the batch's history. |
 
 <Callout type="warn">
 Expiry is **enforced, not cosmetic.** The default policy is **Block**. Consuming or transferring an expired
@@ -74,9 +74,28 @@ wherever stock is consumed or moved (material issues, stock transfers, and maint
 whether the action comes from the office or the floor.
 </Callout>
 
-Picking is **<Term id="fefo">FEFO</Term>-aware**: available tracked entities are offered earliest-expiry-first, so the oldest stock
-leaves first by default. A **near-expiry warning** highlights batches approaching their date in the tracked-entity
-lists; set its lead time (in days) in company settings. Leaving it blank turns the warning badges off.
+Picking follows the item's **pick order** at the location, set on its pick method. *Default* and **<Term id="fefo">FEFO</Term>**
+offer the earliest expiry first, *FIFO* the oldest batch, and *LIFO* the newest. The MES Issue dialog lists batches in
+this order, and its suggestion never takes an expired, allocated, lineside or non-nettable batch. A **near-expiry warning** highlights
+batches approaching their date in the tracked-entity lists; set its lead time (in days) in company settings. Leaving it
+blank turns the warning badges off.
+
+## Printing expiry and shelf-life type
+
+A packing slip prints *"Exp."* and the date under each batch or serial number that has an expiry date. In a
+template, **"Expiry Date"** and **"Shelf Life Type"** are values you can insert on a packing slip line or a
+tracking label. The shelf-life type prints *Fixed Shelf Life* for Fixed Duration, *Inherit From Materials* for
+Calculated, *Entered At Receipt* for Set on Receipt, and nothing when the item has no policy. See
+[document templates](/docs/reference/document-templates#item-values-on-labels-and-packing-slips).
+
+## Storing shelf-life goods
+
+Give an item a **"Storage Type"**, such as Frozen, on its **Inventory** tab. It applies at every location. A
+[storage rule](/docs/reference/storage-rules#comparing-two-fields) can then require that the storage unit's
+storage types include the item's, so a Frozen item received into an Ambient storage unit is refused or warned.
+
+When an item has a default storage unit at a location, every receipt line of it at that location must name a
+storage unit before the receipt posts. See [receipts](/docs/reference/receipts#a-line-needs-a-storage-unit).
 
 ## Company settings
 

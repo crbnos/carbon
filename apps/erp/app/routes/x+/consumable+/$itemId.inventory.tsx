@@ -50,17 +50,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Three waits at most: what needs no location is read while the
   // default location is, and everything that needs it is read together.
-  const [userDefaults, shelfLife, bomHasShelfLifeManagedInput, rulesData] =
-    await Promise.all([
-      locationId ? null : getUserDefaults(client, userId, companyId),
-      api.items.getItemShelfLife({ itemId }),
-      api.items.getBomHasShelfLifeManagedInput({ itemId }).then(dataOrThrow),
-      getStorageRulesDataForTarget(client, {
-        targetType: "item",
-        targetId: itemId,
-        companyId
-      })
-    ]);
+  const [
+    userDefaults,
+    shelfLife,
+    itemStorage,
+    bomHasShelfLifeManagedInput,
+    rulesData
+  ] = await Promise.all([
+    locationId ? null : getUserDefaults(client, userId, companyId),
+    api.items.getItemShelfLife({ itemId }),
+    api.items.getItemStorage({ itemId }).then(dataOrThrow),
+    api.items.getBomHasShelfLifeManagedInput({ itemId }).then(dataOrThrow),
+    getStorageRulesDataForTarget(client, {
+      targetType: "item",
+      targetId: itemId,
+      companyId
+    })
+  ]);
 
   if (userDefaults) {
     if (userDefaults.error) {
@@ -169,6 +175,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     itemStorageUnitQuantities: itemStorageUnitQuantities.data,
     quantities: quantities.data,
     shelfLife: shelfLife.data,
+    storageTypeId: itemStorage?.storageTypeId ?? null,
     bomHasShelfLifeManagedInput,
     trackedEntityExpirations,
     itemId,
@@ -202,6 +209,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     shelfLifeTriggerProcessId,
     shelfLifeTriggerTiming,
     shelfLifeCalculateFromBom,
+    storageTypeId,
     ...pickMethodFields
   } = validation.data;
 
@@ -220,7 +228,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
         triggerProcessId: shelfLifeTriggerProcessId,
         triggerTiming: shelfLifeTriggerTiming,
         calculateFromBom: shelfLifeCalculateFromBom
-      }
+      },
+      storageTypeId: storageTypeId ?? null
     });
   } catch (err) {
     throw redirect(
@@ -246,6 +255,7 @@ export default function ConsumableInventoryRoute() {
     itemStorageUnitQuantities,
     quantities,
     shelfLife,
+    storageTypeId,
     bomHasShelfLifeManagedInput,
     trackedEntityExpirations,
     itemId,
@@ -270,6 +280,7 @@ export default function ConsumableInventoryRoute() {
     shelfLifeTriggerProcessId: shelfLife?.triggerProcessId ?? undefined,
     shelfLifeTriggerTiming: shelfLife?.triggerTiming ?? undefined,
     shelfLifeCalculateFromBom: shelfLife?.calculateFromBom ?? false,
+    storageTypeId: storageTypeId ?? undefined,
     ...getCustomFields(consumableInventory.customFields ?? {})
   };
 

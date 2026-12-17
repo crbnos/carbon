@@ -19,6 +19,7 @@ import { DocumentPage } from "./blocks/DocumentPage";
 import type {
   PackingSlipData,
   PackingSlipDocumentType,
+  PackingSlipItemFacts,
   PackingSlipRentalUnit,
   PackingSlipTrackedEntity
 } from "./blocks/packingSlip";
@@ -42,6 +43,8 @@ interface PackingSlipProps extends PDF {
   shippingMethod: { id: string; name: string };
   terms: JSONContent;
   trackedEntitiesByLine: Record<string, PackingSlipTrackedEntity[]>;
+  /** What a line prints about its item, keyed by item id. */
+  itemFacts?: Record<string, PackingSlipItemFacts>;
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
   template?: DocumentTemplate | null;
@@ -69,6 +72,7 @@ const PackingSlipPDF = ({
   documentType = "packingSlip",
   locale,
   trackedEntitiesByLine,
+  itemFacts,
   rentalUnits,
   thumbnails,
   template,
@@ -133,6 +137,7 @@ const PackingSlipPDF = ({
     shippingMethod,
     terms,
     trackedEntitiesByLine,
+    itemFacts,
     rentalUnits,
     thumbnails,
     theme,

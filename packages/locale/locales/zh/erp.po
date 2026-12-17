@@ -271,7 +271,7 @@ msgstr "{0, plural, one {已选择全部匹配行（约 #）} other {已选择�
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {已审批 # 份采购订单。} other {已审批 # 份采购订单。}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -283,7 +283,7 @@ msgstr "{0, plural, one {已复制 # 个分配} other {已复制 # 个分配}}"
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {无法审批 # 份采购订单:} other {无法审批 # 份采购订单:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -319,7 +319,7 @@ msgstr "{0, plural, one {删除此路径还将断开 # 个连接。} other {删�
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {已跳过 # 份你无权审批或已无需审批的采购订单。} other {已跳过 # 份你无权审批或已无需审批的采购订单。}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1012,7 +1012,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {已选择全部 # 行匹配项} other {已选择全部 # 行匹配项}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {审批 # 份采购订单} other {审批 # 份采购订单}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {关闭 # 生产批次} other {关闭 # 生产批次}}"
@@ -1197,6 +1197,9 @@ msgstr "{issueCount, plural, one {请修正以下问题，然后重新上传完�
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 更改} other {# 更改}}"
+
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# 个物料使用此存储类型。删除后将清除该物料的存储类型。} other {# 个物料使用此存储类型。删除后将清除这些物料的存储类型。}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}：请输入序列号以保存该行的属性，或将其清空。"
@@ -4661,6 +4664,9 @@ msgstr "应用于"
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "已应用金额、折扣和核销金额均以公司基本货币（{baseCurrency}）表示。"
 
+msgid "Applies at every location."
+msgstr "适用于所有地点。"
+
 msgid "Applies to"
 msgstr "适用于"
 
@@ -4800,7 +4806,7 @@ msgid "Approve all"
 msgstr "全部审批"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "全部审批 ({count})"
 
 msgid "Approve and delete"
 msgstr "审批并删除"
@@ -4809,10 +4815,10 @@ msgid "Approve and Delete"
 msgstr "审批并删除"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "审批所有匹配的采购订单"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "审批采购订单"
 
 msgid "Approve Request"
 msgstr "审批请求"
@@ -5207,6 +5213,10 @@ msgstr "您确定要删除班次：{name} 从 {locationName}？此操作无法�
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "确定要删除发货方式：{0}吗？此操作无法撤消。"
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "确定要删除存储类型：{0}？{itemsNote} 此操作无法撤销。"
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -8214,6 +8224,9 @@ msgstr "比较供应商报价"
 msgid "Compare with current"
 msgstr "与当前比较"
 
+msgid "Compare with field"
+msgstr "与字段比较"
+
 msgid "Compare with…"
 msgstr "与…比较"
 
@@ -8639,7 +8652,7 @@ msgid "Console Operator Created"
 msgstr "控制台操作员已创建"
 
 msgid "Console terminals start the timer"
-msgstr ""
+msgstr "控制台终端启动计时器"
 
 msgid "Construction in Progress"
 msgstr "在建工程"
@@ -12352,7 +12365,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "每个工序的未使用原材料在工序完成后立即退回。"
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "你有权审批的每份订单都会标记为已下达并保存其 PDF，其余订单将被跳过。不会向供应商发送邮件。"
 
 msgid "Each payment is due on the first day of its period."
 msgstr "每个付款在其期间的第一天到期。"
@@ -13987,6 +14000,9 @@ msgstr "有效期在选定的工艺完成时开始。"
 
 msgid "Expiry begins when the selected process starts."
 msgstr "有效期从选定的流程开始时开始。"
+
+msgid "Expiry Date"
+msgstr "有效期日期"
 
 msgid "Expiry trace"
 msgstr "有效期追踪"
@@ -17153,6 +17169,9 @@ msgstr "领料"
 msgid "Issue material (the open element)"
 msgstr "领料（未结元素）"
 
+msgid "Issue material to job"
+msgstr "向工单领料"
+
 msgid "Issue Name"
 msgstr "问题名称"
 
@@ -17296,6 +17315,9 @@ msgstr "物品"
 
 msgid "Item / Location"
 msgstr "物品 / 位置"
+
+msgid "Item custom fields"
+msgstr "物料自定义字段"
 
 msgid "Item filters"
 msgstr "项目筛选器"
@@ -21585,7 +21607,7 @@ msgid "No projects yet"
 msgstr "还没有项目"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "未审批任何采购订单：所选订单均不在等待你审批。"
 
 msgid "No purchases in this period"
 msgstr "此期间无采购"
@@ -23131,6 +23153,9 @@ msgstr "操作员可以使用带有PIN身份验证的共享工作站。"
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "操作员暂停计时器时，需从“生产 → 暂停原因”中选择原因。"
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "操作员必须填写原因。该原因将保存在生产批次的历史记录中。"
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "操作员必须拍摄每张必需的照片后才能记录该步骤。"
 
@@ -23422,9 +23447,6 @@ msgstr "覆盖 {0} 的分类"
 
 msgid "Override line {line}"
 msgstr "覆盖行{line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "覆盖需要库存管理:更新权限和原因。"
 
 msgid "Override Peg"
 msgstr "覆盖关联"
@@ -29970,6 +29992,9 @@ msgstr "保质期和有效期设置已更新"
 msgid "Shelf Life Start Process"
 msgstr "保质期开始流程"
 
+msgid "Shelf Life Type"
+msgstr "保质期类型"
+
 msgid "Shelf-Life"
 msgstr "保质期"
 
@@ -30896,7 +30921,7 @@ msgid "Start Receipt Quantities at Zero"
 msgstr "收货数量从零开始"
 
 msgid "Start the timer on a console terminal"
-msgstr ""
+msgstr "在控制台终端上启动计时器"
 
 msgid "Start Time"
 msgstr "开始时间"
@@ -32955,7 +32980,7 @@ msgid "The first day of a lease month (day {commencementDay}) where a payment pe
 msgstr "租赁月份的第一天（第 {commencementDay} 天），即付款期开始的日期，在最后一次已过账的租赁运行之后"
 
 msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr ""
+msgstr "操作员首次在控制台终端上打开工序时，计时器即开始计时，因此从开工时刻起便开始记录时间。"
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "从每批前面检查的固定单位数，与批量大小无关。"

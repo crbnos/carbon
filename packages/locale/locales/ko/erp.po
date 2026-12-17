@@ -271,7 +271,7 @@ msgstr "{0, plural, one {일치하는 모든 행이 선택됨(약 #)} other {일
 
 #. placeholder {0}: approved.length
 msgid "{0, plural, one {Approved # purchase order.} other {Approved # purchase orders.}}"
-msgstr ""
+msgstr "{0, plural, one {발주서 #건을 승인했습니다.} other {발주서 #건을 승인했습니다.}}"
 
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Complete or cancel the # job that took costs before Carbon recorded them.} other {Complete or cancel the # jobs that took costs before Carbon recorded them.}}"
@@ -283,7 +283,7 @@ msgstr "{0, plural, one {# 개의 할당 복사됨} other {# 개의 할당 복�
 
 #. placeholder {0}: failed.length
 msgid "{0, plural, one {Could not approve # purchase order:} other {Could not approve # purchase orders:}}"
-msgstr ""
+msgstr "{0, plural, one {발주서 #건을 승인하지 못했습니다:} other {발주서 #건을 승인하지 못했습니다:}}"
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
@@ -319,7 +319,7 @@ msgstr "{0, plural, one {이 경로를 제거하면 연결 #개도 함께 끊깁
 
 #. placeholder {0}: skipped.length
 msgid "{0, plural, one {Skipped # you cannot approve or that no longer needs approval.} other {Skipped # you cannot approve or that no longer need approval.}}"
-msgstr ""
+msgstr "{0, plural, one {#건을 건너뛰었습니다. 승인 권한이 없거나 더 이상 승인이 필요하지 않은 건입니다.} other {#건을 건너뛰었습니다. 승인 권한이 없거나 더 이상 승인이 필요하지 않은 건입니다.}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1012,7 +1012,7 @@ msgid "{count, plural, one {All # matching row selected} other {All # matching r
 msgstr "{count, plural, one {일치하는 #행 모두 선택됨} other {일치하는 #행 모두 선택됨}}"
 
 msgid "{count, plural, one {Approve # purchase order} other {Approve # purchase orders}}"
-msgstr ""
+msgstr "{count, plural, one {발주서 #건 승인} other {발주서 #건 승인}}"
 
 msgid "{count, plural, one {Dissolve # batch} other {Dissolve # batches}}"
 msgstr "{count, plural, one {배치 # 해제} other {배치 # 해제}}"
@@ -1197,6 +1197,9 @@ msgstr "{issueCount, plural, one {아래 문제를 수정한 후 전체 파일�
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 변경} other {# 변경}}"
+
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {이 보관 유형을 사용하는 품목이 #개 있습니다. 삭제하면 해당 품목의 보관 유형이 지워집니다.} other {이 보관 유형을 사용하는 품목이 #개 있습니다. 삭제하면 해당 품목들의 보관 유형이 지워집니다.}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: 라인의 속성을 저장하려면 시리얼 번호를 입력하거나, 속성을 지우십시오."
@@ -4661,6 +4664,9 @@ msgstr "적용 대상"
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "적용된 금액, 할인 금액 및 대손 처리 금액은 회사 기본 통화({baseCurrency})로 표시됩니다."
 
+msgid "Applies at every location."
+msgstr "모든 사업장에 적용됩니다."
+
 msgid "Applies to"
 msgstr "적용 대상"
 
@@ -4800,7 +4806,7 @@ msgid "Approve all"
 msgstr "모두 승인"
 
 msgid "Approve all ({count})"
-msgstr ""
+msgstr "전체 승인 ({count})"
 
 msgid "Approve and delete"
 msgstr "승인 후 삭제"
@@ -4809,10 +4815,10 @@ msgid "Approve and Delete"
 msgstr "승인 후 삭제"
 
 msgid "Approve every matching purchase order"
-msgstr ""
+msgstr "조건에 맞는 발주서 전체 승인"
 
 msgid "Approve Purchase Orders"
-msgstr ""
+msgstr "발주서 승인"
 
 msgid "Approve Request"
 msgstr "요청 승인"
@@ -5207,6 +5213,10 @@ msgstr "교대조를 삭제하시겠습니까: {name} (사업장: {locationName}
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "배송 방법 {0}을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "보관 유형 {0}을(를) 삭제하시겠습니까? {itemsNote} 이 작업은 되돌릴 수 없습니다."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -8214,6 +8224,9 @@ msgstr "공급업체 견적 비교"
 msgid "Compare with current"
 msgstr "현재와 비교"
 
+msgid "Compare with field"
+msgstr "필드와 비교"
+
 msgid "Compare with…"
 msgstr "…와 비교"
 
@@ -8639,7 +8652,7 @@ msgid "Console Operator Created"
 msgstr "콘솔 작업자가 생성되었습니다"
 
 msgid "Console terminals start the timer"
-msgstr ""
+msgstr "콘솔 터미널에서 타이머 시작"
 
 msgid "Construction in Progress"
 msgstr "진행 중인 건설"
@@ -12352,7 +12365,7 @@ msgid "Each operation's unused material returns as soon as the operation is done
 msgstr "각 작업의 미사용 재료는 해당 작업이 완료되는 즉시 반환됩니다."
 
 msgid "Each order you can approve is released and its PDF stored. The rest are skipped. Suppliers are not emailed."
-msgstr ""
+msgstr "승인할 수 있는 발주서는 각각 발행되고 PDF가 저장됩니다. 나머지는 건너뜁니다. 공급업체에는 이메일이 발송되지 않습니다."
 
 msgid "Each payment is due on the first day of its period."
 msgstr "각 지불은 해당 기간의 첫 날에 만기됩니다."
@@ -13987,6 +14000,9 @@ msgstr "유통기한은 선택된 공법이 완료될 때 시작됩니다."
 
 msgid "Expiry begins when the selected process starts."
 msgstr "유통기한은 선택된 공법이 시작될 때 시작됩니다."
+
+msgid "Expiry Date"
+msgstr "유통기한 날짜"
 
 msgid "Expiry trace"
 msgstr "유통기한 추적"
@@ -17153,6 +17169,9 @@ msgstr "불출 자재"
 msgid "Issue material (the open element)"
 msgstr "불출 자재(열린 요소)"
 
+msgid "Issue material to job"
+msgstr "작업 지시에 자재 불출"
+
 msgid "Issue Name"
 msgstr "이슈 이름"
 
@@ -17296,6 +17315,9 @@ msgstr "품목"
 
 msgid "Item / Location"
 msgstr "항목 / 위치"
+
+msgid "Item custom fields"
+msgstr "품목 사용자 정의 필드"
 
 msgid "Item filters"
 msgstr "품목 필터"
@@ -21585,7 +21607,7 @@ msgid "No projects yet"
 msgstr "아직 프로젝트가 없습니다"
 
 msgid "No purchase orders were approved: none of them are waiting for your approval."
-msgstr ""
+msgstr "승인된 발주서가 없습니다: 회원님의 승인을 기다리는 발주서가 없습니다."
 
 msgid "No purchases in this period"
 msgstr "이 기간에 구매가 없습니다"
@@ -23131,6 +23153,9 @@ msgstr "작업자는 PIN 인증을 통해 공유 워크스테이션을 사용할
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "작업자는 타이머를 일시 중지할 때 생산 → 일시 중지 사유에서 사유를 선택합니다."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "작업자는 사유를 입력해야 합니다. 사유는 배치 이력에 저장됩니다."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "작업자는 단계를 기록하기 전에 필수 사진을 모두 촬영해야 합니다."
 
@@ -23422,9 +23447,6 @@ msgstr "{0}의 분류 재정의"
 
 msgid "Override line {line}"
 msgstr "라인 {line} 재정의"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "재정의는 inventory:update 권한과 사유가 필요합니다."
 
 msgid "Override Peg"
 msgstr "재정의 고정"
@@ -29970,6 +29992,9 @@ msgstr "보존 기간 및 유통기한 설정 업데이트됨"
 msgid "Shelf Life Start Process"
 msgstr "보존 기간 시작 공법"
 
+msgid "Shelf Life Type"
+msgstr "보존 기간 유형"
+
 msgid "Shelf-Life"
 msgstr "유통기한"
 
@@ -30896,7 +30921,7 @@ msgid "Start Receipt Quantities at Zero"
 msgstr "입고 수량을 0으로 시작"
 
 msgid "Start the timer on a console terminal"
-msgstr ""
+msgstr "콘솔 터미널에서 타이머 시작"
 
 msgid "Start Time"
 msgstr "시작 시간"
@@ -32955,7 +32980,7 @@ msgid "The first day of a lease month (day {commencementDay}) where a payment pe
 msgstr "마지막 전기됨 리스 실행 후 지불 기간이 시작되는 리스 월의 첫 날(일 {commencementDay})"
 
 msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr ""
+msgstr "작업자가 콘솔 터미널에서 공정을 처음 열면 타이머가 시작되어, 작업이 시작되는 순간부터 시간이 기록됩니다."
 
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "로트 크기와 관계없이 각 로트의 앞부분에서 검사할 고정된 유닛 수입니다."

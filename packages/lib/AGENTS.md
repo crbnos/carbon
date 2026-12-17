@@ -28,6 +28,7 @@ cd packages/lib && pnpm exec vitest list
 - Who holds a work center's machine time: `src/production/occupancy.ts`; the one-job guard is `startMachineProductionEvent` (`src/production/event-writes.ts`).
 - Tracked materials before output, for the MES and the ERP's `completeOperation`: the read is `getRequiredScanShortfall` in `src/production/required-scans-read.ts`, the rule `unissuedTrackedMaterials` in `src/production/required-scans.ts`.
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
+- What an item prints on a label or packing slip (revision, tracking type, shelf-life type, formatted item custom fields): `loadItemPrintFacts`. A tracked entity's whole label row: `loadProductLabelItems`. Both in `src/item-print-facts.server.ts`; every ERP and MES label route and the print queue call the second. `labelFactsClient` reads as the service role for an employee (as `bypassRls` would), so a label never depends on the printer's module permissions, and under an API key's own grants. The pure formatting and the label's tracking choice (`labelTrackingType`) are `src/item-print-facts.ts`; the loader's company filters are tested in `tests/integration/platform/item-print-facts.test.ts`.
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 

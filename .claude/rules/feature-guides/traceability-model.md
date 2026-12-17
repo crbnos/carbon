@@ -2,6 +2,7 @@
 paths:
   - "packages/database/supabase/migrations/*tracked*.sql"
   - "packages/utils/src/{batch-split,batch-merge,entity-drain,pick-guards}.ts"
+  - "packages/database/src/{pick-order,pick-order-reads}.ts"
   - "apps/erp/app/routes/x+/traceability+/**"
   - "apps/mes/app/services/operations.service.ts"
   - "packages/lib/src/production/event-writes.ts"

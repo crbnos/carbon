@@ -19,7 +19,8 @@ import { documentTemplateValidator } from "~/modules/settings/settings.models";
 import { listPreviewEntities } from "~/modules/settings/settings.service";
 import {
   customFieldNames,
-  DOCUMENT_TERMS_FIELD
+  DOCUMENT_TERMS_FIELD,
+  documentCustomFieldTables
 } from "~/modules/settings/settings.utils";
 import { getCustomFieldsSchemas } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
@@ -35,6 +36,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
 
   const documentType = documentTemplateTypeSchema.parse(params.type);
+  const fieldTables = documentCustomFieldTables(documentType);
 
   const [
     stored,
@@ -47,9 +49,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   ] = await Promise.all([
     api.settings.getDocumentTemplate({ documentType }),
     api.settings.getDocumentSections({}),
-    // Custom field definitions for this record type, to offer as insertable
-    // blocks. The customField `table` matches the document type.
-    getCustomFieldsSchemas(client, { companyId, table: documentType }),
+    // Custom fields to offer: header tables as blocks, item tables as variables.
+    Promise.all(
+      [...new Set([...fieldTables.header, ...fieldTables.rows])].map((table) =>
+        getCustomFieldsSchemas(client, { companyId, table })
+      )
+    ),
     // Recent records to optionally preview against live data.
     listPreviewEntities(client, companyId, documentType),
     // Company terms setting — seeds the Terms block when it has no content.
@@ -65,10 +70,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       undefined)
     : undefined;
 
-  const customFields = customFieldNames(
-    customFieldSchemas.data ?? [],
-    documentType
-  );
+  const schemas = customFieldSchemas.flatMap((schema) => schema.data ?? []);
+  const customFields = customFieldNames(schemas, fieldTables.header);
+  const itemCustomFields = customFieldNames(schemas, fieldTables.rows);
 
   const { blocks, theme, settings, headerSectionId, footerSectionId } =
     resolveTemplate(
@@ -99,6 +103,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       config: (s as { config?: Record<string, unknown> }).config
     })),
     customFields,
+    itemCustomFields,
     previewEntities,
     termsSeed,
     hasWatermark: Boolean(
@@ -129,6 +134,7 @@ export default function DocumentTemplateRoute() {
     footerSectionId,
     sections,
     customFields,
+    itemCustomFields,
     previewEntities,
     termsSeed,
     hasWatermark,
@@ -148,6 +154,7 @@ export default function DocumentTemplateRoute() {
       initialFooterSectionId={footerSectionId}
       sections={sections}
       customFields={customFields}
+      itemCustomFields={itemCustomFields}
       previewEntities={previewEntities}
       termsSeed={termsSeed as JSONContent | undefined}
       hasWatermark={hasWatermark}

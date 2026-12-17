@@ -296,6 +296,8 @@ const TRACKING_LABEL_MERGE_FIELDS = [
   value("label.number", "Serial / Batch Number", "Label"),
   value("label.trackedEntityId", "Tracked Entity ID", "Label"),
   value("label.travelerUrl", "Traveler Link", "Label"),
+  value("label.expirationDate", "Expiry Date", "Label"),
+  value("item.shelfLifeType", "Shelf Life Type", "Item"),
   value("company.name", "Company Name", "Company"),
   value("company.city", "Company City", "Company"),
   value("company.country", "Company Country", "Company")
@@ -368,6 +370,8 @@ const LINE = {
   orderQuantity: figure("line.orderQuantity", "Ordered Quantity", "Line"),
   serialBatch: locked("line.serialBatch", "Serial / Batch Number", "Line"),
   trackedEntityId: locked("line.trackedEntityId", "Tracked Entity ID", "Line"),
+  expirationDate: locked("line.expirationDate", "Expiry Date", "Line"),
+  shelfLifeType: value("line.shelfLifeType", "Shelf Life Type", "Line"),
   // A summary row per tax component (`taxComponent`).
   taxName: locked("tax.name", "Tax Component", "Tax"),
   taxRate: locked("tax.rate", "Tax Component Rate", "Tax"),
@@ -526,6 +530,8 @@ export const LINE_MERGE_FIELDS = {
     LINE.unit,
     LINE.serialBatch,
     LINE.trackedEntityId,
+    LINE.expirationDate,
+    LINE.shelfLifeType,
     value("unit.name", "Rental Unit Name", "Rental Unit"),
     value("unit.assetId", "Rental Asset ID", "Rental Unit"),
     figure("unit.quantity", "Rental Quantity", "Rental Unit"),
@@ -555,6 +561,39 @@ export function getLineMergeFields(
       documentType
     ] ?? [];
   return row ? fields.filter((f) => f.token.startsWith(`${row}.`)) : fields;
+}
+
+/**
+ * The variable an item custom field prints as in a text, or null where it cannot
+ * print: a packing slip line row, or anywhere on a tracking label.
+ */
+export function itemCustomFieldToken(
+  documentType: string,
+  row: string | undefined,
+  fieldId: string
+): string | null {
+  if (documentType === "packingSlip" && row === "line") {
+    return `${ITEM_CUSTOM_FIELD_PREFIX.packingSlip}${fieldId}`;
+  }
+  if (documentType === "trackingLabel") {
+    return `${ITEM_CUSTOM_FIELD_PREFIX.trackingLabel}${fieldId}`;
+  }
+  return null;
+}
+
+/** The prefix of an item custom field variable, per document that prints one. */
+export const ITEM_CUSTOM_FIELD_PREFIX = {
+  packingSlip: "line.custom.",
+  trackingLabel: "item.custom."
+} as const;
+
+/**
+ * The field id an item custom field variable names, or null. An id is word
+ * characters, as `TOKEN_RE` reads a variable: base58 (`VCE7bU3N3hmDy3QSZF1hs8`)
+ * or a legacy `cf_…`.
+ */
+export function itemCustomFieldId(token: string): string | null {
+  return /^(?:line|item)\.custom\.(\w+)$/.exec(token)?.[1] ?? null;
 }
 
 /** The variable names one document type offers, as a type. */

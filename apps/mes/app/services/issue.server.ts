@@ -3,16 +3,22 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { getCompanyTimeZone } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import {
+  greedyFillAllocation,
+  type SuggestedAllocationLot
+} from "@carbon/database/pick-order";
+import { readPickOrderPool } from "@carbon/database/pick-order-reads";
 import { EPSILON, round } from "@carbon/database/precision";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
+import { getDatabaseClient } from "./database.server";
 import { erpPosting } from "./erp";
-import {
-  getJobOperationIssueScope,
-  getSuggestedAllocationForMaterial
-} from "./inventory.service";
+import { getJobOperationIssueScope } from "./inventory.service";
 import { issueTrackedEntityValidator } from "./models";
 import {
   abilityBlockRefusal,
@@ -21,6 +27,37 @@ import {
 import { resolveWorkUnit } from "./work-unit.server";
 
 const logger = getLogger("mes", "issue");
+
+/**
+ * The lots the pick order takes first for `quantity` of an item at a
+ * location: the pick-order pool (`readPickOrderPool`), filled greedily. Empty
+ * when nothing is available or the quantity is not positive.
+ */
+export async function suggestIssueLots(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    itemId: string;
+    companyId: string;
+    locationId: string;
+    quantity: number;
+    /** The job's stripes in draw order (`getJobOperationIssueScope`); common stock when omitted. */
+    projectIds?: (string | null)[];
+  }
+): Promise<SuggestedAllocationLot[]> {
+  if (args.quantity <= 0) return [];
+  // The issue posting's expired-batch gate uses the company's day: suggest what it accepts.
+  const today = datetime
+    .today(await getCompanyTimeZone(db, args.companyId))
+    .toString();
+  const { lots } = await readPickOrderPool(db, {
+    companyId: args.companyId,
+    itemId: args.itemId,
+    locationId: args.locationId,
+    projectIds: args.projectIds ?? [null],
+    today
+  });
+  return greedyFillAllocation(lots, args.quantity);
+}
 
 type Caller = { companyId: string; userId: string };
 type Refusal = { success: false; message: string };
@@ -196,7 +233,12 @@ export async function issueScannedItem(
   deps: {
     client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
     post: typeof erpPosting;
-  } = { client: getCarbonServiceRole(), post: erpPosting }
+    db: () => Kysely<KyselyDatabase>;
+  } = {
+    client: getCarbonServiceRole(),
+    post: erpPosting,
+    db: getDatabaseClient
+  }
 ): Promise<
   | {
       success: true;
@@ -329,7 +371,7 @@ export async function issueScannedItem(
     companyId
   });
   const lots = scope.locationId
-    ? await getSuggestedAllocationForMaterial(serviceRole, {
+    ? await suggestIssueLots(deps.db(), {
         itemId,
         companyId,
         locationId: scope.locationId,
