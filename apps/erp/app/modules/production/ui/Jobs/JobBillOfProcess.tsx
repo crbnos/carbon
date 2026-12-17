@@ -137,6 +137,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { useIsDefaultOperationDescription } from "~/components/Form/Process";
@@ -1676,12 +1677,19 @@ function StepsForm({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={null}
-                companyId={companyId}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={companyId}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <SlidesEditor
@@ -2334,12 +2342,19 @@ function StepsListItem({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={attribute.photoCaptures}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <JobStepSlides step={attribute} isDisabled={isDisabled} />
             <JobStepParts
