@@ -11,7 +11,6 @@
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { compareQueueCards, queueCardKey } from "./queue-order";
 
@@ -102,38 +101,13 @@ export function nextJobAllows(
   return next.operationIds.includes(operationId);
 }
 
-/**
- * The operations among `operationIds` with any production event. A failed
- * read counts as no time (fail open).
- */
-export async function startedOperationIds(
-  client: Client,
-  companyId: string,
-  operationIds: string[]
-): Promise<Set<string>> {
-  const started = new Set<string>();
-  if (operationIds.length === 0) return started;
-  // Chunked so each PostgREST URL stays short.
-  const reads = await Promise.all(
-    chunkArray(operationIds, 150).map((chunk) =>
-      client
-        .from("productionEvent")
-        .select("jobOperationId")
-        .eq("companyId", companyId)
-        .in("jobOperationId", chunk)
-    )
+/** The queue's operations with any production event on them. */
+export function startedOperationIds(
+  queue: { id: string; hasProductionEvents: boolean | null }[]
+): Set<string> {
+  return new Set(
+    queue.filter((row) => row.hasProductionEvents).map((row) => row.id)
   );
-  for (const read of reads) {
-    if (read.error) {
-      log.warning("Could not read the operations' production events", {
-        companyId,
-        error: read.error
-      });
-      continue;
-    }
-    for (const row of read.data ?? []) started.add(row.jobOperationId);
-  }
-  return started;
 }
 
 /** What blocks a Start: the work center's next job, by readable id, and the work center. */
@@ -313,14 +287,9 @@ async function queueBlock(
   }
 
   const rows = queue.data ?? [];
-  const started = await startedOperationIds(
-    client,
-    companyId,
-    rows.filter((row) => row.operationStatus === "Ready").map((row) => row.id)
-  );
   return nextJobBlockOf({
     queue: rows,
-    started,
+    started: startedOperationIds(rows),
     workCenterId,
     workCenterName: workCenter.name,
     jobOperationId

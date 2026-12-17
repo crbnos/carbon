@@ -157,6 +157,11 @@ msgstr "{0} hurda edildi"
 msgid "{0} Scrapped"
 msgstr "{0} Hurdaya Çıkarılmış"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} eksik"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Aktif"
 
@@ -504,6 +509,9 @@ msgstr "Başarısız birimleri tahsis et"
 
 msgid "Allocate units"
 msgstr "Birimleri tahsis et"
+
+msgid "Already picked"
+msgstr "Zaten toplandı"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
@@ -1029,6 +1037,9 @@ msgstr "Parçanın ayrıntıları yüklenemedi."
 msgid "Could not look up this label. Try again."
 msgstr "Bu etiket aranamadı. Tekrar deneyin."
 
+msgid "Could not look up this scan"
+msgstr "Bu taramanın bilgisi alınamadı"
+
 msgid "Could not take the photo"
 msgstr "Fotoğraf çekilemedi"
 
@@ -1415,6 +1426,9 @@ msgstr "Malzeme talepleri yüklenemedi"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Adım kayıtları yüklenemedi. Bunu kapatıp yeniden deneyin."
+
 msgid "Failed to process image"
 msgstr "Görüntüyü işlemede başarısız oldu"
 
@@ -1564,6 +1578,9 @@ msgstr "{0}. adıma git: {1} (bitti)"
 
 msgid "goes to {feeds}"
 msgstr "{feeds} tarafına gider"
+
+msgid "Grab"
+msgstr "Al"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "{source} konumundan al · bu istasyon için {onHand} içinden {free} kaldı"
@@ -1793,6 +1810,9 @@ msgstr "Set {kit}"
 
 msgid "Kit rack"
 msgstr "Set rafı"
+
+msgid "Kits"
+msgstr "Setler"
 
 msgid "kits to build"
 msgstr "oluşturulacak setler"
@@ -2385,6 +2405,9 @@ msgstr "Bu lokasyonda istasyon yok"
 msgid "No stations match"
 msgstr "Eşleşen istasyon yok"
 
+msgid "No steps recorded for this serial number"
+msgstr "Bu seri numarası için kayıtlı adım yok"
+
 msgid "No stock"
 msgstr "Stok yok"
 
@@ -2402,6 +2425,9 @@ msgstr "Adet yok"
 
 msgid "No unit selected"
 msgstr "Adet seçilmedi"
+
+msgid "No value recorded"
+msgstr "Kayıtlı değer yok"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Bu ürün için depoda kayıtlı stok bulunmamaktadır. Sayım yeniden yapılana kadar eldeki stok negatif olabilir, ancak yine de alabilirsiniz."
@@ -2453,6 +2479,12 @@ msgstr "Bu operasyonda yok"
 
 msgid "Not on the list: describe it below"
 msgstr "Listede yok: aşağıda açıklayın"
+
+msgid "Not on this list"
+msgstr "Bu listede yok"
+
+msgid "Not picked"
+msgstr "Toplanmadı"
 
 msgid "Not scheduled"
 msgstr "Planlanmamış"
@@ -2534,8 +2566,14 @@ msgstr "Yolda"
 msgid "one combined lot · planned"
 msgstr "bir birleştirilmiş Lot · planlandı"
 
+msgid "One less"
+msgstr "Bir azalt"
+
 msgid "One less {label}"
 msgstr "Bir {label} azalt"
+
+msgid "One more"
+msgstr "Bir ekle"
 
 msgid "One more {label}"
 msgstr "Bir {label} artır"
@@ -2765,6 +2803,7 @@ msgstr "Birimin fotoğrafları, ERP iş emri ile paylaşılmış."
 msgid "Pick"
 msgstr "Topla"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Toplama {0}"
@@ -2801,6 +2840,11 @@ msgstr "Alındı"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Toplandı (eksik): {quantityPicked}{unitSuffix} / {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "{0}{1} toplandı"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3273,6 +3317,9 @@ msgstr "Seçmek için bir göz etiketini tara"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
 
+msgid "Scan any item on the list to pick it."
+msgstr "Toplamak için listedeki herhangi bir stok kartını tarayın."
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Aldığınız her birini tarayın. {job} iş emrine gider: istasyonda taranacak bir şey yok."
 
@@ -3281,6 +3328,9 @@ msgstr "Aldığınız her birini tarayın. {job} iş emrindeki {unit} birimine g
 
 msgid "Scan in these parts first"
 msgstr "Önce bu parçaları tara"
+
+msgid "Scan it again."
+msgstr "Tekrar tarayın."
 
 msgid "Scan or enter a serial"
 msgstr "Seri numarasını tara veya gir"
@@ -3311,6 +3361,9 @@ msgstr "Aldığınız gözü tarayın veya aşağıdan seçin."
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "Aldığınız gözü tarayın veya aşağıdan seçin. {job} iş emrine verilir."
+
+msgid "Scan the next item to continue."
+msgstr "Devam etmek için sonraki stok kartını tarayın."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Yedek seri numaralarını ve partileri tarayarak girin."
@@ -3786,6 +3839,9 @@ msgstr "Bu sayfada kal"
 msgid "step {stepNumber}: {name}"
 msgstr "adım {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Adım Kayıtları"
+
 msgid "Steps"
 msgstr "Adımlar"
 
@@ -3896,6 +3952,9 @@ msgstr "Bir gün seçerek {selectedLabel} için süre ekleyin. Bir çubuğun alt
 
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Eklemek için bir parçaya dokunun. Bir tane daha eklemek için tekrar dokunun."
+
+msgid "Tap or scan to continue"
+msgstr "Devam etmek için dokunun veya tarayın"
 
 msgid "Tap the ruined parts"
 msgstr "Hurda olan parçalara dokunun"
@@ -4082,6 +4141,9 @@ msgstr "Bu iş emri duraklatıldı"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "Bu etiket bu şirketteki bir birime ait değil"
+
+msgid "This list is closed"
+msgstr "Bu liste kapatıldı"
 
 msgid "This lot is expired and can't be picked."
 msgstr "Bu lot'un süresi doldu ve toplanamaz."
@@ -4416,6 +4478,9 @@ msgstr "Doğrula"
 
 msgid "View"
 msgstr "Görüntüle"
+
+msgid "View file"
+msgstr "Dosyayı görüntüle"
 
 msgid "View maintenance dispatch"
 msgstr "Bakım emrini Görüntüle"

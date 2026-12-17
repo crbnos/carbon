@@ -114035,10 +114035,12 @@ export type Database = {
         Returns: {
           assignee: string;
           batchReadableId: string;
+          completedSeconds: number;
           conflictReason: string;
           customerName: string;
           description: string;
           hasConflict: boolean;
+          hasProductionEvents: boolean;
           id: string;
           itemDescription: string;
           itemReadableId: string;
@@ -114054,6 +114056,7 @@ export type Database = {
           laborUnit: Database["public"]["Enums"]["factor"];
           machineTime: number;
           machineUnit: Database["public"]["Enums"]["factor"];
+          openProductionEvents: Json;
           operationDueDate: string;
           operationOrder: number;
           operationOrderType: Database["public"]["Enums"]["methodOperationOrder"];
