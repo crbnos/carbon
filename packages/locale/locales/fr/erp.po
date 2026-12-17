@@ -2714,6 +2714,21 @@ msgstr "Une étape ne peut démarrer que lorsque les étapes dont elle dépend s
 msgid "A step needs a name."
 msgstr "Une étape doit avoir un nom."
 
+msgid "A stock transfer is created"
+msgstr "Un transfert de stock est créé"
+
+msgid "A stock transfer is deleted"
+msgstr "Un transfert de stock est supprimé"
+
+msgid "A stock transfer's assignee changes"
+msgstr "L’assigné d’un transfert de stock change"
+
+msgid "A stock transfer's location changes"
+msgstr "Le site d’un transfert de stock change"
+
+msgid "A stock transfer's status changes"
+msgstr "Le statut d’un transfert de stock change"
+
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Une réservation stockée d'un poste de travail ou d'un opérateur pour la durée planifiée d'une opération — le résultat matérialisé d'une exécution de planning, et ce que la Prévision affiche."
 
@@ -5820,11 +5835,17 @@ msgstr "Appliquer automatiquement"
 msgid "Auto arrange"
 msgstr "Arrangement automatique"
 
+msgid "Auto release"
+msgstr "Lancement automatique"
+
 msgid "Auto Release"
 msgstr "Lancement automatique"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Le lancement automatique doit être activé pour lancer un ordre de fabrication automatiquement"
+
+msgid "Auto start job"
+msgstr "Démarrage automatique de l’ordre de fabrication"
 
 msgid "Auto Start Job"
 msgstr "Démarrage automatique du travail"
@@ -8323,8 +8344,14 @@ msgstr "Terminé"
 msgid "Completed <0/>"
 msgstr "Terminé <0/>"
 
+msgid "Completed at"
+msgstr "Terminé le"
+
 msgid "Completed At"
 msgstr "Complété le"
+
+msgid "Completed barcode override"
+msgstr "Substitution du code-barres terminé"
 
 msgid "Completed date"
 msgstr "Date de réalisation"
@@ -15198,6 +15225,9 @@ msgstr "Stock non affecté à un ordre de fabrication ou à une commande"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Stock non affecté à un ordre de fabrication ou à une commande. {0} si le stock engagé était utilisé"
+
+msgid "From storage unit"
+msgstr "Depuis l’unité de stockage"
 
 msgid "From Storage Unit"
 msgstr "Unité de stockage source"
@@ -25786,6 +25816,9 @@ msgstr "Achat à la commande"
 msgid "Purchase Unit of Measure"
 msgstr "Unité de mesure d'achat"
 
+msgid "Purchase unit of measure code"
+msgstr "Code de l’unité de mesure d’achat"
+
 msgid "Purchase Unit:"
 msgstr "Unité d'achat :"
 
@@ -27506,6 +27539,9 @@ msgstr "Le remplacement du PDF supprime tous les placements de bulles sur ce doc
 
 msgid "Replenishment"
 msgstr "Réapprovisionnement"
+
+msgid "Replenishment level"
+msgstr "Niveau de réapprovisionnement"
 
 msgid "Replenishment Level"
 msgstr "Niveau de réapprovisionnement"
@@ -31464,6 +31500,9 @@ msgstr "Taille du stock — p. ex. épaisseur de tôle ou diamètre de barre"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Stock qu'aucun projet ne possède. Un projet avec stock de projet utilise son propre stock d'abord puis celui-ci ; tous les autres besoins, comme une expédition de vente, utilisent uniquement celui-ci."
+
+msgid "Stock transfer"
+msgstr "Transfert de stock"
 
 msgid "Stock Transfer"
 msgstr "Transfert de stock"

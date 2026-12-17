@@ -2714,6 +2714,21 @@ msgstr "只有当其依赖的步骤已完成或已取消时，步骤才能开始
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
 
+msgid "A stock transfer is created"
+msgstr "库存调拨单已创建"
+
+msgid "A stock transfer is deleted"
+msgstr "库存调拨单已删除"
+
+msgid "A stock transfer's assignee changes"
+msgstr "库存调拨单的经办人变更"
+
+msgid "A stock transfer's location changes"
+msgstr "库存调拨单的地点变更"
+
+msgid "A stock transfer's status changes"
+msgstr "库存调拨单的状态变更"
+
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "工作中心或操作员在某个工序预定时间段内的预约记录——排程运行的物化输出，也是预测显示的内容。"
 
@@ -5820,11 +5835,17 @@ msgstr "自动应用"
 msgid "Auto arrange"
 msgstr "自动排列"
 
+msgid "Auto release"
+msgstr "自动下达"
+
 msgid "Auto Release"
 msgstr "自动下达"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "必须启用自动下达才能自动启动工单"
+
+msgid "Auto start job"
+msgstr "自动开始工单"
 
 msgid "Auto Start Job"
 msgstr "自动启动作业"
@@ -8323,8 +8344,14 @@ msgstr "已完成"
 msgid "Completed <0/>"
 msgstr "已完成 <0/>"
 
+msgid "Completed at"
+msgstr "完成时间"
+
 msgid "Completed At"
 msgstr "完成于"
+
+msgid "Completed barcode override"
+msgstr "完成条码覆盖"
 
 msgid "Completed date"
 msgstr "完成日期"
@@ -15198,6 +15225,9 @@ msgstr "未被任何工单或订单占用的库存"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "未被任何工单或订单占用的库存。若使用已承诺库存，则为 {0}"
+
+msgid "From storage unit"
+msgstr "来自存储单元"
 
 msgid "From Storage Unit"
 msgstr "从存储单元"
@@ -25786,6 +25816,9 @@ msgstr "按订单采购"
 msgid "Purchase Unit of Measure"
 msgstr "采购计量单位"
 
+msgid "Purchase unit of measure code"
+msgstr "采购计量单位代码"
+
 msgid "Purchase Unit:"
 msgstr "采购单位："
 
@@ -27506,6 +27539,9 @@ msgstr "替换PDF将移除此文件上的所有气泡位置。特性行及其值
 
 msgid "Replenishment"
 msgstr "补货"
+
+msgid "Replenishment level"
+msgstr "补货水位"
 
 msgid "Replenishment Level"
 msgstr "补货水位"
@@ -31464,6 +31500,9 @@ msgstr "库存尺寸 — 例如 板材厚度或棒材直径"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "没有项目拥有的库存。具有项目库存的项目首先提取其自己的库存，然后提取该库存；其他每个需求（如销售发货）仅提取该库存。"
+
+msgid "Stock transfer"
+msgstr "库存调拨"
 
 msgid "Stock Transfer"
 msgstr "库存调拨"

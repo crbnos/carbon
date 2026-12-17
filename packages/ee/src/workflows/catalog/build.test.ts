@@ -164,6 +164,47 @@ describe("buildCatalog — entity properties", () => {
     ).toThrow(/foreign key points at "person"/);
   });
 
+  it("types an unwatched column from its declared ref", () => {
+    const built = buildCatalog(
+      {
+        ...registry,
+        order: { ...registry.order!, refs: { supplierId: "person" } }
+      },
+      {},
+      {},
+      {},
+      schema,
+      testPages
+    );
+    expect(built.entities.order?.supplierId).toEqual({
+      kind: "entity",
+      of: "person"
+    });
+  });
+
+  it("rejects an unwatched ref on a missing column or one the schema already notes", () => {
+    const problems = validateCatalogInputs(
+      {
+        ...registry,
+        order: {
+          ...registry.order!,
+          refs: { ghostId: "person", buyerId: "person", approved: "ghost" }
+        }
+      },
+      {},
+      {},
+      {},
+      schema
+    );
+    expect(problems).toEqual([
+      expect.stringMatching(/"ghostId", which is not a property/),
+      expect.stringMatching(/"buyerId", which already has a foreign key note/),
+      expect.stringMatching(
+        /"ghost" on column "approved", which is not a registry entity/
+      )
+    ]);
+  });
+
   it("throws when a declared ref is not a registry entity", () => {
     expect(() =>
       buildCatalog(

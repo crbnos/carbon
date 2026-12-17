@@ -2714,6 +2714,21 @@ msgstr "Krok może zostać uruchomiony dopiero wtedy, gdy kroki, od których zal
 msgid "A step needs a name."
 msgstr "Krok wymaga nazwy."
 
+msgid "A stock transfer is created"
+msgstr "Przesunięcie zapasu zostało utworzone"
+
+msgid "A stock transfer is deleted"
+msgstr "Przesunięcie zapasu zostało usunięte"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Zmienia się osoba przypisana do przesunięcia zapasu"
+
+msgid "A stock transfer's location changes"
+msgstr "Zmienia się lokalizacja przesunięcia zapasu"
+
+msgid "A stock transfer's status changes"
+msgstr "Zmienia się status przesunięcia zapasu"
+
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Zapisana rezerwacja stanowiska roboczego lub operatora dla przedziału czasowego umieszczenia jednej operacji — zmaterializowany wynik przebiegu harmonogramu i to, co rysuje Prognoza."
 
@@ -5820,11 +5835,17 @@ msgstr "Automatyczne zastosowanie"
 msgid "Auto arrange"
 msgstr "Automatyczne rozmieszczenie"
 
+msgid "Auto release"
+msgstr "Automatyczne zwolnienie"
+
 msgid "Auto Release"
 msgstr "Automatyczne zwolnienie"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Aby automatycznie uruchomić zadanie, należy włączyć automatyczne zwolnienie"
+
+msgid "Auto start job"
+msgstr "Automatycznie uruchamiaj zlecenie produkcyjne"
 
 msgid "Auto Start Job"
 msgstr "Automatyczne uruchomienie zadania"
@@ -8323,8 +8344,14 @@ msgstr "Ukończone"
 msgid "Completed <0/>"
 msgstr "Zakończono <0/>"
 
+msgid "Completed at"
+msgstr "Data zakończenia"
+
 msgid "Completed At"
 msgstr "Ukończono o"
+
+msgid "Completed barcode override"
+msgstr "Nadpisanie kodu kreskowego przy zakończeniu"
 
 msgid "Completed date"
 msgstr "Data ukończenia"
@@ -15198,6 +15225,9 @@ msgstr "Ze stanu, którego żadne zlecenie ani zamówienie nie zarezerwowało"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Ze stanu, którego żadne zlecenie ani zamówienie nie zarezerwowało. {0}, gdyby użyto zarezerwowanego stanu"
+
+msgid "From storage unit"
+msgstr "Z jednostki magazynowej"
 
 msgid "From Storage Unit"
 msgstr "Z jednostki magazynowej"
@@ -25786,6 +25816,9 @@ msgstr "Zakup pod zamówienie"
 msgid "Purchase Unit of Measure"
 msgstr "Jednostka miary zakupu"
 
+msgid "Purchase unit of measure code"
+msgstr "Kod jednostki miary zakupu"
+
 msgid "Purchase Unit:"
 msgstr "Jednostka zakupu:"
 
@@ -27506,6 +27539,9 @@ msgstr "Zastąpienie PDF-a usuwa wszystkie umieszczenia balonów na tym dokumenc
 
 msgid "Replenishment"
 msgstr "Uzupełnianie"
+
+msgid "Replenishment level"
+msgstr "Poziom uzupełnienia"
 
 msgid "Replenishment Level"
 msgstr "Poziom uzupełnienia"
@@ -31464,6 +31500,9 @@ msgstr "Wymiar zapasu — np. grubość arkusza lub średnica pręta"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Zapas, który żaden projekt nie posiada. Projekt z zapasem projektowym najpierw wykorzystuje swój zapas, a potem ten; każde inne zapotrzebowanie, takie jak wysyłka sprzedaży, wykorzystuje tylko ten."
+
+msgid "Stock transfer"
+msgstr "Przesunięcie zapasu"
 
 msgid "Stock Transfer"
 msgstr "Przesunięcie zapasu"

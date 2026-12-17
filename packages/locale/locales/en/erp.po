@@ -2714,6 +2714,21 @@ msgstr "A step can start only when the steps it depends on are done or canceled.
 msgid "A step needs a name."
 msgstr "A step needs a name."
 
+msgid "A stock transfer is created"
+msgstr "A stock transfer is created"
+
+msgid "A stock transfer is deleted"
+msgstr "A stock transfer is deleted"
+
+msgid "A stock transfer's assignee changes"
+msgstr "A stock transfer's assignee changes"
+
+msgid "A stock transfer's location changes"
+msgstr "A stock transfer's location changes"
+
+msgid "A stock transfer's status changes"
+msgstr "A stock transfer's status changes"
+
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 
@@ -5820,11 +5835,17 @@ msgstr "Auto apply"
 msgid "Auto arrange"
 msgstr "Auto arrange"
 
+msgid "Auto release"
+msgstr "Auto release"
+
 msgid "Auto Release"
 msgstr "Auto Release"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Auto release must be enabled to start a job automatically"
+
+msgid "Auto start job"
+msgstr "Auto start job"
 
 msgid "Auto Start Job"
 msgstr "Auto Start Job"
@@ -8323,8 +8344,14 @@ msgstr "Completed"
 msgid "Completed <0/>"
 msgstr "Completed <0/>"
 
+msgid "Completed at"
+msgstr "Completed at"
+
 msgid "Completed At"
 msgstr "Completed At"
+
+msgid "Completed barcode override"
+msgstr "Completed barcode override"
 
 msgid "Completed date"
 msgstr "Completed date"
@@ -15198,6 +15225,9 @@ msgstr "From stock no job or order has claimed"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "From stock no job or order has claimed. {0} if committed stock were used"
+
+msgid "From storage unit"
+msgstr "From storage unit"
 
 msgid "From Storage Unit"
 msgstr "From Storage Unit"
@@ -25786,6 +25816,9 @@ msgstr "Purchase to Order"
 msgid "Purchase Unit of Measure"
 msgstr "Purchase Unit of Measure"
 
+msgid "Purchase unit of measure code"
+msgstr "Purchase unit of measure code"
+
 msgid "Purchase Unit:"
 msgstr "Purchase Unit:"
 
@@ -27506,6 +27539,9 @@ msgstr "Replacing the PDF removes all balloon placements on this document. Chara
 
 msgid "Replenishment"
 msgstr "Replenishment"
+
+msgid "Replenishment level"
+msgstr "Replenishment level"
 
 msgid "Replenishment Level"
 msgstr "Replenishment Level"
@@ -31464,6 +31500,9 @@ msgstr "Stock size — e.g. sheet thickness or bar diameter"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
+
+msgid "Stock transfer"
+msgstr "Stock transfer"
 
 msgid "Stock Transfer"
 msgstr "Stock Transfer"

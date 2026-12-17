@@ -2714,6 +2714,21 @@ msgstr "단계는 선행 단계가 완료되거나 취소되어야만 시작할 
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
 
+msgid "A stock transfer is created"
+msgstr "재고 이송이 생성됨"
+
+msgid "A stock transfer is deleted"
+msgstr "재고 이송이 삭제됨"
+
+msgid "A stock transfer's assignee changes"
+msgstr "재고 이송의 담당자가 변경됨"
+
+msgid "A stock transfer's location changes"
+msgstr "재고 이송의 사업장이 변경됨"
+
+msgid "A stock transfer's status changes"
+msgstr "재고 이송의 상태가 변경됨"
+
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "작업장 또는 작업자의 한 공정의 배치 시간 범위에 대한 저장된 예약 — 일정 생성 실행의 구체화된 결과물이며, 예측이 표시하는 대상입니다."
 
@@ -5820,11 +5835,17 @@ msgstr "자동 적용"
 msgid "Auto arrange"
 msgstr "자동 정렬"
 
+msgid "Auto release"
+msgstr "자동 릴리스"
+
 msgid "Auto Release"
 msgstr "자동 릴리스"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "작업 지시를 자동으로 시작하려면 자동 릴리스를 활성화해야 합니다"
+
+msgid "Auto start job"
+msgstr "작업 지시 자동 시작"
 
 msgid "Auto Start Job"
 msgstr "작업 자동 시작"
@@ -8323,8 +8344,14 @@ msgstr "완료됨"
 msgid "Completed <0/>"
 msgstr "완료됨 <0/>"
 
+msgid "Completed at"
+msgstr "완료 일시"
+
 msgid "Completed At"
 msgstr "완료 시각"
+
+msgid "Completed barcode override"
+msgstr "완료 바코드 재정의"
 
 msgid "Completed date"
 msgstr "완료 날짜"
@@ -15198,6 +15225,9 @@ msgstr "어떤 작업 지시나 주문에도 할당되지 않은 재고"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "어떤 작업 지시나 주문에도 할당되지 않은 재고 기준. 할당된 재고를 사용하면 {0}"
+
+msgid "From storage unit"
+msgstr "출발 보관 단위"
 
 msgid "From Storage Unit"
 msgstr "보관 단위에서"
@@ -25786,6 +25816,9 @@ msgstr "주문 구매"
 msgid "Purchase Unit of Measure"
 msgstr "구매 단위"
 
+msgid "Purchase unit of measure code"
+msgstr "구매 단위 코드"
+
 msgid "Purchase Unit:"
 msgstr "구매 단위:"
 
@@ -27506,6 +27539,9 @@ msgstr "PDF를 교체하면 이 문서의 모든 풍선 배치가 제거됩니�
 
 msgid "Replenishment"
 msgstr "보충"
+
+msgid "Replenishment level"
+msgstr "보충 수준"
 
 msgid "Replenishment Level"
 msgstr "보충 레벨"
@@ -31464,6 +31500,9 @@ msgstr "재고 크기 — 예: 시트 두께 또는 막대 지름"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "어떤 프로젝트도 소유하지 않은 재고. 프로젝트 재고가 있는 프로젝트는 먼저 자신의 재고를 그리고 나서 이것을 그립니다. 영업 출하와 같은 다른 모든 소요량은 이것만 그립니다."
+
+msgid "Stock transfer"
+msgstr "재고 이송"
 
 msgid "Stock Transfer"
 msgstr "재고 이송"
