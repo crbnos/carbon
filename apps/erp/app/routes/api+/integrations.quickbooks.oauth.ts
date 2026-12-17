@@ -25,8 +25,11 @@ import {
   integrationPlanRefusal,
   upsertCompanyIntegration
 } from "~/modules/settings/settings.service";
-import type { IntegrationErrorCode } from "~/modules/settings/settings.utils";
-import { integrationErrorSearch } from "~/modules/settings/settings.utils";
+import {
+  type IntegrationErrorCode,
+  integrationErrorSearch,
+  type SharedIntegrationErrorCode
+} from "~/modules/settings/settings.utils";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
@@ -38,7 +41,7 @@ const logger = getLogger("erp", "quickbooks", "oauth");
 
 /** Back to the integrations page, which words the reason. */
 function connectionFailed(
-  reason: IntegrationErrorCode<"quickbooks">,
+  reason: IntegrationErrorCode<"quickbooks"> | SharedIntegrationErrorCode,
   stateCookie: string
 ) {
   return redirectExternal(
@@ -114,10 +117,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       integrationId: QuickBooks.id
     })
   ) {
-    return redirectExternal(
-      `${getAppUrl()}${path.to.integrations}?error=plan-required&integration=${QuickBooks.id}`,
-      { headers: { "Set-Cookie": consumedState.cookie } }
-    );
+    return connectionFailed("plan-required", consumedState.cookie);
   }
 
   try {
