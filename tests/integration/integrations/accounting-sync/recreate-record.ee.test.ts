@@ -7,10 +7,10 @@
 // accounting-sync-retries.test.ts.
 
 import { persistIntegrationSecrets } from "@carbon/ee/integrations/secrets";
-import { type Company, seedBatch, USER } from "@tests/helpers/company";
+import { type Company, USER } from "@tests/helpers/company";
+import { withoutTriggers } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 import { afterAll, vi } from "vitest";
 import * as settings from "~/modules/settings/settings.server";
 
@@ -41,8 +41,7 @@ afterAll(() => vi.unstubAllGlobals());
 /** A QuickBooks company with a failed push of the invoice linked to 177. */
 async function failedPush(company: Company, linkedOrganizationId = "realm") {
   const id = `${company.prefix}-op`;
-  await seedBatch(company, async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+  await withoutTriggers(company.db, async (trx) => {
     await trx
       .insertInto("companyIntegration")
       .values({
@@ -155,8 +154,7 @@ test("a record is not created again while another sync of it is queued", async (
   company
 }) => {
   const id = await failedPush(company);
-  await seedBatch(company, async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+  await withoutTriggers(company.db, async (trx) => {
     await trx
       .insertInto("accountingSyncOperation")
       .values({
