@@ -145,8 +145,45 @@ test("a record is created again only once QuickBooks says it is gone, in its own
   expect(await recreate(theirs)).toBeRefused({ category: "rule" });
   expect(await state(otherCompany, theirs)).toEqual(["Failed", DELETED_ID]);
 
-  expect(await recreate(ours)).toBeOk({ count: 1, to: "Pending" });
+  expect(await recreate(ours)).toBeOk({ id: ours, status: "Pending" });
   expect(await state(company, ours)).toEqual(["Pending", undefined]);
+});
+
+// A second create of the same record would make two in QuickBooks.
+test("a record is not created again while another sync of it is queued", async ({
+  as,
+  company
+}) => {
+  const id = await failedPush(company);
+  await seedBatch(company, async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("accountingSyncOperation")
+      .values({
+        id: `${company.prefix}-queued`,
+        companyId: company.companyId,
+        integration: "quickbooks",
+        entityType: "invoice",
+        entityId: `${company.prefix}-invoice`,
+        direction: "push-to-accounting",
+        trigger: "event",
+        status: "Pending",
+        attemptCount: 0,
+        idempotencyKey: `${company.prefix}-queued`,
+        createdBy: USER
+      })
+      .execute();
+  });
+  answer = () => fault("610", 400);
+
+  expect(
+    await settings.recreateSyncedRecord(as.employee(EDIT), { id })
+  ).toBeRefused({
+    category: "rule",
+    message:
+      "A sync of this record is already queued. Wait for it to finish, then try again."
+  });
+  expect(await state(company, id)).toEqual(["Failed", DELETED_ID]);
 });
 
 // Another QuickBooks company never had the record, so it reads as deleted.

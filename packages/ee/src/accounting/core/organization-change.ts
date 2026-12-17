@@ -11,6 +11,11 @@ import {
 import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  lockIntegrationState,
+  patchIntegrationStateIn
+} from "../../integrations/state-transaction";
+import { pendingOrganizationChange } from "./models";
 
 /**
  * Whether the integration holds any link in this company: a record, account,
@@ -81,5 +86,45 @@ export async function clearOrganizationLinks(
       operations: operations.length,
       tieOutCells: tieOutCells.length
     };
+  });
+}
+
+/**
+ * Start fresh with the organization the integration is connected to, in one
+ * transaction: clear the previous organization's links
+ * (`clearOrganizationLinks`), then link the integration to the connected one
+ * with sync off. It runs under the integration's state lock, so a reconnect
+ * cannot land between the check and the write, and a failed write leaves the
+ * links as they were.
+ *
+ * @returns What was cleared, or null when no change is pending: the links
+ * already belong to the connected organization.
+ */
+export async function startFreshWithConnectedOrganization(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; integration: string; userId: string }
+): Promise<{ links: number; operations: number; tieOutCells: number } | null> {
+  return withTransaction(db, async (trx) => {
+    await lockIntegrationState(trx, args.companyId, args.integration);
+    const row = await trx
+      .selectFrom("companyIntegration")
+      .select("metadata")
+      .where("companyId", "=", args.companyId)
+      .where("id", "=", args.integration)
+      .executeTakeFirst();
+    const change = pendingOrganizationChange(row?.metadata);
+    if (!change) return null;
+
+    const cleared = await clearOrganizationLinks(trx, args);
+    // Only these two keys: the credentials and every other setting stay as
+    // the connection left them.
+    await patchIntegrationStateIn(trx, args.companyId, args.integration, {
+      metadata: {
+        "settings.syncEnabled": false,
+        "settings.linkedOrganizationId": change.connected
+      },
+      updatedBy: args.userId
+    });
+    return cleared;
   });
 }

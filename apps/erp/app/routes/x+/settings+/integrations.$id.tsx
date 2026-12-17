@@ -37,6 +37,7 @@ import {
   getSyncOperations,
   getTaxCodeMappings,
   getUnmappedSlottedDimensionValues,
+  HISTORY_SEND_PROVIDERS,
   isAccountingSyncEnabled,
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadRequiredMappingAccountIds,
@@ -1132,11 +1133,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         delegatedFamilies,
         // Decided here: the constant's module is server-only.
         dailySummary: DAILY_SUMMARY_PROVIDERS.has(integrationId ?? ""),
+        historySend: HISTORY_SEND_PROVIDERS.has(integrationId ?? ""),
         settings: {
           families: resolvedPostingSettings.families,
           sourceTypes: resolvedPostingSettings.sourceTypes,
           periodLockPolicy: resolvedPostingSettings.periodLockPolicy,
-          lockDate: resolvedPostingSettings.lockDate,
+          // The form posts what it shows, and the save takes a day only.
+          lockDate: resolvedPostingSettings.lockDate?.slice(0, 10),
           syncFromDate: resolvedPostingSettings.syncFromDate?.slice(0, 10)
         },
         quickBooksOptions:
@@ -2007,6 +2010,7 @@ export default function IntegrationRoute() {
           mappingReadiness={postingSync.mappingReadiness}
           delegatedFamilies={postingSync.delegatedFamilies}
           dailySummary={postingSync.dailySummary}
+          historySend={postingSync.historySend}
           quickBooksOptions={postingSync.quickBooksOptions}
         />
       )

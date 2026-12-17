@@ -277,11 +277,16 @@ function getEntityReference(operation: SyncActivityOperation): {
   };
 }
 
-/** The Trigger column, on screen and in the CSV. */
+/** The Trigger column in the CSV; `TriggerLabel` is the screen's. */
 export function formatTrigger(trigger: string): string {
   // Stored for a webhook and for the poll that reads the provider's changes.
   if (trigger === "webhook") return "Provider change";
   return trigger.charAt(0).toUpperCase() + trigger.slice(1);
+}
+
+function TriggerLabel({ trigger }: { trigger: string }) {
+  if (trigger === "webhook") return <Trans>Provider change</Trans>;
+  return <>{formatTrigger(trigger)}</>;
 }
 
 /**
@@ -306,11 +311,13 @@ function getAvailableTransitions(status: SyncOperationStatus): {
 
 /**
  * The failure a person resolves by creating the record again in QuickBooks,
- * the one provider that reports it.
+ * the one provider that reports it. The operation only acts on QuickBooks.
  */
 function canRecreate(operation: SyncActivityOperation): boolean {
   return (
-    operation.status === "Failed" && operation.errorCode === "REMOTE_NOT_FOUND"
+    operation.integration === "quickbooks" &&
+    operation.status === "Failed" &&
+    operation.errorCode === "REMOTE_NOT_FOUND"
   );
 }
 
@@ -350,7 +357,11 @@ export function SyncActivity({
       }
     }
   });
-  const isTransitioning = fetcher.state !== "idle";
+  const recreateFetcher = useAction({
+    onSuccess: () => toast.success(t`Queued record for creation in QuickBooks`)
+  });
+  const isTransitioning =
+    fetcher.state !== "idle" || recreateFetcher.state !== "idle";
 
   // The tab's data (operations, tie-out, reconciliation) lives in the
   // route loader, so a manual refresh re-runs the loader in place.
@@ -373,12 +384,12 @@ export function SyncActivity({
 
   const submitRecreate = useCallback(
     (id: string) => {
-      fetcher.submit(
+      recreateFetcher.submit(
         { intent: "recreate-synced-record", id },
         { method: "post" }
       );
     },
-    [fetcher]
+    [recreateFetcher]
   );
 
   const setStatusFilter = useCallback(
@@ -600,7 +611,7 @@ export function SyncActivity({
                         </div>
                       </Td>
                       <Td className="px-4 whitespace-nowrap text-sm">
-                        {formatTrigger(operation.trigger)}
+                        <TriggerLabel trigger={operation.trigger} />
                       </Td>
                       <Td className="px-4 text-right text-sm tabular-nums">
                         {operation.attemptCount}
@@ -1024,7 +1035,7 @@ function SyncOperationDetailDrawer({
               )}
             </Detail>
             <Detail label={t`Trigger`}>
-              {formatTrigger(operation.trigger)}
+              <TriggerLabel trigger={operation.trigger} />
             </Detail>
             <Detail label={t`Attempts`}>
               <span className="tabular-nums">{operation.attemptCount}</span>

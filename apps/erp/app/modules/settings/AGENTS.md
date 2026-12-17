@@ -13,6 +13,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 - Browser flows: `tests/e2e/settings/`; what a test can make and do: `tests/e2e/records/settings/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - The database guards of a base-currency change and of document edits: `tests/integration/sql/base-currency-change.test.sql`, `tests/integration/sql/document-edit-authz.test.sql`.
+- Creating again a record deleted in QuickBooks (`recreateSyncedRecord`): `tests/integration/integrations/accounting-sync/recreate-record.ee.test.ts`.
 - What a backup covers and what a purge removes: `tests/integration/platform/backup-scope.test.ts`, `tests/integration/platform/purge-company.test.ts`.
 
 ## Rules no test proves yet
@@ -23,8 +24,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A company has one template per document type (`upsertDocumentTemplate`).
 - Deactivating an integration runs its uninstall step and drops its cached health (`deactivateCompanyIntegration`).
 - Marking an integration installed never overwrites its stored settings (`markIntegrationInstalled`).
-- An accounting integration's sync switch stays off while it is connected to another ledger company than its links were made in, or to a ledger in another home currency (`setIntegrationSyncEnabled`, `syncSwitchBlockers`); `resetIntegrationLinks` starts fresh with the connected company.
-- A record deleted in QuickBooks is created again only when a person asks and QuickBooks says it is gone (`recreateSyncedRecord`).
+- An accounting integration's sync switch stays off while it is connected to another ledger company than its links were made in, or to a ledger in another home currency (`setIntegrationSyncEnabled`, `syncSwitchBlockers`).
 - Clearing an item group's planning owner deletes the row (`upsertItemPostingGroupResponsibility`).
 - Writing the missing journals needs Edit on settings and on journal entries (`writeMissingJournals`).
 

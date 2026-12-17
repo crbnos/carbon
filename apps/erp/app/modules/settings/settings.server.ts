@@ -49,7 +49,6 @@ import {
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
-  clearOrganizationLinks,
   enabledPostingUses,
   getAccountingIntegration,
   getProviderIntegration,
@@ -61,11 +60,11 @@ import {
   pendingOrganizationChange,
   POSTING_POLICY,
   ProviderID,
-  type QboProvider,
   type RecreateRemoteOutcome,
   recreateDeletedRemote,
   resolvePostingSyncSettings,
   sentTaxDirections,
+  startFreshWithConnectedOrganization,
   suggestAccountMatchesWithAI,
   syncSwitchBlockerMessage,
   syncSwitchBlockers,
@@ -3334,7 +3333,7 @@ export const recreateSyncedRecord = defineServiceFn({
           companyId,
           integration,
           metadata
-        ) as QboProvider;
+        );
         return recreateDeletedRemote(ctx.asSystem.pg, {
           companyId,
           integration,
@@ -3354,7 +3353,7 @@ export const recreateSyncedRecord = defineServiceFn({
     if (result.value !== "queued") {
       return new RuleRefusal({ message: RECREATE_REFUSALS[result.value] });
     }
-    return { count: 1, to: "Pending" as const };
+    return { id, status: "Pending" as const };
   }
 });
 
@@ -3841,44 +3840,37 @@ export const resetIntegrationLinks = defineServiceFn({
         message: "Failed to load integration settings"
       });
     }
-    const change = pendingOrganizationChange(existing.metadata);
-    if (!change) {
-      return new RuleRefusal({
+    const alreadyLinked = () =>
+      new RuleRefusal({
         message:
           "The integration's links already belong to the connected company"
       });
-    }
+    if (!pendingOrganizationChange(existing.metadata)) return alreadyLinked();
 
+    // Checked again under the integration's lock: a reconnect or a second
+    // start since the read above changes what is pending.
     const cleared = await Result.tryPromise({
       try: () =>
-        clearOrganizationLinks(ctx.asSystem.pg, {
+        startFreshWithConnectedOrganization(ctx.asSystem.pg, {
           companyId: ctx.company.id,
           integration: integrationId,
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
         new InternalFailure({
-          message: "Failed to clear the integration's links",
+          message: "Failed to start fresh with the connected company",
           cause
         })
     });
     if (cleared.isErr()) return cleared.error;
+    if (!cleared.value) return alreadyLinked();
 
-    const saved = await service.saveIntegrationMetadata(
-      ctx,
+    await service.clearCompanyIntegrationCache(ctx.company.id);
+    await service.invalidateIntegrationHealthCache(
       integrationId,
-      existing.active,
-      {
-        ...existing.metadata,
-        settings: {
-          ...existing.settings,
-          syncEnabled: false,
-          linkedOrganizationId: change.connected
-        }
-      },
-      "Failed to link the integration to the connected company"
+      ctx.company.id
     );
-    return saved ?? cleared.value;
+    return cleared.value;
   }
 });
 
@@ -3895,10 +3887,13 @@ export const resetIntegrationLinks = defineServiceFn({
  * Receivables, payables, credit memos and supplier credits each go as
  * documents, as journals or not at all; a family that changes mode sends
  * nothing dated before the day it changed. A posting into a locked provider
- * period is parked or redated, and `lockDate` is the provider's lock date:
- * null clears it, left out it is kept. `paymentDetail`, `keepPartyNames`,
- * `matchPartiesByEmail` and `debitMemos` are QuickBooks Online's, off until
- * turned on and kept when left out. Keys this form does not own (the weekly reconciliation's) are kept.
+ * period is parked or redated, and `lockDate` (YYYY-MM-DD) is the provider's
+ * lock date: null clears it, left out it is kept. `syncFromDate` (YYYY-MM-DD)
+ * is the go-live date, only for QuickBooks Online, and kept when left out.
+ * `paymentDetail`, `keepPartyNames`, `matchPartiesByEmail` and `debitMemos`
+ * are QuickBooks Online's, off until turned on and kept when left out. Another
+ * integration refuses the QuickBooks Online fields. Keys this form does not
+ * own (the weekly reconciliation's) are kept.
  *
  * @mcp
  */
@@ -3918,9 +3913,9 @@ export const updatePostingSync = defineServiceFn({
     familyCreditMemo: z.enum(["documents", "journals", "none"]),
     familySupplierCredit: z.enum(["documents", "journals", "none"]),
     periodLockPolicy: z.enum(["park", "redate"]),
-    lockDate: z.string().nullable().optional(),
+    lockDate: z.iso.date().nullable().optional(),
     /** Go-live date: history from it is what "Send history" sends. */
-    syncFromDate: z.string().optional(),
+    syncFromDate: z.iso.date().optional(),
     /** A pulled payment keeps its deposit account and check number, and a sent
      *  one settles all its documents in one QuickBooks payment. */
     paymentDetail: z.boolean().optional(),
@@ -3934,6 +3929,34 @@ export const updatePostingSync = defineServiceFn({
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
+    // The app's form shows these fields only for the providers that read them.
+    if (
+      input.syncFromDate !== undefined &&
+      !HISTORY_SEND_PROVIDERS.has(input.integrationId)
+    ) {
+      return new RuleRefusal({
+        message: "syncFromDate is only for QuickBooks Online"
+      });
+    }
+    const quickBooksOnly = (
+      [
+        "paymentDetail",
+        "keepPartyNames",
+        "matchPartiesByEmail",
+        "debitMemos"
+      ] as const
+    ).filter((field) => input[field] !== undefined);
+    if (
+      quickBooksOnly.length > 0 &&
+      input.integrationId !== ProviderID.QUICKBOOKS
+    ) {
+      return new RuleRefusal({
+        message: `${quickBooksOnly.join(", ")} ${
+          quickBooksOnly.length === 1 ? "is" : "are"
+        } only for QuickBooks Online`
+      });
+    }
+
     const sent = new Map(
       input.sourceTypeConfigs.map((config) => {
         const [sourceType, granularity, state] = config.split("|");

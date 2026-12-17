@@ -91,6 +91,8 @@ type PostingSyncSettingsProps = {
   delegatedFamilies?: Partial<Record<LedgerFamily, string>>;
   /** Whether this provider can take a day's journals as one summary entry. */
   dailySummary?: boolean;
+  /** Whether this provider sends history from a go-live date. */
+  historySend?: boolean;
   /** The options only QuickBooks Online has; null for another provider. */
   quickBooksOptions?: {
     paymentDetail: boolean;
@@ -202,6 +204,7 @@ export function PostingSyncSettings({
   mappingReadiness,
   delegatedFamilies = {},
   dailySummary = true,
+  historySend = false,
   quickBooksOptions = null
 }: PostingSyncSettingsProps) {
   const { t } = useLingui();
@@ -559,16 +562,16 @@ export function PostingSyncSettings({
           </p>
         </section>
 
-        <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
-          <DatePicker name="syncFromDate" label={t`Go-live date`} />
-          <p className="text-xs text-muted-foreground">
-            <Trans>
-              Set to the day sync is first turned on. Automatic sync sends
-              nothing dated before it. Send history sends what was posted from
-              it, and earlier documents still open.
-            </Trans>
-          </p>
-        </section>
+        {historySend && (
+          <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
+            <DatePicker name="syncFromDate" label={t`Go-live date`} />
+            <p className="text-xs text-muted-foreground">
+              <Trans>
+                Automatic sync sends nothing dated before this date.
+              </Trans>
+            </p>
+          </section>
+        )}
       </DrawerBody>
       <DrawerFooter>
         <HStack>

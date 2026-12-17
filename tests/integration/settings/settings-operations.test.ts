@@ -805,14 +805,19 @@ describe("managing the companies of a group", () => {
 
 describe("an accounting integration", () => {
   const INTEGRATIONS = { "settings.integrations": "all" } as const;
-  const connect = (company: Company, stored: Record<string, unknown>) =>
+  const connect = (
+    company: Company,
+    stored: Record<string, unknown>,
+    id = "xero",
+    metadata: Record<string, unknown> = { tenantId: "t-1" }
+  ) =>
     seedBatch(company, (trx) =>
       trx
         .insertInto("companyIntegration")
         .values({
-          id: "xero",
+          id,
           active: true,
-          metadata: JSON.stringify({ tenantId: "t-1", settings: stored }),
+          metadata: JSON.stringify({ ...metadata, settings: stored }),
           companyId: company.companyId
         })
         .execute()
@@ -907,11 +912,15 @@ describe("an accounting integration", () => {
     as,
     company
   }) => {
-    await connect(company, { syncEnabled: true });
+    await connect(company, { syncEnabled: true }, "quickbooks");
     const ctx = as.employee(INTEGRATIONS);
     const save = async (options: Record<string, boolean>) => {
       expect(
-        await settings.updatePostingSync(ctx, { ...POSTING, ...options })
+        await settings.updatePostingSync(ctx, {
+          ...POSTING,
+          integrationId: "quickbooks",
+          ...options
+        })
       ).toBeOk();
       const { paymentDetail, keepPartyNames, debitMemos } = (
         await metadataOf(company)
@@ -929,6 +938,66 @@ describe("an accounting integration", () => {
       debitMemos: false
     });
   });
+
+  // The app shows these fields only for QuickBooks Online; another provider
+  // never reads them, and its go-live date is the one journal backfill set.
+  test("refuses QuickBooks options and a go-live date for another integration, keeping what is stored", async ({
+    as,
+    company
+  }) => {
+    const postingSync = { syncFromDate: "2026-07-01" };
+    await connect(company, { syncEnabled: true, postingSync });
+    const ctx = as.employee(INTEGRATIONS);
+
+    expect(
+      await settings.updatePostingSync(ctx, {
+        ...POSTING,
+        paymentDetail: true,
+        debitMemos: false
+      })
+    ).toBeRefused({
+      category: "rule",
+      message: "paymentDetail, debitMemos are only for QuickBooks Online"
+    });
+    expect(
+      await settings.updatePostingSync(ctx, {
+        ...POSTING,
+        syncFromDate: "2026-08-01"
+      })
+    ).toBeRefused({
+      category: "rule",
+      message: "syncFromDate is only for QuickBooks Online"
+    });
+    expect((await metadataOf(company)).settings.postingSync).toEqual(
+      postingSync
+    );
+  });
+
+  test.for(["2026-7-1", "2026-13-01", "01/07/2026"])(
+    "refuses the date %s",
+    async (date, { as, company }) => {
+      const postingSync = {
+        lockDate: "2026-09-30",
+        syncFromDate: "2026-07-01"
+      };
+      await connect(company, { syncEnabled: true, postingSync }, "quickbooks");
+      const ctx = as.employee(INTEGRATIONS);
+      const posting = { ...POSTING, integrationId: "quickbooks" };
+
+      expect(
+        await settings.updatePostingSync(ctx, { ...posting, lockDate: date })
+      ).toBeRefused({ category: "validation" });
+      expect(
+        await settings.updatePostingSync(ctx, {
+          ...posting,
+          syncFromDate: date
+        })
+      ).toBeRefused({ category: "validation" });
+      expect((await metadataOf(company)).settings.postingSync).toEqual(
+        postingSync
+      );
+    }
+  );
 
   test("turns a journal type on or off only when the save says so", async ({
     as,
@@ -986,12 +1055,110 @@ describe("an accounting integration", () => {
         unknown
       >;
 
-    await settings.updatePostingSync(ctx, POSTING);
+    expect(await settings.updatePostingSync(ctx, POSTING)).toBeOk();
     expect((await stored()).lockDate).toBe("2026-09-30");
 
-    await settings.updatePostingSync(ctx, { ...POSTING, lockDate: null });
+    expect(
+      await settings.updatePostingSync(ctx, { ...POSTING, lockDate: null })
+    ).toBeOk();
     expect(await stored()).not.toHaveProperty("lockDate");
     expect((await stored()).syncFromDate).toBe("2026-07-01");
+  });
+
+  describe("starting fresh with the connected company", () => {
+    /** Connected to ledger company t-2, its links made in t-1. */
+    const reconnected = {
+      credentials: { type: "oauth2", providerMetadata: { tenantId: "t-2" } }
+    };
+    const stored = {
+      syncEnabled: true,
+      linkedOrganizationId: "t-1",
+      postingSync: { lockDate: "2026-09-30" }
+    };
+    const linkCustomer = (company: Company) =>
+      seedBatch(company, (trx) =>
+        trx
+          .insertInto("externalIntegrationMapping")
+          .values({
+            entityType: "customer",
+            entityId: company.customerId,
+            integration: "xero",
+            externalId: "58",
+            companyId: company.companyId
+          })
+          .execute()
+      );
+    const linkCount = async (company: Company) =>
+      (
+        await company.db
+          .selectFrom("externalIntegrationMapping")
+          .select("id")
+          .where("companyId", "=", company.companyId)
+          .where("integration", "=", "xero")
+          .execute()
+      ).length;
+    const reset = (ctx: ReturnType<TwoCompanies["as"]["employee"]>) =>
+      settings.resetIntegrationLinks(ctx, { integrationId: "xero" });
+    const ALREADY_LINKED = {
+      category: "rule",
+      message: "The integration's links already belong to the connected company"
+    } as const;
+
+    test("is refused while the links belong to the connected company", async ({
+      as,
+      company
+    }) => {
+      await connect(
+        company,
+        { ...stored, linkedOrganizationId: "t-2" },
+        "xero",
+        reconnected
+      );
+      await linkCustomer(company);
+
+      expect(await reset(as.employee(INTEGRATIONS))).toBeRefused(
+        ALREADY_LINKED
+      );
+      expect(await linkCount(company)).toBe(1);
+    });
+
+    // Two calls at once, on two connections: the one that takes the lock
+    // second finds no change left, before the lock or under it.
+    test("clears the links once, and sets only this company's link and sync switch", async ({
+      as,
+      company,
+      otherCompany,
+      connect: open
+    }) => {
+      await connect(company, stored, "xero", reconnected);
+      await connect(otherCompany, stored, "xero", reconnected);
+      await linkCustomer(company);
+      await linkCustomer(otherCompany);
+      const ctx = as.employee(INTEGRATIONS, {
+        pg: await open({ maxConnections: 2 })
+      });
+
+      const results = await Promise.all([reset(ctx), reset(ctx)]);
+
+      expect(results.find((result) => result.isOk())).toBeOk({
+        links: 1,
+        operations: 0,
+        tieOutCells: 0
+      });
+      expect(results.find((result) => result.isErr())).toBeRefused(
+        ALREADY_LINKED
+      );
+      expect(await metadataOf(company)).toEqual({
+        ...reconnected,
+        settings: { ...stored, syncEnabled: false, linkedOrganizationId: "t-2" }
+      });
+      expect(await linkCount(company)).toBe(0);
+      expect(await metadataOf(otherCompany)).toEqual({
+        ...reconnected,
+        settings: stored
+      });
+      expect(await linkCount(otherCompany)).toBe(1);
+    });
   });
 
   test("moves the sync operations that may move, and says why of the rest", async ({

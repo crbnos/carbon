@@ -7,6 +7,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import {
   collectHistoryCandidates,
   describeHistoryCandidates,
+  HISTORY_SEND_PROVIDERS,
   historyScope,
   isAccountingSyncEnabled,
   ProviderID,
@@ -46,6 +47,12 @@ export async function action({ request }: ActionFunctionArgs) {
     return data({ error: "Unknown provider" }, { status: 400 });
   }
   const { provider } = query.data;
+  if (!HISTORY_SEND_PROVIDERS.has(provider)) {
+    return data(
+      { error: "This integration cannot send history" },
+      { status: 400 }
+    );
+  }
 
   const integration = await client
     .from("companyIntegration")

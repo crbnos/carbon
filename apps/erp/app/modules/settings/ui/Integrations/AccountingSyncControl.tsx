@@ -4,7 +4,7 @@
 
 import {
   getIntegrationConfigById,
-  type IntegrationAction,
+  type IntegrationConfig,
   type IntegrationID
 } from "@carbon/ee";
 import type { SyncSwitchBlocker } from "@carbon/ee/accounting";
@@ -29,7 +29,6 @@ import {
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useSearchParams } from "react-router";
-import { Confirm } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import type { loader as unlinkedPartiesLoader } from "~/routes/api+/integrations.$id.unlinked-parties";
 import { path } from "~/utils/path";
@@ -37,6 +36,11 @@ import { IntegrationActionButton } from "./IntegrationForm";
 
 /** While an import runs, its links bring the count down. */
 const UNLINKED_REFRESH_MS = 5000;
+
+type CurrencyMismatch = Extract<
+  SyncSwitchBlocker,
+  { code: "HOME_CURRENCY_MISMATCH" }
+>;
 
 type AccountingSyncControlProps = {
   enabled: boolean;
@@ -75,7 +79,8 @@ export function AccountingSyncControl({
     (blocker) => blocker.code === "ORGANIZATION_CHANGED"
   );
   const currencyMismatch = blockers.find(
-    (blocker) => blocker.code === "HOME_CURRENCY_MISMATCH"
+    (blocker): blocker is CurrencyMismatch =>
+      blocker.code === "HOME_CURRENCY_MISMATCH"
   );
   const fetcher = useAction({
     onSuccess: ({ data }) => {
@@ -146,7 +151,7 @@ export function AccountingSyncControl({
                     </Trans>
                   </>
                 )}
-                {currencyMismatch?.code === "HOME_CURRENCY_MISMATCH" && (
+                {currencyMismatch && (
                   <CurrencyMismatchText
                     ledgerCurrency={currencyMismatch.ledgerCurrency}
                     companyCurrency={currencyMismatch.companyCurrency}
@@ -230,24 +235,22 @@ export function AccountingSyncControl({
           <LuTriangleAlert />
           <AlertDescription>
             <Trans>
-              QuickBooks tracks inventory quantity on hand, so it would post
-              cost of goods a second time beside Carbon's journals. Turn off
-              inventory tracking in QuickBooks.
+              QuickBooks tracks inventory quantity on hand. Turn off inventory
+              tracking in QuickBooks.
             </Trans>
           </AlertDescription>
         </Alert>
       )}
-      <Confirm
-        isOpen={startFresh.isOpen}
-        title={t`Start fresh with this company`}
-        text={t`Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone.`}
-        confirmText={t`Start fresh`}
-        confirmVariant="destructive"
-        onCancel={startFresh.onClose}
-        onSubmit={startFresh.onClose}
+      <Modal
+        open={startFresh.isOpen}
+        onOpenChange={(open) => {
+          if (!open) startFresh.onClose();
+        }}
       >
-        <input type="hidden" name="intent" value="reset-integration-links" />
-      </Confirm>
+        <ModalContent>
+          <StartFresh onClose={startFresh.onClose} />
+        </ModalContent>
+      </Modal>
       {unlinkedCheckId && (
         <Modal
           open={confirmOn.isOpen}
@@ -282,10 +285,11 @@ function TurnOnSync({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const { actions = [] } = (getIntegrationConfigById(integrationId) ?? {}) as {
-    actions?: IntegrationAction[];
-  };
-  const importAction = actions.find(({ id }) => id === "import-master-data");
+  const config: Pick<IntegrationConfig, "actions"> | undefined =
+    getIntegrationConfigById(integrationId);
+  const importAction = config?.actions?.find(
+    ({ id }) => id === "import-master-data"
+  );
   const { data, isPending, isError } = useLoaderQuery<
     typeof unlinkedPartiesLoader
   >(path.to.api.integrationUnlinkedParties(integrationId), {
@@ -345,6 +349,53 @@ function TurnOnSync({
         </Button>
         <Button isDisabled={isPending} onClick={onConfirm}>
           <Trans>Turn on sync</Trans>
+        </Button>
+      </ModalFooter>
+    </>
+  );
+}
+
+/** The confirmation of "Start fresh". Not `Confirm`: that shows only a
+ *  `{ success, message }` answer, and a refusal of this one would show
+ *  nothing. */
+function StartFresh({ onClose }: { onClose: () => void }) {
+  const { t } = useLingui();
+  const action = useAction({
+    onSuccess: () => {
+      toast.success(t`Started fresh with the connected company`);
+      onClose();
+    }
+  });
+  const isSubmitting = action.state !== "idle";
+
+  return (
+    <>
+      <ModalHeader>
+        <ModalTitle>
+          <Trans>Start fresh with this company</Trans>
+        </ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <p className="text-sm text-muted-foreground">
+          {t`Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone.`}
+        </p>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Button
+          variant="destructive"
+          isLoading={isSubmitting}
+          isDisabled={isSubmitting}
+          onClick={() =>
+            action.submit(
+              { intent: "reset-integration-links" },
+              { method: "post" }
+            )
+          }
+        >
+          <Trans>Start fresh</Trans>
         </Button>
       </ModalFooter>
     </>
