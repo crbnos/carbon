@@ -12,7 +12,7 @@
     {"name":"accounting_createDimension","classification":"DESTRUCTIVE","schema":"9fe9f795f35e","response":"87d0628c93b9","permission":"accounting.dimensions:create+view","paginates":false},
     {"name":"accounting_createFiscalYearPeriods","classification":"WRITE","schema":"38c04a99b2ae","response":"0eb0c2be01ed","permission":"accounting.accountingPeriods:create+view","paginates":false},
     {"name":"accounting_createFixedAssetClass","classification":"WRITE","schema":"b7cfbd552db7","response":"3797626bd17e","permission":"accounting.assetClasses:create+view","paginates":false},
-    {"name":"accounting_createIntercompanyTransaction","classification":"WRITE","schema":"7c80dacd2beb","response":"3797626bd17e","permission":"accounting.intercompany:create+view","paginates":false},
+    {"name":"accounting_createIntercompanyTransaction","classification":"WRITE","schema":"1aca62d1bb78","response":"3797626bd17e","permission":"accounting.intercompany:create+view","paginates":false},
     {"name":"accounting_createJournalEntry","classification":"WRITE","schema":"31b84d65b2ac","response":"3797626bd17e","permission":"accounting.journalEntries:create+view","paginates":false},
     {"name":"accounting_createPaymentTerm","classification":"WRITE","schema":"921dee1bd57a","response":"3797626bd17e","permission":"accounting.paymentTerms:create+view","paginates":false},
     {"name":"accounting_createReportView","classification":"WRITE","schema":"0bb088d9ebb6","response":"0703c80d5a9a","permission":"accounting.reporting:create+view","paginates":false},
