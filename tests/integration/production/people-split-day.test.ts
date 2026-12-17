@@ -10,7 +10,7 @@ import {
   createCompany,
   type Company,
   USER,
-  seed
+  seedBatch
 } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -28,7 +28,7 @@ const NEXT_DAY = "2026-03-03";
 
 async function peopleFixture(db: Db) {
   const f = await createCompany(db);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     const employeeTypeId = `${f.prefix}-employee-type`;
     await trx

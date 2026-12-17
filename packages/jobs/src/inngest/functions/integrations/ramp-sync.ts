@@ -53,9 +53,9 @@ export const rampSyncFunction = inngest.createFunction(
   {
     id: "ramp-sync",
     retries: 2,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/ramp-sync" }
   },
-  { event: "carbon/ramp-sync" },
   async ({ event, step, runId }) => {
     const { companyId } = event.data;
     const client = getCarbonServiceRole();

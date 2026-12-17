@@ -19,14 +19,19 @@ type PageResult<T> = {
   error: { message: string; [key: string]: unknown } | null;
 };
 
-export async function fetchAll<T>(
-  buildQuery: () => any
+export function fetchAll<T>(buildQuery: () => any): Promise<PageResult<T>> {
+  return fetchAllPages<T>((from, to) => buildQuery().range(from, to));
+}
+
+/** `fetchAll`'s paging, over a function that reads rows `from`..`to`. */
+export async function fetchAllPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<PageResult<T>>
 ): Promise<PageResult<T>> {
   const allData: T[] = [];
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const offset = page * BATCH_SIZE;
-    const result = await buildQuery().range(offset, offset + BATCH_SIZE - 1);
+    const result = await fetchPage(offset, offset + BATCH_SIZE - 1);
 
     if (result.error) {
       return { data: null, error: result.error };

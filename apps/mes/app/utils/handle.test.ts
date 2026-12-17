@@ -6,6 +6,7 @@
 // lifts a gate changes elsewhere.
 import { describe, expect, it } from "vitest";
 import {
+  jobHoldRealtime,
   machineOccupancyRealtime,
   nextBatchStatusRealtime,
   nextJobRealtime,
@@ -74,8 +75,14 @@ describe("gate realtime", () => {
     ).toBe(false);
   });
 
+  it("follows the operation's own job, so pausing or resuming it sets or lifts the hold", () => {
+    expect(filterOf(jobHoldRealtime, data({}))).toBe("id=eq.job_1");
+    expect(filterOf(jobHoldRealtime, { gates: {} })).toBe(false);
+  });
+
   it("is one list every operation screen shares", () => {
     expect(startGateRealtime).toEqual([
+      jobHoldRealtime,
       operationMaintenanceRealtime,
       machineOccupancyRealtime,
       stepOrderRealtime,

@@ -289,6 +289,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           workCenterId: row?.workCenterId ?? null,
           jobOperationBatchId: jobOperationBatchId ?? null
         },
+        jobStatus: row?.jobStatus ?? null,
         hasTime: !!events.error || (events.data ?? []).length > 0,
         settings: settings.data,
         workCenter: workCenter?.data ?? null,
@@ -344,10 +345,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const expiredEntityPolicy: ExpiredEntityPolicy =
     inventoryShelfLife?.expiredEntityPolicy ?? "Block";
 
-  // Passive operation timer (opt-in). When on, the assembly view auto-starts the operator's
-  // timer on open (see AutoTimer in AssemblyView). It never auto-ends a timer.
-  const autoStartOperationTimer =
-    companySettings.data?.autoStartOperationTimer ?? false;
   const requireTrackedMaterialsIssued =
     companySettings.data?.requireTrackedMaterialsIssued ?? false;
 
@@ -452,7 +449,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     events: events.data ?? [],
     nonConformanceActions,
     expiredEntityPolicy,
-    autoStartOperationTimer,
     productionQuantities,
     workCenter: workCenterRow ?? null,
     kanban: kanban.data ?? null,

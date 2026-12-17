@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Kysely, PostgresDialect } from "kysely";
+import type { Kysely } from "kysely";
 import type { PoolClient } from "pg";
-import type { KyselyDatabase } from "../client.ts";
+import { getPostgresClient, type KyselyDatabase } from "../client.ts";
 import { sequences } from "../seed-data.ts";
 import type { Ctx, ItemRef, WorkInstructionSpec } from "./types.ts";
 
@@ -397,15 +397,12 @@ export async function printSummary(
  *  the rows this transaction wrote. It never releases or ends the connection. */
 export function kyselyOn(client: PoolClient): Kysely<KyselyDatabase> {
   const connection = {
-    query: (text: string, params: unknown[]) => client.query(text, params),
+    query: client.query.bind(client),
     release: () => undefined
   };
-  return new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({
-      pool: {
-        connect: async () => connection,
-        end: async () => undefined
-      } as never
-    })
+  // The app's client, so a failed query throws the same DatabaseError.
+  return getPostgresClient({
+    connect: async () => connection,
+    end: async () => undefined
   });
 }

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { USER, seed } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
@@ -21,7 +21,7 @@ test("a line its project consumes at receipt opens no inspection lot and needs n
   const charged = await f.addItem("inspected", {
     itemTrackingType: "Inventory"
   });
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const document = await trx
       .insertInto("inspectionDocument")
       .values({

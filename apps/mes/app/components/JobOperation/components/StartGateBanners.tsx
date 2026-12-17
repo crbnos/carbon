@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import { AbilityWarning } from "#/components/AbilityWarning";
+import { JobPausedWarning } from "#/components/JobPausedWarning";
 import { MachineBusyWarning } from "#/components/MachineBusyWarning";
 import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
 import { NextJobWarning } from "#/components/NextJobWarning";
@@ -29,6 +30,7 @@ export function StartGateBanners({
   );
   return (
     <>
+      {gates.jobPaused && banner(<JobPausedWarning />)}
       {gates.ability && banner(<AbilityWarning warning={gates.ability} />)}
       {gates.stepOrder &&
         banner(<StepOrderWarning warning={gates.stepOrder} />)}

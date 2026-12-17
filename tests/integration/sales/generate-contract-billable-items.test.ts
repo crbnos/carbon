@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { createBillingCompany } from "@tests/helpers/project-billing";
 import { expect, test } from "@tests/helpers/test";
@@ -83,7 +83,7 @@ test("the backfill skips the rows posted before the line starts", async ({
     projectId: project.projectId,
     projectElementId: project.rootId
   });
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .updateTable("customerContractLine")
       .set({ endDate: "2026-02-28" })

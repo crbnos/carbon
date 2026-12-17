@@ -35,9 +35,9 @@ export const modelThumbnailFunction = inngest.createFunction(
     // race the "delete previous thumbnail" step and can strand a
     // just-published object. (This event's
     // payload key is `modelId`, not `modelUploadId`.)
-    singleton: { key: "event.data.modelId", mode: "skip" }
+    singleton: { key: "event.data.modelId", mode: "skip" },
+    triggers: { event: "carbon/model-thumbnail" }
   },
-  { event: "carbon/model-thumbnail" },
   async ({ event, step, logger }) => {
     const { modelId, companyId, direction } = event.data;
 

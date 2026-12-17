@@ -117,7 +117,7 @@ describe("e2eDetail", () => {
 });
 
 describe("integrationDetail", () => {
-  it("counts Vitest's tests and the SQL files, and names what failed in each", () => {
+  it("counts Vitest's tests, and names what failed", () => {
     expect(
       integrationDetail(
         {
@@ -137,24 +137,15 @@ describe("integrationDetail", () => {
             }
           ]
         },
-        [
-          { file: "a.test.sql", passed: true, output: "" },
-          { file: "b.test.sql", passed: false, output: "NOTICE\nERROR: no\n" }
-        ],
         "/repo"
       )
     ).toEqual({
-      counts: "2 tests in 1 file, 1 failed, 2 SQL files, 1 failed",
+      counts: "2 tests in 1 file, 1 failed",
       failures: [
         {
           test: "tests/integration/a.test.ts › is overdue",
           why: "AssertionError: expected 1 to be 2",
           open: "tests/integration/a.test.ts"
-        },
-        {
-          test: "tests/integration/sql/b.test.sql",
-          why: "ERROR: no",
-          open: "tests/integration/sql/b.test.sql"
         }
       ]
     });

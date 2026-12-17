@@ -9,9 +9,9 @@ import type { ServiceContext } from "@carbon/api/service-fn.server";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   addNextOperation,
@@ -37,7 +37,7 @@ async function pickedJob(
   const shelf = await createBin(company, "shelf");
   const lineside = await createBin(company, "lineside");
   const job = await createJob(company, "1", 2);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ returnPickedMaterialTiming })

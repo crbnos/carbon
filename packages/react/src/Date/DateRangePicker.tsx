@@ -14,6 +14,7 @@ import { HStack } from "../HStack";
 import { InputGroup } from "../Input";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
 import { FieldButton } from "./components/Button";
+import { focusCalendarDay } from "./components/Calendar";
 import DateField from "./components/DateField";
 import { RangeCalendar } from "./components/RangeCalendar";
 
@@ -129,6 +130,7 @@ const DateRangePicker = ({
         <PopoverContent
           align="end"
           {...dialogProps}
+          onOpenAutoFocus={focusCalendarDay}
           onInteractOutside={() => {
             closedFromOutside.current = true;
           }}

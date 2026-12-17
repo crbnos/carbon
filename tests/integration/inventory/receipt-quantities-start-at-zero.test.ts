@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { postReceipt } from "~/modules/inventory/inventory.service";
@@ -10,7 +10,7 @@ import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 async function purchaseOrderWithTwoLines(company: Company): Promise<string> {
   const purchaseOrderId = `${company.prefix}-po-blind`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -195,7 +195,7 @@ test("with the setting on, transfer and sales return receipts start at 0", async
   await setStartAtZero(company, true);
   const warehouseTransferId = `${company.prefix}-transfer-blind`;
   const salesReturnOrderId = `${company.prefix}-rma-blind`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
@@ -281,7 +281,7 @@ test("with the setting on, a purchase order's fixed-asset line starts unticked",
 }) => {
   await setStartAtZero(company, true);
   const purchaseOrderId = `${company.prefix}-po-asset`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const filler = company.account("filler");
     const assetClass = await trx
       .insertInto("fixedAssetClass")

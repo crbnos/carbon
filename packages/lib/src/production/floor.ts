@@ -66,14 +66,25 @@ export async function floorRuleRefusal(
 
 type BatchStatus = Database["public"]["Enums"]["jobOperationBatchStatus"];
 
-/** `floorRuleRefusal` with the batch status it read (null when not batched). */
+/**
+ * `floorRuleRefusal` with the status it read: the batch's when batched, else
+ * the job's (each null otherwise, or when the read failed).
+ */
 export async function floorCheck(
   client: Client,
   args: FloorArgs
-): Promise<{ refusal: string | null; batchStatus: BatchStatus | null }> {
-  const noBatchStatus = (text: string | null) => ({
+): Promise<{
+  refusal: string | null;
+  batchStatus: BatchStatus | null;
+  jobStatus: string | null;
+}> {
+  const noBatchStatus = (
+    text: string | null,
+    jobStatus: string | null = null
+  ) => ({
     refusal: text,
-    batchStatus: null
+    batchStatus: null,
+    jobStatus
   });
   const { companyId, jobOperationBatchId } = args;
   if (jobOperationBatchId) {
@@ -96,12 +107,14 @@ export async function floorCheck(
         jobOperationBatchId,
         batchStatus: batch.data.status
       }),
-      batchStatus: batch.data.status
+      batchStatus: batch.data.status,
+      jobStatus: null
     };
   }
   if (args.jobStatus !== undefined) {
     return noBatchStatus(
-      floorRule({ jobOperationBatchId, jobStatus: args.jobStatus })
+      floorRule({ jobOperationBatchId, jobStatus: args.jobStatus }),
+      args.jobStatus
     );
   }
   const job = await client
@@ -119,7 +132,8 @@ export async function floorCheck(
     return noBatchStatus("This operation's job could not be checked");
   }
   return noBatchStatus(
-    floorRule({ jobOperationBatchId, jobStatus: job.data?.status })
+    floorRule({ jobOperationBatchId, jobStatus: job.data?.status }),
+    job.data?.status ?? null
   );
 }
 

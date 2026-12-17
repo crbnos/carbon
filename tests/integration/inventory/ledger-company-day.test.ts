@@ -10,9 +10,9 @@ import { today } from "@internationalized/date";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   receiveFromPurchaseOrder,
@@ -34,7 +34,7 @@ const TIME_ZONE =
 
 /** A company there, with 20 of the part on hand. */
 async function companyThere(company: Company) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("company")
       .set({ timezone: TIME_ZONE })
@@ -116,7 +116,7 @@ async function serviceJob(f: Company) {
 async function lot(f: Company) {
   const itemId = `${f.prefix}-kit`;
   const id = `${f.prefix}-lot`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({

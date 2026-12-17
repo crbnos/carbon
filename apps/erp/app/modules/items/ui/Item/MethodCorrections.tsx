@@ -57,24 +57,41 @@ type CorrectionTrigger =
 type BillOfProcessProps = ComponentProps<typeof BillOfProcess>;
 type BillOfMaterialProps = ComponentProps<typeof BillOfMaterial>;
 type RoutingOperation = BillOfProcessProps["operations"][number];
-type RoutingStep = RoutingOperation["methodOperationStep"][number];
+/** The normal routing as the loader reads it: only what result mapping shows. */
+type RoutingStep = Pick<
+  RoutingOperation["methodOperationStep"][number],
+  "id" | "name" | "type"
+> & {
+  listValues?: string[] | null;
+  minValue?: number | null;
+  maxValue?: number | null;
+};
+type RoutingResultOperation = {
+  description: string;
+  methodOperationStep?: RoutingStep[] | null;
+};
+/** A correction's rows go to both editors, so they carry what each needs. */
+type CorrectionOperation = RoutingOperation &
+  BillOfMaterialProps["operations"][number];
+type CorrectionMaterial = BillOfMaterialProps["materials"][number] &
+  BillOfProcessProps["materials"][number];
 
 type MethodCorrectionsProps = {
   makeMethod: BillOfProcessProps["makeMethod"];
   corrections: Correction[];
   triggers: CorrectionTrigger[];
   /** The corrections' operations (methodCorrectionId set). */
-  operations: BillOfProcessProps["operations"];
+  operations: CorrectionOperation[];
   /** The corrections' materials (methodCorrectionId set). */
-  materials: BillOfMaterialProps["materials"];
+  materials: CorrectionMaterial[];
   /** The normal routing, whose step results map to corrections. */
-  routingOperations: BillOfProcessProps["operations"];
+  routingOperations: RoutingResultOperation[];
   tags: BillOfProcessProps["tags"];
 } & Pick<BillOfProcessProps, "revisionStatus" | "releaseControl">;
 
 /** One step result that can suggest a correction. */
 type MappableResult = {
-  operation: RoutingOperation;
+  operation: RoutingResultOperation;
   step: RoutingStep;
   listValue?: string;
   measurementCondition?: "Below Minimum" | "Above Maximum";
@@ -108,12 +125,12 @@ export function toMethodCorrectionsProps(
       operationUnitCost: operation.operationUnitCost ?? 0,
       tags: operation.tags ?? [],
       workCenterId: operation.workCenterId ?? undefined
-    })) as unknown as BillOfProcessProps["operations"],
+    })) as unknown as CorrectionOperation[],
     materials: (data?.materials ?? []).map((material) => ({
       ...material,
       description: material.item?.name ?? "",
       methodOperationId: material.methodOperationId ?? undefined
-    })) as unknown as BillOfMaterialProps["materials"]
+    })) as unknown as CorrectionMaterial[]
   };
 }
 
@@ -232,13 +249,9 @@ export default function MethodCorrections({
                 makeMethod={makeMethod}
                 methodCorrectionId={correction.id}
                 title={t`Operations`}
-                // The editors type the same rows differently; the make method
-                // pages cast them the same way.
-                materials={
-                  materials.filter(
-                    (material) => material.methodCorrectionId === correction.id
-                  ) as never
-                }
+                materials={materials.filter(
+                  (material) => material.methodCorrectionId === correction.id
+                )}
                 operations={operations.filter(
                   (operation) => operation.methodCorrectionId === correction.id
                 )}
@@ -254,12 +267,9 @@ export default function MethodCorrections({
                 materials={materials.filter(
                   (material) => material.methodCorrectionId === correction.id
                 )}
-                operations={
-                  operations.filter(
-                    (operation) =>
-                      operation.methodCorrectionId === correction.id
-                  ) as never
-                }
+                operations={operations.filter(
+                  (operation) => operation.methodCorrectionId === correction.id
+                )}
                 revisionStatus={revisionStatus}
                 releaseControl={releaseControl}
               />
@@ -407,7 +417,7 @@ function ResultMappings({
 }: {
   corrections: Correction[];
   triggers: CorrectionTrigger[];
-  routingOperations: BillOfProcessProps["operations"];
+  routingOperations: RoutingResultOperation[];
   isReadOnly: boolean;
 }) {
   const { t } = useLingui();

@@ -16,7 +16,6 @@
 
 import type { Database, Json } from "@carbon/database";
 import { datetime } from "@carbon/utils/datetime";
-import { unchecked } from "@carbon/utils/object";
 import type { ConditionAst, Severity, TargetType } from "@carbon/utils/rules";
 import { sanitize } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -190,28 +189,6 @@ export async function unassignSalesRule(
 // Storage-rule target assignments (STORAGE_RULES)
 // -----------------------------------------------------------------------------
 
-const assignmentTableFor = (
-  targetType: TargetType
-): "enforcementRuleItemAssignment" | "enforcementRuleWorkCenterAssignment" => {
-  switch (targetType) {
-    case "item":
-      return "enforcementRuleItemAssignment";
-    case "workCenter":
-      return "enforcementRuleWorkCenterAssignment";
-  }
-};
-
-const targetIdColumnFor = (
-  targetType: TargetType
-): "itemId" | "workCenterId" => {
-  switch (targetType) {
-    case "item":
-      return "itemId";
-    case "workCenter":
-      return "workCenterId";
-  }
-};
-
 export async function assignStorageRule(
   client: SupabaseClient<Database>,
   args: {
@@ -223,9 +200,6 @@ export async function assignStorageRule(
   }
 ) {
   await requireEntitlement(client, args.companyId, "STORAGE_RULES");
-
-  const table = assignmentTableFor(args.targetType);
-  const idCol = targetIdColumnFor(args.targetType);
 
   // Preflight: rule must exist in this company, belong to the storage family,
   // and its targetType must match the assignment table. Without this, callers
@@ -254,15 +228,22 @@ export async function assignStorageRule(
     };
   }
 
-  return (client as SupabaseClient<Database>)
-    .from(table)
-    .insert({
-      [idCol]: args.targetId,
-      ruleId: args.ruleId,
-      companyId: args.companyId,
-      createdBy: args.userId
-    } as never)
-    .select(`${idCol}, ruleId`)
+  const assignment = {
+    ruleId: args.ruleId,
+    companyId: args.companyId,
+    createdBy: args.userId
+  };
+  if (args.targetType === "item") {
+    return client
+      .from("enforcementRuleItemAssignment")
+      .insert({ ...assignment, itemId: args.targetId })
+      .select("itemId, ruleId")
+      .single();
+  }
+  return client
+    .from("enforcementRuleWorkCenterAssignment")
+    .insert({ ...assignment, workCenterId: args.targetId })
+    .select("workCenterId, ruleId")
     .single();
 }
 
@@ -279,12 +260,16 @@ export async function unassignStorageRule(
 ) {
   await requireEntitlement(client, args.companyId, "STORAGE_RULES");
 
-  const table = assignmentTableFor(args.targetType);
-  const idCol = targetIdColumnFor(args.targetType);
-
-  return (client as SupabaseClient<Database>)
-    .from(table)
+  if (args.targetType === "item") {
+    return client
+      .from("enforcementRuleItemAssignment")
+      .delete()
+      .eq("itemId", args.targetId)
+      .eq("ruleId", args.ruleId);
+  }
+  return client
+    .from("enforcementRuleWorkCenterAssignment")
     .delete()
-    .eq(unchecked(idCol), args.targetId)
+    .eq("workCenterId", args.targetId)
     .eq("ruleId", args.ruleId);
 }

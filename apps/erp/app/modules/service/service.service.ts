@@ -6,16 +6,19 @@
 // assets and service jobs. The operations that run them are in
 // `service.server.ts`.
 
-import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostServiceJobResult,
   postServiceJobInput
 } from "@carbon/api/postings";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
@@ -147,7 +150,7 @@ export async function getCustomerAssets(
   client: Client,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     customerId?: string | null;
     itemId?: string | null;
     assetType?: CustomerAssetType | null;
@@ -195,11 +198,14 @@ export async function getCustomerAssets(
   >();
   if (page.error) return { ...page, data: null };
 
-  const openJobs = await getOpenServiceJobCounts(
-    client,
-    companyId,
-    page.data.flatMap((row) => (row.assetType === "Sale" ? [row.id] : []))
-  );
+  const openJobs = await getOpenServiceJobCounts(client, companyId, {
+    customerAssetIds: page.data.flatMap((row) =>
+      row.assetType === "Sale" ? [row.id] : []
+    ),
+    rentalAgreementLineIds: page.data.flatMap((row) =>
+      row.assetType === "Rental" ? [row.id] : []
+    )
+  });
   if (openJobs.error) return { ...page, data: null, error: openJobs.error };
   return {
     ...page,
@@ -210,30 +216,41 @@ export async function getCustomerAssets(
   };
 }
 
-/** Open (not `locked`) service jobs per customer asset, for the given assets. */
+/**
+ * Open (not `locked`) service jobs per unit, for the given sold units
+ * (`customerAssetId`) and rented units (`rentalAgreementLineId`).
+ */
 async function getOpenServiceJobCounts(
   client: Client,
   companyId: string,
-  customerAssetIds: string[]
+  units: { customerAssetIds: string[]; rentalAgreementLineIds: string[] }
 ): Promise<
   | { data: Map<string, number>; error: null }
   | { data: null; error: PostgrestError }
 > {
   const counts = new Map<string, number>();
-  for (const ids of chunkArray(customerAssetIds, 100)) {
+  const batches = [
+    ...chunkArray(units.customerAssetIds, 100).map((ids) => ({
+      column: "customerAssetId" as const,
+      ids
+    })),
+    ...chunkArray(units.rentalAgreementLineIds, 100).map((ids) => ({
+      column: "rentalAgreementLineId" as const,
+      ids
+    }))
+  ];
+  for (const { column, ids } of batches) {
     const jobs = await client
       .from("serviceJob")
-      .select("customerAssetId")
+      .select("customerAssetId, rentalAgreementLineId")
       .eq("companyId", companyId)
-      .in("customerAssetId", ids)
+      .in(column, ids)
       .not("status", "in", CLOSED_SERVICE_JOB_STATUSES);
     if (jobs.error) return { data: null, error: jobs.error };
     for (const job of jobs.data) {
-      if (!job.customerAssetId) continue;
-      counts.set(
-        job.customerAssetId,
-        (counts.get(job.customerAssetId) ?? 0) + 1
-      );
+      const unitId = job[column];
+      if (!unitId) continue;
+      counts.set(unitId, (counts.get(unitId) ?? 0) + 1);
     }
   }
   return { data: counts, error: null };
@@ -276,17 +293,35 @@ export async function getSalesReturnLinesByAsset(
 }
 
 /**
- * Every customer asset of the company, for a picker: its serial, item,
- * owner and warranty end dates.
+ * Every unit a service job can be on, for a picker: each sold customer asset
+ * and each rental line On Rent (the `customerAssets` view), with its serial,
+ * item, customer, warranty end dates and rental agreement. Read with the
+ * system client, so a user without rental access still sees rented units.
  */
-export async function getCustomerAssetsList(client: Client, companyId: string) {
+export async function getServiceJobUnits(client: Client, companyId: string) {
   return client
-    .from("customerAsset")
+    .from("customerAssets")
     .select(
-      "id, customerId, customerLocationId, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey!inner(id, readableId), item:item!customerAsset_itemId_fkey(id, readableIdWithRevision, name)"
+      "id, assetType, customerId, serialNumber, itemReadableIdWithRevision, itemName, laborWarrantyEndDate, partsWarrantyEndDate, rentalAgreementId, rentalAgreementReadableId"
     )
     .eq("companyId", companyId)
-    .order("createdAt", { ascending: false });
+    .order("createdAt", { ascending: false })
+    .overrideTypes<
+      Pick<
+        CustomerAssetViewRow,
+        | "id"
+        | "assetType"
+        | "customerId"
+        | "serialNumber"
+        | "itemReadableIdWithRevision"
+        | "itemName"
+        | "laborWarrantyEndDate"
+        | "partsWarrantyEndDate"
+        | "rentalAgreementId"
+        | "rentalAgreementReadableId"
+      >[],
+      { merge: false }
+    >();
 }
 
 /**
@@ -419,13 +454,13 @@ export async function registerCustomerAsset(
 // --- Service jobs: reads -----------------------------------------------------
 
 const SERVICE_JOB_LIST_COLUMNS =
-  "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl)" as const;
+  "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), trackedEntity:trackedEntity!serviceJob_trackedEntityId_fkey(id, readableId), rentalAgreementLine(id, rentalAgreementId), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl)" as const;
 
 /** Lists the company's service jobs, with a search on the job number. */
 export async function getServiceJobs(
   client: Client,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("serviceJob")
@@ -450,7 +485,7 @@ export async function getServiceJob(client: Client, id: string) {
   return client
     .from("serviceJob")
     .select(
-      "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, status, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl), salesReturnOrderLine:salesReturnOrderLine!serviceJob_salesReturnOrderLineId_fkey(id, returnType, salesReturnOrder:salesReturnOrder!salesReturnOrderLine_salesReturnOrderId_fkey(id, salesReturnOrderId))"
+      "*, customer:customer!serviceJob_customerId_fkey(id, name), customerAsset:customerAsset!serviceJob_customerAssetId_fkey(id, status, laborWarrantyEndDate, partsWarrantyEndDate, trackedEntity:trackedEntity!customerAsset_trackedEntityId_fkey(id, readableId)), item:item!serviceJob_itemId_fkey(id, readableIdWithRevision, name), trackedEntity:trackedEntity!serviceJob_trackedEntityId_fkey(id, readableId), assigneeUser:user!serviceJob_assignee_fkey(id, fullName, avatarUrl), salesReturnOrderLine:salesReturnOrderLine!serviceJob_salesReturnOrderLineId_fkey(id, returnType, salesReturnOrder:salesReturnOrder!salesReturnOrderLine_salesReturnOrderId_fkey(id, salesReturnOrderId))"
     )
     .eq("id", id)
     .single();
@@ -580,11 +615,15 @@ export async function editableServiceJob(ctx: ServiceContext, jobId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error) {
-    return ctx.error("internal", "Failed to load the service job", job.error);
+    return new InternalFailure({
+      message: "Failed to load the service job",
+      cause: job.error
+    });
   }
-  if (!job.data) return ctx.error("notFound", "Service job not found");
+  if (!job.data)
+    return new NotFoundRefusal({ message: "Service job not found" });
   if (isServiceJobLocked(job.data.status)) {
-    return ctx.error("rule", SERVICE_JOB_LOCKED);
+    return new RuleRefusal({ message: SERVICE_JOB_LOCKED });
   }
   return job.data;
 }
@@ -619,9 +658,9 @@ export async function lockServiceJob(
     .where("companyId", "=", args.companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!job) throw new NotFoundError("Service job not found");
+  if (!job) throw new NotFoundRefusal({ message: "Service job not found" });
   if (args.open && isServiceJobLocked(job.status)) {
-    throw new InvalidInputError(SERVICE_JOB_LOCKED);
+    throw new ValidationRefusal({ message: SERVICE_JOB_LOCKED });
   }
   return job;
 }
@@ -642,6 +681,7 @@ export async function insertServiceJob(
     customerLocationId?: string | null;
     customerContactId?: string | null;
     customerAssetId?: string | null;
+    rentalAgreementLineId?: string | null;
     itemId?: string | null;
     trackedEntityId?: string | null;
     locationId: string;
@@ -696,6 +736,7 @@ export async function insertServiceJob(
       customerLocationId: input.customerLocationId ?? null,
       customerContactId: input.customerContactId ?? null,
       customerAssetId: input.customerAssetId ?? null,
+      rentalAgreementLineId: input.rentalAgreementLineId ?? null,
       itemId: input.itemId ?? null,
       trackedEntityId: input.trackedEntityId ?? null,
       locationId: input.locationId,
@@ -750,7 +791,7 @@ export async function refuseUnlessEmployee(
   );
   return active
     ? null
-    : ctx.error("rule", "Choose an employee of this company");
+    : new RuleRefusal({ message: "Choose an employee of this company" });
 }
 
 /**
@@ -769,11 +810,14 @@ export async function refuseUnlessServiceItem(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (item.error) {
-    return ctx.error("internal", "Failed to load the item", item.error);
+    return new InternalFailure({
+      message: "Failed to load the item",
+      cause: item.error
+    });
   }
-  if (!item.data) return ctx.error("notFound", "Item not found");
+  if (!item.data) return new NotFoundRefusal({ message: "Item not found" });
   if (item.data.type !== "Service") {
-    return ctx.error("rule", `${what} must be a Service item`);
+    return new RuleRefusal({ message: `${what} must be a Service item` });
   }
   return null;
 }
@@ -793,17 +837,16 @@ export async function refuseWithoutLaborCostRate(ctx: ServiceContext) {
     .eq("id", ctx.company.id)
     .maybeSingle();
   if (settings.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load the company settings",
-      settings.error
-    );
+    return new InternalFailure({
+      message: "Failed to load the company settings",
+      cause: settings.error
+    });
   }
   if (
     settings.data?.serviceLaborCostRate === null ||
     settings.data?.serviceLaborCostRate === undefined
   ) {
-    return ctx.error("rule", SERVICE_LABOR_COST_RATE_MISSING);
+    return new RuleRefusal({ message: SERVICE_LABOR_COST_RATE_MISSING });
   }
   return null;
 }
@@ -825,10 +868,97 @@ export async function companyCustomerAsset(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (asset.error) {
-    return ctx.error("internal", "Failed to load the asset", asset.error);
+    return new InternalFailure({
+      message: "Failed to load the asset",
+      cause: asset.error
+    });
   }
-  if (!asset.data) return ctx.error("notFound", "Customer asset not found");
+  if (!asset.data)
+    return new NotFoundRefusal({ message: "Customer asset not found" });
   return asset.data;
+}
+
+/** The kind of unit each of a job's unit fields links. */
+const SERVICE_UNIT_TYPE = {
+  customerAssetId: "Sale",
+  rentalAgreementLineId: "Rental"
+} as const satisfies Record<string, CustomerAssetType>;
+
+/**
+ * The unit a job is on, from the `customerAssets` view: a sold customer asset
+ * (`Sale`) or a rental line while On Rent (`Rental`), when it is the
+ * company's and every given customer's. Returns the job columns it sets and
+ * its warranty end dates.
+ */
+export async function companyServiceUnit(
+  ctx: ServiceContext,
+  unit: { assetType: CustomerAssetType; id: string },
+  customerIds: string[]
+) {
+  const row = await ctx.asSystem.supabase
+    .from("customerAssets")
+    .select(
+      "id, customerId, itemId, trackedEntityId, laborWarrantyEndDate, partsWarrantyEndDate"
+    )
+    .eq("id", unit.id)
+    .eq("assetType", unit.assetType)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle()
+    .overrideTypes<
+      Pick<
+        CustomerAssetViewRow,
+        | "id"
+        | "customerId"
+        | "itemId"
+        | "trackedEntityId"
+        | "laborWarrantyEndDate"
+        | "partsWarrantyEndDate"
+      > | null,
+      { merge: false }
+    >();
+  if (row.error) {
+    return new InternalFailure({
+      message: "Failed to load the unit",
+      cause: row.error
+    });
+  }
+  if (!row.data) {
+    return new NotFoundRefusal({
+      message:
+        unit.assetType === "Sale"
+          ? "Customer asset not found"
+          : "The unit is not on rent"
+    });
+  }
+  const found = row.data;
+  if (customerIds.some((customerId) => customerId !== found.customerId)) {
+    return new RuleRefusal({ message: "The unit belongs to another customer" });
+  }
+  return {
+    customerAssetId: unit.assetType === "Sale" ? found.id : null,
+    rentalAgreementLineId: unit.assetType === "Rental" ? found.id : null,
+    itemId: found.itemId,
+    trackedEntityId: found.trackedEntityId,
+    laborWarrantyEndDate: found.laborWarrantyEndDate,
+    partsWarrantyEndDate: found.partsWarrantyEndDate
+  };
+}
+
+/**
+ * The rental agreement a rental line is on: its id and number. Pass the
+ * system client: service access is enough to see it.
+ */
+export async function getRentalAgreementOfLine(
+  client: Client,
+  companyId: string,
+  rentalAgreementLineId: string
+) {
+  return client
+    .from("rentalAgreementLine")
+    .select("rentalAgreement(id, rentalAgreementId)")
+    .eq("id", rentalAgreementLineId)
+    .eq("companyId", companyId)
+    .maybeSingle();
 }
 
 /** The header columns `updateServiceJob` may write. */
@@ -839,6 +969,7 @@ export type ServiceJobHeaderUpdate = Partial<
     | "customerLocationId"
     | "customerContactId"
     | "customerAssetId"
+    | "rentalAgreementLineId"
     | "itemId"
     | "trackedEntityId"
     | "locationId"
@@ -940,12 +1071,13 @@ export async function serviceJobFieldRefusal(
     customerId: string;
     salesReturnOrderLineId: string | null;
     customerAssetId: string | null;
+    rentalAgreementLineId: string | null;
     estimateStatus: ServiceEstimateStatus | null;
     billingMethod: ServiceBillingMethod;
   }[],
   field: (typeof serviceJobUpdateFields)[number],
   value: string | null | undefined
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const text = value?.trim() ? value : null;
   const customerIds = [...new Set(jobs.map((job) => job.customerId))];
 
@@ -955,13 +1087,15 @@ export async function serviceJobFieldRefusal(
         jobs.some(
           (job) =>
             job.customerId !== text &&
-            (job.salesReturnOrderLineId || job.customerAssetId)
+            (job.salesReturnOrderLineId ||
+              job.customerAssetId ||
+              job.rentalAgreementLineId)
         )
       ) {
-        return ctx.error(
-          "rule",
-          "A job from a return or on a customer asset keeps its customer."
-        );
+        return new RuleRefusal({
+          message:
+            "A job from a return or on a customer asset or rental unit keeps its customer."
+        });
       }
       return null;
     case "customerLocationId":
@@ -978,12 +1112,29 @@ export async function serviceJobFieldRefusal(
       }
       return null;
     }
-    case "customerAssetId": {
-      if (!text) return null;
-      const asset = await companyCustomerAsset(ctx, text);
-      if (asset instanceof Error) return asset;
-      if (customerIds.some((customerId) => customerId !== asset.customerId)) {
-        return ctx.error("rule", "The asset belongs to another customer");
+    case "customerAssetId":
+    case "rentalAgreementLineId": {
+      if (text) {
+        const unit = await companyServiceUnit(
+          ctx,
+          { assetType: SERVICE_UNIT_TYPE[field], id: text },
+          customerIds
+        );
+        return unit instanceof Error ? unit : null;
+      }
+      // Clearing a unit clears the job's item and serial, so never on a job
+      // the other kind of unit holds.
+      const other =
+        field === "customerAssetId"
+          ? "rentalAgreementLineId"
+          : "customerAssetId";
+      if (jobs.some((job) => job[other])) {
+        return new RuleRefusal({
+          message:
+            field === "customerAssetId"
+              ? "The job is on a rented unit, not a customer asset"
+              : "The job is on a customer asset, not a rented unit"
+        });
       }
       return null;
     }
@@ -998,17 +1149,15 @@ export async function serviceJobFieldRefusal(
         .eq("companyId", ctx.company.id)
         .eq("lineType", "Part");
       if (parts.error) {
-        return ctx.error(
-          "internal",
-          "Failed to load the job's parts",
-          parts.error
-        );
+        return new InternalFailure({
+          message: "Failed to load the job's parts",
+          cause: parts.error
+        });
       }
       if ((parts.count ?? 0) > 0) {
-        return ctx.error(
-          "rule",
-          "Return the issued parts before changing the job's location."
-        );
+        return new RuleRefusal({
+          message: "Return the issued parts before changing the job's location."
+        });
       }
       return null;
     }
@@ -1017,11 +1166,13 @@ export async function serviceJobFieldRefusal(
         (job) =>
           job.estimateStatus === "Sent" || job.estimateStatus === "Accepted"
       )
-        ? ctx.error("rule", SERVICE_JOB_BILL_RATE_LOCKED)
+        ? new RuleRefusal({ message: SERVICE_JOB_BILL_RATE_LOCKED })
         : null;
     case "fixedPrice":
       return jobs.some((job) => job.billingMethod !== "Fixed Price")
-        ? ctx.error("rule", "Only a Fixed Price job has a fixed price.")
+        ? new RuleRefusal({
+            message: "Only a Fixed Price job has a fixed price."
+          })
         : null;
     default:
       return null;
@@ -1048,15 +1199,15 @@ export async function serviceJobFieldValues(
   ctx: ServiceContext,
   field: (typeof serviceJobUpdateFields)[number],
   value: string | null | undefined
-): Promise<ServiceJobHeaderUpdate | CarbonError> {
+): Promise<ServiceJobHeaderUpdate | ServiceError> {
   const text = value?.trim() ? value : null;
   const required = REQUIRED_FIELD_LABELS[field];
   if (required && !text) {
-    return ctx.error("validation", `${required} is required`);
+    return new ValidationRefusal({ message: `${required} is required` });
   }
   const refuseUnlessOneOf = (values: readonly string[]) =>
     text && !values.includes(text)
-      ? ctx.error("validation", `${required ?? field} is not valid`)
+      ? new ValidationRefusal({ message: `${required ?? field} is not valid` })
       : null;
 
   switch (field) {
@@ -1080,16 +1231,27 @@ export async function serviceJobFieldValues(
         : null;
       return refused ?? { customerContactId: text };
     }
-    case "customerAssetId": {
+    case "customerAssetId":
+    case "rentalAgreementLineId": {
       if (!text) {
-        return { customerAssetId: null, itemId: null, trackedEntityId: null };
+        return {
+          customerAssetId: null,
+          rentalAgreementLineId: null,
+          itemId: null,
+          trackedEntityId: null
+        };
       }
-      const asset = await companyCustomerAsset(ctx, text);
-      if (asset instanceof Error) return asset;
+      const unit = await companyServiceUnit(
+        ctx,
+        { assetType: SERVICE_UNIT_TYPE[field], id: text },
+        []
+      );
+      if (unit instanceof Error) return unit;
       return {
-        customerAssetId: asset.id,
-        itemId: asset.itemId,
-        trackedEntityId: asset.trackedEntityId
+        customerAssetId: unit.customerAssetId,
+        rentalAgreementLineId: unit.rentalAgreementLineId,
+        itemId: unit.itemId,
+        trackedEntityId: unit.trackedEntityId
       };
     }
     case "assignee": {
@@ -1116,7 +1278,7 @@ export async function serviceJobFieldValues(
       );
     case "dueDate":
       return text && !/^\d{4}-\d{2}-\d{2}$/.test(text)
-        ? ctx.error("validation", "Enter a date")
+        ? new ValidationRefusal({ message: "Enter a date" })
         : { dueDate: text };
     case "laborBillRate":
     case "fixedPrice": {
@@ -1127,12 +1289,12 @@ export async function serviceJobFieldValues(
       }
       const amount = Number(text);
       if (!Number.isFinite(amount) || amount < 0) {
-        return ctx.error(
-          "validation",
-          field === "laborBillRate"
-            ? "The bill rate must be a number of 0 or more"
-            : "The fixed price must be a number of 0 or more"
-        );
+        return new ValidationRefusal({
+          message:
+            field === "laborBillRate"
+              ? "The bill rate must be a number of 0 or more"
+              : "The fixed price must be a number of 0 or more"
+        });
       }
       return field === "laborBillRate"
         ? { laborBillRate: round(amount) }
@@ -1147,7 +1309,7 @@ export async function serviceJobFieldValues(
         try {
           document = JSON.parse(text) as Json;
         } catch {
-          return ctx.error("validation", "The notes are not valid");
+          return new ValidationRefusal({ message: "The notes are not valid" });
         }
       }
       return field === "findings"
@@ -1159,7 +1321,9 @@ export async function serviceJobFieldValues(
       if (text === "true" || text === "false") {
         return { repairable: text === "true" };
       }
-      return ctx.error("validation", "Repairable must be true or false");
+      return new ValidationRefusal({
+        message: "Repairable must be true or false"
+      });
   }
 }
 
@@ -1369,9 +1533,10 @@ export async function setServiceJobDayHours(
     }
     const manualEntries = entries.filter((entry) => !entry.startTime);
     if (manualEntries.length > 1) {
-      throw new InvalidInputError(
-        "This day has more than one entry on the job. Edit it on the job."
-      );
+      throw new ValidationRefusal({
+        message:
+          "This day has more than one entry on the job. Edit it on the job."
+      });
     }
     const existing = manualEntries[0];
 
@@ -1836,14 +2001,14 @@ export async function chargeCost(
       reimbursementLineId: string | null;
       purchaseInvoiceLineId: string | null;
     }
-  | CarbonError
+  | ServiceError
 > {
   const { reimbursementLineId, purchaseInvoiceLineId } = charge;
   if (reimbursementLineId && purchaseInvoiceLineId) {
-    return ctx.error(
-      "validation",
-      "A charge is paid by one line: a reimbursement line or a supplier invoice line"
-    );
+    return new ValidationRefusal({
+      message:
+        "A charge is paid by one line: a reimbursement line or a supplier invoice line"
+    });
   }
   if (!reimbursementLineId && !purchaseInvoiceLineId) {
     return {
@@ -1859,13 +2024,16 @@ export async function chargeCost(
     purchaseInvoiceLineId
   });
   if (line.error) {
-    return ctx.error("internal", "Failed to load the cost line", line.error);
+    return new InternalFailure({
+      message: "Failed to load the cost line",
+      cause: line.error
+    });
   }
   if (!line.data) {
-    return ctx.error(
-      "notFound",
-      "Cost line not found. Link a line of a posted reimbursement or supplier invoice."
-    );
+    return new NotFoundRefusal({
+      message:
+        "Cost line not found. Link a line of a posted reimbursement or supplier invoice."
+    });
   }
   const paid = await chargesPaidBy(
     client,
@@ -1874,16 +2042,18 @@ export async function chargeCost(
     charge.id
   );
   if (paid.error) {
-    return ctx.error("internal", "Failed to load the cost line", paid.error);
+    return new InternalFailure({
+      message: "Failed to load the cost line",
+      cause: paid.error
+    });
   }
   const other = paid.data[0];
   if (other) {
-    return ctx.error(
-      "rule",
-      other.serviceJobId
+    return new RuleRefusal({
+      message: other.serviceJobId
         ? `This line already pays a charge on ${other.serviceJobId}`
         : CHARGE_COST_LINE_TAKEN
-    );
+    });
   }
   return {
     unitCost: round(line.data.amount / charge.quantity),
@@ -2271,7 +2441,7 @@ export async function reconcileServiceJobTime(
   const unrated = time.filter((entry) => entry.unitCost === null);
   if (unrated.length > 0) {
     if (rate === null) {
-      throw new InvalidInputError(SERVICE_LABOR_COST_RATE_MISSING);
+      throw new ValidationRefusal({ message: SERVICE_LABOR_COST_RATE_MISSING });
     }
     await trx
       .updateTable("serviceJobTime")
@@ -2362,7 +2532,7 @@ export async function reconcileServiceJobTime(
     expenseAccountIds
   );
   if (kept.changed.length > 0) {
-    throw new InvalidInputError(TIME_ENTRY_BEFORE_CUTOVER_ERROR);
+    throw new ValidationRefusal({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
   }
   const delta = diffLaborGroups(kept.desired, prior);
   if (delta.length === 0) return null;
@@ -2632,7 +2802,7 @@ async function refuseReopenOfDepartedUnit(
     replacement ||
     (line && (Number(line.quantityShipped) > 0 || line.disposition === "Scrap"))
   ) {
-    throw new InvalidInputError(SERVICE_JOB_UNIT_LEFT_ERROR);
+    throw new ValidationRefusal({ message: SERVICE_JOB_UNIT_LEFT_ERROR });
   }
 }
 
@@ -2679,9 +2849,9 @@ export async function postServiceJob(
           companyId
         });
         if (!serviceJobStatus.is("completable", job.status)) {
-          throw new InvalidInputError(
-            `A job that is ${job.status} cannot be completed.`
-          );
+          throw new ValidationRefusal({
+            message: `A job that is ${job.status} cannot be completed.`
+          });
         }
 
         const running = await trx
@@ -2694,7 +2864,9 @@ export async function postServiceJob(
           .limit(1)
           .executeTakeFirst();
         if (running) {
-          throw new InvalidInputError("Stop the running clock first.");
+          throw new ValidationRefusal({
+            message: "Stop the running clock first."
+          });
         }
 
         // Time posts as it is logged; Complete only catches up what a
@@ -2744,12 +2916,14 @@ export async function postServiceJob(
           companyId
         });
         if (job.status === "Invoiced") {
-          throw new InvalidInputError("An invoiced job cannot be reopened.");
+          throw new ValidationRefusal({
+            message: "An invoiced job cannot be reopened."
+          });
         }
         if (job.status !== "Completed") {
-          throw new InvalidInputError(
-            `A job that is ${job.status} cannot be reopened.`
-          );
+          throw new ValidationRefusal({
+            message: `A job that is ${job.status} cannot be reopened.`
+          });
         }
         await refuseReopenOfDepartedUnit(
           trx,
@@ -2960,30 +3134,30 @@ export async function createServiceInvoice(
     // Row lock: two invoices of one job must not both bill it.
     const job = await lockServiceJob(trx, { serviceJobId, companyId });
     if (job.status === "Invoiced") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is already invoiced.`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is already invoiced.`
+      });
     }
     if (job.status !== "Completed") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is ${job.status}. Only a Completed job is invoiced.`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is ${job.status}. Only a Completed job is invoiced.`
+      });
     }
     if (job.coverage !== "Billable") {
-      throw new InvalidInputError(
-        `Service job ${job.serviceJobId} is ${job.coverage}. Only a Billable job is invoiced.`
-      );
+      throw new ValidationRefusal({
+        message: `Service job ${job.serviceJobId} is ${job.coverage}. Only a Billable job is invoiced.`
+      });
     }
     if (fixedPrice !== undefined) {
       if (job.billingMethod !== "Fixed Price") {
-        throw new InvalidInputError(
-          "Only a Fixed Price job has a fixed price."
-        );
+        throw new ValidationRefusal({
+          message: "Only a Fixed Price job has a fixed price."
+        });
       }
       if (job.fixedPrice !== null) {
-        throw new InvalidInputError(
-          `Service job ${job.serviceJobId} already has a fixed price.`
-        );
+        throw new ValidationRefusal({
+          message: `Service job ${job.serviceJobId} already has a fixed price.`
+        });
       }
       await trx
         .updateTable("serviceJob")
@@ -3224,7 +3398,7 @@ export function serviceInvoiceLineTaxes(
 export async function fileServiceJobEstimatePdf(
   ctx: ServiceContext,
   args: { jobId: string; serviceJobId: string; pdf: Buffer }
-): Promise<{ fileName: string } | CarbonError> {
+): Promise<{ fileName: string } | ServiceError> {
   const companyId = ctx.company.id;
   const fileName = stripSpecialCharacters(
     `${args.serviceJobId} - Estimate - ${datetime.timestamp().slice(0, -5)}.pdf`
@@ -3237,11 +3411,10 @@ export async function fileServiceJobEstimatePdf(
       upsert: true
     });
   if (upload.error) {
-    return ctx.error(
-      "internal",
-      "Failed to file the estimate PDF",
-      upload.error
-    );
+    return new InternalFailure({
+      message: "Failed to file the estimate PDF",
+      cause: upload.error
+    });
   }
   return { fileName };
 }
@@ -3257,6 +3430,7 @@ export async function emailServiceJobEstimate(
     serviceJobId: string;
     customerContactId: string;
     cc?: string[];
+    bcc?: string[];
     companyName: string;
     total: string;
     itemName: string | null;
@@ -3292,8 +3466,10 @@ export async function emailServiceJobEstimate(
   ]);
 
   await trigger("send-email", {
+    document: true,
     to: [user.data.email, recipient.email],
     cc: args.cc?.length ? args.cc : undefined,
+    bcc: args.bcc?.length ? args.bcc : undefined,
     from: user.data.email,
     subject: `Estimate ${args.serviceJobId}`,
     html,
@@ -3387,7 +3563,7 @@ export function planServiceJobInvoiceLines(args: {
   // One line: the fixed price, with no item.
   if (job.billingMethod === "Fixed Price") {
     if (job.fixedPrice === null) {
-      throw new InvalidInputError(SERVICE_JOB_FIXED_PRICE_MISSING);
+      throw new ValidationRefusal({ message: SERVICE_JOB_FIXED_PRICE_MISSING });
     }
     return [
       {
@@ -3410,7 +3586,7 @@ export function planServiceJobInvoiceLines(args: {
   const lines: PlannedServiceJobInvoiceLine[] = [];
   if (hours > EPSILON) {
     if (job.laborBillRate === null) {
-      throw new InvalidInputError(SERVICE_JOB_BILL_RATE_MISSING);
+      throw new ValidationRefusal({ message: SERVICE_JOB_BILL_RATE_MISSING });
     }
     lines.push({
       invoiceLineType: "Service",
@@ -3438,9 +3614,9 @@ export function planServiceJobInvoiceLines(args: {
   }
 
   if (lines.length === 0) {
-    throw new InvalidInputError(
-      `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
-    );
+    throw new ValidationRefusal({
+      message: `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
+    });
   }
   return lines;
 }
@@ -3486,7 +3662,9 @@ export function serviceCoverageAccount(
 ): string {
   if (coverageAccountRole(coverage) === "warrantyExpenseAccount") {
     if (!defaults.warrantyExpenseAccount) {
-      throw new InvalidInputError(MISSING_WARRANTY_EXPENSE_ACCOUNT);
+      throw new ValidationRefusal({
+        message: MISSING_WARRANTY_EXPENSE_ACCOUNT
+      });
     }
     return defaults.warrantyExpenseAccount;
   }

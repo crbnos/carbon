@@ -69,8 +69,15 @@ export const nextJobRealtime: RouteRealtimeTable = {
       : false
 };
 
+/** The operation's own job: pausing it holds every Start, resuming lifts the hold. */
+export const jobHoldRealtime: RouteRealtimeTable = {
+  table: "job",
+  filter: ({ data }) => (data?.job?.id ? `id=eq.${data.job.id}` : false)
+};
+
 /** Everything that lifts or sets a Start gate elsewhere: every operation screen lists it. */
 export const startGateRealtime: RouteRealtimeTable[] = [
+  jobHoldRealtime,
   operationMaintenanceRealtime,
   machineOccupancyRealtime,
   stepOrderRealtime,

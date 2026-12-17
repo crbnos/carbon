@@ -7,6 +7,8 @@ A **customer asset** is one serial unit that sits at a customer. It records the 
 
 Open **Service → Customer Assets**. You need `service` view permission to see the list. An asset is what a [service job](/docs/reference/service-jobs) or an [RMA](/docs/reference/rmas#return-types) line points at when the unit needs work.
 
+The list also shows each unit out on rent on a [rental agreement](/docs/reference/rental-agreements), with **Type** Rental and status **On Rent**. A rented unit stays the company's fixed asset: its serial opens the rental agreement, and it has no warranty. Its menu has **New Service Job**, which fills in the customer and the unit. A returned unit leaves the list.
+
 <Screenshot label="The Customer Assets list with Serial, Item, Customer, Site, Ship Date, Warranty and Status columns, and In warranty, Labor ended and Expired badges" caption="Each row is one serial unit at a customer." />
 
 ## How an asset is created

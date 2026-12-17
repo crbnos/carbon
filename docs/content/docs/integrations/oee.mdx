@@ -99,11 +99,12 @@ The work center display shows the station's state. It hides the state when the s
 
 ### Unattributed time
 
-Carbon cannot charge run time to an operation in four cases. Then the time goes to **Production → Unattributed Time**, which appears once an OEE provider is installed:
+Carbon cannot charge run time to an operation in five cases. Then the time goes to **Production → Unattributed Time**, which appears once an OEE provider is installed:
 
 - No operation is loaded on the work center at that moment. This includes the part of a run before an operation was loaded, and a run that the station reported only after an operator's Machine press when nothing was loaded then.
 - The work center is blocked by [maintenance](/docs/reference/maintenance): a dispatch with an OEE impact of **"Down"** from the moment it is reported until it is completed or cancelled, or one with **"Planned"** from its start while it is In Progress. A Machine event already running when maintenance starts stops there, and the rest of the run goes to unattributed time. When the maintenance ends while the machine still runs, the time goes back to the loaded operation.
 - The loaded operation is **"Done"** or **"Canceled"**, or its job is Completed, Closed or Cancelled. When an operation finishes while the machine keeps running, the rest of the run goes there.
+- The job of the loaded operation is [paused](/docs/reference/jobs#pausing-a-job) at that moment. Carbon uses the times the job was paused and resumed, not the job's status when it syncs. A Machine event running when the job is paused stops there, and run time after the resume goes back to the loaded operation.
 - The machine runs on after an operator's Machine press in the same run, such as a **"Pause"**. The time until it stops goes there.
 
 Carbon removes unattributed time shorter than the **Minimum state**.
@@ -119,7 +120,7 @@ Select **Review**, or open a row, to work through the rows the list shows, one a
 
 Each answer takes you to the next row. Closing the review returns you to the list with your filters. Assigning creates a Machine production event for the row's interval, posts it to the general ledger, and removes the row. Dismissing removes the row and posts nothing. A row that nobody answers is removed 30 days after the machine stopped.
 
-You cannot answer a row while the machine still runs. You cannot assign time to a Done or Canceled operation, or to a locked job. Answering needs the `production` update permission.
+You cannot answer a row while the machine still runs. You cannot assign time to a Done or Canceled operation, or to a locked or paused job. Answering needs the `production` update permission.
 
 <Screenshot label="Unattributed Time drawer with operation cards for the work center's day, the search card, and Not job time and Skip" />
 
@@ -139,6 +140,7 @@ Exact errors and causes:
 - "That machine time is no longer open": another user answered the row, or it aged out after 30 days.
 - "The operation is Done" / "The operation is Canceled": pick an open operation.
 - "Cannot modify a locked job. Reopen it first.": the operation's job is Completed, Closed or Cancelled.
+- "Cannot add machine time to a paused job. Resume it first.": the operation's job is Paused. Resume the job in the ERP, or dismiss the row.
 - Unattributed time appears after a Pause press while the machine runs: expected. The machine ran, and a supervisor decides whose time it was.
 </AgentContext>
 

@@ -26,6 +26,7 @@ export { modelThumbnailFunction } from "./model-thumbnail";
 export { onboardFunction } from "./onboard";
 export { pmiInspectionPlanFunction } from "./pmi-inspection-plan";
 export { postTransactionFunction } from "./post-transaction";
+export { stepRecordBackflushFunction } from "./step-record-backflush";
 export { printJobFunction } from "./print-job";
 export { printJobDeliverFunction } from "./print-job-deliver";
 export { recalculateFunction } from "./recalculate";

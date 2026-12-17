@@ -10,7 +10,13 @@
 
 import type { Database } from "@carbon/database";
 import { parseDate } from "@internationalized/date";
-import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
+import {
+  insertCompany,
+  locationOf,
+  newCompany,
+  USER,
+  seedBatch
+} from "./company";
 import type { Db } from "./database";
 
 export async function createRental(
@@ -85,7 +91,7 @@ export async function createRental(
   const fixedAssetReadableIds = unitRows.map((u) => u.fixedAssetReadableId);
   const trackedEntityIds = unitRows.map((u) => u.trackedEntityId);
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: { fleet: "Asset" },
       sequences: {
@@ -241,7 +247,7 @@ export async function createRental(
     }
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: company.groupId };
 
   return {
     db,

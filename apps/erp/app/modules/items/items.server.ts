@@ -2,16 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
 import { anyOfRule } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  defineServiceFn,
-  refusalOf
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import { classify, raisedText } from "@carbon/database/database-error";
+import { classify } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import {
   activationRefusalMessage,
   getMethodPartsMissingPullFrom,
@@ -30,11 +35,11 @@ import { NotificationEvent } from "@carbon/notifications";
 import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
-import { postingFailure } from "~/modules/inventory/inventory.service";
 import { replanAfterItemChange } from "~/modules/production/production.server";
 import { getLocationPlanningTimeFenceDays } from "~/modules/production/production.utils";
 import {
@@ -44,6 +49,7 @@ import {
   methodType,
   optionalTiptapDoc,
   requiredTiptapDoc,
+  slideAnnotationValidator,
   sourcingType
 } from "~/modules/shared/shared.models";
 import {
@@ -59,12 +65,17 @@ import {
 } from "~/utils/bom";
 import { isAssemblerServiceHealthy } from "../production/production.service";
 import {
+  customFieldValues,
+  stepResultSpecFields
+} from "../shared/shared.models";
+import {
   invokePosting,
   setOperationWorkInstruction
 } from "../shared/shared.service";
 import {
   applyStorageAndShelfLifeRefines,
   changeNoticeChangeTypes,
+  changeNoticePriority,
   changeNoticeStatusValidator,
   changeNoticeValidator,
   configurationParameterGroupValidator,
@@ -129,13 +140,10 @@ export const setItemTrackingType = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      const refusal = raisedText(update.error);
-      if (refusal) return ctx.error("rule", refusal, update.error);
-      return ctx.error(
-        "internal",
-        "Failed to change the tracking type",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to change the tracking type",
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -181,7 +189,10 @@ export const setItemFields = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return ctx.error("internal", update.error.message, update.error);
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -231,17 +242,19 @@ export const setItemSourcing = defineServiceFn({
       : defaultMethodType
         ? deriveItemMethodUpdate("defaultMethodType", defaultMethodType)
         : deriveItemMethodUpdate("sourcingType", sourcingType ?? "");
-    try {
-      await service.updateItemMethodAndSourcing(ctx.asSystem.pg, {
-        itemIds: ids,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        itemUpdate,
-        cascade
-      });
-    } catch (err) {
-      return ctx.error("internal", "Failed to update item", err);
-    }
+    const updated = await Result.tryPromise({
+      try: () =>
+        service.updateItemMethodAndSourcing(ctx.asSystem.pg, {
+          itemIds: ids,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          itemUpdate,
+          cascade
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update item", cause })
+    });
+    if (updated.isErr()) return updated.error;
     return { ids };
   }
 });
@@ -268,14 +281,14 @@ export const setItemActive = defineServiceFn({
         ctx.asSystem.supabase,
         { itemIds: ids, companyId }
       );
-      if (unreleased.error) return ctx.error("internal", unreleased.error);
+      if (unreleased.error)
+        return new InternalFailure({ message: unreleased.error });
       if (unreleased.data.length > 0) {
-        return ctx.error(
-          "rule",
-          `${service.unreleasedChangeOrderItemsMessage(
+        return new RuleRefusal({
+          message: `${service.unreleasedChangeOrderItemsMessage(
             unreleased.data
           )} Release the change notice to activate it.`
-        );
+        });
       }
     }
 
@@ -289,7 +302,10 @@ export const setItemActive = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return ctx.error("internal", update.error.message, update.error);
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -316,7 +332,10 @@ export const setItemTaxable = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error("internal", update.error.message, update.error);
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -351,7 +370,10 @@ export const setItemPostingGroup = defineServiceFn({
       .in("itemId", ids)
       .eq("companyId", companyId);
     if (existing.error) {
-      return ctx.error("internal", existing.error.message, existing.error);
+      return new InternalFailure({
+        message: existing.error.message,
+        cause: existing.error
+      });
     }
     const costed = new Set(existing.data.map((row) => row.itemId));
     const uncosted = ids.filter((id) => !costed.has(id));
@@ -363,7 +385,10 @@ export const setItemPostingGroup = defineServiceFn({
         .in("itemId", [...costed])
         .eq("companyId", companyId);
       if (update.error) {
-        return ctx.error("internal", update.error.message, update.error);
+        return new InternalFailure({
+          message: update.error.message,
+          cause: update.error
+        });
       }
     }
     if (uncosted.length > 0) {
@@ -383,7 +408,10 @@ export const setItemPostingGroup = defineServiceFn({
         }))
       );
       if (insert.error) {
-        return ctx.error("internal", insert.error.message, insert.error);
+        return new InternalFailure({
+          message: insert.error.message,
+          cause: insert.error
+        });
       }
     }
     return { ids };
@@ -418,7 +446,10 @@ export const updateItems = defineServiceFn({
         .in("id", chunk)
         .eq("companyId", ctx.company.id);
       if (items.error) {
-        return ctx.error("internal", "Failed to read the items", items.error);
+        return new InternalFailure({
+          message: "Failed to read the items",
+          cause: items.error
+        });
       }
       const owned = items.data.map((item) => item.id);
       if (owned.length === 0) continue;
@@ -438,13 +469,12 @@ export const updateItems = defineServiceFn({
                 ids: owned,
                 [change.field]: change.value
               });
-      if (update.error) {
+      if (update.isErr()) {
         return done > 0
-          ? ctx.error(
-              "internal",
-              `Updated ${done} items, then the update failed: ${update.error.message}`,
-              update.error
-            )
+          ? new InternalFailure({
+              message: `Updated ${done} items, then the update failed: ${update.error.message}`,
+              cause: update.error
+            })
           : update.error;
       }
       done += owned.length;
@@ -489,10 +519,15 @@ export const setItemReadableId = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (item.error) {
-      return ctx.error("internal", item.error.message, item.error);
+      return new InternalFailure({
+        message: item.error.message,
+        cause: item.error
+      });
     }
     if (!item.data) {
-      return ctx.error("notFound", `Item is not a ${type.toLowerCase()}`);
+      return new NotFoundRefusal({
+        message: `Item is not a ${type.toLowerCase()}`
+      });
     }
     const current = item.data.readableId;
 
@@ -500,32 +535,29 @@ export const setItemReadableId = defineServiceFn({
       updatedBy: ctx.auditUserId,
       updatedAt: datetime.timestamp()
     };
-    try {
-      // The type row is keyed by the readable id, so both renames land or
-      // neither does. The function's gate is the update policy of both tables.
-      await ctx.transaction(async (tx) => {
-        await tx.asSystem.pg
-          .updateTable("item")
-          .set({ readableId, ...audit })
-          .where("readableId", "=", current)
-          .where("type", "=", type)
-          .where("companyId", "=", companyId)
-          .execute();
-        await tx.asSystem.pg
-          .updateTable(renumberedTable[type] as "part")
-          .set({ id: readableId, ...audit })
-          .where("id", "=", current)
-          .where("companyId", "=", companyId)
-          .execute();
-      });
-    } catch (err) {
-      if (classify(err)?.kind === "duplicate") {
-        return ctx.error(
-          "conflict",
-          `A ${type.toLowerCase()} with this number already exists`
-        );
-      }
-      throw err;
+    // The type row is keyed by the readable id, so both renames land or
+    // neither does. The function's gate is the update policy of both tables.
+    const renamed = await ctx.transaction(async (tx) => {
+      await tx.asSystem.pg
+        .updateTable("item")
+        .set({ readableId, ...audit })
+        .where("readableId", "=", current)
+        .where("type", "=", type)
+        .where("companyId", "=", companyId)
+        .execute();
+      await tx.asSystem.pg
+        .updateTable(renumberedTable[type] as "part")
+        .set({ id: readableId, ...audit })
+        .where("id", "=", current)
+        .where("companyId", "=", companyId)
+        .execute();
+    });
+    if (renamed.isErr()) {
+      return classify(renamed.error.cause)?.kind === "duplicate"
+        ? new ConflictRefusal({
+            message: `A ${type.toLowerCase()} with this number already exists`
+          })
+        : renamed.error;
     }
     return { id, readableId };
   }
@@ -549,18 +581,21 @@ export const renameService = defineServiceFn({
   permission: { "parts.services": "Edit" },
 
   async run(ctx, { itemId, name }) {
-    let renamed: Awaited<ReturnType<typeof service.updateServiceName>>;
-    try {
-      renamed = await service.updateServiceName(ctx.asSystem.pg, {
-        itemId,
-        name,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return ctx.error("internal", "Failed to update service name", err);
-    }
-    if (renamed.error) return ctx.error("rule", renamed.error.message);
+    const renaming = await Result.tryPromise({
+      try: () =>
+        service.updateServiceName(ctx.asSystem.pg, {
+          itemId,
+          name,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update service name", cause })
+    });
+    if (renaming.isErr()) return renaming.error;
+    const renamed = renaming.value;
+    if (renamed.error)
+      return new RuleRefusal({ message: renamed.error.message });
     return renamed.data;
   }
 });
@@ -598,11 +633,14 @@ export const setMaterialProperties = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (items.error) {
-      return ctx.error("internal", items.error.message, items.error);
+      return new InternalFailure({
+        message: items.error.message,
+        cause: items.error
+      });
     }
     const materialIds = [...new Set(items.data.map((item) => item.readableId))];
     if (materialIds.length === 0) {
-      return ctx.error("notFound", "No materials found");
+      return new NotFoundRefusal({ message: "No materials found" });
     }
 
     const changes = Object.fromEntries(
@@ -624,7 +662,8 @@ export const setMaterialProperties = defineServiceFn({
       );
       if (update.error) failures.push(`${materialId}: ${update.error.message}`);
     }
-    if (failures.length > 0) return ctx.error("rule", failures.join("; "));
+    if (failures.length > 0)
+      return new RuleRefusal({ message: failures.join("; ") });
     return { materialIds };
   }
 });
@@ -661,10 +700,10 @@ export const createPart = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
         "Part",
-        payload(ctx, part).forCreate() as never
+        payload(ctx, part).forCreate()
       )
     );
-    if (created instanceof CarbonError) return created;
+    if (isServiceError(created)) return created;
     return { id: created.id };
   }
 });
@@ -691,7 +730,10 @@ export const updatePart = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update part", updated.error);
+      return new InternalFailure({
+        message: "Failed to update part",
+        cause: updated.error
+      });
     }
     return { id: part.id };
   }
@@ -724,7 +766,10 @@ export const updateTool = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update tool", updated.error);
+      return new InternalFailure({
+        message: "Failed to update tool",
+        cause: updated.error
+      });
     }
     return { id: tool.id };
   }
@@ -757,11 +802,10 @@ export const updateItemManufacturing = defineServiceFn({
       }
     );
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update item manufacturing",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update item manufacturing",
+        cause: update.error
+      });
     }
     await replanAfterItemChange(ctx, { itemId: manufacturing.itemId });
     return { itemId: manufacturing.itemId };
@@ -799,7 +843,7 @@ export const updateItemPlanning = defineServiceFn({
         planning.responsibleEmployee
       ))
     ) {
-      return ctx.error("rule", "Choose an employee of this company");
+      return new RuleRefusal({ message: "Choose an employee of this company" });
     }
 
     const update = await service.upsertItemPlanning(client, {
@@ -811,11 +855,10 @@ export const updateItemPlanning = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update item planning",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update item planning",
+        cause: update.error
+      });
     }
     await replanAfterItemChange(ctx, { itemId: planning.itemId });
     return { itemId: planning.itemId, locationId: planning.locationId };
@@ -848,8 +891,11 @@ export const setItemSupersession = defineServiceFn({
     });
     if (upsert.error) {
       return upsert.error.code === service.SUPERSESSION_CYCLE_CODE
-        ? ctx.error("rule", upsert.error.message)
-        : ctx.error("internal", "Failed to update supersession", upsert.error);
+        ? new RuleRefusal({ message: upsert.error.message })
+        : new InternalFailure({
+            message: "Failed to update supersession",
+            cause: upsert.error
+          });
     }
     return { itemId: supersession.itemId };
   }
@@ -875,7 +921,9 @@ export const addItemPredecessor = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     if (predecessorItemId === itemId) {
-      return ctx.error("rule", "A part cannot be its own predecessor");
+      return new RuleRefusal({
+        message: "A part cannot be its own predecessor"
+      });
     }
 
     const [predecessor, existing] = await Promise.all([
@@ -887,22 +935,21 @@ export const addItemPredecessor = defineServiceFn({
         .maybeSingle(),
       service.getItemSupersession(client, predecessorItemId, companyId)
     ]);
-    if (!predecessor.data) return ctx.error("notFound", "Part not found");
+    if (!predecessor.data)
+      return new NotFoundRefusal({ message: "Part not found" });
     if (existing.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the part's supersession",
-        existing.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the part's supersession",
+        cause: existing.error
+      });
     }
     if (
       existing.data?.successorItemId &&
       existing.data.successorItemId !== itemId
     ) {
-      return ctx.error(
-        "rule",
-        `${predecessor.data.readableIdWithRevision ?? predecessorItemId} already has a successor (${existing.data.successor?.readableIdWithRevision ?? existing.data.successorItemId}). Change it from that part's planning page.`
-      );
+      return new RuleRefusal({
+        message: `${predecessor.data.readableIdWithRevision ?? predecessorItemId} already has a successor (${existing.data.successor?.readableIdWithRevision ?? existing.data.successorItemId}). Change it from that part's planning page.`
+      });
     }
 
     const upsert = await service.upsertItemSupersession(client, {
@@ -915,8 +962,11 @@ export const addItemPredecessor = defineServiceFn({
     });
     if (upsert.error) {
       return upsert.error.code === service.SUPERSESSION_CYCLE_CODE
-        ? ctx.error("rule", upsert.error.message)
-        : ctx.error("internal", "Failed to add predecessor", upsert.error);
+        ? new RuleRefusal({ message: upsert.error.message })
+        : new InternalFailure({
+            message: "Failed to add predecessor",
+            cause: upsert.error
+          });
     }
     return { itemId: predecessorItemId, successorItemId: itemId };
   }
@@ -958,14 +1008,13 @@ export const createSupplierPart = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (classify(created.error)?.kind === "duplicate") {
-      return ctx.error("conflict", supplierPartTaken);
+      return new ConflictRefusal({ message: supplierPartTaken });
     }
     if (created.error) {
-      return ctx.error(
-        "internal",
-        "Failed to create supplier part",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create supplier part",
+        cause: created.error
+      });
     }
     const id = created.data.id;
 
@@ -1014,19 +1063,18 @@ export const updateSupplierPart = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (classify(updated.error)?.kind === "duplicate") {
-      return ctx.error("conflict", supplierPartTaken);
+      return new ConflictRefusal({ message: supplierPartTaken });
     }
     if (updated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update supplier part",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update supplier part",
+        cause: updated.error
+      });
     }
 
     // The caller's update above proved the supplier part is the company's.
     if (priceBreaks) {
-      await ctx.transaction(async (tx) => {
+      const saved = await ctx.transaction(async (tx) => {
         await tx.asSystem.pg
           .deleteFrom("supplierPartPrice")
           .where("supplierPartId", "=", id)
@@ -1039,6 +1087,7 @@ export const updateSupplierPart = defineServiceFn({
             .execute();
         }
       });
+      if (saved.isErr()) return saved.error;
     }
     return { id };
   }
@@ -1066,13 +1115,11 @@ export const copyMethod = defineServiceFn({
 
   async run(ctx, input) {
     const refused =
-      (await refusalOf(
-        ctx,
+      (await ctx.check(
         service.itemOrMethodRule("Edit", "targetId", input.targetId),
         input
       )) ??
-      (await refusalOf(
-        ctx,
+      (await ctx.check(
         service.itemOrMethodRule("View", "sourceId", input.sourceId),
         input
       ));
@@ -1085,7 +1132,7 @@ export const copyMethod = defineServiceFn({
       id: input.targetId,
       companyId
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const args = { ...input, companyId, userId: ctx.auditUserId };
     const copy =
@@ -1094,7 +1141,10 @@ export const copyMethod = defineServiceFn({
         ? await service.copyMakeMethod(system, ctx.asSystem.pg, args)
         : await service.copyItem(system, ctx.asSystem.pg, args);
     if (copy.error) {
-      return ctx.error("internal", "Failed to copy method", copy.error);
+      return new InternalFailure({
+        message: "Failed to copy method",
+        cause: copy.error
+      });
     }
     return {
       targetId: input.targetId,
@@ -1129,10 +1179,9 @@ export const createMethodVersion = defineServiceFn({
     const { copyFromId, activeVersionId, version } = input;
     // Any other id could be another item's version, set Active beside its own.
     if (activeVersionId && activeVersionId !== copyFromId) {
-      return ctx.error(
-        "rule",
-        "Only the version being copied can be set Active"
-      );
+      return new RuleRefusal({
+        message: "Only the version being copied can be set Active"
+      });
     }
     if (activeVersionId) {
       const db = ctx.asSystem.pg;
@@ -1143,7 +1192,7 @@ export const createMethodVersion = defineServiceFn({
           companyId: ctx.company.id
         });
         if (parts.length > 0) {
-          return ctx.error("rule", activationRefusalMessage(parts));
+          return new RuleRefusal({ message: activationRefusalMessage(parts) });
         }
       }
     }
@@ -1160,17 +1209,16 @@ export const createMethodVersion = defineServiceFn({
       }
     );
     // The copy runs as the system, so its refusal is ours, as `copyMethod` reads it.
-    if (result.error instanceof ServerFnError) {
-      return ctx.error(
-        "internal",
-        "Failed to create new version",
-        result.error
-      );
+    if (isServiceError(result.error)) {
+      return new InternalFailure({
+        message: "Failed to create new version",
+        cause: result.error
+      });
     }
     // `data` is set whenever `error` is not; the null is the union's, not a case.
     return (
       unwrap(ctx, result) ??
-      ctx.error("internal", "Failed to create new version")
+      new InternalFailure({ message: "Failed to create new version" })
     );
   }
 });
@@ -1213,7 +1261,7 @@ export const syncOnshapeMethod = defineServiceFn({
       .eq("id", input.makeMethodId)
       .maybeSingle();
     if (method.data?.companyId !== companyId) {
-      return ctx.error("notFound", "Invalid make method id");
+      return new NotFoundRefusal({ message: "Invalid make method id" });
     }
     const { itemId } = method.data;
 
@@ -1229,7 +1277,12 @@ export const syncOnshapeMethod = defineServiceFn({
     );
     if (synced.error) {
       // Below 500 the sync refused, in words for the person.
-      return postingFailure(ctx, synced.error, "Failed to sync onshape data");
+      return synced.error.status < 500
+        ? synced.error
+        : new InternalFailure({
+            message: "Failed to sync onshape data",
+            cause: synced.error
+          });
     }
 
     const cleared = await ctx.asSystem.supabase
@@ -1288,7 +1341,7 @@ export const deleteMethodOperation = defineServiceFn({
       id,
       companyId
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const deleted = await requireAffected(
       client
@@ -1299,7 +1352,10 @@ export const deleteMethodOperation = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return ctx.error("internal", deleted.error.message, deleted.error);
+      return new InternalFailure({
+        message: deleted.error.message,
+        cause: deleted.error
+      });
     }
     return { id, notice: lock.warn ? lock.message : undefined };
   }
@@ -1327,24 +1383,22 @@ export const deleteMethodOperations = defineServiceFn({
       ids
     );
     if (makeMethod.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the operations",
-        makeMethod.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the operations",
+        cause: makeMethod.error
+      });
     }
     if (!makeMethod.data) {
-      return ctx.error(
-        "validation",
-        "The operations must belong to one bill of process"
-      );
+      return new ValidationRefusal({
+        message: "The operations must belong to one bill of process"
+      });
     }
     const lock = await service.checkRevisionLock(client, {
       kind: "makeMethod",
       id: makeMethod.data,
       companyId
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const deleted = await client
       .from("methodOperation")
@@ -1353,7 +1407,10 @@ export const deleteMethodOperations = defineServiceFn({
       .eq("makeMethodId", makeMethod.data)
       .eq("companyId", companyId);
     if (deleted.error) {
-      return ctx.error("internal", deleted.error.message, deleted.error);
+      return new InternalFailure({
+        message: deleted.error.message,
+        cause: deleted.error
+      });
     }
     return { ids, notice: lock.warn ? lock.message : undefined };
   }
@@ -1386,25 +1443,25 @@ export const recalculateItemCost = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (makeMethod.error || !makeMethod.data?.id) {
-      return ctx.error(
-        "notFound",
-        "No make method found for this item",
-        makeMethod.error
-      );
+      return new NotFoundRefusal({
+        message: "No make method found for this item",
+        cause: makeMethod.error
+      });
     }
 
     const methodTree = await service.getMethodTree(client, makeMethod.data.id);
     if (methodTree.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load method tree",
-        methodTree.error
-      );
+      return new InternalFailure({
+        message: "Failed to load method tree",
+        cause: methodTree.error
+      });
     }
     const methods =
       methodTree.data.length > 0 ? flattenTree(methodTree.data[0]) : [];
     if (methods.length === 0) {
-      return ctx.error("notFound", "No methods found in the method tree");
+      return new NotFoundRefusal({
+        message: "No methods found in the method tree"
+      });
     }
 
     const makeMethodIds = pluckUnique(methods, (m) => m.data.makeMethodId);
@@ -1483,7 +1540,10 @@ export const recalculateItemCost = defineServiceFn({
       .eq("itemId", itemId)
       .eq("companyId", companyId);
     if (update.error) {
-      return ctx.error("internal", "Failed to update item cost", update.error);
+      return new InternalFailure({
+        message: "Failed to update item cost",
+        cause: update.error
+      });
     }
     return { itemId, unitCost };
   }
@@ -1538,11 +1598,10 @@ export const createChangeNotice = defineServiceFn({
       customFields: input.customFields
     });
     if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create change notice",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create change notice",
+        cause: created.error
+      });
     }
     const id = created.data.id;
 
@@ -1633,11 +1692,10 @@ export const createChangeNoticeForItem = defineServiceFn({
         .toString()
     });
     if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create change notice",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create change notice",
+        cause: created.error
+      });
     }
     const id = created.data.id;
 
@@ -1706,11 +1764,10 @@ export const setChangeNoticeStatus = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (current.data?.status !== fromStatus) {
-        return ctx.error(
-          "conflict",
-          service.changeNoticeUpdatedElsewhere,
-          current.error
-        );
+        return new ConflictRefusal({
+          message: service.changeNoticeUpdatedElsewhere,
+          cause: current.error
+        });
       }
 
       const opened = await openApprovalRequests(ctx.asSystem.supabase, {
@@ -1720,30 +1777,36 @@ export const setChangeNoticeStatus = defineServiceFn({
         userId
       });
       if (opened.status === "opened" && opened.approverIds.length > 0) {
-        await trigger("notify", {
-          event: NotificationEvent.ApprovalRequested,
-          companyId,
-          documentId: id,
-          documentType: "changeOrder",
-          recipient: { type: "users", userIds: opened.approverIds },
-          from: userId
-        }).catch((e) =>
+        const notified = await Result.tryPromise({
+          try: () =>
+            trigger("notify", {
+              event: NotificationEvent.ApprovalRequested,
+              companyId,
+              documentId: id,
+              documentType: "changeOrder",
+              recipient: { type: "users", userIds: opened.approverIds },
+              from: userId
+            }),
+          catch: (error) => error
+        });
+        if (notified.isErr()) {
           logger.error("Failed to notify change notice approvers", {
             companyId,
             changeNoticeId: id,
-            error: e
-          })
-        );
+            error: notified.error
+          });
+        }
       }
       if (opened.status === "failed") {
-        return ctx.error("internal", "Failed to submit for approval");
+        return new InternalFailure({
+          message: "Failed to submit for approval"
+        });
       }
       if (opened.status === "opened") {
         if (opened.requested.length === 0) {
-          return ctx.error(
-            "conflict",
-            "This change notice is already waiting for approval"
-          );
+          return new ConflictRefusal({
+            message: "This change notice is already waiting for approval"
+          });
         }
         return { id, status: fromStatus, approvalRequested: true };
       }
@@ -1846,35 +1909,39 @@ export const decideChangeNoticeApproval = defineServiceFn({
       }
     );
     if (result.error) {
-      return ctx.error(
+      return refusal(
         result.error.code === "not-found"
           ? "notFound"
           : result.error.code === "forbidden"
             ? "forbidden"
             : "internal",
-        result.error.message,
-        result.error
+        { message: result.error.message, cause: result.error }
       );
     }
 
     if (result.requestedBy !== userId) {
-      await trigger("notify", {
-        event:
-          decision === "Approved"
-            ? NotificationEvent.ApprovalApproved
-            : NotificationEvent.ApprovalRejected,
-        companyId,
-        documentId: changeNoticeId,
-        documentType: "changeOrder",
-        recipient: { type: "user", userId: result.requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event:
+              decision === "Approved"
+                ? NotificationEvent.ApprovalApproved
+                : NotificationEvent.ApprovalRejected,
+            companyId,
+            documentId: changeNoticeId,
+            documentType: "changeOrder",
+            recipient: { type: "user", userId: result.requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to notify the approval requester", {
           companyId,
           changeNoticeId,
-          error: e
-        })
-      );
+          error: notified.error
+        });
+      }
     }
 
     if (decision === "Approved") {
@@ -1918,7 +1985,7 @@ export const activateMethodVersion = defineServiceFn({
       ctx.company.id,
       [{ kind: "makeMethod", id: input.id }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -1926,7 +1993,7 @@ export const activateMethodVersion = defineServiceFn({
         await service.activateMethodVersion(
           ctx.asCaller.supabase,
           ctx.asSystem.pg,
-          payload(ctx, input).withUser().build() as never
+          payload(ctx, input).withUser().build()
         )
       )
     );
@@ -1990,18 +2057,16 @@ export const createRevision = defineServiceFn({
   permission: anyOfRule("item", "Create"),
   async run(ctx, input) {
     // The source item sits inside `item`: its type is checked here.
-    const refused = await refusalOf(
-      ctx,
-      service.itemRule("Create", { id: "id" }),
-      { id: input.item.id }
-    );
+    const refused = await ctx.check(service.itemRule("Create", { id: "id" }), {
+      id: input.item.id
+    });
     if (refused) return refused;
     return unwrap(
       ctx,
       await service.createRevision(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -2028,7 +2093,7 @@ export const deleteConfigurationParameter = defineServiceFn({
       ctx,
       await service.deleteConfigurationParameter(
         ctx.asCaller.supabase,
-        input.id as never
+        input.id
       )
     );
   }
@@ -2052,8 +2117,8 @@ export const deleteConfigurationRule = defineServiceFn({
       ctx,
       await service.deleteConfigurationRule(
         ctx.asCaller.supabase,
-        input.field as never,
-        input.itemId as never
+        input.field,
+        input.itemId
       )
     );
   }
@@ -2080,7 +2145,7 @@ export const deleteItemCustomerPart = defineServiceFn({
       ctx,
       await service.deleteItemCustomerPart(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2108,7 +2173,7 @@ export const deleteSupplierPart = defineServiceFn({
       ctx,
       await service.deleteSupplierPart(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2163,7 +2228,7 @@ export const deleteItem = defineServiceFn({
       await service.deleteItem(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2185,10 +2250,7 @@ export const deleteItemPostingGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteItemPostingGroup(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteItemPostingGroup(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2208,10 +2270,7 @@ export const deleteMaterialDimension = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteMaterialDimension(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteMaterialDimension(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2231,10 +2290,7 @@ export const deleteMaterialFinish = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteMaterialFinish(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteMaterialFinish(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2254,7 +2310,7 @@ export const deleteMaterialForm = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteMaterialForm(ctx.asCaller.supabase, input.id as never)
+      await service.deleteMaterialForm(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2274,10 +2330,7 @@ export const deleteMaterialGrade = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteMaterialGrade(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteMaterialGrade(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2297,10 +2350,7 @@ export const deleteMaterialSubstance = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteMaterialSubstance(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteMaterialSubstance(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2324,15 +2374,12 @@ export const deleteMethodMaterial = defineServiceFn({
       ctx.company.id,
       [{ kind: "material", id: input.id }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
-        await service.deleteMethodMaterial(
-          ctx.asCaller.supabase,
-          input.id as never
-        )
+        await service.deleteMethodMaterial(ctx.asCaller.supabase, input.id)
       )
     );
   }
@@ -2360,24 +2407,22 @@ export const deleteMethodMaterials = defineServiceFn({
       ids
     );
     if (makeMethod.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the materials",
-        makeMethod.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the materials",
+        cause: makeMethod.error
+      });
     }
     if (!makeMethod.data) {
-      return ctx.error(
-        "validation",
-        "The materials must belong to one bill of material"
-      );
+      return new ValidationRefusal({
+        message: "The materials must belong to one bill of material"
+      });
     }
     const lock = await service.checkRevisionLock(client, {
       kind: "makeMethod",
       id: makeMethod.data,
       companyId
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const deleted = await client
       .from("methodMaterial")
@@ -2386,11 +2431,10 @@ export const deleteMethodMaterials = defineServiceFn({
       .eq("makeMethodId", makeMethod.data)
       .eq("companyId", companyId);
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete method material",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete method material",
+        cause: deleted.error
+      });
     }
     return { ids, notice: lock.warn ? lock.message : undefined };
   }
@@ -2413,16 +2457,18 @@ export const assertMethodOperationIsDraft = defineServiceFn({
     from: "methodOperation"
   }),
   async run(ctx, input) {
-    try {
-      await service.assertMethodOperationIsDraft(
-        ctx.asCaller.supabase,
-        input.operationId
-      );
-    } catch (err) {
-      return ctx.error(
-        "rule",
-        err instanceof Error ? err.message : "Failed to find method operation"
-      );
+    const draft = await Result.tryPromise({
+      try: () =>
+        service.assertMethodOperationIsDraft(
+          ctx.asCaller.supabase,
+          input.operationId
+        ),
+      catch: (error) => error
+    });
+    if (draft.isErr()) {
+      return new RuleRefusal({
+        message: getErrorMessage(draft.error, "Failed to find method operation")
+      });
     }
     return { operationId: input.operationId };
   }
@@ -2451,13 +2497,13 @@ export const deleteMethodOperationStep = defineServiceFn({
       id: input.id,
       companyId: ctx.company.id
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const refusal = await service.methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { stepId: input.id }
     );
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -2488,12 +2534,12 @@ export const deleteMethodOperationStepSlide = defineServiceFn({
       ctx.company.id,
       { slideId: input.id }
     );
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return unwrap(
       ctx,
       await service.deleteMethodOperationStepSlide(
         ctx.asCaller.supabase,
-        input.id as never
+        input.id
       )
     );
   }
@@ -2521,14 +2567,14 @@ export const deleteMethodOperationParameter = defineServiceFn({
       ctx.company.id,
       [{ kind: "parameter", id: input.id }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.deleteMethodOperationParameter(
           ctx.asCaller.supabase,
-          input.id as never
+          input.id
         )
       )
     );
@@ -2557,15 +2603,12 @@ export const deleteMethodOperationTool = defineServiceFn({
       ctx.company.id,
       [{ kind: "tool", id: input.id }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
-        await service.deleteMethodOperationTool(
-          ctx.asCaller.supabase,
-          input.id as never
-        )
+        await service.deleteMethodOperationTool(ctx.asCaller.supabase, input.id)
       )
     );
   }
@@ -2605,7 +2648,7 @@ export const getConfigurationParameters = defineServiceFn({
   async run(ctx, input) {
     return await utils.getConfigurationParameters(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -2622,7 +2665,7 @@ export const getConfigurationRules = defineServiceFn({
   async run(ctx, input) {
     return await service.getConfigurationRules(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -2641,7 +2684,7 @@ export const getConsumable = defineServiceFn({
       ctx,
       await service.getConsumable(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -2676,7 +2719,7 @@ export const getConsumables = defineServiceFn({
       await service.getConsumables(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2691,10 +2734,7 @@ export const getItem = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: "employee",
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getItem(ctx.asCaller.supabase, input.id as never)
-    );
+    return unwrap(ctx, await service.getItem(ctx.asCaller.supabase, input.id));
   }
 });
 
@@ -2711,7 +2751,7 @@ export const getItemCost = defineServiceFn({
       ctx,
       await service.getItemCost(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -2734,7 +2774,7 @@ export const getItemCostHistory = defineServiceFn({
       ctx,
       await service.getItemCostHistory(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -2758,7 +2798,7 @@ export const getItemCustomerPart = defineServiceFn({
       ctx,
       await service.getItemCustomerPart(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2778,7 +2818,7 @@ export const getItemCustomerParts = defineServiceFn({
       ctx,
       await service.getItemCustomerParts(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -2809,7 +2849,7 @@ export const getItemDemand = defineServiceFn({
       ctx,
       await service.getItemDemand(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2835,7 +2875,7 @@ export const getDemandForecastSources = defineServiceFn({
       ctx,
       await service.getDemandForecastSources(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2852,7 +2892,7 @@ export const getItemFiles = defineServiceFn({
   async run(ctx, input) {
     return await service.getItemFiles(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -2869,10 +2909,7 @@ export const getItemPostingGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getItemPostingGroup(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getItemPostingGroup(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -2902,7 +2939,7 @@ export const getItemPostingGroups = defineServiceFn({
       await service.getItemPostingGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2945,7 +2982,7 @@ export const getItemManufacturing = defineServiceFn({
       ctx,
       await service.getItemManufacturing(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2969,9 +3006,9 @@ export const getItemPlanning = defineServiceFn({
     const [planning, location] = await Promise.all([
       service.getItemPlanning(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       ),
       getLocationPlanningTimeFenceDays(ctx.asCaller.supabase, {
         companyId: ctx.company.id,
@@ -2979,7 +3016,7 @@ export const getItemPlanning = defineServiceFn({
       })
     ]);
     const row = unwrap(ctx, planning);
-    if (row instanceof CarbonError || !row) return row;
+    if (isServiceError(row) || !row) return row;
     // The location's fence only labels the item's empty field, so the row
     // is still answered without it.
     if (location.error) {
@@ -3009,9 +3046,9 @@ export const getItemQuantities = defineServiceFn({
       ctx,
       await service.getItemQuantities(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -3035,7 +3072,7 @@ export const getItemStockQuantitiesByLocation = defineServiceFn({
       await service.getItemStockQuantitiesByLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -3054,7 +3091,7 @@ export const getItemReplenishment = defineServiceFn({
       ctx,
       await service.getItemReplenishment(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -3077,7 +3114,7 @@ export const getItemSupersession = defineServiceFn({
       ctx,
       await service.getItemSupersession(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -3101,7 +3138,7 @@ export const getItemSupersessionsForItems = defineServiceFn({
       ctx,
       await service.getItemSupersessionsForItems(
         ctx.asCaller.supabase,
-        payload(ctx, input.itemIds).build() as never,
+        payload(ctx, input.itemIds).build(),
         ctx.company.id
       )
     );
@@ -3122,7 +3159,7 @@ export const getSupersessionChain = defineServiceFn({
   async run(ctx, input) {
     return await service.getSupersessionChain(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -3141,9 +3178,9 @@ export const getItemStorageUnitQuantities = defineServiceFn({
       ctx,
       await utils.getItemStorageUnitQuantities(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -3164,7 +3201,7 @@ export const getItemUnitSalePrice = defineServiceFn({
       ctx,
       await service.getItemUnitSalePrice(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3187,7 +3224,7 @@ export const getMaterialUsedIn = defineServiceFn({
   async run(ctx, input) {
     return await service.getMaterialUsedIn(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -3206,7 +3243,7 @@ export const getMakeMethods = defineServiceFn({
       ctx,
       await service.getMakeMethods(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -3230,7 +3267,7 @@ export const getMakeMethodById = defineServiceFn({
       ctx,
       await service.getMakeMethodById(
         ctx.asCaller.supabase,
-        input.makeMethodId as never,
+        input.makeMethodId,
         ctx.company.id
       )
     );
@@ -3250,7 +3287,7 @@ export const getMaterial = defineServiceFn({
       ctx,
       await service.getMaterial(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -3284,7 +3321,7 @@ export const getMaterials = defineServiceFn({
       await service.getMaterials(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3301,10 +3338,7 @@ export const getMaterialDimension = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMaterialDimension(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getMaterialDimension(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3338,7 +3372,7 @@ export const getMaterialDimensions = defineServiceFn({
       await service.getMaterialDimensions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3362,8 +3396,8 @@ export const getMaterialDimensionList = defineServiceFn({
       ctx,
       await service.getMaterialDimensionList(
         ctx.asCaller.supabase,
-        input.materialFormId as never,
-        input.isMetric as never,
+        input.materialFormId,
+        input.isMetric,
         ctx.company.id
       )
     );
@@ -3381,7 +3415,7 @@ export const getMaterialFinish = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMaterialFinish(ctx.asCaller.supabase, input.id as never)
+      await service.getMaterialFinish(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3412,7 +3446,7 @@ export const getMaterialFinishes = defineServiceFn({
       await service.getMaterialFinishes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3434,7 +3468,7 @@ export const getMaterialFinishList = defineServiceFn({
       ctx,
       await service.getMaterialFinishList(
         ctx.asCaller.supabase,
-        input.materialSubstanceId as never,
+        input.materialSubstanceId,
         ctx.company.id
       )
     );
@@ -3452,7 +3486,7 @@ export const getMaterialForm = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMaterialForm(ctx.asCaller.supabase, input.id as never)
+      await service.getMaterialForm(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3482,7 +3516,7 @@ export const getMaterialForms = defineServiceFn({
       await service.getMaterialForms(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3533,7 +3567,7 @@ export const getMaterialGrades = defineServiceFn({
       await service.getMaterialGrades(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3550,7 +3584,7 @@ export const getMaterialGrade = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMaterialGrade(ctx.asCaller.supabase, input.id as never)
+      await service.getMaterialGrade(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3571,7 +3605,7 @@ export const getMaterialGradeList = defineServiceFn({
       ctx,
       await service.getMaterialGradeList(
         ctx.asCaller.supabase,
-        input.materialSubstanceId as never,
+        input.materialSubstanceId,
         ctx.company.id
       )
     );
@@ -3589,10 +3623,7 @@ export const getMaterialSubstance = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMaterialSubstance(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getMaterialSubstance(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3622,7 +3653,7 @@ export const getMaterialSubstances = defineServiceFn({
       await service.getMaterialSubstances(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3676,7 +3707,7 @@ export const getMethodMaterials = defineServiceFn({
       await service.getMethodMaterials(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3702,7 +3733,7 @@ export const getMethodMaterialsByMakeMethod = defineServiceFn({
       ctx,
       await service.getMethodMaterialsByMakeMethod(
         ctx.asCaller.supabase,
-        input.makeMethodId as never
+        input.makeMethodId
       )
     );
   }
@@ -3734,7 +3765,7 @@ export const getMethodOperations = defineServiceFn({
       await service.getMethodOperations(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3759,7 +3790,7 @@ export const getMethodOperationsByMakeMethodId = defineServiceFn({
       ctx,
       await service.getMethodOperationsByMakeMethodId(
         ctx.asCaller.supabase,
-        input.makeMethodId as never
+        input.makeMethodId
       )
     );
   }
@@ -3782,10 +3813,7 @@ export const getMethodTree = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMethodTree(
-        ctx.asCaller.supabase,
-        input.makeMethodId as never
-      )
+      await service.getMethodTree(ctx.asCaller.supabase, input.makeMethodId)
     );
   }
 });
@@ -3808,7 +3836,7 @@ export const getBomItemAttributes = defineServiceFn({
       await service.getBomItemAttributes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input.itemIds).build() as never
+        payload(ctx, input.itemIds).build()
       )
     );
   }
@@ -3830,7 +3858,7 @@ export const getOpenJobMaterials = defineServiceFn({
       ctx,
       await service.getOpenJobMaterials(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3852,7 +3880,7 @@ export const getOpenProductionOrders = defineServiceFn({
       ctx,
       await service.getOpenProductionOrders(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3875,7 +3903,7 @@ export const getOpenPurchaseOrderLines = defineServiceFn({
       ctx,
       await service.getOpenPurchaseOrderLines(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3897,7 +3925,7 @@ export const getOpenSalesOrderLines = defineServiceFn({
       ctx,
       await service.getOpenSalesOrderLines(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3914,11 +3942,7 @@ export const getPart = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getPart(
-        ctx.asCaller.supabase,
-        input.itemId as never,
-        ctx.company.id
-      )
+      await service.getPart(ctx.asCaller.supabase, input.itemId, ctx.company.id)
     );
   }
 });
@@ -3950,7 +3974,7 @@ export const getParts = defineServiceFn({
       await service.getParts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4003,7 +4027,7 @@ export const getPartUsedIn = defineServiceFn({
   async run(ctx, input) {
     return await service.getPartUsedIn(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -4025,9 +4049,9 @@ export const getPickMethod = defineServiceFn({
       ctx,
       await service.getPickMethod(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -4046,7 +4070,7 @@ export const getPickMethods = defineServiceFn({
       ctx,
       await service.getPickMethods(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -4081,7 +4105,7 @@ export const getServices = defineServiceFn({
       await service.getServices(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4100,7 +4124,7 @@ export const getService = defineServiceFn({
       ctx,
       await service.getService(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -4138,7 +4162,7 @@ export const getSupplierParts = defineServiceFn({
       ctx,
       await service.getSupplierParts(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4158,7 +4182,7 @@ export const getSupplierPartsBySupplier = defineServiceFn({
       ctx,
       await service.getSupplierPartsBySupplier(
         ctx.asCaller.supabase,
-        input.supplierId as never,
+        input.supplierId,
         ctx.company.id
       )
     );
@@ -4176,11 +4200,7 @@ export const getTool = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getTool(
-        ctx.asCaller.supabase,
-        input.itemId as never,
-        ctx.company.id
-      )
+      await service.getTool(ctx.asCaller.supabase, input.itemId, ctx.company.id)
     );
   }
 });
@@ -4212,7 +4232,7 @@ export const getTools = defineServiceFn({
       await service.getTools(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4271,7 +4291,7 @@ export const getUnitOfMeasures = defineServiceFn({
     return service.getUnitOfMeasures(
       ctx.db,
       ctx.company.id,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
   }
 });
@@ -4312,7 +4332,7 @@ export const updateConfigurationParameterGroupOrder = defineServiceFn({
       ctx,
       await service.updateConfigurationParameterGroupOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -4337,7 +4357,7 @@ export const updateDefaultRevision = defineServiceFn({
       ctx,
       await service.updateDefaultRevision(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4370,7 +4390,7 @@ export const updateConfigurationParameterOrder = defineServiceFn({
       ctx,
       await service.updateConfigurationParameterOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4399,8 +4419,8 @@ export const updateItemCost = defineServiceFn({
       ctx,
       await service.updateItemCost(
         ctx.asCaller.supabase,
-        input.itemId as never,
-        payload(ctx, input.cost).forUpdate() as never
+        input.itemId,
+        payload(ctx, input.cost).forUpdate()
       )
     );
   }
@@ -4427,8 +4447,7 @@ export const updateMaterialOrder = defineServiceFn({
   permission: anyOfRule("item", "Edit"),
   async run(ctx, input) {
     if (input.updates.length > 0) {
-      const refused = await refusalOf(
-        ctx,
+      const refused = await ctx.check(
         service.itemRule("Edit", {
           id: "ids",
           from: "methodMaterial",
@@ -4466,8 +4485,7 @@ export const updateOperationOrder = defineServiceFn({
   permission: anyOfRule("item", "Edit"),
   async run(ctx, input) {
     if (input.updates.length > 0) {
-      const refused = await refusalOf(
-        ctx,
+      const refused = await ctx.check(
         service.itemRule("Edit", {
           id: "ids",
           from: "methodOperation",
@@ -4503,7 +4521,7 @@ export const updateRevision = defineServiceFn({
       ctx,
       await service.updateRevision(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4603,7 +4621,7 @@ export const upsertConfigurationRule = defineServiceFn({
       ctx,
       await service.upsertConfigurationRule(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4625,7 +4643,7 @@ export const getRecipeProcessIdsForItem = defineServiceFn({
       ctx,
       await service.getRecipeProcessIdsForItem(
         ctx.asCaller.supabase,
-        input.itemId as never
+        input.itemId
       )
     );
   }
@@ -4645,10 +4663,7 @@ export const getItemShelfLife = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getItemShelfLife(
-        ctx.asCaller.supabase,
-        input.itemId as never
-      )
+      await service.getItemShelfLife(ctx.asCaller.supabase, input.itemId)
     );
   }
 });
@@ -4668,7 +4683,7 @@ export const getBomHasShelfLifeManagedInput = defineServiceFn({
   async run(ctx, input) {
     return await service.getBomHasShelfLifeManagedInput(
       ctx.asCaller.supabase,
-      input.itemId as never,
+      input.itemId,
       ctx.company.id
     );
   }
@@ -4694,7 +4709,7 @@ export const upsertPickMethodWithShelfLife = defineServiceFn({
     locationId: z.string(),
     defaultStorageUnitId: z.string().nullable().optional(),
     sortMethod: z.enum(["Default", "FEFO", "FIFO", "LIFO"]).optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     shelfLife: z.looseObject({
       mode: z
         .enum(["NotManaged", "Fixed Duration", "Calculated", "Set on Receipt"])
@@ -4709,7 +4724,7 @@ export const upsertPickMethodWithShelfLife = defineServiceFn({
   async run(ctx, input) {
     return await service.upsertPickMethodWithShelfLife(
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().forUpsert() as never
+      payload(ctx, input).withUser().forUpsert()
     );
   }
 });
@@ -4752,7 +4767,7 @@ export const createConsumable = defineServiceFn({
     shelfLifeTriggerProcessId: z.string().optional(),
     shelfLifeTriggerTiming: z.enum(["Before", "After"]).optional(),
     shelfLifeCalculateFromBom: z.boolean().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.consumables": "Create" },
   async run(ctx, input) {
@@ -4762,10 +4777,10 @@ export const createConsumable = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
         "Consumable",
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
-    if (created instanceof CarbonError) return created;
+    if (isServiceError(created)) return created;
     return { id: created.id };
   }
 });
@@ -4816,14 +4831,14 @@ export const updateConsumable = defineServiceFn({
       shelfLifeTriggerProcessId: z.string().optional(),
       shelfLifeTriggerTiming: z.enum(["Before", "After"]).optional(),
       shelfLifeCalculateFromBom: z.boolean().optional(),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ id: true }),
   permission: { "parts.consumables": "Edit" },
   async run(ctx, input) {
     return await service.upsertConsumable(
       ctx.asCaller.supabase,
-      payload(ctx, input).forUpdate() as never
+      payload(ctx, input).forUpdate()
     );
   }
 });
@@ -4862,8 +4877,8 @@ export const resolveItemIdFromExtractedText = defineServiceFn({
     return await service.resolveItemIdFromExtractedText(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.party).build() as never,
-      payload(ctx, input.candidates).build() as never
+      payload(ctx, input.party).build(),
+      payload(ctx, input.candidates).build()
     );
   }
 });
@@ -4918,7 +4933,7 @@ export const updateItem = defineServiceFn({
       ctx,
       await service.updateItem(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -4938,7 +4953,7 @@ export const upsertItemCost = defineServiceFn({
     itemPostingGroupId: z.string().optional(),
     costingMethod: z.enum(["Standard", "Average", "FIFO", "LIFO"]),
     unitCost: z.number().min(0),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: service.itemRule("Edit", { id: "itemId" }),
   async run(ctx, input) {
@@ -4946,7 +4961,7 @@ export const upsertItemCost = defineServiceFn({
       ctx,
       await service.upsertItemCost(
         ctx.asCaller.supabase,
-        payload(ctx, input).withoutCompany().forUpdate() as never
+        payload(ctx, input).withoutCompany().forUpdate()
       )
     );
   }
@@ -4970,7 +4985,7 @@ export const createPickMethod = defineServiceFn({
       .describe("The location the pick method applies to."),
     defaultStorageUnitId: z.string().optional(),
     sortMethod: z.enum(["Default", "FEFO", "FIFO", "LIFO"]).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: service.itemRule("Create", { id: "itemId" }),
   async run(ctx, input) {
@@ -4978,7 +4993,7 @@ export const createPickMethod = defineServiceFn({
       ctx,
       await service.upsertPickMethod(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -5007,7 +5022,7 @@ export const updatePickMethod = defineServiceFn({
         .describe("The location of the pick method to change."),
       defaultStorageUnitId: z.string().optional(),
       sortMethod: z.enum(["Default", "FEFO", "FIFO", "LIFO"]).optional(),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ itemId: true, locationId: true }),
   permission: service.itemRule("Edit", { id: "itemId" }),
@@ -5016,7 +5031,7 @@ export const updatePickMethod = defineServiceFn({
       ctx,
       await service.upsertPickMethod(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -5047,7 +5062,7 @@ export const upsertItemPurchasing = defineServiceFn({
       ctx,
       await service.upsertItemPurchasing(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -5065,7 +5080,7 @@ export const createItemPostingGroup = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1).max(255),
     description: z.string().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe("Leave out. The new group gets its own id.")
@@ -5077,7 +5092,7 @@ export const createItemPostingGroup = defineServiceFn({
       ctx,
       await service.upsertItemPostingGroup(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -5096,7 +5111,7 @@ export const updateItemPostingGroup = defineServiceFn({
     .looseObject({
       name: z.string().min(1).max(255),
       description: z.string().optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The item posting group to change.").optional()
     })
     .required({ id: true }),
@@ -5106,7 +5121,7 @@ export const updateItemPostingGroup = defineServiceFn({
       ctx,
       await service.upsertItemPostingGroup(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -5138,7 +5153,7 @@ export const upsertItemCustomerPart = defineServiceFn({
       ctx,
       await service.upsertItemCustomerPart(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -5160,7 +5175,7 @@ export const upsertItemUnitSalePrice = defineServiceFn({
     unitSalePrice: z.number().min(0),
     laborWarrantyMonths: z.number().int().min(0).nullable().optional(),
     partsWarrantyMonths: z.number().int().min(0).nullable().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: service.itemRule("Edit", { id: "itemId" }),
   async run(ctx, input) {
@@ -5170,7 +5185,7 @@ export const upsertItemUnitSalePrice = defineServiceFn({
       ctx,
       await service.upsertItemUnitSalePrice(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -5210,7 +5225,7 @@ export const createMethodMaterial = defineServiceFn({
     quantity: z.number().min(0),
     unitOfMeasureCode: z.string().min(1),
     storageUnitIds: z.record(z.string(), z.unknown()).nullable().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: service.itemRule("Create", {
     id: "makeMethodId",
@@ -5222,14 +5237,14 @@ export const createMethodMaterial = defineServiceFn({
       ctx.company.id,
       [{ kind: "makeMethod", id: input.makeMethodId }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodMaterial(
           ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
+          payload(ctx, input).forCreate()
         )
       )
     );
@@ -5266,7 +5281,7 @@ export const updateMethodMaterial = defineServiceFn({
       quantity: z.number().min(0),
       unitOfMeasureCode: z.string().min(1),
       storageUnitIds: z.record(z.string(), z.unknown()).nullable().optional(),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ id: true }),
   // The route gated on create; the write runs under the update policy.
@@ -5280,14 +5295,14 @@ export const updateMethodMaterial = defineServiceFn({
         { kind: "makeMethod", id: input.makeMethodId }
       ]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodMaterial(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -5374,7 +5389,7 @@ export const createMethodOperation = defineServiceFn({
     operationMinimumCost: z.number().min(0).optional(),
     operationUnitCost: z.number().min(0).optional(),
     operationLeadTime: z.number().min(0).optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe("Leave out. The new operation gets its own id.")
@@ -5390,14 +5405,14 @@ export const createMethodOperation = defineServiceFn({
       ctx.company.id,
       [{ kind: "makeMethod", id: input.makeMethodId }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperation(
           ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
+          payload(ctx, input).forCreate()
         )
       )
     );
@@ -5486,7 +5501,7 @@ export const updateMethodOperation = defineServiceFn({
       operationMinimumCost: z.number().min(0).optional(),
       operationUnitCost: z.number().min(0).optional(),
       operationLeadTime: z.number().min(0).optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The method operation to change.").optional()
     })
     .required({ id: true }),
@@ -5501,14 +5516,14 @@ export const updateMethodOperation = defineServiceFn({
         { kind: "makeMethod", id: input.makeMethodId }
       ]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperation(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -5542,13 +5557,13 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
       ctx.company.id,
       [{ kind: "operation", id }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const notDraft = await service.methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { operationId: id }
     );
-    if (notDraft) return ctx.error("rule", notDraft);
+    if (notDraft) return new RuleRefusal({ message: notDraft });
     return service.withLockNotice(
       lock,
       await setOperationWorkInstruction(ctx, "methodOperation", id, text)
@@ -5587,6 +5602,7 @@ export const createMethodOperationStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
@@ -5604,20 +5620,20 @@ export const createMethodOperationStep = defineServiceFn({
       id: input.operationId,
       companyId: ctx.company.id
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const refusal = await service.methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { operationId: input.operationId }
     );
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperationStep(
           ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
+          payload(ctx, input).forCreate()
         )
       )
     );
@@ -5656,6 +5672,7 @@ export const updateMethodOperationStep = defineServiceFn({
       minValue: z.number().nullable().optional(),
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The step to change.").optional(),
       updatedAt: z.string().optional()
@@ -5674,7 +5691,7 @@ export const updateMethodOperationStep = defineServiceFn({
         { kind: "operation", id: input.operationId }
       ]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     for (const ref of [
       { stepId: input.id },
       { operationId: input.operationId }
@@ -5684,7 +5701,7 @@ export const updateMethodOperationStep = defineServiceFn({
         ctx.company.id,
         ref
       );
-      if (refusal) return ctx.error("rule", refusal);
+      if (refusal) return new RuleRefusal({ message: refusal });
     }
     return service.withLockNotice(
       lock,
@@ -5692,7 +5709,7 @@ export const updateMethodOperationStep = defineServiceFn({
         ctx,
         await service.upsertMethodOperationStep(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -5722,12 +5739,12 @@ export const duplicateMethodOperationStep = defineServiceFn({
       ctx.company.id,
       { stepId: input.id }
     );
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return unwrap(
       ctx,
       await service.duplicateMethodOperationStep(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -5749,19 +5766,7 @@ export const createMethodOperationStepSlide = defineServiceFn({
     caption: z.string().optional(),
     sortOrder: z.number().min(0).optional(),
     size: z.enum(["small", "medium", "large"]).optional(),
-    annotations: z
-      .array(
-        z.looseObject({
-          id: z.string(),
-          x: z.number(),
-          y: z.number(),
-          label: z.string().nullable().optional(),
-          color: z.string().nullable().optional(),
-          toolId: z.string().nullable().optional()
-        })
-      )
-      .nullable()
-      .optional(),
+    annotations: z.array(slideAnnotationValidator).optional(),
     id: z
       .string()
       .describe("Leave out. The new slide gets its own id.")
@@ -5778,12 +5783,12 @@ export const createMethodOperationStepSlide = defineServiceFn({
       ctx.company.id,
       { stepId: input.stepId }
     );
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return unwrap(
       ctx,
       await service.upsertMethodOperationStepSlide(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -5806,19 +5811,7 @@ export const updateMethodOperationStepSlide = defineServiceFn({
       caption: z.string().optional(),
       sortOrder: z.number().min(0).optional(),
       size: z.enum(["small", "medium", "large"]).optional(),
-      annotations: z
-        .array(
-          z.looseObject({
-            id: z.string(),
-            x: z.number(),
-            y: z.number(),
-            label: z.string().nullable().optional(),
-            color: z.string().nullable().optional(),
-            toolId: z.string().nullable().optional()
-          })
-        )
-        .nullable()
-        .optional(),
+      annotations: z.array(slideAnnotationValidator).optional(),
       id: z.string().describe("The slide to change.").optional(),
       updatedAt: z.string().optional()
     })
@@ -5834,13 +5827,13 @@ export const updateMethodOperationStepSlide = defineServiceFn({
         ctx.company.id,
         ref
       );
-      if (refusal) return ctx.error("rule", refusal);
+      if (refusal) return new RuleRefusal({ message: refusal });
     }
     return unwrap(
       ctx,
       await service.upsertMethodOperationStepSlide(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -5878,14 +5871,14 @@ export const createMethodOperationParameter = defineServiceFn({
       ctx.company.id,
       [{ kind: "operation", id: input.operationId }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperationParameter(
           ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
+          payload(ctx, input).forCreate()
         )
       )
     );
@@ -5926,14 +5919,14 @@ export const updateMethodOperationParameter = defineServiceFn({
         { kind: "operation", id: input.operationId }
       ]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperationParameter(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -5972,14 +5965,14 @@ export const createMethodOperationTool = defineServiceFn({
       ctx.company.id,
       [{ kind: "operation", id: input.operationId }]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperationTool(
           ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
+          payload(ctx, input).forCreate()
         )
       )
     );
@@ -6020,14 +6013,14 @@ export const updateMethodOperationTool = defineServiceFn({
         { kind: "operation", id: input.operationId }
       ]
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodOperationTool(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -6066,13 +6059,15 @@ export const setMethodMaterialStepLink = defineServiceFn({
     const refusal = await service.methodStepRefusal(client, ctx.company.id, {
       stepId: input.methodOperationStepId
     });
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
 
     // A step's share never exceeds the bill of materials line: the line is what
     // the method requires. A step that uses none of a part is unlinked instead.
     if (input.linked && input.quantity != null) {
       if (!(input.quantity > 0)) {
-        return ctx.error("validation", "A step's quantity must be above zero");
+        return new ValidationRefusal({
+          message: "A step's quantity must be above zero"
+        });
       }
       const material = await client
         .from("methodMaterial")
@@ -6081,23 +6076,21 @@ export const setMethodMaterialStepLink = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (material.error) {
-        return ctx.error(
-          "internal",
-          "Failed to load method material",
-          material.error
-        );
+        return new InternalFailure({
+          message: "Failed to load method material",
+          cause: material.error
+        });
       }
       if (!material.data) {
-        return ctx.error("notFound", "Method material not found");
+        return new NotFoundRefusal({ message: "Method material not found" });
       }
       if (
         material.data.quantity !== null &&
         input.quantity > material.data.quantity
       ) {
-        return ctx.error(
-          "validation",
-          "A step cannot use more than the bill of materials line"
-        );
+        return new ValidationRefusal({
+          message: "A step cannot use more than the bill of materials line"
+        });
       }
     }
 
@@ -6149,15 +6142,20 @@ export const setMethodOperationToolStepLink = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (step.error) {
-      return ctx.error("internal", "Failed to load the step", step.error);
+      return new InternalFailure({
+        message: "Failed to load the step",
+        cause: step.error
+      });
     }
     if (step.data?.operationId !== input.operationId) {
-      return ctx.error("notFound", "The step is not on this operation");
+      return new NotFoundRefusal({
+        message: "The step is not on this operation"
+      });
     }
     const refusal = await service.methodStepRefusal(client, ctx.company.id, {
       operationId: input.operationId
     });
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
 
     return unwrap(
       ctx,
@@ -6226,7 +6224,7 @@ export const createMaterial = defineServiceFn({
     gradeId: z.string().optional(),
     dimensionId: z.string().optional(),
     sizes: z.array(z.string()).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.materials": "Create" },
   async run(ctx, input) {
@@ -6238,10 +6236,10 @@ export const createMaterial = defineServiceFn({
         companyId: ctx.company.id
       })
     );
-    if (plan instanceof CarbonError) return plan;
+    if (isServiceError(plan)) return plan;
     const identity = newMaterialIdentity(plan.generated, input);
     if ("refusal" in identity) {
-      return ctx.error(identity.refusal, identity.message);
+      return refusal(identity.refusal, { message: identity.message });
     }
 
     const created = unwrap(
@@ -6249,12 +6247,13 @@ export const createMaterial = defineServiceFn({
       await service.insertMaterial(
         client,
         ctx.asSystem.pg,
-        payload(ctx, input).forCreate() as never,
+        payload(ctx, input).forCreate(),
         { ...identity, properties: plan.properties }
       )
     );
-    if (created instanceof CarbonError) return created;
-    if (!created?.id) return ctx.error("internal", "Failed to insert material");
+    if (isServiceError(created)) return created;
+    if (!created?.id)
+      return new InternalFailure({ message: "Failed to insert material" });
     return { id: created.id };
   }
 });
@@ -6317,7 +6316,7 @@ export const updateMaterial = defineServiceFn({
       gradeId: z.string().optional(),
       dimensionId: z.string().optional(),
       sizes: z.array(z.string()).optional(),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ id: true }),
   permission: { "parts.materials": "Edit" },
@@ -6327,7 +6326,7 @@ export const updateMaterial = defineServiceFn({
       await service.updateMaterial(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -6400,7 +6399,7 @@ export const createMaterialForm = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1).max(255),
     code: z.string().min(1).max(10),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe("Leave out. The new form gets its own id.")
@@ -6412,7 +6411,7 @@ export const createMaterialForm = defineServiceFn({
       ctx,
       await service.upsertMaterialForm(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -6431,7 +6430,7 @@ export const updateMaterialForm = defineServiceFn({
     .looseObject({
       name: z.string().min(1).max(255),
       code: z.string().min(1).max(10),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The material form to change.").optional()
     })
     .required({ id: true }),
@@ -6441,7 +6440,7 @@ export const updateMaterialForm = defineServiceFn({
       ctx,
       await service.upsertMaterialForm(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -6488,7 +6487,7 @@ export const deleteMaterialType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteMaterialType(ctx.asCaller.supabase, input.id as never)
+      await service.deleteMaterialType(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -6518,7 +6517,7 @@ export const getMaterialTypes = defineServiceFn({
       await service.getMaterialTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -6535,7 +6534,7 @@ export const getMaterialType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getMaterialType(ctx.asCaller.supabase, input.id as never)
+      await service.getMaterialType(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -6559,8 +6558,8 @@ export const getMaterialTypeList = defineServiceFn({
       ctx,
       await service.getMaterialTypeList(
         ctx.asCaller.supabase,
-        input.materialSubstanceId as never,
-        input.materialFormId as never,
+        input.materialSubstanceId,
+        input.materialFormId,
         ctx.company.id
       )
     );
@@ -6613,7 +6612,7 @@ export const createMaterialSubstance = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1).max(255),
     code: z.string().min(1).max(10),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
       .describe("Leave out. The new substance gets its own id.")
@@ -6625,7 +6624,7 @@ export const createMaterialSubstance = defineServiceFn({
       ctx,
       await service.upsertMaterialSubstance(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -6644,7 +6643,7 @@ export const updateMaterialSubstance = defineServiceFn({
     .looseObject({
       name: z.string().min(1).max(255),
       code: z.string().min(1).max(10),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The material substance to change.").optional()
     })
     .required({ id: true }),
@@ -6654,7 +6653,7 @@ export const updateMaterialSubstance = defineServiceFn({
       ctx,
       await service.upsertMaterialSubstance(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -6702,7 +6701,7 @@ export const createService = defineServiceFn({
     shelfLifeTriggerTiming: z.enum(["Before", "After"]).optional(),
     shelfLifeCalculateFromBom: z.boolean().optional(),
     revision: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.services": "Create" },
   async run(ctx, input) {
@@ -6711,7 +6710,7 @@ export const createService = defineServiceFn({
       await service.upsertService(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -6762,7 +6761,7 @@ export const updateService = defineServiceFn({
       shelfLifeTriggerTiming: z.enum(["Before", "After"]).optional(),
       shelfLifeCalculateFromBom: z.boolean().optional(),
       revision: z.string().optional(),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ id: true }),
   permission: { "parts.services": "Edit" },
@@ -6772,7 +6771,7 @@ export const updateService = defineServiceFn({
       await service.upsertService(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -6796,7 +6795,7 @@ export const createUnitOfMeasure = defineServiceFn({
         "Inactive units stay out of the unit pickers. Defaults to true."
       )
       .optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.units": "Create" },
   async run(ctx, input) {
@@ -6805,7 +6804,7 @@ export const createUnitOfMeasure = defineServiceFn({
     const { id: _id, ...fields } = input;
     return service.upsertUnitOfMeasure(
       ctx.db,
-      payload(ctx, fields).forCreate() as never
+      payload(ctx, fields).forCreate()
     );
   }
 });
@@ -6842,11 +6841,10 @@ export const updateUnitsOfMeasureActive = defineServiceFn({
       }
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update units of measure",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to update units of measure",
+        cause: result.error
+      });
     }
     return { updated: (result.data ?? []).map((unit) => unit.id) };
   }
@@ -6869,16 +6867,13 @@ export const updateUnitOfMeasure = defineServiceFn({
         .boolean()
         .describe("Inactive units stay out of the unit pickers.")
         .optional(),
-      customFields: z.unknown().optional(),
+      customFields: customFieldValues.optional(),
       id: z.string().describe("The unit of measure to change.").optional()
     })
     .required({ id: true }),
   permission: { "parts.units": "Edit" },
   async run(ctx, input) {
-    return service.upsertUnitOfMeasure(
-      ctx.db,
-      payload(ctx, input).forUpdate() as never
-    );
+    return service.upsertUnitOfMeasure(ctx.db, payload(ctx, input).forUpdate());
   }
 });
 
@@ -6923,7 +6918,7 @@ export const createTool = defineServiceFn({
     revision: z.string().min(1),
     modelUploadId: z.string().optional(),
     lotSize: z.number().min(0).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.tools": "Create" },
   async run(ctx, input) {
@@ -6933,10 +6928,10 @@ export const createTool = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
         "Tool",
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
-    if (created instanceof CarbonError) return created;
+    if (isServiceError(created)) return created;
     return { id: created.id };
   }
 });
@@ -6959,7 +6954,7 @@ export const getSupplierPriceBreaksForItems = defineServiceFn({
   async run(ctx, input) {
     return await utils.getSupplierPriceBreaksForItems(
       ctx.asCaller.supabase,
-      payload(ctx, input.itemIds).build() as never
+      payload(ctx, input.itemIds).build()
     );
   }
 });
@@ -6977,7 +6972,7 @@ export const getChangeNotice = defineServiceFn({
       ctx,
       await service.getChangeNotice(
         ctx.asCaller.supabase,
-        input.changeNoticeId as never,
+        input.changeNoticeId,
         ctx.company.id
       )
     );
@@ -7009,7 +7004,7 @@ export const getChangeNotices = defineServiceFn({
       await service.getChangeNotices(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7031,7 +7026,7 @@ export const updateChangeNotice = defineServiceFn({
     changeOrderId: z.string().optional(),
     name: z.string().optional(),
     type: z.enum(["Engineering", "Manufacturing", "Documentation"]).optional(),
-    priority: z.string().nullable().optional(),
+    priority: z.enum(changeNoticePriority).nullable().optional(),
     changeOrderTypeId: z.string().nullable().optional(),
     nonConformanceId: z.string().nullable().optional(),
     openDate: z.string().optional(),
@@ -7039,7 +7034,7 @@ export const updateChangeNotice = defineServiceFn({
     description: optionalTiptapDoc,
     dueDate: z.string().nullable().optional(),
     assignee: z.string().nullable().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.changeNotices": "Edit" },
   async run(ctx, input) {
@@ -7054,12 +7049,12 @@ export const updateChangeNotice = defineServiceFn({
             : "workflow"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.updateChangeNotice(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -7092,7 +7087,7 @@ export const deleteChangeNotice = defineServiceFn({
         ctx.company.id
       )
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
 
     // approvalRequest.documentId has no foreign key, so a pending request
     // would outlive the notice in the approvers' lists.
@@ -7138,7 +7133,7 @@ export const getChangeNoticeTypes = defineServiceFn({
       await service.getChangeNoticeTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7176,7 +7171,7 @@ export const getChangeNoticeType = defineServiceFn({
       ctx,
       await service.getChangeNoticeType(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7194,7 +7189,7 @@ export const getChangeNoticeType = defineServiceFn({
 export const createChangeNoticeType = defineServiceFn({
   input: z.looseObject({
     name: z.string(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.changeNoticeTypes": "Create" },
   async run(ctx, input) {
@@ -7202,7 +7197,7 @@ export const createChangeNoticeType = defineServiceFn({
       ctx,
       await service.upsertChangeNoticeType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -7220,7 +7215,7 @@ export const updateChangeNoticeType = defineServiceFn({
   input: z.looseObject({
     id: z.string(),
     name: z.string(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "parts.changeNoticeTypes": "Edit" },
   async run(ctx, input) {
@@ -7228,7 +7223,7 @@ export const updateChangeNoticeType = defineServiceFn({
       ctx,
       await service.upsertChangeNoticeType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -7251,7 +7246,7 @@ export const deleteChangeNoticeType = defineServiceFn({
       ctx,
       await service.deleteChangeNoticeType(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7305,13 +7300,13 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.addChangeNoticeAffectedItem(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
@@ -7346,14 +7341,14 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     const switched = await service.updateChangeNoticeAffectedItemChangeType(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().forUpdate() as never
+      payload(ctx, input).withUser().forUpdate()
     );
     if (switched.error?.message === service.changeNoticeUpdatedElsewhere) {
-      return ctx.error("conflict", switched.error.message);
+      return new ConflictRefusal({ message: switched.error.message });
     }
     return unwrap(ctx, switched);
   }
@@ -7394,12 +7389,12 @@ export const updateChangeNoticeAffectedItemCutover = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.updateChangeNoticeAffectedItemCutover(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpdate() as never
+        payload(ctx, input).withUser().forUpdate()
       )
     );
   }
@@ -7425,7 +7420,7 @@ export const getChangeNoticeAffectedItems = defineServiceFn({
       ctx,
       await service.getChangeNoticeAffectedItems(
         ctx.asCaller.supabase,
-        input.changeNoticeId as never,
+        input.changeNoticeId,
         ctx.company.id
       )
     );
@@ -7457,13 +7452,13 @@ export const removeChangeNoticeAffectedItem = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.removeChangeNoticeAffectedItem(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7483,7 +7478,7 @@ export const getChangeNoticesForNonConformance = defineServiceFn({
       ctx,
       await service.getChangeNoticesForNonConformance(
         ctx.asCaller.supabase,
-        input.nonConformanceId as never,
+        input.nonConformanceId,
         ctx.company.id
       )
     );
@@ -7506,7 +7501,7 @@ export const getChangeNoticeActions = defineServiceFn({
       ctx,
       await service.getChangeNoticeActions(
         ctx.asCaller.supabase,
-        input.changeNoticeId as never,
+        input.changeNoticeId,
         ctx.company.id
       )
     );
@@ -7540,12 +7535,12 @@ export const updateChangeNoticeActionStatus = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.updateChangeNoticeActionStatus(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpdate() as never
+        payload(ctx, input).withUser().forUpdate()
       )
     );
   }
@@ -7575,13 +7570,10 @@ export const deleteChangeNoticeAction = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
-      await service.deleteChangeNoticeAction(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteChangeNoticeAction(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -7611,13 +7603,13 @@ export const updateChangeNoticeActionOrder = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return await service.updateChangeNoticeActionOrder(
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.changeNoticeId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.changeNoticeId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
@@ -7644,7 +7636,7 @@ export const getChangeNoticeRequiredActions = defineServiceFn({
       await service.getChangeNoticeRequiredActions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -7682,7 +7674,7 @@ export const getChangeNoticeRequiredAction = defineServiceFn({
       ctx,
       await service.getChangeNoticeRequiredAction(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7712,7 +7704,7 @@ export const upsertChangeNoticeRequiredAction = defineServiceFn({
       ctx,
       await service.upsertChangeNoticeRequiredAction(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
@@ -7735,7 +7727,7 @@ export const deleteChangeNoticeRequiredAction = defineServiceFn({
       ctx,
       await service.deleteChangeNoticeRequiredAction(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -7770,12 +7762,12 @@ export const setChangeNoticeActionTasks = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return ctx.error("rule", locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.setChangeNoticeActionTasks(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpdate() as never
+        payload(ctx, input).withUser().forUpdate()
       )
     );
   }
@@ -7794,7 +7786,7 @@ export const getChangeNoticeDiff = defineServiceFn({
       ctx,
       await service.getChangeNoticeDiff(
         ctx.asCaller.supabase,
-        input.changeNoticeId as never,
+        input.changeNoticeId,
         ctx.company.id
       )
     );
@@ -7814,7 +7806,7 @@ export const createItemDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createItemDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -7917,11 +7909,10 @@ export const insertModelUpload = defineServiceFn({
   permission: anyOfRule("item", "Edit"),
   async run(ctx, input) {
     if (!service.isModelUploadPath(ctx.company.id, input.modelId, input.path)) {
-      return ctx.error("validation", "Invalid model path");
+      return new ValidationRefusal({ message: "Invalid model path" });
     }
     if (input.itemId) {
-      const refused = await refusalOf(
-        ctx,
+      const refused = await ctx.check(
         service.itemRule("Edit", { id: "itemId" }),
         { itemId: input.itemId }
       );
@@ -8039,31 +8030,35 @@ export const getBuildableQuantity = defineServiceFn({
   permission: service.itemRule("View", { id: "itemId" }),
 
   async run(ctx, { itemId, locationId, targetQuantity }) {
-    try {
-      // The calculation reads by company, so another company's location (or
-      // a mistyped one) would answer with no stock rather than refuse. Checked
-      // first: the lookup is one primary-key read, the calculation is not.
-      const location = await ctx.asSystem.pg
-        .selectFrom("location")
-        .select("id")
-        .where("id", "=", locationId)
-        .where("companyId", "=", ctx.company.id)
-        .executeTakeFirst();
-      if (!location) return ctx.error("notFound", "Location not found");
+    const buildable = await Result.tryPromise({
+      try: async () => {
+        // The calculation reads by company, so another company's location (or
+        // a mistyped one) would answer with no stock rather than refuse. Checked
+        // first: the lookup is one primary-key read, the calculation is not.
+        const location = await ctx.asSystem.pg
+          .selectFrom("location")
+          .select("id")
+          .where("id", "=", locationId)
+          .where("companyId", "=", ctx.company.id)
+          .executeTakeFirst();
+        if (!location)
+          return new NotFoundRefusal({ message: "Location not found" });
 
-      const result = await loadBuildable(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        itemId,
-        locationId,
-        targetQuantity
-      });
-      return result ?? ctx.error("notFound", "Item not found");
-    } catch (error) {
-      return ctx.error(
-        "internal",
-        "Failed to calculate buildable quantity",
-        error
-      );
-    }
+        const result = await loadBuildable(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          itemId,
+          locationId,
+          targetQuantity
+        });
+        return result ?? new NotFoundRefusal({ message: "Item not found" });
+      },
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to calculate buildable quantity",
+          cause
+        })
+    });
+    if (buildable.isErr()) return buildable.error;
+    return buildable.value;
   }
 });

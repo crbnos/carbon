@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER } from "./company";
+import { type Company, seedBatch, USER } from "./company";
 import { serialJob } from "./job-unit-hold";
 
 /** A serial job of `quantity` units with a kit it needs at its first operation. */
@@ -10,7 +10,7 @@ export async function jobNeedingKit(f: Company, quantity: number) {
   const job = await serialJob(f, quantity);
   const kitItemId = `${f.prefix}-serial-kit`;
   const kitId = `${f.prefix}-kit-1`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({

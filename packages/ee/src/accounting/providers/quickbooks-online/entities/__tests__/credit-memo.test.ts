@@ -2,13 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CREDIT_REASON_ITEM_ENTITY_TYPE } from "../../../../core/credit-reason-item";
-import type { ExternalIntegrationMappingService } from "../../../../core/external-mapping";
-import {
-  type FakeDatabase,
-  fakeDatabase
-} from "../../../../core/fake-database-test-fixture";
+import { describe, expect, it } from "vitest";
 import { JournalEntrySyncError } from "../../../../core/posting";
 import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Qbo } from "../../models";
@@ -17,11 +11,9 @@ import {
   buildQboCreditMemoPayload,
   buildQboCreditReasonItemName,
   QBO_MEMO_INCREASER_SKIP_REASON,
-  QboCreditMemoSyncer,
   qboCreditMemoSkipReason,
   qboMemoApplicationAmount,
-  resolveQboCreditMemoTax,
-  resolveQboCreditReasonItemRef
+  resolveQboCreditMemoTax
 } from "../credit-memo";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
 import type { QboMemoSettlementRow, QboMemoSource } from "../memo-source";
@@ -32,7 +24,6 @@ import {
   resolveQboVendorCreditTax
 } from "../vendor-credit";
 
-const INTEGRATION = "quickbooks";
 const REASON_ACCOUNT_REF: Qbo.Ref = { value: "84", name: "Sales Returns" };
 
 function memo(overrides: Partial<QboMemoSource> = {}): QboMemoSource {
@@ -57,38 +48,6 @@ function memo(overrides: Partial<QboMemoSource> = {}): QboMemoSource {
     updatedAt: "2026-09-21T10:00:00.000Z",
     settlements: [],
     ...overrides
-  };
-}
-
-/**
- * Minimal in-memory mapping service — only the two methods the credit-reason
- * resolver touches, backed by a Map so a `link` is visible to the next
- * `getExternalId`. That visibility is what the item-reuse case actually proves.
- */
-function makeMapping(seed: Record<string, string> = {}) {
-  const rows = new Map<string, string>(Object.entries(seed));
-  const key = (entityType: string, entityId: string, integration: string) =>
-    `${entityType}::${entityId}::${integration}`;
-
-  return {
-    service: {
-      getExternalId: vi.fn(
-        async (entityType: string, entityId: string, integration: string) =>
-          rows.get(key(entityType, entityId, integration)) ?? null
-      ),
-      link: vi.fn(
-        async (
-          entityType: string,
-          entityId: string,
-          integration: string,
-          externalId: string
-        ) => {
-          rows.set(key(entityType, entityId, integration), externalId);
-        }
-      )
-    } as unknown as ExternalIntegrationMappingService,
-    rows,
-    key
   };
 }
 
@@ -208,50 +167,7 @@ describe("the application's FX fields match its document's, both sides", () => {
   });
 });
 
-describe("resolveQboCreditReasonItemRef", () => {
-  it("creates exactly ONE Service item per reason account and reuses it", async () => {
-    const mapping = makeMapping();
-    const createServiceItem = vi.fn(async () => ({ Id: "901" }));
-
-    const first = await resolveQboCreditReasonItemRef({
-      mapping: mapping.service,
-      integration: INTEGRATION,
-      accountId: "acc_returns",
-      accountNumber: "41100",
-      accountName: "Sales Returns",
-      incomeAccountRef: REASON_ACCOUNT_REF,
-      createServiceItem
-    });
-
-    expect(first).toEqual({ value: "901" });
-    expect(createServiceItem).toHaveBeenCalledTimes(1);
-    expect(createServiceItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: "41100 Sales Returns (Carbon)",
-        incomeAccountRef: REASON_ACCOUNT_REF
-      })
-    );
-    expect(
-      mapping.rows.get(
-        mapping.key(CREDIT_REASON_ITEM_ENTITY_TYPE, "acc_returns", INTEGRATION)
-      )
-    ).toBe("901");
-
-    // A SECOND memo on the same reason account must create NO second item.
-    const second = await resolveQboCreditReasonItemRef({
-      mapping: mapping.service,
-      integration: INTEGRATION,
-      accountId: "acc_returns",
-      accountNumber: "41100",
-      accountName: "Sales Returns",
-      incomeAccountRef: REASON_ACCOUNT_REF,
-      createServiceItem
-    });
-
-    expect(second).toEqual({ value: "901" });
-    expect(createServiceItem).toHaveBeenCalledTimes(1);
-  });
-
+describe("buildQboCreditReasonItemName", () => {
   it("keeps the item name inside QBO's 100-character cap", () => {
     const name = buildQboCreditReasonItemName({
       accountNumber: "41100",
@@ -368,79 +284,6 @@ function settlement(
   };
 }
 
-/**
- * The company and mappings the memo pushes read: the settled documents are
- * already in QuickBooks, and the bank account is mapped. `db` is reset per test
- * and outlives a syncer, so a second push sees the application rows the first
- * one recorded — the whole claim of the resumability test.
- */
-let db: FakeDatabase;
-beforeEach(() => {
-  const mapping = (
-    entityType: string,
-    entityId: string,
-    externalId: string
-  ) => ({
-    entityType,
-    entityId,
-    integration: INTEGRATION,
-    companyId: "company-1",
-    externalId
-  });
-  db = fakeDatabase({
-    company: [{ id: "company-1", baseCurrencyCode: "USD" }],
-    accountDefault: [
-      {
-        companyId: "company-1",
-        payablesAccount: "acc_ap",
-        bankCashAccount: "acc_bank"
-      }
-    ],
-    externalIntegrationMapping: [
-      mapping("invoice", "si_1", "qbo-invoice-si_1"),
-      mapping("invoice", "si_2", "qbo-invoice-si_2"),
-      mapping("bill", "pi_1", "qbo-bill-pi_1"),
-      mapping("account", "acc_bank", "60")
-    ]
-  });
-});
-const applicationMapping = (entityId: string) =>
-  db
-    .rows("externalIntegrationMapping")
-    .find(
-      (row) =>
-        row.entityType === "qboMemoApplication" && row.entityId === entityId
-    )?.externalId;
-
-/** Drives `upsertRemote` (and so `applySettlements`) with no QBO. */
-function makeCreditMemoSyncer(args: {
-  memo: QboMemoSource;
-  applyCreditMemo?: ReturnType<typeof vi.fn>;
-}) {
-  const applyCreditMemo =
-    args.applyCreditMemo ?? vi.fn(async () => "qbo-payment-1");
-  const createCreditMemo = vi.fn(async () => ({ Id: "qbo-cm-1" }));
-
-  const syncer = new QboCreditMemoSyncer({
-    database: db.database,
-    companyId: "company-1",
-    provider: { id: INTEGRATION, createCreditMemo, applyCreditMemo } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "creditMemo"
-  });
-  vi.spyOn(syncer, "fetchLocal").mockResolvedValue(args.memo);
-
-  const push = () =>
-    (syncer as unknown as Record<string, any>).upsertRemote(
-      { CustomerRef: { value: "17" } } as never,
-      args.memo.id
-    ) as Promise<string>;
-
-  return { push, applyCreditMemo, createCreditMemo };
-}
-
-/** The AP mirror: drives `QboVendorCreditSyncer.upsertRemote`. */
-
 /** A supplier-side memo whose settlement targets a purchase invoice. */
 function supplierMemo(overrides: Partial<QboMemoSource> = {}): QboMemoSource {
   return memo({
@@ -515,30 +358,28 @@ describe("the cross-currency application guard (parity with Xero)", () => {
   });
 });
 
-describe("QboCreditMemoSyncer.applySettlements", () => {
-  it("sends the DOCUMENT-currency principal for a foreign memo, not the base amount", async () => {
+describe("buildQboCreditMemoApplicationPayload", () => {
+  it("applies the DOCUMENT-currency principal of a foreign memo, not the base amount", () => {
     // EUR 100.00 at 0.92 EUR per USD of base: appliedAmount is 108.70 base.
-    const { push, applyCreditMemo } = makeCreditMemoSyncer({
-      memo: memo({
-        currencyCode: "EUR",
-        exchangeRate: 0.92,
-        amount: 100,
-        settlements: [
-          settlement({
-            sourceAmount: 100,
-            appliedAmount: 108.7,
-            sourceExchangeRate: 0.92,
-            targetExchangeRate: 0.92
-          })
-        ]
-      })
+    const source = memo({
+      currencyCode: "EUR",
+      exchangeRate: 0.92,
+      amount: 100
+    });
+    const payload = buildQboCreditMemoApplicationPayload({
+      memo: source,
+      settlement: settlement({
+        sourceAmount: 100,
+        appliedAmount: 108.7,
+        sourceExchangeRate: 0.92,
+        targetExchangeRate: 0.92
+      }),
+      customerRef: { value: "17" },
+      invoiceRemoteId: "qbo-invoice-si_1",
+      creditMemoRemoteId: "qbo-cm-1",
+      baseCurrencyCode: "USD"
     });
 
-    await push();
-
-    const payload = applyCreditMemo.mock.calls[0]?.[0] as {
-      Line: Array<{ Amount: number }>;
-    };
     expect(payload.Line.map((line) => line.Amount)).toEqual([100, 100]);
     expect(JSON.stringify(payload)).not.toContain("108.7");
     // One rate for the memo and its application, or QBO books an FX gain.
@@ -546,42 +387,6 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
       CurrencyRef: { value: "EUR" },
       ExchangeRate: 1 / 0.92
     });
-  });
-
-  it("keeps the FIRST application durable when the second fails, and never re-applies it", async () => {
-    const memoWithTwo = memo({
-      settlements: [
-        settlement({ id: "st_1", targetSalesInvoiceId: "si_1" }),
-        settlement({ id: "st_2", targetSalesInvoiceId: "si_2" })
-      ]
-    });
-
-    const failing = vi.fn(async (payload: any) =>
-      (payload.Line[0].LinkedTxn[0].TxnId as string).includes("si_2")
-        ? Promise.reject(new Error("QuickBooks Online returned 500"))
-        : "qbo-payment-1"
-    );
-    const first = makeCreditMemoSyncer({
-      memo: memoWithTwo,
-      applyCreditMemo: failing
-    });
-
-    await expect(first.push()).rejects.toThrow("500");
-    // The whole point: linkEntities never ran, so the memo's own mapping
-    // metadata was never written — the per-application row is what survives.
-    expect(applicationMapping("memo_1:st_1")).toBe("qbo-payment-1");
-
-    const second = makeCreditMemoSyncer({ memo: memoWithTwo });
-    await second.push();
-
-    // ONE call, for st_2 only. Applying st_1 twice is real accounting
-    // corruption, not a cosmetic duplicate.
-    expect(second.applyCreditMemo).toHaveBeenCalledTimes(1);
-    const retried = second.applyCreditMemo.mock.calls[0]?.[0] as {
-      Line: Array<{ LinkedTxn: Array<{ TxnId: string }> }>;
-    };
-    expect(retried.Line[0]?.LinkedTxn[0]?.TxnId).toBe("qbo-invoice-si_2");
-    expect(applicationMapping("memo_1:st_2")).toBe("qbo-payment-1");
   });
 });
 

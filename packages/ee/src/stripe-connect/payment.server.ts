@@ -12,6 +12,7 @@ import {
   countedProcessorFee,
   processorFeeAccount
 } from "@carbon/database/payment-processor-fee";
+import { Result } from "@carbon/database/postgrest";
 import { getLogger } from "@carbon/logger";
 import type { ConnectInvoice } from "@carbon/stripe/connect.server";
 import {
@@ -21,7 +22,7 @@ import {
 } from "@carbon/stripe/connect.server";
 import { datetime } from "@carbon/utils/datetime";
 import { fromAbsolute, toCalendarDate } from "@internationalized/date";
-import { PostgresDriver, sql } from "kysely";
+import { sql } from "kysely";
 import { createMappingService } from "../accounting/index";
 
 const logger = getLogger("ee", "stripe-connect", "payments");
@@ -32,7 +33,7 @@ const SYSTEM_USER = "system";
 // Settlement replacement and the post-payment / void server functions run
 // their transactions on this client, over the process pool.
 const _pool = getProcessPool();
-const _db = getPostgresClient<KyselyDatabase>(_pool, PostgresDriver);
+const _db = getPostgresClient<KyselyDatabase>(_pool);
 
 export type StripeConnectPaymentResult =
   | { status: "recorded"; paymentId: string }
@@ -420,27 +421,30 @@ export async function recordStripeConnectPayment({
     // is the first payment for the invoice), while the payment it created is
     // still an unsettled Draft that can be rolled back. Later top-up
     // payments deliberately allow duplicates — that's the whole point.
-    try {
-      await mappingService.link(
-        "payment",
-        paymentId,
-        INTEGRATION,
-        stripeInvoiceId,
-        {
-          metadata: mappingMetadata,
-          createdBy: SYSTEM_USER,
-          allowDuplicateExternalId: isTopUp
-        }
-      );
-    } catch (err) {
+    const linked = await Result.tryPromise({
+      try: () =>
+        mappingService.link(
+          "payment",
+          paymentId,
+          INTEGRATION,
+          stripeInvoiceId,
+          {
+            metadata: mappingMetadata,
+            createdBy: SYSTEM_USER,
+            allowDuplicateExternalId: isTopUp
+          }
+        ),
+      catch: (error) => error
+    });
+    if (linked.isErr()) {
       await serviceRole.from("payment").delete().eq("id", paymentId);
-      if (classify(err)?.kind === "duplicate") {
+      if (classify(linked.error)?.kind === "duplicate") {
         return {
           status: "skipped",
           reason: `Stripe invoice ${stripeInvoiceId} was recorded concurrently by another delivery`
         };
       }
-      throw err;
+      throw linked.error;
     }
   }
 

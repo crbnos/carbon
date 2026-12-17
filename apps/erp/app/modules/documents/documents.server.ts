@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
+import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { Result } from "@carbon/database/postgrest";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -48,18 +50,21 @@ export const regenerateModelThumbnail = defineServiceFn({
       .eq("companyId", companyId)
       .not("thumbnailPath", "is", null);
     if (owned.error) {
-      return ctx.error("internal", "Failed to read the parts", owned.error);
+      return new InternalFailure({
+        message: "Failed to read the parts",
+        cause: owned.error
+      });
     }
     if (owned.data.length > 0) {
       // Each item needs its own type's page: Tools for a tool.
-      const refused = await refusalOf(ctx, itemRule("Edit", { id: "ids" }), {
+      const refused = await ctx.check(itemRule("Edit", { id: "ids" }), {
         ids: owned.data.map((item) => item.id)
       });
       if (refused?.category === "forbidden") {
-        return ctx.error(
-          "forbidden",
-          "Replacing an item's thumbnail needs permission to update the item"
-        );
+        return new ForbiddenRefusal({
+          message:
+            "Replacing an item's thumbnail needs permission to update the item"
+        });
       }
       if (refused) return refused;
       const cleared = await ctx.asCaller.supabase
@@ -68,11 +73,10 @@ export const regenerateModelThumbnail = defineServiceFn({
         .eq("modelUploadId", modelUploadId)
         .eq("companyId", companyId);
       if (cleared.error) {
-        return ctx.error(
-          "internal",
-          "Failed to clear the part's thumbnail",
-          cleared.error
-        );
+        return new InternalFailure({
+          message: "Failed to clear the part's thumbnail",
+          cause: cleared.error
+        });
       }
     }
 
@@ -167,32 +171,36 @@ export const cancelModelOptimize = defineServiceFn({
       .in("optimizeStatus", ["Queued", "Processing"])
       .select("id");
     if (cancelled.error) {
-      return ctx.error(
-        "internal",
-        "Failed to cancel the optimisation",
-        cancelled.error
-      );
+      return new InternalFailure({
+        message: "Failed to cancel the optimisation",
+        cause: cancelled.error
+      });
     }
 
     // The optimise job id is `optimize-<modelUploadId>`, so no run lookup.
     if (ASSEMBLER_SERVICE_URL && cancelled.data.length > 0) {
-      await fetch(
-        `${ASSEMBLER_SERVICE_URL}/v1/jobs/optimize-${modelUploadId}/cancel`,
-        {
-          method: "POST",
-          headers: ASSEMBLER_SERVICE_API_KEY
-            ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
-            : {},
-          signal: AbortSignal.timeout(5000)
-        }
-      ).catch((error) => {
+      const cancelledJob = await Result.tryPromise({
+        try: () =>
+          fetch(
+            `${ASSEMBLER_SERVICE_URL}/v1/jobs/optimize-${modelUploadId}/cancel`,
+            {
+              method: "POST",
+              headers: ASSEMBLER_SERVICE_API_KEY
+                ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
+                : {},
+              signal: AbortSignal.timeout(5000)
+            }
+          ),
+        catch: (error) => error
+      });
+      if (cancelledJob.isErr()) {
         // The row is already Failed. A missed cancel only means the compute
         // finishes and flips it to Success, and that artifact is real.
         logger.warning("Failed to cancel the assembler optimise job", {
           modelUploadId,
-          error
+          error: cancelledJob.error
         });
-      });
+      }
     }
 
     return { cancelled: cancelled.data.length > 0 };
@@ -227,11 +235,10 @@ export const recordDocumentDownload = defineServiceFn({
         userId: ctx.auditUserId
       });
     if (recorded.error) {
-      return ctx.error(
-        "internal",
-        "Failed to record the download",
-        recorded.error
-      );
+      return new InternalFailure({
+        message: "Failed to record the download",
+        cause: recorded.error
+      });
     }
     return { documentId };
   }
@@ -253,7 +260,7 @@ export const deleteDocument = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDocument(ctx.asCaller.supabase, input.id as never)
+      await service.deleteDocument(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -269,10 +276,7 @@ export const getDocument = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDocument(
-        ctx.asCaller.supabase,
-        input.documentId as never
-      )
+      await service.getDocument(ctx.asCaller.supabase, input.documentId)
     );
   }
 });
@@ -331,7 +335,7 @@ export const getDocuments = defineServiceFn({
       await service.getDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -389,7 +393,7 @@ export const moveDocumentToTrash = defineServiceFn({
       ctx,
       await service.moveDocumentToTrash(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -412,7 +416,7 @@ export const restoreDocument = defineServiceFn({
       ctx,
       await service.restoreDocument(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -436,8 +440,8 @@ export const createDocument = defineServiceFn({
     labels: z.array(z.string().min(1).max(50)).optional(),
     readGroups: z.array(z.string().min(1)).min(1),
     writeGroups: z.array(z.string().min(1)).min(1),
-    path: z.string().optional(),
-    size: z.number().optional(),
+    path: z.string().min(1).describe("The file's storage path."),
+    size: z.number().min(0).describe("The file's size in bytes."),
     sourceDocument: z
       .enum([
         "Job",
@@ -473,7 +477,7 @@ export const createDocument = defineServiceFn({
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -535,7 +539,7 @@ export const updateDocument = defineServiceFn({
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -568,7 +572,7 @@ export const createDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -630,7 +634,7 @@ export const insertUploadedDocument = defineServiceFn({
       ctx,
       await service.insertUploadedDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -652,7 +656,7 @@ export const updateDocumentFavorite = defineServiceFn({
       ctx,
       await service.updateDocumentFavorite(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -679,7 +683,7 @@ export const updateDocumentLabels = defineServiceFn({
       ctx,
       await service.updateDocumentLabels(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
@@ -715,7 +719,7 @@ export const insertDocumentExtraction = defineServiceFn({
       ctx,
       await service.insertDocumentExtraction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }

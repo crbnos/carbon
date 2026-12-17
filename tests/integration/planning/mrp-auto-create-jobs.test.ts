@@ -5,7 +5,7 @@
 // MRP makes the jobs of the items set to create their own (`autoCreateJobs`),
 // from the suggestions the run left, and a second run makes nothing new.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { setMethod } from "@tests/helpers/method";
 import { seedPlanningAction, seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
@@ -17,7 +17,7 @@ async function madeAssembly(company: Company) {
     operation: "Assemble",
     uses: [{ itemId: company.partId, quantity: 2 }]
   });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -47,7 +47,7 @@ async function setAutoCreate(
   company: Company,
   autoCreateJobs: "Off" | "Create" | "Create and release"
 ) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemPlanning")
       .set({ autoCreateJobs })
@@ -136,7 +136,7 @@ test("an item that cannot be made gets no job, and its suggestion stays", async 
   await madeAssembly(company);
   const actionId = await suggestMake(company);
   await setAutoCreate(company, "Create");
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemReplenishment")
       .set({ manufacturingBlocked: true })
@@ -167,7 +167,7 @@ test("an item that requires configuration gets no job, and its suggestion stays"
   await madeAssembly(company);
   const actionId = await suggestMake(company);
   await setAutoCreate(company, "Create");
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("itemReplenishment")
       .set({ requiresConfiguration: true })

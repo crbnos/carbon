@@ -19,3 +19,27 @@ export const ERROR_STATUS = {
 } as const;
 
 export type ErrorCategory = keyof typeof ERROR_STATUS;
+
+/** Whether a value names a category: one read off the wire, say. Its own
+ *  keys only: `"toString" in ERROR_STATUS` is true too. */
+export function isErrorCategory(value: unknown): value is ErrorCategory {
+  return typeof value === "string" && Object.hasOwn(ERROR_STATUS, value);
+}
+
+const CATEGORY_OF_STATUS = new Map<number, ErrorCategory>(
+  Object.entries(ERROR_STATUS).flatMap(([category, status]) =>
+    isErrorCategory(category) ? [[status, category] as const] : []
+  )
+);
+
+/**
+ * The category an HTTP status names: a 4xx none names is `validation`, a 5xx
+ * `internal`. For a failure that only carries a status (an older ERP's answer
+ * to MES, an error from a package below this one).
+ */
+export function categoryOfStatus(status: number): ErrorCategory {
+  return (
+    CATEGORY_OF_STATUS.get(status) ??
+    (status >= 500 ? "internal" : "validation")
+  );
+}

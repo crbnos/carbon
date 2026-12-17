@@ -82,6 +82,21 @@ type ShortfallRead = {
 const NONE: ShortfallRead = { shortfall: null, error: null };
 
 /**
+ * What a Start meets before the predecessors are read: nothing while the gate
+ * is off (Off, or time already on the operation), else a failed time read as
+ * the error. Null when the predecessors decide.
+ */
+export function stepOrderBeforeRead(args: {
+  policy: StepOrderPolicy;
+  clocked: boolean;
+  clockedError?: unknown;
+}): ShortfallRead | null {
+  if (!gatingPolicy(args.policy, args.clocked)) return NONE;
+  if (args.clockedError) return { shortfall: null, error: args.clockedError };
+  return null;
+}
+
+/**
  * The shortfall a Start on `operationId` meets, on the policy and time the
  * caller read: the operation's direct dependency rows and their operations'
  * statuses (`jobOperation.status` of the operation itself is not trusted: any
@@ -101,8 +116,8 @@ export async function stepOrderShortfallFor(
   }
 ): Promise<ShortfallRead> {
   const { companyId, operationId, policy, clocked } = args;
-  if (!gatingPolicy(policy, clocked)) return NONE;
-  if (args.clockedError) return { shortfall: null, error: args.clockedError };
+  const early = stepOrderBeforeRead(args);
+  if (early) return early;
   const dependencies = await client
     .from("jobOperationDependency")
     .select("dependsOnId")

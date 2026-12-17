@@ -2,11 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import type { Database, Json } from "@carbon/database";
+import {
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  paged,
+  payload,
+  refusalOf,
+  unwrap
+} from "@carbon/api/service-tools.server";
+import type { Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { postSuggestionToCarbonSlack } from "@carbon/lib/slack.server";
@@ -14,7 +30,6 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
-import { unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
@@ -27,6 +42,7 @@ import {
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import * as inventoryPostings from "../inventory/inventory.service";
+import { customFieldValues } from "../shared/shared.models";
 import { invokePosting } from "../shared/shared.service";
 import {
   abilityValidator,
@@ -43,6 +59,7 @@ import {
   processValidator,
   trainingAssignmentValidator,
   trainingGuideKeyPrefix,
+  trainingQuestionValidator,
   workCenterValidator,
   youTubeWatchUrl
 } from "./resources.models";
@@ -88,10 +105,13 @@ export const createAbility = defineServiceFn({
       .eq("companyId", companyId)
       .select("id");
     if (gated.error) {
-      return ctx.error("internal", "Failed to create ability", gated.error);
+      return new InternalFailure({
+        message: "Failed to create ability",
+        cause: gated.error
+      });
     }
     if (gated.data.length === 0) {
-      return ctx.error("notFound", "Process not found");
+      return new NotFoundRefusal({ message: "Process not found" });
     }
 
     const ability = await service.ensureProcessAbility(client, {
@@ -101,7 +121,10 @@ export const createAbility = defineServiceFn({
       recertifyEveryDays: recertifyEveryDays ?? null
     });
     if (ability.error || !ability.data) {
-      return ctx.error("internal", "Failed to create ability", ability.error);
+      return new InternalFailure({
+        message: "Failed to create ability",
+        cause: ability.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -134,11 +157,10 @@ export const deactivateAbility = defineServiceFn({
       false
     );
     if (deactivated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to deactivate ability",
-        deactivated.error
-      );
+      return new InternalFailure({
+        message: "Failed to deactivate ability",
+        cause: deactivated.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -220,11 +242,10 @@ export const removeEmployeeAbility = defineServiceFn({
         .select("id")
     );
     if (removed.error) {
-      return ctx.error(
-        "internal",
-        "Failed to remove employee from ability",
-        removed.error
-      );
+      return new InternalFailure({
+        message: "Failed to remove employee from ability",
+        cause: removed.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -262,7 +283,10 @@ export const createLocation = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (insert.error || !insert.data) {
-      return ctx.error("internal", "Failed to create location.", insert.error);
+      return new InternalFailure({
+        message: "Failed to create location.",
+        cause: insert.error
+      });
     }
     return { id: insert.data.id };
   }
@@ -295,11 +319,10 @@ export const updateLocation = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update location.",
-        previous.error
-      );
+      return new InternalFailure({
+        message: "Failed to update location.",
+        cause: previous.error
+      });
     }
     // A caller that sends no time fence (the API, MCP) leaves it as it is.
     const update = await service.upsertLocation(ctx.asCaller.supabase, {
@@ -309,10 +332,15 @@ export const updateLocation = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error?.code === NOT_APPLIED_CODE) {
-      return ctx.error("notFound", "The location could not be found");
+      return new NotFoundRefusal({
+        message: "The location could not be found"
+      });
     }
     if (update.error) {
-      return ctx.error("internal", "Failed to update location.", update.error);
+      return new InternalFailure({
+        message: "Failed to update location.",
+        cause: update.error
+      });
     }
 
     await invalidateLocationTimeZone(id, ctx.company.id);
@@ -363,13 +391,18 @@ export const createProcess = defineServiceFn({
       process.name
     );
     if (taken.error) {
-      return ctx.error("internal", "Failed to create process.", taken.error);
+      return new InternalFailure({
+        message: "Failed to create process.",
+        cause: taken.error
+      });
     }
     if (taken.data) {
-      return ctx.error(
-        "conflict",
-        service.processNameTakenMessage(process.name, taken.data.active)
-      );
+      return new ConflictRefusal({
+        message: service.processNameTakenMessage(
+          process.name,
+          taken.data.active
+        )
+      });
     }
     const insert = await service.insertProcess(client, ctx.asSystem.supabase, {
       ...process,
@@ -378,13 +411,15 @@ export const createProcess = defineServiceFn({
     });
     // A duplicate: another request created the same name since the check above.
     if (classify(insert.error)?.kind === "duplicate") {
-      return ctx.error(
-        "conflict",
-        service.processNameTakenMessage(process.name)
-      );
+      return new ConflictRefusal({
+        message: service.processNameTakenMessage(process.name)
+      });
     }
     if (insert.error || !insert.data?.id) {
-      return ctx.error("internal", "Failed to create process.", insert.error);
+      return new InternalFailure({
+        message: "Failed to create process.",
+        cause: insert.error
+      });
     }
     const id = insert.data.id;
 
@@ -406,11 +441,10 @@ export const createProcess = defineServiceFn({
           .update({ requiresAbility: false })
           .eq("id", id)
           .eq("companyId", companyId);
-        return ctx.error(
-          "internal",
-          "Failed to create process ability.",
-          ability.error
-        );
+        return new InternalFailure({
+          message: "Failed to create process ability.",
+          cause: ability.error
+        });
       }
     }
     return { id };
@@ -446,9 +480,13 @@ export const updateProcess = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (existing.error) {
-      return ctx.error("internal", "Failed to update process.", existing.error);
+      return new InternalFailure({
+        message: "Failed to update process.",
+        cause: existing.error
+      });
     }
-    if (!existing.data) return ctx.error("notFound", "Process not found");
+    if (!existing.data)
+      return new NotFoundRefusal({ message: "Process not found" });
     const previouslyRequiredAbility = existing.data.requiresAbility ?? false;
 
     const taken = await service.findProcessNamed(
@@ -458,13 +496,18 @@ export const updateProcess = defineServiceFn({
       id
     );
     if (taken.error) {
-      return ctx.error("internal", "Failed to update process.", taken.error);
+      return new InternalFailure({
+        message: "Failed to update process.",
+        cause: taken.error
+      });
     }
     if (taken.data) {
-      return ctx.error(
-        "conflict",
-        service.processNameTakenMessage(process.name, taken.data.active)
-      );
+      return new ConflictRefusal({
+        message: service.processNameTakenMessage(
+          process.name,
+          taken.data.active
+        )
+      });
     }
 
     const update = await service.updateProcess(ctx.asSystem.pg, {
@@ -475,13 +518,15 @@ export const updateProcess = defineServiceFn({
     });
     // A duplicate: another request took the name since the check above.
     if (classify(update)?.kind === "duplicate") {
-      return ctx.error(
-        "conflict",
-        service.processNameTakenMessage(process.name)
-      );
+      return new ConflictRefusal({
+        message: service.processNameTakenMessage(process.name)
+      });
     }
     if (update.error) {
-      return ctx.error("internal", "Failed to update process.", update.error);
+      return new InternalFailure({
+        message: "Failed to update process.",
+        cause: update.error
+      });
     }
 
     let abilityId: string | undefined;
@@ -502,11 +547,10 @@ export const updateProcess = defineServiceFn({
           .update({ requiresAbility: previouslyRequiredAbility })
           .eq("id", id)
           .eq("companyId", companyId);
-        return ctx.error(
-          "internal",
-          "Failed to create process ability.",
-          ability.error
-        );
+        return new InternalFailure({
+          message: "Failed to create process ability.",
+          cause: ability.error
+        });
       }
       abilityId = ability.data?.id;
     } else if (previouslyRequiredAbility) {
@@ -573,11 +617,10 @@ export const createWorkCenter = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (insert.error || !insert.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to create work center",
-        insert.error
-      );
+      return new InternalFailure({
+        message: "Failed to create work center",
+        cause: insert.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -613,11 +656,10 @@ export const updateWorkCenter = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update work center",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update work center",
+        cause: update.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -648,11 +690,10 @@ export const reactivateWorkCenter = defineServiceFn({
       id
     );
     if (activated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to activate work center",
-        activated.error
-      );
+      return new InternalFailure({
+        message: "Failed to activate work center",
+        cause: activated.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -684,11 +725,11 @@ export const deactivateWorkCenter = defineServiceFn({
       id
     );
     if (deactivated.error) {
-      return ctx.error(
-        "internal",
-        deactivated.error.details || "Failed to deactivate work center",
-        deactivated.error
-      );
+      return new InternalFailure({
+        message:
+          deactivated.error.details || "Failed to deactivate work center",
+        cause: deactivated.error
+      });
     }
 
     await notifyScheduleInputsChanged(
@@ -722,16 +763,16 @@ export const deleteWorkCenter = defineServiceFn({
         id,
         companyId: ctx.company.id
       });
-      if (!deleted.found) return ctx.error("notFound", "Work center not found");
+      if (!deleted.found)
+        return new NotFoundRefusal({ message: "Work center not found" });
       if (!deleted.deleted) {
-        return ctx.error(
-          "conflict",
-          service.referencedRefusal("work center", deleted.references)
-        );
+        return new ConflictRefusal({
+          message: service.referencedRefusal("work center", deleted.references)
+        });
       }
       return { id };
     });
-    if (result.error) return result.error;
+    if (result.isErr()) return result.error;
 
     await notifyScheduleInputsChanged(
       ctx.company.id,
@@ -785,11 +826,10 @@ export const createMaintenanceSchedule = defineServiceFn({
       }
     );
     if (insert.error || !insert.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to create maintenance schedule",
-        insert.error
-      );
+      return new InternalFailure({
+        message: "Failed to create maintenance schedule",
+        cause: insert.error
+      });
     }
 
     await trigger("generate-maintenance", {
@@ -824,11 +864,10 @@ export const updateMaintenanceSchedule = defineServiceFn({
       }
     );
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update maintenance schedule",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update maintenance schedule",
+        cause: update.error
+      });
     }
 
     await trigger("generate-maintenance", {
@@ -882,11 +921,10 @@ export const createMaintenanceDispatch = defineServiceFn({
       }
     );
     if (result.error || !result.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create maintenance dispatch",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to create maintenance dispatch",
+        cause: result.error
+      });
     }
 
     if (input.takesWorkCenterOffline && input.workCenterId) {
@@ -901,31 +939,12 @@ export const createMaintenanceDispatch = defineServiceFn({
   }
 });
 
-const dispatchValueFields = [
-  "priority",
-  "severity",
-  "source",
-  "status",
-  "oeeImpact",
-  "suspectedFailureModeId",
-  "actualFailureModeId",
-  "procedureId",
-  "workCenterId"
-] as const;
-
-const dispatchTimeFields = [
-  "plannedStartTime",
-  "plannedEndTime",
-  "actualStartTime",
-  "actualEndTime"
-] as const;
-
 // Field changes that can move a work center's downtime window.
 const scheduleAffectingFields = new Set<string>([
   "status",
   "oeeImpact",
   "workCenterId",
-  ...dispatchTimeFields
+  ...service.dispatchTimeFields
 ]);
 
 /**
@@ -945,7 +964,10 @@ const scheduleAffectingFields = new Set<string>([
 export const updateMaintenanceDispatchField = defineServiceFn({
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum([...dispatchValueFields, ...dispatchTimeFields]),
+    field: z.enum([
+      ...service.dispatchValueFields,
+      ...service.dispatchTimeFields
+    ]),
     value: z.string().nullish()
   }),
   permission: { "resources.dispatches": "Edit" },
@@ -960,31 +982,37 @@ export const updateMaintenanceDispatchField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (dispatches.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update maintenance dispatch(es)",
-        dispatches.error
-      );
+      return new InternalFailure({
+        message: "Failed to update maintenance dispatch(es)",
+        cause: dispatches.error
+      });
     }
     if (dispatches.data.some((d) => isMaintenanceDispatchLocked(d.status))) {
-      return ctx.error("rule", service.DISPATCH_LOCKED);
+      return new RuleRefusal({ message: service.DISPATCH_LOCKED });
     }
 
     const now = datetime.timestamp();
-    const isTime = (dispatchTimeFields as readonly string[]).includes(field);
+    const isTime = (service.dispatchTimeFields as readonly string[]).includes(
+      field
+    );
     let fieldValue = value || null;
     if (isTime && fieldValue) {
-      try {
-        fieldValue = parseAbsolute(fieldValue, "UTC").toAbsoluteString();
-      } catch {
-        return ctx.error(
-          "validation",
-          "A time must be an ISO 8601 instant with an offset"
-        );
+      const time = fieldValue;
+      const parsed = Result.try({
+        try: () => parseAbsolute(time, "UTC").toAbsoluteString(),
+        catch: (error) => error
+      });
+      if (parsed.isErr()) {
+        return new ValidationRefusal({
+          message: "A time must be an ISO 8601 instant with an offset"
+        });
       }
+      fieldValue = parsed.value;
     }
-    const update: Record<string, string | null> = {
-      [field]: fieldValue,
+    const patch = service.dispatchPatch(field, fieldValue);
+    if (patch instanceof ValidationRefusal) return patch;
+    const update: service.DispatchUpdate = {
+      ...patch,
       updatedBy: ctx.auditUserId,
       updatedAt: now
     };
@@ -996,24 +1024,18 @@ export const updateMaintenanceDispatchField = defineServiceFn({
 
     let write = client
       .from("maintenanceDispatch")
-      .update(unchecked(update))
+      .update(update)
       .in("id", ids)
       .eq("companyId", companyId);
-    if (field === "status") {
-      write = write.in(
-        "status",
-        maintenanceDispatchStatus.from(
-          fieldValue as Database["public"]["Enums"]["maintenanceDispatchStatus"]
-        )
-      );
+    if (patch.status) {
+      write = write.in("status", maintenanceDispatchStatus.from(patch.status));
     }
     const updated = await write;
     if (updated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update maintenance dispatch(es)",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update maintenance dispatch(es)",
+        cause: updated.error
+      });
     }
 
     if (scheduleAffectingFields.has(field)) {
@@ -1080,11 +1102,10 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
       .in("status", maintenanceDispatchStatus.from(status))
       .select("id, takesWorkCenterOffline, workCenterId");
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update dispatch status",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update dispatch status",
+        cause: update.error
+      });
     }
     if (update.data.length === 0) {
       const current = await ctx.asCaller.supabase
@@ -1094,17 +1115,16 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the dispatch",
-          current.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the dispatch",
+          cause: current.error
+        });
       }
-      if (!current.data) return ctx.error("notFound", "Dispatch not found");
-      return ctx.error(
-        "rule",
-        maintenanceDispatchStatus.refusal(current.data.status, status)
-      );
+      if (!current.data)
+        return new NotFoundRefusal({ message: "Dispatch not found" });
+      return new RuleRefusal({
+        message: maintenanceDispatchStatus.refusal(current.data.status, status)
+      });
     }
 
     // The status decides whether an offline dispatch still holds its machine.
@@ -1143,7 +1163,7 @@ export const createMaintenanceEvent = defineServiceFn({
 
   async run(ctx, { id: _id, maintenanceDispatchId, endTime, notes, ...event }) {
     const dispatch = await service.editableDispatch(ctx, maintenanceDispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
     const refused = await service.refuseForeignTimecard(ctx, event);
     if (refused) return refused;
 
@@ -1159,7 +1179,10 @@ export const createMaintenanceEvent = defineServiceFn({
       }
     );
     if (insert.error || !insert.data) {
-      return ctx.error("internal", "Failed to add timecard", insert.error);
+      return new InternalFailure({
+        message: "Failed to add timecard",
+        cause: insert.error
+      });
     }
 
     const postingError = await service.postMaintenanceLabor(ctx, [
@@ -1190,7 +1213,7 @@ export const updateMaintenanceEvent = defineServiceFn({
 
   async run(ctx, { id, maintenanceDispatchId, ...event }) {
     const dispatch = await service.editableDispatch(ctx, maintenanceDispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
     const refused = await service.refuseForeignTimecard(ctx, event);
     if (refused) return refused;
 
@@ -1209,10 +1232,13 @@ export const updateMaintenanceEvent = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .select("id");
     if (update.error) {
-      return ctx.error("internal", "Failed to update timecard", update.error);
+      return new InternalFailure({
+        message: "Failed to update timecard",
+        cause: update.error
+      });
     }
     if (update.data.length === 0) {
-      return ctx.error("notFound", "Timecard not found");
+      return new NotFoundRefusal({ message: "Timecard not found" });
     }
 
     const postingError = await service.postMaintenanceLabor(ctx, [
@@ -1243,7 +1269,7 @@ export const deleteMaintenanceEvent = defineServiceFn({
 
   async run(ctx, { dispatchId, eventId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
 
     const removed = await requireAffected(
       ctx.asCaller.supabase
@@ -1255,7 +1281,10 @@ export const deleteMaintenanceEvent = defineServiceFn({
         .select("id")
     );
     if (removed.error) {
-      return ctx.error("internal", "Failed to delete timecard", removed.error);
+      return new InternalFailure({
+        message: "Failed to delete timecard",
+        cause: removed.error
+      });
     }
 
     const postingError = await service.postMaintenanceLabor(ctx, [dispatchId]);
@@ -1284,9 +1313,9 @@ export const startMaintenanceEvent = defineServiceFn({
 
   async run(ctx, { dispatchId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
     if (!dispatch.workCenterId) {
-      return ctx.error("rule", "The dispatch has no work center");
+      return new RuleRefusal({ message: "The dispatch has no work center" });
     }
 
     const insert = await ctx.asCaller.supabase
@@ -1302,7 +1331,10 @@ export const startMaintenanceEvent = defineServiceFn({
       .select("id")
       .single();
     if (insert.error) {
-      return ctx.error("internal", "Failed to start event", insert.error);
+      return new InternalFailure({
+        message: "Failed to start event",
+        cause: insert.error
+      });
     }
     return { id: insert.data.id };
   }
@@ -1324,7 +1356,7 @@ export const stopMaintenanceEvent = defineServiceFn({
 
   async run(ctx, { dispatchId, eventId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
 
     const update = await ctx.asCaller.supabase
       .from("maintenanceDispatchEvent")
@@ -1334,10 +1366,13 @@ export const stopMaintenanceEvent = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .select("id");
     if (update.error) {
-      return ctx.error("internal", "Failed to stop event", update.error);
+      return new InternalFailure({
+        message: "Failed to stop event",
+        cause: update.error
+      });
     }
     if (update.data.length === 0)
-      return ctx.error("notFound", "Event not found");
+      return new NotFoundRefusal({ message: "Event not found" });
 
     const postingError = await service.postMaintenanceLabor(ctx, [dispatchId]);
     return {
@@ -1391,11 +1426,13 @@ export const issueMaintenancePart = defineServiceFn({
       ? children.reduce((sum, child) => sum + child.quantity, 0)
       : (quantity ?? 0);
     if (total <= 0) {
-      return ctx.error("validation", "Quantity must be greater than 0");
+      return new ValidationRefusal({
+        message: "Quantity must be greater than 0"
+      });
     }
 
     const dispatch = await service.editableDispatch(ctx, dispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
     const owned = await refuseUnlessOwned(ctx, "item", { id: itemId });
     if (owned) return owned;
 
@@ -1420,7 +1457,7 @@ export const issueMaintenancePart = defineServiceFn({
           },
       inventoryPostings.issueMaterial
     );
-    if (issued.error) return unwrap(ctx, issued) as CarbonError;
+    if (issued.error) return refusalOf(issued.error);
     const id = issued.data.maintenanceDispatchItemId;
     // The stock has moved: a refusal here would have a retry issue it twice.
     if (typeof id !== "string") {
@@ -1454,7 +1491,7 @@ export const unissueMaintenancePart = defineServiceFn({
 
   async run(ctx, { dispatchId, maintenanceDispatchItemId }) {
     const dispatch = await service.editableDispatch(ctx, dispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
 
     const item = await ctx.asCaller.supabase
       .from("maintenanceDispatchItem")
@@ -1464,9 +1501,12 @@ export const unissueMaintenancePart = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (item.error) {
-      return ctx.error("internal", "Failed to remove item", item.error);
+      return new InternalFailure({
+        message: "Failed to remove item",
+        cause: item.error
+      });
     }
-    if (!item.data) return ctx.error("notFound", "Item not found");
+    if (!item.data) return new NotFoundRefusal({ message: "Item not found" });
 
     const returned = await invokePosting(
       ctx,
@@ -1477,7 +1517,7 @@ export const unissueMaintenancePart = defineServiceFn({
       },
       inventoryPostings.issueMaterial
     );
-    if (returned.error) return unwrap(ctx, returned) as CarbonError;
+    if (returned.error) return refusalOf(returned.error);
     return { id: maintenanceDispatchItemId };
   }
 });
@@ -1531,7 +1571,10 @@ export const createSuggestion = defineServiceFn({
       .select("id")
       .single();
     if (insert.error) {
-      return ctx.error("internal", "Failed to submit suggestion", insert.error);
+      return new InternalFailure({
+        message: "Failed to submit suggestion",
+        cause: insert.error
+      });
     }
 
     const company = await getCompany(serviceRole, companyId);
@@ -1548,21 +1591,25 @@ export const createSuggestion = defineServiceFn({
     }
 
     if (!company.error && company.data?.suggestionNotificationGroup?.length) {
-      try {
-        await trigger("notify", {
-          companyId,
-          documentId: insert.data.id,
-          event: NotificationEvent.SuggestionResponse,
-          recipient: {
-            type: "group",
-            groupIds: company.data.suggestionNotificationGroup
-          },
-          from: userId ?? ctx.auditUserId
-        });
-      } catch (err) {
+      const groupIds = company.data.suggestionNotificationGroup;
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            companyId,
+            documentId: insert.data.id,
+            event: NotificationEvent.SuggestionResponse,
+            recipient: {
+              type: "group",
+              groupIds
+            },
+            from: userId ?? ctx.auditUserId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger suggestion notification", {
           companyId,
-          error: err
+          error: notified.error
         });
       }
     }
@@ -1573,19 +1620,6 @@ export const createSuggestion = defineServiceFn({
 // ---------------------------------------------------------------------------
 // Trainings
 // ---------------------------------------------------------------------------
-
-const trainingFields = [
-  "content",
-  "name",
-  "status",
-  "type",
-  "frequency",
-  "estimatedDuration",
-  "description",
-  "grantsAbilityId",
-  "guidePath",
-  "videoUrl"
-] as const;
 
 /**
  * Set one field on one or more trainings.
@@ -1606,7 +1640,7 @@ const trainingFields = [
 export const updateTrainingField = defineServiceFn({
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum(trainingFields),
+    field: z.enum(service.trainingFields),
     value: z.string()
   }),
   // The editor wrote its content directly, under the training table's policy;
@@ -1615,7 +1649,9 @@ export const updateTrainingField = defineServiceFn({
 
   async run(ctx, { ids, field, value }) {
     if (field !== "content" && !ctx.can({ "people.employees": "Edit" })) {
-      return ctx.error("forbidden", "You do not have permission to do this");
+      return new ForbiddenRefusal({
+        message: "You do not have permission to do this"
+      });
     }
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1628,10 +1664,9 @@ export const updateTrainingField = defineServiceFn({
       const [trainingId] = ids;
       const isGuide = field === "guidePath";
       if (ids.length !== 1 || !trainingId) {
-        return ctx.error(
-          "validation",
-          isGuide ? "Invalid guide file" : "Invalid video link"
-        );
+        return new ValidationRefusal({
+          message: isGuide ? "Invalid guide file" : "Invalid video link"
+        });
       }
 
       // A training's content is one PDF or one video, never both: setting
@@ -1645,7 +1680,7 @@ export const updateTrainingField = defineServiceFn({
             trainingGuideKeyPrefix(companyId, trainingId)
           )
         ) {
-          return ctx.error("validation", "Invalid guide file");
+          return new ValidationRefusal({ message: "Invalid guide file" });
         }
         content = value
           ? { guidePath: value, videoUrl: null }
@@ -1653,7 +1688,9 @@ export const updateTrainingField = defineServiceFn({
       } else {
         const videoId = value === "" ? null : getYouTubeVideoId(value);
         if (value !== "" && !videoId) {
-          return ctx.error("validation", "Enter a YouTube video link");
+          return new ValidationRefusal({
+            message: "Enter a YouTube video link"
+          });
         }
         content = videoId
           ? { videoUrl: youTubeWatchUrl(videoId), guidePath: null }
@@ -1671,44 +1708,38 @@ export const updateTrainingField = defineServiceFn({
         .eq("status", "Draft")
         .select("id");
       if (updated.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update training",
-          updated.error
-        );
+        return new InternalFailure({
+          message: "Failed to update training",
+          cause: updated.error
+        });
       }
       if (updated.data.length === 0) {
-        return ctx.error(
-          "rule",
-          isGuide
+        return new RuleRefusal({
+          message: isGuide
             ? "The guide can only change while the training is Draft"
             : "The video can only change while the training is Draft"
-        );
+        });
       }
       return { ids };
     }
 
-    let fieldValue: unknown = value;
-    if (field === "grantsAbilityId") fieldValue = value || null;
-    if (field === "content") {
-      try {
-        fieldValue = JSON.parse(value);
-      } catch {
-        return ctx.error("validation", "Invalid training content");
-      }
-    }
+    const patch = service.trainingPatch(field, value);
+    if (patch instanceof ValidationRefusal) return patch;
 
     const updated = await client
       .from("training")
-      .update(unchecked({ [field]: fieldValue, ...audit }))
+      .update({ ...patch, ...audit })
       .in("id", ids)
       .eq("companyId", companyId)
       .select("id");
     if (updated.error) {
-      return ctx.error("internal", "Failed to update training", updated.error);
+      return new InternalFailure({
+        message: "Failed to update training",
+        cause: updated.error
+      });
     }
     if (updated.data.length < new Set(ids).size) {
-      return ctx.error("notFound", "Training not found");
+      return new NotFoundRefusal({ message: "Training not found" });
     }
     return { ids };
   }
@@ -1745,17 +1776,16 @@ export const createTrainingAssignment = defineServiceFn({
         trainingId
       );
       if (existing.error) {
-        return ctx.error(
-          "internal",
-          "Failed to create assignment",
-          existing.error
-        );
+        return new InternalFailure({
+          message: "Failed to create assignment",
+          cause: existing.error
+        });
       }
       if (existing.data.length > 0) {
-        return ctx.error(
-          "rule",
-          "This training is already assigned. Edit the existing assignment to add more groups or people."
-        );
+        return new RuleRefusal({
+          message:
+            "This training is already assigned. Edit the existing assignment to add more groups or people."
+        });
       }
     }
 
@@ -1767,7 +1797,10 @@ export const createTrainingAssignment = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (insert.error) {
-      return ctx.error("internal", "Failed to create assignment", insert.error);
+      return new InternalFailure({
+        message: "Failed to create assignment",
+        cause: insert.error
+      });
     }
 
     if (!isExternal) {
@@ -1797,11 +1830,10 @@ export const updateTrainingAssignment = defineServiceFn({
 
     const stored = await service.getTrainingAssignment(client, id);
     if (stored.error || stored.data.companyId !== companyId) {
-      return ctx.error(
-        "notFound",
-        "Training assignment not found",
-        stored.error
-      );
+      return new NotFoundRefusal({
+        message: "Training assignment not found",
+        cause: stored.error
+      });
     }
     const isExternal = stored.data.trainingId === null;
 
@@ -1813,7 +1845,10 @@ export const updateTrainingAssignment = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error("internal", "Failed to update assignment", update.error);
+      return new InternalFailure({
+        message: "Failed to update assignment",
+        cause: update.error
+      });
     }
 
     if (!isExternal) await service.notifyTrainingAssignment(ctx, id, groupIds);
@@ -1850,11 +1885,10 @@ export const completeTrainingAssignmentWithCertificate = defineServiceFn({
       trainingAssignmentId
     );
     if (assignment.error || assignment.data.companyId !== companyId) {
-      return ctx.error(
-        "notFound",
-        "Training assignment not found",
-        assignment.error
-      );
+      return new NotFoundRefusal({
+        message: "Training assignment not found",
+        cause: assignment.error
+      });
     }
 
     const recipients = await client.rpc("users_for_groups", {
@@ -1868,7 +1902,9 @@ export const completeTrainingAssignmentWithCertificate = defineServiceFn({
         employeeId,
         error: recipients.error
       });
-      return ctx.error("rule", "This employee is not assigned this training");
+      return new RuleRefusal({
+        message: "This employee is not assigned this training"
+      });
     }
 
     const recorded = await service.recordTrainingCompletion(client, {
@@ -1880,10 +1916,9 @@ export const completeTrainingAssignmentWithCertificate = defineServiceFn({
       certificate
     });
     if (recorded.error !== null) {
-      return ctx.error(
-        recorded.status === 400 ? "validation" : "internal",
-        recorded.error
-      );
+      return refusal(recorded.status === 400 ? "validation" : "internal", {
+        message: recorded.error
+      });
     }
     return { trainingAssignmentId, employeeId };
   }
@@ -1916,7 +1951,7 @@ export const completeTrainingAssignment = defineServiceFn({
       ctx,
       input
     );
-    return completed.error ?? completed.data;
+    return completed.isErr() ? completed.error : completed.value;
   }
 });
 
@@ -1942,11 +1977,10 @@ export const uncompleteTrainingAssignment = defineServiceFn({
       companyId
     );
     if (removed.error) {
-      return ctx.error(
-        "internal",
-        "Failed to remove the completion",
-        removed.error
-      );
+      return new InternalFailure({
+        message: "Failed to remove the completion",
+        cause: removed.error
+      });
     }
 
     const certificatePaths = (removed.data ?? []).flatMap((row) =>
@@ -1984,10 +2018,7 @@ export const deleteContractor = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteContractor(
-        ctx.asCaller.supabase,
-        input.contractorId as never
-      )
+      await service.deleteContractor(ctx.asCaller.supabase, input.contractorId)
     );
   }
 });
@@ -2009,7 +2040,7 @@ export const deleteFailureMode = defineServiceFn({
       ctx,
       await service.deleteFailureMode(
         ctx.asCaller.supabase,
-        input.failureModeId as never
+        input.failureModeId
       )
     );
   }
@@ -2029,10 +2060,7 @@ export const deleteLocation = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteLocation(
-        ctx.asCaller.supabase,
-        input.locationId as never
-      )
+      await service.deleteLocation(ctx.asCaller.supabase, input.locationId)
     );
   }
 });
@@ -2053,24 +2081,23 @@ export const deleteMaintenanceDispatch = defineServiceFn({
   permission: { "resources.dispatches": "Full" },
   async run(ctx, input) {
     const dispatch = await service.editableDispatch(ctx, input.dispatchId);
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
     const deleted = await service.deleteMaintenanceDispatch(
       ctx.asCaller.supabase,
       ctx.company.id,
       input.dispatchId
     );
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete the dispatch",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete the dispatch",
+        cause: deleted.error
+      });
     }
     if (deleted.data.length === 0) {
-      return ctx.error(
-        "conflict",
-        "The dispatch was completed, cancelled or deleted since it was read"
-      );
+      return new ConflictRefusal({
+        message:
+          "The dispatch was completed, cancelled or deleted since it was read"
+      });
     }
     return deleted.data;
   }
@@ -2092,7 +2119,7 @@ export const deleteMaintenanceSchedule = defineServiceFn({
       ctx,
       await service.deleteMaintenanceSchedule(
         ctx.asCaller.supabase,
-        input.scheduleId as never
+        input.scheduleId
       )
     );
   }
@@ -2114,10 +2141,7 @@ export const deletePartner = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deletePartner(
-        ctx.asCaller.supabase,
-        input.partnerId as never
-      )
+      await service.deletePartner(ctx.asCaller.supabase, input.partnerId)
     );
   }
 });
@@ -2137,10 +2161,7 @@ export const activateProcess = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.activateProcess(
-        ctx.asCaller.supabase,
-        input.processId as never
-      )
+      await service.activateProcess(ctx.asCaller.supabase, input.processId)
     );
   }
 });
@@ -2160,10 +2181,7 @@ export const processDeactivate = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.processDeactivate(
-        ctx.asCaller.supabase,
-        input.processId as never
-      )
+      await service.processDeactivate(ctx.asCaller.supabase, input.processId)
     );
   }
 });
@@ -2188,16 +2206,16 @@ export const deleteProcess = defineServiceFn({
         id: processId,
         companyId: ctx.company.id
       });
-      if (!deleted.found) return ctx.error("notFound", "Process not found");
+      if (!deleted.found)
+        return new NotFoundRefusal({ message: "Process not found" });
       if (!deleted.deleted) {
-        return ctx.error(
-          "conflict",
-          service.referencedRefusal("process", deleted.references)
-        );
+        return new ConflictRefusal({
+          message: service.referencedRefusal("process", deleted.references)
+        });
       }
       return { processId };
     });
-    if (result.error) return result.error;
+    if (result.isErr()) return result.error;
     return { processId };
   }
 });
@@ -2231,7 +2249,7 @@ export const deleteShift = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteShift(ctx.asCaller.supabase, input.shiftId as never)
+      await service.deleteShift(ctx.asCaller.supabase, input.shiftId)
     );
   }
 });
@@ -2250,10 +2268,7 @@ export const deleteSuggestion = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSuggestion(
-        ctx.asCaller.supabase,
-        input.suggestionId as never
-      )
+      await service.deleteSuggestion(ctx.asCaller.supabase, input.suggestionId)
     );
   }
 });
@@ -2272,10 +2287,7 @@ export const deleteTraining = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteTraining(
-        ctx.asCaller.supabase,
-        input.trainingId as never
-      )
+      await service.deleteTraining(ctx.asCaller.supabase, input.trainingId)
     );
   }
 });
@@ -2296,7 +2308,7 @@ export const deleteTrainingAssignment = defineServiceFn({
       ctx,
       await service.deleteTrainingAssignment(
         ctx.asCaller.supabase,
-        input.assignmentId as never
+        input.assignmentId
       )
     );
   }
@@ -2319,7 +2331,7 @@ export const deleteTrainingQuestion = defineServiceFn({
       ctx,
       await service.deleteTrainingQuestion(
         ctx.asCaller.supabase,
-        input.trainingQuestionId as never,
+        input.trainingQuestionId,
         ctx.company.id
       )
     );
@@ -2354,7 +2366,7 @@ export const getAbilities = defineServiceFn({
       await service.getAbilities(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2393,7 +2405,7 @@ export const getAbility = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAbility(ctx.asCaller.supabase, input.abilityId as never)
+      await service.getAbility(ctx.asCaller.supabase, input.abilityId)
     );
   }
 });
@@ -2411,10 +2423,7 @@ export const getContractor = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getContractor(
-        ctx.asCaller.supabase,
-        input.contractorId as never
-      )
+      await service.getContractor(ctx.asCaller.supabase, input.contractorId)
     );
   }
 });
@@ -2443,7 +2452,7 @@ export const getContractors = defineServiceFn({
       await service.getContractors(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2468,7 +2477,7 @@ export const getEmployeeAbilities = defineServiceFn({
       ctx,
       await service.getEmployeeAbilities(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -2490,7 +2499,7 @@ export const getEmployeeAbility = defineServiceFn({
       ctx,
       await service.getEmployeeAbility(
         ctx.asCaller.supabase,
-        input.employeeAbilityId as never
+        input.employeeAbilityId
       )
     );
   }
@@ -2507,10 +2516,7 @@ export const getFailureMode = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getFailureMode(
-        ctx.asCaller.supabase,
-        input.failureModeId as never
-      )
+      await service.getFailureMode(ctx.asCaller.supabase, input.failureModeId)
     );
   }
 });
@@ -2539,7 +2545,7 @@ export const getFailureModes = defineServiceFn({
       await service.getFailureModes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2572,10 +2578,7 @@ export const getLocation = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getLocation(
-        ctx.asCaller.supabase,
-        input.locationId as never
-      )
+      await service.getLocation(ctx.asCaller.supabase, input.locationId)
     );
   }
 });
@@ -2604,7 +2607,7 @@ export const getLocations = defineServiceFn({
       await service.getLocations(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2639,7 +2642,7 @@ export const getMaintenanceDispatch = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatch(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2658,7 +2661,7 @@ export const getMaintenanceDispatchComments = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatchComments(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2681,7 +2684,7 @@ export const getMaintenanceDispatchEvents = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatchEvents(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2703,7 +2706,7 @@ export const getMaintenanceDispatchItems = defineServiceFn({
       ctx,
       await service.getMaintenanceDispatchItems(
         ctx.asCaller.supabase,
-        input.dispatchId as never
+        input.dispatchId
       )
     );
   }
@@ -2737,8 +2740,8 @@ export const getMaintenanceDispatchesByLocation = defineServiceFn({
       await service.getMaintenanceDispatchesByLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
-        payload(ctx, input).build() as never
+        input.locationId,
+        payload(ctx, input).build()
       )
     );
   }
@@ -2757,7 +2760,7 @@ export const getMaintenanceSchedule = defineServiceFn({
       ctx,
       await service.getMaintenanceSchedule(
         ctx.asCaller.supabase,
-        input.scheduleId as never
+        input.scheduleId
       )
     );
   }
@@ -2791,8 +2794,8 @@ export const getMaintenanceSchedulesByLocation = defineServiceFn({
       await service.getMaintenanceSchedulesByLocation(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never,
-        payload(ctx, input).build() as never
+        input.locationId,
+        payload(ctx, input).build()
       )
     );
   }
@@ -2817,7 +2820,7 @@ export const getOutstandingTrainingsForUser = defineServiceFn({
       await service.getOutstandingTrainingsForUser(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.employeeId as never
+        input.employeeId
       )
     );
   }
@@ -2842,7 +2845,7 @@ export const getTrainingAssignmentStatusForEmployee = defineServiceFn({
       await service.getTrainingAssignmentStatusForEmployee(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.employeeId as never
+        input.employeeId
       )
     );
   }
@@ -2864,8 +2867,8 @@ export const getPartner = defineServiceFn({
       ctx,
       await service.getPartner(
         ctx.asCaller.supabase,
-        input.partnerId as never,
-        input.abilityId as never
+        input.partnerId,
+        input.abilityId
       )
     );
   }
@@ -2886,7 +2889,7 @@ export const getPartnerBySupplierId = defineServiceFn({
       ctx,
       await service.getPartnerBySupplierId(
         ctx.asCaller.supabase,
-        input.partnerId as never
+        input.partnerId
       )
     );
   }
@@ -2916,7 +2919,7 @@ export const getPartners = defineServiceFn({
       await service.getPartners(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -2933,7 +2936,7 @@ export const getProcess = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getProcess(ctx.asCaller.supabase, input.processId as never)
+      await service.getProcess(ctx.asCaller.supabase, input.processId)
     );
   }
 });
@@ -2962,7 +2965,7 @@ export const getProcesses = defineServiceFn({
       await service.getProcesses(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3002,10 +3005,7 @@ export const getSuggestion = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSuggestion(
-        ctx.asCaller.supabase,
-        input.suggestionId as never
-      )
+      await service.getSuggestion(ctx.asCaller.supabase, input.suggestionId)
     );
   }
 });
@@ -3034,7 +3034,7 @@ export const getSuggestions = defineServiceFn({
       await service.getSuggestions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3053,7 +3053,7 @@ export const getTraining = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getTraining(ctx.asCaller.supabase, input.id as never)
+      await service.getTraining(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3071,7 +3071,7 @@ export const getTrainingAssignment = defineServiceFn({
       ctx,
       await service.getTrainingAssignment(
         ctx.asCaller.supabase,
-        input.assignmentId as never
+        input.assignmentId
       )
     );
   }
@@ -3094,7 +3094,7 @@ export const getTrainingAssignmentForCompletion = defineServiceFn({
       ctx,
       await service.getTrainingAssignmentForCompletion(
         ctx.asCaller.supabase,
-        input.assignmentId as never
+        input.assignmentId
       )
     );
   }
@@ -3116,7 +3116,7 @@ export const getTrainingAssignments = defineServiceFn({
       await service.getTrainingAssignments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.trainingId as never
+        input.trainingId
       )
     );
   }
@@ -3152,7 +3152,7 @@ export const getTrainingAssignmentStatus = defineServiceFn({
       await service.getTrainingAssignmentStatus(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3205,7 +3205,7 @@ export const getTrainings = defineServiceFn({
       await service.getTrainings(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3244,7 +3244,7 @@ export const getWorkCenter = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getWorkCenter(ctx.asCaller.supabase, input.id as never)
+      await service.getWorkCenter(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -3273,7 +3273,7 @@ export const getWorkCenters = defineServiceFn({
       await service.getWorkCenters(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3298,7 +3298,7 @@ export const getWorkCentersByLocation = defineServiceFn({
       ctx,
       await service.getWorkCentersByLocation(
         ctx.asCaller.supabase,
-        input.locationId as never
+        input.locationId
       )
     );
   }
@@ -3393,8 +3393,8 @@ export const updateAbility = defineServiceFn({
       ctx,
       await service.updateAbility(
         ctx.asCaller.supabase,
-        input.id as never,
-        payload(ctx, input.ability).forUpdate() as never
+        input.id,
+        payload(ctx, input.ability).forUpdate()
       )
     );
   }
@@ -3416,8 +3416,8 @@ export const updateSuggestionEmoji = defineServiceFn({
       ctx,
       await service.updateSuggestionEmoji(
         ctx.asCaller.supabase,
-        input.suggestionId as never,
-        input.emoji as never
+        input.suggestionId,
+        input.emoji
       )
     );
   }
@@ -3444,7 +3444,11 @@ export const updateTrainingQuestionOrder = defineServiceFn({
       ctx,
       ...(await service.updateTrainingQuestionOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
+        input.updates.map(({ id, sortOrder }) => ({
+          id,
+          sortOrder,
+          updatedBy: ctx.auditUserId
+        }))
       ))
     );
   }
@@ -3472,7 +3476,7 @@ export const createContractor = defineServiceFn({
       .array(z.string())
       .optional()
       .describe("The abilities to give the contractor, by ability id."),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "resources.abilities": "Create" },
   async run(ctx, input) {
@@ -3480,7 +3484,7 @@ export const createContractor = defineServiceFn({
       ctx,
       await service.upsertContractor(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -3508,7 +3512,7 @@ export const updateContractor = defineServiceFn({
       .describe(
         "Replaces the contractor's abilities when sent; left out, they are kept."
       ),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "resources.abilities": "Edit" },
   async run(ctx, input) {
@@ -3516,7 +3520,7 @@ export const updateContractor = defineServiceFn({
       ctx,
       await service.upsertContractor(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3595,7 +3599,7 @@ export const createMaintenanceDispatchComment = defineServiceFn({
       ctx,
       input.maintenanceDispatchId
     );
-    if (dispatch instanceof CarbonError) return dispatch;
+    if (isServiceError(dispatch)) return dispatch;
     return unwrap(
       ctx,
       await service.insertMaintenanceDispatchComment(ctx.asCaller.supabase, {
@@ -3639,8 +3643,8 @@ export const createMaintenanceDispatchItem = defineServiceFn({
       unitOfMeasureCode,
       quantity
     });
-    if (issued.error) return issued.error;
-    return { id: issued.data.id };
+    if (issued.isErr()) return issued.error;
+    return { id: issued.value.id };
   }
 });
 
@@ -3663,7 +3667,7 @@ export const createPartner = defineServiceFn({
         "The new partner's id, which is the supplier location's id. Refused if a partner already has it."
       ),
     hoursPerWeek: z.number().min(0),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "resources.abilities": "Create" },
   async run(ctx, input) {
@@ -3671,7 +3675,7 @@ export const createPartner = defineServiceFn({
       ctx,
       await service.upsertPartner(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -3694,7 +3698,7 @@ export const updatePartner = defineServiceFn({
         .min(1)
         .describe("The partner to change; refused if it does not exist."),
       hoursPerWeek: z.number().min(0),
-      customFields: z.unknown().optional()
+      customFields: customFieldValues.optional()
     })
     .required({ id: true }),
   permission: { "resources.abilities": "Edit" },
@@ -3703,7 +3707,7 @@ export const updatePartner = defineServiceFn({
       ctx,
       await service.upsertPartner(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3734,7 +3738,7 @@ export const createTraining = defineServiceFn({
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
@@ -3766,7 +3770,7 @@ export const updateTraining = defineServiceFn({
       ctx,
       await service.upsertTraining(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -3785,25 +3789,7 @@ export const updateTraining = defineServiceFn({
  * @mcp
  */
 export const createTrainingQuestion = defineServiceFn({
-  input: z.looseObject({
-    trainingId: z.string().min(1),
-    question: z.string().min(1),
-    type: z.enum([
-      "MultipleChoice",
-      "TrueFalse",
-      "MultipleAnswers",
-      "MatchingPairs",
-      "Numerical"
-    ]),
-    sortOrder: z.number().min(0).optional(),
-    required: z.boolean().optional(),
-    options: z.array(z.string()).optional(),
-    correctAnswers: z.union([z.string(), z.array(z.string())]).optional(),
-    correctBoolean: z.union([z.boolean(), z.string()]).optional(),
-    matchingPairs: z.string().optional(),
-    correctNumber: z.number().optional(),
-    tolerance: z.number().min(0).optional()
-  }),
+  input: trainingQuestionValidator,
   permission: { "resources.training": "Create" },
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
@@ -3813,7 +3799,7 @@ export const createTrainingQuestion = defineServiceFn({
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, fields).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
@@ -3829,40 +3815,20 @@ export const createTrainingQuestion = defineServiceFn({
  * @mcp
  */
 export const updateTrainingQuestion = defineServiceFn({
-  input: z
-    .looseObject({
-      trainingId: z.string().min(1),
-      question: z.string().min(1),
-      type: z.enum([
-        "MultipleChoice",
-        "TrueFalse",
-        "MultipleAnswers",
-        "MatchingPairs",
-        "Numerical"
-      ]),
-      sortOrder: z.number().min(0).optional(),
-      required: z.boolean().optional(),
-      options: z.array(z.string()).optional(),
-      correctAnswers: z.union([z.string(), z.array(z.string())]).optional(),
-      correctBoolean: z.union([z.boolean(), z.string()]).optional(),
-      matchingPairs: z.string().optional(),
-      correctNumber: z.number().optional(),
-      tolerance: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe(
-          "The training question to change; refused if it does not exist."
-        )
-        .optional()
-    })
-    .required({ id: true }),
+  input: trainingQuestionValidator.safeExtend({
+    id: z
+      .string()
+      .describe(
+        "The training question to change; refused if it does not exist."
+      )
+  }),
   permission: { "resources.training": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertTrainingQuestion(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }

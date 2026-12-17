@@ -205,6 +205,24 @@ export async function nextJobRefusal(
 }
 
 /**
+ * An operation the next job never holds back: a Done or Canceled one, and one
+ * (or its batch) with time on it.
+ */
+export function nextJobExempt(args: {
+  operation: { status: string | null };
+  hasTime: boolean;
+  batchHasTime?: boolean;
+}): boolean {
+  const { status } = args.operation;
+  return (
+    status === "Done" ||
+    status === "Canceled" ||
+    args.hasTime ||
+    args.batchHasTime === true
+  );
+}
+
+/**
  * Why a Start is refused under "Workers must take the next job", or null, on
  * the setting, operation, time and work center the caller read. Allowed: the
  * setting off, a user who may set priorities, a Done or Canceled operation,
@@ -233,10 +251,7 @@ export async function nextJobBlockFor(
   const { companyId, operation } = args;
   if (!args.requireNextJob) return null;
   if (await permitted({ "production.priorities": "Edit" })) return null;
-  if (operation.status === "Done" || operation.status === "Canceled") {
-    return null;
-  }
-  if (!operation.workCenterId || args.hasTime || args.batchHasTime) return null;
+  if (!operation.workCenterId || nextJobExempt(args)) return null;
 
   if (args.batchHasTime === undefined && operation.jobOperationBatchId) {
     const batchEvents = await client
@@ -303,12 +318,37 @@ async function queueBlock(
     companyId,
     rows.filter((row) => row.operationStatus === "Ready").map((row) => row.id)
   );
-  const next = nextUpByWorkCenter(rows, started).get(workCenterId);
-  if (!next || next.operationIds.includes(jobOperationId)) return null;
-  const members = rows.filter((row) => next.operationIds.includes(row.id));
+  return nextJobBlockOf({
+    queue: rows,
+    started,
+    workCenterId,
+    workCenterName: workCenter.name,
+    jobOperationId
+  });
+}
+
+/**
+ * The block on `jobOperationId` from its work center's queue: null when the
+ * work center has no next job or the operation is (in) it; else the next
+ * card's label, jobs and batch.
+ */
+export function nextJobBlockOf(args: {
+  queue: QueueOperation[];
+  started: ReadonlySet<string>;
+  workCenterId: string;
+  workCenterName: string;
+  jobOperationId: string;
+}): NextJobBlock | null {
+  const next = nextUpByWorkCenter(args.queue, args.started).get(
+    args.workCenterId
+  );
+  if (!next || next.operationIds.includes(args.jobOperationId)) return null;
+  const members = args.queue.filter((row) =>
+    next.operationIds.includes(row.id)
+  );
   return {
     nextJob: next.label,
-    workCenterName: workCenter.name,
+    workCenterName: args.workCenterName,
     jobIds: [...new Set(members.map((row) => row.jobId))],
     batchIds: [
       ...new Set(members.flatMap((row) => row.jobOperationBatchId ?? []))
