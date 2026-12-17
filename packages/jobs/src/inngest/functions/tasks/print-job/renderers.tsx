@@ -3,24 +3,29 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // This module is .tsx because the built-in renderers render React PDF
-// components (ProductLabelPDF, StorageUnitLabelPDF, KanbanLabelPDF).
+// components (ProductLabelPDF, StorageUnitLabelPDF, KanbanLabelPDF,
+// PickLabelPDF).
 
 import type { Database } from "@carbon/database";
+import type { PickLabel } from "@carbon/database/pick-labels";
 import { resolveLabelLogo } from "@carbon/documents/labels";
 import {
   KanbanLabelPDF,
+  PickLabelPDF,
   ProductLabelPDF,
   StorageUnitLabelPDF
 } from "@carbon/documents/pdf";
 import { toDocumentTemplate } from "@carbon/documents/template";
 import {
   canHoldKanbanLabel,
+  canHoldPickLabel,
   generateKanbanLabelZPL,
+  generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL,
   type KanbanLabelItem
 } from "@carbon/documents/zpl";
-import { ERP_URL, SUPABASE_INTERNAL_URL } from "@carbon/env";
+import { ERP_URL, getMESUrl, SUPABASE_INTERNAL_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { renderPdfToBuffer } from "@carbon/lib/document-data.server";
 import {
@@ -47,6 +52,7 @@ export type GeneratedContent = {
 export type PrintableDocumentItem =
   | { type: "productLabel"; item: ProductLabelItem }
   | { type: "kanbanCard"; item: KanbanCardItem }
+  | { type: "pickLabel"; item: PickLabel }
   | { type: "storageUnitLabel"; item: StorageUnitItem }
   | { type: "packingSlip"; item: PackingSlipPDFProps }
   | { type: "salesInvoice"; item: SalesInvoicePDFProps };
@@ -121,6 +127,8 @@ export async function renderItemBuiltIn(
         mediaSizeId,
         dpi
       );
+    case "pickLabel":
+      return renderPickLabel(doc.item, format, mediaSizeId, dpi);
     case "storageUnitLabel": {
       const mediaSize = requireMediaSize(mediaSizeId, dpi);
       if (format === "pdf") {
@@ -302,6 +310,45 @@ async function renderKanbanCard(
       labels={[label]}
       action={item.action}
       labelSize={labelSize}
+    />
+  );
+}
+
+/**
+ * One pick label at the printer's media size when the medium holds one
+ * (3" x 2" and up): ZPL for a Zebra, else a one-label PDF. A PDF printer with
+ * a smaller or no medium prints the label at 4" x 2".
+ */
+async function renderPickLabel(
+  item: PickLabel,
+  format: "zpl" | "pdf",
+  mediaSizeId: string,
+  dpi: number
+): Promise<GeneratedContent> {
+  const mediaSize = labelSizes.find((s) => s.id === mediaSizeId);
+  const labelSize =
+    mediaSize && canHoldPickLabel(mediaSize)
+      ? withLabelDpi(mediaSize, dpi)
+      : undefined;
+
+  if (format === "zpl") {
+    if (!labelSize) {
+      throw new Error(
+        `A pick label needs a label of at least 3" x 2"; this printer's media size is ${mediaSizeId}.`
+      );
+    }
+    requireZplCapable(labelSize);
+    return {
+      content: generatePickLabelZPL(item, labelSize, getMESUrl()),
+      contentType: "zpl"
+    };
+  }
+
+  return renderPdfContent(
+    <PickLabelPDF
+      labels={[item]}
+      mesUrl={getMESUrl()}
+      labelSize={labelSize ?? requireMediaSize("label4x2", dpi)}
     />
   );
 }

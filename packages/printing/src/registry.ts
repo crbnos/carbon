@@ -34,6 +34,15 @@ export const documentTypeRegistry = [
     description: "Labels for tracked entities (serial/batch numbers)"
   },
   {
+    id: "pickLabel",
+    displayName: "Pick Label",
+    sourceDocuments: ["PickingListLine"],
+    builtInRenderer: "zpl" as const,
+    defaultFormat: "zpl" as const,
+    description:
+      "Labels for picked material: the job, the quantity picked and where it goes"
+  },
+  {
     id: "kanbanCard",
     displayName: "Kanban Card",
     sourceDocuments: ["Kanban"],

@@ -70,6 +70,7 @@
     "./step-order-policy": "./src/step-order-policy.ts",
     "./stock-transfer": "./src/stock-transfer.ts",
     "./travelers": "./src/travelers.ts",
+    "./pick-labels": "./src/pick-labels.ts",
     "./receipt-batch-numbers": "./src/receipt-batch-numbers.ts",
     "./advisory-lock": "./src/advisory-lock.ts",
     "./sales-invoice-send": "./src/sales-invoice-send.ts",

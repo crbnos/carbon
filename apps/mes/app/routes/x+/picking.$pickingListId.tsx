@@ -279,6 +279,7 @@ export default function PickingExecutionRoute() {
                 lineNumbers={lineNumbers}
                 status={index === 0 ? pickingList.status : undefined}
                 pickingListId={pickingList.id}
+                locationId={pickingList.locationId ?? undefined}
                 isLocked={isLocked}
                 recommendations={recommendations}
                 registerPicker={registerPicker}
@@ -541,6 +542,7 @@ function PickingKitCard({
   lineNumbers,
   status,
   pickingListId,
+  locationId,
   isLocked,
   recommendations,
   registerPicker
@@ -550,6 +552,7 @@ function PickingKitCard({
   /** Phones: the list status, shown in the first kit's header row. */
   status?: ComponentProps<typeof PickingListStatus>["status"];
   pickingListId: string;
+  locationId: string | undefined;
   isLocked: boolean;
   recommendations: RecommendationsPromise;
   registerPicker: (lineId: string, open: (() => void) | null) => void;
@@ -598,6 +601,7 @@ function PickingKitCard({
               line={line}
               lineNumber={lineNumbers.get(line.id)}
               pickingListId={pickingListId}
+              locationId={locationId}
               isLast={index === kit.lines.length - 1}
               isLocked={isLocked}
               recommendations={recommendations}
@@ -614,6 +618,7 @@ function PickLineItem({
   line,
   lineNumber,
   pickingListId,
+  locationId,
   isLast,
   isLocked,
   recommendations,
@@ -622,6 +627,7 @@ function PickLineItem({
   line: Line;
   lineNumber?: number;
   pickingListId: string;
+  locationId: string | undefined;
   isLast: boolean;
   isLocked: boolean;
   recommendations: RecommendationsPromise;
@@ -974,6 +980,22 @@ function PickLineItem({
           </HStack>
         )}
         <div className="hidden sm:block">{quantityBadge}</div>
+        {quantityPicked > 0 && !isCancelled && (
+          // Before the line's actions: the primary action stays the last
+          // button, which the refocus after a pick relies on.
+          <PrintButton
+            sourceDocument="PickingListLine"
+            sourceDocumentId={line.id}
+            locationId={locationId}
+            context="inventory"
+            size="lg"
+            isIcon
+            fileRoutes={{
+              pdf: path.to.file.pickingListLineLabelPdf,
+              zpl: path.to.file.pickingListLineLabelZpl
+            }}
+          />
+        )}
         {isLocked ? (
           isCancelled ? (
             <Badge variant="red">

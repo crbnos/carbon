@@ -33,6 +33,7 @@ import {
   type KanbanCardItem,
   resolveKanbanData,
   resolvePackingSlipData,
+  resolvePickLabelData,
   resolveSalesInvoiceData,
   resolveStorageUnitData,
   resolveTrackedEntityData
@@ -224,6 +225,21 @@ async function resolveDocumentItems(
         readableId: resolved?.readableId ?? null
       };
     }
+    case "pickLabel": {
+      const resolved = await resolvePickLabelData(
+        client,
+        sourceDocumentId,
+        companyId
+      );
+      return {
+        docs:
+          resolved?.items.map((item) => ({
+            type: "pickLabel" as const,
+            item
+          })) ?? [],
+        readableId: resolved?.readableId ?? null
+      };
+    }
     case "storageUnitLabel": {
       const resolved = await resolveStorageUnitData(client, sourceDocumentId);
       return {
@@ -281,6 +297,10 @@ function describeDocument(
     case "kanbanCard":
       if (doc.item.itemId) parts.push(doc.item.itemId);
       parts.push(KANBAN_CARD_NAMES[doc.item.action]);
+      break;
+    case "pickLabel":
+      if (doc.item.jobReadableId) parts.push(doc.item.jobReadableId);
+      if (doc.item.itemReadableId) parts.push(doc.item.itemReadableId);
       break;
     case "storageUnitLabel":
     case "packingSlip":
