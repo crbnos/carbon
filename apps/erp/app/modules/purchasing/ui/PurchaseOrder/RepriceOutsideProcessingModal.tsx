@@ -195,12 +195,14 @@ const RepriceOutsideProcessingBody = ({
                           <Money
                             value={line.currentUnitPrice}
                             currency={currency}
+                            rate
                           />
                         </Td>
                         <Td className="text-right tabular-nums font-medium">
                           <Money
                             value={line.newUnitPrice}
                             currency={currency}
+                            rate
                           />
                         </Td>
                       </Tr>
