@@ -16028,6 +16028,16 @@ type RepricedLine = OutsideProcessingRepricingLine & {
   supplierShippingCost: number | null;
 };
 
+/** The company's base currency: an order with no currency is in it. */
+const baseCurrencyOf = async (db: Kysely<KyselyDatabase>, companyId: string) =>
+  (
+    await db
+      .selectFrom("company")
+      .select("baseCurrencyCode")
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow()
+  ).baseCurrencyCode;
+
 async function priceOrderOutsideProcessing(
   db: Kysely<KyselyDatabase>,
   companyId: string,
@@ -16036,6 +16046,8 @@ async function priceOrderOutsideProcessing(
 ): Promise<{
   repricing: OutsideProcessingRepricing;
   lines: RepricedLine[];
+  /** The rate the new prices are in. */
+  exchangeRate: number;
 } | null> {
   const order = await db
     .selectFrom("purchaseOrder")
@@ -16130,7 +16142,8 @@ async function priceOrderOutsideProcessing(
       currencyCode: order.currencyCode,
       groups
     },
-    lines
+    lines,
+    exchangeRate: order.exchangeRate ?? 1
   };
 }
 
@@ -16176,7 +16189,7 @@ export async function repriceOutsideProcessingLines(
       );
       if (!priced)
         return new NotFoundRefusal({ message: "Purchase order not found" });
-      const { repricing, lines } = priced;
+      const { repricing, lines, exchangeRate } = priced;
       if (!purchaseOrderStatus.is("staging", repricing.status)) {
         return new RuleRefusal({
           message: `${repricing.purchaseOrderId} is ${repricing.status}. Reprice works only on a Draft or Planned purchase order.`
@@ -16210,6 +16223,11 @@ export async function repriceOutsideProcessingLines(
           lines.flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
         )
       ];
+      const restatesTax = lines.some(
+        (line) => line.taxCodeId || line.taxPercent
+      );
+      const currencyCode =
+        repricing.currencyCode ?? (await baseCurrencyOf(db, companyId));
       const [items, codes, decimals] = await Promise.all([
         itemIds.length > 0
           ? db
@@ -16227,17 +16245,21 @@ export async function repriceOutsideProcessingLines(
               .where("id", "in", codeIds)
               .execute()
           : [],
-        // A coded line's tax follows its new price, in the order's currency:
-        // a currency not set up refuses rather than keep a stale amount.
-        codeIds.length > 0 && repricing.currencyCode
-          ? currencyDecimals(db, companyId, repricing.currencyCode)
-          : null
+        // A line's tax follows its new price, in the order's currency (the
+        // company's when the order has none): a currency not set up refuses
+        // rather than keep a stale amount.
+        restatesTax ? currencyDecimals(db, companyId, currencyCode) : null
       ]);
       const taxable = new Map(items.map((item) => [item.id, item.taxable]));
       const codeById = new Map(codes.map((code) => [code.id, code]));
 
       const values: { id: string; price: number; tax: number | null }[] = [];
       for (const line of lines) {
+        const base = taxableBase(
+          line.newUnitPrice,
+          line.purchaseQuantity,
+          line.supplierShippingCost ?? 0
+        );
         const amount = decidePurchaseTaxAmount({
           itemTaxable: line.itemId ? taxable.get(line.itemId) !== false : true,
           tax: {
@@ -16247,11 +16269,7 @@ export async function repriceOutsideProcessingLines(
           code: line.taxCodeId ? (codeById.get(line.taxCodeId) ?? null) : null,
           codeWasSent: false,
           sentTaxAmount: undefined,
-          base: taxableBase(
-            line.newUnitPrice,
-            line.purchaseQuantity,
-            line.supplierShippingCost ?? 0
-          ),
+          base,
           currencyDecimals: decimals
         });
         if (amount.error !== null)
@@ -16259,7 +16277,13 @@ export async function repriceOutsideProcessingLines(
         values.push({
           id: line.id,
           price: line.newUnitPrice,
-          tax: amount.data ?? line.supplierTaxAmount
+          // An uncoded line's amount follows its percent, as the line form
+          // restates it when the price changes (`useTaxPair`).
+          tax:
+            amount.data ??
+            (line.taxPercent && decimals !== null
+              ? applyRate(base, line.taxPercent, decimals)
+              : line.supplierTaxAmount)
         });
       }
 
@@ -16279,9 +16303,11 @@ export async function repriceOutsideProcessingLines(
             sql`(${value.id}::text, ${value.price}::numeric, ${value.tax}::numeric)`
         )
       );
+      // The prices are at the order's rate: a line added on another day's
+      // rate takes the order's, so its company-currency price is the cost.
       const updated = await sql<{
         id: string;
-      }>`UPDATE "purchaseOrderLine" AS t SET "supplierUnitPrice" = v."price", "supplierTaxAmount" = v."tax", "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "price", "tax") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${input.purchaseOrderId} RETURNING t."id"`.execute(
+      }>`UPDATE "purchaseOrderLine" AS t SET "supplierUnitPrice" = v."price", "supplierTaxAmount" = v."tax", "exchangeRate" = ${exchangeRate}::numeric, "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "price", "tax") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${input.purchaseOrderId} RETURNING t."id"`.execute(
         db
       );
       if (updated.rows.length !== values.length) {
@@ -16337,13 +16363,17 @@ export async function getOutsideProcessingMoveTargets(
     .where("status", "in", [...purchaseOrderStatus.sets.staging])
     .orderBy("purchaseOrderId")
     .execute();
+  const baseCurrencyCode = await baseCurrencyOf(db, companyId);
   return orders
     .filter(
       (order) =>
-        outsideProcessingTargetRefusal(order, {
-          supplierId: source.supplierId,
-          currencyCode: source.currencyCode ?? ""
-        }) === null
+        outsideProcessingTargetRefusal(
+          { ...order, currencyCode: order.currencyCode ?? baseCurrencyCode },
+          {
+            supplierId: source.supplierId,
+            currencyCode: source.currencyCode ?? baseCurrencyCode
+          }
+        ) === null
     )
     .map(({ id, purchaseOrderId, status }) => ({
       id,
@@ -16398,6 +16428,7 @@ export async function movePurchaseOrderLines(
             "supplierLocationId",
             "currencyCode",
             "exchangeRate",
+            "exchangeRateUpdatedAt",
             "purchaseOrderType"
           ])
           .where("companyId", "=", companyId)
@@ -16416,6 +16447,8 @@ export async function movePurchaseOrderLines(
         );
         if (!source)
           return new NotFoundRefusal({ message: "Purchase order not found" });
+        const baseCurrencyCode = await baseCurrencyOf(db, companyId);
+        const currencyCode = source.currencyCode ?? baseCurrencyCode;
 
         const versions = await db
           .selectFrom("purchaseOrderVersion")
@@ -16434,10 +16467,13 @@ export async function movePurchaseOrderLines(
           ? orders.find((order) => order.id === targetId)
           : undefined;
         if (targetId) {
-          const targetRefusal = outsideProcessingTargetRefusal(target, {
-            supplierId: source.supplierId,
-            currencyCode: source.currencyCode ?? ""
-          });
+          const targetRefusal = outsideProcessingTargetRefusal(
+            target && {
+              ...target,
+              currencyCode: target.currencyCode ?? baseCurrencyCode
+            },
+            { supplierId: source.supplierId, currencyCode }
+          );
           if (targetRefusal) return new RuleRefusal({ message: targetRefusal });
         }
 
@@ -16604,8 +16640,9 @@ export async function movePurchaseOrderLines(
             supplierLocationId: source.supplierLocationId,
             jobId: lines[0]!.jobId,
             jobReadableId: lines[0]!.jobReadableId,
-            currencyCode: source.currencyCode ?? "",
+            currencyCode,
             exchangeRate: source.exchangeRate ?? 1,
+            exchangeRateUpdatedAt: source.exchangeRateUpdatedAt,
             delivery: {
               locationId: delivery?.locationId ?? null,
               shippingMethodId: delivery?.shippingMethodId,

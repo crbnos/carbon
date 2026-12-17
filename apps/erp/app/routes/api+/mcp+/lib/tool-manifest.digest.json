@@ -1221,7 +1221,7 @@
     {"name":"purchasing_reopenPurchaseOrder","classification":"WRITE","schema":"ede13800cd39","response":"e703c553a33e","permission":"purchasing.purchaseOrders:create+update+view","paginates":false},
     {"name":"purchasing_reopenPurchasingPlanningActions","classification":"WRITE","schema":"8c0c1ffe0fab","response":"fb4223d67640","permission":"purchasing.materialPlanning:create+update+view","paginates":false},
     {"name":"purchasing_reopenReturnOrder","classification":"WRITE","schema":"4f136a34c4d8","response":"11b028f16d94","permission":"purchasing.returns:create+update+view","paginates":false},
-    {"name":"purchasing_repriceOutsideProcessingLines","classification":"WRITE","schema":"90cd029c7fcb","response":"393a0d83325c","permission":"purchasing.purchaseOrders:create+update+view","paginates":false},
+    {"name":"purchasing_repriceOutsideProcessingLines","classification":"WRITE","schema":"3b239721a43d","response":"393a0d83325c","permission":"purchasing.purchaseOrders:create+update+view","paginates":false},
     {"name":"purchasing_requestQuoteFromItem","classification":"WRITE","schema":"e02e48c84942","response":"ba05b11d4831","permission":"purchasing.rfqs:create+view","paginates":false},
     {"name":"purchasing_requestSupplierApproval","classification":"WRITE","schema":"eef1a778cb50","response":"67043a31b1b5","permission":"purchasing.suppliers:create+update+view","paginates":false},
     {"name":"purchasing_sendSupplierQuoteToSupplier","classification":"WRITE","schema":"187b0e024005","response":"5db39f9abf41","permission":"purchasing.supplierQuotes:create+view","paginates":false},

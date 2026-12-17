@@ -7794,10 +7794,12 @@ export const getOutsideProcessingRepricing = defineServiceFn({
  * Planned purchase order. Send every outside processing line with the new
  * unit price the preview gave it. When a job operation's cost changed since
  * the preview, the prices differ and nothing is written. A line with a tax
- * code gets its tax amount restated; other lines keep theirs.
+ * code or a tax percent gets its tax amount restated from the new price;
+ * other lines keep theirs. Every line takes the order's exchange rate. An
+ * order with no currency is in the company's.
  *
  * @mcp
- * @param lines - Each outside processing line's id and the `newUnitPrice` the preview gave it.
+ * @param lines - Each outside processing line's id, and as `supplierUnitPrice` the `newUnitPrice` the preview gave it.
  */
 export const repriceOutsideProcessingLines = defineServiceFn({
   input: z.object({
@@ -7855,8 +7857,8 @@ export const getOutsideProcessingMoveTargets = defineServiceFn({
  * when no target is sent. Each line keeps its job, price and tax: run
  * `repriceOutsideProcessingLines` on the target to share the minimum. If a
  * shipment, receipt, invoice, non-conformance or return names any of the
- * lines, nothing moves.
- * An order emptied by the move stays as a Draft.
+ * lines, nothing moves. An order with no currency is in the company's.
+ * An order emptied by the move keeps its status, Draft or Planned.
  *
  * @mcp
  * @param targetPurchaseOrderId - The order the lines go to. Omit it to create a new Draft order.
