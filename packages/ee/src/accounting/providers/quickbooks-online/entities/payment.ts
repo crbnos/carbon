@@ -670,9 +670,17 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       context.bankAccountId
     );
     if (!bankRef) {
+      const account = await this.database
+        .selectFrom("account")
+        .select(["name", "number"])
+        .where("id", "=", context.bankAccountId)
+        .executeTakeFirst();
+      const named = account
+        ? ` ${[account.number, account.name].filter(Boolean).join(" ")}`
+        : "";
       throw new JournalEntrySyncError({
         errorCode: "UNMAPPED_ACCOUNTS",
-        message: `The payment's bank/cash account is not mapped to a QuickBooks Online account — map it on the integration settings page, then retry`,
+        message: `The payment's bank or cash account${named} is not mapped to a QuickBooks Online account. Map it on the integration settings page, then retry`,
         warning: true,
         metadata: { bankAccountId: context.bankAccountId }
       });
