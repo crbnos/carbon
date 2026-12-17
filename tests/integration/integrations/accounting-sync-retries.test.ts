@@ -28,6 +28,7 @@ import {
   type XeroProvider
 } from "@carbon/ee/accounting";
 import { buildIntegrationTopology } from "@carbon/ee/sync";
+import { datetime } from "@carbon/utils/datetime";
 import { consolidateIntegration } from "@packages/jobs/src/inngest/functions/integrations/accounting-consolidation";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
@@ -969,8 +970,13 @@ describe("accounting sync retries (Postgres)", () => {
   });
 
   /** A company that consolidates Transfer Receipts daily, with one posted journal per name queued. */
-  async function dailyCompany(...names: string[]) {
+  function dailyCompany(...names: string[]) {
+    return dailyCompanyWith({}, names);
+  }
+
+  async function dailyCompanyWith(postingSync: Json, names: string[]) {
     const scope = await company({
+      ...postingSync,
       sourceTypes: {
         "Transfer Receipt": { enabled: true, granularity: "daily-summary" }
       }
@@ -1373,5 +1379,60 @@ describe("accounting sync retries (Postgres)", () => {
         externalId: "ManualJournals-1"
       });
     }
+  });
+
+  // A summary past the books' lock date moves to the day after it, but never
+  // past the company's today: dated in the future, it would sit outside every
+  // report up to today. The company's zone is one whose date is not UTC's
+  // right now, so the UTC day in its place would show.
+  describe("a daily summary re-dated past the lock date", () => {
+    const zone =
+      datetime.now("UTC").hour < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati";
+
+    async function lockedDay(
+      name: string,
+      lockDate: (today: string) => string
+    ) {
+      const today = datetime.today(zone);
+      const day = await dailyCompanyWith(
+        {
+          periodLockPolicy: "redate",
+          lockDate: lockDate(today.toString())
+        },
+        [`${name}-1`, `${name}-2`]
+      );
+      await db
+        .updateTable("company")
+        .set({ timezone: zone })
+        .where("id", "=", day.scope.companyId)
+        .execute();
+      await day.consolidate();
+      return { ...day, today: today.toString() };
+    }
+
+    test("parks its journals when the day after the lock date is after today", async () => {
+      const { scope, ops } = await lockedDay("lock-today", (today) => today);
+
+      expect(fake.journals).toEqual([]);
+      for (const op of ops) {
+        expect(await operation(scope.companyId, op.id)).toMatchObject({
+          status: "Warning",
+          errorCode: "PERIOD_LOCKED"
+        });
+      }
+    });
+
+    test("is dated today when the lock date is yesterday", async () => {
+      const { ops, scope, today } = await lockedDay("lock-yesterday", () =>
+        datetime.today(zone).subtract({ days: 1 }).toString()
+      );
+
+      expect(fake.journals.map((j) => j.Date)).toEqual([today]);
+      for (const op of ops) {
+        expect((await operation(scope.companyId, op.id)).status).toBe(
+          "Completed"
+        );
+      }
+    });
   });
 });
