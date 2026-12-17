@@ -2200,7 +2200,7 @@ msgid "A line settles more than its invoice's open balance"
 msgstr "某行结算金额超过其发票的未结余额"
 
 msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
-msgstr ""
+msgstr "已关联的客户或供应商名称如果仅大小写或空格不同，则保持 QuickBooks 中的名称。"
 
 msgid "A linked element changed. Review the link."
 msgstr "关联元素已更改。评审链接。"
@@ -2247,7 +2247,7 @@ msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as
 msgstr "一个测量仪器（游标卡尺、千分尺、塞规、CMM）作为记录进行追踪，并按照周期性校准计划进行维护。"
 
 msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
-msgstr ""
+msgstr "增加客户欠款或您欠供应商款项的备忘单，会作为日记账分录发送到 QuickBooks。"
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "方法版本需要在每个物料上设置取货存储单元，才能启用。"
@@ -2316,7 +2316,7 @@ msgid "A part in this step may tip once placed — consider a fixture or a secon
 msgstr "此步骤中的零件放置后可能会翻倒 — 考虑使用工装夹具或另一个人员。"
 
 msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr ""
+msgstr "来自 QuickBooks 的付款保留其存款账户和支票号码。来自 Carbon 的付款将其所有发票作为一笔 QuickBooks 付款结清。"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "用于标注的 PDF 图纸或 STEP 模型。点击选择文件。"
@@ -17835,13 +17835,13 @@ msgid "Keep Open"
 msgstr "保持未结"
 
 msgid "Keep payment detail"
-msgstr ""
+msgstr "保留付款明细"
 
 msgid "Keep picking"
 msgstr "继续拣货"
 
 msgid "Keep QuickBooks names"
-msgstr ""
+msgstr "保留 QuickBooks 名称"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "更新计划时是否保留您的数量和日期？"
@@ -26153,7 +26153,7 @@ msgid "QuickBooks isn't configured"
 msgstr "QuickBooks 未配置"
 
 msgid "QuickBooks options"
-msgstr ""
+msgstr "QuickBooks 选项"
 
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks 拒绝了授权"
@@ -29858,7 +29858,7 @@ msgid "Send all to"
 msgstr "全部发送至"
 
 msgid "Send debit memos"
-msgstr ""
+msgstr "发送借项通知单"
 
 msgid "Send error"
 msgstr "发送错误"

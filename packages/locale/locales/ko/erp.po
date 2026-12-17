@@ -2200,7 +2200,7 @@ msgid "A line settles more than its invoice's open balance"
 msgstr "한 항목이 송장의 미결제 잔액보다 많이 정산합니다"
 
 msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
-msgstr ""
+msgstr "연결된 고객 또는 공급업체 이름이 대소문자나 공백만 다르면 QuickBooks의 이름을 그대로 유지합니다."
 
 msgid "A linked element changed. Review the link."
 msgstr "연결된 요소가 변경됨. 링크를 검토하세요."
@@ -2247,7 +2247,7 @@ msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as
 msgstr "계측기(캘리퍼, 마이크로미터, 핀 게이지, CMM)로 기록으로 추적되며 반복되는 교정 일정을 유지합니다."
 
 msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
-msgstr ""
+msgstr "고객의 채무나 공급업체에 대한 채무를 늘리는 메모는 분개로 QuickBooks에 전송됩니다."
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "방법 버전을 활성화하려면 각 자재에 Pull From 보관 단위가 설정되어야 합니다."
@@ -2316,7 +2316,7 @@ msgid "A part in this step may tip once placed — consider a fixture or a secon
 msgstr "이 단계에서 부품이 배치되면 넘어질 수 있습니다. 지그나 추가 작업자를 고려하세요."
 
 msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr ""
+msgstr "QuickBooks에서 온 결제는 입금 계좌와 수표 번호를 유지합니다. Carbon에서 보낸 결제는 모든 송장을 하나의 QuickBooks 결제로 정산합니다."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "번호 풍선을 붙일 PDF 도면 또는 STEP 모델입니다. 클릭하여 파일을 선택하세요."
@@ -17835,13 +17835,13 @@ msgid "Keep Open"
 msgstr "열린 상태 유지"
 
 msgid "Keep payment detail"
-msgstr ""
+msgstr "결제 세부 정보 유지"
 
 msgid "Keep picking"
 msgstr "피킹 유지"
 
 msgid "Keep QuickBooks names"
-msgstr ""
+msgstr "QuickBooks 이름 유지"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "계획 업데이트 후에도 번호를 유지할까요?"
@@ -26153,7 +26153,7 @@ msgid "QuickBooks isn't configured"
 msgstr "QuickBooks가 설정되지 않았습니다"
 
 msgid "QuickBooks options"
-msgstr ""
+msgstr "QuickBooks 옵션"
 
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks에서 인증을 거부했습니다"
@@ -29858,7 +29858,7 @@ msgid "Send all to"
 msgstr "모두 다음으로 보내기"
 
 msgid "Send debit memos"
-msgstr ""
+msgstr "차변 메모 전송"
 
 msgid "Send error"
 msgstr "전송 오류"

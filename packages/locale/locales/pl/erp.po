@@ -2200,7 +2200,7 @@ msgid "A line settles more than its invoice's open balance"
 msgstr "Pozycja rozlicza więcej niż otwarte saldo jej faktury"
 
 msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
-msgstr ""
+msgstr "Nazwa powiązanego klienta lub dostawcy, która różni się tylko wielkością liter lub spacjami, pozostaje taka jak w QuickBooks."
 
 msgid "A linked element changed. Review the link."
 msgstr "Połączony element się zmienił. Przejrzyj odnośnik."
@@ -2247,7 +2247,7 @@ msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as
 msgstr "Przyrząd pomiarowy (suwmiarka, mikrometr, czop wzorcujący, CMM) śledzony jako rekord i poddawany cyklicznym okresom wzorcowania."
 
 msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
-msgstr ""
+msgstr "Nota, która zwiększa należność od klienta lub zobowiązanie wobec dostawcy, trafia do QuickBooks jako zapis księgowy."
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "Wersja metody wymaga ustawienia jednostki magazynowej do poboru dla każdego materiału do pobrania, zanim będzie można ją ustawić jako Aktywną."
@@ -2316,7 +2316,7 @@ msgid "A part in this step may tip once placed — consider a fixture or a secon
 msgstr "Część w tym kroku może przewrócić się po umieszczeniu — rozważ przyrząd obróbkowy lub drugą osobę."
 
 msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr ""
+msgstr "Płatność z QuickBooks zachowuje konto depozytowe i numer czeku. Płatność z Carbon rozlicza wszystkie swoje faktury jako jedną płatność QuickBooks."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Rysunek PDF do oznaczenia pozycji lub model STEP. Kliknij, aby wybrać plik."
@@ -17835,13 +17835,13 @@ msgid "Keep Open"
 msgstr "Utrzymaj otwarte"
 
 msgid "Keep payment detail"
-msgstr ""
+msgstr "Zachowaj szczegóły płatności"
 
 msgid "Keep picking"
 msgstr "Zachowaj kompletację"
 
 msgid "Keep QuickBooks names"
-msgstr ""
+msgstr "Zachowaj nazwy z QuickBooks"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "Zachować wartości przy aktualizacjach planu?"
@@ -26153,7 +26153,7 @@ msgid "QuickBooks isn't configured"
 msgstr "QuickBooks nie jest skonfigurowany"
 
 msgid "QuickBooks options"
-msgstr ""
+msgstr "Opcje QuickBooks"
 
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks odrzucił autoryzację"
@@ -29858,7 +29858,7 @@ msgid "Send all to"
 msgstr "Wyślij wszystkie do"
 
 msgid "Send debit memos"
-msgstr ""
+msgstr "Wysyłaj noty debetowe"
 
 msgid "Send error"
 msgstr "Błąd wysyłania"

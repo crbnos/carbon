@@ -2200,7 +2200,7 @@ msgid "A line settles more than its invoice's open balance"
 msgstr "एक पंक्ति अपने चालान के बकाया शेष से अधिक का निपटान करती है"
 
 msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
-msgstr ""
+msgstr "लिंक किए गए ग्राहक या विक्रेता का नाम, जो केवल बड़े अक्षरों या रिक्त स्थान में अलग है, QuickBooks में जैसा है वैसा ही रहता है।"
 
 msgid "A linked element changed. Review the link."
 msgstr "एक जुड़ा हुआ तत्व बदल गया। लिंक की समीक्षा करें।"
@@ -2247,7 +2247,7 @@ msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as
 msgstr "एक माप उपकरण (कैलिपर, माइक्रोमीटर, पिन गेज, CMM) जिसे एक रिकॉर्ड के रूप में ट्रैक किया जाता है और एक आवर्ती अंशांकन शेड्यूल का पालन किया जाता है।"
 
 msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
-msgstr ""
+msgstr "वह मेमो जो ग्राहक की देनदारी या आपूर्तिकर्ता को आपकी देनदारी बढ़ाता है, QuickBooks में जर्नल प्रविष्टि के रूप में जाता है।"
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "एक विधि संस्करण को सक्रिय बनाने से पहले प्रत्येक खींची गई सामग्री पर एक खींचने की भंडारण इकाई की आवश्यकता होती है।"
@@ -2316,7 +2316,7 @@ msgid "A part in this step may tip once placed — consider a fixture or a secon
 msgstr "इस चरण में एक पार्ट रखे जाने के बाद गिर सकता है — एक फिक्स्चर या किसी अन्य की सहायता पर विचार करें।"
 
 msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr ""
+msgstr "QuickBooks से आया भुगतान अपना जमा खाता और चेक नंबर बनाए रखता है। Carbon से भेजा गया भुगतान अपने सभी इनवॉइस को एक QuickBooks भुगतान के रूप में चुकाता है।"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "बैलून करने के लिए एक PDF ड्रॉइंग, या एक STEP मॉडल। फ़ाइल चुनने के लिए क्लिक करें।"
@@ -17835,13 +17835,13 @@ msgid "Keep Open"
 msgstr "खुला रखें"
 
 msgid "Keep payment detail"
-msgstr ""
+msgstr "भुगतान विवरण बनाए रखें"
 
 msgid "Keep picking"
 msgstr "पिकिंग जारी रखें"
 
 msgid "Keep QuickBooks names"
-msgstr ""
+msgstr "QuickBooks के नाम बनाए रखें"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "योजना अपडेट होने पर भी आपके आंकड़े रखे जाएँ?"
@@ -26153,7 +26153,7 @@ msgid "QuickBooks isn't configured"
 msgstr "QuickBooks कॉन्फ़िगर नहीं है"
 
 msgid "QuickBooks options"
-msgstr ""
+msgstr "QuickBooks विकल्प"
 
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks ने प्राधिकरण अस्वीकार कर दिया"
@@ -29858,7 +29858,7 @@ msgid "Send all to"
 msgstr "सभी को भेजें"
 
 msgid "Send debit memos"
-msgstr ""
+msgstr "डेबिट मेमो भेजें"
 
 msgid "Send error"
 msgstr "त्रुटि भेजें"

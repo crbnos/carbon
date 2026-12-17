@@ -2200,7 +2200,7 @@ msgid "A line settles more than its invoice's open balance"
 msgstr "明細が請求書の未払い残高を超えて消込しています"
 
 msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
-msgstr ""
+msgstr "リンク済みの顧客名または仕入先名は、大文字小文字やスペースだけが異なる場合、QuickBooks の表記のまま残ります。"
 
 msgid "A linked element changed. Review the link."
 msgstr "リンク済み要素が変更されました。リンクをレビューしてください。"
@@ -2247,7 +2247,7 @@ msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as
 msgstr "キャリパー、マイクロメーター、ピンゲージ、CMM などの測定器で、レコードとして追跡され、定期的な校正スケジュールに従います。"
 
 msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
-msgstr ""
+msgstr "顧客の債務または仕入先への債務を増やすメモは、仕訳として QuickBooks に送信されます。"
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "製法バージョンを有効にする前に、各抽出材料に抽出元保管ユニットを設定する必要があります。"
@@ -2316,7 +2316,7 @@ msgid "A part in this step may tip once placed — consider a fixture or a secon
 msgstr "このステップの部品は配置後に転倒する可能性があります。治具または第2作業者の使用を検討してください。"
 
 msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
-msgstr ""
+msgstr "QuickBooks からの支払は入金口座と小切手番号を保持します。Carbon からの支払は、すべての請求書を 1 件の QuickBooks 支払として決済します。"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "バルーン付けするPDFの図面またはSTEPモデルです。クリックしてファイルを選択してください。"
@@ -17835,13 +17835,13 @@ msgid "Keep Open"
 msgstr "開いたままにする"
 
 msgid "Keep payment detail"
-msgstr ""
+msgstr "支払の詳細を保持"
 
 msgid "Keep picking"
 msgstr "ピッキングを続ける"
 
 msgid "Keep QuickBooks names"
-msgstr ""
+msgstr "QuickBooks の名称を保持"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "計画の更新後も自分の数値を維持しますか？"
@@ -26153,7 +26153,7 @@ msgid "QuickBooks isn't configured"
 msgstr "QuickBooks が設定されていません"
 
 msgid "QuickBooks options"
-msgstr ""
+msgstr "QuickBooks オプション"
 
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks が認可を拒否しました"
@@ -29858,7 +29858,7 @@ msgid "Send all to"
 msgstr "すべてを次へ移動"
 
 msgid "Send debit memos"
-msgstr ""
+msgstr "デビットメモを送信"
 
 msgid "Send error"
 msgstr "送信エラー"
