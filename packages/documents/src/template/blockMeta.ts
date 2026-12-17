@@ -125,6 +125,20 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
     hideable: true,
     addable: false
   },
+  conformityDetails: {
+    label: "Conformity Details",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
+  conformityStatement: {
+    label: "Statement of Conformity",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
   recordIdentification: {
     label: "Identification",
     isBuiltIn: true,

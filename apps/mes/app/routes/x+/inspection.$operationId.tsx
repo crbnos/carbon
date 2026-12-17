@@ -16,31 +16,27 @@ import {
 import { floorRuleRefusal } from "@carbon/lib/production/floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
-import type { JSONContent } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { useLoaderData, useParams } from "react-router";
+import {
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  useLoaderData,
+  useParams
+} from "react-router";
 import { InspectionView } from "#/components/Inspection/InspectionView";
 import { getDatabaseClient } from "#/services/database.server";
 import {
   getJob,
-  getJobMakeMethod,
   getJobOperationById,
   getProductionEventsForJobOperation,
   getProductionQuantitiesForJobOperation,
-  getReworkCorrectionName,
-  getTrackedEntitiesForOperation
+  getReworkCorrectionName
 } from "#/services/operations.service";
 import {
   getInspection,
-  getInspectionDocumentWithBalloons,
-  getInspectionGauges,
-  getInspectionMeasurements,
-  getInspectionSamplingPlans,
-  getIssueTypesList
+  getInspectionViewData
 } from "#/services/quality.service";
-import type { InspectionSample, OperationWithDetails } from "#/services/types";
-import { readUnitHolds } from "#/services/unit-hold.server";
+import type { OperationWithDetails } from "#/services/types";
 import { makeDurations } from "#/utils/durations";
 import { type Handle, startGateRealtime } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
@@ -214,31 +210,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const [
-    features,
-    measurements,
-    issueTypes,
-    trackedEntities,
-    jobMakeMethod,
+    viewData,
     events,
     quantities,
     linkedQuantities,
-    document,
-    gauges,
     recentGauges,
     correctionName
   ] = await Promise.all([
-    getInspectionSamplingPlans(serviceRole, lot.data.id, companyId),
-    getInspectionMeasurements(serviceRole, lot.data.id, companyId),
-    getIssueTypesList(serviceRole, companyId),
-    getTrackedEntitiesForOperation(serviceRole, {
-      jobId: scopedOperation.data.jobId,
-      includeSerialOutputs:
-        scopedOperation.data.jobMakeMethod?.requiresSerialTracking === true,
-      operationId,
+    getInspectionViewData(serviceRole, {
+      inspection,
       jobMakeMethodId: op.jobMakeMethodId,
-      companyId
+      companyId,
+      operation: {
+        operationId,
+        jobId: scopedOperation.data.jobId,
+        includeSerialOutputs:
+          scopedOperation.data.jobMakeMethod?.requiresSerialTracking === true
+      }
     }),
-    getJobMakeMethod(serviceRole, op.jobMakeMethodId),
     getProductionEventsForJobOperation(serviceRole, { operationId, userId }),
     getProductionQuantitiesForJobOperation(serviceRole, operationId),
     // Verdict-driven postings link back to their sample — the UI derives
@@ -247,13 +236,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .from("productionQuantity")
       .select("id, type, quantity, inspectionSampleId")
       .eq("inspectionId", lot.data.id),
-    inspection.inspectionDocumentId
-      ? getInspectionDocumentWithBalloons(
-          serviceRole,
-          inspection.inspectionDocumentId
-        )
-      : Promise.resolve(null),
-    getInspectionGauges(serviceRole, companyId, lot.data.id),
+    // The gauges most recently recorded at this operation, offered first.
     getRecentInspectionGauges(getDatabaseClient(), {
       inspectionId: lot.data.id,
       companyId
@@ -275,81 +258,42 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     { scrap: 0, production: 0, rework: 0 }
   );
 
-  // Sample column order must match the engine's required-feature derivation
-  // (createdAt asc, id asc).
-  const samples = (
-    [...(inspection.inspectionSample ?? [])] as InspectionSample[]
-  ).sort(
-    (a, b) =>
-      (a.createdAt ?? "").localeCompare(b.createdAt ?? "") ||
-      a.id.localeCompare(b.id)
-  );
-
-  const requiresSerialTracking =
-    jobMakeMethod.data?.requiresSerialTracking ?? false;
-  if (trackedEntities.error || jobMakeMethod.error || linkedQuantities.error) {
+  if (!viewData.data || linkedQuantities.error) {
     throw redirect(
       path.to.operations,
       await flash(
         request,
         error(
-          trackedEntities.error ??
-            jobMakeMethod.error ??
-            linkedQuantities.error,
-          "Failed to read the inspection's production units"
+          viewData.error ?? linkedQuantities.error,
+          viewData.message ?? "Failed to read the inspection's production units"
         )
       )
     );
   }
-  const [holds, startGates] = await Promise.all([
-    requiresSerialTracking
-      ? readUnitHolds(serviceRole, {
-          companyId,
-          unitIds: (trackedEntities.data ?? []).map((unit) => unit.id)
-        })
-      : { data: {}, error: null },
-    // A failed read fails open; the timer Start re-checks on its own read.
-    loadStartGates(serviceRole, {
-      companyId,
-      employeeId: userId,
-      operation: {
-        id: operationId,
-        status: op.operationStatus,
-        workCenterId: op.workCenterId,
-        jobOperationBatchId: scopedOperation.data.jobOperationBatchId
-      },
-      jobStatus: op.jobStatus ?? null,
-      hasTime: !!events.error || (events.data ?? []).length > 0,
-      permitted: (gate) => holdsGate(permissions, gate, companyId)
-    })
-  ]);
-  if (holds.error) {
-    throw redirect(
-      path.to.operations,
-      await flash(
-        request,
-        error(holds.error, "Failed to check the units on hold")
-      )
-    );
-  }
+  // A failed read fails open; the timer Start re-checks on its own read.
+  const startGates = await loadStartGates(serviceRole, {
+    companyId,
+    employeeId: userId,
+    operation: {
+      id: operationId,
+      status: op.operationStatus,
+      workCenterId: op.workCenterId,
+      jobOperationBatchId: scopedOperation.data.jobOperationBatchId
+    },
+    jobStatus: op.jobStatus ?? null,
+    hasTime: !!events.error || (events.data ?? []).length > 0,
+    permitted: (gate) => holdsGate(permissions, gate, companyId)
+  });
 
   return {
+    ...viewData.data,
     gates: startGates.gates,
     oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
     correctionName,
     inspection,
-    samples,
-    features: features.data ?? [],
-    measurements: measurements.data ?? [],
-    gauges: gauges.data ?? [],
     recentGaugeIds: recentGauges.data ?? [],
-    issueTypes: issueTypes.data ?? [],
-    trackedEntities: trackedEntities.data ?? [],
-    requiresSerialTracking,
-    unitHolds: holds.data,
-    requiresBatchTracking: jobMakeMethod.data?.requiresBatchTracking ?? false,
     events: events.data ?? [],
     productionQuantities,
     linkedSampleIds: linkedProductionRows
@@ -359,14 +303,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       (sum, row) => sum + (row.quantity ?? 0),
       0
     ),
-    jobId: job.data.id ?? null,
-    balloons: document?.data?.balloons ?? [],
-    documentName: document?.data?.name ?? null,
-    parameters: document?.data?.parameters ?? [],
-    workInstruction: (document?.data?.workInstruction ??
-      null) as JSONContent | null,
-    pdfUrl: document?.data?.pdfUrl ?? null,
-    model: document?.data?.model ?? null
+    jobId: job.data.id ?? null
   };
 }
 

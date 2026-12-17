@@ -89,6 +89,22 @@ export const PAGES = [
     paths: ["/x/quality/inspection-plans", "/x/inspection-document/"]
   },
   {
+    id: "quality.firstArticles",
+    label: "First Articles",
+    maxLevel: "Full",
+    tables: ["firstArticleInspection", "firstArticleInspectionProduct"],
+    // Form 2 lists the supplier certificates behind the part (Receipts' table).
+    readers: ["certificate"],
+    paths: ["/x/quality/first-articles", "/x/first-article/"]
+  },
+  {
+    id: "quality.complianceStatements",
+    label: "Compliance Statements",
+    maxLevel: "Full",
+    tables: ["complianceStatement", "complianceStatementAssignment"],
+    paths: ["/x/quality/compliance-statements"]
+  },
+  {
     id: "quality.qualityDocuments",
     label: "Quality Documents",
     maxLevel: "Full",

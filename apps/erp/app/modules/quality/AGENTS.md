@@ -75,9 +75,11 @@ pnpm exec turbo run typecheck --filter=erp
 - Inspections and the goods-in hold: `apps/erp/app/modules/quality/docs/inspection-system.md`, `.ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md`
 - PMI plans: `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`
 - Risk register: `apps/erp/app/modules/quality/docs/risk-register-module.md`
+- Certificates of Conformance and First Article: `apps/erp/app/modules/quality/docs/quality-certification-documents.md`, `.ai/specs/2026-09-25-cofc-fai-reports.md`
 
 ## Feature guides
 
 - `apps/erp/app/modules/quality/docs/inspection-system.md`: Inspection System
 - `apps/erp/app/modules/quality/docs/issue-module.md`: Issues (non-conformance)
 - `apps/erp/app/modules/quality/docs/risk-register-module.md`: Risk Register
+- `apps/erp/app/modules/quality/docs/quality-certification-documents.md`: Certification Documents (CofC, First Article)

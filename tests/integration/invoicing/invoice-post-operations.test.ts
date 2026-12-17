@@ -286,7 +286,13 @@ test("an Email post copies the CC and blind-copies the BCC, and records both", a
     bcc: ["ar@seller.test"]
   });
 
-  expect(result).toBeOk({ invoiceId, sentVia: "Email", warning: null });
+  // The customer requires no Certificate of Conformance, so none is issued.
+  expect(result).toBeOk({
+    invoiceId,
+    sentVia: "Email",
+    warning: null,
+    certificate: null
+  });
   const emails = receivedEvents({ companyId: company.companyId })
     .filter((event) => event.name === "carbon/send-email")
     .map(({ data }) => ({ to: data.to, cc: data.cc, bcc: data.bcc }));

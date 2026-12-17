@@ -263,6 +263,10 @@ const columns = {
     lifecycle.purchasingRfqStatus,
     "purchasingRfqStatus"
   ],
+  "firstArticleInspection.status": [
+    lifecycle.firstArticleInspectionStatus,
+    "firstArticleInspectionStatus"
+  ],
   "qualityDocument.status": [
     lifecycle.qualityDocumentStatus,
     "qualityDocumentStatus"

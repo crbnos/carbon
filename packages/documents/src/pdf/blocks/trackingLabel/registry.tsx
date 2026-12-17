@@ -60,6 +60,8 @@ export const trackingLabelBlockRegistry: Record<
   associations: () => null,
   actionTasks: () => null,
   reviewers: () => null,
+  conformityDetails: () => null,
+  conformityStatement: () => null,
   approval: () => null,
   recordIdentification: () => null,
   recordMaterials: () => null,

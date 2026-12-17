@@ -26,6 +26,7 @@ export { customerAssetStatus } from "./customerAsset";
 export { customerContractStatus } from "./customerContract";
 export { customerContractInvoiceStatus } from "./customerContractInvoice";
 export { customerContractRevenueStatus } from "./customerContractRevenue";
+export { firstArticleInspectionStatus } from "./firstArticleInspection";
 export { fixedAssetStatus } from "./fixedAsset";
 export { forceDeleteRequestStatus } from "./forceDeleteRequest";
 export { implementationHubStatus } from "./implementationHub";

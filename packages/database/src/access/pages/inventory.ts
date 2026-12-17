@@ -48,15 +48,21 @@ export const PAGES = [
     id: "inventory.receipts",
     label: "Receipts",
     maxLevel: "Full",
-    tables: ["receipt", "receiptLine", "receiptFixedAssetLine"],
+    tables: ["receipt", "receiptLine", "receiptFixedAssetLine", "certificate"],
     readers: ["purchaseOrder", "batchProperty"],
+    alsoWrittenBy: { certificate: ["quality.firstArticles"] },
     paths: ["/x/inventory/receipts", "/x/receipt/"]
   },
   {
     id: "inventory.shipments",
     label: "Shipments",
     maxLevel: "Full",
-    tables: ["shipment", "shipmentLine", "shipmentFixedAssetLine"],
+    tables: [
+      "shipment",
+      "shipmentLine",
+      "shipmentFixedAssetLine",
+      "certificateOfConformance"
+    ],
     readers: ["salesOrder", "fulfillment"],
     alsoWrittenBy: { shipmentLine: ["sales.salesOrders"] },
     paths: ["/x/inventory/shipments", "/x/shipment/"]

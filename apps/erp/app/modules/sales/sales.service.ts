@@ -3947,9 +3947,18 @@ export async function updateCustomerPayment(
 
 export async function updateCustomerShipping(
   client: SupabaseClient<Database>,
-  customerShipping: z.infer<typeof customerShippingValidator> & {
-    updatedBy: string;
-  }
+  customerShipping: Omit<
+    z.infer<typeof customerShippingValidator>,
+    "requiresCertificateOfConformance" | "requiresFirstArticle"
+  > &
+    Partial<
+      Pick<
+        z.infer<typeof customerShippingValidator>,
+        "requiresCertificateOfConformance" | "requiresFirstArticle"
+      >
+    > & {
+      updatedBy: string;
+    }
 ) {
   return client
     .from("customerShipping")

@@ -74,6 +74,7 @@ import {
   LuCircleAlert,
   LuClipboardCheck,
   LuEllipsisVertical,
+  LuFileBadge,
   LuFileUp,
   LuGroup,
   LuSplit,
@@ -126,6 +127,7 @@ import type {
   ReceiptLine,
   RentalReceiptLine
 } from "~/modules/inventory/types";
+import { CertificatesDrawer } from "~/modules/quality/ui/Certificates";
 import {
   getInspectionStatusVariant,
   useInspectionLotStatusLabel
@@ -777,6 +779,8 @@ function ReceiptLineItem({
   const unitsOfMeasure = useUnitOfMeasure();
   const splitDisclosure = useDisclosure();
   const deleteDisclosure = useDisclosure();
+  const certificatesDisclosure = useDisclosure();
+  const permissions = usePermissions();
 
   // A fetcher per field, so a save on one line or field never cancels another.
   const saveQuantity = useLineFieldSave(line.id!, "receivedQuantity", itemName);
@@ -817,6 +821,10 @@ function ReceiptLineItem({
             >
               <DropdownMenuIcon icon={<LuSplit />} />
               {t`Split receipt line`}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={certificatesDisclosure.onOpen}>
+              <DropdownMenuIcon icon={<LuFileBadge />} />
+              {t`Certificates`}
             </DropdownMenuItem>
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
@@ -1110,6 +1118,12 @@ function ReceiptLineItem({
           />
         </>
       )}
+      <CertificatesDrawer
+        open={certificatesDisclosure.isOpen}
+        receiptLineId={line.id!}
+        isReadOnly={!permissions.has({ "inventory.receipts": "Edit" })}
+        onClose={certificatesDisclosure.onClose}
+      />
     </div>
   );
 }

@@ -282,6 +282,21 @@ export function issueTrendAxis(
   };
 }
 
+export type NonTrackedOrigin = "receipt" | "production" | "none";
+
+/**
+ * Where an NCR's non-tracked stock stands, from the source documents of its
+ * linked inspections. A Receipt reject already wrote the lot off; a Job
+ * Operation or First Article lot is WIP that never reached on-hand; with no
+ * inspection link the stock is still on hand.
+ */
+export function nonTrackedOrigin(
+  inspectionSources: readonly (string | null | undefined)[]
+): NonTrackedOrigin {
+  if (inspectionSources.includes("Receipt")) return "receipt";
+  return inspectionSources.length > 0 ? "production" : "none";
+}
+
 // Sampling standards
 
 /**
@@ -1280,4 +1295,366 @@ export function resolveFeatureSamplingPlan(
       }
     : (defaultPlan ?? { type: "All" });
   return resolveSamplingPlan(plan, lotSize, standard);
+}
+
+/**
+ * Pure pieces of the certification lineage resolver (`getCertificationLineage`
+ * in quality.service.ts): walking tracked-entity lineage back to the lots that
+ * were received, and de-duplicating the resulting certificate rows. No I/O —
+ * the service injects the one query the walk needs.
+ */
+
+/** One backwards lineage edge: `id` is an entity `sourceEntityId` came from. */
+export type LineageEdge = {
+  sourceEntityId: string;
+  id: string;
+  attributes: Record<string, unknown> | null;
+};
+
+export type CertificationLineageRow = {
+  kind: "Material" | "Special Process" | "Functional Test" | "Other";
+  name: string;
+  specification: string | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  certificateId: string | null;
+  certificateNumber: string | null;
+  documentId: string | null;
+  receiptLineId: string | null;
+  jobOperationId: string | null;
+  trackedEntityIds: string[];
+  missing: boolean;
+};
+
+// Written by post-receipt / update_receipt_line_batch_tracking on every
+// entity a receipt creates.
+const RECEIPT_LINE_ATTRIBUTE = "Receipt Line";
+
+function receiptLineOf(
+  attributes: Record<string, unknown> | null
+): string | null {
+  const value = attributes?.[RECEIPT_LINE_ATTRIBUTE];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function addRoot(
+  roots: Map<string, string[]>,
+  receiptLineId: string,
+  entityId: string
+) {
+  const ids = roots.get(receiptLineId);
+  if (!ids) {
+    roots.set(receiptLineId, [entityId]);
+  } else if (!ids.includes(entityId)) {
+    ids.push(entityId);
+  }
+}
+
+/**
+ * Breadth-first walk from the start entities back through their lineage until
+ * each branch reaches an entity that was received (carries a `Receipt Line`
+ * attribute). A received entity is a root: the walk does not continue past it.
+ * A visited set makes cycles terminate; `maxDepth` caps the number of hops.
+ *
+ * Returns receiptLineId → the received (root) entity ids on that line.
+ */
+export async function findReceivedRoots(
+  start: { id: string; attributes: Record<string, unknown> | null }[],
+  fetchAncestors: (ids: string[]) => Promise<LineageEdge[]>,
+  maxDepth = 12
+): Promise<Map<string, string[]>> {
+  const roots = new Map<string, string[]>();
+  const visited = new Set<string>();
+  let frontier: string[] = [];
+
+  for (const entity of start) {
+    if (visited.has(entity.id)) continue;
+    visited.add(entity.id);
+    const receiptLineId = receiptLineOf(entity.attributes);
+    if (receiptLineId) {
+      addRoot(roots, receiptLineId, entity.id);
+    } else {
+      frontier.push(entity.id);
+    }
+  }
+
+  for (let depth = 0; depth < maxDepth && frontier.length > 0; depth++) {
+    const edges = await fetchAncestors(frontier);
+    const next: string[] = [];
+    for (const edge of edges) {
+      if (visited.has(edge.id)) continue;
+      visited.add(edge.id);
+      const receiptLineId = receiptLineOf(edge.attributes);
+      if (receiptLineId) {
+        addRoot(roots, receiptLineId, edge.id);
+      } else {
+        next.push(edge.id);
+      }
+    }
+    frontier = next;
+  }
+
+  return roots;
+}
+
+/**
+ * One row per certificate; rows without a certificate (`missing`) collapse per
+ * receipt line, else per job operation, else per name. Merged rows keep the
+ * first row's fields and the union of their tracked entity ids.
+ */
+export function dedupeLineageRows(
+  rows: CertificationLineageRow[]
+): CertificationLineageRow[] {
+  const byKey = new Map<string, CertificationLineageRow>();
+
+  for (const row of rows) {
+    const key =
+      row.certificateId ??
+      `missing:${row.receiptLineId ?? row.jobOperationId ?? row.name}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, { ...row, trackedEntityIds: [...row.trackedEntityIds] });
+      continue;
+    }
+    for (const id of row.trackedEntityIds) {
+      if (!existing.trackedEntityIds.includes(id)) {
+        existing.trackedEntityIds.push(id);
+      }
+    }
+  }
+
+  return [...byKey.values()];
+}
+
+/**
+ * Pure AS9102 row derivation for First Article reports: Form 3 (design
+ * characteristics) from a lot's plan features and readings, and the Form 1
+ * index part types. No I/O — shared by the FAI detail page and the FAIR PDF so
+ * the screen and the stored record can never disagree.
+ */
+
+export type FirstArticleFeature = {
+  id: string;
+  label: string;
+  description: string | null;
+  type: string;
+  nominalValue: string | null;
+  tolerancePlus: string | null;
+  toleranceMinus: string | null;
+  unit: string | null;
+  designator: string | null;
+  referenceLocation: string | null;
+  materialCondition: "RFS" | "MMC" | "LMC" | null;
+  sizeFeatureId: string | null;
+};
+
+export type FirstArticleMeasurement = {
+  value: number | null;
+  status: string;
+  bonus: number | null;
+  allowable: number | null;
+  notes: string | null;
+};
+
+export type FirstArticleCharacteristicStatus = "Pending" | "Passed" | "Failed";
+
+export type Form3Row = {
+  featureId: string;
+  characteristicNumber: string;
+  referenceLocation: string | null;
+  designator: string | null;
+  requirement: string;
+  results: string | null;
+  status: FirstArticleCharacteristicStatus;
+  /** The lot's NCR number, only on a Failed row. */
+  nonconformanceNumber: string | null;
+  notes: string | null;
+};
+
+export type FirstArticleIndexPartType = "Sub-assembly" | "COTS";
+
+// Mirrors the engine's `parseSpecNumber` (functions/shared/inspection-verdict):
+// a spec is numeric when it parses after an optional leading "+".
+function parseSpecNumber(value: string | null | undefined): number | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed.replace(/^\+/, ""));
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+/** A tolerance as written on the plan, unsigned ("+0.005" → "0.005"). */
+function toleranceText(value: string | null): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim().replace(/^[+-]/, "");
+  return trimmed === "" ? null : trimmed;
+}
+
+function isNumericMeasurement(feature: FirstArticleFeature): boolean {
+  return (
+    feature.type === "Measurement" &&
+    parseSpecNumber(feature.nominalValue) !== null
+  );
+}
+
+function conditionSymbol(
+  condition: FirstArticleFeature["materialCondition"]
+): string {
+  if (condition === "MMC") return " Ⓜ";
+  if (condition === "LMC") return " Ⓛ";
+  return "";
+}
+
+/**
+ * Form 3 field 8. A numeric Measurement reads "nominal ±tol unit" when both
+ * tolerances are equal, else "nominal +plus/-minus unit", with Ⓜ/Ⓛ for a
+ * geometric tolerance at a material condition. Anything else is described by
+ * its text (description, then a non-numeric nominal such as a GD&T callout,
+ * then the label).
+ */
+export function formatRequirement(feature: FirstArticleFeature): string {
+  if (!isNumericMeasurement(feature)) {
+    return (
+      feature.description?.trim() ||
+      feature.nominalValue?.trim() ||
+      feature.label
+    );
+  }
+
+  const nominal = (feature.nominalValue ?? "").trim();
+  const plus = toleranceText(feature.tolerancePlus);
+  const minus = toleranceText(feature.toleranceMinus);
+  const unit = feature.unit?.trim() ? ` ${feature.unit.trim()}` : "";
+
+  let tolerance = "";
+  if (plus !== null || minus !== null) {
+    const plusValue = parseSpecNumber(plus) ?? 0;
+    const minusValue = parseSpecNumber(minus) ?? 0;
+    tolerance =
+      plusValue === minusValue
+        ? ` ±${plus ?? minus}`
+        : ` +${plus ?? "0"}/-${minus ?? "0"}`;
+  }
+
+  return `${nominal}${tolerance}${unit}${conditionSymbol(feature.materialCondition)}`;
+}
+
+/**
+ * Form 3 field 9. Null while the characteristic has no reading (or a Pending
+ * one). A numeric reading prints its value, an attribute reading "Accept" or
+ * "Reject". A geometric reading that only passed because of its bonus
+ * tolerance says so, and the reading's note is appended.
+ */
+export function formatResults(
+  feature: FirstArticleFeature,
+  measurement: FirstArticleMeasurement | null | undefined,
+  sizeLabel: string | null
+): string | null {
+  if (!measurement || measurement.status === "Pending") return null;
+
+  const numeric = isNumericMeasurement(feature) && measurement.value != null;
+  let result = numeric
+    ? String(measurement.value)
+    : measurement.status === "Passed"
+      ? "Accept"
+      : "Reject";
+
+  const condition = feature.materialCondition;
+  if (
+    numeric &&
+    (condition === "MMC" || condition === "LMC") &&
+    measurement.status === "Passed" &&
+    (measurement.bonus ?? 0) > 0
+  ) {
+    const stated =
+      (parseSpecNumber(feature.nominalValue) ?? 0) +
+      Math.abs(parseSpecNumber(feature.tolerancePlus) ?? 0);
+    if ((measurement.value as number) > stated) {
+      const size = sizeLabel ? `; size #${sizeLabel}` : "";
+      result += ` — Accept with ${condition} (bonus ${measurement.bonus}, allowable ${measurement.allowable ?? ""}${size})`;
+    }
+  }
+
+  const note = measurement.notes?.trim();
+  if (note) result += ` — ${note}`;
+
+  return result;
+}
+
+function toStatus(
+  status: string | undefined
+): FirstArticleCharacteristicStatus {
+  return status === "Passed" || status === "Failed" ? status : "Pending";
+}
+
+/**
+ * One Form 3 row per plan feature, sorted numeric-aware by characteristic
+ * number ("2" before "10"). The NCR number is only printed on failed rows.
+ */
+export function buildForm3Rows(
+  features: FirstArticleFeature[],
+  measurementByFeatureId: Map<string, FirstArticleMeasurement>,
+  ncrNumber: string | null
+): Form3Row[] {
+  const labelById = new Map(features.map((f) => [f.id, f.label]));
+
+  return features
+    .map((feature) => {
+      const measurement = measurementByFeatureId.get(feature.id);
+      const status = toStatus(measurement?.status);
+      const sizeLabel = feature.sizeFeatureId
+        ? (labelById.get(feature.sizeFeatureId) ?? null)
+        : null;
+      return {
+        featureId: feature.id,
+        characteristicNumber: feature.label,
+        referenceLocation: feature.referenceLocation,
+        designator: feature.designator,
+        requirement: formatRequirement(feature),
+        results: formatResults(feature, measurement, sizeLabel),
+        status,
+        nonconformanceNumber: status === "Failed" ? ncrNumber : null,
+        notes: measurement?.notes?.trim() || null
+      };
+    })
+    .sort((a, b) =>
+      a.characteristicNumber.localeCompare(b.characteristicNumber, undefined, {
+        numeric: true
+      })
+    );
+}
+
+/** Characteristic numbers used by more than one row, sorted numeric-aware. */
+export function duplicateNumbers(
+  rows: Pick<Form3Row, "characteristicNumber">[]
+) {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    counts.set(
+      row.characteristicNumber,
+      (counts.get(row.characteristicNumber) ?? 0) + 1
+    );
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([number]) => number)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/**
+ * Form 1 field 17 for a make method's material. Raw materials (and the other
+ * non-part item types) are not indexed — materials are reported on Form 2. A
+ * made child is a sub-assembly with its own FAI; anything bought is COTS.
+ */
+export function indexPartType(material: {
+  itemType: string | null;
+  methodType: string | null;
+}): FirstArticleIndexPartType | null {
+  if (
+    !material.itemType ||
+    ["Material", "Consumable", "Service", "Tool"].includes(material.itemType)
+  ) {
+    return null;
+  }
+  return material.methodType === "Make to Order" ? "Sub-assembly" : "COTS";
 }

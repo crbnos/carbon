@@ -1033,12 +1033,14 @@ export const pickQuantityValidator = z.object({
   markShort: zfd.text(z.string().optional())
 });
 
-// -----------------------------------------------------------------------------
-// Storage Rules — predicate rules evaluated on warehouse/MES transaction
-// surfaces (receipt, shipment, pick, place, …). Sibling feature to sales rules
-// (`~/modules/sales`, sales-document surfaces); both share the engine and the
-// AST schema in @carbon/utils.
-// -----------------------------------------------------------------------------
+/**
+ * -----------------------------------------------------------------------------
+ * Storage Rules — predicate rules evaluated on warehouse/MES transaction
+ * surfaces (receipt, shipment, pick, place, …). Sibling feature to sales rules
+ * (`~/modules/sales`, sales-document surfaces); both share the engine and the
+ * AST schema in @carbon/utils.
+ * -----------------------------------------------------------------------------
+ */
 export const storageRuleSeverities = RULE_SEVERITIES;
 
 export const storageRuleValidator = z
@@ -1092,6 +1094,30 @@ export const storageRuleValidator = z
       }
     });
   });
+
+/**
+ * Issuing (or re-issuing) a shipment's Certificate of Conformance. A re-issue
+ * needs a reason (the DB refuses revision > 0 without one); emailing needs a
+ * contact to send to.
+ */
+export const certificateOfConformanceIssueValidator = z
+  .object({
+    reasonForUpdate: zfd.text(z.string().optional()),
+    email: zfd.checkbox(),
+    customerContact: zfd.text(z.string().optional()),
+    cc: z.array(z.string()).optional()
+  })
+  .refine((data) => (data.email ? !!data.customerContact : true), {
+    message: "Customer contact is required",
+    path: ["customerContact"]
+  });
+
+export const certificateOfConformanceSendValidator = z.object({
+  customerContact: z
+    .string()
+    .min(1, { message: "Customer contact is required" }),
+  cc: z.array(z.string()).optional()
+});
 
 /**
  * Storage Types, which Parts opened before storageType moved here: its page or

@@ -60,7 +60,11 @@ test("a unit's first reading makes its sample, at the unit's place in the lot", 
     sampleId: expect.any(String),
     measurementId: expect.any(String),
     measurementStatus: "Passed",
-    sampleStatus: "Pending"
+    sampleStatus: "Pending",
+    // A feature without a material-condition modifier earns no bonus.
+    allowable: null,
+    bonus: null,
+    dependents: []
   });
   expect(await readLot(company, lot.lotId)).toEqual({
     status: "Pending",

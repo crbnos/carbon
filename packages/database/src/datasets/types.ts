@@ -1323,6 +1323,15 @@ export type ReceiptSpec = {
     lotNumber?: string;
     lotExpiresOffset?: DayOffset;
     /**
+     * Supplier certificate attached to this receipt line (a `certificate` row).
+     * Only on a Posted line with receivedQuantity > 0.
+     */
+    certificate?: {
+      type: "Material" | "Special Process" | "Functional Test" | "Other";
+      certificateNumber: string;
+      specification?: string;
+    };
+    /**
      * Tracked entities a Posted line mints instead of one lotNumber: a Serial
      * item's units (quantity 1 each) or several lots of a Batch item. Each gets
      * its own ledger row; the quantities sum to receivedQuantity.

@@ -37,8 +37,7 @@ import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import type { FetcherWithComponents } from "react-router";
 import { useFetcher } from "react-router";
@@ -63,11 +62,9 @@ import type { StripeCustomerResolution } from "~/modules/invoicing/invoicing.ser
 import type { loader as checkPostingDate } from "~/routes/api+/sales-invoice.$invoiceId.posting-date";
 import { path } from "~/utils/path";
 import { salesInvoicePostValidator } from "../../invoicing.models";
-import type {
-  SalesInvoicePostCheck,
-  SalesInvoicePostFacts
-} from "../../invoicing.utils";
 import {
+  type SalesInvoicePostCheck,
+  type SalesInvoicePostFacts,
   salesInvoiceLineAmounts,
   salesInvoicePostChecks
 } from "../../invoicing.utils";
@@ -81,6 +78,8 @@ export type SalesInvoicePostResult = {
   data?: {
     sentVia: "Email" | "Stripe" | null;
     warning: string | null;
+    /** The auto-issued certificates' outcome; the post stands either way. */
+    certificate?: { ok: boolean; message: string } | null;
   } | null;
   error?: { message: string } | null;
   refreshDatePreview?: { postingDate: string; key: string };
@@ -594,6 +593,10 @@ const SalesInvoicePostBody = ({
           ? t`Invoice posted and sent via Stripe`
           : t`Sales invoice confirmed`
       );
+    }
+    if (posted.certificate) {
+      if (posted.certificate.ok) toast.success(posted.certificate.message);
+      else toast.error(posted.certificate.message);
     }
     onClose();
     // oxlint-disable-next-line react/exhaustive-deps -- runs once per answer

@@ -9041,6 +9041,8 @@ export const updateCustomerPayment = defineServiceFn({
  * @param shippingCustomerLocationId - The shipped-to customer's location.
  * @param shippingCustomerContactId - The shipped-to customer's contact.
  * @param shippingMethodId - The shipping method.
+ * @param requiresCertificateOfConformance - Shipments to this customer carry a Certificate of Conformance.
+ * @param requiresFirstArticle - Parts made for this customer need an approved first article.
  *
  * @mcp
  */
@@ -9066,7 +9068,9 @@ export const updateCustomerShipping = defineServiceFn({
         "DDP"
       ])
       .optional(),
-    incotermLocation: z.string().optional()
+    incotermLocation: z.string().optional(),
+    requiresCertificateOfConformance: z.boolean().optional(),
+    requiresFirstArticle: z.boolean().optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {

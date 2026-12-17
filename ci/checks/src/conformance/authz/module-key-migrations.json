@@ -1055,6 +1055,7 @@
   "20260927225837_is-claims-admin-service-role.sql",
   "20260927230425_user-attribute-value-self-clear.sql",
   "20260927234425_user-attribute-self-service.sql",
+  "20260928012744_cofc-fai-rls.sql",
   "20260928013415_charge-reimbursement-authz.sql",
   "20260928023448_party-contact-require-location.sql",
   "20260928120657_mount-integration.sql",

@@ -125,6 +125,11 @@ const PARENT_CHECK_TABLES = [
   // projectCostRelief_source_check: a Cost Relief schedule row OR a project
   // close journal (journal is preserved, the schedule row is not)
   "projectCostRelief",
+  // certificate_one_target: a receipt line OR a job operation (seeded on
+  // posted receipt lines)
+  "certificate",
+  // complianceStatementAssignment_one_target: a customer OR an item
+  "complianceStatementAssignment",
   // revenueRecognitionSchedule_lease_pairing_check: leaseId and
   // leaseScheduleLineId are set or null together, and the FK-nulling pass
   // nulls them one foreign key at a time. A run line references its schedule

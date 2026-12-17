@@ -192,6 +192,7 @@ describe("getJobReleaseReadiness", () => {
           missingAssemblies: [
             { makeMethodId: expect.any(String), description: "Late Bracket" }
           ],
+          firstArticlesWithoutPlan: [],
           outsideOperationsWithoutSupplier: [],
           supplierIds: [company.supplierId],
           materialsWithoutStorageUnit: []
