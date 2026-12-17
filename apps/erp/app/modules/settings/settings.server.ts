@@ -3896,9 +3896,9 @@ export const resetIntegrationLinks = defineServiceFn({
  * documents, as journals or not at all; a family that changes mode sends
  * nothing dated before the day it changed. A posting into a locked provider
  * period is parked or redated, and `lockDate` is the provider's lock date:
- * null clears it, left out it is kept. `paymentDetail`, `keepPartyNames` and
- * `debitMemos` are QuickBooks Online's, off until turned on and kept when left
- * out. Keys this form does not own (the weekly reconciliation's) are kept.
+ * null clears it, left out it is kept. `paymentDetail`, `keepPartyNames`,
+ * `matchPartiesByEmail` and `debitMemos` are QuickBooks Online's, off until
+ * turned on and kept when left out. Keys this form does not own (the weekly reconciliation's) are kept.
  *
  * @mcp
  */
@@ -3927,6 +3927,8 @@ export const updatePostingSync = defineServiceFn({
     /** A linked name that differs only in capital letters or spaces stays as
      *  QuickBooks has it. */
     keepPartyNames: z.boolean().optional(),
+    /** An import links a customer or vendor no name matches by its email. */
+    matchPartiesByEmail: z.boolean().optional(),
     /** A memo that raises a balance goes as a journal entry. */
     debitMemos: z.boolean().optional()
   }),
@@ -4036,6 +4038,8 @@ export const updatePostingSync = defineServiceFn({
             ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {}),
             paymentDetail: input.paymentDetail ?? rest.paymentDetail,
             keepPartyNames: input.keepPartyNames ?? rest.keepPartyNames,
+            matchPartiesByEmail:
+              input.matchPartiesByEmail ?? rest.matchPartiesByEmail,
             debitMemos: input.debitMemos ?? rest.debitMemos
           }
         }

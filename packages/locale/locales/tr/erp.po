@@ -4381,6 +4381,9 @@ msgstr "Şirketiniz için zaten bir dışa aktarma çalışıyor. Bittiğinde ye
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "Bir iş akışı bu adıma ulaştığında Carbon'un sisteminize gönderdiği bir https isteği, yapılandırdığınız başlıkları ve gövdeyi taşır."
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "Hiçbir adla eşleşmeyen içe aktarılmış müşteri veya satıcı, aynı iletişim e-postasına sahip tek Carbon kaydına bağlanır."
+
 msgid "An inactive group's members are planned on their own"
 msgstr "Pasif bir grubun üyeleri kendi başlarına planlanır"
 
@@ -19380,6 +19383,9 @@ msgstr "Herhangi bir eşleşme (VEYA)"
 
 msgid "Match by code"
 msgstr "Koda göre eşleştir"
+
+msgid "Match by email on import"
+msgstr "İçe aktarmada e-postayla eşleştir"
 
 msgid "Match by name"
 msgstr "Ada göre eşleştir"

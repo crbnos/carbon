@@ -4381,6 +4381,9 @@ msgstr "Экспорт уже выполняется для вашей орга�
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "HTTPS-запрос, который Carbon отправляет в вашу систему, когда рабочий процесс достигает этого шага, с любыми заголовками и телом, которые вы настроили."
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "Импортированный клиент или поставщик, имя которого ни с чем не совпало, связывается с единственной записью Carbon с тем же адресом эл. почты контакта."
+
 msgid "An inactive group's members are planned on their own"
 msgstr "Члены неактивной группы планируются самостоятельно"
 
@@ -19380,6 +19383,9 @@ msgstr "Совпадать с любым (ИЛИ)"
 
 msgid "Match by code"
 msgstr "Совпадение по коду"
+
+msgid "Match by email on import"
+msgstr "Сопоставлять по эл. почте при импорте"
 
 msgid "Match by name"
 msgstr "Совпадение по имени"

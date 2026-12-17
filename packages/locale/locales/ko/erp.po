@@ -4381,6 +4381,9 @@ msgstr "귀사에서 내보내기가 이미 실행 중입니다. 완료되면 �
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "워크플로우가 해당 단계에 도달할 때 Carbon이 귀사의 시스템으로 보내는 https 요청으로, 구성한 헤더 및 본문을 전달합니다."
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "이름이 일치하지 않는 가져온 고객 또는 공급업체는 연락처 이메일이 같은 유일한 Carbon 레코드에 연결됩니다."
+
 msgid "An inactive group's members are planned on their own"
 msgstr "비활성 그룹의 구성원은 개별적으로 계획됩니다"
 
@@ -19380,6 +19383,9 @@ msgstr "하나라도 일치(OR)"
 
 msgid "Match by code"
 msgstr "코드로 일치"
+
+msgid "Match by email on import"
+msgstr "가져올 때 이메일로 일치"
 
 msgid "Match by name"
 msgstr "이름으로 일치"

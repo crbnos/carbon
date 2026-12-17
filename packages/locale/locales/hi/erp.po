@@ -4381,6 +4381,9 @@ msgstr "आपकी कंपनी के लिए एक निर्या�
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "एक HTTPS अनुरोध जो कार्बन आपके सिस्टम को भेजता है जब एक वर्कफ़्लो उस चरण तक पहुंचता है, आपके द्वारा कॉन्फ़िगर किए गए किसी भी हेडर और बॉडी को ले जाता है।"
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "आयात किया गया ग्राहक या विक्रेता, जिसका नाम किसी से मेल नहीं खाता, उसी संपर्क ईमेल वाले एकमात्र Carbon रिकॉर्ड से लिंक होता है।"
+
 msgid "An inactive group's members are planned on their own"
 msgstr "निष्क्रिय समूह के सदस्य अपने आप पर योजनाबद्ध हैं"
 
@@ -19380,6 +19383,9 @@ msgstr "किसी भी को मिलाएं (OR)"
 
 msgid "Match by code"
 msgstr "कोड से मेल खाएं"
+
+msgid "Match by email on import"
+msgstr "आयात पर ईमेल से मिलान करें"
 
 msgid "Match by name"
 msgstr "नाम से मेल खाएं"

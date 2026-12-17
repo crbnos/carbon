@@ -900,6 +900,7 @@ export const postingSyncSettingsValidator = z.object({
   syncFromDate: zfd.text(z.string().optional()),
   paymentDetail: zfd.checkbox(),
   keepPartyNames: zfd.checkbox(),
+  matchPartiesByEmail: zfd.checkbox(),
   debitMemos: zfd.checkbox()
 });
 

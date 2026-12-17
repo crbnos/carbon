@@ -12,6 +12,7 @@ import type { LedgerProfile } from "../../../core/models";
 import {
   JournalEntrySyncError,
   type JournalEntrySyncFailure,
+  type PostingSyncSettings,
   resolvePostingSyncSettings,
   roundCurrency
 } from "../../../core/posting";
@@ -493,7 +494,56 @@ export abstract class QboEntitySyncer<
     });
   }
 
-  private keepsPartyNames?: Promise<boolean>;
+  private postingSyncSettings?: Promise<PostingSyncSettings>;
+
+  /** Inside a transaction, read on it: the pool may have no other connection. */
+  private getPostingSyncSettings(
+    db: Kysely<KyselyDatabase> | KyselyTx
+  ): Promise<PostingSyncSettings> {
+    this.postingSyncSettings ??= db
+      .selectFrom("companyIntegration")
+      .select("metadata")
+      .where("id", "=", this.provider.id)
+      .where("companyId", "=", this.companyId)
+      .executeTakeFirst()
+      .then((row) => resolvePostingSyncSettings(row?.metadata));
+    return this.postingSyncSettings;
+  }
+
+  /**
+   * The Carbon customer or supplier a pulled record with no link stands for:
+   * by name, then, where the company chose it, by email. Null when none or
+   * several do.
+   */
+  protected async findUnlinkedParty(
+    tx: KyselyTx,
+    party: {
+      table: "customer" | "supplier";
+      entityType: "customer" | "vendor";
+      name: string;
+      email?: string | null;
+    }
+  ): Promise<string | null> {
+    const search = {
+      table: party.table,
+      entityType: party.entityType,
+      integration: this.provider.id,
+      companyId: this.companyId
+    };
+    const byName = await findUnlinkedPartiesByName(tx, {
+      ...search,
+      name: party.name
+    });
+    if (byName.length > 0) return pickPartyByName(party.name, byName);
+    if (!party.email?.trim()) return null;
+    if (!(await this.getPostingSyncSettings(tx)).matchPartiesByEmail)
+      return null;
+    const byEmail = await findUnlinkedPartiesByEmail(tx, {
+      ...search,
+      email: party.email
+    });
+    return byEmail.length === 1 ? byEmail[0]!.id : null;
+  }
 
   /**
    * The update to send, with QuickBooks' own name where the company keeps it
@@ -510,14 +560,7 @@ export abstract class QboEntitySyncer<
     ) {
       return payload;
     }
-    this.keepsPartyNames ??= this.database
-      .selectFrom("companyIntegration")
-      .select("metadata")
-      .where("id", "=", this.provider.id)
-      .where("companyId", "=", this.companyId)
-      .executeTakeFirst()
-      .then((row) => resolvePostingSyncSettings(row?.metadata).keepPartyNames);
-    return (await this.keepsPartyNames)
+    return (await this.getPostingSyncSettings(this.database)).keepPartyNames
       ? { ...payload, DisplayName: current.DisplayName }
       : payload;
   }
@@ -737,26 +780,46 @@ export function pickPartyByName(
   return loose.length === 1 ? loose[0]!.id : null;
 }
 
+type UnlinkedPartySearch = {
+  table: "customer" | "supplier";
+  entityType: "customer" | "vendor";
+  integration: string;
+  companyId: string;
+};
+
 /** Unlinked Carbon customers or suppliers whose name matches, loosely. */
 export async function findUnlinkedPartiesByName(
   tx: KyselyTx,
-  args: {
-    table: "customer" | "supplier";
-    entityType: "customer" | "vendor";
-    integration: string;
-    companyId: string;
-    name: string;
-  }
+  args: UnlinkedPartySearch & { name: string }
 ): Promise<{ id: string; name: string }[]> {
-  return (await (tx as any)
-    .selectFrom(args.table)
-    .select(["id", "name"])
-    .where("companyId", "=", args.companyId)
+  return unlinkedParties(tx, args)
     .where(
       sql`lower(btrim(regexp_replace(name, '[[:space:]]+', ' ', 'g')))`,
       "=",
       normalizePartyName(args.name)
     )
+    .execute();
+}
+
+/** Unlinked Carbon customers or suppliers with a contact of that email. */
+export async function findUnlinkedPartiesByEmail(
+  tx: KyselyTx,
+  args: UnlinkedPartySearch & { email: string }
+): Promise<{ id: string; name: string }[]> {
+  const { table } = args;
+  const link = `${table}Contact`;
+  return unlinkedParties(tx, args)
+    .where(
+      sql`EXISTS (SELECT 1 FROM ${sql.table(link)} link JOIN "contact" ON "contact"."id" = link."contactId" WHERE link.${sql.ref(`${table}Id`)} = ${sql.ref(`${table}.id`)} AND lower(btrim("contact"."email")) = ${args.email.trim().toLowerCase()})`
+    )
+    .execute();
+}
+
+const unlinkedParties = (tx: KyselyTx, args: UnlinkedPartySearch) =>
+  (tx as any)
+    .selectFrom(args.table)
+    .select(["id", "name"])
+    .where("companyId", "=", args.companyId)
     .where(({ not, exists, selectFrom }: any) =>
       not(
         exists(
@@ -780,9 +843,7 @@ export async function findUnlinkedPartiesByName(
             )
         )
       )
-    )
-    .execute()) as { id: string; name: string }[];
-}
+    );
 
 /**
  * The QuickBooks document Carbon should write to under the number it sends.

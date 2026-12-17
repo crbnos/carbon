@@ -1144,6 +1144,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             ? {
                 paymentDetail: resolvedPostingSettings.paymentDetail,
                 keepPartyNames: resolvedPostingSettings.keepPartyNames,
+                matchPartiesByEmail:
+                  resolvedPostingSettings.matchPartiesByEmail,
                 debitMemos: resolvedPostingSettings.debitMemos
               }
             : null,
@@ -1456,13 +1458,18 @@ export async function action(args: ActionFunctionArgs) {
       );
       if ("invalid" in input) return input.invalid;
       const { api } = await authorize(args.request);
-      const { paymentDetail, keepPartyNames, debitMemos, ...posting } =
-        input.data;
+      const {
+        paymentDetail,
+        keepPartyNames,
+        matchPartiesByEmail,
+        debitMemos,
+        ...posting
+      } = input.data;
       return api.settings.updatePostingSync({
         ...posting,
         // Only its form shows them: an absent checkbox is not an answer.
         ...(input.params.id === ProviderID.QUICKBOOKS
-          ? { paymentDetail, keepPartyNames, debitMemos }
+          ? { paymentDetail, keepPartyNames, matchPartiesByEmail, debitMemos }
           : {}),
         // The form posts the field every time: empty means cleared.
         lockDate: input.data.lockDate ?? null,

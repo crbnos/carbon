@@ -4381,6 +4381,9 @@ msgstr "您的公司已经有导出操作正在进行。请在操作结束后重
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "当工作流到达该步骤时，Carbon向您的系统发送的HTTPS请求，携带您配置的任何标头和请求体。"
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "导入的客户或供应商如果名称均不匹配，则关联到联系人电子邮件相同的唯一 Carbon 记录。"
+
 msgid "An inactive group's members are planned on their own"
 msgstr "已停用的小组成员被单独计划"
 
@@ -19380,6 +19383,9 @@ msgstr "匹配任意项 (OR)"
 
 msgid "Match by code"
 msgstr "按代码匹配"
+
+msgid "Match by email on import"
+msgstr "导入时按电子邮件匹配"
 
 msgid "Match by name"
 msgstr "按名称匹配"

@@ -929,6 +929,11 @@ const PostingSyncStoredSchema = z.object({
    */
   keepPartyNames: z.boolean().default(false),
   /**
+   * An import links a customer or vendor no name matches to the only unlinked
+   * Carbon record with a contact of the same email, where it would create one.
+   */
+  matchPartiesByEmail: z.boolean().default(false),
+  /**
    * A memo that raises what a customer owes, or what a supplier is owed, goes
    * out as its journal: a provider's credit document only lowers a balance.
    */

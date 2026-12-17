@@ -4381,6 +4381,9 @@ msgstr "Une exportation est déjà en cours pour votre société. Réessayez qua
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "Une requête https que Carbon envoie à l'un de vos systèmes lorsqu'un flux de travail atteint cette étape, portant tous les en-têtes et le corps que vous avez configurés."
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "Un client ou fournisseur importé dont le nom ne correspond à aucun autre est lié au seul enregistrement Carbon ayant le même e-mail de contact."
+
 msgid "An inactive group's members are planned on their own"
 msgstr "Les membres d'un groupe inactif sont planifiés indépendamment"
 
@@ -19380,6 +19383,9 @@ msgstr "Correspondre à l'un (OU)"
 
 msgid "Match by code"
 msgstr "Correspondance par code"
+
+msgid "Match by email on import"
+msgstr "Rapprocher par e-mail à l'import"
 
 msgid "Match by name"
 msgstr "Correspondance par nom"

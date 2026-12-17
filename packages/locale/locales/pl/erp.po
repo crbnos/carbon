@@ -4381,6 +4381,9 @@ msgstr "Eksport jest już uruchomiony dla twojej firmy. Spróbuj ponownie, gdy s
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "Żądanie https, które Carbon wysyła do Twojego systemu, gdy przepływ pracy osiągnie ten krok, zawierając nagłówki i treść, które skonfigurowałeś."
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "Zaimportowany klient lub dostawca, który nie pasuje do żadnej nazwy, zostaje powiązany z jedynym rekordem Carbon o tym samym adresie e-mail kontaktu."
+
 msgid "An inactive group's members are planned on their own"
 msgstr "Członkowie nieaktywnej grupy są planowani na własny rachunek"
 
@@ -19380,6 +19383,9 @@ msgstr "Dopasuj dowolny (LUB)"
 
 msgid "Match by code"
 msgstr "Dopasuj według kodu"
+
+msgid "Match by email on import"
+msgstr "Dopasuj po e-mailu przy imporcie"
 
 msgid "Match by name"
 msgstr "Dopasuj po nazwie"

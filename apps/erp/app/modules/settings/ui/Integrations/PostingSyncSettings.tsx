@@ -95,6 +95,7 @@ type PostingSyncSettingsProps = {
   quickBooksOptions?: {
     paymentDetail: boolean;
     keepPartyNames: boolean;
+    matchPartiesByEmail: boolean;
     debitMemos: boolean;
   } | null;
 };
@@ -527,6 +528,12 @@ export function PostingSyncSettings({
               name="keepPartyNames"
               label={t`Keep QuickBooks names`}
               description={t`A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks.`}
+              bordered
+            />
+            <Boolean
+              name="matchPartiesByEmail"
+              label={t`Match by email on import`}
+              description={t`An imported customer or vendor that matches no name links to the only Carbon record with the same contact email.`}
               bordered
             />
             <Boolean

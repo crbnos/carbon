@@ -4381,6 +4381,9 @@ msgstr "あなたの会社ではエクスポートがすでに実行中です。
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "ワークフローがそのステップに到達したときに、Carbonがあなたのシステムに送信するHTTPSリクエスト。設定したヘッダーと本文が含まれます。"
 
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "名前が一致しないインポート済みの顧客または仕入先は、同じ連絡先メールを持つ唯一の Carbon レコードにリンクされます。"
+
 msgid "An inactive group's members are planned on their own"
 msgstr "非アクティブなグループのメンバーは自身で計画されます"
 
@@ -19380,6 +19383,9 @@ msgstr "任意に一致 (OR)"
 
 msgid "Match by code"
 msgstr "コードで一致"
+
+msgid "Match by email on import"
+msgstr "インポート時にメールで照合"
 
 msgid "Match by name"
 msgstr "名前で一致"

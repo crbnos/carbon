@@ -51,13 +51,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-/** Each line as [account, signed amount, customer], debits positive. */
-const booked = (entry: QboEntry | undefined) =>
-  entry?.Line.map(({ Amount, JournalEntryLineDetail: line }) => [
+/** Each line as [account, signed amount, customer], debits positive. A memo's
+ *  two lines share a reference, so their order says nothing. */
+const booked = (entry: QboEntry) =>
+  entry.Line.map(({ Amount, JournalEntryLineDetail: line }) => [
     line.AccountRef.value,
     line.PostingType === "Debit" ? Amount : -Amount,
     line.Entity ?? null
-  ]);
+  ]).sort(([a], [b]) => String(b).localeCompare(String(a)));
 
 /** Posts and voids a customer debit memo of 20, syncing after each. */
 async function raiseAndVoid(
@@ -168,12 +169,12 @@ test("with debit memos on, its journal names the customer, and so does its void"
   const operations = await raiseAndVoid(company, client, { debitMemos: true });
 
   const customer = { Type: "Customer", EntityRef: { value: "17" } };
-  expect(booked(entries[0])).toEqual([
+  expect(booked(entries[0]!)).toEqual([
     ["84", 20, customer],
     ["79", -20, null]
   ]);
   expect(entries).toHaveLength(2);
-  expect(booked(entries[1])).toEqual([
+  expect(booked(entries[1]!)).toEqual([
     ["84", -20, customer],
     ["79", 20, null]
   ]);

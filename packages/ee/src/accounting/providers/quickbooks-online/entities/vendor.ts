@@ -4,6 +4,7 @@
 
 import type { KyselyTx } from "@carbon/database/client";
 import { resolveOrCreateRemoteCounterpart } from "../../../core/counterpart";
+import { createMappingService } from "../../../core/external-mapping";
 import type { Accounting, ShouldSyncContext } from "../../../core/types";
 import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
@@ -11,11 +12,9 @@ import { qboCreateRetry } from "../provider";
 import {
   assertQboKeepsInactive,
   escapeQboQueryValue,
-  findUnlinkedPartiesByName,
   inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
-  pickPartyByName,
   QboEntitySyncer,
   qboPartyCurrencyRef,
   type QboWriteOmit,
@@ -270,22 +269,22 @@ export class QboVendorSyncer extends QboEntitySyncer<
     data: Partial<Accounting.Contact>,
     remoteId: string
   ): Promise<string> {
-    const existingLocalId = await this.getLocalId(remoteId);
+    // On the open transaction: the pool may have no other connection.
+    const existingLocalId = await createMappingService(
+      tx,
+      this.companyId
+    ).getEntityId(this.provider.id, remoteId, this.entityType);
 
     // No link yet (an import, or a record new in QuickBooks): a Carbon record
     // of the same name is linked as it is. The import used to overwrite its
     // phone, contact and email with QuickBooks' values.
     if (!existingLocalId && data.name) {
-      const matchedId = pickPartyByName(
-        data.name,
-        await findUnlinkedPartiesByName(tx, {
-          table: "supplier",
-          entityType: "vendor",
-          integration: this.provider.id,
-          companyId: this.companyId,
-          name: data.name
-        })
-      );
+      const matchedId = await this.findUnlinkedParty(tx, {
+        table: "supplier",
+        entityType: "vendor",
+        name: data.name,
+        email: data.email
+      });
       if (matchedId) return matchedId;
     }
 
