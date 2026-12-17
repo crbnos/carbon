@@ -17,7 +17,14 @@ import {
 import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import { useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from "react";
 import { LuCheck, LuMinus, LuPlus, LuTriangleAlert, LuX } from "react-icons/lu";
 import type { LiveStorageUnit } from "#/services/types";
 import { splitPickScan } from "#/utils/pickScan";
@@ -321,6 +328,58 @@ function PickContent({
   );
 }
 
+/**
+ * A phone sheet over the whole screen. The native modal `<dialog>` keeps focus
+ * inside it and the list behind it out of reach, and Escape closes it.
+ */
+function PhoneSheet({
+  role = "dialog",
+  labelledBy,
+  label,
+  initialFocus,
+  onClose,
+  className,
+  children
+}: {
+  role?: "dialog" | "alertdialog";
+  labelledBy?: string;
+  label?: string;
+  /** What has focus on open, instead of the first control. */
+  initialFocus?: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (!element.open) element.showModal();
+    initialFocus?.current?.focus();
+    return () => element.close();
+  }, [initialFocus]);
+
+  return (
+    <dialog
+      ref={dialog}
+      role={role}
+      aria-labelledby={labelledBy}
+      aria-label={label}
+      className={cn(
+        "m-0 size-full max-h-none max-w-none border-0 p-0 backdrop:bg-transparent open:flex",
+        className
+      )}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+}
+
 function PhoneRefused({
   sheet,
   onDismiss
@@ -328,23 +387,33 @@ function PhoneRefused({
   sheet: RefusedSheet;
   onDismiss: () => void;
 }) {
+  const titleId = useId();
   return (
-    <button
-      type="button"
+    <PhoneSheet
       role="alertdialog"
-      aria-live="assertive"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-red-600 p-6 text-center text-white"
-      onClick={onDismiss}
+      labelledBy={titleId}
+      onClose={onDismiss}
+      className="bg-red-600 text-white"
     >
-      <LuX className="size-20" aria-hidden />
-      <p className="text-4xl font-bold">{sheet.title}</p>
-      {sheet.detail && (
-        <p className="max-w-full break-words text-xl">{sheet.detail}</p>
-      )}
-      <p className="mt-8 text-base opacity-80">
-        <Trans>Tap or scan to continue</Trans>
-      </p>
-    </button>
+      {/* The whole screen is the tap that dismisses it. */}
+      <button
+        type="button"
+        // A ring round the whole screen marks nothing a picker can miss.
+        className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center outline-none"
+        onClick={onDismiss}
+      >
+        <LuX className="size-20" aria-hidden />
+        <span id={titleId} className="text-4xl font-bold">
+          {sheet.title}
+        </span>
+        {sheet.detail && (
+          <span className="max-w-full break-words text-xl">{sheet.detail}</span>
+        )}
+        <span className="mt-8 text-base opacity-80">
+          <Trans>Tap or scan to continue</Trans>
+        </span>
+      </button>
+    </PhoneSheet>
   );
 }
 
@@ -358,13 +427,14 @@ function PhonePick({
   const { t } = useLingui();
   const { item } = result;
   const pick = usePickCount(result, bins);
+  const confirmButton = useRef<HTMLButtonElement>(null);
 
   return (
-    <div
-      role="dialog"
-      aria-modal
-      aria-label={t`Pick ${item.name}`}
-      className="fixed inset-0 z-50 flex flex-col bg-emerald-600 text-white"
+    <PhoneSheet
+      label={t`Pick ${item.name}`}
+      initialFocus={confirmButton}
+      onClose={() => !isConfirming && onDismiss()}
+      className="flex-col bg-emerald-600 text-white"
     >
       <div className="flex flex-1 flex-col items-center justify-center gap-2 overflow-y-auto p-6 text-center">
         <p className="text-2xl font-medium">{item.name}</p>
@@ -438,6 +508,7 @@ function PhonePick({
           </Button>
         </div>
         <Button
+          ref={confirmButton}
           size="lg"
           className="h-20 bg-white text-2xl text-emerald-700 hover:bg-white/90"
           leftIcon={<LuCheck />}
@@ -457,6 +528,6 @@ function PhonePick({
           <Trans>Cancel</Trans>
         </Button>
       </div>
-    </div>
+    </PhoneSheet>
   );
 }
