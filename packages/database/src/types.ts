@@ -108954,6 +108954,7 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
           sendQueuedAt: string | null;
           sendVia: string | null;
@@ -117295,6 +117296,7 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
           sendQueuedAt: string | null;
           sendVia: string | null;

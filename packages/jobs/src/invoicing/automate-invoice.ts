@@ -109,8 +109,10 @@ export type InvoiceToAutomate = {
  * crashed post, reported as held) invoices created by the job (`system`),
  * with no hold, from a recurring source whose effective mode is not Draft
  * Only. A person's early rental invoice joins them on its `automateOn` day,
- * and never before it, whoever drafted it: an API or
- * MCP caller is `system` too. Read from the database rather than from the drafting step's result,
+ * and never before it, whoever drafted it. An API key's draft is its
+ * creator's, but a system context (a share link, a job) can create one as
+ * `system`: a draft a person keeps to post themselves carries a hold
+ * (HAND_POSTED_HOLDS) so it never joins. Read from the database rather than from the drafting step's result,
  * so drafts from an earlier attempt — a retried step drafts nothing new, a
  * failed one returns nothing — are still automated. A posted or held invoice
  * leaves the set, so each is automated once.

@@ -29160,6 +29160,9 @@ msgstr "計画保全"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "各マネージャーで時間が入力されていないスケジュール済み作業日"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "スケジュール済み: {invoiceId}"
+
 msgid "Schedules"
 msgstr "スケジュール"
 

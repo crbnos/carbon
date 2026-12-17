@@ -29160,6 +29160,9 @@ msgstr "예정된 유지보수"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "각 관리자별로 입력된 시간이 없는 예약된 작업일"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "예정됨: {invoiceId}"
+
 msgid "Schedules"
 msgstr "일정"
 

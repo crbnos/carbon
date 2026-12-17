@@ -62,6 +62,7 @@ import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
 import {
   canSendSalesInvoice,
   STATUS_SHOWN,
+  salesInvoiceShownStatus,
   salesInvoiceState
 } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
@@ -357,7 +358,9 @@ const SalesInvoiceHeader = () => {
   );
   const statusBadges = (
     <>
-      <SalesInvoiceStatus status={salesInvoice.status} />
+      <SalesInvoiceStatus
+        status={salesInvoiceShownStatus(salesInvoice.status, state)}
+      />
       {!STATUS_SHOWN.has(state) && (
         <SalesInvoiceStateBadge state={state} invoice={salesInvoice} />
       )}

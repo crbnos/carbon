@@ -29160,6 +29160,9 @@ msgstr "Scheduled Maintenances"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "Scheduled work days with no time entered, with each manager"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "Scheduled: {invoiceId}"
+
 msgid "Schedules"
 msgstr "Schedules"
 

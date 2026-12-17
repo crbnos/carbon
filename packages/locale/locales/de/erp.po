@@ -29160,6 +29160,9 @@ msgstr "Geplante Instandhaltungen"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "Geplante Arbeitstage ohne eingegebene Zeit mit jedem Manager"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "Geplant: {invoiceId}"
+
 msgid "Schedules"
 msgstr "Zeitpläne"
 

@@ -10,6 +10,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
 import {
   RENTAL_HOLD_CHARGES,
+  RENTAL_HOLD_EARLY_INVOICE,
   RENTAL_HOLD_UNSCHEDULED
 } from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
@@ -467,34 +468,43 @@ test("an early invoice drafted without scheduling under Draft Only carries no ho
   );
 });
 
+/** How the invoice list shows an invoice. The view's "scheduled" and
+ *  "needsReview" restate salesInvoiceState in SQL: each read checks they
+ *  agree with it. */
+async function listed(f: RentalFixture, invoiceId: string) {
+  const row = await f.db
+    .selectFrom("salesInvoices")
+    .select([
+      "status",
+      "postingDate",
+      "automationHoldReason",
+      sql<string | null>`"automateOn"::text`.as("automateOn"),
+      "agreementInvoiceAutomation",
+      "sentAt",
+      "sentTo",
+      "sendError",
+      sql<string | null>`"sendQueuedAt"::text`.as("sendQueuedAt"),
+      "sendVia",
+      "scheduled",
+      "needsReview"
+    ])
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+  // A draft's state reads no clock.
+  const state = salesInvoiceState(row, "2026-10-01T00:00:00Z");
+  expect(row.scheduled).toBe(state === "Scheduled");
+  expect(row.needsReview).toBe(state === "Needs Review");
+  return state;
+}
+
 // The invoice reads Scheduled only while the daily run would still post it.
 test("an early invoice reads Scheduled while its agreement posts, and Draft once its Invoicing is Draft Only", async ({
   db
 }) => {
   const f = await createRental(db, { invoiceAutomation: "Post and Email" });
   const { invoiceId } = await earlyInvoice(f, 1);
-  const state = async () =>
-    salesInvoiceState(
-      await f.db
-        .selectFrom("salesInvoices")
-        .select([
-          "status",
-          "postingDate",
-          "automationHoldReason",
-          sql<string | null>`"automateOn"::text`.as("automateOn"),
-          "agreementInvoiceAutomation",
-          "sentAt",
-          "sentTo",
-          "sendError",
-          sql<string | null>`"sendQueuedAt"::text`.as("sendQueuedAt"),
-          "sendVia"
-        ])
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", invoiceId!)
-        .executeTakeFirstOrThrow(),
-      // A draft's state reads no clock.
-      "2026-10-01T00:00:00Z"
-    );
+  const state = () => listed(f, invoiceId!);
   expect(await state()).toBe("Scheduled");
 
   await f.db
@@ -508,6 +518,33 @@ test("an early invoice reads Scheduled while its agreement posts, and Draft once
   expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
     []
   );
+});
+
+// A hold a person chose keeps the draft from the daily run, and nothing about
+// it needs review; any other hold does.
+test("a draft held to post by hand reads Draft, and one held for another reason reads Needs Review", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Post and Email" });
+  const preview = await previewEarlyRentalInvoice(f.db, earlyArgs(f, 1));
+  const drafted = await draftEarlyRentalInvoice(f.db, {
+    ...earlyArgs(f, 1, preview.firstPeriodStart),
+    schedule: false
+  });
+  const invoiceId = drafted.invoiceId!;
+  const heldFor = async (reason: string) => {
+    await f.db
+      .updateTable("salesInvoice")
+      .set({ automationHoldReason: reason })
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    return listed(f, invoiceId);
+  };
+
+  expect(await listed(f, invoiceId)).toBe("Draft");
+  expect(await heldFor(RENTAL_HOLD_EARLY_INVOICE)).toBe("Draft");
+  expect(await heldFor(RENTAL_HOLD_CHARGES)).toBe("Needs Review");
 });
 
 /** `read` as `userId` through the API's role, so RLS applies; rolled back. */

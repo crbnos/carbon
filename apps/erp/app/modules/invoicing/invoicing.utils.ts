@@ -11,6 +11,7 @@ import {
 } from "@carbon/database/precision";
 import { memoAmounts } from "@carbon/database/tax-components";
 import {
+  HAND_POSTED_HOLDS,
   type InvoiceAutomation,
   invoiceAutomationPosts
 } from "@carbon/utils/rental-invoice-plan";
@@ -737,9 +738,13 @@ export function salesInvoiceState(
   // A post that crashed can leave its claim Pending until automation puts it back.
   if (invoice.status === "Pending") return "Pending";
   // Not posted: a Draft may be held or scheduled; any other unposted status
-  // reads as a draft.
+  // reads as a draft. A hold a person chose keeps it a plain draft.
   if (invoice.status === "Draft") {
-    if (invoice.automationHoldReason) return "Needs Review";
+    if (invoice.automationHoldReason) {
+      return HAND_POSTED_HOLDS.has(invoice.automationHoldReason)
+        ? "Draft"
+        : "Needs Review";
+    }
     if (
       invoice.automateOn &&
       invoiceAutomationPosts(invoice.agreementInvoiceAutomation)
@@ -748,6 +753,15 @@ export function salesInvoiceState(
     }
   }
   return "Draft";
+}
+
+/** The status an invoice's status pill shows: a scheduled draft reads
+ *  Scheduled, not Draft. */
+export function salesInvoiceShownStatus(
+  status: string | null,
+  state: SalesInvoiceState
+): string | null {
+  return state === "Scheduled" ? "Scheduled" : status;
 }
 
 /** The states an invoice's status badge already says: a badge beside it

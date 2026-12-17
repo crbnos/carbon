@@ -16,6 +16,7 @@ import { memo, useMemo, useState } from "react";
 import {
   LuBookMarked,
   LuCalendar,
+  LuCalendarClock,
   LuContainer,
   LuCreditCard,
   LuDollarSign,
@@ -45,7 +46,10 @@ import type { InfiniteOptions } from "~/components/Table";
 import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { salesInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
-import { STATUS_SHOWN } from "~/modules/invoicing/invoicing.utils";
+import {
+  STATUS_SHOWN,
+  salesInvoiceShownStatus
+} from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoiceListItem } from "~/modules/invoicing/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -163,7 +167,9 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
           // "Needs Review".
           return (
             <span className="flex items-center gap-1">
-              <SalesInvoiceStatus status={invoice.status} />
+              <SalesInvoiceStatus
+                status={salesInvoiceShownStatus(invoice.status, invoice.state)}
+              />
               {!STATUS_SHOWN.has(invoice.state) && (
                 <SalesInvoiceStateBadge
                   state={invoice.state}
@@ -207,6 +213,29 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
             ]
           },
           icon: <LuTriangleAlert />
+        }
+      },
+      {
+        accessorKey: "scheduled",
+        header: t`Scheduled`,
+        cell: (item) => {
+          const invoiceId = item.row.original.invoiceId;
+          return (
+            <Checkbox
+              isChecked={item.getValue<boolean>()}
+              aria-label={t`Scheduled: ${invoiceId}`}
+            />
+          );
+        },
+        meta: {
+          filter: {
+            type: "static",
+            options: [
+              { value: "true", label: t`Yes` },
+              { value: "false", label: t`No` }
+            ]
+          },
+          icon: <LuCalendarClock />
         }
       },
       {

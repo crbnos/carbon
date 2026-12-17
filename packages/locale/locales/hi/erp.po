@@ -29160,6 +29160,9 @@ msgstr "अनुसूचित रखरखाव"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "निर्धारित कार्य दिन कोई समय प्रविष्ट नहीं किया गया, प्रत्येक प्रबंधक के साथ"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "अनुसूचित: {invoiceId}"
+
 msgid "Schedules"
 msgstr "शेड्यूल"
 

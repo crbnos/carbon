@@ -23,6 +23,17 @@ export const RENTAL_HOLD_CHARGES = "Charges are reviewed before posting";
 export const RENTAL_HOLD_EARLY_RETURN = "Includes an early-return credit";
 /** A person drafted it early and chose to post it themselves. */
 export const RENTAL_HOLD_UNSCHEDULED = "Drafted to post by hand";
+/** The hold every early invoice got before one could be scheduled. Drafts
+ *  made then still carry it. */
+export const RENTAL_HOLD_EARLY_INVOICE =
+  "Created early: review and post it yourself";
+/** Holds a person chose: the draft waits for them to post it, and nothing
+ *  about it needs review. The salesInvoices view states them again in SQL
+ *  (its "needsReview"). */
+export const HAND_POSTED_HOLDS: ReadonlySet<string> = new Set([
+  RENTAL_HOLD_UNSCHEDULED,
+  RENTAL_HOLD_EARLY_INVOICE
+]);
 /** readableIds: distinct readable ids of the voided invoices, in first-seen order. */
 export const rentalHoldRebill = (readableIds: string[]) =>
   `Re-billing ${readableIds.join(", ")}, which ${

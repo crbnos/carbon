@@ -29160,6 +29160,9 @@ msgstr "定时维护"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "没有输入时间的计划工作日，各经理"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "已计划: {invoiceId}"
+
 msgid "Schedules"
 msgstr "排程"
 

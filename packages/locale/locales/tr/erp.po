@@ -29160,6 +29160,9 @@ msgstr "Planlanmış Bakımlar"
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "Zaman kaydı yapılmayan planlanan çalışma günleri, her yönetici başına"
 
+msgid "Scheduled: {invoiceId}"
+msgstr "Zamanlandı: {invoiceId}"
+
 msgid "Schedules"
 msgstr "Programlar"
 
