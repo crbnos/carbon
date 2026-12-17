@@ -494,6 +494,12 @@ async function releaseKnownBill(
     .execute();
 }
 
+/** A bill as a person knows it: Sync Activity has only Ramp's id for it. */
+function billName(bill: RampBill): string {
+  const vendor = (bill.vendor as { name?: string } | null | undefined)?.name;
+  return `Bill ${bill.invoice_number?.trim() || "with no number"}${vendor ? ` from ${vendor}` : ""}`;
+}
+
 /** One bill against what Carbon holds for it. */
 async function syncOrderBill(
   run: OrderBillRun,
@@ -567,7 +573,7 @@ async function syncOrderBill(
     return {
       fail: {
         id: bill.id,
-        message: error instanceof Error ? error.message : String(error)
+        message: `${billName(bill)}: ${error instanceof Error ? error.message : String(error)}`
       }
     };
   }

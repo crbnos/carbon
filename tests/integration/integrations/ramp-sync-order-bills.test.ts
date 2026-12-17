@@ -106,7 +106,7 @@ describe("A bill matched to a Carbon purchase order", () => {
 
     expect(await t.order()).toEqual({ quantityInvoiced: 10 });
     expect(await t.activity()).toEqual([
-      "Cannot invoice a Completed purchase order"
+      "Bill C from As named in Ramp: Cannot invoice a Completed purchase order"
     ]);
   });
 
@@ -156,7 +156,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
     expect(await t.invoices()).toEqual([]);
     expect(await t.activity()).toEqual([
-      "A bill line is coded to Customs duty, which is not mapped to a Carbon account. Map it on the accounting integration's Accounts tab."
+      "Bill INV-7 from As named in Ramp: A bill line is coded to Customs duty, which is not mapped to a Carbon account. Map it on the accounting integration's Accounts tab."
     ]);
 
     await t.mapping.link("account", t.account("scrap"), "quickbooks", "91");
@@ -176,7 +176,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
 
     expect(await t.activity()).toEqual([
-      "No line of this bill is matched to a line of PO-1. Match the lines in Ramp."
+      "Bill INV-7 from As named in Ramp: No line of this bill is matched to a line of PO-1. Match the lines in Ramp."
     ]);
   });
 
@@ -192,7 +192,7 @@ describe("A bill matched to a Carbon purchase order", () => {
     expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
 
     expect(await t.activity()).toEqual([
-      "The bill's vendor Other Ltd is not the supplier of PO-1"
+      "Bill INV-7 from Other Ltd: The bill's vendor Other Ltd is not the supplier of PO-1"
     ]);
   });
 
@@ -418,7 +418,7 @@ describe("A bill that changes after Carbon brought it in", () => {
     ]);
     const [message] = await t.activity();
     expect(message).toMatch(
-      /^This bill changed in Ramp\. Carbon could not void .*: .*payment/i
+      /^Bill INV-7 .*: This bill changed in Ramp\. Carbon could not void .*: .*payment/i
     );
   });
 
@@ -441,7 +441,7 @@ describe("A bill that changes after Carbon brought it in", () => {
 
     expect(await t.invoices()).toHaveLength(1);
     expect(await t.activity()).toEqual([
-      `${invoice!.invoiceId} for this bill was voided in Carbon, and Ramp still has the bill. Correct the bill in Ramp and Carbon brings it in again, or archive it there.`
+      `Bill INV-7 from As named in Ramp: ${invoice!.invoiceId} for this bill was voided in Carbon, and Ramp still has the bill. Correct the bill in Ramp and Carbon brings it in again, or archive it there.`
     ]);
   });
 });

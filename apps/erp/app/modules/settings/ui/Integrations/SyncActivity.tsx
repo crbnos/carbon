@@ -254,7 +254,7 @@ type SyncOperationReference = { label: string; recordId: string };
 /**
  * What to show for an operation's record, and where it links: the document
  * number and the Carbon row when the loader resolved one, else the raw id
- * it stored.
+ * it stored, which is a link only when it is Carbon's own.
  */
 function getEntityReference(operation: SyncActivityOperation): {
   label: string;
@@ -262,13 +262,18 @@ function getEntityReference(operation: SyncActivityOperation): {
   path: string | null;
 } {
   const resolved = operation.reference;
-  const pathFn = ENTITY_PATHS[operation.entityType];
-  const recordId = resolved?.recordId ?? operation.entityId;
+  // A push names the Carbon row. A pull names the provider's record, which has
+  // no page in Carbon until it is brought in.
+  const recordId =
+    resolved?.recordId ??
+    (operation.direction === "push-to-accounting" ? operation.entityId : null);
 
   return {
     label: resolved?.label ?? operation.entityId,
     isReadable: resolved !== null,
-    path: pathFn ? pathFn(recordId) : null
+    path: recordId
+      ? (ENTITY_PATHS[operation.entityType]?.(recordId) ?? null)
+      : null
   };
 }
 
