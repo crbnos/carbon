@@ -297,3 +297,45 @@ test("nothing is read until the switch is on", async ({ db, client }) => {
 
   expect(api.requests).toEqual([]);
 });
+
+test("a vendor is linked in Ramp to the accounting vendor Carbon knows for its supplier, once", async ({
+  db,
+  client
+}) => {
+  const t = await createVendors(db, client);
+  const added = t.vendor("Northside Castings");
+  const supplierId = await t.addSupplier("Northside Castings");
+  await t.mapping.link("vendor", supplierId, "ramp", added.id);
+  await t.mapping.link("vendor", supplierId, "quickbooks", "57");
+  api.vendors = [added];
+
+  await t.sync();
+  await t.sync();
+
+  expect(api.requests.filter(({ method }) => method === "PATCH")).toEqual([
+    {
+      method: "PATCH",
+      path: `/developer/v1/vendors/${added.id}`,
+      body: { accounting_vendor_remote_id: "57" }
+    }
+  ]);
+});
+
+test("an accounting vendor another Ramp vendor holds is left there", async ({
+  db,
+  client
+}) => {
+  const t = await createVendors(db, client);
+  const added = t.vendor("Northside Castings");
+  const supplierId = await t.addSupplier("Northside Castings");
+  await t.mapping.link("vendor", supplierId, "ramp", added.id);
+  await t.mapping.link("vendor", supplierId, "quickbooks", "57");
+  api.vendors = [
+    added,
+    t.vendor("Northside Holdings", { accounting_vendor_remote_id: "57" })
+  ];
+
+  await t.sync();
+
+  expect(api.requests.filter(({ method }) => method === "PATCH")).toEqual([]);
+});

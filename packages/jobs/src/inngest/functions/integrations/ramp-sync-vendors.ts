@@ -19,6 +19,7 @@ import {
   decideRampVendorSupplier,
   isRampInboundFamilyEnabled,
   isRampPayee,
+  linkAccountingVendor,
   type RampClient,
   type RampVendorCandidate,
   type RampVendorContact,
@@ -251,6 +252,24 @@ async function linkAccountingVendors(
     .execute();
 }
 
+/** The accounting system's vendor of each of these suppliers that has one. */
+async function loadAccountingVendorIds(
+  ctx: RampSyncContext,
+  accountingIntegrationId: string | undefined,
+  supplierIds: string[]
+): Promise<Map<string, string>> {
+  if (!accountingIntegrationId || supplierIds.length === 0) return new Map();
+  const rows = await ctx.db
+    .selectFrom("externalIntegrationMapping")
+    .select(["entityId", "externalId"])
+    .where("companyId", "=", ctx.companyId)
+    .where("integration", "=", accountingIntegrationId)
+    .where("entityType", "=", "vendor")
+    .where("entityId", "in", supplierIds)
+    .execute();
+  return new Map(rows.map((row) => [row.entityId, row.externalId!]));
+}
+
 /**
  * Bring the vendors added in Ramp into Carbon as suppliers.
  *
@@ -271,6 +290,11 @@ export async function syncRampVendors(
     return result;
   }
   const failed: FailItem[] = [];
+  // Ramp sends a vendor's bills to the accounting system only once the vendor
+  // is linked there. An order links it, but Ramp may not have read the new
+  // accounting vendor when the order goes out, so each run completes the link.
+  const missingLinks: { vendorId: string; accountingVendorId: string }[] = [];
+  const takenAccountingVendors = new Set<string>();
 
   /** One vendor without a link; `candidates` learns of what it settles. */
   const settle = async (
@@ -333,6 +357,22 @@ export async function syncRampVendors(
           return supplierId ? [{ supplierId, vendor }] : [];
         })
       );
+      for (const { accounting_vendor_remote_id: id } of page) {
+        if (id) takenAccountingVendors.add(id);
+      }
+      const accountingVendorIds = await loadAccountingVendorIds(
+        ctx,
+        accountingIntegrationId,
+        [...linked.values()]
+      );
+      for (const vendor of vendors) {
+        const accountingVendorId = accountingVendorIds.get(
+          linked.get(vendor.id) ?? ""
+        );
+        if (accountingVendorId && !vendor.accounting_vendor_remote_id) {
+          missingLinks.push({ vendorId: vendor.id, accountingVendorId });
+        }
+      }
 
       const unlinked: UnlinkedVendor[] = [];
       for (const vendor of vendors) {
@@ -363,6 +403,11 @@ export async function syncRampVendors(
           });
         }
       }
+    }
+    for (const { vendorId, accountingVendorId } of missingLinks) {
+      // Ramp links an accounting vendor to one vendor.
+      if (takenAccountingVendors.has(accountingVendorId)) continue;
+      await linkAccountingVendor(ramp, vendorId, accountingVendorId);
     }
     await clearSettledRampRows(
       ctx,

@@ -336,6 +336,58 @@ export async function postSuppliesInvoice(
   return invoiceId;
 }
 
+/** A supplier payment a person entered against one invoice, posted. Returns its id. */
+export async function paySupplierInvoice(
+  f: Company,
+  args: { supplierId: string; invoiceId: string; amount: number }
+): Promise<string> {
+  const { supplierId, invoiceId, amount } = args;
+  const paymentId = await seedBatch(f, async (trx) => {
+    const payment = await trx
+      .insertInto("payment")
+      .values({
+        paymentId: `PAY-${f.prefix}-hand`,
+        paymentType: "Disbursement",
+        status: "Draft",
+        supplierId,
+        paymentDate: f.today,
+        postingDate: f.today,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        totalAmount: amount,
+        bankAccount: f.account("bank"),
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("invoiceSettlement")
+      .values({
+        paymentId: payment.id,
+        targetPurchaseInvoiceId: invoiceId,
+        sourceAmount: amount,
+        appliedAmount: amount,
+        sourceExchangeRate: 1,
+        targetExchangeRate: 1,
+        appliedDate: f.today,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    return payment.id;
+  });
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-payment",
+      { type: "post", paymentId },
+      postPayment
+    )
+  );
+  return paymentId;
+}
+
 export async function payInvoice(
   f: Company,
   invoiceId: string

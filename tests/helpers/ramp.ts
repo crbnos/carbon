@@ -120,6 +120,16 @@ export function rampApi() {
           data: api.vendorContacts.get(contactsOf) ?? []
         });
       }
+      const vendorId = url.pathname.match(
+        /^\/developer\/v1\/vendors\/([^/]+)$/
+      )?.[1];
+      if (vendorId && init?.method === "PATCH") {
+        const vendor = api.vendors.find(({ id }) => id === vendorId);
+        if (!vendor) return new Response("not found", { status: 404 });
+        return Response.json(
+          Object.assign(vendor, JSON.parse(String(init.body)))
+        );
+      }
       switch (url.pathname) {
         case "/developer/v1/vendors":
           return Response.json({

@@ -131,7 +131,7 @@ export async function stageOrResumeRampBill(
     if (existing) {
       if (!explicitId && existing.status !== "Draft") {
         throw new Error(
-          "Reference-only invoice is not a valid legacy Ramp Draft; reconcile manually"
+          `${existing.invoiceId} already has this bill's number. If it is the same invoice, open it and choose Link to Ramp bill. If it is not, correct the number on one of them.`
         );
       }
       if (existing.status !== "Draft" && !isPostedRampBill(existing.status)) {
@@ -168,7 +168,7 @@ export async function stageOrResumeRampBill(
         (existing.createdBy !== "system" || existing.postingDate || carbonBorn)
       ) {
         throw new Error(
-          "Untracked Draft is not a valid legacy Ramp bill; reconcile manually"
+          `Draft ${existing.invoiceId} already has this bill's number. Post it and link it to the Ramp bill, or delete it.`
         );
       }
       const delivery = await tx

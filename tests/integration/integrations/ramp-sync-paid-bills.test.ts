@@ -12,7 +12,10 @@ import { syncRampBillPayments } from "@packages/jobs/src/inngest/functions/integ
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { stampCutover, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
-import { postSuppliesInvoice } from "@tests/helpers/documents";
+import {
+  paySupplierInvoice,
+  postSuppliesInvoice
+} from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { createRamp, rampApi, storeRampSettings } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
@@ -191,6 +194,28 @@ describe("A bill paid in Ramp and already synced by the other system", () => {
     ]);
 
     expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+    expect(await t.activity()).toEqual([]);
+  });
+
+  test("marked as paid by hand, is left to a person until Carbon has the payment", async ({
+    db,
+    client
+  }) => {
+    const t = await createBilledInvoices(db, client);
+    api.bills = [t.paid(0, { payment_method: "PAID_MANUALLY" })];
+
+    await t.sync();
+    expect(await t.payments()).toEqual([]);
+    expect(await t.activity()).toEqual([
+      expect.stringContaining("Record the payment of")
+    ]);
+
+    await paySupplierInvoice(t, {
+      supplierId: t.supplierId,
+      invoiceId: t.invoiceIds[0]!,
+      amount: 60
+    });
+    await t.sync();
     expect(await t.activity()).toEqual([]);
   });
 

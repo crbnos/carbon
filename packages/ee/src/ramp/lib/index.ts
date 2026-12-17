@@ -15,6 +15,7 @@ export * from "./order-bills";
 export * from "./payment-requests";
 export * from "./provider";
 export * from "./service";
+export { linkAccountingVendor } from "./spend";
 export * from "./state";
 export * from "./vendors";
 export * from "./webhook";

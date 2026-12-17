@@ -34,7 +34,9 @@ import {
   clearReversedMark,
   findPaymentsVoidedByHand,
   keepKnownBills,
+  isPaidOutsideRamp,
   paidBillQuery,
+  sortBillsPaidOutsideRamp,
   readsEveryPaidBill,
   StandingPayments,
   voidReversedRampPayments
@@ -760,6 +762,8 @@ export async function syncRampBillPayments(
   const unbooked: FailItem[] = [];
   /** Ramp payments this run voided because Ramp took them back. */
   const reversed: string[] = [];
+  /** Payments made outside Ramp that are in Carbon by now. */
+  const settledOutside: string[] = [];
   const requestWarnings: FailItem[] = [];
   const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
     companyId: ctx.companyId,
@@ -779,6 +783,7 @@ export async function syncRampBillPayments(
   try {
     // Drain first: one Ramp payment can pay bills on different pages.
     const pending: RampBill[] = [];
+    const paidOutside: RampBill[] = [];
     const standing = new StandingPayments();
     for await (const page of ramp.listBills(paidBillQuery(metadata))) {
       const inScope = (page as RampBill[]).filter((bill) =>
@@ -803,6 +808,10 @@ export async function syncRampBillPayments(
           });
           continue;
         }
+        if (everyPaidBill && isPaidOutsideRamp(bill)) {
+          paidOutside.push(bill);
+          continue;
+        }
         // A rail whose account the integration does not name is left for a
         // later run: neither confirmed nor failed to Ramp.
         if (
@@ -821,6 +830,10 @@ export async function syncRampBillPayments(
         pending.push(bill);
       }
     }
+
+    const outside = await sortBillsPaidOutsideRamp(ctx, paidOutside);
+    unbooked.push(...outside.open);
+    settledOutside.push(...outside.settled);
 
     if (everyPaidBill) {
       // Before recording: a replacement payment settles an invoice only once
@@ -972,7 +985,8 @@ export async function syncRampBillPayments(
     // By payment, as a failure is recorded, and by bill, as `unbooked` is.
     entityIds: [
       ...[...successful, ...confirmSuccessful].map((item) => item.id),
-      ...reversed
+      ...reversed,
+      ...settledOutside
     ]
   });
   return {

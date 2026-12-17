@@ -50,6 +50,14 @@ export function paidBillQuery(
     : { sync_ready: true, sync_status: "BILL_SYNCED" };
 }
 
+/** The payment requests Carbon made these bills from. */
+const requestIdsOf = (bills: RampBill[]): string[] =>
+  bills.flatMap((bill) =>
+    bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)
+      ? [bill.remote_id]
+      : []
+  );
+
 /**
  * The bills of one page that Carbon knows: it imported them, pushed them, a
  * person linked them, or a payment request made them. The rest were only ever
@@ -73,21 +81,70 @@ export async function keepKnownBills(
         bills.map((bill) => bill.id)
       )
       .execute(),
-    findPaymentRequests(
-      ctx.db,
-      ctx.companyId,
-      bills.flatMap((bill) =>
-        bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)
-          ? [bill.remote_id]
-          : []
-      )
-    )
+    findPaymentRequests(ctx.db, ctx.companyId, requestIdsOf(bills))
   ]);
   const mapped = new Set(mappings.map((row) => row.externalId));
   return bills.filter(
     (bill) =>
       mapped.has(bill.id) || (bill.remote_id && requests.has(bill.remote_id))
   );
+}
+
+/** Ramp's method for a bill that a person marked as paid: Ramp paid nothing. */
+const PAID_OUTSIDE_RAMP = "PAID_MANUALLY";
+
+/** Whether a person marked this bill as paid, and Ramp paid nothing. */
+export const isPaidOutsideRamp = (bill: Pick<RampBill, "payment">): boolean =>
+  bill.payment?.payment_method === PAID_OUTSIDE_RAMP;
+
+/**
+ * Bills paid outside Ramp, by what Carbon holds for them. Ramp does not say
+ * which account paid, so a person records the payment. Each is keyed by its
+ * Ramp payment: `open` asks for it, and `settled` has it.
+ */
+export async function sortBillsPaidOutsideRamp(
+  ctx: RampSyncContext,
+  bills: RampBill[]
+): Promise<{ open: FailItem[]; settled: string[] }> {
+  if (bills.length === 0) return { open: [], settled: [] };
+  const [invoices, requests] = await Promise.all([
+    ctx.db
+      .selectFrom("externalIntegrationMapping as mapping")
+      // The view: the table does not hold whether an invoice is paid.
+      .innerJoin("purchaseInvoices as invoice", (join) =>
+        join
+          .onRef("invoice.id", "=", "mapping.entityId")
+          .onRef("invoice.companyId", "=", "mapping.companyId")
+      )
+      .select(["mapping.externalId", "invoice.invoiceId", "invoice.status"])
+      .where("mapping.companyId", "=", ctx.companyId)
+      .where("mapping.integration", "=", "ramp")
+      .where("mapping.entityType", "=", "bill")
+      .where(
+        "mapping.externalId",
+        "in",
+        bills.map((bill) => bill.id)
+      )
+      .execute(),
+    findPaymentRequests(ctx.db, ctx.companyId, requestIdsOf(bills))
+  ]);
+  const invoiceByBill = new Map(invoices.map((row) => [row.externalId, row]));
+  const open: FailItem[] = [];
+  const settled: string[] = [];
+  for (const bill of bills) {
+    const id = bill.payment?.id ?? bill.id;
+    const invoice = invoiceByBill.get(bill.id);
+    const request = bill.remote_id ? requests.get(bill.remote_id) : undefined;
+    if (invoice?.status === "Paid" || request?.status === "Paid") {
+      settled.push(id);
+      continue;
+    }
+    open.push({
+      id,
+      message: `This bill was marked as paid in Ramp, and Ramp does not say from which account. Record the payment of ${invoice?.invoiceId ?? `invoice ${bill.invoice_number ?? bill.id}`} in Carbon.`
+    });
+  }
+  return { open, settled };
 }
 
 /** Whether Ramp still shows this bill as paid by this payment. */

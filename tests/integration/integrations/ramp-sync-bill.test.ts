@@ -613,7 +613,7 @@ describe("Ramp bill staging (Postgres)", () => {
       .execute();
     await bill.setStatus(staged.invoiceRowId, "Open");
     await expect(stageOrResumeRampBill(db, args)).rejects.toThrow(
-      "not a valid legacy"
+      "already has this bill's number"
     );
     expect(await bill.mappedInvoice()).toBeNull();
   });
