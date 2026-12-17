@@ -30696,6 +30696,9 @@ msgstr "Mostrar um número de inventário que o chão de fábrica e o escritóri
 msgid "Show parent items"
 msgstr "Mostrar itens pai"
 
+msgid "Show QR codes"
+msgstr "Mostrar códigos QR"
+
 msgid "Show raw"
 msgstr "Mostrar bruto"
 
@@ -30719,6 +30722,9 @@ msgstr "Mostrar os itens em {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Mostrar Zeros Decimais"
+
+msgid "Show work instructions"
+msgstr "Mostrar instruções de trabalho"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

@@ -30696,6 +30696,9 @@ msgstr "Показать один номер инвентаря, котором�
 msgid "Show parent items"
 msgstr "Показать родительские элементы"
 
+msgid "Show QR codes"
+msgstr "Показывать QR-коды"
+
 msgid "Show raw"
 msgstr "Показать исходные данные"
 
@@ -30719,6 +30722,9 @@ msgstr "Показать строки на {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Показывать завершающие нули"
+
+msgid "Show work instructions"
+msgstr "Показывать рабочие инструкции"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

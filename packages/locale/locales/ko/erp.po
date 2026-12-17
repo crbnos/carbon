@@ -30696,6 +30696,9 @@ msgstr "현장과 사무실이 모두 신뢰할 수 있는 하나의 재고 수�
 msgid "Show parent items"
 msgstr "상위 품목 표시"
 
+msgid "Show QR codes"
+msgstr "QR 코드 표시"
+
 msgid "Show raw"
 msgstr "원본 표시"
 
@@ -30719,6 +30722,9 @@ msgstr "{label}의 항목 표시"
 
 msgid "Show Trailing Zeros"
 msgstr "후행 0 표시"
+
+msgid "Show work instructions"
+msgstr "작업 표준서 표시"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

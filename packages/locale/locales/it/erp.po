@@ -30696,6 +30696,9 @@ msgstr "Mostra un numero di inventario unico in cui sia il reparto che l'ufficio
 msgid "Show parent items"
 msgstr "Mostra elementi padre"
 
+msgid "Show QR codes"
+msgstr "Mostra codici QR"
+
 msgid "Show raw"
 msgstr "Mostra grezzo"
 
@@ -30719,6 +30722,9 @@ msgstr "Mostra gli articoli su {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Mostra Zeri Finali"
+
+msgid "Show work instructions"
+msgstr "Mostra istruzioni di lavoro"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
