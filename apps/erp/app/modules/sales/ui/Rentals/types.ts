@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { SalesInvoiceStateFields } from "~/modules/invoicing/invoicing.utils";
 import type {
   getRentableFleetAssets,
   getRentalAgreementCharges,
@@ -56,9 +57,9 @@ export type RentalInvoiceLinks = Record<
   {
     id: string;
     invoiceId: string | null;
-    status: string | null;
-    automationHoldReason: string | null;
-  }
+    dateIssued: string | null;
+    totalAmount: number | null;
+  } & SalesInvoiceStateFields
 >;
 
 /** What a Draft line is derecognized at, for the Activate preview: the

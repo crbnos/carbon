@@ -6120,6 +6120,23 @@ export const getPurchaseOrderLine = defineServiceFn({
 });
 
 /**
+ * Get the total of the company's open purchase orders.
+ *
+ * @remarks
+ * The sum of every open order's total (lines, their shipping and tax, and the
+ * order's shipping), in the company's base currency.
+ *
+ * @mcp read
+ */
+export const getOpenPurchaseOrderTotal = defineServiceFn({
+  input: z.object({}),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx) {
+    return service.getOpenPurchaseOrderTotal(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
  * List the purchasing documents assigned to the caller.
  *
  * @remarks
