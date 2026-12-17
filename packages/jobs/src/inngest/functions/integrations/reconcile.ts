@@ -24,7 +24,7 @@
  * duplicates, and cooldown races unrepresentable rather than specially
  * handled.
  */
-import type { ChargePolicyInput } from "@carbon/ee/accounting";
+import { type ChargePolicyInput, isHeldForGoLive } from "@carbon/ee/accounting";
 import type { EffectivePostingSyncSettings } from "@carbon/ee/sync";
 import {
   MAX_REDRIVE_ATTEMPTS,
@@ -182,31 +182,6 @@ export type ReconcileContext = {
   includeBeforeGoLive?: boolean;
 };
 
-/**
- * Whether automatic sync holds an unlinked record back: dated before the
- * go-live date, or before its family's start. The ledger already has it
- * (booked by hand, as opening balances, or sent the old way), so creating it
- * again would count it twice. The history send lifts the go-live date only:
- * what a family sent the old way stays held. A record with no posting date is
- * not held.
- */
-export function isHeldForGoLive(
-  postingDate: string | null | undefined,
-  context: Pick<
-    ReconcileContext,
-    "goLiveDate" | "familyStartDate" | "includeBeforeGoLive"
-  >
-): boolean {
-  if (!postingDate) return false;
-  const day = postingDate.slice(0, 10);
-  const before = (date: string | null | undefined) =>
-    !!date && day < date.slice(0, 10);
-  return (
-    (!context.includeBeforeGoLive && before(context.goLiveDate)) ||
-    before(context.familyStartDate)
-  );
-}
-
 export type ReconcileAction =
   | { kind: "enqueue"; request: SyncOperationRequest }
   | { kind: "record-terminal"; request: TerminalSyncOperationRequest }
@@ -325,15 +300,20 @@ function reconcileJournal(input: ReconcileEntityInput): ReconcileDecision {
     !coverage.normalCovered &&
     !input.externalBill &&
     isHeldForGoLive(snapshot.postingDate, input.context);
-  if (!coverage.normalCovered && !held) plan(false);
+  if (held) {
+    // The reversal goes at the original's date and takes back only what was
+    // sent, so it waits with the original: the history send sends both.
+    return nothing(
+      snapshot.status === "Reversed"
+        ? "dated before the go-live date: the ledger's opening balances hold it and its reversal"
+        : "dated before the go-live date: the ledger's opening balances hold it"
+    );
+  }
+  if (!coverage.normalCovered) plan(false);
   if (snapshot.status === "Reversed" && !coverage.reversalCovered) plan(true);
 
   if (actions.length === 0) {
-    return nothing(
-      held
-        ? "dated before the go-live date: the ledger's opening balances hold it"
-        : "journal disposition already recorded"
-    );
+    return nothing("journal disposition already recorded");
   }
   return { actions };
 }
