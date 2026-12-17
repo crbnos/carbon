@@ -321,28 +321,30 @@ describe("settlement discounts and write-offs", () => {
     ]);
   });
 
-  it("applies the document for cash plus adjustment and the entry for the adjustment", () => {
+  it("applies each document for cash plus adjustment and the entry for all adjustments", () => {
     expect(
       qboSettlementPaymentLines({
-        documentRemoteId: "130",
+        documents: [
+          { remoteId: "130", cash: 95, adjustment: 5 },
+          { remoteId: "131", cash: 40, adjustment: 0 },
+          { remoteId: "132", cash: 18, adjustment: 2 }
+        ],
         documentType: "Invoice",
-        cash: 95,
-        adjustment: 5,
         adjustmentEntryId: "171"
       })
     ).toEqual([
       { Amount: 100, LinkedTxn: [{ TxnId: "130", TxnType: "Invoice" }] },
-      { Amount: 5, LinkedTxn: [{ TxnId: "171", TxnType: "JournalEntry" }] }
+      { Amount: 40, LinkedTxn: [{ TxnId: "131", TxnType: "Invoice" }] },
+      { Amount: 20, LinkedTxn: [{ TxnId: "132", TxnType: "Invoice" }] },
+      { Amount: 7, LinkedTxn: [{ TxnId: "171", TxnType: "JournalEntry" }] }
     ]);
   });
 
   it("applies cash alone when nothing was adjusted", () => {
     expect(
       qboSettlementPaymentLines({
-        documentRemoteId: "130",
+        documents: [{ remoteId: "130", cash: 95, adjustment: 0 }],
         documentType: "Bill",
-        cash: 95,
-        adjustment: 0,
         adjustmentEntryId: null
       })
     ).toEqual([{ Amount: 95, LinkedTxn: [{ TxnId: "130", TxnType: "Bill" }] }]);

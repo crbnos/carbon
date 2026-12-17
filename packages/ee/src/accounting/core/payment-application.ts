@@ -537,8 +537,9 @@ export async function upsertLocalPaymentDraft(
         paymentRowId: own.id,
         family,
         postAction: "none",
+        // One provider payment over several documents is the whole payment.
         relinkKey:
-          settlements.length > 1 && target
+          settlements.length > 1 && settledHere.size === 1 && target
             ? `${own.id}${SETTLEMENT_KEY_SEPARATOR}${target}`
             : own.id
       };

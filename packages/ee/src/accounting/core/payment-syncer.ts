@@ -108,6 +108,22 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     entityId: string
   ): NormalizedPayment;
 
+  /**
+   * What the provider's payment says beyond the normalized shape. The default
+   * says nothing: the company's bank account and the provider's id stand.
+   *
+   * @param _tx - The open transaction: a second connection taken inside it can
+   * wait for ever on a full pool.
+   */
+  protected async readPaymentDetail(
+    _tx: KyselyTx,
+    _remote: TRemote,
+    _normalized: NormalizedPayment,
+    _remoteId: string
+  ): Promise<{ bankAccount?: string; reference?: string }> {
+    return {};
+  }
+
   // fetchRemote / fetchRemoteBatch / getRemoteUpdatedAt / shouldSync are
   // implemented by concrete providers.
 
@@ -132,7 +148,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
   ): Promise<string> {
     const normalized = this.mapToNormalized(data as TRemote, remoteId);
     const actorId = await this.getDefaultUser(tx);
-    const bankAccount = await this.getBankCashAccount(tx);
+    const detail = await this.readPaymentDetail(
+      tx,
+      data as TRemote,
+      normalized,
+      remoteId
+    );
+    const bankAccount =
+      detail.bankAccount ?? (await this.getBankCashAccount(tx));
 
     const result = await upsertLocalPaymentDraft(tx, {
       providerId: this.provider.id,
@@ -141,7 +164,9 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       bankAccount,
       paymentMappingId: remoteId,
       getNextReadableId: () => this.getNextPaymentReadableId(tx, normalized),
-      normalized
+      normalized: detail.reference
+        ? { ...normalized, reference: detail.reference }
+        : normalized
     });
 
     this.pendingPosts.set(remoteId, {
@@ -306,7 +331,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
    * config, not the raw `settings.postingSync` fragment, so the gate reads the
    * metadata directly (same keying + caching as the journal-entry syncers).
    */
-  private getIntegrationMetadata(): Promise<unknown> {
+  protected getIntegrationMetadata(): Promise<unknown> {
     if (!this.integrationMetadataPromise) {
       this.integrationMetadataPromise = (async () => {
         const integration = await this.database
@@ -433,15 +458,26 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
   protected supportsSettlementAdjustments = false;
 
   /**
+   * Whether a payment over several documents is sent as one provider payment
+   * instead of one per document.
+   */
+  protected async sendsPaymentsWhole(): Promise<boolean> {
+    return false;
+  }
+
+  /**
    * Provider adapter: create ONE provider payment document for the settled
-   * Carbon document and return its remote id plus the composite entity id the
+   * Carbon document (and `others`, when `sendsPaymentsWhole`) and return its remote id plus the composite entity id the
    * `payment` mapping is stored under (`<invoiceRemoteId>:<paymentRemoteId>` for
    * AR, `bill:<billRemoteId>:<paymentRemoteId>` for AP). Resolves the settled
    * document's remote id and the bank account's provider code itself, throwing a
    * `JournalEntrySyncError` (warning) when either mapping is missing. Only
    * reached when `supportsPaymentPush` is true.
    */
-  protected pushRemotePayment(_context: PaymentPushContext): Promise<{
+  protected pushRemotePayment(
+    _context: PaymentPushContext,
+    _others?: PaymentPushContext[]
+  ): Promise<{
     remoteId: string;
     compositeEntityId: string;
     /** Kept on the payment mapping and handed back to `voidRemotePayment`. */
@@ -532,7 +568,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       });
       if ("skip" in plan) return skipped(entityId, plan.skip);
 
-      let firstRemoteId: string | null = null;
+      const toSend: { key: string; contexts: PaymentPushContext[] }[] = [];
       for (const {
         key,
         target,
@@ -550,8 +586,40 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
             } target`
           );
         }
-        const targetDocumentId = target.id;
+        toSend.push({
+          key,
+          contexts: [
+            {
+              carbonPaymentId: entityId,
+              family,
+              targetEntityType: target.entityType,
+              targetDocumentId: target.id,
+              bankAccountId: payment.bankAccount,
+              amount,
+              discount,
+              writeOff,
+              currencyCode: payment.currencyCode,
+              paidDate: payment.paidDate,
+              reference: payment.reference
+            }
+          ]
+        });
+      }
+      if (
+        toSend.length > 1 &&
+        plan.settlements.every(
+          (settlement) => settlement.target?.entityType !== "reimbursement"
+        ) &&
+        (await this.sendsPaymentsWhole()) &&
+        // One that began as a payment per document is finished that way.
+        !(await this.hasSettlementLinks(entityId))
+      ) {
+        const contexts = toSend.flatMap((item) => item.contexts);
+        toSend.splice(0, toSend.length, { key: entityId, contexts });
+      }
 
+      let firstRemoteId: string | null = null;
+      for (const { key, contexts } of toSend) {
         const covered = await this.mappingService.getByEntity(
           "payment",
           key,
@@ -563,19 +631,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         }
 
         const { remoteId, compositeEntityId, metadata } =
-          await this.pushRemotePayment({
-            carbonPaymentId: entityId,
-            family,
-            targetEntityType: target.entityType,
-            targetDocumentId,
-            bankAccountId: payment.bankAccount,
-            amount,
-            discount,
-            writeOff,
-            currencyCode: payment.currencyCode,
-            paidDate: payment.paidDate,
-            reference: payment.reference
-          });
+          await this.pushRemotePayment(contexts[0]!, contexts.slice(1));
         firstRemoteId ??= remoteId;
 
         // Stamp origin:"carbon" so a subsequent void of THIS payment echoes
@@ -610,6 +666,24 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         error: toSyncResultError(err)
       };
     }
+  }
+
+  /** Whether part of the payment was already sent, one document at a time. */
+  private async hasSettlementLinks(paymentId: string): Promise<boolean> {
+    const link = await this.database
+      .selectFrom("externalIntegrationMapping")
+      .select("id")
+      .where("companyId", "=", this.companyId)
+      .where("integration", "=", this.provider.id)
+      .where("entityType", "=", "payment")
+      .where(
+        sql<string>`split_part("entityId", ${SETTLEMENT_KEY_SEPARATOR}, 1)`,
+        "=",
+        paymentId
+      )
+      .limit(1)
+      .executeTakeFirst();
+    return link !== undefined;
   }
 
   /** Provider-native delete; only adapters opting into void push implement it. */

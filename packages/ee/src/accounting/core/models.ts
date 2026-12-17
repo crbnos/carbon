@@ -918,6 +918,11 @@ const PostingSyncStoredSchema = z.object({
   onUnmappedDimensionValue: z.enum(["warn", "drop"]).default("warn"),
   /** park = journals dated in a locked period land Warning; redate = push at lock date + 1 with the original date in the narration. */
   periodLockPolicy: z.enum(["park", "redate"]).default("park"),
+  /**
+   * Payments keep the detail the provider holds: a pulled one its deposit
+   * account and check number, a sent one all its documents in one payment.
+   */
+  paymentDetail: z.boolean().default(false),
   /** Manually captured provider lock date (YYYY-MM-DD) — required for providers whose API cannot report it (QBO); merged with the provider-reported lock date when both exist. */
   lockDate: z.string().optional()
 });

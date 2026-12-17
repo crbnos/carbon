@@ -477,6 +477,9 @@ export namespace Qbo {
     CurrencyRef: RefSchema.optional(),
     ExchangeRate: z.number().optional(),
     CustomerRef: RefSchema.optional(),
+    /** The check or reference number typed on the payment. */
+    PaymentRefNum: z.string().optional(),
+    DepositToAccountRef: RefSchema.optional(),
     PrivateNote: z.string().optional(),
     Line: z.array(PaymentLineSchema).optional(),
     MetaData: MetaDataSchema.optional()
@@ -497,6 +500,12 @@ export namespace Qbo {
     CurrencyRef: RefSchema.optional(),
     ExchangeRate: z.number().optional(),
     VendorRef: RefSchema.optional(),
+    /** The check number. */
+    DocNumber: z.string().optional(),
+    CheckPayment: z.object({ BankAccountRef: RefSchema.optional() }).optional(),
+    CreditCardPayment: z
+      .object({ CCAccountRef: RefSchema.optional() })
+      .optional(),
     PrivateNote: z.string().optional(),
     Line: z.array(PaymentLineSchema).optional(),
     MetaData: MetaDataSchema.optional()

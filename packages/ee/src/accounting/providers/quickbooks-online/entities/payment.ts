@@ -2,8 +2,10 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import type { KyselyTx } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
+import { createMappingService } from "../../../core/external-mapping";
 import { DOCUMENT_SYNC_FAMILY, syncHoldDate } from "../../../core/models";
 import type { NormalizedPayment } from "../../../core/payment-application";
 import {
@@ -144,6 +146,22 @@ export function buildQboPaymentSyncChange(
       family === "ap"
         ? getQboBillPaymentSyncEntityId(primary.remoteId, remote.Id)
         : getQboPaymentSyncEntityId(primary.remoteId, remote.Id)
+  };
+}
+
+/** The bank or card account a QuickBooks payment moved, and its check number. */
+export function qboPaymentDetail(remote: QboPayment): {
+  account?: Qbo.Ref;
+  number?: string;
+} {
+  const bill = remote as Qbo.BillPayment;
+  const receipt = remote as Qbo.Payment;
+  return {
+    account:
+      receipt.DepositToAccountRef ??
+      bill.CheckPayment?.BankAccountRef ??
+      bill.CreditCardPayment?.CCAccountRef,
+    number: receipt.PaymentRefNum || bill.DocNumber || undefined
   };
 }
 
@@ -353,6 +371,68 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     return normalizeQboPayment(remote, entityId);
   }
 
+  private async keepsPaymentDetail(): Promise<boolean> {
+    return resolvePostingSyncSettings(await this.getIntegrationMetadata())
+      .paymentDetail;
+  }
+
+  protected override sendsPaymentsWhole(): Promise<boolean> {
+    return this.keepsPaymentDetail();
+  }
+
+  protected override async readPaymentDetail(
+    tx: KyselyTx,
+    remote: QboPayment,
+    normalized: NormalizedPayment,
+    remoteId: string
+  ): Promise<{ bankAccount?: string; reference?: string }> {
+    if (
+      normalized.status !== "settled" ||
+      normalized.carbonPaymentId ||
+      !(await this.keepsPaymentDetail()) ||
+      // Recorded already: its account is not read again.
+      (await createMappingService(tx, this.companyId).getEntityId(
+        this.provider.id,
+        remoteId,
+        "payment"
+      ))
+    ) {
+      return {};
+    }
+    const { account, number } = qboPaymentDetail(remote);
+    const reference = number ? { reference: number } : {};
+    if (!account) return reference;
+
+    const [defaults, refs] = await Promise.all([
+      tx
+        .selectFrom("accountDefault")
+        .select("bankCashAccount")
+        .where("companyId", "=", this.companyId)
+        .executeTakeFirst(),
+      loadQboAccountRefsById(tx, {
+        companyId: this.companyId,
+        integration: this.provider.id
+      })
+    ]);
+    const mapped = [...refs]
+      .filter(([, ref]) => ref.value === account.value)
+      .map(([accountId]) => accountId)
+      .sort();
+    // Several Carbon accounts may share the QuickBooks account.
+    const bankAccount =
+      mapped.find((accountId) => accountId === defaults?.bankCashAccount) ??
+      mapped[0];
+    if (!bankAccount) {
+      throw new JournalEntrySyncError({
+        errorCode: "UNMAPPED_ACCOUNTS",
+        message: `QuickBooks Online recorded this payment in ${account.name ?? `account ${account.value}`}, which no Carbon account is mapped to. Map one to it on the integration settings page, then retry`,
+        warning: true,
+        metadata: { externalAccountId: account.value }
+      });
+    }
+    return { bankAccount, ...reference };
+  }
+
   // =================================================================
   // 4. PUSH (Phase G — Carbon-born payment → QBO Payment / BillPayment)
   // =================================================================
@@ -556,7 +636,8 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   }
 
   protected override async pushRemotePayment(
-    context: PaymentPushContext
+    context: PaymentPushContext,
+    others: PaymentPushContext[] = []
   ): Promise<{
     remoteId: string;
     compositeEntityId: string;
@@ -566,12 +647,24 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     // so a BillPayment with `LinkedTxn.TxnType: "Bill"` settles it unchanged —
     // only the MAPPING entityType differs, because its remote id is stored
     // under `reimbursement`.
-    const documentRemoteId =
-      (await this.mappingService.getExternalId(
-        context.targetEntityType,
-        context.targetDocumentId,
-        this.provider.id
-      )) ?? (await this.pushSettledDocument(context));
+    const documents: { remoteId: string; cash: number; adjustment: number }[] =
+      [];
+    for (const settled of [context, ...others]) {
+      documents.push({
+        remoteId:
+          (await this.mappingService.getExternalId(
+            settled.targetEntityType,
+            settled.targetDocumentId,
+            this.provider.id
+          )) ?? (await this.pushSettledDocument(settled)),
+        cash: settled.amount,
+        adjustment: round(settled.discount + settled.writeOff)
+      });
+    }
+    const documentRemoteId = documents[0]!.remoteId;
+    const total = (pick: (settled: PaymentPushContext) => number) =>
+      round([context, ...others].reduce((sum, one) => sum + pick(one), 0));
+    const cash = total((one) => one.amount);
 
     const bankRef = (await this.getAccountRefsById()).get(
       context.bankAccountId
@@ -588,7 +681,10 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     // QBO requires the counterparty ref (CustomerRef on a Payment, VendorRef on
     // a BillPayment); it is NOT inferable from the LinkedTxn alone.
     const counterpartyRef = await this.resolveCounterpartyRef(context);
-    const settlement = `${context.carbonPaymentId}:${context.targetDocumentId}`;
+    const settlement =
+      others.length > 0
+        ? context.carbonPaymentId
+        : `${context.carbonPaymentId}:${context.targetDocumentId}`;
     const key = this.createKey(settlement, "payment");
     // A payment does not change once posted, so a replay is already current.
     const attempt = this.attemptOf(context.carbonPaymentId);
@@ -599,21 +695,22 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       { refresh: false }
     );
 
-    const adjustment = round(context.discount + context.writeOff);
-    const adjustmentEntryId =
-      adjustment > 0
-        ? await this.pushSettlementAdjustment(
-            context,
-            counterpartyRef,
-            settlement,
-            attempt
-          )
-        : null;
+    const adjusted = documents.some((document) => document.adjustment > 0);
+    const adjustmentEntryId = adjusted
+      ? await this.pushSettlementAdjustment(
+          {
+            ...context,
+            discount: total((one) => one.discount),
+            writeOff: total((one) => one.writeOff)
+          },
+          counterpartyRef,
+          settlement,
+          attempt
+        )
+      : null;
     const lines = qboSettlementPaymentLines({
-      documentRemoteId,
+      documents,
       documentType: context.family === "ap" ? "Bill" : "Invoice",
-      cash: context.amount,
-      adjustment,
       adjustmentEntryId
     });
     const metadata = adjustmentEntryId
@@ -629,7 +726,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         const remoteId = await this.qboProvider.createBillPayment(
           {
             VendorRef: counterpartyRef,
-            TotalAmt: context.amount,
+            TotalAmt: cash,
             TxnDate: context.paidDate,
             PayType: "Check",
             CheckPayment: { BankAccountRef: bankRef },
@@ -654,7 +751,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       const remoteId = await this.qboProvider.createPayment(
         {
           CustomerRef: counterpartyRef,
-          TotalAmt: context.amount,
+          TotalAmt: cash,
           TxnDate: context.paidDate,
           DepositToAccountRef: bankRef,
           Line: lines,
@@ -858,29 +955,30 @@ export function qboSettlementAdjustmentEntry(args: {
 }
 
 /**
- * The lines of a QuickBooks payment settling one document: the document for
- * cash plus adjustment, and the adjustment entry for the adjustment, so the
- * payment's total stays the cash that moved.
+ * The lines of a QuickBooks payment: each settled document for its cash plus
+ * its adjustment, and the adjustment entry for all of them, so the payment's
+ * total stays the cash that moved.
  */
 export function qboSettlementPaymentLines(args: {
-  documentRemoteId: string;
+  documents: { remoteId: string; cash: number; adjustment: number }[];
   documentType: "Invoice" | "Bill";
-  cash: number;
-  adjustment: number;
   adjustmentEntryId: string | null;
 }): Qbo.PaymentLine[] {
+  const { adjustmentEntryId } = args;
   return [
-    {
-      Amount: round(args.cash + (args.adjustmentEntryId ? args.adjustment : 0)),
-      LinkedTxn: [{ TxnId: args.documentRemoteId, TxnType: args.documentType }]
-    },
-    ...(args.adjustmentEntryId
+    ...args.documents.map((document) => ({
+      Amount: round(
+        document.cash + (adjustmentEntryId ? document.adjustment : 0)
+      ),
+      LinkedTxn: [{ TxnId: document.remoteId, TxnType: args.documentType }]
+    })),
+    ...(adjustmentEntryId
       ? [
           {
-            Amount: round(args.adjustment),
-            LinkedTxn: [
-              { TxnId: args.adjustmentEntryId, TxnType: "JournalEntry" }
-            ]
+            Amount: round(
+              args.documents.reduce((sum, one) => sum + one.adjustment, 0)
+            ),
+            LinkedTxn: [{ TxnId: adjustmentEntryId, TxnType: "JournalEntry" }]
           }
         ]
       : [])

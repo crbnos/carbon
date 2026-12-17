@@ -8,6 +8,7 @@ import type { Db } from "./database";
 
 const ACCOUNTS = {
   bank: "Asset",
+  savings: "Asset",
   control: "Asset",
   sales: "Revenue",
   gain: "Revenue",
