@@ -23186,6 +23186,9 @@ msgstr "未结项目"
 msgid "Open Purchase Invoices"
 msgstr "未结采购发票"
 
+msgid "Open Purchase Order Value"
+msgstr "未结采购订单金额"
+
 msgid "Open purchase orders"
 msgstr "未结采购订单"
 

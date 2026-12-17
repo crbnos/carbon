@@ -926,6 +926,22 @@ export async function getPurchaseOrderSuppliers(
     .order("name");
 }
 
+/** What the company's open purchase orders add up to, in its base currency. */
+export async function getOpenPurchaseOrderTotal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  // The purchaseOrders view converts supplier shipping to the base currency;
+  // one SUM keeps it the same number the order list shows.
+  const { rows } = await sql<{ total: string }>`
+    SELECT COALESCE(SUM("orderTotal"), 0) AS total
+    FROM "purchaseOrders"
+    WHERE "companyId" = ${companyId}
+      AND status = ANY(${[...purchaseOrderStatus.sets.open]})
+  `.execute(db);
+  return round(Number(rows[0]?.total ?? 0));
+}
+
 export async function getPurchasingDocumentsAssignedToMe(
   client: SupabaseClient<Database>,
   userId: string,

@@ -23186,6 +23186,9 @@ msgstr "Açık Proje"
 msgid "Open Purchase Invoices"
 msgstr "Açık Alış faturaları"
 
+msgid "Open Purchase Order Value"
+msgstr "Açık Satın Alma Siparişlerinin Değeri"
+
 msgid "Open purchase orders"
 msgstr "Açık satın alma siparişleri"
 

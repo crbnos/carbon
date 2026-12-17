@@ -23186,6 +23186,9 @@ msgstr "Открытый проект"
 msgid "Open Purchase Invoices"
 msgstr "Открытые счета-фактуры полученные"
 
+msgid "Open Purchase Order Value"
+msgstr "Сумма открытых заказов поставщикам"
+
 msgid "Open purchase orders"
 msgstr "Открытые заказы поставщикам"
 

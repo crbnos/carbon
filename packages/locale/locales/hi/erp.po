@@ -23186,6 +23186,9 @@ msgstr "खुली परियोजना"
 msgid "Open Purchase Invoices"
 msgstr "खुले क्रय चालान"
 
+msgid "Open Purchase Order Value"
+msgstr "खुले क्रय आदेशों का मूल्य"
+
 msgid "Open purchase orders"
 msgstr "खुले क्रय आदेश"
 

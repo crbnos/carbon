@@ -23186,6 +23186,9 @@ msgstr "オープンプロジェクト"
 msgid "Open Purchase Invoices"
 msgstr "オープン仕入先請求書"
 
+msgid "Open Purchase Order Value"
+msgstr "未処理の発注書の金額"
+
 msgid "Open purchase orders"
 msgstr "未処理の発注書"
 

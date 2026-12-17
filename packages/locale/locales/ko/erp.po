@@ -23186,6 +23186,9 @@ msgstr "미결 프로젝트"
 msgid "Open Purchase Invoices"
 msgstr "미결 매입 송장"
 
+msgid "Open Purchase Order Value"
+msgstr "미결 발주서 금액"
+
 msgid "Open purchase orders"
 msgstr "미결 발주서"
 
