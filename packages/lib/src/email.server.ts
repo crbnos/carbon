@@ -11,6 +11,7 @@ import {
   SMTP_USER
 } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
+import { isConsoleOperatorEmail } from "@carbon/utils/const";
 import type { Transporter } from "nodemailer";
 import nodemailer from "nodemailer";
 
@@ -183,9 +184,49 @@ export const deliverEmail = async (
   }
 };
 
+type Recipients = Pick<SendEmailPayload, "to" | "cc" | "bcc">;
+
+const recipientList = (value: string | string[] | undefined) =>
+  value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+/** No mail server accepts it: a Console Operator's synthetic address. */
+const isUndeliverable = (address: string) =>
+  isConsoleOperatorEmail(address.replace(/>\s*$/, ""));
+
+/**
+ * The payload without recipients that can never receive mail, or null when
+ * none are left. Each one only bounces, and enough bounces get the sending
+ * account suspended. If no `to` is left, the `cc` (else the `bcc`) moves up.
+ */
+export function withDeliverableRecipients<T extends Recipients>(
+  payload: T
+): T | null {
+  const deliverable = (value: string | string[] | undefined) =>
+    recipientList(value).filter((address) => !isUndeliverable(address));
+  const to = deliverable(payload.to);
+  const cc = deliverable(payload.cc);
+  const bcc = deliverable(payload.bcc);
+  const main = to.length > 0 ? to : cc.length > 0 ? cc : bcc;
+  if (main.length === 0) return null;
+  const orNone = (list: string[]) => (list.length > 0 ? list : undefined);
+  return {
+    ...payload,
+    to: main,
+    cc: main === to ? orNone(cc) : undefined,
+    bcc: main === bcc ? undefined : orNone(bcc)
+  };
+}
+
 export const sendEmail = async (
-  payload: SendEmailPayload
+  message: SendEmailPayload
 ): Promise<SendEmailResult> => {
+  const payload = withDeliverableRecipients(message);
+  if (!payload) {
+    log.info("Email send skipped (no deliverable recipient)", {
+      subject: message.subject
+    });
+    return { data: null, error: null };
+  }
   const transport = getTransporter();
 
   if (!transport) {

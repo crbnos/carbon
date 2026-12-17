@@ -4,7 +4,12 @@
 
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deliverEmail, mailSettings, smtpOptions } from "./email.server";
+import {
+  deliverEmail,
+  mailSettings,
+  smtpOptions,
+  withDeliverableRecipients
+} from "./email.server";
 
 type MailEnv = Parameters<typeof mailSettings>[0];
 
@@ -175,5 +180,39 @@ describe("the server's mail settings", () => {
     const mail = await load(env);
     expect(mail.DEFAULT_FROM).toBe(from);
     expect(mail.EMAIL_DOMAIN).toBe(domain);
+  });
+});
+
+describe("withDeliverableRecipients", () => {
+  const operator = "0b6e2c1a-5b1e-4f7e-9d2a-1c3e5f7a9b0d@console.internal";
+  const subject = "Assigned";
+
+  it("removes Console Operator addresses, bare or named", () => {
+    expect(
+      withDeliverableRecipients({
+        subject,
+        to: ["a@shop.com", operator],
+        cc: `Op <${operator.toUpperCase()}>`,
+        bcc: "b@shop.com"
+      })
+    ).toEqual({ subject, to: ["a@shop.com"], bcc: ["b@shop.com"] });
+  });
+
+  it("moves the cc up when no `to` is left", () => {
+    expect(
+      withDeliverableRecipients({ subject, to: operator, cc: "a@shop.com" })
+    ).toEqual({ subject, to: ["a@shop.com"] });
+  });
+
+  it("moves the bcc up when no `to` or `cc` is left", () => {
+    expect(
+      withDeliverableRecipients({ subject, to: operator, bcc: ["b@shop.com"] })
+    ).toEqual({ subject, to: ["b@shop.com"] });
+  });
+
+  it("is null when only Console Operators are addressed", () => {
+    expect(
+      withDeliverableRecipients({ subject, to: [operator], cc: operator })
+    ).toBeNull();
   });
 });
