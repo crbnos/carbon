@@ -35,6 +35,7 @@ const logger = getLogger("erp", "quality");
 import { openai } from "@ai-sdk/openai";
 
 import type { PermissionRule } from "@carbon/api/permissions";
+import { completeIssueWithDispositionInput } from "@carbon/api/postings";
 import {
   ConflictRefusal,
   InternalFailure,
@@ -5479,6 +5480,131 @@ async function planHeldWriteOffBins(
     }
   }
   return planned;
+}
+
+export const completeIssueWithDispositionPermission = {
+  "quality.issues": "Edit"
+} satisfies PermissionRule<z.output<typeof completeIssueWithDispositionInput>>;
+
+/**
+ * Complete an issue whose outcome an integration decided: one disposition on
+ * every part still Pending, then the close through `closeIssue`, so the
+ * stock rules and refusals of the Complete button apply unchanged.
+ *
+ * @throws RuleRefusal, writing nothing, when the issue needs an approval,
+ * when a person already set a different disposition on a part, or, for
+ * `serialOnly`, when a part is not serial-tracked or has no units on the
+ * issue. A refusal by `closeIssue` keeps the dispositions already set.
+ */
+export async function completeIssueWithDisposition(
+  ctx: ServiceContext,
+  raw: z.input<typeof completeIssueWithDispositionInput>
+): Promise<{ id: string; warning?: string }> {
+  const { nonConformanceId, disposition, serialOnly } =
+    completeIssueWithDispositionInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const issue = await db
+    .selectFrom("nonConformance")
+    .select([
+      "id",
+      "status",
+      // The driver returns an enum array as its text ("{}"), so it is
+      // counted in SQL.
+      sql<number>`coalesce(cardinality("approvalRequirements"), 0)::int`.as(
+        "approvals"
+      )
+    ])
+    .where("id", "=", nonConformanceId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!issue) throw new NotFoundRefusal({ message: "Issue not found" });
+  if (issue.status === "Closed") return { id: issue.id };
+  if (Number(issue.approvals) > 0) {
+    throw new RuleRefusal({
+      message:
+        "The issue needs an approval in Carbon, so a person completes it."
+    });
+  }
+
+  const items = await db
+    .selectFrom("nonConformanceItem as nci")
+    .innerJoin("item", "item.id", "nci.itemId")
+    .select((eb) => [
+      "nci.id",
+      "nci.disposition",
+      "item.readableId",
+      "item.itemTrackingType",
+      eb
+        .selectFrom("nonConformanceItemTrackedEntity as link")
+        .select((inner) => inner.fn.countAll<string>().as("count"))
+        .whereRef("link.nonConformanceItemId", "=", "nci.id")
+        .where("link.companyId", "=", companyId)
+        .as("units")
+    ])
+    .where("nci.nonConformanceId", "=", nonConformanceId)
+    .where("nci.companyId", "=", companyId)
+    .execute();
+  if (items.length === 0) {
+    throw new RuleRefusal({
+      message: "The issue has no parts to set a disposition on."
+    });
+  }
+  const names = (rows: typeof items) =>
+    rows.map((row) => row.readableId ?? row.id).join(", ");
+  const decided = items.filter(
+    (row) =>
+      row.disposition &&
+      row.disposition !== "Pending" &&
+      row.disposition !== disposition
+  );
+  if (decided.length > 0) {
+    throw new RuleRefusal({
+      message: `A different disposition is already set in Carbon on ${names(decided)}.`
+    });
+  }
+  if (serialOnly) {
+    const notSerial = items.filter(
+      (row) => row.itemTrackingType !== "Serial" || Number(row.units ?? 0) === 0
+    );
+    if (notSerial.length > 0) {
+      throw new RuleRefusal({
+        message: `Scrap of serial units needs every part serial-tracked, with its units on the issue: ${names(notSerial)}.`
+      });
+    }
+  }
+
+  await withTransaction(db, async (trx) => {
+    const { status } = await lockIssueDispositions(trx, {
+      nonConformanceId,
+      companyId
+    });
+    if (isIssueLocked(status)) return;
+    await trx
+      .updateTable("nonConformanceItem")
+      .set({ disposition, updatedBy: userId, updatedAt: datetime.timestamp() })
+      .where("nonConformanceId", "=", nonConformanceId)
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("disposition", "is", null),
+          eb("disposition", "=", "Pending")
+        ])
+      )
+      .execute();
+  });
+
+  const closed = await closeIssue(ctx.asSystem.supabase, db, {
+    nonConformanceId,
+    companyId,
+    userId
+  });
+  if (closed.error) {
+    throw new RuleRefusal({ message: closed.error.message });
+  }
+  return { id: closed.data.id, warning: closed.data.warning };
 }
 
 export async function closeIssue(

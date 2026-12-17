@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  MOUNT_NC_ACTION_IDS,
   MOUNT_PUBLISH_ACTION_IDS,
   type MountEntityType,
   type MountPublishRecord,
@@ -69,6 +70,12 @@ export function useMountActionStates(metadata: Record<string, unknown>) {
           <MountPublishDetail entityType={entityType} record={record} />
         ) : null
     };
+  }
+
+  // The NC actions finish before they answer, or start a run the page does
+  // not follow: an entry only makes the page read the integration again.
+  for (const actionId of Object.values(MOUNT_NC_ACTION_IDS)) {
+    actionStates[actionId] = {};
   }
 
   useEffect(() => {
@@ -141,7 +148,10 @@ export function useMountActionStates(metadata: Record<string, unknown>) {
   const onActionStarted = useCallback(
     (actionId: string, response: Record<string, unknown>) => {
       const requestId = response.requestId;
-      if (typeof requestId !== "string") return;
+      if (typeof requestId !== "string") {
+        revalidate();
+        return;
+      }
       setStarted((current) => ({
         ...current,
         [actionId]: { requestId, at: Date.now() }

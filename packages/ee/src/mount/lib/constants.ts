@@ -23,6 +23,12 @@ export const MOUNT_PUBLISH_ACTION_IDS = {
   item: "push-parts"
 } as const;
 
+/** Action ids of the NC loop on the integration page. */
+export const MOUNT_NC_ACTION_IDS = {
+  setup: "nc-setup",
+  sync: "nc-sync"
+} as const;
+
 export function isHttpsUrl(value: string) {
   try {
     return new URL(value).protocol === "https:";

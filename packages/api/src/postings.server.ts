@@ -15,6 +15,7 @@ import type {
   batchOperationsInput,
   CreateInput,
   CreateResult,
+  completeIssueWithDispositionInput,
   IssueResult,
   issueInput,
   PostProductionEventResult,
@@ -272,6 +273,10 @@ export type PostingContract = {
   "reject-inspection": {
     input: z.input<typeof rejectInspectionInput>;
     output: { id: string; issueId: string | null };
+  };
+  "complete-issue-with-disposition": {
+    input: z.input<typeof completeIssueWithDispositionInput>;
+    output: { id: string; warning?: string };
   };
   "save-timesheet-entry": {
     input: z.input<typeof saveTimesheetEntryInput>;

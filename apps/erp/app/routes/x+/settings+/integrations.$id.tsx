@@ -151,6 +151,7 @@ import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMappin
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
+import { MountNonConformances } from "~/modules/settings/ui/Integrations/MountNonConformances";
 import { useMountActionStates } from "~/modules/settings/ui/Integrations/MountPublishStatus";
 import { OeeDevices } from "~/modules/settings/ui/Integrations/OeeDevices.ee";
 import { PostingSyncSettings } from "~/modules/settings/ui/Integrations/PostingSyncSettings";
@@ -1921,6 +1922,16 @@ export default function IntegrationRoute() {
           lastReconciliation={syncActivity.lastReconciliation}
           tieOut={syncActivity.tieOut}
         />
+      )
+    });
+  }
+
+  if (integrationId === "mount" && installed) {
+    tabs.push({
+      value: "non-conformances",
+      label: <Trans>Non-conformances</Trans>,
+      content: (tabBar) => (
+        <MountNonConformances tabs={tabBar} metadata={metadata} />
       )
     });
   }

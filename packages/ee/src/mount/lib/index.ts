@@ -4,5 +4,6 @@
 
 export * from "./constants";
 export * from "./mappers";
+export * from "./nc-types";
 export * from "./outcome";
 export * from "./types";

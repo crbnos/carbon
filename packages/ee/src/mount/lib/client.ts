@@ -16,6 +16,23 @@ import {
   type MountHealthcheckStep,
   toMountApiError
 } from "./errors";
+import {
+  type MountEnumValue,
+  MountEnumDefinitionSchema,
+  MountEnumValueSchema,
+  type MountIssue,
+  MountIssueDefinitionSchema,
+  type MountIssueField,
+  MountIssueFieldSchema,
+  MountIssueSchema,
+  type MountIssueStatus,
+  MountIssueStatusSchema,
+  type MountIssueType,
+  MountIssueTypeSchema,
+  MountMemberSchema,
+  type MountObjectField,
+  MountObjectFieldSchema
+} from "./nc-types";
 import { getMountIntegration, MOUNT_INTEGRATION_ID } from "./service";
 import {
   MountApiError,
@@ -260,6 +277,7 @@ export class MountClient {
       path: string;
       params?: Record<string, string | number>;
       data?: unknown;
+      headers?: Record<string, string>;
     },
     {
       retryOnUnauthorized = true,
@@ -285,6 +303,9 @@ export class MountClient {
         params: config.params,
         data: config.data,
         headers: {
+          // First, so a caller's header never replaces the credentials or
+          // the pinned version below.
+          ...config.headers,
           Authorization: `Bearer ${accessToken}`,
           // Optional, and defaults to `latest` when omitted — which is exactly
           // how a breaking change arrives unannounced. Always pinned.
@@ -452,6 +473,263 @@ export class MountClient {
     return await this.patch(companyId, "Objects", mountId, input);
   }
 
+  async listIssueDefinitions(companyId: string) {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/IssueDefinitions"
+    });
+    return MountIssueDefinitionSchema.array().parse(data);
+  }
+
+  /** Read whole and filtered here: the filtered read was not tested on Mount. */
+  async listIssueFields(
+    companyId: string,
+    definitionId: string
+  ): Promise<MountIssueField[]> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/IssueDefinitionFields"
+    });
+    return MountIssueFieldSchema.array()
+      .parse(data)
+      .filter((field) => field.definitionId === definitionId);
+  }
+
+  async createIssueField(
+    companyId: string,
+    input: {
+      definitionId: string;
+      title: string;
+      valueType: string;
+      helpText?: string;
+      enumDefinitionId?: string;
+      selectorOptions?: Record<string, unknown>;
+      twoWayRelation?: boolean;
+    }
+  ): Promise<MountIssueField> {
+    const data = await this.request<unknown>(companyId, {
+      method: "POST",
+      path: "/IssueDefinitionFields",
+      data: { enabled: true, ...input }
+    });
+    return MountIssueFieldSchema.parse(data);
+  }
+
+  async updateIssueField(
+    companyId: string,
+    fieldId: string,
+    input: { helpText: string }
+  ): Promise<MountChange[]> {
+    return await this.request<MountChange[]>(companyId, {
+      method: "PATCH",
+      path: `/IssueDefinitionFields/${fieldId}`,
+      data: input
+    });
+  }
+
+  async listIssueStatuses(
+    companyId: string,
+    definitionId: string
+  ): Promise<MountIssueStatus[]> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/IssueStatuses"
+    });
+    return MountIssueStatusSchema.array()
+      .parse(data)
+      .filter((status) => status.definitionId === definitionId);
+  }
+
+  async listIssueTypes(
+    companyId: string,
+    definitionId: string
+  ): Promise<MountIssueType[]> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/IssueTypes",
+      params: { $expand: "definitions" }
+    });
+    return MountIssueTypeSchema.array()
+      .parse(data)
+      .filter((type) =>
+        (type.definitions ?? []).some((def) => def.id === definitionId)
+      );
+  }
+
+  async listEnumDefinitions(companyId: string) {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/EnumDefinitions"
+    });
+    return MountEnumDefinitionSchema.array().parse(data);
+  }
+
+  async createEnumDefinition(companyId: string, title: string) {
+    const data = await this.request<unknown>(companyId, {
+      method: "POST",
+      path: "/EnumDefinitions",
+      data: { title }
+    });
+    return MountEnumDefinitionSchema.parse(data);
+  }
+
+  async listEnumValues(
+    companyId: string,
+    enumDefinitionId: string
+  ): Promise<MountEnumValue[]> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/EnumValues",
+      params: { $filter: `definitionId eq ${enumDefinitionId}` }
+    });
+    return MountEnumValueSchema.array().parse(data);
+  }
+
+  async createEnumValue(
+    companyId: string,
+    input: {
+      definitionId: string;
+      title: string;
+      description: string;
+      sort: number;
+    }
+  ): Promise<MountEnumValue> {
+    const data = await this.request<unknown>(companyId, {
+      method: "POST",
+      path: "/EnumValues",
+      data: input
+    });
+    return MountEnumValueSchema.parse(data);
+  }
+
+  async updateEnumValue(
+    companyId: string,
+    valueId: string,
+    input: { description: string }
+  ): Promise<MountChange[]> {
+    return await this.request<MountChange[]>(companyId, {
+      method: "PATCH",
+      path: `/EnumValues/${valueId}`,
+      data: input
+    });
+  }
+
+  async listObjectFields(
+    companyId: string,
+    definitionId: string
+  ): Promise<MountObjectField[]> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/ObjectFieldDefinitions"
+    });
+    return MountObjectFieldSchema.array()
+      .parse(data)
+      .filter((field) => field.definitionId === definitionId);
+  }
+
+  /**
+   * One page of a template's NCs, oldest change first. `GET /Issues/{id}` is
+   * closed to API clients, so every read goes through this list.
+   */
+  async listIssues(
+    companyId: string,
+    definitionId: string,
+    {
+      filter,
+      top = MOUNT_ISSUE_PAGE_SIZE,
+      skip = 0
+    }: { filter?: string; top?: number; skip?: number } = {}
+  ): Promise<MountIssue[]> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/Issues",
+      params: {
+        $filter: [`definitionId eq ${definitionId}`, filter]
+          .filter(Boolean)
+          .join(" and "),
+        $orderby: "updatedAt asc",
+        $top: top,
+        $skip: skip
+      },
+      headers: { "X-DefinitionId": definitionId }
+    });
+    return MountIssueSchema.array().parse(data);
+  }
+
+  async findIssuesByIdentifier(
+    companyId: string,
+    definitionId: string,
+    identifier: string
+  ): Promise<MountIssue[]> {
+    return await this.listIssues(companyId, definitionId, {
+      filter: `identifier eq '${escapeODataString(identifier)}'`
+    });
+  }
+
+  /** The template goes in the body: Mount ignores it in the header alone. */
+  async createIssue(
+    companyId: string,
+    definitionId: string,
+    input: Record<string, unknown>
+  ): Promise<MountIssue> {
+    const data = await this.request<unknown>(companyId, {
+      method: "POST",
+      path: "/Issues",
+      data: { ...input, definitionId },
+      headers: { "X-DefinitionId": definitionId }
+    });
+    return MountIssueSchema.parse(data);
+  }
+
+  async updateIssue(
+    companyId: string,
+    definitionId: string,
+    mountId: string,
+    input: Record<string, unknown>
+  ): Promise<MountChange[]> {
+    return await this.patch(companyId, "Issues", mountId, input, {
+      "X-DefinitionId": definitionId
+    });
+  }
+
+  async findObjectById(
+    companyId: string,
+    definitionId: string,
+    mountId: string
+  ): Promise<Record<string, unknown> | null> {
+    const data = await this.request<Record<string, unknown>[]>(companyId, {
+      method: "GET",
+      path: "/Objects",
+      params: { $filter: `id eq ${mountId}` },
+      headers: { "X-DefinitionId": definitionId }
+    });
+    return data?.[0] ?? null;
+  }
+
+  async updateObjectFields(
+    companyId: string,
+    definitionId: string,
+    mountId: string,
+    input: Record<string, unknown>
+  ): Promise<MountChange[]> {
+    return await this.patch(companyId, "Objects", mountId, input, {
+      "X-DefinitionId": definitionId
+    });
+  }
+
+  async findMemberName(
+    companyId: string,
+    memberId: string
+  ): Promise<string | null> {
+    const data = await this.request<unknown[]>(companyId, {
+      method: "GET",
+      path: "/Members",
+      params: { $filter: `id eq ${memberId}`, $top: 1 }
+    });
+    const [member] = MountMemberSchema.array().parse(data);
+    return member?.name ?? null;
+  }
+
   /**
    * PATCH answers with the list of changed fields, not the record, so there
    * is nothing to parse into a Company or Object. A 404 means the record was
@@ -459,15 +737,17 @@ export class MountClient {
    */
   private async patch(
     companyId: string,
-    collection: "Companies" | "Objects",
+    collection: "Companies" | "Objects" | "Issues",
     mountId: string,
-    input: unknown
+    input: unknown,
+    headers?: Record<string, string>
   ): Promise<MountChange[]> {
     try {
       return await this.request<MountChange[]>(companyId, {
         method: "PATCH",
         path: `/${collection}/${mountId}`,
-        data: input
+        data: input,
+        headers
       });
     } catch (error) {
       if (error instanceof MountApiError && error.status === 404) {
@@ -488,6 +768,8 @@ function connectionKey(settings: MountSettings) {
 }
 
 const MOUNT_REQUEST_TIMEOUT_MS = 30_000;
+
+export const MOUNT_ISSUE_PAGE_SIZE = 100;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

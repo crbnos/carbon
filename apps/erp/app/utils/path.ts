@@ -246,6 +246,11 @@ export const path = {
           { locationId }
         )}`,
       jiraCreateIssue: `${api}/integrations/jira/issue/create`,
+      mountNcOverview: `${api}/integrations/mount/nc-overview`,
+      mountNcPanel: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}`),
+      mountNcRetry: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}/retry`),
       jiraLinkExistingIssue: `${api}/integrations/jira/issue/link`,
       jobBillOfMaterials: (id: string, withOperations: boolean = false) =>
         generatePath(

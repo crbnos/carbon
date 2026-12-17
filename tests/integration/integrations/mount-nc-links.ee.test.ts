@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: LicenseRef-Carbon-Commercial
+// Carbon Enterprise file, licensed only under the Carbon Commercial License
+// (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
+
+//
+// Each NC sent to Mount keeps its state on its mapping row. A cleared send
+// problem is stored as JSON null, which is not SQL NULL: the lists that show
+// and retry problems must not count it, and an NC waits for its retry time.
+
+import type { MountNcLink } from "@carbon/ee/mount";
+import { getMountNcOverview } from "@carbon/ee/mount.server";
+import { createMountNcSource } from "@packages/ee/src/mount/lib/nc-source";
+import {
+  type Company,
+  createCompany,
+  seedBatch,
+  USER
+} from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
+import { describe } from "vitest";
+
+const NOW = "2026-06-01T12:00:00.000Z";
+const EARLIER = "2026-06-01T11:00:00.000Z";
+const LATER = "2026-06-01T13:00:00.000Z";
+
+const problem = (overrides: { retryAt?: string; final?: boolean } = {}) => ({
+  reason: "Mount answered 503",
+  firstAt: EARLIER,
+  at: EARLIER,
+  attempts: 1,
+  retryAt: overrides.retryAt ?? EARLIER,
+  final: overrides.final ?? false
+});
+
+describe("Mount NC links", () => {
+  let f: Company;
+  let typeId: string;
+
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
+    typeId = `${f.prefix}-type`;
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("nonConformanceType")
+        .values({
+          id: typeId,
+          name: typeId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+  });
+
+  async function ncWith(
+    db: Parameters<typeof createMountNcSource>[0],
+    key: string,
+    link: MountNcLink | null,
+    externalId: string | null = null
+  ) {
+    const ncId = `${f.prefix}-ncr-${key}`;
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("nonConformance")
+        .values({
+          id: ncId,
+          nonConformanceId: `${f.prefix}-NCR-${key}`.toUpperCase(),
+          name: key,
+          source: "Internal",
+          locationId: f.locationId,
+          nonConformanceTypeId: typeId,
+          openDate: f.today,
+          status: "Registered",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    if (link) {
+      await createMountNcSource(db, f.companyId).writeLink(
+        ncId,
+        externalId,
+        link,
+        NOW
+      );
+    }
+    return ncId;
+  }
+
+  test("an NC whose send problem was cleared is not listed as a problem", async ({
+    db,
+    client
+  }) => {
+    const cleared = await ncWith(
+      db,
+      "cleared",
+      { sentAt: NOW, problem: null },
+      "mount-cleared"
+    );
+    const failing = await ncWith(db, "failing", { problem: problem() });
+    const source = createMountNcSource(db, f.companyId);
+
+    const listed = await source.listWithProblems(null);
+    expect(listed.map((row) => row.ncId)).toEqual([failing]);
+    expect(await source.listWithProblems([cleared])).toEqual([]);
+
+    const overview = await getMountNcOverview(client, f.companyId);
+    expect(overview.error).toBeNull();
+    expect(overview.data?.problems.map((row) => row.ncId)).toEqual([failing]);
+  });
+
+  test("an NC is sent again only once its retry time has come, and never after a final refusal", async ({
+    db
+  }) => {
+    const fresh = await ncWith(db, "fresh", null);
+    const due = await ncWith(db, "due", {
+      problem: problem({ retryAt: EARLIER })
+    });
+    const notYet = await ncWith(db, "not-yet", {
+      problem: problem({ retryAt: LATER })
+    });
+    const refused = await ncWith(db, "refused", {
+      problem: problem({ final: true })
+    });
+    const sent = await ncWith(db, "sent", { sentAt: NOW }, "mount-sent");
+    const mine = [fresh, due, notYet, refused, sent];
+
+    const unsent = await createMountNcSource(db, f.companyId).listUnsent(
+      "2000-01-01T00:00:00.000Z",
+      NOW,
+      20
+    );
+    expect(unsent.filter((id) => mine.includes(id)).sort()).toEqual(
+      [due, fresh].sort()
+    );
+  });
+});

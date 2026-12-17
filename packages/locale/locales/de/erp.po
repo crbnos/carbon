@@ -112,6 +112,10 @@ msgstr "{0, plural, one {# Änderung an Ihrem Stundenzettel wartet auf Ihre Übe
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# Belastung} other {# Belastungen}}"
 
+#. placeholder {0}: overview.closedWithoutDisposition
+msgid "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr ""
+
 #. placeholder {0}: data.commentCount
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# Kommentar} other {# Kommentare}}"
@@ -185,6 +189,10 @@ msgstr "{0, plural, one {# Position} other {# Positionen}}"
 #. placeholder {0}: baseline.linkCount
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# Verbindung} other {# Verbindungen}}"
+
+#. placeholder {0}: overview.sent
+msgid "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr ""
 
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
@@ -1121,6 +1129,9 @@ msgstr "{discount} Rabatt"
 msgid "{dismissed} dismissed"
 msgstr "{dismissed} zurückgewiesen"
 
+msgid "{disposition}, completes at {dueAt}"
+msgstr ""
+
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel} Genehmigungsregel"
 
@@ -1535,6 +1546,9 @@ msgstr "{suppliersWithoutTaxCode, plural, one {# Lieferant hat einen Steuersatz 
 
 msgid "{taxRate} tax"
 msgstr "{taxRate} Steuer"
+
+msgid "{template}, set up {configuredAt}"
+msgstr ""
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# Monat} other {# Monate}}"
@@ -2306,6 +2320,9 @@ msgstr "Die Beschaffungszeit eines Teils wird jedes Mal aktualisiert, wenn ein W
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Eine PDF-Zeichnung zum Ballonieren oder ein STEP-Modell. Klicken Sie, um eine Datei auszuwählen."
+
+msgid "A person completes it"
+msgstr ""
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "Ein Foto oder PDF, das der Werker in diesem Schritt sieht"
@@ -7906,11 +7923,17 @@ msgstr "Geschlossen von"
 msgid "Closed Date"
 msgstr "Schließungsdatum"
 
+msgid "Closed in Mount without a closure disposition"
+msgstr ""
+
 msgid "Closed Job With WIP"
 msgstr "Geschlossener Fertigungsauftrag mit WIP"
 
 msgid "Closing"
 msgstr "Schlussbilanz"
+
+msgid "Closing comment"
+msgstr ""
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Das Abschließen beendet den Vertrag. Jede Einheit muss zurückgegeben oder verkauft und jede Abrechnungsperiode abgerechnet werden."
@@ -7920,6 +7943,18 @@ msgstr "WIP zum Periodenende"
 
 msgid "Closure blocked"
 msgstr "Abschluss blockiert"
+
+msgid "Closure disposition"
+msgstr ""
+
+msgid "Closure disposition {disposition} is not matched"
+msgstr ""
+
+msgid "Closure disposition {disposition} needs a person"
+msgstr ""
+
+msgid "Closure dispositions"
+msgstr ""
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "Cloud oder Ihre selbst gehostete Umgebung."
@@ -8246,8 +8281,17 @@ msgstr "Abschlussdatum"
 msgid "Completed Date"
 msgstr "Abschluss­datum"
 
+msgid "Completed from Mount"
+msgstr ""
+
+msgid "Completed in Carbon"
+msgstr ""
+
 msgid "Completed Qty"
 msgstr "Abgeschlossene Menge"
+
+msgid "Completes from Mount at {dueAt}"
+msgstr ""
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -8255,6 +8299,12 @@ msgstr "Wird zu Anlagenklasse {0}"
 
 msgid "Completing"
 msgstr "Wird abgeschlossen"
+
+msgid "Completing a job's first operation prints its unit labels."
+msgstr "Das Abschließen des ersten Arbeitsgangs eines Fertigungsauftrags druckt dessen Stücketiketten."
+
+msgid "Completing from Mount"
+msgstr ""
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Das Abschließen dieser Schulung vergibt oder erneuert die ausgewählte Qualifikation."
@@ -9367,6 +9417,9 @@ msgstr "Die Geräte des Anbieters konnten nicht abgerufen werden. Zugeordnete Ge
 
 msgid "Could not load operations"
 msgstr "Arbeitsgänge konnten nicht geladen werden"
+
+msgid "Could not load the NCs sent to Mount."
+msgstr ""
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "Die nicht disponierbaren Lagereinheiten konnten nicht geladen werden. Markierungen fehlen möglicherweise."
@@ -11333,6 +11386,9 @@ msgstr "Gelöscht"
 
 msgid "Deleted attribute value"
 msgstr "Attributwert gelöscht"
+
+msgid "Deleted in Mount"
+msgstr ""
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "Beim Löschen dieser Korrektur werden ihre Arbeitsgänge, Materialien und Ergebniszuordnungen entfernt. Bereits angelegte Fertigungsaufträge behalten ihre eigene Kopie."
@@ -14322,6 +14378,9 @@ msgstr "Die Seriennummer konnte nicht gespeichert werden"
 
 msgid "Failed to save tools"
 msgstr "Werkzeuge konnten nicht gespeichert werden"
+
+msgid "Failed to send the issue again"
+msgstr ""
 
 msgid "Failed to turn on government contracting"
 msgstr "Fehler beim Aktivieren der Regierungsvergabe"
@@ -19798,6 +19857,9 @@ msgstr "Bewegung"
 msgid "Motion planning started — steps generate when it finishes"
 msgstr "Bewegungsplanung gestartet – Schritte werden generiert, wenn die Planung abgeschlossen ist"
 
+msgid "Mount"
+msgstr ""
+
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount hat {matches} Datensätze mit dieser Kennung. Löschen oder führen Sie die zusätzlichen Datensätze in Mount zusammen und übertragen Sie dann erneut."
 
@@ -20050,6 +20112,9 @@ msgstr "NBW nach"
 
 msgid "NBV at Disposal"
 msgstr "NBW bei Abgang"
+
+msgid "NC template"
+msgstr ""
 
 msgid "NCRs by Type"
 msgstr "NCRs nach Typ"
@@ -21580,6 +21645,9 @@ msgstr "Kein Prozess ausgewählt"
 msgid "No production events recorded for this operation yet"
 msgstr "Für diesen Vorgang wurden noch keine Produktionsereignisse aufgezeichnet"
 
+msgid "No production order link in Mount: NCs are sent without their job."
+msgstr ""
+
 msgid "No production recorded yet."
 msgstr "Noch keine Produktion aufgezeichnet."
 
@@ -22065,8 +22133,14 @@ msgstr "Nicht machbar"
 msgid "Not for a company with real books"
 msgstr "Nicht für ein Unternehmen mit echter Buchhaltung"
 
+msgid "Not found in the template: {missingFields}"
+msgstr ""
+
 msgid "Not funded"
 msgstr "Nicht finanziert"
+
+msgid "Not in Mount yet"
+msgstr ""
 
 msgid "Not in service"
 msgstr "Nicht in Betrieb"
@@ -22129,6 +22203,12 @@ msgstr "Nicht geplant — kein durchführbarer Platz. Die gespeicherten Datumsan
 
 msgid "Not sent"
 msgstr "Nicht versendet"
+
+msgid "Not sent or not updated"
+msgstr ""
+
+msgid "Not sent: {problemReason}"
+msgstr ""
 
 msgid "Not set"
 msgstr "Nicht festgelegt"
@@ -26122,6 +26202,9 @@ msgstr "Reaktivieren"
 msgid "Reactivation"
 msgstr "Reaktivierung"
 
+msgid "Read from Mount {readAt}"
+msgstr ""
+
 msgid "Read the receipt again"
 msgstr "Laden Sie den Wareneingang erneut"
 
@@ -26160,6 +26243,21 @@ msgstr "Bereit zur Einlagerung"
 
 msgid "Ready for Quote"
 msgstr "Angebotsbereit"
+
+msgid "Ready to complete"
+msgstr ""
+
+msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
+msgstr ""
+
+msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
+msgstr ""
+
+msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
+msgstr ""
+
+msgid "Ready to complete. {reason}"
+msgstr ""
 
 msgid "Ready to Finish"
 msgstr "Bereit zum Abschließen"
@@ -26728,6 +26826,9 @@ msgstr "Abgelehnt von"
 msgid "Rejected Date"
 msgstr "Ablehnungsdatum"
 
+msgid "Rejected in Mount"
+msgstr ""
+
 msgid "Rejected storage unit"
 msgstr "Lagereinheit für abgelehnte Ware"
 
@@ -27163,6 +27264,9 @@ msgstr "{changed} Planungsmaßnahmen erneut geöffnet"
 
 msgid "Reopened 1 planning action"
 msgstr "Wiederöffnete 1 Planungsaktion"
+
+msgid "Reopened in Mount after it was completed in Carbon"
+msgstr ""
 
 msgid "Reorder"
 msgstr "Neu anordnen"
@@ -28136,6 +28240,9 @@ msgstr "Widerrufen"
 msgid "Rework"
 msgstr "Nacharbeit"
 
+msgid "Rework on every part"
+msgstr ""
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Nur für Nacharbeit gedachte Arbeitsgänge, die ein Schrittergebnis vorschlägt, z. B. ein Nachziehen, wenn eine Prüfung eine Mutter zu locker findet. Reguläre Einheiten durchlaufen sie nie."
 
@@ -28347,6 +28454,9 @@ msgstr "Zahlungschargen ausführen und Fälligkeitsanalyse verfolgen"
 
 msgid "Run Period"
 msgstr "Laufzeitraum"
+
+msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
+msgstr ""
 
 msgid "Run test"
 msgstr "Test ausführen"
@@ -28914,6 +29024,9 @@ msgstr "Ausschuss +{scrap}"
 
 msgid "Scrap Not Posted"
 msgstr "Ausschuss nicht gebucht"
+
+msgid "Scrap of serial units"
+msgstr ""
 
 msgid "Scrap Percent"
 msgstr "Ausschussquote"
@@ -29584,8 +29697,14 @@ msgstr "Verkaufsgewinn: <0/>"
 msgid "Send"
 msgstr "Senden"
 
+msgid "Send again"
+msgstr ""
+
 msgid "Send all to"
 msgstr "Alle umlagern nach"
+
+msgid "Send and read NCs now on the Settings tab sends them again."
+msgstr ""
 
 msgid "Send error"
 msgstr "Fehler beim Senden"
@@ -29601,6 +29720,9 @@ msgstr "Einladungen senden"
 
 msgid "Send invoice"
 msgstr "Rechnung senden"
+
+msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
+msgstr ""
 
 msgid "Send Notifications"
 msgstr "Benachrichtigungen senden"
@@ -29656,8 +29778,14 @@ msgstr "Absendername"
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "Defekte Einheiten zur Korrektur an einen früheren Arbeitsschritt zurückschicken, anstatt sie zu verschrotten."
 
+msgid "Sending failed, retrying: {problemReason}"
+msgstr ""
+
 msgid "Sending invoice"
 msgstr "Rechnung wird versendet"
+
+msgid "Sending to Mount again"
+msgstr ""
 
 msgid "Sending…"
 msgstr "Wird gesendet…"
@@ -29709,6 +29837,9 @@ msgstr "Seriennummer / Charge"
 
 msgid "Serial / Batch Number"
 msgstr "Serien- / Chargennummer"
+
+msgid "Serial and batch numbers"
+msgstr ""
 
 msgid "Serial items require a sales order"
 msgstr "Serienartikel erfordern einen Kundenauftrag"
@@ -31135,6 +31266,9 @@ msgstr "Statusanruf: Fortschritt, Blockierungen, nächste Schritte"
 
 msgid "Status Distribution"
 msgstr "Statusverteilung"
+
+msgid "Status in Mount"
+msgstr ""
 
 msgid "Statuses"
 msgstr "Status"
@@ -32815,6 +32949,9 @@ msgstr "Der Kontenplan wird von allen Unternehmen in der Gruppe gemeinsam genutz
 
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "Die ausgewählten Dienstleistungspositionen werden in einen neuen Entwurfsvertrag verschoben, der sie nach seinem Terminplan fakturiert. Die Bestellung zählt sie als fakturiert."
+
+msgid "The closure disposition changed in Mount after Carbon completed it"
+msgstr ""
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "Der auf der Kanban-Karte gedruckte Code, den Werker scannen, um den Fertigungsauftrag als abgeschlossen zu markieren; wird automatisch generiert, wenn leer gelassen."
@@ -36343,6 +36480,8 @@ msgstr "Verwenden Sie ein fertiges Unterbauteil in diesem Schritt"
 
 msgid "Use console mode"
 msgstr "Konsolenmodus verwenden"
+msgid "Use As Is on every part"
+msgstr ""
 
 msgid "Use Current View"
 msgstr "Aktuelle Anzeige verwenden"

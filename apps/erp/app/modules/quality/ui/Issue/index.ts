@@ -10,6 +10,7 @@ export * from "./IssueContent";
 export * from "./IssueForm";
 export * from "./IssueHeader";
 export * from "./IssueIcons";
+export * from "./IssueMountStatus";
 export * from "./IssueProperties";
 export * from "./IssueStatus";
 export * from "./IssuesTable";

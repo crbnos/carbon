@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+/**
+ * Mount NC loop for one company: send the NCs Mount does not have yet, read
+ * Mount's status every few minutes, and complete in Carbon the NCs Mount
+ * closed once their wait is over. The completion runs the ERP's
+ * `complete-issue-with-disposition` posting as the system, so the stock rules
+ * of the Complete button apply; a refusal lists the NC as ready to complete.
+ *
+ * One run per company at a time: a run still going when the next minute's
+ * event arrives makes that event skip, as every step picks up where the last
+ * run stopped.
+ */
+import { posting } from "@carbon/api/postings.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import {
+  isMountNcReadDue,
+  loadMountNcState,
+  MOUNT_INTEGRATION_ID,
+  type MountNcNotification,
+  prepareDueMountNcCompletions,
+  readMountNcs,
+  recordMountNcCompletion,
+  retryMountNcs,
+  sendNewMountNcs
+} from "@carbon/ee/mount.server";
+import { trigger } from "@carbon/lib/trigger";
+import { getLogger } from "@carbon/logger";
+import { NotificationEvent } from "@carbon/notifications";
+import { datetime } from "@carbon/utils/datetime";
+import z from "zod";
+import { getJobDatabaseClient } from "../../../db";
+import { inngest } from "../../client";
+
+const log = getLogger("jobs", "mount-nc-sync");
+
+const MountNcSyncPayloadSchema = z.object({
+  companyId: z.string(),
+  read: z.boolean().optional(),
+  retry: z.boolean().optional(),
+  ncIds: z.array(z.string()).optional()
+});
+
+export const mountNcSyncFunction = inngest.createFunction(
+  {
+    id: "mount-nc-sync",
+    retries: 2,
+    singleton: { key: "event.data.companyId", mode: "skip" },
+    triggers: { event: "carbon/mount-nc-sync" }
+  },
+  async ({ event, step }) => {
+    const payload = MountNcSyncPayloadSchema.parse(event.data);
+    const { companyId } = payload;
+    const context = () => ({
+      serviceRole: getCarbonServiceRole(),
+      db: getJobDatabaseClient(),
+      companyId,
+      now: datetime.timestamp()
+    });
+    const withState = async <T>(
+      fn: (
+        ctx: ReturnType<typeof context>,
+        state: NonNullable<Awaited<ReturnType<typeof loadMountNcState>>>
+      ) => Promise<T>
+    ): Promise<T | null> => {
+      const ctx = context();
+      const state = await loadMountNcState(ctx.serviceRole, companyId);
+      return state ? fn(ctx, state) : null;
+    };
+
+    if (payload.retry) {
+      await step.run("retry", async () => {
+        const ctx = context();
+        return retryMountNcs(ctx.db, companyId, payload.ncIds ?? null, ctx.now);
+      });
+    }
+
+    const sent = await step.run("send", () =>
+      withState((ctx, state) => sendNewMountNcs(ctx, state))
+    );
+    if (sent === null) return { enabled: false };
+
+    const notifications: MountNcNotification[] = [];
+    const read = await step.run("read", () =>
+      withState(async (ctx, state) => {
+        if (!payload.read && !isMountNcReadDue(state.metadata, ctx.now)) {
+          return null;
+        }
+        return readMountNcs(ctx, state);
+      })
+    );
+    if (read) notifications.push(...read.notifications);
+
+    const prepared = await step.run("prepare-completions", () =>
+      withState((ctx, state) => prepareDueMountNcCompletions(ctx, state))
+    );
+    if (prepared) notifications.push(...prepared.notifications);
+
+    let completed = 0;
+    for (const due of prepared?.due ?? []) {
+      const result = await step.run(`complete-${due.ncId}`, async () => {
+        const ctx = context();
+        const outcome = await posting(
+          "complete-issue-with-disposition",
+          { db: ctx.db, companyId, userId: "system" },
+          {
+            nonConformanceId: due.ncId,
+            disposition: due.disposition,
+            serialOnly: due.serialOnly
+          }
+        );
+        if (outcome.error?.category === "internal") {
+          // Not a refusal: the NC stays due, and the next run tries again.
+          log.error("Failed to complete an NC Mount closed", {
+            companyId,
+            ncId: due.ncId,
+            error: outcome.error
+          });
+          return null;
+        }
+        const notification = await recordMountNcCompletion(
+          ctx,
+          due,
+          outcome.error
+            ? { ok: false, reason: outcome.error.message }
+            : { ok: true }
+        );
+        return { completed: !outcome.error, notification };
+      });
+      if (result?.completed) completed++;
+      if (result?.notification) notifications.push(result.notification);
+    }
+
+    if (notifications.length > 0) {
+      await step.run("notify", () => notify(companyId, notifications));
+    }
+
+    return {
+      enabled: true,
+      sent,
+      read: read
+        ? { read: read.read, changed: read.changed, updated: read.updated }
+        : null,
+      due: prepared?.due.length ?? 0,
+      completed,
+      notified: notifications.length
+    };
+  }
+);
+
+async function notify(companyId: string, notifications: MountNcNotification[]) {
+  let sent = 0;
+  for (const notification of notifications) {
+    for (const userId of notification.recipients) {
+      try {
+        await trigger("notify", {
+          event: NotificationEvent.IntegrationSync,
+          companyId,
+          documentId: MOUNT_INTEGRATION_ID,
+          title: notification.title,
+          body: notification.body,
+          recipient: { type: "user", userId }
+        });
+        sent++;
+      } catch (error) {
+        log.error("Failed to send a Mount NC notification", {
+          companyId,
+          ncId: notification.ncId,
+          error
+        });
+      }
+    }
+  }
+  return { sent };
+}

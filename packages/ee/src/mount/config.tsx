@@ -7,6 +7,7 @@ import { z } from "zod";
 import { defineIntegration } from "../fns";
 import {
   MOUNT_DEFAULT_BASE_URL,
+  MOUNT_NC_ACTION_IDS,
   MOUNT_PUBLISH_ACTION_IDS
 } from "./lib/constants";
 
@@ -27,7 +28,24 @@ const MountSettingsSchema = z.object({
   scope: z.string().optional(),
   partDefinitionSlug: z.string().min(1),
   customerTypeTitle: z.string().optional(),
-  supplierTypeTitle: z.string().optional()
+  supplierTypeTitle: z.string().optional(),
+  // SwitchField posts "true"/"false"; z.coerce.boolean would read "false" as
+  // on. Absent, as on every install saved before the NC loop, it stays off.
+  ncSync: z
+    .preprocess((value) => {
+      if (typeof value === "boolean") return value;
+      if (value === "true") return true;
+      if (value === "false") return false;
+      return value;
+    }, z.boolean())
+    .default(false),
+  // An empty field means the default wait, never zero: z.coerce reads "" as 0.
+  ncCompleteAfterMinutes: z
+    .preprocess(
+      (value) => (value === "" || value === null ? undefined : value),
+      z.coerce.number().int().min(0).max(10080).optional()
+    )
+    .default(60)
 });
 
 export const Mount = defineIntegration({
@@ -40,7 +58,7 @@ export const Mount = defineIntegration({
   shortDescription:
     "Publish customers, suppliers, and parts to your Mount quality system.",
   description:
-    "Mount is a quality management system, where teams record non-conformances and corrective actions, run audits, and manage risk and compliance. This integration will push data from Carbon to Mount.",
+    "Mount is a quality management system, where teams record non-conformances and corrective actions, run audits, and manage risk and compliance. It pushes customers, suppliers and parts from Carbon to Mount, and can send NCs to Mount and complete them in Carbon when Mount closes them.",
   images: [],
   settingGroups: [
     {
@@ -51,6 +69,11 @@ export const Mount = defineIntegration({
       name: "Mapping",
       description:
         "Where Carbon records land in Mount. Parts are Objects under a definition you choose; customers and suppliers are Companies distinguished by type."
+    },
+    {
+      name: "Non-conformances",
+      description:
+        "Send NCs raised in Carbon to Mount, show Mount's status on them, and complete them in Carbon when Mount closes them."
     }
   ],
   settings: [
@@ -132,6 +155,27 @@ export const Mount = defineIntegration({
       type: "text" as const,
       required: false,
       value: ""
+    },
+    {
+      name: "ncSync",
+      label: "Send NCs to Mount",
+      description:
+        "Each NC raised in Carbon from now on goes to Mount within a minute, with the same number. Carbon reads Mount's status every 5 minutes and completes the NC when Mount closes it with Use as is, Rework or Scrap of serial units. Run Set up NCs first. Off by default.",
+      group: "Non-conformances",
+      type: "switch" as const,
+      required: false,
+      value: false
+    },
+    {
+      name: "ncCompleteAfterMinutes",
+      label: "Wait before completing (minutes)",
+      description:
+        "Time between the close in Mount and the completion in Carbon, so a close made by mistake can be undone in Mount.",
+      group: "Non-conformances",
+      type: "number" as const,
+      required: false,
+      value: 60,
+      visibleWhen: { field: "ncSync", equals: "true" }
     }
   ],
   schema: MountSettingsSchema,
@@ -150,6 +194,21 @@ export const Mount = defineIntegration({
       id: MOUNT_PUBLISH_ACTION_IDS.item,
       label: "Push parts",
       endpoint: "/api/integrations/mount/publish?entityType=item"
+    },
+    {
+      id: MOUNT_NC_ACTION_IDS.setup,
+      label: "Set up NCs",
+      description:
+        "Reads Mount's NC template and matches its statuses, fields and closure disposition values. Adds the fields Carbon needs, with help text, when they are missing.",
+      endpoint: "/api/integrations/mount/nc-setup"
+    },
+    {
+      id: MOUNT_NC_ACTION_IDS.sync,
+      label: "Send and read NCs now",
+      description:
+        "Sends waiting NCs and reads Mount now, instead of at the next run. Also retries NCs Mount refused.",
+      endpoint: "/api/integrations/mount/nc-sync",
+      enabledWhenSetting: "ncSync"
     }
   ]
 });

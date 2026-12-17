@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { assertIsPost } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
+import {
+  getMountIntegration,
+  readMountNcConfig
+} from "@carbon/ee/mount.server";
+import { trigger } from "@carbon/jobs";
+import { getLogger } from "@carbon/logger";
+import type { ActionFunctionArgs } from "react-router";
+import { data } from "react-router";
+
+const logger = getLogger("erp", "integrations-mount-nc-sync");
+
+export const config = {
+  runtime: "nodejs"
+};
+
+/**
+ * POST — "Send and read NCs now": a run of the NC loop now, with a read of
+ * Mount, that also retries every NC whose send waits for a person.
+ */
+export async function action({ request }: ActionFunctionArgs) {
+  assertIsPost(request);
+  const { client, companyId } = await authorize(request, {
+    "settings.integrations": "Edit"
+  });
+
+  const integration = await getMountIntegration(client, companyId);
+  const row = integration.data?.[0];
+  if (integration.error || !row?.active) {
+    return data(
+      { error: "Mount integration not found or inactive" },
+      { status: 400 }
+    );
+  }
+  if (
+    !readMountNcConfig((row.metadata ?? {}) as Record<string, unknown>).enabled
+  ) {
+    return data(
+      { error: "Turn on Send NCs to Mount and run Set up NCs first" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await trigger("mount-nc-sync", { companyId, read: true, retry: true });
+    return data({ success: true, message: "Mount NC sync started" });
+  } catch (error) {
+    logger.error("Failed to start the Mount NC sync", { companyId, error });
+    return data(
+      { error: "Failed to start the Mount NC sync" },
+      { status: 500 }
+    );
+  }
+}

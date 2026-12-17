@@ -11,6 +11,8 @@ export { accountingPullSweepFunction } from "./accounting-pull-sweep";
 export { accountingReconciliationFunction } from "./accounting-reconciliation";
 export { jiraSyncFunction, syncIssueFromJiraSchema } from "./jira";
 export { linearSyncFunction, syncIssueFromLinearSchema } from "./linear";
+export { mountNcSweepFunction } from "./mount-nc-sweep";
+export { mountNcSyncFunction } from "./mount-nc-sync";
 export { mountPublishFunction } from "./mount-publish";
 export { mountSweepFunction } from "./mount-sweep";
 export { oeeSweepFunction } from "./oee-sweep";

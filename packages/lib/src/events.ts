@@ -852,6 +852,19 @@ export type Events = {
     };
   };
 
+  // Mount NC loop (mount-nc-sweep every minute, or "Send and read NCs now"):
+  // send new NCs to Mount, read Mount's status, complete the NCs Mount closed
+  "carbon/mount-nc-sync": {
+    data: {
+      companyId: string;
+      // Read Mount now instead of waiting for the next 5-minute read.
+      read?: boolean;
+      // Retry the NCs whose send waits for a person: these, or all of them.
+      retry?: boolean;
+      ncIds?: string[];
+    };
+  };
+
   // A table's CSV export past the browser's 1,000-row limit. The ERP route
   // (api+/table.export.ts) takes the per-company lock and sends it; the job
   // pages the list's registry query as the user and notifies them with the file.
