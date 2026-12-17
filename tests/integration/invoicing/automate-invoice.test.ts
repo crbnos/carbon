@@ -15,8 +15,9 @@ import {
   getPostgresClient,
   type KyselyDatabase
 } from "@carbon/database/client";
+import { clearSendQueue } from "@carbon/database/document-send";
 import { resolveInvoiceAutomation } from "@carbon/database/invoice-automation";
-import { clearSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
+import { salesInvoiceDocument } from "@carbon/database/invoice-automation";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -1515,9 +1516,12 @@ test("a person's Send that sent nothing ends its own queue, not a newer Send's",
     sendQueuedAt: "2026-12-10T09:00:00Z"
   });
   const end = (queuedAt: string) =>
-    clearSalesInvoiceSendQueue(
+    clearSendQueue(
       jobClient().client,
-      { companyId: company.companyId, invoiceId: invoiceId(company) },
+      salesInvoiceDocument({
+        companyId: company.companyId,
+        invoiceId: invoiceId(company)
+      }),
       queuedAt
     );
 

@@ -73,7 +73,18 @@ import {
   loadPurchaseInvoiceDocumentIds,
   loadSalesInvoiceDocumentIds
 } from "@carbon/database/deposit-scope";
-import type { SalesInvoiceSendVia } from "@carbon/database/invoice-automation";
+import {
+  queueSend,
+  stampSendFailed,
+  stampSent,
+  withSendLock
+} from "@carbon/database/document-send";
+import {
+  SALES_INVOICE_EMAIL_FAILED,
+  SALES_INVOICE_STRIPE_SEND_FAILED,
+  type SalesInvoiceSendVia,
+  salesInvoiceDocument
+} from "@carbon/database/invoice-automation";
 import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
@@ -145,14 +156,6 @@ import {
   updateRows,
   updateRowsById
 } from "@carbon/database/rows";
-import {
-  queueSalesInvoiceSend,
-  SALES_INVOICE_EMAIL_FAILED,
-  SALES_INVOICE_STRIPE_SEND_FAILED,
-  stampSalesInvoiceSendFailed,
-  stampSalesInvoiceSent,
-  withSalesInvoiceSendLock
-} from "@carbon/database/sales-invoice-send";
 import type {
   SalesPostingAccount,
   SalesPostingJournalLine,
@@ -7325,9 +7328,9 @@ async function queueSalesInvoiceSendJob(
   const { companyId, invoiceId, sendVia, failure } = args;
   // The job ends only this queue: a later Send stamps a newer one.
   const queuedAt = datetime.timestamp();
-  const queued = await queueSalesInvoiceSend(
+  const queued = await queueSend(
     client,
-    { companyId, invoiceId },
+    salesInvoiceDocument({ companyId, invoiceId }),
     { queuedAt, sendVia }
   );
   if (queued.error) {
@@ -7341,9 +7344,9 @@ async function queueSalesInvoiceSendJob(
     await queueJob(queuedAt);
     return null;
   } catch (cause) {
-    const released = await stampSalesInvoiceSendFailed(
+    const released = await stampSendFailed(
       client,
-      { companyId, invoiceId },
+      salesInvoiceDocument({ companyId, invoiceId }),
       { sendError: failure, owner: { queuedAt } }
     );
     if (released.error) {
@@ -7388,9 +7391,12 @@ export async function sendPostedSalesInvoice(
   if (args.notification !== "Stripe") {
     return fileAndSendPostedSalesInvoice(ctx, args);
   }
-  const sent = await withSalesInvoiceSendLock(
+  const sent = await withSendLock(
     ctx.asSystem.pg,
-    { companyId: ctx.company.id, invoiceId: args.invoiceId },
+    salesInvoiceDocument({
+      companyId: ctx.company.id,
+      invoiceId: args.invoiceId
+    }),
     () => fileAndSendPostedSalesInvoice(ctx, args)
   );
   return sent.locked ? sent.result : "This invoice is already being sent";
@@ -7408,9 +7414,9 @@ async function fileAndSendPostedSalesInvoice(
   // Past the post nothing is undone: a failed send says so on the invoice.
   const fail = async (warning: string, sendError = warning) => {
     if (!notification) return warning;
-    const { error } = await stampSalesInvoiceSendFailed(
+    const { error } = await stampSendFailed(
       serviceRole,
-      { companyId, invoiceId },
+      salesInvoiceDocument({ companyId, invoiceId }),
       { sendError, owner: "automatic", sendVia: notification }
     );
     if (error) {
@@ -7566,9 +7572,9 @@ async function fileAndSendPostedSalesInvoice(
       );
     }
     // Stripe emails the invoice itself; the stamp names the channel.
-    const { error } = await stampSalesInvoiceSent(
+    const { error } = await stampSent(
       serviceRole,
-      { companyId, invoiceId },
+      salesInvoiceDocument({ companyId, invoiceId }),
       { sentAt: datetime.timestamp(), sentTo: "Stripe", sendVia: "Stripe" }
     );
     if (error) {

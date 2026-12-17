@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { SALES_INVOICE_EMAIL_FAILED } from "@carbon/database/sales-invoice-send";
+import { SALES_INVOICE_EMAIL_FAILED } from "@carbon/database/invoice-automation";
 import { getJobDatabaseClient } from "../../../db";
 import {
   emailPostedInvoice,

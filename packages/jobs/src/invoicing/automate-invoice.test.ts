@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  SALES_INVOICE_SEND_FAILED,
-  salesInvoiceSendFailureReason
-} from "@carbon/database/sales-invoice-send";
+  SEND_TRACKED_DOCUMENTS,
+  sendFailureReason
+} from "@carbon/database/document-send";
 import { describe, expect, it } from "vitest";
 import { isPostedSalesInvoice, sendErrorText } from "./automate-invoice";
 
@@ -42,8 +42,8 @@ describe("sendErrorText", () => {
     ["nothing", undefined]
   ])("is never empty: %s reads as the email not going out", (_, error) => {
     // The invoice's writer records this reason.
-    expect(salesInvoiceSendFailureReason(sendErrorText(error))).toBe(
-      SALES_INVOICE_SEND_FAILED
+    expect(sendFailureReason("salesInvoice", sendErrorText(error))).toBe(
+      SEND_TRACKED_DOCUMENTS.salesInvoice.failed
     );
   });
 });

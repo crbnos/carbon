@@ -72,7 +72,7 @@
     "./travelers": "./src/travelers.ts",
     "./receipt-batch-numbers": "./src/receipt-batch-numbers.ts",
     "./advisory-lock": "./src/advisory-lock.ts",
-    "./sales-invoice-send": "./src/sales-invoice-send.ts",
+    "./document-send": "./src/document-send.ts",
     "./receipt-serials": "./src/receipt-serials.ts",
     "./storage-objects": "./src/storage-objects.ts",
     "./seed-data": "./src/seed-data.ts",
