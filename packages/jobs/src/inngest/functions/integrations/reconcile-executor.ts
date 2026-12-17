@@ -35,9 +35,11 @@ import {
 } from "@carbon/ee/accounting";
 import {
   applyLedgerDelegation,
+  documentsPostedElsewhere,
   type IntegrationTopology
 } from "@carbon/ee/sync";
 import { getLogger } from "@carbon/logger";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import {
@@ -477,6 +479,16 @@ export async function reconcileEntities(args: {
       }
     }
 
+    const paymentsPostedElsewhere =
+      entityType === "payment"
+        ? await loadPaymentsPostedElsewhere(args.client, {
+            companyId: args.companyId,
+            providerId: args.providerId,
+            topology: args.topology,
+            paymentIds: ids
+          })
+        : new Set<string>();
+
     const entityPushEnabled = isEntityPushEnabled(syncConfig, entityType);
 
     for (const entityId of ids) {
@@ -533,6 +545,8 @@ export async function reconcileEntities(args: {
           : {}),
         ...(entityType === "payment"
           ? {
+              settlesDocumentPostedElsewhere:
+                paymentsPostedElsewhere.has(entityId),
               settledDocumentMapped: (() => {
                 const target = targetDocumentByEntity.get(entityId);
                 return target ? mappedSettledTargets.has(target) : false;
@@ -643,6 +657,77 @@ export async function reconcileEntities(args: {
   }
 
   return summary;
+}
+
+/**
+ * The payments that settle a document another system posts in the ledger, less
+ * those whose document Carbon sent before that system took the family over.
+ */
+async function loadPaymentsPostedElsewhere(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    providerId: string;
+    topology: IntegrationTopology;
+    paymentIds: string[];
+  }
+): Promise<Set<string>> {
+  const postedElsewhere = documentsPostedElsewhere(
+    args.topology,
+    args.providerId
+  );
+  if (postedElsewhere.size === 0) return new Set();
+
+  const settlements = await client
+    .from("invoiceSettlement")
+    .select(
+      "paymentId, targetSalesInvoiceId, targetPurchaseInvoiceId, targetReimbursementId"
+    )
+    .eq("companyId", args.companyId)
+    .in("paymentId", args.paymentIds);
+  if (settlements.error) {
+    throw new Error(
+      `Failed to load payment settlements: ${settlements.error.message}`
+    );
+  }
+  const settled = (settlements.data ?? []).flatMap((row) => {
+    const targets = [
+      ["invoice", row.targetSalesInvoiceId],
+      ["bill", row.targetPurchaseInvoiceId],
+      ["reimbursement", row.targetReimbursementId]
+    ] as const;
+    return targets.flatMap(([documentType, documentId]) =>
+      row.paymentId && documentId && postedElsewhere.has(documentType)
+        ? [{ paymentId: row.paymentId, documentType, documentId }]
+        : []
+    );
+  });
+
+  const linked = new Set<string>();
+  const documentIds = [...new Set(settled.map((row) => row.documentId))];
+  for (const documentIdChunk of chunkArray(documentIds, 100)) {
+    const links = await client
+      .from("externalIntegrationMapping")
+      .select("entityType, entityId")
+      .eq("companyId", args.companyId)
+      .eq("integration", args.providerId)
+      .in("entityType", ["invoice", "bill", "reimbursement"])
+      .not("externalId", "is", null)
+      .in("entityId", documentIdChunk);
+    if (links.error) {
+      throw new Error(
+        `Failed to load settled-document links: ${links.error.message}`
+      );
+    }
+    for (const link of links.data ?? []) {
+      linked.add(`${link.entityType}:${link.entityId}`);
+    }
+  }
+  return new Set(
+    settled
+      .filter((row) => !linked.has(`${row.documentType}:${row.documentId}`))
+      .map((row) => row.paymentId)
+  );
 }
 
 /** The posting settings and sync config a reconcile occasion decides against. */

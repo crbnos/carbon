@@ -501,6 +501,8 @@ export interface SyncContext {
     entityType: AccountingEntityType;
     ids: ReadonlyMap<string, string>;
   };
+  /** Document types another system posts in this ledger (`documentsPostedElsewhere`). */
+  postedElsewhere?: ReadonlySet<AccountingEntityType>;
 }
 
 /** A batch upsert's outcome for one document: its remote id, or why it failed. */
@@ -1409,7 +1411,9 @@ export abstract class BaseEntitySyncer<
 
   /**
    * JIT (Just-In-Time) Dependency Sync.
-   * Finds the Remote ID for a related entity. If not synced, it syncs it.
+   * Finds the Remote ID for a related entity. If not synced, it syncs it,
+   * unless another system posts that kind of document: the ledger then has it
+   * already, and a second one would count it twice.
    */
   protected async ensureDependencySynced(
     type: AccountingEntityType,
@@ -1444,6 +1448,17 @@ export abstract class BaseEntitySyncer<
         existingRemoteId
       });
       return existingRemoteId;
+    }
+
+    if (this.context.postedElsewhere?.has(type)) {
+      throw new JournalEntrySyncError(
+        dependencyFailure({
+          type,
+          localId,
+          skipped: true,
+          cause: "another connected system posts it there"
+        })
+      );
     }
 
     logger.info("Dependency not found, triggering sync", { type, localId });

@@ -61,6 +61,7 @@ import {
   MASTER_DATA_TABLES,
   type MasterDataEntityType
 } from "./master-data-targets";
+import { loadIntegrationTopology } from "./topology";
 
 const log = getLogger("jobs", "accounting-master-sync");
 
@@ -361,6 +362,7 @@ async function syncBatch(args: {
     integration: args.integrationId,
     provider: args.provider,
     integrationMetadata: args.integrationMetadata,
+    topology: await loadIntegrationTopology(args.client, args.companyId),
     // An import drains only its own pulls — which is also what lets it run
     // while sync is off without flushing anything else that is waiting.
     ...(args.direction === "pull-from-accounting"

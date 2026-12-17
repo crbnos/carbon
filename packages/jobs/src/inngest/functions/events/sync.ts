@@ -284,6 +284,7 @@ export const syncFunction = inngest.createFunction(
             integration: provider,
             provider: resolved.provider,
             integrationMetadata: resolved.metadata,
+            topology: await loadIntegrationTopology(client, companyId),
             only: resolved.drainOnly
           });
         }

@@ -256,6 +256,7 @@ export const rampSyncFunction = inngest.createFunction(
             integration: SpendProviderID.RAMP,
             provider: resolved.provider,
             integrationMetadata: resolved.metadata,
+            topology,
             only: resolved.drainOnly
           });
 

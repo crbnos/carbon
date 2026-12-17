@@ -119,6 +119,11 @@ export type ReconcileEntityInput = {
    */
   externalBill?: boolean;
   /**
+   * payment only: it settles a document of a family another system posts, and
+   * Carbon never sent that document. Sending the payment would create it.
+   */
+  settlesDocumentPostedElsewhere?: boolean;
+  /**
    * bill only: a posted "Purchase Invoice" journal exists for this bill —
    * the input the account-costed replay needs (the re-drive condition).
    */
@@ -553,6 +558,11 @@ function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
 
   if (input.hasLiveOperation) {
     return nothing("payment already has a recorded push operation");
+  }
+  if (input.settlesDocumentPostedElsewhere) {
+    return nothing(
+      "settles a document another system posts in the ledger, with its payments"
+    );
   }
   if (
     !input.hasMappingWithExternalId &&

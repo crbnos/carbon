@@ -7,9 +7,11 @@
 // and the plan for each journal are the app's own.
 
 import { ProviderID } from "@carbon/ee/accounting";
-import { linkRampBillToInvoice } from "@carbon/ee/ramp.server";
+import { linkRampBillToInvoice, type RampBill } from "@carbon/ee/ramp.server";
 import { qboProvider } from "@packages/ee/src/accounting/providers/provider-test-fixture";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
+import { syncRampBillPayments } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
+import type { ReconcileRef } from "@packages/jobs/src/inngest/functions/integrations/reconcile";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
 import { loadIntegrationTopology } from "@packages/jobs/src/inngest/functions/integrations/topology";
 import { USER } from "@tests/helpers/company";
@@ -100,6 +102,19 @@ async function connected(
   await t.mapping.link("account", t.account("payables"), provider, "33");
 
   let run = 0;
+  const topology = () => loadIntegrationTopology(args[1], companyId);
+  const reconcile = async (refs: ReconcileRef[]) =>
+    reconcileEntities({
+      client: args[1],
+      database: db,
+      companyId,
+      providerId: provider,
+      integrationMetadata: metadata,
+      topology: await topology(),
+      createdBy: USER,
+      scope: `run-${++run}`,
+      refs
+    });
   /** Plan every posted journal not yet planned, as the event path does. */
   const plan = async () => {
     const journals = await db
@@ -109,33 +124,23 @@ async function connected(
       .where("sourceType", "=", "Purchase Invoice")
       .where("status", "=", "Posted")
       .execute();
-    const client = args[1];
-    return reconcileEntities({
-      client,
-      database: db,
-      companyId,
-      providerId: provider,
-      integrationMetadata: metadata,
-      topology: await loadIntegrationTopology(client, companyId),
-      createdBy: USER,
-      scope: `run-${++run}`,
-      refs: journals.map(({ id }) => ({
-        entityType: "journalEntry" as const,
-        entityId: id
-      }))
-    });
+    return reconcile(
+      journals.map(({ id }) => ({ entityType: "journalEntry", entityId: id }))
+    );
   };
-  const send = () =>
+  const send = async () =>
     drainSyncOperations({
       client: args[1],
       database: db,
       companyId,
       integration: provider,
       provider: qboProvider({ companyId }),
-      integrationMetadata: metadata
+      integrationMetadata: metadata,
+      topology: await topology()
     });
   return {
     ...t,
+    reconcile,
     plan,
     send,
     syncBills: () => t.sync({ pushBillAdjustments: adjust === "true" }),
@@ -146,13 +151,13 @@ async function connected(
       await send();
       return bills;
     },
-    operations: () =>
+    operations: (entityType = "journalEntry") =>
       db
         .selectFrom("accountingSyncOperation")
         .select(["status", "errorCode", "errorMessage"])
         .where("companyId", "=", companyId)
         .where("integration", "=", provider)
-        .where("entityType", "=", "journalEntry")
+        .where("entityType", "=", entityType)
         .orderBy("createdAt")
         .execute()
   };
@@ -451,6 +456,75 @@ test("a foreign bill waits with the reason when QuickBooks has no rate", async (
       status: "Warning",
       errorMessage: expect.stringContaining("no EUR exchange rate")
     })
+  ]);
+});
+
+test("the payment of a bill Ramp posted is not sent, and a retry does not send the bill", async ({
+  db,
+  client
+}) => {
+  const t = await connected([db, client, api]);
+  const bill = t.bill();
+  api.bills = [bill];
+  await t.run();
+  api.bills = [
+    {
+      ...bill,
+      status: "PAID",
+      payment: {
+        id: `payment-${t.prefix}`,
+        amount: usd(100),
+        payment_method: "ACH",
+        payment_date: t.today
+      }
+    } as RampBill
+  ];
+  const paid = await syncRampBillPayments(
+    t.contextOn(db, {
+      metadata: t.pushOnly(
+        { pullPaidBills: true },
+        { billPaymentBankAccountId: t.account("bank") }
+      )
+    }),
+    t.ramp,
+    undefined
+  );
+  expect(paid).toMatchObject({ created: 1, failed: 0 });
+  const { id: paymentId } = await db
+    .selectFrom("payment")
+    .select("id")
+    .where("companyId", "=", t.companyId)
+    .where("status", "=", "Posted")
+    .executeTakeFirstOrThrow();
+
+  expect(
+    await t.reconcile([{ entityType: "payment", entityId: paymentId }])
+  ).toMatchObject({ enqueued: 0, nothing: 1 });
+
+  // A row left from before another system took payables over.
+  await db
+    .insertInto("accountingSyncOperation")
+    .values({
+      companyId: t.companyId,
+      integration: ProviderID.QUICKBOOKS,
+      entityType: "payment",
+      entityId: paymentId,
+      direction: "push-to-accounting",
+      trigger: "manual",
+      status: "Pending",
+      idempotencyKey: `retry-${paymentId}`,
+      createdBy: USER
+    })
+    .execute();
+  await t.send();
+
+  expect(otherWrites).toEqual([]);
+  expect(await t.operations("payment")).toEqual([
+    {
+      status: "Warning",
+      errorCode: "UNSYNCED_DOCUMENT",
+      errorMessage: expect.stringContaining("another connected system posts it")
+    }
   ]);
 });
 

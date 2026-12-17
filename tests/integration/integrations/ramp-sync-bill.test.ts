@@ -14,6 +14,7 @@ import {
   type RampBill,
   unlinkRampBillFromInvoice
 } from "@carbon/ee/ramp.server";
+import { buildIntegrationTopology } from "@carbon/ee/sync";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import {
   syncRampBillPayments,
@@ -718,6 +719,7 @@ describe("Ramp bills in Sync Activity", () => {
       integration: "ramp",
       provider: resolved.provider,
       integrationMetadata: resolved.metadata,
+      topology: buildIntegrationTopology([], []),
       only: resolved.drainOnly
     });
 

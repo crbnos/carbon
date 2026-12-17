@@ -73,6 +73,7 @@ import {
 } from "@carbon/ee/accounting";
 import {
   applyLedgerDelegation,
+  documentsPostedElsewhere,
   type EffectivePostingSyncSettings,
   type IntegrationTopology
 } from "@carbon/ee/sync";
@@ -1068,6 +1069,8 @@ export async function drainSyncOperations(args: {
    * silently push daily-consolidation journal operations individually.
    */
   integrationMetadata: unknown;
+  /** Who posts each ledger family; required for the same reason. */
+  topology: IntegrationTopology;
   /**
    * Claim only these operations. A master-data import passes its own entity
    * type and the pull direction, so it drains what it enqueued and nothing
@@ -1101,6 +1104,10 @@ export async function drainSyncOperations(args: {
 
   const postingSyncSettings = resolvePostingSyncSettings(
     args.integrationMetadata
+  );
+  const postedElsewhere = documentsPostedElsewhere(
+    args.topology,
+    args.integration
   );
   // Two hold mechanisms for the consolidation cron's work:
   // - transitional: pure-daily configs (v2 shims) hold ALL journal ops by
@@ -1193,6 +1200,7 @@ export async function drainSyncOperations(args: {
             entityType as AccountingEntityType
           ),
           entityType: entityType as AccountingEntityType,
+          postedElsewhere,
           ...(attempted
             ? {
                 attempted: {

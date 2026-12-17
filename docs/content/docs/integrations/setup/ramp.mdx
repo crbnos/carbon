@@ -137,8 +137,12 @@ How bills behave:
   the order's price. A line above the order's price bills the whole line and puts the
   difference in the item's cost. A line below it counts as billing fewer units, so the
   rest of the order line stays open to invoice.
+- **Enter the invoice in Ramp, not in Carbon.** Carbon doesn't post an invoice you type
+  into it to your accounting system in this mode. Sent to Ramp with **Invoices** on, it
+  becomes a draft bill coded to payables, so its cost still doesn't reach your ledger.
 - **A bill marked as paid by hand** says nothing about the account it was paid from.
-  Sync Activity asks you to record that payment in Carbon.
+  Sync Activity asks you to record that payment in Carbon. Enter it in your accounting
+  system too: neither Ramp nor Carbon sends it there.
 - **A change in Ramp replaces the invoice.** If a bill's amounts or lines change, Carbon
   voids its invoice and posts a new one. If the bill is deleted, Carbon voids the
   invoice. Once a payment is recorded, Carbon leaves the invoice alone and Sync

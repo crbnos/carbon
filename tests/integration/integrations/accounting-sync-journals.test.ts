@@ -10,6 +10,7 @@ import {
   resolvePostingSyncSettings,
   resolveSyncConfig
 } from "@carbon/ee/accounting";
+import { buildIntegrationTopology } from "@carbon/ee/sync";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
 import {
   drainSyncOperations,
@@ -360,6 +361,7 @@ async function drainedWhileOff(
     // Nothing is sent: what is claimed fails at its first provider call.
     provider: {} as never,
     integrationMetadata: { settings: { syncEnabled: false } },
+    topology: buildIntegrationTopology([], []),
     only
   });
   const touched = async (company: Company) =>

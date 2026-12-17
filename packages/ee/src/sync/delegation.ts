@@ -82,6 +82,25 @@ export function backingEntitiesOfFamily(
   return [...entities];
 }
 
+/**
+ * The document types another system posts in this company's ledger. Carbon
+ * must not create one there, not even to send a record that depends on it.
+ *
+ * @param integrationId - Whose push this is: the families it owns are its own.
+ */
+export function documentsPostedElsewhere(
+  topology: IntegrationTopology,
+  integrationId: string
+): ReadonlySet<keyof GlobalSyncConfig["entities"]> {
+  return new Set(
+    Object.entries(topology.ledgerOwnership).flatMap(([family, owner]) =>
+      owner.kind === "external" && owner.integrationId !== integrationId
+        ? backingEntitiesOfFamily(family as LedgerFamilyKey)
+        : []
+    )
+  );
+}
+
 export type DelegationResult = {
   settings: EffectivePostingSyncSettings;
   syncConfig: GlobalSyncConfig;

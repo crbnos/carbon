@@ -73,6 +73,7 @@ import {
   getSyncOperationIdempotencyKey,
   mergePullCursor
 } from "./accounting-sync-operations";
+import { loadIntegrationTopology } from "./topology";
 
 const logger = getLogger("jobs", "accounting-pull-sweep");
 
@@ -366,7 +367,8 @@ async function sweepCompanyProvider(args: {
     companyId,
     integration: providerId,
     provider,
-    integrationMetadata: integration.metadata
+    integrationMetadata: integration.metadata,
+    topology: await loadIntegrationTopology(client, companyId)
   });
   summary.drain = {
     claimed: drain.claimed,

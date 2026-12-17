@@ -219,7 +219,8 @@ async function drainHistory(companyId: string, providerId: ProviderID) {
       integration.id,
       integration.metadata
     ),
-    integrationMetadata: integration.metadata
+    integrationMetadata: integration.metadata,
+    topology: await loadIntegrationTopology(client, companyId)
   });
   return {
     claimed: result.claimed,

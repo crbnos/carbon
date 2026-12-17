@@ -513,7 +513,8 @@ describe("accounting sync retries (Postgres)", () => {
       companyId: scope.companyId,
       integration: scope.integration,
       provider: scope.provider,
-      integrationMetadata: scope.metadata
+      integrationMetadata: scope.metadata,
+      topology: buildIntegrationTopology([], [])
     });
   }
 
