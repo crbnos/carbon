@@ -29081,6 +29081,7 @@ export type Database = {
           mpn: string | null;
           name: string;
           notes: Json | null;
+          operatorPicksScrapReplacement: boolean;
           readableId: string;
           readableIdWithRevision: string | null;
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -29113,6 +29114,7 @@ export type Database = {
           mpn?: string | null;
           name: string;
           notes?: Json | null;
+          operatorPicksScrapReplacement?: boolean;
           readableId: string;
           readableIdWithRevision?: never;
           replenishmentSystem?: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -29144,6 +29146,7 @@ export type Database = {
           mpn?: string | null;
           name?: string;
           notes?: Json | null;
+          operatorPicksScrapReplacement?: boolean;
           readableId?: string;
           readableIdWithRevision?: never;
           replenishmentSystem?: Database["public"]["Enums"]["itemReplenishmentSystem"];

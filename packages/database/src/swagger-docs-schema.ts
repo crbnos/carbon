@@ -114096,6 +114096,9 @@ export default {
             $ref: "#/parameters/rowFilter.item.looseKit"
           },
           {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -114242,6 +114245,9 @@ export default {
             $ref: "#/parameters/rowFilter.item.looseKit"
           },
           {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -114340,6 +114346,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
           },
           {
             $ref: "#/parameters/body.item"
@@ -201644,7 +201653,8 @@ export default {
         "sourcingType",
         "revisionStatus",
         "taxable",
-        "looseKit"
+        "looseKit",
+        "operatorPicksScrapReplacement"
       ],
       properties: {
         id: {
@@ -201794,6 +201804,11 @@ export default {
           type: "boolean"
         },
         looseKit: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        operatorPicksScrapReplacement: {
           default: false,
           format: "boolean",
           type: "boolean"
@@ -268830,6 +268845,12 @@ export default {
     },
     "rowFilter.item.looseKit": {
       name: "looseKit",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.item.operatorPicksScrapReplacement": {
+      name: "operatorPicksScrapReplacement",
       required: false,
       in: "query",
       type: "string"

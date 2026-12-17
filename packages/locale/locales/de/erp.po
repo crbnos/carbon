@@ -2185,6 +2185,9 @@ msgstr "Der Status eines Auftrags ändert sich"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Ein Buchungssatz mit dem Buchungsdatum der Rechnung verschiebt den gebuchten Betrag der Position auf das neue Konto. Die Periode muss offen sein."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Ein Kanban erstellt eine Bestandsumlagerung"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Eine Personalkategorie legt die Kosten- und Abrechnungssätze des Personals darin fest."
 
@@ -2711,6 +2714,21 @@ msgstr "Ein Schritt kann erst starten, wenn die Schritte, von denen er abhängt,
 
 msgid "A step needs a name."
 msgstr "Ein Schritt benötigt einen Namen."
+
+msgid "A stock transfer is created"
+msgstr "Eine Umlagerung wird erstellt"
+
+msgid "A stock transfer is deleted"
+msgstr "Eine Umlagerung wird gelöscht"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Der Bearbeiter einer Umlagerung ändert sich"
+
+msgid "A stock transfer's location changes"
+msgstr "Der Standort einer Umlagerung ändert sich"
+
+msgid "A stock transfer's status changes"
+msgstr "Der Status einer Umlagerung ändert sich"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Eine gespeicherte Buchung eines Arbeitsplatzes oder Werkers für den zeitlichen Umfang eines plazierten Arbeitsgangs — die materialisierte Ausgabe eines Planungslaufs und das, was die Prognose zeichnet."
@@ -5818,11 +5836,17 @@ msgstr "Automatisch anwenden"
 msgid "Auto arrange"
 msgstr "Automatisch anordnen"
 
+msgid "Auto release"
+msgstr "Automatisch freigeben"
+
 msgid "Auto Release"
 msgstr "Automatische Freigabe"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Automatische Freigabe muss aktiviert sein, um einen Fertigungsauftrag automatisch zu starten."
+
+msgid "Auto start job"
+msgstr "Fertigungsauftrag automatisch starten"
 
 msgid "Auto Start Job"
 msgstr "Auftrag automatisch starten"
@@ -8318,8 +8342,14 @@ msgstr "Abgeschlossen"
 msgid "Completed <0/>"
 msgstr "Fertiggestellt <0/>"
 
+msgid "Completed at"
+msgstr "Fertiggestellt am"
+
 msgid "Completed At"
 msgstr "Abgeschlossen am"
+
+msgid "Completed barcode override"
+msgstr "Barcode-Übersteuerung für Fertiggestellt"
 
 msgid "Completed date"
 msgstr "Abschlussdatum"
@@ -15220,6 +15250,9 @@ msgstr "Aus Bestand, den kein Fertigungsauftrag oder Auftrag beansprucht"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Aus Bestand, den kein Fertigungsauftrag oder Auftrag beansprucht. {0}, wenn reservierter Bestand verwendet würde"
+
+msgid "From storage unit"
+msgstr "Von Lagereinheit"
 
 msgid "From Storage Unit"
 msgstr "Von Lagereinheit"
@@ -22733,6 +22766,9 @@ msgstr "Vermietet"
 msgid "On Sales Order"
 msgstr "Auf Kundenauftrag"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Bei Ausschuss darf der Werker den Ersatz aus dem Regal nehmen"
+
 msgid "On Storage Unit"
 msgstr "Auf Lagereinheit"
 
@@ -23382,6 +23418,9 @@ msgstr "Werker"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Der Werker erhält eine Warnung. Der Bestand wird dennoch verarbeitet."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "Werker erhält Ausschuss-Ersatz"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "Der Werker muss ein anderes Los/eine andere Seriennummer kommissionieren."
 
@@ -23390,6 +23429,9 @@ msgstr "Werker muss diesen Schritt aufzeichnen"
 
 msgid "Operator or device"
 msgstr "Werker oder Gerät"
+
+msgid "Operator picks scrap replacement"
+msgstr "Werker kommissioniert Ersatz für Ausschuss"
 
 msgid "Operator Pool"
 msgstr "Werker-Pool"
@@ -25855,6 +25897,9 @@ msgstr "Einzelbeschaffung"
 msgid "Purchase Unit of Measure"
 msgstr "Einkaufs-Mengeneinheit"
 
+msgid "Purchase unit of measure code"
+msgstr "Code der Einkaufsmengeneinheit"
+
 msgid "Purchase Unit:"
 msgstr "Kaufeinheit:"
 
@@ -27572,6 +27617,9 @@ msgstr "Das Ersetzen der PDF entfernt alle Anmerkungsplatzierungen. Merkmalzeile
 
 msgid "Replenishment"
 msgstr "Nachschub"
+
+msgid "Replenishment level"
+msgstr "Meldebestand"
 
 msgid "Replenishment Level"
 msgstr "Meldebestand"
@@ -31554,6 +31602,9 @@ msgstr "Bestandsgröße — z.B. Blechdicke oder Stabdurchmesser"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Bestand, der von keinem Projekt besitzt wird. Ein Projekt mit Projektbestand bezieht seinen eigenen Bestand zuerst und dann diesen; jede andere Anforderung, z. B. eine Kundenlieferung, bezieht nur diesen."
+
+msgid "Stock transfer"
+msgstr "Umlagerung"
 
 msgid "Stock Transfer"
 msgstr "Bestandsumlagerung"

@@ -136,7 +136,8 @@ import {
 import {
   getScrappableParts,
   type ScrappableEntity,
-  type ScrappableOperation
+  type ScrappableOperation,
+  shelfReplacementAllowed
 } from "@carbon/database/scrappable-parts";
 import * as sequence from "@carbon/database/sequence";
 import {
@@ -159,6 +160,7 @@ import {
 } from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
@@ -15654,15 +15656,28 @@ export async function replenishKanban(
     };
   });
 
-  for (const outcome of created) {
-    if (outcome.outcome !== "created") continue;
-    logger.info("Kanban replenishment created", {
-      companyId,
-      kanbanId: outcome.kanbanId,
-      stockTransferId: outcome.stockTransferId,
-      mode: input.mode
-    });
-  }
+  // Each raise is independent and swallows its own error, so send them together.
+  await Promise.all(
+    created.flatMap((outcome) => {
+      if (outcome.outcome !== "created") return [];
+      logger.info("Kanban replenishment created", {
+        companyId,
+        kanbanId: outcome.kanbanId,
+        stockTransferId: outcome.stockTransferId,
+        mode: input.mode
+      });
+      // Keyed by the transfer, so a repeated send of one transfer dedupes.
+      return raiseMoment("inventory.kanbanReplenished", {
+        outputs: {
+          stockTransfer: { id: outcome.id },
+          kanban: { id: outcome.kanbanId }
+        },
+        companyId,
+        actorId: input.mode === "scan" ? userId : null,
+        momentId: `kanban-replenished:${outcome.id}`
+      });
+    })
+  );
 
   return { results };
 }
@@ -36874,6 +36889,21 @@ export async function issueMaterial(
         itemId: string,
         trackedEntityId: string | null
       ) => `${materialId}:${itemId}:${trackedEntityId ?? ""}`;
+      // The shelf holds a tracked part's serials or batches, so the water
+      // spider brings one and the station scans it in. An untracked part
+      // comes off the shelf only when its item says the operator may get it.
+      const refuseShelf = (part: {
+        readableId: string;
+        isTracked: boolean;
+        operatorPicksScrapReplacement: boolean;
+      }) => {
+        if (replacement !== "Shelf" || shelfReplacementAllowed(part)) return;
+        throw new ValidationRefusal({
+          message: part.isTracked
+            ? "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
+            : `${part.readableId} is not set to come off the shelf: ask the water spider`
+        });
+      };
       const lines = validatedPayload.lines.map((line) => {
         const material = materialById.get(line.materialId);
         const quantity = round(line.quantity);
@@ -36900,6 +36930,11 @@ export async function issueMaterial(
               message: `${entity.readableId} holds ${entity.quantity}`
             });
           }
+          refuseShelf({
+            readableId: entity.itemReadableId,
+            isTracked: true,
+            operatorPicksScrapReplacement: entity.operatorPicksScrapReplacement
+          });
           return {
             materialId: line.materialId,
             itemId: entity.itemId,
@@ -36913,15 +36948,7 @@ export async function issueMaterial(
             message: "This part cannot be scrapped at this operation"
           });
         }
-        // The shelf holds its serials or batches, so a tracked part by count
-        // cannot come off it: the water spider brings one and the station
-        // scans it in.
-        if (part.isTracked && replacement !== "Water Spider") {
-          throw new ValidationRefusal({
-            message:
-              "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
-          });
-        }
+        refuseShelf(part);
         return {
           materialId: line.materialId,
           itemId: line.itemId,

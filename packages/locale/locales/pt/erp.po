@@ -2185,6 +2185,9 @@ msgstr "O status de um trabalho muda"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Um diário com data da contabilização da fatura move o valor contabilizado da linha para a nova conta. O período deve estar aberto."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Um kanban cria uma transferência de estoque"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Uma categoria de mão de obra define os custos e taxas de faturamento das pessoas nela."
 
@@ -2711,6 +2714,21 @@ msgstr "Uma etapa só pode começar quando as etapas das quais depende estiverem
 
 msgid "A step needs a name."
 msgstr "Uma etapa precisa de um nome."
+
+msgid "A stock transfer is created"
+msgstr "Uma transferência de estoque é criada"
+
+msgid "A stock transfer is deleted"
+msgstr "Uma transferência de estoque é excluída"
+
+msgid "A stock transfer's assignee changes"
+msgstr "O designado de uma transferência de estoque muda"
+
+msgid "A stock transfer's location changes"
+msgstr "O local de uma transferência de estoque muda"
+
+msgid "A stock transfer's status changes"
+msgstr "O status de uma transferência de estoque muda"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Uma reserva armazenada de um centro de trabalho ou operador para o intervalo de tempo alocado de uma operação — a saída materializada de uma execução de programação e o que a Previsão mostra."
@@ -5818,11 +5836,17 @@ msgstr "Aplicar automaticamente"
 msgid "Auto arrange"
 msgstr "Organizar automaticamente"
 
+msgid "Auto release"
+msgstr "Liberação automática"
+
 msgid "Auto Release"
 msgstr "Liberação automática"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "A liberação automática deve estar ativada para iniciar um trabalho automaticamente"
+
+msgid "Auto start job"
+msgstr "Iniciar ordem de produção automaticamente"
 
 msgid "Auto Start Job"
 msgstr "Iniciar Trabalho Automaticamente"
@@ -8318,8 +8342,14 @@ msgstr "Concluído"
 msgid "Completed <0/>"
 msgstr "Concluído <0/>"
 
+msgid "Completed at"
+msgstr "Concluído em"
+
 msgid "Completed At"
 msgstr "Concluído em"
+
+msgid "Completed barcode override"
+msgstr "Sobrescrita do código de barras de conclusão"
 
 msgid "Completed date"
 msgstr "Data de conclusão"
@@ -15220,6 +15250,9 @@ msgstr "Do estoque que nenhuma ordem de produção ou pedido reservou"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Do estoque que nenhuma ordem de produção ou pedido reservou. {0} se o estoque comprometido fosse usado"
+
+msgid "From storage unit"
+msgstr "Da unidade de armazenamento"
 
 msgid "From Storage Unit"
 msgstr "Unidade de Armazenamento De"
@@ -22733,6 +22766,9 @@ msgstr "Em Aluguel"
 msgid "On Sales Order"
 msgstr "Em Pedido de Venda"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Em caso de refugo, o operador pode retirar a reposição da prateleira"
+
 msgid "On Storage Unit"
 msgstr "Na Unidade de Armazenamento"
 
@@ -23382,6 +23418,9 @@ msgstr "Operador"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "O operador recebe um aviso. O estoque ainda passa."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operador recebe reposição de refugo"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "O operador deve escolher um lote/série diferente."
 
@@ -23390,6 +23429,9 @@ msgstr "Operador deve registrar esta etapa"
 
 msgid "Operator or device"
 msgstr "Operador ou dispositivo"
+
+msgid "Operator picks scrap replacement"
+msgstr "Operador separa a reposição do refugo"
 
 msgid "Operator Pool"
 msgstr "Pool de Operadores"
@@ -25855,6 +25897,9 @@ msgstr "Compra sob encomenda"
 msgid "Purchase Unit of Measure"
 msgstr "Unidade de Medida de Compra"
 
+msgid "Purchase unit of measure code"
+msgstr "Código da unidade de medida de compra"
+
 msgid "Purchase Unit:"
 msgstr "Unidade de Compra:"
 
@@ -27572,6 +27617,9 @@ msgstr "Substituir o PDF remove todos os posicionamentos de balão neste documen
 
 msgid "Replenishment"
 msgstr "Reabastecimento"
+
+msgid "Replenishment level"
+msgstr "Nível de reposição"
 
 msgid "Replenishment Level"
 msgstr "Nível de Reabastecimento"
@@ -31554,6 +31602,9 @@ msgstr "Tamanho do estoque — ex. espessura da chapa ou diâmetro da barra"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Estoque que nenhum projeto possui. Um projeto com estoque do projeto consome seu próprio estoque primeiro e depois este; toda outra demanda, como uma remessa de vendas, consome apenas este."
+
+msgid "Stock transfer"
+msgstr "Transferência de estoque"
 
 msgid "Stock Transfer"
 msgstr "Transferência de Estoque"

@@ -46,6 +46,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Change type — Version (same item, new method version), Revision (new revision of the part number), Replacement Part (new part number that supersedes the old one), New Part (no predecessor, no supersession).
 - Draft a notice owns — a Draft `makeMethod` whose `changeOrderId` is set. Release clears it. `item.changeOrderId` is never cleared: it is a record of origin, so the notice's status decides if an item is released.
 - Stages — `changeNoticeStatusTransitions`. The first entry of each list is the stage the header button moves to. Done has no way back.
+- Operator gets scrap replacement — `item.operatorPicksScrapReplacement`, off by default: an operator who scraps the part may take its replacement from the shelf (line-side stock, such as kanban parts). Never for a tracked part. The `scrapJobPart` posting enforces it.
 - Active on a unit of measure — only hides it from pickers. Every company holds the whole catalog.
 - Loose kit — `item.looseKit`: a part that holds loose parts, such as a tote. It is the only test of a kit: the line feed shows it as one (`get_line_feed_lanes`) and Scrap parts lists what is inside it (`getScrappableParts`), whatever its shelf. A kit rack (`storageUnit.kitRack`) only says where built kits wait. Not `jobMaterial.kit` or `methodMaterial.kit`: those mark a Make to Order line whose parts are issued into the same job.
 

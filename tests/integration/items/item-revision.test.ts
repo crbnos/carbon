@@ -30,7 +30,8 @@ async function itemFields(company: Company, itemId: string) {
       "thumbnailPath",
       "mpn",
       "modelUploadId",
-      "looseKit"
+      "looseKit",
+      "operatorPicksScrapReplacement"
     ])
     .where("id", "=", itemId)
     .executeTakeFirstOrThrow();
@@ -276,6 +277,35 @@ test("a new revision of a loose kit is a loose kit", async ({
       .where("id", "=", data.id)
       .executeTakeFirstOrThrow()
   ).toEqual({ looseKit: true });
+});
+
+test("a new revision of a part whose operator takes scrap replacements from the shelf keeps that", async ({
+  as,
+  company,
+  db
+}) => {
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("item")
+      .set({ operatorPicksScrapReplacement: true })
+      .where("id", "=", company.partId)
+      .execute()
+  );
+
+  const revision = await createRevision(as.system(), {
+    item: await itemFields(company, company.partId),
+    revision: "C"
+  });
+
+  expect(revision).toBeOk();
+  const data = unwrap(revision);
+  expect(
+    await db
+      .selectFrom("item")
+      .select("operatorPicksScrapReplacement")
+      .where("id", "=", data.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ operatorPicksScrapReplacement: true });
 });
 
 test("a new revision takes each location's reorder policy, but not its horizon, fence or planner", async ({
