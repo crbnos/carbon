@@ -475,7 +475,7 @@ describe("scrap job part", () => {
     expect(result.error).toBeNull();
 
     // Its cost leaves WIP, nothing comes off the shelf, and the water
-    // spider brings a plug: the batch is picked when it is issued.
+    // spider brings a plug: the station scans its batch in.
     const toScrap = await f.db
       .selectFrom("journalLine")
       .select("amount")
@@ -494,6 +494,16 @@ describe("scrap job part", () => {
       jobMaterialId: null,
       quantity: 1
     });
+    // The request names no unit, so the job itself needs a plug batch.
+    const plugs = await f.db
+      .selectFrom("jobMaterial")
+      .select(["estimatedQuantity", "requiresBatchTracking"])
+      .where("jobId", "=", job.jobId)
+      .where("itemId", "=", plugItemId)
+      .execute();
+    expect(
+      plugs.map((p) => [Number(p.estimatedQuantity), p.requiresBatchTracking])
+    ).toEqual([[1, true]]);
   });
 
   test("refuses a tracked part of a kit off the shelf: the shelf holds its batches", async () => {
@@ -507,7 +517,7 @@ describe("scrap job part", () => {
       idempotencyKey: `${f.prefix}-plug-shelf`
     });
     expect(result.error?.message).toBe(
-      "Ask the water spider for a tracked part: its serial or batch is picked when it is issued"
+      "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
     );
     expect(await scrapRows(job.jobId)).toHaveLength(0);
   });

@@ -9,9 +9,10 @@
 // untracked part is scrapped by count; a tracked one by the serial or batch
 // that was used: those consumed into the material, or into a kit serial
 // consumed into it. A tracked part of a kit with none of its serials or
-// batches recorded is scrapped by count too, and only by the water spider:
-// its replacement's serial or batch is picked when it is issued. Every MES
-// view lists these and the scrapJobPart posting checks against them.
+// batches ever recorded is scrapped by count too, and only by the water
+// spider: the job then needs a replacement scanned in at the station, as for
+// a part inside a kit serial. Every MES view lists these and the scrapJobPart
+// posting checks against them.
 
 import type { Kysely, KyselyDatabase } from "./client.ts";
 
@@ -200,11 +201,41 @@ export async function getScrappableParts(
 
   // The kit serials themselves are not offered: the parts inside them are.
   const kitEntities = tracked.filter((e) => kitMaterialIds.has(e.materialId));
-  const inKits = await consumedEntities(db, {
-    companyId,
-    parentEntityIds: kitEntities.map((e) => e.trackedEntityId)
-  });
+  const kitEntityIds = kitEntities.map((e) => e.trackedEntityId);
+  const [inKits, recordedInKits] = await Promise.all([
+    consumedEntities(db, { companyId, parentEntityIds: kitEntityIds }),
+    // Every part a kit serial recorded, scrapped or given back since too: a
+    // recorded part is scrapped by its serial or batch, never again by count.
+    kitEntityIds.length
+      ? db
+          .selectFrom("trackedActivityOutput as ao")
+          .innerJoin("trackedActivity as a", "a.id", "ao.trackedActivityId")
+          .innerJoin(
+            "trackedActivityInput as ai",
+            "ai.trackedActivityId",
+            "a.id"
+          )
+          .innerJoin("trackedEntity as e", "e.id", "ai.trackedEntityId")
+          .where("a.companyId", "=", companyId)
+          .where("a.type", "=", "Consume")
+          .where("ao.trackedEntityId", "in", kitEntityIds)
+          .select((eb) => [
+            "ao.trackedEntityId as parentEntityId",
+            eb.fn.coalesce("e.itemId", "e.sourceDocumentId").as("itemId")
+          ])
+          .distinct()
+          .execute()
+      : []
+  ]);
   const kitByEntity = new Map(kitEntities.map((e) => [e.trackedEntityId, e]));
+  const recordedByMaterial = new Map<string, Set<string>>();
+  for (const row of recordedInKits) {
+    const kit = kitByEntity.get(row.parentEntityId);
+    if (!kit || !row.itemId) continue;
+    const items = recordedByMaterial.get(kit.materialId) ?? new Set<string>();
+    items.add(row.itemId);
+    recordedByMaterial.set(kit.materialId, items);
+  }
   const trackedByMaterial = new Map<string, ScrappableEntity[]>();
   const add = (materialId: string, entity: ScrappableEntity) => {
     const list = trackedByMaterial.get(materialId);
@@ -231,16 +262,14 @@ export async function getScrappableParts(
       .map((m) => {
         const isKit = kitMaterialIds.has(m.id!);
         const planned = Number(m.estimatedQuantity ?? 0);
-        // A kit itself is not a part to scrap and replace: its parts are.
         const used = trackedByMaterial.get(m.id!) ?? [];
+        const recorded = recordedByMaterial.get(m.id!);
+        // A kit itself is not a part to scrap and replace: its parts are.
         const parts: ScrappablePart[] = isKit
           ? (partsByKit.get(m.itemId!) ?? [])
               // A tracked part whose serial or batch was recorded in the kit
               // is scrapped by that serial or batch, not by count.
-              .filter(
-                (part) =>
-                  !part.isTracked || !used.some((e) => e.itemId === part.itemId)
-              )
+              .filter((part) => !part.isTracked || !recorded?.has(part.itemId))
               .map((part) => ({
                 ...part,
                 quantity: (part.perKit ?? 1) * planned
@@ -368,12 +397,14 @@ export type ScrappableGroup = {
   readableId: string;
   name: string;
   thumbnailPath: string | null;
-  /** How many are on the operation: planned if untracked, else those used. */
+  /** How many are on the operation: planned if counted, else those used. */
   quantity: number;
   /** The kit it sits in, for a part inside a kit. */
   kit: { readableId: string; perKit: number | null } | null;
-  /** The materials an untracked scrap can book against; empty if tracked. */
+  /** The materials a scrap by count can book against; empty if by serial or batch. */
   materialIds: string[];
+  /** A serial or batch part of a kit scrapped by count: its replacement is scanned in. */
+  isTracked: boolean;
   tracked: (ScrappableEntity & { materialId: string })[];
 };
 
@@ -408,6 +439,7 @@ export function groupScrappableParts(
             ? { readableId: material.readableId, perKit: item.perKit }
             : null,
           materialIds: [],
+          isTracked: false,
           tracked: []
         };
         groups.set(key, group);
@@ -418,6 +450,7 @@ export function groupScrappableParts(
       const group = groupOf(part);
       group.quantity += part.quantity;
       group.materialIds.push(material.id);
+      if (part.isTracked) group.isTracked = true;
     }
     for (const entity of material.tracked) {
       const group = groupOf({

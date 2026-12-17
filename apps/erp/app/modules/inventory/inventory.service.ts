@@ -33956,6 +33956,41 @@ async function scrapConsumedEntity(
     return;
   }
   // Inside a kit serial: the job now needs the replacement part itself.
+  await requireReplacementPart(trx, {
+    companyId,
+    userId,
+    jobOperationId: args.jobOperationId,
+    operation,
+    item,
+    quantity,
+    unitCost: args.unitCost
+  });
+}
+
+/**
+ * The job needs a scrapped part's replacement scanned in at the station, for
+ * a part that sat inside a kit: the kit's line holds the kit, so the part's
+ * own line on the operation's make method takes the requirement, or one is
+ * added.
+ */
+async function requireReplacementPart(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    jobOperationId: string;
+    operation: Pick<ScrappableOperation, "jobId" | "jobMakeMethodId">;
+    item: {
+      id: string;
+      name: string | null;
+      type: Database["public"]["Enums"]["itemType"] | null;
+      itemTrackingType: string | null;
+    };
+    quantity: number;
+    unitCost: number;
+  }
+) {
+  const { companyId, userId, operation, item, quantity } = args;
   const existing = await trx
     .selectFrom("jobMaterial")
     .select("id")
@@ -36755,11 +36790,12 @@ export async function issueMaterial(
           });
         }
         // The shelf holds its serials or batches, so a tracked part by count
-        // cannot come off it: the water spider brings one and picks it.
+        // cannot come off it: the water spider brings one and the station
+        // scans it in.
         if (part.isTracked && replacement !== "Water Spider") {
           throw new ValidationRefusal({
             message:
-              "Ask the water spider for a tracked part: its serial or batch is picked when it is issued"
+              "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
           });
         }
         return {
@@ -36933,6 +36969,21 @@ export async function issueMaterial(
           const { itemId, quantity } = line;
           const item = itemById.get(itemId)!;
           const itemCost = costByItem.get(itemId);
+          // A tracked part counted out of a kit, not named by its serial or
+          // batch: none of them was recorded in the kit.
+          const countedTracked =
+            !line.entity &&
+            (item.itemTrackingType === "Serial" ||
+              item.itemTrackingType === "Batch");
+          if (
+            countedTracked &&
+            item.itemTrackingType === "Serial" &&
+            !Number.isInteger(quantity)
+          ) {
+            throw new ValidationRefusal({
+              message: `${item.readableIdWithRevision ?? "A serial part"} is scrapped in whole units`
+            });
+          }
           // The untracked parts still to write off from the shelf.
           let fromShelf = line.entity ? 0 : quantity;
 
@@ -36987,6 +37038,19 @@ export async function issueMaterial(
                 });
               }
               fromShelf = round(quantity - consumed);
+            }
+            // Its request names no unit, so the water spider only brings it:
+            // the job needs it scanned in, as for a part inside a kit serial.
+            if (countedTracked) {
+              await requireReplacementPart(trx, {
+                companyId,
+                userId,
+                jobOperationId,
+                operation,
+                item,
+                quantity,
+                unitCost: Number(itemCost?.unitCost ?? 0)
+              });
             }
           }
           // The bad parts not yet issued go to scrap and good ones come off

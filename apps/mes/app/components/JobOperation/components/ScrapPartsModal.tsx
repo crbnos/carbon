@@ -210,7 +210,8 @@ function useScrapTicket(
           quantity: countOf(u.key)
         }
   );
-  const anyTracked = counted.some((u) => u.entity);
+  // A tracked part scrapped by count also needs its replacement scanned in.
+  const anyTracked = counted.some((u) => u.entity || u.part.isTracked);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
 
   return { units, countOf, setCount, tap, counted, lines, anyTracked, total };
