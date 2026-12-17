@@ -72,3 +72,17 @@ export async function withAdvisoryLock<T>(
     throw error;
   }
 }
+
+/**
+ * Takes a transaction advisory lock on `key` inside `trx`, waiting for any
+ * holder: writes that must run one at a time per key (one unit's step) queue
+ * here, and the lock is released when `trx` ends.
+ */
+export async function lockInTransaction(
+  trx: Kysely<KyselyDatabase>,
+  key: string
+): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(
+    trx
+  );
+}
