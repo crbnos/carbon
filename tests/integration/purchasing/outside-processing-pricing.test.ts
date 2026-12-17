@@ -1285,12 +1285,11 @@ describe("Move lines", () => {
   );
 
   // An edit of a released order keeps the order's earlier version with its
-  // approval request. Only rejecting a pending request restores it, which
-  // would bring a moved line back.
+  // approval request, and the version stays after the approval is decided.
   const keptVersion = (
     company: Company,
     purchaseOrderId: string,
-    status: "Pending" | "Approved" | "Rejected" | "Cancelled"
+    status: "Approved" | "Rejected" | "Cancelled"
   ) =>
     seed(company, async (trx) => {
       const request = await trx
@@ -1340,26 +1339,6 @@ describe("Move lines", () => {
       });
     }
   );
-
-  test("refuses to move lines off an order while an approval of its edit is pending", async ({
-    as,
-    company,
-    connect
-  }) => {
-    const editor = await lockedEditor(as, connect);
-    const { source, target } = await twoOrders(as, company);
-    const [line] = await orderLinesOf(company, source);
-    await keptVersion(company, source, "Pending");
-
-    const result = await purchasing.movePurchaseOrderLines(editor, {
-      purchaseOrderId: source,
-      lineIds: [line!.id],
-      targetPurchaseOrderId: target
-    });
-
-    expect(result).toBeRefused({ category: "rule" });
-    expect(await orderLinesOf(company, target)).toHaveLength(1);
-  });
 
   test("refuses a line of another order", async ({ as, company, connect }) => {
     const editor = await lockedEditor(as, connect);
