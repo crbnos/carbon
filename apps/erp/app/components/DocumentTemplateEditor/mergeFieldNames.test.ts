@@ -13,8 +13,13 @@ describe("MERGE_FIELD_NAMES", () => {
       ...Object.values(LINE_MERGE_FIELDS)
     ].flat();
     for (const field of fields) {
-      expect(MERGE_FIELD_NAMES[field.label], field.token).toBeDefined();
-      expect(MERGE_FIELD_NAMES[field.group], field.token).toBeDefined();
+      // Each entry translates the very name it is keyed by.
+      expect(MERGE_FIELD_NAMES[field.label], field.token).toMatchObject({
+        message: field.label
+      });
+      expect(MERGE_FIELD_NAMES[field.group], field.token).toMatchObject({
+        message: field.group
+      });
     }
   });
 });

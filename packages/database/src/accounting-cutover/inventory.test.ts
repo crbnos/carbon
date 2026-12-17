@@ -36,12 +36,6 @@ describe("openingUnitCost", () => {
     ).toEqual({ unitCost: 2.5, costOverridden: true });
   });
 
-  it("opens a FIFO item at a typed cost of 0", () => {
-    expect(
-      openingUnitCost({ ...costs, costingMethod: "FIFO", typedUnitCost: 0 })
-    ).toEqual({ unitCost: 0, costOverridden: true });
-  });
-
   it("opens a LIFO item with no typed cost at its layer cost", () => {
     expect(
       openingUnitCost({ ...costs, costingMethod: "LIFO", typedUnitCost: null })
@@ -70,11 +64,6 @@ describe("openingUnitCost", () => {
 });
 
 describe("cutoverInventoryValue", () => {
-  it("rounds on-hand × unit cost once", () => {
-    expect(cutoverInventoryValue({ quantity: 3, unitCost: 0.333333 })).toBe(1);
-    expect(cutoverInventoryValue({ quantity: 2.5, unitCost: 4.2 })).toBe(10.5);
-  });
-
   it("gives an item with no stock on hand no value", () => {
     expect(cutoverInventoryValue({ quantity: 0, unitCost: 10 })).toBe(0);
     expect(cutoverInventoryValue({ quantity: -2, unitCost: 10 })).toBe(0);

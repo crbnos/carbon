@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import {
@@ -45,6 +46,7 @@ const WarehouseTransferForm = ({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "warehouseTransfer")}
       validator={warehouseTransferValidator}
       method="post"
       defaultValues={initialValues}

@@ -10,6 +10,7 @@ import {
   MENU_ITEM_SHORTCUTS,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuCheckCheck, LuCreditCard, LuTicketX, LuTrash } from "react-icons/lu";
@@ -170,6 +171,7 @@ const ShipmentHeader = () => {
               )}
             {!isPosted && !isVoided && (
               <Button
+                data-testid={getTestId("action", "shipment.post")}
                 variant="primary"
                 onClick={postModal.onOpen}
                 isDisabled={!canPost || !permissions.is("employee")}
@@ -252,6 +254,7 @@ function InvoiceButton({
           }
           return (
             <Button
+              data-testid={getTestId("action", "shipment.invoice")}
               leftIcon={<LuCreditCard />}
               variant={isPosted && !isVoided ? "primary" : "secondary"}
               isDisabled={

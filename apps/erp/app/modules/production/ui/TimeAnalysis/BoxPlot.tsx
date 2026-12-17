@@ -7,7 +7,7 @@ import { cn } from "@carbon/react";
 import { ChartContainer, ChartTooltip } from "@carbon/react/Chart";
 import { Trans } from "@lingui/react/macro";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import type { TimeDistribution } from "../../operation-time-analysis";
+import type { TimeDistribution } from "../../production.service";
 
 export function formatSeconds(seconds: number) {
   if (seconds < 10) return `${round(seconds, 1)}s`;

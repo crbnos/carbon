@@ -92,9 +92,11 @@ export function stackPorts(ports: PortMap, mode: StackMode): PortMap {
     : ports;
 }
 
-// One JWT secret and key pair for every worktree, so the shared Storage
-// registers each tenant with the same keys. 2 first boots may both mint a
-// pair: the hard link publishes only the first, and both return it.
+/**
+ * One JWT secret and key pair for every worktree, so the shared Storage
+ * registers each tenant with the same keys. 2 first boots may both mint a
+ * pair: the hard link publishes only the first, and both return it.
+ */
 export function readDevJwt(): JwtCreds {
   const path = paths.devJwt();
   if (!existsSync(path)) {
@@ -174,10 +176,12 @@ export function worktreeDirName(mainRoot: string, branch: string): string {
 export const worktreePath = (mainRoot: string, branch: string) =>
   join(dirname(mainRoot), worktreeDirName(mainRoot, branch));
 
-// The slug `crbn init` gives a worktree: its directory name as crbn would
-// name it, whatever it is really called (a Conductor codename like `moscow`,
-// a bare `git worktree add`), so it never collides with the main checkout's.
-// The directory's own name when HEAD is detached.
+/**
+ * The slug `crbn init` gives a worktree: its directory name as crbn would
+ * name it, whatever it is really called (a Conductor codename like `moscow`,
+ * a bare `git worktree add`), so it never collides with the main checkout's.
+ * The directory's own name when HEAD is detached.
+ */
 export function canonicalSlug(opts: {
   worktreeRoot: string;
   mainRoot: string;
@@ -295,8 +299,10 @@ export function listSlugs(): Registry {
   return readRegistry();
 }
 
-// A raw `===` misses worktrees under symlinked parents (macOS /var, /tmp), so
-// `crbn remove`/`list` wouldn't find the slug and would leak the stack/ports.
+/**
+ * A raw `===` misses worktrees under symlinked parents (macOS /var, /tmp), so
+ * `crbn remove`/`list` wouldn't find the slug and would leak the stack/ports.
+ */
 export function slugForWorktreePath(
   worktreeRoot: string,
   registry: Registry = readRegistry()
@@ -495,9 +501,11 @@ async function pickFreePort(taken: Set<number>): Promise<number> {
   throw new Error("Failed to allocate a free port after 100 attempts");
 }
 
-// Supabase's well-known dev token shape, so all downstream services
-// (gotrue, postgrest, the API gateway, storage, studio) accept them without further config.
-function generateJwtCreds(): JwtCreds {
+/**
+ * Supabase's well-known dev token shape, so all downstream services
+ * (gotrue, postgrest, the API gateway, storage, studio) accept them without further config.
+ */
+export function generateJwtCreds(): JwtCreds {
   const secret = randomBytes(32).toString("hex");
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + 10 * 365 * 24 * 60 * 60;

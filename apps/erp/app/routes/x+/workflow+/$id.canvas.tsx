@@ -13,8 +13,10 @@ import { workflowCanvasStateValidator } from "~/modules/workflows/workflows.mode
 import { updateWorkflowCanvasState } from "~/modules/workflows/workflows.service";
 import { path } from "~/utils/path";
 
-// Canvas state is per workflow, not per version, so the live-version lock does
-// not apply here — you may pan and zoom a published version.
+/**
+ * Canvas state is per workflow, not per version, so the live-version lock does
+ * not apply here — you may pan and zoom a published version.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId } = await authorize(request, {

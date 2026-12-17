@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { activeJobStatuses } from "@carbon/database";
+import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
@@ -22,9 +23,11 @@ import {
 import { PanelProvider, ResizablePanels } from "~/components/Layout/Panels";
 import { ExplorerSkeleton } from "~/components/Skeletons";
 import { flattenTree } from "~/components/TreeView";
+import { getPickingListsForJob } from "~/modules/inventory/inventory.service";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
 import {
   type getJob,
+  getJobCreatedByMrp,
   getJobMaterialsWithQuantityOnHand,
   getJobOrderStatusMap,
   getJobProjectCharge,
@@ -113,6 +116,8 @@ export const handle: Handle = {
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.job?.jobId, "Job");
 
+const logger = getLogger("erp", "job");
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
@@ -123,14 +128,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
 
-  const [job, tags, projectCharge] = await Promise.all([
-    api.production.getJob({ id: jobId }),
-    api.shared.getTagsList({ table: "job" }),
-    getJobProjectCharge(client, jobId, companyId)
-  ]);
+  const [job, tags, projectCharge, createdByMrp, pickingLists] =
+    await Promise.all([
+      api.production.getJob({ id: jobId }),
+      api.shared.getTagsList({ table: "job" }),
+      getJobProjectCharge(client, jobId, companyId),
+      getJobCreatedByMrp(client, jobId, companyId),
+      getPickingListsForJob(client, jobId, companyId)
+    ]);
 
   if (companyId !== job.data?.companyId) {
     throw redirect(path.to.jobs);
+  }
+
+  if (pickingLists.error) {
+    logger.warning("Could not read the job's picking lists", {
+      companyId,
+      jobId,
+      error: pickingLists.error
+    });
   }
 
   if (job.error) {
@@ -179,6 +195,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     firstArticlesDue: firstArticleNeeds.due,
     firstArticlesCoveredElsewhere: firstArticleNeeds.coveredElsewhere,
     projectCharge: projectCharge.data ?? null,
+    createdByMrp: createdByMrp.data?.createdByMrp ?? false,
+    // A failed read only hides the Pick List menu items; it is logged above.
+    pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
+      id,
+      pickingListId
+    })),
     receiptHolds:
       job.data.status === "Completed" &&
       !job.data.fixedAssetId &&
@@ -218,7 +240,8 @@ export default function JobRoute() {
   return (
     <PanelProvider>
       <div className="flex flex-col h-[calc(100dvh-var(--topbar-height)-var(--content-inset))] overflow-hidden w-full">
-        <JobHeader />
+        {/* Keyed by job: a Pause confirmation open on one job must not carry its timers to the next. */}
+        <JobHeader key={jobId} />
         <div className="flex h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))] overflow-hidden w-full">
           <div className="flex flex-grow overflow-hidden">
             <ResizablePanels

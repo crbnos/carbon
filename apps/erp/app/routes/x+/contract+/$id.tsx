@@ -77,8 +77,10 @@ export const handle: Handle = {
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.contract?.customerContractId, "Service Contract");
 
-// An amend / cancel preview posts but commits nothing, so it never refreshes
-// the page; every other submission and navigation does.
+/**
+ * An amend / cancel preview posts but commits nothing, so it never refreshes
+ * the page; every other submission and navigation does.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   args.formData?.get("intent") === "preview"
     ? false

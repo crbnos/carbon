@@ -39,6 +39,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -504,6 +505,7 @@ export default function Security() {
             </Card>
 
             <ValidatedForm
+              data-testid={getTestId("form", "sso.connection")}
               className="w-full"
               validator={ssoConnectionValidator}
               method="post"
@@ -633,6 +635,7 @@ export default function Security() {
                       />
                     ))}
                     <ValidatedForm
+                      data-testid={getTestId("form", "sso.domain")}
                       className="w-full"
                       validator={ssoDomainValidator}
                       method="post"

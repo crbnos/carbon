@@ -7,6 +7,8 @@ A **customer asset** is one serial unit that sits at a customer. It records the 
 
 Open **Service → Customer Assets**. You need `service` view permission to see the list. An asset is what a [service job](/docs/reference/service-jobs) or an [RMA](/docs/reference/rmas#return-types) line points at when the unit needs work.
 
+The list also shows each unit out on rent on a [rental agreement](/docs/reference/rental-agreements), with **Type** Rental and status **On Rent**. A rented unit stays the company's fixed asset: its serial opens the rental agreement, and it has no warranty. Its menu has **New Service Job**, which fills in the customer and the unit. A returned unit leaves the list.
+
 <Screenshot label="The Customer Assets list with Serial, Item, Customer, Site, Ship Date, Warranty and Status columns, and In warranty, Labor ended and Expired badges" caption="Each row is one serial unit at a customer." />
 
 ## How an asset is created
@@ -115,9 +117,9 @@ The tab needs `service_view`.
 ## Internals
 - Tables: `customerAsset` (id prefix `cas`, unique on `trackedEntityId` per company, no readable id; the page title is the serial).
 - `customerAssetStatus` enum: In Service, At Depot, Returned. `source` is TEXT: Shipment (default) or Manual. The source is not shown in the UI.
-- Shipment creation: `upsertShippedCustomerAssets` (`apps/erp/app/modules/inventory/shipment-customer-assets.ts`, called by `postShipment`), called only for Sales Order shipments, inside the post transaction. Warranty months come from the oldest `itemUnitSalePrice` row of the item. A reshipped serial keeps its `source`.
+- Shipment creation: `upsertShippedCustomerAssets` (`apps/erp/app/modules/inventory/inventory.service.ts`, called by `postShipment`), called only for Sales Order shipments, inside the post transaction. Warranty months come from the oldest `itemUnitSalePrice` row of the item. A reshipped serial keeps its `source`.
 - Void of a Sales Order shipment sets every asset with that `shipmentId` to Returned; it does not restore the previous customer.
-- RMA Service or Warranty lines: the receipt (`createServiceJobsForReturn`, `inventory/receipt-service-return.ts`) finds or creates the asset of each received serial and sets it At Depot; its void sets At Depot assets back In Service. The ship-back (`shipServiceUnits`, `inventory/shipment-service-return.ts`) sets the asset In Service at the RMA's site with the new `shipmentId`; its void sets it At Depot. `scrapServiceReturnLine` sets it Returned.
+- RMA Service or Warranty lines: the receipt (`createServiceJobsForReturn`, `inventory/inventory.service.ts`) finds or creates the asset of each received serial and sets it At Depot; its void sets At Depot assets back In Service. The ship-back (`shipServiceUnits`, `inventory/inventory.service.ts`) sets the asset In Service at the RMA's site with the new `shipmentId`; its void sets it At Depot. `scrapServiceReturnLine` sets it Returned.
 - Manual registration: `registerCustomerAsset` (`service.service.ts`, behind the operation of the same name) inserts a Consumed `trackedEntity` (source document Item) and the asset with source Manual.
 - Warranty status: `warrantyStatus(asset, today)` in `@carbon/utils` (`packages/utils/src/service-job.ts`), re-exported by `service.models.ts`. `suggestCoverage` uses the same dates to suggest Warranty coverage.
 - Routes: list `/x/service-jobs/assets`, register `/x/service-jobs/assets/new`, page `/x/customer-asset/<id>`, customer tab `/x/customer/<id>/assets`.

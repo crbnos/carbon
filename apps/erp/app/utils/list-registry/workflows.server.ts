@@ -92,7 +92,7 @@ export const workflowRunsList = searchList({
   exportValues: WORKFLOW_RUN_LIST_EXPORT_VALUES
 });
 
-// The workflows lists. Each entry follows `sales.server.ts`.
+/** The workflows lists. Each entry follows `sales.server.ts`. */
 export const workflowsLists: Record<string, ListDefinition> = {
   [workflowsList.key]: workflowsList,
   [workflowRunsList.key]: workflowRunsList

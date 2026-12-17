@@ -31,7 +31,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { CustomerAvatar, DateTime, RevisionSuffix } from "~/components";
+import { DateTime, RevisionSuffix } from "~/components";
 import Money from "~/components/Money";
 import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
@@ -775,7 +775,6 @@ const QuoteSummary = ({
             </CardDescription>
           </div>
           <div className="flex flex-col gap-1 items-end">
-            <CustomerAvatar customerId={routeData?.quote.customerId ?? null} />
             {routeData?.quote?.expirationDate && (
               <span className="text-xs text-muted-foreground tracking-tight">
                 Expires{" "}

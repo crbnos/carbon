@@ -27,7 +27,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { CustomerAvatar, DateTime, MethodIcon } from "~/components";
+import { DateTime, MethodIcon } from "~/components";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import Money from "~/components/Money";
 import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
@@ -478,9 +478,6 @@ const SalesInvoiceSummary = ({
             <CardTitle>{routeData?.salesInvoice.invoiceId}</CardTitle>
           </div>
           <div className="flex flex-col gap-1 items-end">
-            <CustomerAvatar
-              customerId={routeData?.salesInvoice.customerId ?? null}
-            />
             {routeData?.salesInvoice?.dateDue && (
               <span className="text-xs text-muted-foreground tracking-tight">
                 Due{" "}

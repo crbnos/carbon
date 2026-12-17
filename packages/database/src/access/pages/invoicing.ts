@@ -6,8 +6,10 @@ import type { Page } from "../registry";
 
 export const LABEL = "Invoicing";
 
-// A memo carries exactly one of customerId and supplierId: that, not its
-// direction (Credit or Debit, on both pages), picks its page.
+/**
+ * A memo carries exactly one of customerId and supplierId: that, not its
+ * direction (Credit or Debit, on both pages), picks its page.
+ */
 export const PAGES = [
   {
     id: "invoicing.payables",
@@ -100,7 +102,12 @@ export const PAGES = [
     id: "invoicing.payments",
     label: "Payments",
     maxLevel: "Full",
-    tables: ["payment", "invoiceSettlement"],
-    paths: ["/x/invoicing/payments", "/x/payments/"]
+    tables: ["payment", "invoiceSettlement", "paymentRequest"],
+    paths: [
+      "/x/invoicing/payments",
+      "/x/payments/",
+      "/x/invoicing/payment-requests",
+      "/x/payment-request"
+    ]
   }
 ] as const satisfies readonly Page[];

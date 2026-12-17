@@ -10,9 +10,11 @@ import { rentalEarlyInvoiceValidator } from "~/modules/sales/sales.models";
 
 const logger = getLogger("erp", "rental-invoice-preview");
 
-// What "Invoice the next N periods" would draft. A read, so the Invoice
-// dialog caches it by URL and the agreement page does not revalidate on each
-// change of N, as an action would make it.
+/**
+ * What "Invoice the next N periods" would draft. A read, so the Invoice
+ * dialog caches it by URL and the agreement page does not revalidate on each
+ * change of N, as an action would make it.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   const input = rentalEarlyInvoiceValidator.safeParse({

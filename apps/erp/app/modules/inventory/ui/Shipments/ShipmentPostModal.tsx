@@ -24,6 +24,7 @@ import {
   useMount,
   useRouteData
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
@@ -61,7 +62,7 @@ const ShipmentPostModal = ({
       }}
     >
       <ModalOverlay />
-      <ModalContent>
+      <ModalContent data-testid={getTestId("dialog", "shipment.post")}>
         <ShipmentPostBody onClose={onClose} />
       </ModalContent>
     </Modal>
@@ -405,6 +406,7 @@ const ShipmentPostBody = ({
             }}
           >
             <Button
+              data-testid={getTestId("action", "submit")}
               isLoading={fetcher.state !== "idle"}
               isDisabled={
                 fetcher.state !== "idle" ||

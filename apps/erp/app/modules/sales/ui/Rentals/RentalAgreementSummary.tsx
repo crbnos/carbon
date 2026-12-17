@@ -16,7 +16,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuImage } from "react-icons/lu";
 import { Link } from "react-router";
-import { CustomerAvatar, DateTime } from "~/components";
+import { DateTime } from "~/components";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, useRouteData } from "~/hooks";
 import { getPrivateUrl, path } from "~/utils/path";
@@ -86,7 +86,6 @@ const RentalAgreementSummary = ({
             <CardTitle>{rentalAgreement.rentalAgreementId}</CardTitle>
           </div>
           <div className="flex flex-col gap-1 items-end">
-            <CustomerAvatar customerId={rentalAgreement.customerId ?? null} />
             <span className="text-xs text-muted-foreground tracking-tight">
               <DateTime value={rentalAgreement.startDate} variant="date" />
               {" – "}

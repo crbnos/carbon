@@ -434,7 +434,6 @@ export function encodeValue(value: unknown, col: ColumnInfo): unknown {
   if (col.udtName === "bytea" && Buffer.isBuffer(value)) {
     return value.toString("base64");
   }
-  if (value instanceof Date) return value.toISOString();
   return value;
 }
 

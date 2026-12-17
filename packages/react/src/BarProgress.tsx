@@ -136,7 +136,9 @@ export function BarProgress({
         aria-label={label ?? "Progress"}
         // The shown text ("2h / 8h", "3 / 4"), not a bare percentage.
         aria-valuetext={valueText || undefined}
-        className="flex w-full items-center gap-[3px]"
+        // `relative` anchors the absolute sr-only label below. Without it the
+        // label is placed against <body> and a long list scrolls the page.
+        className="relative flex w-full items-center gap-[3px]"
       >
         {barCount > 0 &&
           Array.from({ length: barCount }, (_, i) => (

@@ -17,10 +17,12 @@ import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "first-article", "certificates");
 
-// "Attach certificate" on FAI Form 2: a special-process or functional-test
-// certificate on one of the make method's operations, then a refresh so the
-// new certificate lands on Form 2. Answers the CertificateForm fetcher with
-// { success, message }.
+/**
+ * "Attach certificate" on FAI Form 2: a special-process or functional-test
+ * certificate on one of the make method's operations, then a refresh so the
+ * new certificate lands on Form 2. Answers the CertificateForm fetcher with
+ * { success, message }.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

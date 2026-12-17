@@ -2,12 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { EntitlementRefusal } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
 import { fetchAllByIds } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
-import { fkDisplayRegistry } from "@carbon/database/audit.config";
+import {
+  type FkDisplayTable,
+  fkDisplayRegistry,
+  isFkDisplayTable
+} from "@carbon/database/audit.config";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   needsReconnect,
@@ -39,7 +44,7 @@ import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import type { z } from "zod";
+import { z } from "zod";
 import { path } from "~/utils/path";
 import type { Filter, GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
@@ -54,7 +59,7 @@ export const WORKFLOWS_PAGING: Paging = {
 export async function getWorkflows(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("workflow")
@@ -127,8 +132,10 @@ export async function getWorkflowVersions(
     .order("versionNumber", { ascending: false });
 }
 
-// Flat lookup instead of a nested embed on `getWorkflows` — joined selects across
-// workflow + workflowVersion are the shape that trips TS2589 in this app.
+/**
+ * Flat lookup instead of a nested embed on `getWorkflows` — joined selects across
+ * workflow + workflowVersion are the shape that trips TS2589 in this app.
+ */
 export async function getWorkflowVersionNumbers(
   client: SupabaseClient<Database>,
   versionIds: string[],
@@ -208,8 +215,8 @@ export async function insertWorkflowVersion(
     workflowId: string;
     companyId: string;
     versionNumber: number;
-    nodes: Json;
-    edges: Json;
+    nodes: NonNullable<Json>;
+    edges: NonNullable<Json>;
     formatVersion: number;
     createdBy: string;
   }
@@ -234,8 +241,8 @@ export async function updateWorkflowDefinition(
   definition: {
     versionId: string;
     companyId: string;
-    nodes: Json;
-    edges: Json;
+    nodes: NonNullable<Json>;
+    edges: NonNullable<Json>;
     formatVersion: number;
     updatedBy: string;
   }
@@ -305,15 +312,17 @@ export async function updateWorkflowNodePositions(
   return requireAffected(
     client
       .from("workflowVersion")
-      .update({ nodes: nodes as unknown as Json })
+      .update({ nodes: nodes as unknown as NonNullable<Json> })
       .eq("id", versionId)
       .eq("companyId", companyId)
       .select("id")
   );
 }
 
-// No audit bump: panning the canvas is not an edit to the workflow, and stamping
-// `updatedAt` here would reorder the list on every scroll.
+/**
+ * No audit bump: panning the canvas is not an edit to the workflow, and stamping
+ * `updatedAt` here would reorder the list on every scroll.
+ */
 export async function updateWorkflowCanvasState(
   client: SupabaseClient<Database>,
   {
@@ -437,9 +446,7 @@ export async function getWorkflowLastRuns(
   );
 }
 
-/** Tables in `fkDisplayRegistry` that have no `companyId` column; the resolver
- * skips the tenant filter for these. */
-const CROSS_COMPANY_TABLES = new Set<string>(["user"]);
+const recordRowsSchema = z.array(z.record(z.string(), z.unknown()));
 
 /** Resolves record ids to the name a person recognises. Keyed `${table}:${id}`.
  * Tables absent from `fkDisplayRegistry` resolve to nothing and keep their raw id —
@@ -452,15 +459,9 @@ export async function getWorkflowRunRecordNames(
   const names: Record<string, string> = {};
   if (refs.length === 0) return names;
 
-  const registry = fkDisplayRegistry as Record<
-    string,
-    readonly string[] | undefined
-  >;
-
-  const byTable = new Map<string, Set<string>>();
+  const byTable = new Map<FkDisplayTable, Set<string>>();
   for (const ref of refs) {
-    if (!ref.table || !ref.id) continue;
-    if (registry[ref.table] === undefined) continue;
+    if (!ref.table || !ref.id || !isFkDisplayTable(ref.table)) continue;
     const ids = byTable.get(ref.table) ?? new Set<string>();
     ids.add(ref.id);
     byTable.set(ref.table, ids);
@@ -469,20 +470,23 @@ export async function getWorkflowRunRecordNames(
 
   await Promise.all(
     [...byTable.entries()].map(async ([table, ids]) => {
-      const columns = registry[table];
-      if (columns === undefined || columns.length === 0) return;
-      // Table names come only from `fkDisplayRegistry`, never from user input.
-      const baseQuery = client
-        .from(table as never)
-        .select(["id", ...columns].join(", "))
-        .in("id", [...ids]);
-      const rows = CROSS_COMPANY_TABLES.has(table)
-        ? await baseQuery
-        : await baseQuery.eq("companyId", companyId);
+      const columns: readonly string[] = fkDisplayRegistry[table];
+      if (columns.length === 0) return;
+      const select = ["id", ...columns].join(", ");
+      // These tables have no `companyId`; RLS scopes them.
+      const rows =
+        table === "user" || table === "account" || table === "company"
+          ? await client
+              .from(table)
+              .select(select)
+              .in("id", [...ids])
+          : await client
+              .from(table)
+              .select(select)
+              .in("id", [...ids])
+              .eq("companyId", companyId);
 
-      for (const row of (rows.data ?? []) as unknown as Array<
-        Record<string, unknown>
-      >) {
+      for (const row of recordRowsSchema.parse(rows.data ?? [])) {
         const id = row.id;
         if (typeof id !== "string") continue;
         const display = columns
@@ -802,10 +806,9 @@ export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
     { feature: "WORKFLOWS" }
   );
   if (enabled) return null;
-  return ctx.error(
-    "entitlement",
-    defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
+  });
 }
 
 const optionsLogger = getLogger("erp", "workflows", "options");

@@ -137,7 +137,10 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -155,6 +158,10 @@ import {
   SortableListItemToggle
 } from "~/components/SortableList";
 import {
+  type StepFile,
+  StepFileThumbnails
+} from "~/components/StepFileThumbnails";
+import {
   EveryStepToolsNote,
   StepLinkEditor
 } from "~/components/StepLinkEditor";
@@ -167,6 +174,7 @@ import {
   useUrlParams,
   useUser
 } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
   AddStepActions,
@@ -246,7 +254,10 @@ type ItemWithData = Item & {
 
 type JobOperationStep = OperationStep & {
   jobOperationStepRecord?:
-    | Database["public"]["Tables"]["jobOperationStepRecord"]["Row"][]
+    | (Database["public"]["Tables"]["jobOperationStepRecord"]["Row"] & {
+        // An Inspection record's photos.
+        jobOperationStepRecordFile?: StepFile[];
+      })[]
     | null;
   jobOperationStepSlide?: OperationStepSlide[] | null;
 };
@@ -372,7 +383,19 @@ function makeItem(
                 <TooltipTrigger asChild>
                   <Badge variant="red" className="gap-1">
                     <LuSquareChartGantt className="size-3 shrink-0" />
+                    <span className="sr-only">
+                      <Trans>Projected</Trans>{" "}
+                    </span>
                     {formatDate(projectedDate, undefined, locale)}
+                    {/* Red alone says nothing to a screen reader. */}
+                    <span className="sr-only">
+                      ,{" "}
+                      <Plural
+                        value={behindDays}
+                        one="behind target by # day"
+                        other="behind target by # days"
+                      />
+                    </span>
                   </Badge>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -388,6 +411,9 @@ function makeItem(
             ) : (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                 <LuSquareChartGantt className="size-3 shrink-0" />
+                <span className="sr-only">
+                  <Trans>Projected</Trans>{" "}
+                </span>
                 {formatDate(projectedDate, undefined, locale)}
               </span>
             ))}
@@ -409,6 +435,7 @@ function makeItem(
                 className="max-md:hidden"
               >
                 <a
+                  data-testid={getTestId("action", "operation.openInMes")}
                   href={path.to.external.mesJobOperation(operation.id!)}
                   aria-label={t(msg`Open in MES`)}
                 >
@@ -547,6 +574,8 @@ const JobBillOfProcess = ({
     id: userId,
     company: { id: companyId }
   } = useUser();
+
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const [params] = useUrlParams();
   const selected = params.get("selectedOperation");
@@ -901,6 +930,7 @@ const JobBillOfProcess = ({
                     }));
                     onUpdateWorkInstruction(content);
                   }}
+                  mentions={[{ char: "@", items: itemMentions }]}
                   className="py-8"
                 />
               ) : (
@@ -1307,22 +1337,7 @@ function StepsForm({
   }, [tools, allTools]);
   const [draftTools, setDraftTools] = useState<string[]>([]);
 
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name ? item.readableIdWithRevision : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const onUploadImage = useImageUpload("parts");
 
@@ -1537,6 +1552,7 @@ function StepsForm({
         onOpen={disclosure.onOpen}
       >
         <ValidatedForm
+          data-testid={getTestId("form", "operation.step")}
           action={path.to.newJobOperationStep}
           method="post"
           validator={operationStepValidator}
@@ -1659,6 +1675,21 @@ function StepsForm({
                 label={t`List Options`}
                 isRequired
               />
+            )}
+            {type === "Inspection" && (
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={companyId}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <SlidesEditor
@@ -2165,6 +2196,7 @@ function StepsListItem({
   });
   const duplicateStepFetcher = useFetcher();
   const { t } = useLingui();
+  const { company } = useUser();
   const [description, setDescription] = useState<JSONContent>(() => {
     if (!attribute.description) return {};
     // Handle both object and string formats
@@ -2308,6 +2340,21 @@ function StepsListItem({
                 label={t`List Options`}
                 isRequired
               />
+            )}
+            {type === "Inspection" && (
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <JobStepSlides step={attribute} isDisabled={isDisabled} />
             <JobStepParts
@@ -2581,19 +2628,10 @@ function PreviewStepRecord({
       )}
       {attribute.type === "Inspection" && (
         <div className="flex justify-end gap-2 items-center text-sm">
-          {record.value && (
-            <>
-              <LuPaperclip className="size-4 text-muted-foreground" />
-              <a
-                href={getPrivateUrl(record.value)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs"
-              >
-                View File
-              </a>
-            </>
-          )}
+          <StepFileThumbnails
+            files={record.jobOperationStepRecordFile ?? []}
+            compact
+          />
           <Checkbox
             checked={record.booleanValue ?? false}
             aria-label={attribute.name}
@@ -2929,10 +2967,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["job-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -2972,7 +3012,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),
@@ -3328,6 +3370,7 @@ function OperationForm({
                   </Badge>
                 )}
                 <IconButton
+                  data-testid={getTestId("action", "operation.showLabor")}
                   aria-expanded={laborDisclosure.isOpen}
                   icon={<LuChevronRight />}
                   aria-label={

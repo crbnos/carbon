@@ -47,6 +47,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
+import { parseInspectionSpec } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
 import { Reorder, useDragControls } from "motion/react";
@@ -67,10 +68,12 @@ import { useFetcher, useParams } from "react-router";
 import type { z } from "zod";
 import { Empty } from "~/components";
 import { UnitOfMeasure } from "~/components/Form";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { MeasurementLimits } from "~/components/MeasurementLimits";
 import { ConfirmDelete } from "~/components/Modals";
-import { useImageUpload, usePermissions, useRouteData } from "~/hooks";
+import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import { procedureStepType } from "~/modules/shared/shared.models";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
@@ -136,7 +139,10 @@ export default function ProcedureExplorer() {
     maxValue: selectedAttribute
       ? (selectedAttribute?.maxValue ?? undefined)
       : 0,
-    listValues: selectedAttribute?.listValues ?? []
+    listValues: selectedAttribute?.listValues ?? [],
+    photoCaptures: selectedAttribute?.photoCaptures ?? null,
+    inspectionSpec: parseInspectionSpec(selectedAttribute?.inspectionSpec),
+    key: selectedAttribute?.key ?? null
   };
 
   const procedureParameterInitialValues = {
@@ -745,6 +751,7 @@ function ProcedureStepFormBody({
 
   const [type, setType] = useState<ProcedureStep["type"]>(initialValues.type);
   const { t } = useLingui();
+  const { company } = useUser();
 
   const [numericControls, setNumericControls] = useState<string[]>(() => {
     const controls = [];
@@ -899,6 +906,21 @@ function ProcedureStepFormBody({
           )}
           {type === "List" && (
             <ArrayInput name="listValues" label={t`List Options`} isRequired />
+          )}
+          {type === "Inspection" && (
+            <>
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={initialValues.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
+              />
+              <InspectionResultSpec
+                defaultSpec={initialValues.inspectionSpec}
+                defaultKey={initialValues.key}
+                isDisabled={isDisabled}
+              />
+            </>
           )}
         </VStack>
       </DrawerBody>

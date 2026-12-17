@@ -5,7 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { getDocumentType } from "@carbon/files";
-import { SelectControlled, ValidatedForm } from "@carbon/form";
+import { ValidatedForm } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import {
   Button,
@@ -49,7 +49,6 @@ import { flushSync } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import {
   LuBan,
-  LuBell,
   LuChevronDown,
   LuCreditCard,
   LuImage,
@@ -62,7 +61,7 @@ import { useParams } from "react-router";
 import type { z } from "zod";
 import { CustomerAvatar, DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { CustomerContact, EmailRecipients } from "~/components/Form";
+import { CustomerContact, Recipients } from "~/components/Form";
 import { usePaymentTerm } from "~/components/Form/PaymentTerm";
 import { useShippingMethod } from "~/components/Form/ShippingMethod";
 import { useCurrencyDecimals, useRouteData, useUser } from "~/hooks";
@@ -79,6 +78,8 @@ import type {
   QuotationShipment
 } from "../../types";
 import { useOpportunityDocuments } from "../Opportunity/OpportunityDocuments";
+import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
+import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
 const logger = getLogger("erp", "quotetoorderdrawer");
 
@@ -114,9 +115,7 @@ const QuoteToOrderDrawer = ({
     opportunity: { id: string };
     sendViaEmail: boolean;
   }>(path.to.quote(quoteId));
-  // Starts from the Send Via picked at finalize. The form's default and
-  // NotificationOptionsForm's state must be equal: a mismatch changes the
-  // select on mount, and Radix then clears it to "".
+  // Starts from the way of sending picked at finalize.
   const canEmail = useIntegrations().has("email");
   const defaultNotification: "Email" | "None" =
     canEmail && quoteData?.sendViaEmail ? "Email" : "None";
@@ -486,7 +485,7 @@ const LinePricingForm = ({
                 on a flex item resolves against the row's full width and
                 ignores the thumbnail beside it, pushing the description past
                 the card edge. min-w-0 is what lets truncate bite. */}
-            <VStack spacing={0} className="flex-1 min-w-0">
+            <VStack spacing={0} className="flex-1 min-w-0 [&>*]:max-w-full">
               <Heading className="min-w-0">{line.itemReadableId}</Heading>
               {distinctItemText(line.itemReadableId, line.description) && (
                 <TruncatedTooltipText
@@ -535,6 +534,17 @@ const LinePricingOptions = ({
   const { t } = useLingui();
   const [selectedValue, setSelectedValue] = useState("");
   const currencyDecimals = useCurrencyDecimals(quoteCurrency);
+  // Each break at its saved lead time, the one the conversion promises. Sent
+  // in the URL, so a lead time changed since the last check is asked again.
+  const delivery = useQuoteDeliveryDateCheck({
+    quoteId: line.quoteId ?? "",
+    entries: (options ?? []).map((option) => ({
+      quoteLineId: line.id!,
+      quantity: option.quantity,
+      leadTime: option.leadTime
+    })),
+    enabled: Boolean(line.id && line.quoteId)
+  });
   const [showOverride, setShowOverride] = useState(false);
   const [overridePricing, setOverridePricing] = useState<SelectedLine>({
     quantity: 1,
@@ -733,7 +743,34 @@ const LinePricingOptions = ({
                         />
                       </Td>
                       <Td>
-                        {option.leadTime} {pluralize(option.leadTime, "day")}
+                        {/* Stacked under the days, so the badge widens the
+                            column as little as it can. */}
+                        <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+                          <span>
+                            {option.leadTime}{" "}
+                            {pluralize(option.leadTime, "day")}
+                          </span>
+                          {delivery.failed ? (
+                            <span className="text-xs text-muted-foreground">
+                              <Trans>Couldn't check the delivery date.</Trans>
+                            </span>
+                          ) : delivery.isChecked ? (
+                            <QuoteDeliveryDateBadge
+                              check={delivery.checkFor(
+                                line.id!,
+                                option.quantity
+                              )}
+                              isUpdating={delivery.isUpdating}
+                            />
+                          ) : (
+                            delivery.showSpinner && (
+                              <Spinner
+                                className="h-3 w-3"
+                                aria-label={t`Checking the delivery date`}
+                              />
+                            )
+                          )}
+                        </div>
                       </Td>
                       <Td>
                         <MoneyText
@@ -1118,7 +1155,6 @@ function NotificationOptionsForm({
   onEmailBlockedChange: (blocked: boolean) => void;
 }) {
   const { t } = useLingui();
-  const [isExpanded, setIsExpanded] = useState(true);
   const integrations = useIntegrations();
   const canEmail = integrations.has("email");
   const [notificationType, setNotificationType] =
@@ -1133,55 +1169,26 @@ function NotificationOptionsForm({
   if (!canEmail) return null;
 
   return (
-    <div className="border border-border rounded-md shadow-sm p-4 flex flex-col gap-4 w-full">
-      <HStack
-        className="w-full justify-between cursor-pointer"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <HStack>
-          <LuBell />
-          <Label>
-            <Trans>Notification</Trans>
-          </Label>
-        </HStack>
-        <LuChevronDown
-          className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
+    <Recipients.Send
+      aria-label={t`Send the sales order`}
+      value={notificationType}
+      onChange={setNotificationType}
+      options={[
+        { value: "Email", label: t`Email` },
+        { value: "None", label: t`Don't send` }
+      ]}
+      search={{ customerId: quote.customerId ?? undefined }}
+      to={
+        <CustomerContact
+          name="customerContact"
+          label=""
+          aria-label={t`To`}
+          customer={quote.customerId ?? undefined}
+          warnIfNoEmail={notificationType === "Email"}
+          onMissingEmailChange={setContactMissingEmail}
+          emailNotice={(name) => t`This will email the sales order to ${name}.`}
         />
-      </HStack>
-      {/* Hidden, not unmounted, so collapsing keeps the field values. */}
-      <VStack spacing={4} className={isExpanded ? undefined : "hidden"}>
-        <SelectControlled
-          label={t`Send Via`}
-          name="notification"
-          options={[
-            { label: "None", value: "None" },
-            { label: "Email", value: "Email" }
-          ]}
-          value={notificationType}
-          onChange={(t) => {
-            if (t) setNotificationType(t.value);
-          }}
-        />
-        {notificationType === "Email" && (
-          <>
-            <CustomerContact
-              name="customerContact"
-              customer={quote.customerId ?? undefined}
-              warnIfNoEmail
-              onMissingEmailChange={setContactMissingEmail}
-              emailNotice={(name) =>
-                t`This will email the sales order to ${name}.`
-              }
-            />
-            <EmailRecipients
-              name="cc"
-              label={t`CC`}
-              type="employee"
-              customerId={quote.customerId ?? undefined}
-            />
-          </>
-        )}
-      </VStack>
-    </div>
+      }
+    />
   );
 }

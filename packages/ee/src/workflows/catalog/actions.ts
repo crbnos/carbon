@@ -76,8 +76,10 @@ export interface IntegrationDeclarationLike extends Omit<
 /** Identity helper, so each entry's shape is checked where it is written. */
 const action = (entry: ActionDeclarationLike) => entry;
 
-// Hand-written actions. The `<entity>.update` family is generated from the
-// registry's `write` allowlist instead — see build.ts.
+/**
+ * Hand-written actions. The `<entity>.update` family is generated from the
+ * registry's `write` allowlist instead — see build.ts.
+ */
 export const WORKFLOW_ACTIONS = {
   "job.create": action({
     label: "Create a job",

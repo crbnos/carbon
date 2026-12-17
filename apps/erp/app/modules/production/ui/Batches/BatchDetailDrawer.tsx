@@ -279,7 +279,9 @@ export function BatchDetailDrawer({
               </TooltipTrigger>
               <TooltipContent>{t`Copy batch number`}</TooltipContent>
             </Tooltip>
-            <BatchStatus status={batch.status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <BatchStatus status={batch.status} />
+            </HStack>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <IconButton
@@ -520,7 +522,7 @@ export function BatchDetailDrawer({
                 {openEvent && (
                   <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-600 dark:text-emerald-400">
                     <span className="relative flex size-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                      <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-emerald-500 opacity-60" />
                       <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
                     </span>
                     <Trans>Timer running</Trans>
@@ -535,7 +537,10 @@ export function BatchDetailDrawer({
                     label={t`Process`}
                     value={
                       batch.process?.name ? (
-                        <Enumerable value={batch.process.name} />
+                        <Enumerable
+                          value={batch.process.name}
+                          className="max-w-full"
+                        />
                       ) : (
                         "—"
                       )
@@ -547,7 +552,10 @@ export function BatchDetailDrawer({
                     label={t`Location`}
                     value={
                       batch.location?.name ? (
-                        <Enumerable value={batch.location.name} />
+                        <Enumerable
+                          value={batch.location.name}
+                          className="max-w-full"
+                        />
                       ) : (
                         "—"
                       )
@@ -851,7 +859,7 @@ function WorkCenterFact({ batch }: { batch: JobOperationBatchDetail }) {
         label={t`Work center`}
         value={
           batch.workCenterName ? (
-            <Enumerable value={batch.workCenterName} />
+            <Enumerable value={batch.workCenterName} className="max-w-full" />
           ) : (
             "—"
           )
@@ -870,6 +878,7 @@ function WorkCenterFact({ batch }: { batch: JobOperationBatchDetail }) {
         <Combobox
           aria-label={t`Work center`}
           size="sm"
+          className="w-full min-w-0"
           value={batch.workCenterId ?? ""}
           options={options}
           placeholder={t`Auto-assigned on release`}

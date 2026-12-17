@@ -9,7 +9,7 @@
     "@openfeature/flagd-core": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "dotenv": "16.3.1",
-    "execa": "8.0.1",
+    "execa": "10.2.1",
     "@oxc-node/cli": "catalog:"
   },
   "scripts": {

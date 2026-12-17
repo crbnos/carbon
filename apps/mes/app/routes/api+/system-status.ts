@@ -11,9 +11,11 @@ import type { LoaderFunctionArgs } from "react-router";
 
 const logger = getLogger("mes", "system-status");
 
-// The deployment's status document (latest version, announcement; empty when
-// SYSTEM_STATUS_URL is unset), plus the day the signed-in company's account
-// moves to another instance, if one is set on it.
+/**
+ * The deployment's status document (latest version, announcement; empty when
+ * SYSTEM_STATUS_URL is unset), plus the day the signed-in company's account
+ * moves to another instance, if one is set on it.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});
   const [status, company] = await Promise.all([

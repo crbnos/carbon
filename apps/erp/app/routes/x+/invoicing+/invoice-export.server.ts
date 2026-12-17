@@ -155,7 +155,7 @@ export async function loadInvoiceExportTable(
     side === "sales" ? "sales-invoices" : "purchase-invoices"
   );
   if (!list) throw new Response("Invoice list unavailable", { status: 500 });
-  const { client, companyId } = await authorize(request, list.gate);
+  const { client, companyId, userId } = await authorize(request, list.gate);
   const params = new URL(request.url).searchParams;
   const columns = await requestedColumns(client, companyId, side, params);
   params.delete("columns");
@@ -176,10 +176,12 @@ export async function loadInvoiceExportTable(
       }
     );
     if (page.error) throw page.error;
-    const enriched = await exportListRows(list, page.rows, {
-      client,
-      companyId
-    });
+    const enriched = await exportListRows(
+      list,
+      page.rows,
+      { client, companyId, userId },
+      columns.map(({ key }) => key)
+    );
     if (
       side === "purchase" &&
       columns.some(

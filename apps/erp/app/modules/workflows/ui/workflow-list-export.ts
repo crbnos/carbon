@@ -7,8 +7,12 @@
  * rows, by column id. The table exports them with these, and the background
  * CSV export writes the same values (`workflowsList.exportValues`).
  */
-type Row = { lastRun?: { status?: string | null } | null };
+type Row = {
+  lastRun?: { status?: string | null } | null;
+  publishedVersionId?: string | null;
+};
 
 export const WORKFLOW_LIST_EXPORT_VALUES = {
-  lastRun: (row: Row) => row.lastRun?.status ?? ""
+  lastRun: (row: Row) => row.lastRun?.status ?? "",
+  status: (row: Row) => (row.publishedVersionId ? "Published" : "Draft")
 } satisfies Record<string, (row: Row) => string>;

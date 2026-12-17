@@ -176,7 +176,7 @@ export function formatDateTimeInZone(
   }
 }
 
-// DST-correct because the offset is resolved at the instant, not "today"
+/** DST-correct because the offset is resolved at the instant, not "today" */
 export function getTimeZoneOffsetLabel(isoString: string, timeZone: string) {
   try {
     const instant = parseAbsolute(isoString, timeZone);
@@ -190,12 +190,14 @@ export function getTimeZoneOffsetLabel(isoString: string, timeZone: string) {
   }
 }
 
-// Relative distance between two `YYYY-MM-DD` calendar days, in the most
-// humane unit: exact days near the present ("in 8 days", with "today"/
-// "tomorrow"/"yesterday"), months beyond ~a month, years beyond ~a year —
-// never "589 days ago". The caller supplies `todayString` on whichever
-// calendar the date belongs to (company/location), so the flip happens at
-// business midnight.
+/**
+ * Relative distance between two `YYYY-MM-DD` calendar days, in the most
+ * humane unit: exact days near the present ("in 8 days", with "today"/
+ * "tomorrow"/"yesterday"), months beyond ~a month, years beyond ~a year —
+ * never "589 days ago". The caller supplies `todayString` on whichever
+ * calendar the date belongs to (company/location), so the flip happens at
+ * business midnight.
+ */
 export function formatRelativeCalendarDays(
   dateString: string,
   todayString: string,
@@ -217,10 +219,12 @@ export function formatRelativeCalendarDays(
   }
 }
 
-// Format a bare wall-clock time (`"HH:MM"` / `"HH:MM:SS"`, e.g. a shift start)
-// as a localized short time ("8:00 AM"). These carry no date or timezone, so
-// there is nothing to convert — the value is anchored to a fixed UTC instant
-// purely so `Intl` can format it, and formatted back in UTC to avoid any shift.
+/**
+ * Format a bare wall-clock time (`"HH:MM"` / `"HH:MM:SS"`, e.g. a shift start)
+ * as a localized short time ("8:00 AM"). These carry no date or timezone, so
+ * there is nothing to convert — the value is anchored to a fixed UTC instant
+ * purely so `Intl` can format it, and formatted back in UTC to avoid any shift.
+ */
 export function formatTimeOfDay(
   value?: string | null,
   locale?: string,

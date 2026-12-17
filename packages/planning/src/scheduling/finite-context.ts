@@ -4,6 +4,7 @@
 
 import { isOperationStarted } from "./apply-work-center-selections.ts";
 import type { CalendarWindow } from "./calendar-utils.ts";
+import { closeOutages } from "./machine-availability.ts";
 import type { MasterDataProvider } from "./master-data-provider.ts";
 import {
   buildAbsencesByEmployee,
@@ -13,9 +14,13 @@ import {
   buildPeopleByWorkCenter,
   extendWindowsByOvertime,
   subtractAbsences,
+  subtractDates,
   withHolidays
 } from "./people-utils.ts";
-import type { ResourceCapacityData } from "./slot-allocator.ts";
+import type {
+  ReservationInterval,
+  ResourceCapacityData
+} from "./slot-allocator.ts";
 import type { JobOperationDependency, ScheduledOperation } from "./types.ts";
 import type {
   FiniteSchedulingContext,
@@ -27,6 +32,9 @@ export const SCHEDULING_HORIZON_DAYS = 365;
 
 export type AvailabilityWindows = {
   workCenterIds: Set<string>;
+  /** The hours each work center is meant to run: its calendar, downtime ignored. */
+  workCenterCalendars: Map<string, CalendarWindow[]>;
+  /** The hours each work center can really run: the calendar less downtime. */
   workCenterAvailability: Map<string, CalendarWindow[]>;
   locationDefaultWindows: CalendarWindow[];
   rangeStart: number;
@@ -43,7 +51,9 @@ export type AvailabilityWindows = {
 export async function loadAvailabilityWindows(args: {
   provider: Pick<
     MasterDataProvider,
-    "getWorkCenterAvailability" | "getLocationCalendarWindows"
+    | "getWorkCenterCalendars"
+    | "getWorkCenterOutages"
+    | "getLocationCalendarWindows"
   >;
   workCenterSelector: WorkCenterSelector | null;
   operations: ScheduledOperation[];
@@ -75,25 +85,24 @@ export async function loadAvailabilityWindows(args: {
   const rangeStart = now;
   const rangeEnd = now + (SCHEDULING_HORIZON_DAYS + 7) * 24 * 3_600_000;
 
-  const [workCenterAvailability, locationDefaultWindows] = await Promise.all([
-    provider.getWorkCenterAvailability(
-      [...workCenterIds],
-      rangeStart,
-      rangeEnd
-    ),
-    // People with no employeeShift rows default to the job location's calendar
-    // (plant hours), not 24×7 — matching the default machine window so
-    // unconfigured labor is non-constraining within plant hours.
-    locationId
-      ? provider.getLocationCalendarWindows(locationId, rangeStart, rangeEnd)
-      : Promise.resolve<CalendarWindow[]>([
-          { start: rangeStart, end: rangeEnd }
-        ]) // rangeStart/rangeEnd are epoch-ms
-  ]);
+  const [workCenterCalendars, outages, locationDefaultWindows] =
+    await Promise.all([
+      provider.getWorkCenterCalendars([...workCenterIds], rangeStart, rangeEnd),
+      provider.getWorkCenterOutages([...workCenterIds], now, rangeEnd),
+      // People with no employeeShift rows default to the job location's calendar
+      // (plant hours), not 24×7 — matching the default machine window so
+      // unconfigured labor is non-constraining within plant hours.
+      locationId
+        ? provider.getLocationCalendarWindows(locationId, rangeStart, rangeEnd)
+        : Promise.resolve<CalendarWindow[]>([
+            { start: rangeStart, end: rangeEnd }
+          ]) // rangeStart/rangeEnd are epoch-ms
+    ]);
 
   return {
     workCenterIds,
-    workCenterAvailability,
+    workCenterCalendars,
+    workCenterAvailability: closeOutages(workCenterCalendars, outages),
     locationDefaultWindows,
     rangeStart,
     rangeEnd
@@ -202,18 +211,33 @@ export async function buildFiniteContext(args: {
     provider.getAlwaysOnWorkCenterIds(Array.from(workCenterIds))
   ]);
 
+  // Bookings per station, and per named person across ALL abilities.
+  // Legacy OperatorPool rows are ignored deliberately: they can't be
+  // attributed to a person, and they stop existing after each job's next
+  // replan (the reactive stale-wave refreshes everything).
+  const reservationsByWorkCenter = new Map<string, ReservationInterval[]>();
+  const reservationsByEmployee = new Map<string, ReservationInterval[]>();
+  for (const r of liveReservations) {
+    if (r.resourceKind === "OperatorPool") continue;
+    const byResource =
+      r.resourceKind === "WorkCenter"
+        ? reservationsByWorkCenter
+        : reservationsByEmployee;
+    const list = byResource.get(r.resourceId) ?? [];
+    list.push({
+      startAt: r.startAt,
+      endAt: r.endAt,
+      readableJobId: r.readableJobId
+    });
+    byResource.set(r.resourceId, list);
+  }
+
   const capacityByWorkCenter = new Map<string, ResourceCapacityData>();
   for (const wcId of workCenterIds) {
     capacityByWorkCenter.set(wcId, {
       workCenter: { id: wcId, alwaysOn: alwaysOnWorkCenterIds.has(wcId) },
       windows: workCenterAvailability.get(wcId) ?? [],
-      reservations: liveReservations
-        .filter((r) => r.resourceKind === "WorkCenter" && r.resourceId === wcId)
-        .map((r) => ({
-          startAt: r.startAt,
-          endAt: r.endAt,
-          readableJobId: r.readableJobId
-        }))
+      reservations: reservationsByWorkCenter.get(wcId) ?? []
     });
   }
 
@@ -237,21 +261,24 @@ export async function buildFiniteContext(args: {
   }
 
   // Absences subtract the person's availability on those dates everywhere —
-  // people-preferred and qualified-fallback paths alike
-  const absentByEmployee = withHolidays(
-    buildAbsencesByEmployee(absenceRows),
-    employeeIds,
-    holidayDates
-  );
-  for (const [employeeId, absentDates] of absentByEmployee) {
-    const windows = windowsByEmployee.get(employeeId);
-    if (windows) {
-      windowsByEmployee.set(
-        employeeId,
-        subtractAbsences(windows, absentDates, timeZone)
-      );
-    }
+  // people-preferred and qualified-fallback paths alike. A holiday closes the
+  // plant by the calendar day, as it closes the machines.
+  const absences = buildAbsencesByEmployee(absenceRows);
+  for (const [employeeId, windows] of windowsByEmployee) {
+    windowsByEmployee.set(
+      employeeId,
+      subtractDates(
+        subtractAbsences(
+          windows,
+          absences.get(employeeId) ?? new Set(),
+          timeZone
+        ),
+        holidayDates,
+        timeZone
+      )
+    );
   }
+  const absentByEmployee = withHolidays(absences, employeeIds, holidayDates);
 
   // An absent person is never that day's people
   const presentPeopleRows = peopleRows.filter(
@@ -287,25 +314,6 @@ export async function buildFiniteContext(args: {
       windows: windowsByEmployee.get(e.employeeId) ?? locationDefaultWindows
     });
     employeesByAbility.set(e.abilityId, list);
-  }
-
-  // Named-person bookings across ALL abilities, keyed by employee id.
-  // Legacy OperatorPool rows are ignored deliberately: they can't be
-  // attributed to a person, and they stop existing after each job's next
-  // replan (the reactive stale-wave refreshes everything).
-  const reservationsByEmployee = new Map<
-    string,
-    { startAt: number; endAt: number; readableJobId?: string }[]
-  >();
-  for (const r of liveReservations) {
-    if (r.resourceKind !== "Employee") continue;
-    const list = reservationsByEmployee.get(r.resourceId) ?? [];
-    list.push({
-      startAt: r.startAt,
-      endAt: r.endAt,
-      readableJobId: r.readableJobId
-    });
-    reservationsByEmployee.set(r.resourceId, list);
   }
 
   return {

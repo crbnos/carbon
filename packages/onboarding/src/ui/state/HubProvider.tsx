@@ -83,8 +83,10 @@ function useHubStoreApi(): HubStore {
   return store;
 }
 
-// Generic selector hook. Prefer the named hooks below; reach for this for ad-hoc
-// slices. Keep selectors returning primitives or stable refs (see useRows).
+/**
+ * Generic selector hook. Prefer the named hooks below; reach for this for ad-hoc
+ * slices. Keep selectors returning primitives or stable refs (see useRows).
+ */
 export function useHub<T>(selector: (s: HubState) => T): T {
   return useStore(useHubStoreApi(), selector);
 }
@@ -94,19 +96,23 @@ export const usePreviewing = () => useHub((s) => s.previewing);
 export const useIsInternal = () => useHub((s) => s.isInternal);
 export const useTier = () => useHub((s) => s.tier);
 export const useHubStatus = () => useHub((s) => s.status);
-// The staff-editable exclusions every view filters by.
+/** The staff-editable exclusions every view filters by. */
 export const useExclusions = () => useHub((s) => s.exclusions);
 export const useContacts = () => useHub((s) => s.contacts);
 export const useSignals = () => useHub((s) => s.signals);
 export const useCheckMap = () => useHub((s) => s.checkMap);
 export const useFieldMap = () => useHub((s) => s.fieldMap);
-// Resolve a deep link to the ERP screen for a stable screen key (or undefined).
+/**
+ * Resolve a deep link to the ERP screen for a stable screen key (or undefined).
+ */
 export const useResolveScreenUrl = () => useHub((s) => s.resolveScreenUrl);
-// Resolve a training video key to a watch URL (or undefined).
+/** Resolve a training video key to a watch URL (or undefined). */
 export const useResolveVideoUrl = () => useHub((s) => s.resolveVideoUrl);
 
-// Custom rows for one collection. Selects the stable `rows` ref and filters in a
-// memo so the selector never returns a fresh array (which would thrash useStore).
+/**
+ * Custom rows for one collection. Selects the stable `rows` ref and filters in a
+ * memo so the selector never returns a fresh array (which would thrash useStore).
+ */
 export function useRows(collection: string) {
   const rows = useHub((s) => s.rows);
   return useMemo(
@@ -115,7 +121,9 @@ export function useRows(collection: string) {
   );
 }
 
-// Typed write helpers over the raw dispatch. Every call is a server round-trip.
+/**
+ * Typed write helpers over the raw dispatch. Every call is a server round-trip.
+ */
 export function useHubActions() {
   const dispatch = useHub((s) => s.dispatch);
   return useMemo(

@@ -17,11 +17,7 @@ import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, type Selectable, sql } from "kysely";
-import {
-  type CalendarWindow,
-  expandEmployeeShifts,
-  subtractIntervals
-} from "./calendar-utils.ts";
+import { type CalendarWindow, expandEmployeeShifts } from "./calendar-utils.ts";
 import {
   businessDayFromMs,
   msToInstantIso,
@@ -31,6 +27,7 @@ import {
 } from "./date-utils.ts";
 import {
   closeHolidays,
+  closeOutages,
   downtimeOutages,
   type LadderShiftRow,
   resolveLocationWindows,
@@ -96,24 +93,14 @@ export type ActiveWorkCenter = {
   locationId: string | null;
 };
 
+/** What the dispatch order reads of an operation (`sortOperationsByPriority`). */
 export type CrossJobOperation = {
   id: string | null;
-  dueDate: string | null;
   startDate: string | null;
-  priority: number | null;
   deadlineType: Database["public"]["Enums"]["deadlineType"] | null;
   jobPriority: number | null;
   workCenterId: string | null;
-  createdAt: Date | string | null;
   projectedCompletionAt: Date | string | null;
-  setupTime: number | null;
-  setupUnit: Database["public"]["Enums"]["factor"] | null;
-  laborTime: number | null;
-  laborUnit: Database["public"]["Enums"]["factor"] | null;
-  machineTime: number | null;
-  machineUnit: Database["public"]["Enums"]["factor"] | null;
-  operationQuantity: number | null;
-  operationLeadTime: number | null;
   operationType?: Database["public"]["Enums"]["operationType"] | null;
 };
 
@@ -229,7 +216,23 @@ export interface MasterDataProvider {
   /**
    * Machine-availability ladder per work center: explicit workCenterShift rows
    * → the location's shifts → a stock Mon–Fri 08:00–16:00 week; or one open
-   * window for an `alwaysOn` machine. Returns id → open windows.
+   * window for an `alwaysOn` machine. Holidays are closed; downtime is NOT
+   * subtracted. Returns id → the hours the work center is meant to run.
+   */
+  getWorkCenterCalendars(
+    workCenterIds: string[],
+    rangeStart: number,
+    rangeEnd: number
+  ): Promise<Map<string, CalendarWindow[]>>;
+  /** Open maintenance outages per work center at `now` (`downtimeOutages`). */
+  getWorkCenterOutages(
+    workCenterIds: string[],
+    now: number,
+    rangeEnd: number
+  ): Promise<Map<string, CalendarWindow[]>>;
+  /**
+   * The calendars less the outages: the hours a work center can really run.
+   * `rangeStart` is the run's now.
    */
   getWorkCenterAvailability(
     workCenterIds: string[],
@@ -331,6 +334,40 @@ type JobPreload = {
  * job-method-tree RPC). Queries are moved verbatim from the engine,
  * work-center selector, assembly handler, and material manager.
  */
+/**
+ * The value of each id, from `cache` under `key(id)`. The ids not cached yet
+ * are loaded in one `loadMissing` call, and each is cached on its own.
+ */
+export async function cachedPerId<V>(
+  cache: Map<string, Promise<unknown>>,
+  ids: string[],
+  key: (id: string) => string,
+  loadMissing: (missing: string[]) => Promise<Map<string, V>>
+): Promise<Map<string, V>> {
+  const missing = ids.filter((id) => !cache.has(key(id)));
+  if (missing.length > 0) {
+    const loaded = loadMissing(missing);
+    for (const id of missing) {
+      cache.set(
+        key(id),
+        loaded.then((values) => values.get(id))
+      );
+    }
+  }
+  // All at once: awaited one by one, the first failure would leave the
+  // other entries' rejections unobserved, and Node exits on those.
+  const entries = (await Promise.all(ids.map((id) => cache.get(key(id))))) as (
+    | V
+    | undefined
+  )[];
+  const result = new Map<string, V>();
+  ids.forEach((id, i) => {
+    const value = entries[i];
+    if (value) result.set(id, value);
+  });
+  return result;
+}
+
 export class KyselyMasterDataProvider implements MasterDataProvider {
   private db: Kysely<DB>;
   private client: SupabaseClient<Database>;
@@ -719,22 +756,11 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
       .innerJoin("job as j", "j.id", "jo.jobId")
       .select([
         "jo.id",
-        "jo.dueDate",
         "jo.startDate",
-        "jo.priority",
         "j.deadlineType",
         "j.priority as jobPriority",
         "jo.workCenterId",
-        "jo.createdAt",
         "jo.projectedCompletionAt",
-        "jo.setupTime",
-        "jo.setupUnit",
-        "jo.laborTime",
-        "jo.laborUnit",
-        "jo.machineTime",
-        "jo.machineUnit",
-        "jo.operationQuantity",
-        "jo.operationLeadTime",
         "jo.operationType"
       ])
       .where("jo.companyId", "=", this.companyId)
@@ -905,28 +931,11 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
       if (!op) continue;
       run.placedOperations.set(id, {
         id,
-        dueDate:
-          placement.dueDate !== undefined
-            ? (placement.dueDate as string | null)
-            : (op.dueDate as string | null),
         startDate: placement.startDate as string | null,
-        priority:
-          placement.priority !== undefined
-            ? (placement.priority as number)
-            : op.priority,
         deadlineType: job.deadlineType ?? null,
         jobPriority: job.priority ?? null,
         workCenterId: placement.workCenterId as string | null,
-        createdAt: op.createdAt,
         projectedCompletionAt: placement.projectedCompletionAt as string | null,
-        setupTime: op.setupTime,
-        setupUnit: op.setupUnit,
-        laborTime: op.laborTime,
-        laborUnit: op.laborUnit,
-        machineTime: op.machineTime,
-        machineUnit: op.machineUnit,
-        operationQuantity: op.operationQuantity,
-        operationLeadTime: op.operationLeadTime,
         operationType: op.operationType
       });
     }
@@ -1068,23 +1077,20 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
     });
   }
 
-  getAlwaysOnWorkCenterIds(workCenterIds: string[]): Promise<Set<string>> {
-    return this.cached(
-      `alwaysOnWorkCenters:${[...workCenterIds].sort().join(",")}`,
-      async () => {
-        const result = new Set<string>();
-        if (workCenterIds.length === 0) return result;
-        const rows = await this.db
-          .selectFrom("workCenter")
-          .select("id")
-          .where("id", "in", workCenterIds)
-          .where("companyId", "=", this.companyId)
-          .where("alwaysOn", "=", true)
-          .execute();
-        for (const r of rows) result.add(r.id);
-        return result;
-      }
-    );
+  async getAlwaysOnWorkCenterIds(
+    workCenterIds: string[]
+  ): Promise<Set<string>> {
+    // One read for the company: each job of a run asks about another set.
+    const alwaysOn = await this.cached("alwaysOnWorkCenters", async () => {
+      const rows = await this.db
+        .selectFrom("workCenter")
+        .select("id")
+        .where("companyId", "=", this.companyId)
+        .where("alwaysOn", "=", true)
+        .execute();
+      return new Set(rows.map((row) => row.id));
+    });
+    return new Set(workCenterIds.filter((id) => alwaysOn.has(id)));
   }
 
   async getProcessRequirements(
@@ -1200,31 +1206,13 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
     // year of shifts is the costly part of each job's context.
     const key = (id: string) =>
       `employeeWindows:${id}:${rangeStart}:${rangeEnd}`;
-    const missing = employeeIds.filter((id) => !cache.has(key(id)));
-    if (missing.length > 0) {
-      // Straight to the read: only the expanded windows are cached, not the
-      // raw rows again under a key per missing set.
-      const loaded = this.loadEmployeeShiftWindows(missing).then((rows) =>
+    // Straight to the read: only the expanded windows are cached, not the
+    // raw rows again under a key per missing set.
+    return cachedPerId(cache, employeeIds, key, (missing) =>
+      this.loadEmployeeShiftWindows(missing).then((rows) =>
         expandEmployeeShifts(rows, rangeStart, rangeEnd)
-      );
-      for (const id of missing) {
-        cache.set(
-          key(id),
-          loaded.then((windows) => windows.get(id))
-        );
-      }
-    }
-    // All at once: awaited one by one, the first failure would leave the
-    // other entries' rejections unobserved, and Node exits on those.
-    const entries = (await Promise.all(
-      employeeIds.map((id) => cache.get(key(id)))
-    )) as (CalendarWindow[] | undefined)[];
-    const result = new Map<string, CalendarWindow[]>();
-    employeeIds.forEach((id, i) => {
-      const windows = entries[i];
-      if (windows) result.set(id, windows);
-    });
-    return result;
+      )
+    );
   }
 
   private async loadEmployeeShiftWindows(
@@ -1321,48 +1309,35 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
     rangeStart: number,
     rangeEnd: number
   ): Promise<Map<string, CalendarWindow[]>> {
+    const [calendars, outages] = await Promise.all([
+      this.getWorkCenterCalendars(workCenterIds, rangeStart, rangeEnd),
+      this.getWorkCenterOutages(workCenterIds, rangeStart, rangeEnd)
+    ]);
+    return closeOutages(calendars, outages);
+  }
+
+  async getWorkCenterCalendars(
+    workCenterIds: string[],
+    rangeStart: number,
+    rangeEnd: number
+  ): Promise<Map<string, CalendarWindow[]>> {
     if (workCenterIds.length === 0) {
       return new Map();
     }
     const cache = this.companyCache;
     if (!cache) {
-      return this.loadWorkCenterAvailability(
-        workCenterIds,
-        rangeStart,
-        rangeEnd
-      );
+      return this.loadWorkCenterCalendars(workCenterIds, rangeStart, rangeEnd);
     }
     // Cached per work center: jobs in a batch ask for overlapping sets, and a
-    // work center's windows do not depend on which others were asked for.
+    // work center's calendar does not depend on which others were asked for.
     const key = (id: string) =>
-      `workCenterAvailability:${id}:${rangeStart}:${rangeEnd}`;
-    const missing = workCenterIds.filter((id) => !cache.has(key(id)));
-    if (missing.length > 0) {
-      const loaded = this.loadWorkCenterAvailability(
-        missing,
-        rangeStart,
-        rangeEnd
-      );
-      for (const id of missing) {
-        cache.set(
-          key(id),
-          loaded.then((windows) => windows.get(id))
-        );
-      }
-    }
-    // All at once, as in getEmployeeAvailability: no rejection left unobserved.
-    const entries = (await Promise.all(
-      workCenterIds.map((id) => cache.get(key(id)))
-    )) as (CalendarWindow[] | undefined)[];
-    const result = new Map<string, CalendarWindow[]>();
-    workCenterIds.forEach((id, i) => {
-      const windows = entries[i];
-      if (windows) result.set(id, windows);
-    });
-    return result;
+      `workCenterCalendar:${id}:${rangeStart}:${rangeEnd}`;
+    return cachedPerId(cache, workCenterIds, key, (missing) =>
+      this.loadWorkCenterCalendars(missing, rangeStart, rangeEnd)
+    );
   }
 
-  private async loadWorkCenterAvailability(
+  private async loadWorkCenterCalendars(
     workCenterIds: string[],
     rangeStart: number,
     rangeEnd: number
@@ -1446,7 +1421,7 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
       this.expandShiftDays(r).map((d) => ({ ...d, locationId: r.locationId }))
     );
 
-    const windowsMap = closeHolidays({
+    return closeHolidays({
       windowsByWorkCenter: resolveWorkCenterWindows({
         workCenters,
         workCenterShiftRows,
@@ -1457,37 +1432,31 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
       workCenters,
       holidayDates: await this.getHolidayDates(rangeStart, rangeEnd)
     });
-
-    // Machine downtime: subtract open maintenance dispatches flagged
-    // takesWorkCenterOffline from the resolved windows (derived, not stored —
-    // completing the dispatch restores the hours at the next regen). Even an
-    // alwaysOn machine is subtracted: a broken lights-out machine is still down.
-    const outagesByWc = await this.loadDowntimeOutages(workCenterIds, rangeEnd);
-    for (const [wcId, outages] of outagesByWc) {
-      const windows = windowsMap.get(wcId);
-      if (windows) {
-        windowsMap.set(wcId, subtractIntervals(windows, outages));
-      }
-    }
-
-    return windowsMap;
   }
 
   /**
    * Outage windows per work center from OPEN maintenance dispatches flagged
-   * takesWorkCenterOffline. One dispatch is down from
-   * (actualStartTime ?? plannedStartTime ?? createdAt) to
-   * (actualEndTime ?? plannedEndTime ?? rangeEnd — open-ended = down to the
-   * horizon), and applies to its own workCenterId AND every joined work center.
-   * Two selects (no per-WC queries).
+   * takesWorkCenterOffline (derived, not stored — completing the dispatch
+   * restores the hours at the next regen). `downtimeOutages` has the rule.
    */
-  private async loadDowntimeOutages(
+  async getWorkCenterOutages(
     workCenterIds: string[],
+    now: number,
     rangeEnd: number
   ): Promise<Map<string, CalendarWindow[]>> {
-    const outagesByWc = new Map<string, CalendarWindow[]>();
-    if (workCenterIds.length === 0) return outagesByWc;
+    if (workCenterIds.length === 0) return new Map();
+    return downtimeOutages({
+      ...(await this.cached("offlineDispatches", () =>
+        this.loadOfflineDispatches()
+      )),
+      workCenterIds,
+      now,
+      rangeEnd
+    });
+  }
 
+  /** The company's open offline dispatches; two selects, no per-WC queries. */
+  private async loadOfflineDispatches() {
     const dispatches = await this.db
       .selectFrom("maintenanceDispatch")
       .select([
@@ -1497,16 +1466,18 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
         "plannedEndTime",
         "actualStartTime",
         "actualEndTime",
-        "createdAt"
+        "createdAt",
+        "status",
+        "oeeImpact"
       ])
       .where("companyId", "=", this.companyId)
       .where("takesWorkCenterOffline", "=", true)
       .where("status", "not in", ["Completed", "Cancelled"])
       .execute();
-    if (dispatches.length === 0) return outagesByWc;
+    if (dispatches.length === 0) return { dispatches, dispatchWorkCenters: [] };
 
     // The work centers each dispatch takes offline via the join table.
-    const joinRows = await this.db
+    const dispatchWorkCenters = await this.db
       .selectFrom("maintenanceDispatchWorkCenter")
       .select(["maintenanceDispatchId", "workCenterId"])
       .where(
@@ -1515,12 +1486,7 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
         dispatches.map((d) => d.id)
       )
       .execute();
-    return downtimeOutages({
-      dispatches,
-      dispatchWorkCenters: joinRows,
-      workCenterIds,
-      rangeEnd
-    });
+    return { dispatches, dispatchWorkCenters };
   }
 
   async getLocationCalendarWindows(

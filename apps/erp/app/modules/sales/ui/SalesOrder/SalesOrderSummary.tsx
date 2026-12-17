@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getSalesOrderLineTotal } from "@carbon/documents/utils";
+import {
+  getSalesOrderLinePartNumber,
+  getSalesOrderLineTotal
+} from "@carbon/documents/utils";
 import {
   Badge,
   Button,
@@ -52,7 +55,7 @@ import {
   LuTriangleAlert
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { CustomerAvatar, DateTime, Hyperlink, MethodIcon } from "~/components";
+import { DateTime, Hyperlink, MethodIcon } from "~/components";
 import { Confirm } from "~/components/Modals";
 import Money from "~/components/Money";
 import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
@@ -203,9 +206,6 @@ const SalesOrderSummary = ({
               <CardTitle>{routeData?.salesOrder.salesOrderId}</CardTitle>
             </div>
             <div className="flex flex-col gap-1 items-end max-md:w-full max-md:min-w-0 max-md:items-start max-md:[&>*]:max-w-full max-md:[&_span]:truncate">
-              <CustomerAvatar
-                customerId={routeData?.salesOrder.customerId ?? null}
-              />
               {routeData?.salesOrder?.orderDate && (
                 <span className="text-xs text-muted-foreground tracking-tight">
                   <Trans>Ordered</Trans>{" "}
@@ -423,7 +423,7 @@ function LineItems({
               title={
                 line.salesOrderLineType === "Fixed Asset"
                   ? line.assetReadableId || t`Fixed Asset`
-                  : line.itemReadableId
+                  : getSalesOrderLinePartNumber(line)
               }
               value={
                 <Money
@@ -461,11 +461,14 @@ function LineItems({
         if (!line.id) return null;
 
         const isMade = line.methodType === "Make to Order";
-        const title =
-          line.salesOrderLineType === "Fixed Asset"
-            ? (line as any).assetReadableId || "Fixed Asset"
-            : line.itemReadableId;
-        const description = distinctItemText(title, line.description);
+        const isFixedAsset = line.salesOrderLineType === "Fixed Asset";
+        const title = isFixedAsset
+          ? (line as any).assetReadableId || "Fixed Asset"
+          : getSalesOrderLinePartNumber(line);
+        const description = distinctItemText(
+          isFixedAsset ? title : line.itemReadableId,
+          line.description
+        );
         const lineName = title ?? "";
 
         const isService = line.salesOrderLineType === "Service";

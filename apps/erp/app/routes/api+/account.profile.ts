@@ -16,7 +16,7 @@ import { z } from "zod";
 
 const logger = getLogger("erp", "account-profile");
 
-// Data and writes for the Profile pane of the account settings modal.
+/** Data and writes for the Profile pane of the account settings modal. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, userId, api } = await authorize(request);
   const user = await api.users.getAccount({ id: userId });

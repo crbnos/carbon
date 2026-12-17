@@ -8,7 +8,7 @@ import { toast, toastError } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import { useFetcher, useNavigate } from "react-router";
-import { getIntegrationError } from "~/modules/settings/integration-errors";
+import { getIntegrationError } from "~/modules/settings/settings.utils";
 import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "settings", "integrations");
@@ -35,7 +35,7 @@ export type InstallableIntegration = {
  */
 export function startOAuthConnect(integrationId: string, mode?: string) {
   const url = new URL(
-    `/api/integrations/${integrationId}/connect`,
+    path.to.api.integrationOAuthConnect(integrationId),
     window.location.origin
   );
   if (mode) url.searchParams.set("mode", mode);

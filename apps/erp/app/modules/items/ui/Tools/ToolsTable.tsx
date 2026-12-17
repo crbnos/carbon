@@ -78,6 +78,7 @@ import {
   itemTrackingTypes
 } from "../../items.models";
 import type { ToolListItem } from "../../types";
+import { ITEM_LIST_EXPORT_VALUES } from "../item-list-export";
 
 type ToolsTableProps = {
   data: ToolListItem[];
@@ -162,13 +163,13 @@ const ToolsTable = memo((props: ToolsTableProps) => {
           icon: <LuBookMarked />,
           // The accessor is the raw item id — export the readable id
           // the cell shows instead of a UUID.
-          exportValue: (row) => row.readableIdWithRevision ?? null
+          exportValue: ITEM_LIST_EXPORT_VALUES.id
         }
       },
       exportOnlyColumn<ToolListItem>({
         id: "itemName",
         header: t`Item Name`,
-        value: (row) => row.name ?? null
+        value: ITEM_LIST_EXPORT_VALUES.itemName
       }),
       {
         accessorKey: "description",

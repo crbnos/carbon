@@ -2,12 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ForbiddenError,
-  InvalidInputError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
+import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
   type Permissions,
@@ -23,14 +18,25 @@ import {
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RateLimitedRefusal,
+  RuleRefusal,
+  refusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import {
   type Actor,
-  type CarbonError,
   createServiceContext,
   NO_ORIGIN,
   readRowRequirement,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { attempt, serverFnRefusal } from "@carbon/api/service-tools.server";
+import { attempt } from "@carbon/api/service-tools.server";
 import {
   itemLedgerInStripes,
   loadProjectStock,
@@ -42,14 +48,18 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   type AnyPostgresClient,
+  Constants,
   type Database,
   getLocationOwnTimeZone,
+  getPlanningWeekStartDay,
   isKysely,
   type Json,
   PERIOD_LOCK_KEY,
+  type WeekStartDay,
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
+  type AccessRequirement,
   type AnyOfGate,
   admits,
   ITEM_TYPE_PAGES,
@@ -82,9 +92,9 @@ import { TEMPLATE_ASSET_PREFIX } from "@carbon/database/dataset-assets";
 import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
-  journalPostingStatus,
   type OptionalDefaultRole,
   readAccountingCutoverDate,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
@@ -93,6 +103,13 @@ import {
   accountTypeFromClass,
   isAccountClass
 } from "@carbon/database/ledger";
+import {
+  makeMethodStatus,
+  quoteStatus,
+  salesRfqStatus,
+  supplierSupplierStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
 import {
   type BinStock,
   chooseHeldStockBin,
@@ -109,7 +126,8 @@ import {
   assertBalanced,
   deriveRate,
   EPSILON,
-  round
+  round,
+  isBalanced
 } from "@carbon/database/precision";
 import { quoteToOrderPriceTrace } from "@carbon/database/price-trace";
 import {
@@ -135,10 +153,20 @@ import {
 import {
   roundSalesPostingAmounts,
   type SalesPostingAmountsInput,
-  salesTaxableBase,
-  type SalesPostingAccount
+  salesTaxableBase
 } from "@carbon/database/sales-posting-amounts";
+import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import { getNextSequence } from "@carbon/database/sequence";
+import {
+  activationRefusalMessage,
+  binShortfall,
+  getMethodPartsMissingPullFrom,
+  getStrictBackflushSettings,
+  pullFromStorageUnit,
+  strictBackflushLockKey,
+  summarizeList
+} from "@carbon/database/strict-backflush";
 import {
   type CurrencyRate,
   convertUnitPrice,
@@ -164,6 +192,7 @@ import {
   ImplementationHubEmail,
   SalesOrderEmail
 } from "@carbon/documents/email";
+import { Email, resolveEmailDelivery } from "@carbon/ee/email/delivery";
 import { type SyncedEntityType, syncedEntities } from "@carbon/ee/issue-sync";
 import {
   ERP_URL,
@@ -177,9 +206,16 @@ import {
   storage
 } from "@carbon/files";
 import { parseCsv } from "@carbon/files/csv";
-import { TiptapText } from "@carbon/files/markdown";
+import {
+  type JSONContent,
+  linkPartMentions,
+  partMentionRefs,
+  TiptapText
+} from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { redis } from "@carbon/kv";
+import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
@@ -189,9 +225,13 @@ import { credit, debit } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
-import { datetime } from "@carbon/utils/datetime";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
 import { settleQuantity } from "@carbon/utils/entity-drain";
-import { getReadableIdWithRevision } from "@carbon/utils/items";
+import { STRIPE_SEND_SANDBOX_BLOCKED } from "@carbon/utils/invoice-send";
+import {
+  getReadableIdWithRevision,
+  resolveItemRefs
+} from "@carbon/utils/items";
 import {
   generateLeasePayments,
   type LeasePaymentRowInput,
@@ -209,22 +249,25 @@ import {
   type CalendarDate,
   endOfMonth,
   parseDate,
-  startOfMonth,
-  startOfWeek
+  startOfMonth
 } from "@internationalized/date";
 import type {
   PostgrestResponse,
   PostgrestSingleResponse,
   SupabaseClient
 } from "@supabase/supabase-js";
-import { type Selectable, sql, type Transaction } from "kysely";
+import type { Insertable, Selectable } from "kysely";
+import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { createCookieSessionStorage, data } from "react-router";
 import { z } from "zod";
+import { JOURNAL_BALANCE_TOLERANCE } from "~/modules/accounting/accounting.models";
 import {
   getCurrencyByCode,
-  getPaymentTermsList
+  getPaymentTermsList,
+  postJournalEntry,
+  saveJournalEntryWithLines
 } from "~/modules/accounting/accounting.service";
 import {
   decideLineTax,
@@ -232,13 +275,16 @@ import {
   itemTaxDecision,
   type LineTax,
   newPurchaseLineTax,
-  noRateInForceMessage
+  noRateInForceMessage,
+  hasAccountingCutover,
+  periodPostingRefusal,
+  parseTrialBalanceAmount
 } from "~/modules/accounting/accounting.utils";
-import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import {
   loadReturnLineJobs,
   SHIP_BACK_JOB_STATUSES
-} from "~/modules/inventory/shipment-service-return";
+} from "~/modules/inventory/inventory.service";
+import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import type {
   PurchasePostingAmounts,
   PurchasePostingLine
@@ -267,7 +313,6 @@ import {
   getSalesOrderCustomerDetails,
   getSalesOrderLines
 } from "~/modules/sales/sales.service";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
@@ -279,16 +324,16 @@ import {
   setGenericQueryFilters
 } from "~/utils/query";
 import type { CustomFieldsTableType } from "../settings/types";
-import { importJournalEntries } from "./journal-entry-import";
-import { importPayrollTotals } from "./payroll-total-import";
 import {
   type assignableTables,
   methodItemType,
   type NoteField,
   type NoteTable,
+  type noteFields,
   operationTypes,
   type standardFactorType,
-  toTiptapDoc
+  toTiptapDoc,
+  journalEntryImportStatuses
 } from "./shared.models";
 import {
   flatChargeShare,
@@ -296,7 +341,6 @@ import {
   salesRfqToQuotePermission,
   supplierQuoteToPurchaseOrderPermission
 } from "./shared.utils";
-import { assertMethodHasPullFrom, isStrictBackflush } from "./strict-backflush";
 import type { ItemModelUpload, MethodRowsAdded } from "./types";
 
 const logger = getLogger("erp", "shared");
@@ -409,6 +453,11 @@ export async function getBase64ImageFromSupabase(
 
 export async function getCountries(client: SupabaseClient<Database>) {
   return client.from("country").select("*").order("name");
+}
+
+/** Every ISO currency, by name. */
+export async function getCurrencyCodes(client: SupabaseClient<Database>) {
+  return client.from("currencyCode").select("code, name").order("name");
 }
 
 /**
@@ -597,7 +646,7 @@ export const CUSTOMER_PORTALS_PAGING: Paging = {
 export async function getCustomerPortals(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   // Joined for the search, which matches the customer's name. Every portal
   // has its customer (the form requires one), so the inner join drops none.
@@ -652,7 +701,7 @@ export async function upsertSavedView(
     type: "Public" | "Private";
     filters?: string[];
     sorts?: string[];
-    columnPinning?: Record<string, boolean>;
+    columnPinning?: Json;
     columnVisibility?: Record<string, boolean>;
     columnOrder?: string[];
     userId: string;
@@ -722,7 +771,7 @@ export async function reorderSavedViews(
       trx
     );
     if (rows.length !== updates.length) {
-      throw new NotFoundError("Saved view not found");
+      throw new NotFoundRefusal({ message: "Saved view not found" });
     }
   });
 }
@@ -757,7 +806,7 @@ export async function getEnforcementRules(
   family: EnforcementRuleFamily,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     targetType?:
       | Database["public"]["Enums"]["enforcementRuleTargetType"]
       | null;
@@ -947,6 +996,184 @@ export async function assign(
     .select("id");
 }
 
+type NotesWrite<T extends NoteTable> = {
+  id: string;
+  companyId: string;
+  values: { [F in (typeof noteFields)[T][number]]?: NonNullable<Json> } & {
+    updatedBy: string;
+    updatedAt: string;
+  };
+};
+
+const notesWriters = {
+  salesRfq: (client, { id, companyId, values }) =>
+    client
+      .from("salesRfq")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesRfqLine: (client, { id, companyId, values }) =>
+    client
+      .from("salesRfqLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  quote: (client, { id, companyId, values }) =>
+    client
+      .from("quote")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  quoteLine: (client, { id, companyId, values }) =>
+    client
+      .from("quoteLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesOrder: (client, { id, companyId, values }) =>
+    client
+      .from("salesOrder")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesOrderLine: (client, { id, companyId, values }) =>
+    client
+      .from("salesOrderLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesInvoice: (client, { id, companyId, values }) =>
+    client
+      .from("salesInvoice")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  salesInvoiceLine: (client, { id, companyId, values }) =>
+    client
+      .from("salesInvoiceLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchasingRfq: (client, { id, companyId, values }) =>
+    client
+      .from("purchasingRfq")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchasingRfqLine: (client, { id, companyId, values }) =>
+    client
+      .from("purchasingRfqLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  supplierQuote: (client, { id, companyId, values }) =>
+    client
+      .from("supplierQuote")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  supplierQuoteLine: (client, { id, companyId, values }) =>
+    client
+      .from("supplierQuoteLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseOrder: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseOrder")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseOrderLine: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseOrderLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseInvoice: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseInvoice")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  purchaseInvoiceLine: (client, { id, companyId, values }) =>
+    client
+      .from("purchaseInvoiceLine")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  receipt: (client, { id, companyId, values }) =>
+    client
+      .from("receipt")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  shipment: (client, { id, companyId, values }) =>
+    client
+      .from("shipment")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  job: (client, { id, companyId, values }) =>
+    client
+      .from("job")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  item: (client, { id, companyId, values }) =>
+    client
+      .from("item")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  fixedAsset: (client, { id, companyId, values }) =>
+    client
+      .from("fixedAsset")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  pickingList: (client, { id, companyId, values }) =>
+    client
+      .from("pickingList")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id"),
+  stockTransfer: (client, { id, companyId, values }) =>
+    client
+      .from("stockTransfer")
+      .update(values)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+} satisfies {
+  [T in NoteTable]: (
+    client: SupabaseClient<Database>,
+    write: NotesWrite<T>
+  ) => PromiseLike<unknown>;
+};
+
 /**
  * Replaces one notes field of a record, as the caller: row-level security
  * decides what they may change. Markdown text becomes the editor's document;
@@ -964,18 +1191,20 @@ export async function setRecordNotes(
   }
 ) {
   const { table, id, field, text, companyId, userId } = args;
-  // Every notes table has `id`, `companyId` and the audit columns; one stands
-  // in for the union, and `noteFields` pins the field to a column of the table.
-  return client
-    .from(table as "job")
-    .update({
-      [field]: text.trim() ? TiptapText(text).toDocument() : {},
-      updatedBy: userId,
-      updatedAt: datetime.timestamp()
-    } as never)
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id");
+  const doc: NonNullable<Json> = text.trim()
+    ? TiptapText(text).toDocument()
+    : {};
+  const notes =
+    field === "notes"
+      ? { notes: doc }
+      : field === "internalNotes"
+        ? { internalNotes: doc }
+        : { externalNotes: doc };
+  return notesWriters[table](client, {
+    id,
+    companyId,
+    values: { ...notes, updatedBy: userId, updatedAt: datetime.timestamp() }
+  });
 }
 
 type StandardFactor = (typeof standardFactorType)[number];
@@ -1068,7 +1297,7 @@ export function fillOperationStandards<T extends OperationStandards>(
 export async function withOperationStandards<T extends OperationStandards>(
   ctx: ServiceContext,
   operation: T
-): Promise<(T & FilledStandards) | CarbonError> {
+): Promise<(T & FilledStandards) | ServiceError> {
   const db = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const [process, workCenters, supplierProcess] = await Promise.all([
@@ -1103,9 +1332,13 @@ export async function withOperationStandards<T extends OperationStandards>(
   ]);
   const failed = process.error ?? workCenters.error ?? supplierProcess?.error;
   if (failed) {
-    return ctx.error("internal", "Failed to read the process defaults", failed);
+    return new InternalFailure({
+      message: "Failed to read the process defaults",
+      cause: failed
+    });
   }
-  if (!process.data) return ctx.error("notFound", "Process not found");
+  if (!process.data)
+    return new NotFoundRefusal({ message: "Process not found" });
 
   const centers = (workCenters.data ?? []).map((row) =>
     "workCenter" in row
@@ -1113,7 +1346,7 @@ export async function withOperationStandards<T extends OperationStandards>(
       : (row as WorkCenterStandards)
   );
   if (operation.workCenterId && centers.length === 0) {
-    return ctx.error("notFound", "Work center not found");
+    return new NotFoundRefusal({ message: "Work center not found" });
   }
   return fillOperationStandards(operation, {
     processStandardFactor: process.data.defaultStandardFactor,
@@ -1121,6 +1354,9 @@ export async function withOperationStandards<T extends OperationStandards>(
     supplierProcess: supplierProcess?.data ?? null
   });
 }
+
+// One lookup per column, each bounded: an instruction names a handful of parts.
+const MAX_PART_LINKS = 100;
 
 /**
  * The stored work instruction for Markdown text. Empty text is `{}`, as the
@@ -1131,9 +1367,67 @@ export function workInstructionFromText(text: string) {
 }
 
 /**
+ * The document with each `@[part number]` turned into the part link the
+ * editor's `@` writes. A number that names no part of the company, or a bare
+ * number with several revisions, refuses the whole text.
+ */
+async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
+  const refs = partMentionRefs(doc);
+  if (refs.length === 0) return doc;
+  if (refs.length > MAX_PART_LINKS) {
+    return new ValidationRefusal({
+      message: `A work instruction links at most ${MAX_PART_LINKS} parts`
+    });
+  }
+  const columns = "id, name, readableId, readableIdWithRevision";
+  const [byRevision, byNumber] = await Promise.all([
+    ctx.asCaller.supabase
+      .from("item")
+      .select(columns)
+      .eq("companyId", ctx.company.id)
+      .in("readableIdWithRevision", refs),
+    ctx.asCaller.supabase
+      .from("item")
+      .select(columns)
+      .eq("companyId", ctx.company.id)
+      .in("readableId", refs)
+  ]);
+  const failed = byRevision.error ?? byNumber.error;
+  if (failed) {
+    return new InternalFailure({
+      message: "Failed to look up the linked parts",
+      cause: failed
+    });
+  }
+  const items = new Map(
+    [...(byRevision.data ?? []), ...(byNumber.data ?? [])].map((item) => [
+      item.id,
+      { ...item, readableIdWithRevision: item.readableIdWithRevision ?? "" }
+    ])
+  );
+  const { found, unknown, ambiguous } = resolveItemRefs(refs, [
+    ...items.values()
+  ]);
+  if (unknown.length > 0 || ambiguous.length > 0) {
+    return new ValidationRefusal({
+      message: [
+        ...unknown.map((ref) => `No part has the number ${ref}.`),
+        ...ambiguous.map(({ ref, options }) =>
+          options.length > 1
+            ? `${ref} has several revisions; name one of ${options.join(", ")}.`
+            : `More than one part has the number ${ref}.`
+        )
+      ].join(" ")
+    });
+  }
+  return linkPartMentions(doc, found);
+}
+
+/**
  * Replaces one operation's work instruction, as the caller. The text is
- * Markdown, stored as the editor's document; empty text clears it. An id the
- * caller cannot see, or of another company, is `notFound`.
+ * Markdown, its `@[part number]`s linked, stored as the editor's document;
+ * empty text clears it. An id the caller cannot see, or of another company, is
+ * `notFound`.
  */
 export async function setOperationWorkInstruction(
   ctx: ServiceContext,
@@ -1141,10 +1435,15 @@ export async function setOperationWorkInstruction(
   id: string,
   text: string
 ) {
+  const workInstruction = await withPartLinks(
+    ctx,
+    workInstructionFromText(text)
+  );
+  if (isServiceError(workInstruction)) return workInstruction;
   const updated = await ctx.asCaller.supabase
     .from(table as "jobOperation")
     .update({
-      workInstruction: workInstructionFromText(text),
+      workInstruction,
       updatedBy: ctx.auditUserId,
       updatedAt: datetime.timestamp()
     })
@@ -1153,13 +1452,13 @@ export async function setOperationWorkInstruction(
     .select("id")
     .maybeSingle();
   if (updated.error) {
-    return ctx.error(
-      "internal",
-      "Failed to save the work instruction",
-      updated.error
-    );
+    return new InternalFailure({
+      message: "Failed to save the work instruction",
+      cause: updated.error
+    });
   }
-  if (!updated.data) return ctx.error("notFound", "Operation not found");
+  if (!updated.data)
+    return new NotFoundRefusal({ message: "Operation not found" });
   return { id: updated.data.id };
 }
 
@@ -1265,6 +1564,7 @@ export async function sendSalesOrderEmail(args: {
   /** A customer contact, or someone who is not one (an online quote acceptor). */
   recipient: { customerContactId: string } | { email: string; name: string };
   cc?: string[];
+  bcc?: string[];
   documentFilePath: string;
   fileName: string;
   serviceRole: SupabaseClient<Database>;
@@ -1277,6 +1577,7 @@ export async function sendSalesOrderEmail(args: {
     userId,
     recipient: recipientArg,
     cc: ccSelections,
+    bcc,
     documentFilePath,
     fileName,
     serviceRole,
@@ -1386,6 +1687,7 @@ export async function sendSalesOrderEmail(args: {
     document: true,
     to: [seller.data.email, recipient.email],
     cc: ccSelections?.length ? ccSelections : undefined,
+    bcc: bcc?.length ? bcc : undefined,
     from: seller.data.email,
     subject: `Order ${salesOrder.data.salesOrderId} from ${company.data.name}`,
     html,
@@ -1422,7 +1724,12 @@ export async function getPlanningWeeks(
   const today = datetime.today(
     await getLocationTimeZone(client, locationId, companyId)
   );
-  const periods = await getOrCreatePeriods(db, today, PLANNING_WEEKS);
+  const periods = await getOrCreatePeriods(
+    db,
+    companyId,
+    today,
+    PLANNING_WEEKS
+  );
   // Without `periodType`, which is always "Week" here.
   return periods.map(({ id, startDate, endDate }) => ({
     id,
@@ -1431,12 +1738,23 @@ export async function getPlanningWeeks(
   }));
 }
 
+/**
+ * `weeksToProject` weekly periods from the planning week of `today`, created
+ * when missing, oldest first. A week starts on the company's planning week
+ * start day (`getPlanningWeekStartDay`); pass `weekStartDay` when the caller
+ * read it already, so both steps use one reading.
+ */
 export async function getOrCreatePeriods(
   db: Kysely<KyselyDatabase>,
+  companyId: string,
   today: CalendarDate,
-  weeksToProject: number
+  weeksToProject: number,
+  weekStartDay?: WeekStartDay
 ) {
-  const start = startOfWeek(today, "en-US");
+  const start = startOfPlanningWeek(
+    today,
+    weekStartDay ?? (await getPlanningWeekStartDay(db, companyId))
+  );
 
   // Generate weekly date ranges
   const ranges: { startDate: string; endDate: string }[] = [];
@@ -1588,6 +1906,82 @@ export async function requireCompanyRecord(
 }
 
 /**
+ * The location of a sales order made from a quote. An order always has one; a
+ * quote can lack one (Paperless Parts imports never set it), so it falls back
+ * to the quote's shipment location, then the company's first location.
+ */
+export async function quoteOrderLocationId(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  quote: { locationId: string | null; shipmentLocationId: string | null }
+): Promise<string | null> {
+  if (quote.locationId) return quote.locationId;
+  if (quote.shipmentLocationId) return quote.shipmentLocationId;
+  const first = await db
+    .selectFrom("location")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .executeTakeFirst();
+  return first?.id ?? null;
+}
+
+/** Why a document cannot be emailed when the company has no email delivery. */
+export const NO_EMAIL_DELIVERY =
+  "Email isn't set up for this company, so this can't be emailed. Send it without email, or set up Email in Settings → Integrations.";
+
+/**
+ * Refuses to email a document when the company has no way to send it: no
+ * active Email integration, and no server mail on this server. The app offers
+ * Email on the same rule (`withEmailDelivery`); this holds it for the API and
+ * MCP too, before anything is finalized or posted. Without it the email job
+ * would send nothing while the document reads as sent.
+ */
+export async function refuseWithoutEmailDelivery(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  const integration = await ctx.asSystem.supabase
+    .from("companyIntegration")
+    .select("active, metadata")
+    .eq("id", Email.id)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  if (integration.error) {
+    return new InternalFailure({
+      message: "Failed to read the company's Email settings",
+      cause: integration.error
+    });
+  }
+  return resolveEmailDelivery(integration.data, SERVER_MAIL_CONFIGURED)
+    ? null
+    : new RuleRefusal({ message: NO_EMAIL_DELIVERY });
+}
+
+/**
+ * Refuses a send through Stripe for a sandbox company: Stripe emails the
+ * customer itself, so the sandbox cannot filter who gets it. Checked before
+ * anything is posted; `sendPostedSalesInvoiceViaStripe` refuses it again.
+ */
+export async function refuseStripeSendInSandbox(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  const sandbox = await getCompanySandbox(
+    ctx.asSystem.supabase,
+    ctx.company.id
+  );
+  if (sandbox.error) {
+    return new InternalFailure({
+      message: "Failed to read the company",
+      cause: sandbox.error
+    });
+  }
+  return sandbox.data.enabled
+    ? new RuleRefusal({ message: STRIPE_SEND_SANDBOX_BLOCKED })
+    : null;
+}
+
+/**
  * `requireCompanyRecord` for a service function: a refusal instead of a thrown
  * `Response`. Checked with the service role, so it holds for an RLS-bypassing
  * write that follows.
@@ -1596,7 +1990,7 @@ export async function refuseUnlessOwned(
   ctx: ServiceContext,
   table: CompanyScopedTable,
   match: { id: string } & Record<string, string>
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   try {
     await requireCompanyRecord(
       ctx.asSystem.supabase,
@@ -1607,10 +2001,9 @@ export async function refuseUnlessOwned(
     return null;
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;
-    return ctx.error(
-      thrown.status === 404 ? "notFound" : "internal",
-      await thrown.text()
-    );
+    return refusal(thrown.status === 404 ? "notFound" : "internal", {
+      message: await thrown.text()
+    });
   }
 }
 
@@ -1625,21 +2018,20 @@ export async function refuseUnlessOwned(
 export function refuseKeyWithout(
   ctx: ServiceContext,
   required: PageGate | AnyOfGate
-): CarbonError | null {
+): ServiceError | null {
   if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
   const named = (gate: PageGate) =>
     Object.entries(gate)
       .map(([page, level]) => `${page}: ${level}`)
       .join(", ");
   const gates = "anyOf" in required ? required.anyOf : [required];
-  return ctx.error(
-    "forbidden",
-    `This API key needs ${
+  return new ForbiddenRefusal({
+    message: `This API key needs ${
       gates.length === 1
         ? named(gates[0]!)
         : `one of ${gates.map(named).join("; ")}`
     } to do this`
-  );
+  });
 }
 
 /**
@@ -1734,7 +2126,7 @@ const signalsLogger = getLogger("erp", "shared", "implementation-signals");
 // would keep showing that step as done.
 const IMPLEMENTATION_SIGNALS_TTL_SECONDS = 60 * 60 * 24;
 
-const implementationSignalsKey = (companyId: string) =>
+export const implementationSignalsKey = (companyId: string) =>
   `implementation:signals:${companyId}`;
 
 /**
@@ -1869,8 +2261,10 @@ export type ActionTaskWithParent = {
   parentReadableId: string | null;
 };
 
-// Entity-aware action-task read: resolves the task plus its parent (NCR or change notice) — reads an action
-// task and its parent's readable id from whichever table the entity type names.
+/**
+ * Entity-aware action-task read: resolves the task plus its parent (NCR or change notice) — reads an action
+ * task and its parent's readable id from whichever table the entity type names.
+ */
 export async function getActionTaskWithParent(
   client: SupabaseClient<Database>,
   entityType: SyncedEntityType,
@@ -1973,9 +2367,11 @@ export async function clearOnboardingDraft(request: Request): Promise<string> {
   return onboardingDraftStorage.commitSession(session);
 }
 
-// For a list that is the same for every company and changes only with a deploy
-// or the database's own reference data. `private`: the route still needs a
-// session, so no shared cache may hold it.
+/**
+ * For a list that is the same for every company and changes only with a deploy
+ * or the database's own reference data. `private`: the route still needs a
+ * session, so no shared cache may hold it.
+ */
 export const DAY_CACHE_HEADERS = { "Cache-Control": "private, max-age=86400" };
 
 /**
@@ -2008,7 +2404,6 @@ export function assignmentEvent(table: string): NotificationEvent | null {
       return NotificationEvent.JobOperationAssignment;
     case "maintenanceDispatch":
       return NotificationEvent.MaintenanceDispatchAssignment;
-    case "nonConformanceInvestigationTask":
     case "nonConformanceActionTask":
     case "nonConformanceApprovalTask":
     case "nonConformance":
@@ -2106,7 +2501,7 @@ export async function editableActionTask(
   ctx: ServiceContext,
   entityType: SyncedEntityType,
   actionId: string
-): Promise<ActionTaskWithParent | CarbonError> {
+): Promise<ActionTaskWithParent | ServiceError> {
   const client = ctx.asCaller.supabase;
   const task = await getActionTaskWithParent(
     client,
@@ -2121,11 +2516,13 @@ export async function editableActionTask(
       actionId,
       ctx.company.id
     );
-    return refusal ? ctx.error("rule", refusal) : task;
+    return refusal ? new RuleRefusal({ message: refusal }) : task;
   }
   if (entityType !== "changeOrderActionTask") return task;
 
-  const notFound = ctx.error("notFound", "Could not find change notice");
+  const notFound = new NotFoundRefusal({
+    message: "Could not find change notice"
+  });
   if (!task.parentId) return notFound;
   const notice = await client
     .from("changeOrder")
@@ -2135,7 +2532,9 @@ export async function editableActionTask(
     .maybeSingle();
   if (notice.error || !notice.data) return notFound;
   if (!canEditChangeNoticeWorkflow(notice.data.status)) {
-    return ctx.error("rule", changeNoticeLockedMessage(notice.data.status));
+    return new RuleRefusal({
+      message: changeNoticeLockedMessage(notice.data.status)
+    });
   }
   return task;
 }
@@ -2240,12 +2639,13 @@ type PostingRule<I> = PermissionRule<I> | ((input: I) => Permissions);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
   | { data: R; error: null }
-  | { data: null; error: ServerFnError };
+  | { data: null; error: ServiceError };
 type PostingSchema = { parse(value: unknown): unknown };
 type PostingOptions<I> = {
   as?: PostingRule<I>;
   schema?: PostingSchema;
   defaultStatus?: number;
+  callerGrants?: true;
 };
 /** Handles that carry the caller's client must name the permission to check. */
 type PostingOptionsFor<H, I> = H extends { client: SupabaseClient<Database> }
@@ -2254,6 +2654,7 @@ type PostingOptionsFor<H, I> = H extends { client: SupabaseClient<Database> }
         as: PostingRule<I>;
         schema?: PostingSchema;
         defaultStatus?: number;
+        callerGrants?: true;
       }
     ]
   : [options?: PostingOptions<I>];
@@ -2275,8 +2676,8 @@ const POSTING_DEFAULTS: Partial<
 };
 
 /**
- * Run a posting body and read it as `{ data, error }`, with the
- * `ServerFnError` it refused with.
+ * Run a posting body and read it as `{ data, error }`, with the refusal it
+ * threw or stands for (`engineRefusal`).
  *
  * - From an operation, pass its `ctx` and no `as`: its own gate already
  *   checked the caller.
@@ -2287,6 +2688,9 @@ const POSTING_DEFAULTS: Partial<
  *   input is parsed first and the rule reads it as the body will. The body
  *   then runs as the system
  *   on the user's behalf, over that same `db` (a transaction stays one).
+ *   With `callerGrants`, the body's own `ctx.can` checks (a past posting
+ *   date's Edit on Journal Entries) answer for that caller as well: a
+ *   permission only the body can decide it needs is still the caller's.
  * - From handles without a client, the body runs as the system.
  */
 export function invokePosting<I, R>(
@@ -2355,7 +2759,7 @@ async function runPosting<I, R>(
   name: string,
   input: I,
   run: PostingBody<I, R>,
-  { as, schema, defaultStatus }: PostingOptions<I>
+  { as, schema, defaultStatus, callerGrants }: PostingOptions<I>
 ): Promise<PostingResult<R>> {
   const posting = POSTING_DEFAULTS[name];
   const status = defaultStatus ?? posting?.defaultStatus;
@@ -2373,17 +2777,19 @@ async function runPosting<I, R>(
     { actor },
     name,
     async (span) => {
+      let callerCan: ((required: AccessRequirement) => boolean) | null = null;
       if (handles.client && as) {
         const parsed = (schema ? schema.parse(input) : input) as I;
         const caller = postingCredential(handles.client, handles.userId);
         span.setAttribute("carbon.function.actor", caller.type);
-        await authorizePostingCaller(
+        const admitsCaller = await admitPostingCaller(
           handles,
           caller,
           typeof as === "function" ? as(parsed) : resolvePermissions(as, parsed)
         );
+        if (callerGrants) callerCan = admitsCaller;
       }
-      const ctx = createServiceContext({
+      const system = createServiceContext({
         actor,
         company: await postingCompany(handles, posting?.groupless === true),
         origin: NO_ORIGIN,
@@ -2392,10 +2798,30 @@ async function runPosting<I, R>(
         pg: () => handles.db,
         kv: () => redis
       });
-      return run(ctx, input);
+      return run(
+        callerCan ? withCallerGrants(system, callerCan) : system,
+        input
+      );
     },
     status
   );
+}
+
+/**
+ * `ctx`, whose `can` admits only what the caller also holds. The body's top
+ * level reads it; a context it derives (`inside`, `transaction`) is the
+ * system's again.
+ */
+function withCallerGrants(
+  ctx: ServiceContext,
+  callerCan: (required: AccessRequirement) => boolean
+): ServiceContext {
+  return Object.create(ctx, {
+    can: {
+      value: (required: AccessRequirement) =>
+        ctx.can(required) && callerCan(required)
+    }
+  });
 }
 
 async function postingCompany(
@@ -2409,14 +2835,14 @@ async function postingCompany(
     .where("id", "=", companyId)
     .executeTakeFirst();
   // An unknown company is the caller's mistake; a company with no group is ours.
-  if (!company) throw new NotFoundError(`Company ${companyId} not found`);
+  if (!company)
+    throw new NotFoundRefusal({ message: `Company ${companyId} not found` });
   if (company.companyGroupId) {
     return { id: companyId, groupId: company.companyGroupId };
   }
-  const noGroup = new ServerFnError(
-    `Company ${companyId} has no company group`,
-    500
-  );
+  const noGroup = new InternalFailure({
+    message: `Company ${companyId} has no company group`
+  });
   if (!groupless) throw noGroup;
   // A body that reads the group anyway is refused when it does.
   return {
@@ -2518,7 +2944,7 @@ export type StockImportTable =
   | "batchQuantity"
   | "serialQuantity";
 
-// The item tracking type each import accepts.
+/** The item tracking type each import accepts. */
 export const STOCK_IMPORT_TRACKING_TYPE: Record<StockImportTable, string> = {
   inventoryQuantity: "Inventory",
   batchQuantity: "Batch",
@@ -2563,15 +2989,19 @@ export type StockRowDecision =
 
 const text = (s: string | undefined): string => (s ?? "").trim();
 
-// Same shape as method-import.ts: readableId + revision, blank revision → "0".
+/**
+ * Same shape as method-import.ts: readableId + revision, blank revision → "0".
+ */
 export const itemKey = (readableId: string, revision: string) =>
   `${readableId} ${revision || "0"}`;
 
-// readableId + revision → item (method-import key). item_unique also includes
-// `type`, so two items (e.g. a Part and a Tool) can share the key. Ties break
-// deterministically: the candidate whose tracking type matches this import
-// wins; otherwise the first candidate in input order (the driver orders the
-// query by type, id).
+/**
+ * readableId + revision → item (method-import key). item_unique also includes
+ * `type`, so two items (e.g. a Part and a Tool) can share the key. Ties break
+ * deterministically: the candidate whose tracking type matches this import
+ * wins; otherwise the first candidate in input order (the driver orders the
+ * query by type, id).
+ */
 export function buildStockItemMap(
   table: StockImportTable,
   candidates: Array<{
@@ -2614,18 +3044,24 @@ export function buildStockItemMap(
   return map;
 }
 
-// Storage unit names are unique per location (storageUnit_name_locationId_key)
-// and resolved case-insensitively — the storageUnit import's natural key.
+/**
+ * Storage unit names are unique per location (storageUnit_name_locationId_key)
+ * and resolved case-insensitively — the storageUnit import's natural key.
+ */
 export const storageUnitKey = (locationId: string, name: string) =>
   `${locationId}::${name.trim().toLowerCase()}`;
 
-// A batch / serial number is unique per item, not per company: the same serial
-// on two different items is allowed.
+/**
+ * A batch / serial number is unique per item, not per company: the same serial
+ * on two different items is allowed.
+ */
 export const trackedKey = (itemId: string, readableId: string) =>
   `${itemId}::${readableId}`;
 
-// ISO calendar date (YYYY-MM-DD) that actually exists. Hand-rolled rather than
-// JS Date, which silently rolls 2026-02-30 over to March.
+/**
+ * ISO calendar date (YYYY-MM-DD) that actually exists. Hand-rolled rather than
+ * JS Date, which silently rolls 2026-02-30 over to March.
+ */
 export function isIsoDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -2807,15 +3243,17 @@ type Summary = {
   warnings?: string[];
 };
 
-// Company-scoped configuration lookups: small, flat, name-keyed tables a
-// customer fills in once during onboarding. They share create-only,
-// skip-duplicate semantics with the material-taxonomy imports
-// (`material-property-import.ts`) rather than the id-mapped upsert the
-// workCenter/process/item paths use, because none of them carries a natural
-// external id — a customer's UoM list is a column of codes, not a keyed
-// export. Every one of these tables has a UNIQUE (name, companyId) constraint,
-// so a duplicate row would otherwise abort the whole transaction instead of
-// reporting one skipped row.
+/**
+ * Company-scoped configuration lookups: small, flat, name-keyed tables a
+ * customer fills in once during onboarding. They share create-only,
+ * skip-duplicate semantics with the material-taxonomy imports
+ * (`material-property-import.ts`) rather than the id-mapped upsert the
+ * workCenter/process/item paths use, because none of them carries a natural
+ * external id — a customer's UoM list is a column of codes, not a keyed
+ * export. Every one of these tables has a UNIQUE (name, companyId) constraint,
+ * so a duplicate row would otherwise abort the whole transaction instead of
+ * reporting one skipped row.
+ */
 export type ConfigLookupTable =
   | "unitOfMeasure"
   | "itemPostingGroup"
@@ -2856,14 +3294,21 @@ type TableConfig = {
     code?: string | null;
   }) => string[];
   // The columns to read off the mapped record, beyond the audit fields.
-  values: (r: Rec) => Record<string, string | boolean>;
+  values: (r: Rec) => {
+    name: string;
+    code?: string;
+    description?: string;
+    nettable?: boolean;
+  };
   // Set when the table carries a self-referencing parent applied in a second
   // pass (see `applyParents` below).
   parentField?: "parentDepartmentId";
 };
 
-// Exported for `config-lookup-import.test.ts` — the validation rules and
-// dedup keys are the parts that fail silently.
+/**
+ * Exported for `config-lookup-import.test.ts` — the validation rules and
+ * dedup keys are the parts that fail silently.
+ */
 export const CONFIGS: Record<ConfigLookupTable, TableConfig> = {
   unitOfMeasure: {
     validate: (r) => {
@@ -2895,11 +3340,10 @@ export const CONFIGS: Record<ConfigLookupTable, TableConfig> = {
     },
     keysOf: (r) => [norm(r.name)],
     keysOfExisting: (r) => [norm(r.name ?? "")],
-    values: (r) => {
-      const values: Record<string, string> = { name: r.name!.trim() };
-      if (r.description?.trim()) values.description = r.description.trim();
-      return values;
-    }
+    values: (r) => ({
+      name: r.name!.trim(),
+      ...(r.description?.trim() ? { description: r.description.trim() } : {})
+    })
   },
   storageType: {
     validate: (r) =>
@@ -2910,10 +3354,11 @@ export const CONFIGS: Record<ConfigLookupTable, TableConfig> = {
     keysOf: (r) => [norm(r.name)],
     keysOfExisting: (r) => [norm(r.name ?? "")],
     values: (r) => {
-      const values: Record<string, string | boolean> = { name: r.name!.trim() };
       const nonNettable = parseCsvNonNettable(r.nonNettable);
-      if (typeof nonNettable === "boolean") values.nettable = !nonNettable;
-      return values;
+      return {
+        name: r.name!.trim(),
+        ...(typeof nonNettable === "boolean" ? { nettable: !nonNettable } : {})
+      };
     }
   },
   scrapReason: {
@@ -2985,7 +3430,7 @@ const applyParents = async (
     try {
       await db
         .updateTable(table)
-        .set({ [parentField]: parentId } as never)
+        .set({ [parentField]: parentId })
         .where("id", "=", id)
         .where("companyId", "=", companyId)
         .execute();
@@ -3072,15 +3517,12 @@ export async function importConfigLookups(
     if (accepted.length > 0) {
       const now = datetime.timestamp();
       const inserted = await inChunks(
-        accepted.map(
-          (r) =>
-            ({
-              ...config.values(r),
-              companyId,
-              createdBy: userId,
-              createdAt: now
-            }) as never
-        ),
+        accepted.map((r) => ({
+          ...config.values(r),
+          companyId,
+          createdBy: userId,
+          createdAt: now
+        })),
         (rows) =>
           trx
             .insertInto(table)
@@ -3202,16 +3644,13 @@ const materialPropertyImportCONFIGS: Record<
     insert: async (trx, rows, companyId, userId) => {
       const now = datetime.timestamp();
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              code: r.code!.trim(),
-              companyId,
-              createdBy: userId,
-              createdAt: now
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          code: r.code!.trim(),
+          companyId,
+          createdBy: userId,
+          createdAt: now
+        })),
         (rows) =>
           trx
             .insertInto("materialSubstance")
@@ -3244,16 +3683,13 @@ const materialPropertyImportCONFIGS: Record<
     insert: async (trx, rows, companyId, userId) => {
       const now = datetime.timestamp();
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              code: r.code!.trim(),
-              companyId,
-              createdBy: userId,
-              createdAt: now
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          code: r.code!.trim(),
+          companyId,
+          createdBy: userId,
+          createdAt: now
+        })),
         (rows) =>
           trx
             .insertInto("materialForm")
@@ -3294,14 +3730,11 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              materialSubstanceId: r.materialSubstanceId!.trim(),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          materialSubstanceId: r.materialSubstanceId!.trim(),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialFinish")
@@ -3342,14 +3775,11 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              materialSubstanceId: r.materialSubstanceId!.trim(),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          materialSubstanceId: r.materialSubstanceId!.trim(),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialGrade")
@@ -3413,16 +3843,13 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              code: r.code!.trim(),
-              materialSubstanceId: r.materialSubstanceId!.trim(),
-              materialFormId: r.materialFormId!.trim(),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          code: r.code!.trim(),
+          materialSubstanceId: r.materialSubstanceId!.trim(),
+          materialFormId: r.materialFormId!.trim(),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialType")
@@ -3461,15 +3888,12 @@ const materialPropertyImportCONFIGS: Record<
     },
     insert: async (trx, rows, companyId) => {
       const inserted = await inChunks(
-        rows.map(
-          (r) =>
-            ({
-              name: r.name!.trim(),
-              materialFormId: r.materialFormId!.trim(),
-              isMetric: isMetricValue(r.isMetric),
-              companyId
-            }) as never
-        ),
+        rows.map((r) => ({
+          name: r.name!.trim(),
+          materialFormId: r.materialFormId!.trim(),
+          isMetric: isMetricValue(r.isMetric),
+          companyId
+        })),
         (rows) =>
           trx
             .insertInto("materialDimension")
@@ -3580,6 +4004,9 @@ const STEP_TYPES = [
   "Inspection"
 ] as const;
 
+const isStepType = (value: string): value is (typeof STEP_TYPES)[number] =>
+  STEP_TYPES.some((type) => type === value);
+
 type Entry = { record: Rec; index: number };
 
 type VersionBucket = {
@@ -3600,9 +4027,9 @@ type Group = {
 
 type ItemInfo = {
   id: string;
-  type: string;
-  defaultMethodType: string | null;
-  sourcingType: string | null;
+  type: Database["public"]["Enums"]["itemType"];
+  defaultMethodType: Database["public"]["Enums"]["methodType"] | null;
+  sourcingType: Database["public"]["Enums"]["sourcingType"] | null;
   revisionStatus: string | null;
   unitOfMeasureCode: string | null;
 };
@@ -3635,6 +4062,12 @@ const num = (s: string | undefined): number | undefined => {
 const bool = (s: string | undefined): boolean =>
   typeof s === "string" && s.trim().toLowerCase() === "true";
 
+// The value of a database enum a cell names, else undefined.
+const oneOf = <T extends string>(values: readonly T[], s: string) =>
+  values.find((v) => v === s);
+
+const enums = Constants.public.Enums;
+
 // Legacy CSV templates may still use the old "Inside"/"Outside" operation types.
 const normalizeOperationType = (value: string): string =>
   value === "Inside"
@@ -3649,7 +4082,7 @@ const normalizeOperationType = (value: string): string =>
 const rowOf = (index: number) => index;
 
 // A step's rich-text description, converted as the step editor converts it.
-function stepDescription(value: string): Record<string, unknown> {
+function stepDescription(value: string): Json {
   return value ? toTiptapDoc(value) : {};
 }
 
@@ -4075,6 +4508,25 @@ function validateGroup(
         reason: `Parent ${partLabel} is a ${parent.type}; only a Part or Tool can own a method`
       });
     }
+  } else {
+    const r = g.partRow.record;
+    for (const [field, label, values] of [
+      [
+        "replenishmentSystem",
+        "Replenishment System",
+        enums.itemReplenishmentSystem
+      ],
+      ["defaultMethodType", "Default Method Type", enums.methodType],
+      ["itemTrackingType", "Tracking Type", enums.itemTrackingType]
+    ] as const) {
+      const value = text(r[field]);
+      if (value && !oneOf(values, value)) {
+        errors.push({
+          row: rowOf(g.partRow.index),
+          reason: `Part ${partLabel}: Invalid ${label} "${value}"; use ${values.join(", ")}`
+        });
+      }
+    }
   }
 
   for (const [version, bucket] of g.versions) {
@@ -4154,7 +4606,7 @@ function validateGroup(
         lk.processMap.get(proc),
         lk.processById
       );
-      if (!(operationTypes as readonly string[]).includes(opType)) {
+      if (!oneOf(operationTypes, opType)) {
         errors.push({
           row: rowOf(e.index),
           reason: `Op ${opNo}: Invalid Operation Type "${opType}"`
@@ -4174,6 +4626,29 @@ function validateGroup(
           errors.push({
             row: rowOf(e.index),
             reason: `Op ${opNo}: ${opType} operations require ${missing.join(", ")} units`
+          });
+        }
+      }
+      const operationOrder = text(e.record.operationOrder);
+      if (
+        operationOrder &&
+        !oneOf(enums.methodOperationOrder, operationOrder)
+      ) {
+        errors.push({
+          row: rowOf(e.index),
+          reason: `Op ${opNo}: Invalid Operation Order "${operationOrder}"; use ${enums.methodOperationOrder.join(" or ")}`
+        });
+      }
+      for (const [field, label] of [
+        ["setupUnit", "Setup Unit"],
+        ["laborUnit", "Labor Unit"],
+        ["machineUnit", "Machine Unit"]
+      ] as const) {
+        const unit = text(e.record[field]);
+        if (unit && !oneOf(enums.factor, unit)) {
+          errors.push({
+            row: rowOf(e.index),
+            reason: `Op ${opNo}: Invalid ${label} "${unit}"; use ${enums.factor.join(", ")}`
           });
         }
       }
@@ -4592,20 +5067,29 @@ async function writeGroup(
             type: "Part",
             companyId,
             active: text(r.active).toLowerCase() !== "false",
-            replenishmentSystem: text(r.replenishmentSystem) || "Buy and Make",
-            defaultMethodType: text(r.defaultMethodType) || undefined,
-            itemTrackingType: text(r.itemTrackingType) || "Inventory",
+            replenishmentSystem:
+              oneOf(
+                enums.itemReplenishmentSystem,
+                text(r.replenishmentSystem)
+              ) ?? "Buy and Make",
+            defaultMethodType: oneOf(
+              enums.methodType,
+              text(r.defaultMethodType)
+            ),
+            itemTrackingType:
+              oneOf(enums.itemTrackingType, text(r.itemTrackingType)) ??
+              "Inventory",
             unitOfMeasureCode: text(r.unitOfMeasureCode) || "EA",
             createdAt: now(),
             createdBy: userId
-          } as never
+          }
         ])
         // Re-running the same file upserts the item rather than duplicating it.
         .onConflict((oc) =>
           oc.constraint("item_unique").doUpdateSet({
             updatedAt: now(),
             updatedBy: userId
-          } as never)
+          })
         )
         // xmax is 0 on a row this statement inserted, not on one it updated.
         .returning([
@@ -4637,7 +5121,7 @@ async function writeGroup(
             approved: true,
             createdAt: now(),
             createdBy: userId
-          } as never
+          }
         ])
         .onConflict((oc) => oc.columns(["id", "companyId"]).doNothing())
         .execute();
@@ -4860,7 +5344,7 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never;
+        };
       });
       await inChunks(materialRows, (rows) =>
         trx.insertInto("methodMaterial").values(rows).execute()
@@ -4876,7 +5360,10 @@ async function writeGroup(
         });
       }
       const bopByIndex = new Map(bucket.bop.map((e) => [e.index, e.record]));
-      const operationRows: { opNo: string; row: never }[] = [];
+      const operationRows: {
+        opNo: string;
+        row: Omit<Insertable<KyselyDatabase["methodOperation"]>, "id">;
+      }[] = [];
       for (const { index, opNo, order } of opPlan.insert) {
         const r = bopByIndex.get(index)!;
         const processId = ctx.processMap.get(text(r.process).toLowerCase())!;
@@ -4900,8 +5387,10 @@ async function writeGroup(
           row: {
             makeMethodId,
             order,
-            operationOrder: text(r.operationOrder) || "After Previous",
-            operationType: opType,
+            operationOrder:
+              oneOf(enums.methodOperationOrder, text(r.operationOrder)) ??
+              "After Previous",
+            operationType: oneOf(operationTypes, opType),
             processId,
             workCenterId,
             // The editor names a new operation after its process.
@@ -4909,11 +5398,11 @@ async function writeGroup(
               text(r.operationDescription) ||
               ctx.processById.get(processId)?.name ||
               "",
-            setupUnit: text(r.setupUnit) || undefined,
+            setupUnit: oneOf(enums.factor, text(r.setupUnit)),
             setupTime: num(r.setupTime) ?? 0,
-            laborUnit: text(r.laborUnit) || undefined,
+            laborUnit: oneOf(enums.factor, text(r.laborUnit)),
             laborTime: num(r.laborTime) ?? 0,
-            machineUnit: text(r.machineUnit) || undefined,
+            machineUnit: oneOf(enums.factor, text(r.machineUnit)),
             machineTime: num(r.machineTime) ?? 0,
             operationSupplierProcessId,
             operationMinimumCost: num(r.operationMinimumCost),
@@ -4924,7 +5413,7 @@ async function writeGroup(
             companyId,
             createdBy: userId,
             createdAt: now()
-          } as never
+          }
         });
       }
       // The ids are drawn first: RETURNING carries no promise of order, and
@@ -4933,11 +5422,7 @@ async function writeGroup(
         const ids = await newIds(trx, "mop", chunk.length);
         await trx
           .insertInto("methodOperation")
-          .values(
-            chunk.map(
-              (o, i) => ({ ...(o.row as object), id: ids[i]! }) as never
-            )
-          )
+          .values(chunk.map((o, i) => ({ ...o.row, id: ids[i]! })))
           .execute();
         for (const [i, o] of chunk.entries()) {
           opIdByNo.set(opKey(o.opNo), ids[i]!);
@@ -4956,7 +5441,7 @@ async function writeGroup(
       );
 
       const sortByOp = new Map(children.maxStepSortOrder);
-      const stepRows: never[] = [];
+      const stepRows: Insertable<KyselyDatabase["methodOperationStep"]>[] = [];
       for (const e of bucket.step) {
         const r = e.record;
         const opNo = text(r.opNo);
@@ -4972,6 +5457,11 @@ async function writeGroup(
         const sortOrder = (sortByOp.get(operationId) ?? 0) + 1;
         sortByOp.set(operationId, sortOrder);
         const stepType = text(r.stepType) || "Task";
+        if (!isStepType(stepType)) {
+          throw new MethodImportRefused([
+            { row: rowOf(e.index), reason: `Invalid Step Type "${stepType}"` }
+          ]);
+        }
         stepRows.push({
           operationId,
           name,
@@ -4990,14 +5480,14 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never);
+        });
       }
       await inChunks(stepRows, (rows) =>
         trx.insertInto("methodOperationStep").values(rows).execute()
       );
       added.steps += stepRows.length;
 
-      const toolRows: never[] = [];
+      const toolRows: Insertable<KyselyDatabase["methodOperationTool"]>[] = [];
       for (const e of bucket.tool) {
         const r = e.record;
         const opNo = text(r.opNo);
@@ -5023,14 +5513,16 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never);
+        });
       }
       await inChunks(toolRows, (rows) =>
         trx.insertInto("methodOperationTool").values(rows).execute()
       );
       added.tools += toolRows.length;
 
-      const paramRows: never[] = [];
+      const paramRows: Insertable<
+        KyselyDatabase["methodOperationParameter"]
+      >[] = [];
       for (const e of bucket.param) {
         const r = e.record;
         const opNo = text(r.opNo);
@@ -5050,7 +5542,7 @@ async function writeGroup(
           companyId,
           createdBy: userId,
           createdAt: now()
-        } as never);
+        });
       }
       await inChunks(paramRows, (rows) =>
         trx.insertInto("methodOperationParameter").values(rows).execute()
@@ -5225,7 +5717,7 @@ async function insertDraftMakeMethod(
         status: "Draft",
         createdBy: userId,
         createdAt: datetime.timestamp()
-      } as never
+      }
     ])
     .returning(["id"])
     .execute();
@@ -5543,57 +6035,32 @@ export async function importStockQuantities(
   // 3. accounting context — resolved BEFORE the transaction, as
   // post-inventory-adjustment / post-inventory-count do (REST hops
   // mid-transaction park the size-1 pool in idle-in-transaction).
-  const today = datetime
-    .today(await resolveCompanyTimeZone(db, companyId))
-    .toString();
-  const nowIso = datetime.timestamp();
-
   // The journal is Provisional before the company's accounting cutover and
   // Posted after it. Read here to decide whether to resolve a period, and
   // again inside the transaction. A Provisional journal has no period.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
+  // Journal lines get the group's Item / ItemPostingGroup / Location tags.
+  const { timeZone, postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
+  const today = datetime.today(timeZone).toString();
+  const nowIso = datetime.timestamp();
   const accountingPeriodId =
     postingStatus === "Posted"
       ? await getCurrentAccountingPeriod(companyId, db, today)
       : null;
-
-  // Active dimensions for the company group — journal lines get Item /
-  // ItemPostingGroup / Location tags.
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const dimensions = await many(
-    db,
-    "dimension",
-    {
-      companyGroupId: companyRecord.data.companyGroupId!,
-      active: true,
-      entityType: ["Item", "ItemPostingGroup", "Location"]
-    },
-    { columns: ["id", "entityType"] }
-  );
-  // Fail closed: journal lines must not silently lose dimension tags.
-  if (dimensions.error) throw new Error("Failed to fetch dimensions");
-  for (const dim of dimensions.data ?? []) {
-    if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
 
   const accounting = {
     accountingPeriodId,
     accountDefaults: {
-      rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-      finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
       inventoryAdjustmentVarianceAccount:
-        accountDefaults.data.inventoryAdjustmentVarianceAccount
+        accountDefaults.inventoryAdjustmentVarianceAccount
     },
     description: "Inventory Adjustment — CSV import",
     userId,
@@ -5696,7 +6163,7 @@ export async function importStockQuantities(
           quantity: row.quantity,
           status: "Available" as const,
           expirationDate,
-          attributes: attributes as unknown as Json,
+          attributes: attributes as unknown as NonNullable<Json>,
           companyId,
           createdBy: userId
         };
@@ -5896,7 +6363,7 @@ type ImportTable = z.infer<typeof importCsvInput>["table"];
 // service role, so spreading a row into an INSERT/UPDATE would let a crafted
 // mapping write `id`, `createdBy`, `intercompanyCompanyId`, or any other
 // column. These mirror `fieldMappings` / `importSchemas` in the ERP's
-// `imports.models.ts`; columns the importer derives itself (rates, flags,
+// `shared.models.ts`; columns the importer derives itself (rates, flags,
 // side-table fields) are handled explicitly at the call site.
 type CsvTables = Database["public"]["Tables"];
 
@@ -6415,7 +6882,7 @@ async function resolveMaterialTaxonomyIds(
   const selectMatches = async () => {
     const rows = await trx
       .selectFrom(taxonomyTable)
-      .select(["id", "name", "companyId", scopeColumn] as never)
+      .select(["id", "name", "companyId", scopeColumn])
       .where(trx.dynamic.ref<string>(scopeColumn), "in", scopeIds)
       .where(sql<boolean>`("companyId" = ${cId} OR "companyId" IS NULL)`)
       .$castTo<Record<string, string | null>>()
@@ -6454,7 +6921,7 @@ async function resolveMaterialTaxonomyIds(
       (rows) =>
         trx
           .insertInto(taxonomyTable)
-          .values(rows as never)
+          .values(rows)
           // A concurrent import may have created the same name first; the
           // re-select below picks up whichever row won. The unique constraint is
           // exact-match, so two concurrent imports inserting different CASINGS of
@@ -6464,7 +6931,7 @@ async function resolveMaterialTaxonomyIds(
           // (scope, lower(name), companyId), which requires a migration plus a
           // dedupe of existing case-variant rows.
           .onConflict((oc) =>
-            oc.columns([scopeColumn, "name", "companyId"] as never).doNothing()
+            oc.columns([scopeColumn, "name", "companyId"]).doNothing()
           )
           .execute()
     );
@@ -7045,7 +7512,7 @@ async function upsertTaxIdentifiers(
 /**
  * Imports an uploaded CSV into `table`, per the caller's column and enum
  * mappings. Run under `importCsvFile`, whose gate holds the table's
- * permission (`importPermissions` in `imports.models.ts`).
+ * permission (`importPermissions` in `shared.models.ts`).
  */
 export async function importCsvTable(
   ctx: ServiceContext,
@@ -7539,7 +8006,13 @@ export async function importCsvTable(
           );
         }
         if (supplierUpdates.length > 0) {
-          await updateRowsById(trx, table, companyId, supplierUpdates);
+          await updateRowsById(
+            trx,
+            table,
+            companyId,
+            supplierUpdates,
+            supplierSupplierStatus
+          );
           await upsertTaxIdentifiers(
             trx,
             "supplierTax",
@@ -8079,7 +8552,11 @@ export async function importCsvTable(
           );
 
           if (
-            ["part", "fixture", "tool", "consumable", "service"].includes(table)
+            table === "part" ||
+            table === "fixture" ||
+            table === "tool" ||
+            table === "consumable" ||
+            table === "service"
           ) {
             const specificInserts = insertedItems.map((item) => ({
               id: item.readableId,
@@ -8097,7 +8574,7 @@ export async function importCsvTable(
             await inChunks(specificInserts, (rows) =>
               trx
                 .insertInto(table)
-                .values(rows as unknown as never)
+                .values(rows)
                 // Hard-deleting an item does NOT remove its type row: the type
                 // tables (part/tool/fixture/consumable) key on readableId and have
                 // no FK back to item, so the row is orphaned by (id, companyId).
@@ -8229,7 +8706,7 @@ export async function importCsvTable(
             ) {
               await trx
                 .updateTable(table)
-                .set({ id: newReadableId } as never)
+                .set({ id: newReadableId })
                 .where("id", "=", oldReadableId)
                 .where("companyId", "=", companyId)
                 .execute();
@@ -8668,6 +9145,7 @@ export async function importCsvTable(
             workCenterIds.add(id);
             workCenterInserts.push({
               ...pickColumns("workCenter", rest, WORK_CENTER_COLUMNS),
+              name: rest.name,
               laborRate: rest.laborRate ? parseFloat(rest.laborRate) : 0,
               machineRate: rest.machineRate ? parseFloat(rest.machineRate) : 0,
               overheadRate: rest.overheadRate
@@ -8676,7 +9154,7 @@ export async function importCsvTable(
               companyId,
               createdAt: datetime.timestamp(),
               createdBy: userId
-            } as never);
+            });
             csvIdsForInserts.push(id!);
           }
         }
@@ -8758,8 +9236,17 @@ export async function importCsvTable(
           );
         };
 
-        for (const record of mappedRecords) {
+        for (const [rowIndex, record] of acceptedRows) {
           const { id, ...rest } = record;
+          const factorCell = text(rest.defaultStandardFactor);
+          const defaultStandardFactor = oneOf(enums.factor, factorCell);
+          if (factorCell && !defaultStandardFactor) {
+            summary.errors.push({
+              row: rowIndex,
+              reason: `Invalid Default Standard Factor "${factorCell}"; use ${enums.factor.join(", ")}`
+            });
+            continue;
+          }
           if (externalIdMap.has(id!)) {
             const existingEntityId = externalIdMap.get(id!)!;
             if (isProcessValid(rest) && !processIds.has(id)) {
@@ -8768,6 +9255,7 @@ export async function importCsvTable(
                 id: existingEntityId,
                 data: {
                   ...pickColumns("process", rest, PROCESS_COLUMNS),
+                  defaultStandardFactor,
                   processType: normalizeProcessType(rest.processType),
                   completeAllOnScan:
                     rest.completeAllOnScan?.toLowerCase() === "true",
@@ -8777,16 +9265,25 @@ export async function importCsvTable(
               });
             }
           } else if (isProcessValid(rest) && !processIds.has(id)) {
+            if (!defaultStandardFactor) {
+              summary.errors.push({
+                row: rowIndex,
+                reason: "Default Standard Factor is required"
+              });
+              continue;
+            }
             processIds.add(id);
             processInserts.push({
               ...pickColumns("process", rest, PROCESS_COLUMNS),
+              name: rest.name,
+              defaultStandardFactor,
               processType: normalizeProcessType(rest.processType),
               completeAllOnScan:
                 rest.completeAllOnScan?.toLowerCase() === "true",
               companyId,
               createdAt: datetime.timestamp(),
               createdBy: userId
-            } as never);
+            });
             csvIdsForInserts.push(id!);
           }
         }
@@ -8949,7 +9446,7 @@ export async function importCsvTable(
                   companyId,
                   createdBy: userId,
                   createdAt: datetime.timestamp()
-                } as never)
+                })
                 .returning(["id"])
                 .execute();
               id = created[0]?.id ?? undefined;
@@ -9103,7 +9600,7 @@ export async function importCsvTable(
               companyId,
               createdBy: userId,
               createdAt: datetime.timestamp()
-            } as never);
+            });
             csvIdsForInserts.push(id);
             naturalKeyMap.set(key, newId);
           }
@@ -9657,7 +10154,8 @@ export async function convertDocument(
         companyId
       });
       if (makeMethod.error) throw new Error(makeMethod.error.message);
-      if (!makeMethod.data) throw new NotFoundError("Make method not found");
+      if (!makeMethod.data)
+        throw new NotFoundRefusal({ message: "Make method not found" });
       const { itemId } = makeMethod.data;
 
       if (await isStrictBackflush(db, companyId)) {
@@ -9679,8 +10177,13 @@ export async function convertDocument(
           itemIds: [itemId],
           companyId
         });
-        if (!versions.some((version) => version.id === makeMethodId)) {
-          throw new NotFoundError("Make method not found");
+        const current = versions.find((version) => version.id === makeMethodId);
+        if (!current)
+          throw new NotFoundRefusal({ message: "Make method not found" });
+        if (!makeMethodStatus.can(current.status, "Active")) {
+          throw new ValidationRefusal({
+            message: makeMethodStatus.refusal(current.status, "Active")
+          });
         }
         const others = versions.filter(
           (version) => version.id !== makeMethodId
@@ -9701,7 +10204,11 @@ export async function convertDocument(
             .set({ status: "Archived" })
             .where("id", "in", activeMakeMethodIds)
             .where("companyId", "=", companyId)
-            .where("status", "=", "Active")
+            .where(
+              "status",
+              "in",
+              makeMethodStatus.from("Archived", ["Active"])
+            )
             .execute();
         }
 
@@ -9751,13 +10258,17 @@ export async function convertDocument(
       ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
       if (!purchaseOrderPayment.data)
-        throw new NotFoundError("Purchase order payment not found");
+        throw new NotFoundRefusal({
+          message: "Purchase order payment not found"
+        });
       if (!purchaseOrderDelivery.data)
-        throw new NotFoundError("Purchase order delivery not found");
+        throw new NotFoundRefusal({
+          message: "Purchase order delivery not found"
+        });
 
       // Short-closed lines ("Stop Receiving") and every line of a Closed
       // order only bill what was received, so quantities go through
@@ -9778,9 +10289,10 @@ export async function convertDocument(
       }, []);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new InvalidInputError(
-          "No lines available to invoice. All lines may already be marked as invoiced complete."
-        );
+        throw new ValidationRefusal({
+          message:
+            "No lines available to invoice. All lines may already be marked as invoiced complete."
+        });
       }
 
       const uninvoicedSubtotal = uninvoicedLines.reduce((acc, line) => {
@@ -9962,16 +10474,25 @@ export async function convertDocument(
         () => single(db, "company", { id: companyId })
       ]);
 
-      if (quote.error) throw new NotFoundError(`Quote with id ${id} not found`);
+      if (quote.error)
+        throw new NotFoundRefusal({ message: `Quote with id ${id} not found` });
       if (quoteLines.error || !quoteLines.data)
-        throw new NotFoundError(`Quote Lines with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote Lines with id ${id} not found`
+        });
       if (quoteLinePrices.error || !quoteLinePrices.data)
-        throw new NotFoundError(`Quote line prices with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote line prices with id ${id} not found`
+        });
       const quoteLineRows = quoteLines.data;
       if (quotePayment.error)
-        throw new NotFoundError(`Quote payment with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote payment with id ${id} not found`
+        });
       if (quoteShipping.error)
-        throw new NotFoundError(`Quote shipping with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote shipping with id ${id} not found`
+        });
 
       // SECURITY: every financial field on the resulting sales order line is
       // derived here from the canonical quoteLinePrice rows, keyed by
@@ -10063,21 +10584,10 @@ export async function convertDocument(
           ? "To Ship and Invoice"
           : "To Invoice";
 
-        // An order always has a location. A quote can reach here without
-        // one (Paperless Parts imports never set it), so fall back to the
-        // quote's shipment location, then the company's first location.
-        const locationId =
-          quote.data.locationId ??
-          quoteShipping.data.locationId ??
-          (
-            await trx
-              .selectFrom("location")
-              .select("id")
-              .where("companyId", "=", companyId)
-              .orderBy("createdAt")
-              .orderBy("id")
-              .executeTakeFirst()
-          )?.id;
+        const locationId = await quoteOrderLocationId(trx, companyId, {
+          locationId: quote.data.locationId,
+          shipmentLocationId: quoteShipping.data.locationId
+        });
         if (!locationId) {
           throw new Error("The company has no location for the sales order");
         }
@@ -10320,7 +10830,7 @@ export async function convertDocument(
             digitalQuoteAcceptedByEmail: digitalQuoteAcceptedByEmail ?? null
           })
           .where("id", "=", quote.data.id)
-          .where("status", "=", "Sent")
+          .where("status", "in", quoteStatus.from(newQuoteStatus, ["Sent"]))
           .where("companyId", "=", companyId)
           .executeTakeFirst();
 
@@ -10408,17 +10918,22 @@ export async function convertDocument(
       ]);
 
       if (salesOrder.error) throw new Error(salesOrder.error.message);
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
       const order = salesOrder.data;
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
       if (salesOrderPayment.error)
         throw new Error(salesOrderPayment.error.message);
       if (!salesOrderPayment.data)
-        throw new NotFoundError("Sales order payment details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order payment details not found"
+        });
       if (salesOrderShipment.error)
         throw new Error(salesOrderShipment.error.message);
       if (!salesOrderShipment.data)
-        throw new NotFoundError("Sales order delivery details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order delivery details not found"
+        });
       const orderShipment = salesOrderShipment.data;
 
       // Lines a contract bills are marked invoicedComplete when the
@@ -10451,9 +10966,10 @@ export async function convertDocument(
       }, 0);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new InvalidInputError(
-          "No lines available to invoice. All lines may already be marked as invoiced complete."
-        );
+        throw new ValidationRefusal({
+          message:
+            "No lines available to invoice. All lines may already be marked as invoiced complete."
+        });
       }
 
       let salesInvoiceId = "";
@@ -10601,14 +11117,18 @@ export async function convertDocument(
       ]);
 
       if (salesRfq.error)
-        throw new NotFoundError(`Sales RFQ with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Sales RFQ with id ${id} not found`
+        });
       if (salesRfq.data?.status !== "Ready for Quote")
         throw new Error(
           `Sales RFQ with id ${id} is not in Ready for Quote status`
         );
 
       if (salesRfqLines.error) {
-        throw new NotFoundError(`Sales RFQ Lines with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Sales RFQ Lines with id ${id} not found`
+        });
       }
 
       // Create Item records for each line that does not yet have one assigned
@@ -10902,13 +11422,22 @@ export async function convertDocument(
             .execute();
         }
 
-        // update salesRfq status
-        await trx
+        const claimed = await trx
           .updateTable("salesRfq")
           .set({ status: "Ready for Quote" })
           .where("id", "=", id)
           .where("companyId", "=", companyId)
-          .execute();
+          .where(
+            "status",
+            "in",
+            salesRfqStatus.from("Ready for Quote", ["Ready for Quote"])
+          )
+          .executeTakeFirst();
+        if (Number(claimed.numUpdatedRows ?? 0) === 0) {
+          throw new ValidationRefusal({
+            message: salesRfqStatus.refusal(null, "Ready for Quote")
+          });
+        }
 
         const rfqCustomerPartSeen = new Set<string>();
         const customerPartToItemInserts = salesRfqLinesWithItemIds
@@ -10946,6 +11475,11 @@ export async function convertDocument(
           })
           .where("id", "=", id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            salesRfqStatus.from("Quoted", ["Ready for Quote"])
+          )
           .execute();
 
         const updatedItemModels = salesRfqLinesWithItemIds
@@ -11019,7 +11553,8 @@ export async function convertDocument(
       ]);
 
       if (shipment.error) throw shipment.error;
-      if (!shipment.data) throw new NotFoundError("Shipment not found");
+      if (!shipment.data)
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       if (shipmentLines.error) throw shipmentLines.error;
       if (shipmentFixedAssetLines.error) throw shipmentFixedAssetLines.error;
 
@@ -11082,17 +11617,22 @@ export async function convertDocument(
       ]);
 
       if (salesOrder.error) throw new Error(salesOrder.error.message);
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
       const order = salesOrder.data;
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
       if (salesOrderPayment.error)
         throw new Error(salesOrderPayment.error.message);
       if (!salesOrderPayment.data)
-        throw new NotFoundError("Sales order payment details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order payment details not found"
+        });
       if (salesOrderShipment.error)
         throw new Error(salesOrderShipment.error.message);
       if (!salesOrderShipment.data)
-        throw new NotFoundError("Sales order delivery details not found");
+        throw new NotFoundRefusal({
+          message: "Sales order delivery details not found"
+        });
       const orderShipment = salesOrderShipment.data;
 
       // Each line's quantity no invoice bills yet, before it is narrowed to
@@ -11134,9 +11674,10 @@ export async function convertDocument(
       }, 0);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new InvalidInputError(
-          "No lines available to invoice. All lines may already be marked as invoiced complete."
-        );
+        throw new ValidationRefusal({
+          message:
+            "No lines available to invoice. All lines may already be marked as invoiced complete."
+        });
       }
 
       let salesInvoiceId = "";
@@ -11325,9 +11866,12 @@ export async function convertDocument(
         ])
       );
 
-      if (quote.error) throw new NotFoundError(`Quote with id ${id} not found`);
+      if (quote.error)
+        throw new NotFoundRefusal({ message: `Quote with id ${id} not found` });
       if (quoteLines.error)
-        throw new NotFoundError(`Quote Lines with id ${id} not found`);
+        throw new NotFoundRefusal({
+          message: `Quote Lines with id ${id} not found`
+        });
 
       const [supplierPayment, supplierShipping, supplier, pickMethods] =
         await inOrder([
@@ -11698,7 +12242,7 @@ export async function convertDocument(
       if (warehouseTransfer.error)
         throw new Error(warehouseTransfer.error.message);
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -11771,7 +12315,7 @@ export async function convertDocument(
       if (warehouseTransfer.error)
         throw new Error(warehouseTransfer.error.message);
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -11833,15 +12377,6 @@ export async function convertDocument(
   return { convertedId };
 }
 
-/** A server function's refusal as this function's error, mapped as `run`
- *  maps it; an empty message (our own failure) is `fallback`. */
-export function fromServerFn(
-  ctx: ServiceContext,
-  error: { status: number; message: string },
-  fallback: string
-): CarbonError {
-  return serverFnRefusal(ctx, error, fallback);
-}
 const createDocumentLogger = getLogger("erp", "shared", "create");
 
 /**
@@ -12259,7 +12794,8 @@ async function addJobShipmentLine(
     })
     .returning(["id"])
     .executeTakeFirst();
-  if (!shipmentLine?.id) throw new NotFoundError("Shipment line not found");
+  if (!shipmentLine?.id)
+    throw new NotFoundRefusal({ message: "Shipment line not found" });
   if (unitIds.length === 0) return false;
 
   // Merged into the stored attributes, so a concurrent attribute write is kept.
@@ -12321,7 +12857,8 @@ async function skippedJobLineMessages(
     (item) =>
       `${item.readableIdWithRevision ?? item.name}: no finished units are in stock at ${where} yet. Complete them to inventory on the job first.`
   );
-  if (!line && !fixedAssetLine) throw new InvalidInputError(messages.join(" "));
+  if (!line && !fixedAssetLine)
+    throw new ValidationRefusal({ message: messages.join(" ") });
   return messages;
 }
 
@@ -12415,7 +12952,7 @@ export async function createDocument(
 
       if (nonConformance.error) throw new Error(nonConformance.error.message);
       if (!nonConformance.data)
-        throw new NotFoundError("Non-conformance not found");
+        throw new NotFoundRefusal({ message: "Non-conformance not found" });
 
       const workflow = nonConformance.data?.nonConformanceWorkflowId
         ? await maybeSingle(db, "nonConformanceWorkflow", {
@@ -12660,7 +13197,7 @@ export async function createDocument(
       ]);
 
       if (job.error) throw new Error(job.error.message);
-      if (!job.data) throw new NotFoundError("Job not found");
+      if (!job.data) throw new NotFoundRefusal({ message: "Job not found" });
       if (jobOperations.error) throw new Error(jobOperations.error.message);
 
       // Caller-chosen existing POs must belong to this company — lines are
@@ -13061,7 +13598,8 @@ export async function createDocument(
                   base: totalCostWithMinimumCost,
                   currencyDecimals: decimals
                 });
-                if (tax.error !== null) throw new InvalidInputError(tax.error);
+                if (tax.error !== null)
+                  throw new ValidationRefusal({ message: tax.error });
 
                 // Create purchase order line
                 purchaseOrderLineInserts.push({
@@ -13188,7 +13726,7 @@ export async function createDocument(
         ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
 
@@ -13263,7 +13801,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
       const isOutsideOperation =
         purchaseOrder.data.purchaseOrderType === "Outside Processing";
@@ -13576,7 +14114,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -13607,7 +14145,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
 
       const previouslyReceivedQuantitiesByLine = (
@@ -13742,7 +14280,7 @@ export async function createDocument(
       ]);
 
       if (!salesReturnOrder.data)
-        throw new NotFoundError("Sales return order not found");
+        throw new NotFoundRefusal({ message: "Sales return order not found" });
       if (salesReturnOrder.data.status !== "To Receive")
         throw new Error(
           `Cannot receive against a return order in ${salesReturnOrder.data.status} status`
@@ -13807,7 +14345,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
       // Re-targeting deletes and rebuilds the lines — only a Draft may be
       // rebuilt; a Posted document's lines are referenced by ledger rows.
@@ -13939,7 +14477,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -13970,7 +14508,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundError("Receipt not found");
+        throw new NotFoundRefusal({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
 
       const previouslyReceivedQuantitiesByLine = (
@@ -14098,22 +14636,51 @@ export async function createDocument(
         userId
       });
 
-      const [receiptLine, trackedEntities] = await inOrder([
-        () => single(db, "receiptLine", { companyId, id: receiptLineId }),
-        () =>
-          many(db, "trackedEntity", {
-            companyId,
-            attributes: contains({ "Receipt Line": receiptLineId })
-          })
-      ]);
-
-      createDocumentLogger.debug("Loaded the receipt line tracked entities", {
-        trackedEntities
-      });
-
-      if (!receiptLine.data) throw new NotFoundError("Receipt line not found");
-
       await db.transaction().execute(async (trx) => {
+        // The receipt, then the line, as every receipt writer takes them
+        // (`holdReceiptLine`): the split reads the line and its units only
+        // once no other draft write is in flight and no post has claimed it.
+        const receipt = await trx
+          .selectFrom("receipt")
+          .select("status")
+          .where("id", "=", receiptId)
+          .where("companyId", "=", companyId)
+          .forShare()
+          .executeTakeFirst();
+        if (!receipt)
+          throw new NotFoundRefusal({ message: "Receipt not found" });
+        if (receipt.status !== "Draft") {
+          throw new ValidationRefusal({
+            message: "A posted receipt can no longer be changed"
+          });
+        }
+        const locked = await trx
+          .selectFrom("receiptLine")
+          .select("id")
+          .where("id", "=", receiptLineId)
+          .where("receiptId", "=", receiptId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!locked)
+          throw new NotFoundRefusal({ message: "Receipt line not found" });
+
+        const [receiptLine, trackedEntities] = await inOrder([
+          () => single(trx, "receiptLine", { companyId, id: receiptLineId }),
+          () =>
+            many(trx, "trackedEntity", {
+              companyId,
+              attributes: contains({ "Receipt Line": receiptLineId })
+            })
+        ]);
+
+        createDocumentLogger.debug("Loaded the receipt line tracked entities", {
+          trackedEntities
+        });
+
+        if (!receiptLine.data) {
+          throw new NotFoundRefusal({ message: "Receipt line not found" });
+        }
         const { id: _id, ...data } = receiptLine.data;
 
         if (
@@ -14192,23 +14759,35 @@ export async function createDocument(
               expirationDate: entity.expirationDate
             });
 
-            shrunkEntities.push({
-              id: entity.id,
-              // A parent drained to zero by the split is Consumed, not a
-              // zero-quantity Available husk; a Scrapped parent stays so.
-              // The Math.max clamp is kept deliberately: a receipt-line
-              // split over the parent's quantity has always clamped here
-              // rather than refused, and that is not this change to make.
-              data: settleQuantity({
-                quantity: Math.max(0, (entity.quantity ?? 0) - quantity),
-                status: entity.status
-              })
+            // A parent drained to zero by the split is Consumed, not a
+            // zero-quantity Available husk; a Scrapped parent stays so.
+            // The Math.max clamp is kept deliberately: a receipt-line
+            // split over the parent's quantity has always clamped here
+            // rather than refused, and that is not this change to make.
+            const settled = settleQuantity({
+              quantity: Math.max(0, (entity.quantity ?? 0) - quantity),
+              status: entity.status
             });
+            if (!trackedEntityStatus.can(entity.status, settled.status)) {
+              throw new ValidationRefusal({
+                message: trackedEntityStatus.refusal(
+                  entity.status,
+                  settled.status
+                )
+              });
+            }
+            shrunkEntities.push({ id: entity.id, data: settled });
           }
           for (const rows of chunked(splitEntities)) {
             await trx.insertInto("trackedEntity").values(rows).execute();
           }
-          await updateRowsById(trx, "trackedEntity", companyId, shrunkEntities);
+          await updateRowsById(
+            trx,
+            "trackedEntity",
+            companyId,
+            shrunkEntities,
+            trackedEntityStatus
+          );
         }
       });
 
@@ -14278,7 +14857,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundError("Warehouse transfer not found");
+        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -14309,7 +14888,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
 
       const previouslyShippedQuantitiesByLine = (
@@ -14484,7 +15063,7 @@ export async function createDocument(
       );
 
       if (!salesReturnOrder.data)
-        throw new NotFoundError("Sales return order not found");
+        throw new NotFoundRefusal({ message: "Sales return order not found" });
       if (salesReturnOrderLines.error)
         throw new Error(salesReturnOrderLines.error.message);
       // Goods can only go back out once they came in: the return must be
@@ -14591,7 +15170,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -14773,7 +15352,9 @@ export async function createDocument(
         ]);
 
       if (!purchaseReturnOrder.data)
-        throw new NotFoundError("Purchase return order not found");
+        throw new NotFoundRefusal({
+          message: "Purchase return order not found"
+        });
       if (purchaseReturnOrder.data.status !== "To Ship")
         throw new Error(
           `Cannot ship against a return order in ${purchaseReturnOrder.data.status} status`
@@ -14808,7 +15389,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15055,7 +15636,7 @@ export async function createDocument(
             };
             shipmentEntityUpdates.push({
               id: entity.id,
-              data: { attributes: attrs as Json }
+              data: { attributes: attrs as NonNullable<Json> }
             });
           }
         }
@@ -15117,7 +15698,7 @@ export async function createDocument(
       ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
 
@@ -15144,7 +15725,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       const isOutsideOperation =
         purchaseOrder.data.purchaseOrderType === "Outside Processing";
@@ -15333,7 +15914,8 @@ export async function createDocument(
           })
       ]);
 
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
 
       const items = await many(
@@ -15359,8 +15941,10 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
+      if (hasShipment && shipment.data!.status !== "Draft")
+        throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
 
       // Group jobs by sales order line ID
       const jobsBySalesOrderLine = (jobs.data || []).reduce<
@@ -15613,7 +16197,7 @@ export async function createDocument(
       });
 
       if (!salesOrderLine.data || !salesOrderLine.data.itemId)
-        throw new NotFoundError("Sales order line not found");
+        throw new NotFoundRefusal({ message: "Sales order line not found" });
       // Services are never shipped
       if (salesOrderLine.data.salesOrderLineType === "Service")
         throw new Error("Service lines cannot be shipped");
@@ -15636,7 +16220,8 @@ export async function createDocument(
           })
       ]);
 
-      if (!salesOrder.data) throw new NotFoundError("Sales order not found");
+      if (!salesOrder.data)
+        throw new NotFoundRefusal({ message: "Sales order not found" });
 
       const item = await single(
         db,
@@ -15645,7 +16230,7 @@ export async function createDocument(
         { columns: ["id", "itemTrackingType"] }
       );
 
-      if (!item.data) throw new NotFoundError("Item not found");
+      if (!item.data) throw new NotFoundRefusal({ message: "Item not found" });
 
       const isSerial = item.data.itemTrackingType === "Serial";
       const isBatch = item.data.itemTrackingType === "Batch";
@@ -15653,7 +16238,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundError("Shipment not found");
+        throw new NotFoundRefusal({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15822,7 +16407,7 @@ export async function createDocument(
       ]);
 
       if (!shipmentLine.data)
-        throw new NotFoundError("Shipment line not found");
+        throw new NotFoundRefusal({ message: "Shipment line not found" });
 
       await db.transaction().execute(async (trx) => {
         const { id: _id, ...data } = shipmentLine.data;
@@ -15881,11 +16466,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!agreement) throw new NotFoundError("Rental agreement not found");
+        if (!agreement)
+          throw new NotFoundRefusal({ message: "Rental agreement not found" });
         if (agreement.status !== "Active") {
-          throw new InvalidInputError(
-            `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are delivered from an Active agreement`
-          );
+          throw new ValidationRefusal({
+            message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are delivered from an Active agreement`
+          });
         }
 
         const draft = await trx
@@ -15932,7 +16518,9 @@ export async function createDocument(
         }
         const candidates = await candidatesQuery.orderBy("id").execute();
         if (rentalAgreementLineId && candidates.length === 0) {
-          throw new InvalidInputError("Only a Pending unit can be delivered");
+          throw new ValidationRefusal({
+            message: "Only a Pending unit can be delivered"
+          });
         }
 
         if (draft) {
@@ -15941,9 +16529,9 @@ export async function createDocument(
             (row) => row.rentalAgreementLineId === rentalAgreementLineId
           );
           if (onDocument && onDocument.shipmentId !== draft.id) {
-            throw new InvalidInputError(
-              "The unit is already on an open shipment"
-            );
+            throw new ValidationRefusal({
+              message: "The unit is already on an open shipment"
+            });
           }
           if (onDocument) {
             if (!onDocument.shipped) {
@@ -15974,7 +16562,7 @@ export async function createDocument(
         );
         const units = candidates.filter((line) => !onOpenDocument.has(line.id));
         if (units.length === 0) {
-          throw new InvalidInputError("No units to deliver");
+          throw new ValidationRefusal({ message: "No units to deliver" });
         }
 
         const header = await trx
@@ -16036,11 +16624,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!contract) throw new NotFoundError("Contract not found");
+        if (!contract)
+          throw new NotFoundRefusal({ message: "Contract not found" });
         if (contract.status !== "Active") {
-          throw new InvalidInputError(
-            `Contract ${contract.customerContractId} is ${contract.status}; parts are delivered on an Active contract`
-          );
+          throw new ValidationRefusal({
+            message: `Contract ${contract.customerContractId} is ${contract.status}; parts are delivered on an Active contract`
+          });
         }
 
         // The contract's current part CLINs (a line an amendment replaced
@@ -16079,13 +16668,13 @@ export async function createDocument(
         }
         const lines = await linesQuery.orderBy("l.sortOrder").execute();
         if (customerContractLineId && lines.length === 0) {
-          throw new InvalidInputError(
-            "Only a contract line that names a part is delivered"
-          );
+          throw new ValidationRefusal({
+            message: "Only a contract line that names a part is delivered"
+          });
         }
         const lineIds = lines.map((line) => line.id);
         if (lineIds.length === 0) {
-          throw new InvalidInputError("Nothing to deliver");
+          throw new ValidationRefusal({ message: "Nothing to deliver" });
         }
 
         const [jobs, shipped, draft] = await Promise.all([
@@ -16169,16 +16758,18 @@ export async function createDocument(
             customerContractLineId &&
             !onOpenDocument.has(customerContractLineId)
           ) {
-            throw new InvalidInputError("Nothing to deliver");
+            throw new ValidationRefusal({ message: "Nothing to deliver" });
           }
           return { id: draft.id };
         }
         if (toDeliver.length === 0) {
-          throw new InvalidInputError(
-            customerContractLineId && onOpenDocument.has(customerContractLineId)
-              ? "The line is already on an open delivery"
-              : "Nothing to deliver"
-          );
+          throw new ValidationRefusal({
+            message:
+              customerContractLineId &&
+              onOpenDocument.has(customerContractLineId)
+                ? "The line is already on an open delivery"
+                : "Nothing to deliver"
+          });
         }
 
         const firstLocation = locationByLine.get(toDeliver[0]!.id);
@@ -16251,11 +16842,12 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!agreement) throw new NotFoundError("Rental agreement not found");
+        if (!agreement)
+          throw new NotFoundRefusal({ message: "Rental agreement not found" });
         if (agreement.status !== "Active") {
-          throw new InvalidInputError(
-            `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are returned from an Active agreement`
-          );
+          throw new ValidationRefusal({
+            message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are returned from an Active agreement`
+          });
         }
 
         const draft = await trx
@@ -16304,9 +16896,9 @@ export async function createDocument(
         }
         const candidates = await candidatesQuery.orderBy("id").execute();
         if (rentalAgreementLineId && candidates.length === 0) {
-          throw new InvalidInputError(
-            "Only a Pending or On Rent unit can be returned"
-          );
+          throw new ValidationRefusal({
+            message: "Only a Pending or On Rent unit can be returned"
+          });
         }
 
         if (draft) {
@@ -16315,9 +16907,9 @@ export async function createDocument(
             (row) => row.rentalAgreementLineId === rentalAgreementLineId
           );
           if (onDocument && onDocument.receiptId !== draft.id) {
-            throw new InvalidInputError(
-              "The unit is already on an open receipt"
-            );
+            throw new ValidationRefusal({
+              message: "The unit is already on an open receipt"
+            });
           }
           if (onDocument) {
             if (!onDocument.received) {
@@ -16348,7 +16940,7 @@ export async function createDocument(
         );
         const units = candidates.filter((line) => !onOpenDocument.has(line.id));
         if (units.length === 0) {
-          throw new InvalidInputError("No units to return");
+          throw new ValidationRefusal({ message: "No units to return" });
         }
 
         const header = await trx
@@ -16417,7 +17009,7 @@ export async function createDocument(
       return { id };
     }
     default:
-      throw new InvalidInputError("Invalid document type");
+      throw new ValidationRefusal({ message: "Invalid document type" });
   }
 }
 
@@ -16850,9 +17442,11 @@ export async function costCenterAndProjectDimensions(
       null
   };
 }
-// The tracked entities an item's outgoing ledger rows name — the ids to pass
-// calculateCOGS as `trackedEntityIds`. Batch ids come along harmlessly: only
-// serial layers are ever stamped, so a batch id matches no layer.
+/**
+ * The tracked entities an item's outgoing ledger rows name — the ids to pass
+ * calculateCOGS as `trackedEntityIds`. Batch ids come along harmlessly: only
+ * serial layers are ever stamped, so a batch id matches no layer.
+ */
 export function leavingTrackedEntityIds(
   ledgerRows: readonly {
     itemId?: string | null;
@@ -16889,9 +17483,9 @@ export async function currencyDecimals(
     .where("currency.code", "=", currencyCode)
     .executeTakeFirst();
   if (!currency || currency.decimalPlaces === null) {
-    throw new InvalidInputError(
-      `Currency ${currencyCode} is not set up for this company`
-    );
+    throw new ValidationRefusal({
+      message: `Currency ${currencyCode} is not set up for this company`
+    });
   }
   return currency.decimalPlaces;
 }
@@ -16899,7 +17493,7 @@ export const INVENTORY_VOID_BEFORE_CUTOVER_ERROR =
   "This document is from before your accounting cutover. Record a return or an inventory adjustment instead.";
 
 export const SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
-  "This invoice is from before your accounting cutover. Issue a credit memo instead.";
+  "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a rental, a service job, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead.";
 
 export const PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR =
   "This invoice is from before your accounting cutover. Record a debit memo instead.";
@@ -16930,7 +17524,7 @@ export async function refuseVoidBeforeCutover(
   if (!postingDate) return;
   const cutoverDate = await readAccountingCutoverDate(db, companyId);
   if (isBeforeCutover(postingDate, cutoverDate)) {
-    throw new InvalidInputError(message);
+    throw new ValidationRefusal({ message: message });
   }
 }
 
@@ -17186,13 +17780,32 @@ export async function resolveAccountingPeriod(
       "closedAt"
     ])
     .where("companyId", "=", companyId);
-  let period = await periods
+  const requested = periods
     .where("startDate", "<=", requestedDate)
     .where("endDate", ">=", requestedDate)
     .orderBy("startDate")
-    .orderBy("id")
-    .forUpdate()
-    .executeTakeFirst();
+    .orderBy("id");
+  const isCurrent = async (candidate: {
+    startDate: string;
+    endDate: string;
+  }) => {
+    const today = datetime
+      .today(await resolveCompanyTimeZone(db, companyId))
+      .toString();
+    return candidate.startDate <= today && candidate.endDate >= today;
+  };
+  const found = mode === "current" ? await requested.executeTakeFirst() : null;
+  const activates =
+    found && found.status !== "Active" ? await isCurrent(found) : false;
+
+  // A close waits for a share of the row, and two postings can hold one at
+  // once. Alone with the row, a posting that then waits for its journal number
+  // deadlocks with one that has its number and writes its journal, whose
+  // trigger takes a share. Only the month's first posting, which activates the
+  // period, takes it alone.
+  let period = await (
+    activates ? requested.forUpdate() : requested.forShare()
+  ).executeTakeFirst();
 
   const isClosed =
     period &&
@@ -17206,7 +17819,7 @@ export async function resolveAccountingPeriod(
       .where("closedAt", "is", null)
       .orderBy("startDate")
       .orderBy("id")
-      .forUpdate()
+      .forShare()
       .executeTakeFirst();
     if (!period) {
       throw new Error(
@@ -17268,24 +17881,26 @@ export async function resolveAccountingPeriod(
     }
   }
 
-  if (mode === "current" && period.status !== "Active") {
-    const today = datetime
-      .today(await resolveCompanyTimeZone(db, companyId))
-      .toString();
-    if (period.startDate <= today && period.endDate >= today) {
-      await db
-        .updateTable("accountingPeriod")
-        .set({ status: "Inactive" })
-        .where("companyId", "=", companyId)
-        .where("status", "=", "Active")
-        .execute();
-      await db
-        .updateTable("accountingPeriod")
-        .set({ status: "Active" })
-        .where("companyId", "=", companyId)
-        .where("id", "=", period.id)
-        .execute();
-    }
+  // A period that stopped being Active since it was found, with only a share of
+  // it held, is left for the next posting to activate.
+  if (
+    mode === "current" &&
+    period.status !== "Active" &&
+    (activates || !found) &&
+    (await isCurrent(period))
+  ) {
+    await db
+      .updateTable("accountingPeriod")
+      .set({ status: "Inactive" })
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Active")
+      .execute();
+    await db
+      .updateTable("accountingPeriod")
+      .set({ status: "Active" })
+      .where("companyId", "=", companyId)
+      .where("id", "=", period.id)
+      .execute();
   }
   return {
     id: period.id,
@@ -17333,12 +17948,14 @@ export function backdatedPostingDate(
     postingStatus === "Posted"
   );
   if (refusal) {
-    throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES[refusal]);
+    throw new ValidationRefusal({
+      message: BACKDATED_POSTING_DATE_MESSAGES[refusal]
+    });
   }
   if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Posting on a past date needs Edit on Journal Entries."
-    );
+    throw new ForbiddenRefusal({
+      message: "Posting on a past date needs Edit on Journal Entries."
+    });
   }
   return requested;
 }
@@ -17355,6 +17972,132 @@ export function voidPostingDate(args: {
 }): string {
   const { documentPostingDate, today, postingStatus } = args;
   return (postingStatus === "Provisional" && documentPostingDate) || today;
+}
+
+/**
+ * The past date a sales or purchase invoice, or a payment's void, asked to
+ * post on once accounting is enabled, or null when it posts today. The date
+ * may not be after today or before the accounting cutover, and needs Edit on
+ * Journal Entries. Before accounting is enabled an invoice keeps the opening rules
+ * of `backdatedPostingDate`.
+ *
+ * @throws ValidationRefusal for a malformed, future or pre-cutover date, or
+ *   before accounting is enabled.
+ * @throws ForbiddenRefusal without Edit on Journal Entries.
+ */
+export async function pastInvoicePostingDate(
+  ctx: Pick<ServiceContext, "can" | "company">,
+  db: Kysely<DB>,
+  args: {
+    requested: string | null | undefined;
+    today: string;
+    postingStatus: AutomaticJournalStatus;
+    /** The cutover the caller already read; left out, it is read here. */
+    cutoverDate?: string | null;
+    /** The refusal before accounting is enabled, for a document that is not
+     *  an invoice. */
+    notEnabledMessage?: string;
+  }
+): Promise<string | null> {
+  const { requested, today, postingStatus } = args;
+  if (!requested || requested === today) return null;
+  let date: CalendarDate;
+  try {
+    date = parseDate(requested);
+  } catch {
+    throw new ValidationRefusal({
+      message: "Use a posting date in YYYY-MM-DD form."
+    });
+  }
+  if (date.compare(parseDate(today)) > 0) {
+    throw new ValidationRefusal({
+      message: BACKDATED_POSTING_DATE_MESSAGES.afterToday
+    });
+  }
+  if (postingStatus !== "Posted") {
+    throw new ValidationRefusal({
+      message:
+        args.notEnabledMessage ??
+        "Accounting is not enabled. An invoice posts on today's date."
+    });
+  }
+  const cutoverDate =
+    args.cutoverDate ?? (await readAccountingCutoverDate(db, ctx.company.id));
+  if (isBeforeCutover(requested, cutoverDate)) {
+    throw new ValidationRefusal({
+      message: `The posting date cannot be before the accounting cutover (${cutoverDate}).`
+    });
+  }
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenRefusal({
+      message: "Posting on a past date needs Edit on Journal Entries."
+    });
+  }
+  return date.toString();
+}
+
+/**
+ * Refuses a posting date whose accounting period is Locked or Closed,
+ * without locking or creating the period: a preview, and the post's early
+ * refusal. The post resolves the period again in its transaction
+ * (`confirmInvoicePostingPeriod`), which is what holds.
+ *
+ * @throws ValidationRefusal when the period is Locked or Closed.
+ */
+export async function refuseClosedPostingPeriod(
+  db: Kysely<DB>,
+  companyId: string,
+  postingDate: string
+): Promise<void> {
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select(["closeStatus", "closedAt"])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", postingDate)
+    .where("endDate", ">=", postingDate)
+    .orderBy("startDate")
+    .orderBy("id")
+    .executeTakeFirst();
+  if (!period) return;
+  const closed = period.closeStatus === "Closed" || period.closedAt !== null;
+  if (closed || period.closeStatus === "Locked") {
+    throw new ValidationRefusal({
+      message: closed
+        ? `The accounting period of ${postingDate} is closed. Reopen it, or post on a date in an open period.`
+        : `The accounting period of ${postingDate} is locked. Unlock it, or post on a date in an open period.`
+    });
+  }
+}
+
+/**
+ * The period of a chosen posting date, resolved inside the posting transaction
+ * with a share of it held until commit: a close or lock that landed after the
+ * date was first checked refuses the post instead of slipping it in, and a
+ * close that starts now waits for the post. A missing period is created, as a
+ * post on today's date does.
+ *
+ * @throws ValidationRefusal when the period is Locked or Closed.
+ */
+export async function confirmInvoicePostingPeriod(
+  trx: Kysely<DB>,
+  companyId: string,
+  postingDate: string
+): Promise<string> {
+  try {
+    return (
+      await resolveAccountingPeriod(trx, companyId, postingDate, "current")
+    ).id;
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      /^Accounting period is (locked|closed)\./.test(err.message)
+    ) {
+      throw new ValidationRefusal({
+        message: `The accounting period of ${postingDate} is locked or closed. Reopen it, or post on a date in an open period.`
+      });
+    }
+    throw err;
+  }
 }
 
 /** Pass the same business day used by the caller's journal and ledger rows. */
@@ -17383,9 +18126,11 @@ export async function getDefaultPostingGroup(
     .single();
 }
 
-// Buy → Raw Materials; Make / Buy and Make → Finished Goods. The rule is a
-// stable property of the item so the debit side (receipt/job completion) and
-// the credit side (shipment/issue/invoice) always hit the same account.
+/**
+ * Buy → Raw Materials; Make / Buy and Make → Finished Goods. The rule is a
+ * stable property of the item so the debit side (receipt/job completion) and
+ * the credit side (shipment/issue/invoice) always hit the same account.
+ */
 export function resolveInventoryAccount(
   replenishmentSystem:
     | Database["public"]["Enums"]["itemReplenishmentSystem"]
@@ -17605,18 +18350,20 @@ export function cutLeasePaymentRows(args: {
 
   return { commencementPayment: round(cut.commencementPayment), rows };
 }
-// The account an entered cost is credited to: where that value was booked
-// when it was spent (an expense this year, Retained Earnings for an earlier
-// one). Any active posting account of the company group.
+/**
+ * The account an entered cost is credited to: where that value was booked
+ * when it was spent (an expense this year, Retained Earnings for an earlier
+ * one). Any active posting account of the company group.
+ */
 export async function getOffsetAccount(
   db: Kysely<DB>,
   companyId: string,
   accountId: string | null | undefined
 ): Promise<{ id: string; type: AccountType }> {
   if (!accountId) {
-    throw new InvalidInputError(
-      "Choose the account the cost was booked to when it was spent"
-    );
+    throw new ValidationRefusal({
+      message: "Choose the account the cost was booked to when it was spent"
+    });
   }
   const account = await db
     .selectFrom("account")
@@ -17628,9 +18375,9 @@ export async function getOffsetAccount(
     .where("account.isGroup", "=", false)
     .executeTakeFirst();
   if (!account || !isAccountClass(account.class)) {
-    throw new InvalidInputError(
-      "The offset account must be an active posting account"
-    );
+    throw new ValidationRefusal({
+      message: "The offset account must be an active posting account"
+    });
   }
   // The credit is signed by the account's own class (Retained Earnings is
   // Equity), not as the inventory account it replaces.
@@ -17716,10 +18463,12 @@ type ItemLedgerDocumentType =
 type JournalLineDocumentType =
   Database["public"]["Enums"]["journalLineDocumentType"];
 
-// itemLedgerDocumentType values that also exist on journalLineDocumentType.
-// The journal line falls back to 'Inventory Adjustment' for ledger documentType
-// values the journal enum doesn't carry (e.g. 'Sales Invoice', 'Direct
-// Transfer', 'Posted Assembly') — inserting those would fail the enum cast.
+/**
+ * itemLedgerDocumentType values that also exist on journalLineDocumentType.
+ * The journal line falls back to 'Inventory Adjustment' for ledger documentType
+ * values the journal enum doesn't carry (e.g. 'Sales Invoice', 'Direct
+ * Transfer', 'Posted Assembly') — inserting those would fail the enum cast.
+ */
 export const JOURNAL_LINE_SAFE_DOCUMENT_TYPES: ReadonlySet<string> = new Set([
   "Sales Shipment",
   "Purchase Receipt",
@@ -17749,11 +18498,13 @@ export function toJournalLineDocumentType(
   ) as JournalLineDocumentType;
 }
 
-// The item ledger row for a movement — the stock movement itself, written
-// before anything that references it. `quantity` is SIGNED (positive for an
-// increase, negative for a decrease) and is the only field with arithmetic on
-// it. Every caller goes through here so a column added to the movement lands
-// on the single-record path and the bulk importer at once.
+/**
+ * The item ledger row for a movement — the stock movement itself, written
+ * before anything that references it. `quantity` is SIGNED (positive for an
+ * increase, negative for a decrease) and is the only field with arithmetic on
+ * it. Every caller goes through here so a column added to the movement lands
+ * on the single-record path and the bulk importer at once.
+ */
 export function buildItemLedgerRow(args: {
   postingDate: string;
   entryType: Database["public"]["Enums"]["itemLedgerType"];
@@ -17794,10 +18545,12 @@ export function buildItemLedgerRow(args: {
   };
 }
 
-// One cost-ledger row for a movement. `quantity` and `cost` are SIGNED —
-// negative for a decrease (the relief of carrying value), positive for an
-// increase. A decrease leaves nothing to consume later, so its layer opens
-// with remainingQuantity 0; an increase opens a layer for its full quantity.
+/**
+ * One cost-ledger row for a movement. `quantity` and `cost` are SIGNED —
+ * negative for a decrease (the relief of carrying value), positive for an
+ * increase. A decrease leaves nothing to consume later, so its layer opens
+ * with remainingQuantity 0; an increase opens a layer for its full quantity.
+ */
 export function buildCostLedgerRow(args: {
   entryType: Database["public"]["Enums"]["itemLedgerType"];
   documentType?: ItemLedgerDocumentType | null;
@@ -17830,9 +18583,11 @@ export function buildCostLedgerRow(args: {
   };
 }
 
-// The balanced pair for a movement that carries value: the inventory account
-// against the offset (variance / scrap) account. `cost` and `quantity` are
-// ABSOLUTE; `isGain` picks which side each account takes.
+/**
+ * The balanced pair for a movement that carries value: the inventory account
+ * against the offset (variance / scrap) account. `cost` and `quantity` are
+ * ABSOLUTE; `isGain` picks which side each account takes.
+ */
 export function buildAdjustmentJournalLines(args: {
   journalId: string;
   documentId: string;
@@ -17895,9 +18650,11 @@ export function buildAdjustmentJournalLines(args: {
   ];
 }
 
-// Dimension tags (post-shipment precedent): every line of the entry gets the
-// movement's Item / ItemPostingGroup / Location, for whichever dimensions are
-// active on the company group, plus any caller-supplied extras.
+/**
+ * Dimension tags (post-shipment precedent): every line of the entry gets the
+ * movement's Item / ItemPostingGroup / Location, for whichever dimensions are
+ * active on the company group, plus any caller-supplied extras.
+ */
 export function buildJournalLineDimensions(args: {
   journalLineIds: string[];
   dimensions: Record<string, string>;
@@ -17934,36 +18691,38 @@ export interface PlannedIncrease {
   cost: number;
 }
 
-// Successive increases for ONE item, in the order they will be written.
-//
-// Booking them one at a time re-reads the item's open cost layers before every
-// row, so row n+1 sees the layer row n just wrote. This replays that read in
-// memory from a SINGLE starting snapshot, which is what lets the caller write
-// the whole file in a few statements instead of a query per row.
-//
-// Why the replay and not one hoisted unit cost per item:
-//
-// - Standard and Average ignore the layers entirely (`computeCurrentUnitCost`
-//   returns standardCost / itemCost.unitCost), so every row of an item gets
-//   the same unit cost. The replay reproduces that for free.
-// - FIFO and LIFO take the remaining-quantity-weighted average of the open
-//   layers. Adding a layer of quantity q at exactly that average u contributes
-//   value q·u against quantity q, so the average is unchanged: (V + q·u) /
-//   (R + q) = (u·R + q·u) / (R + q) = u. In EXACT arithmetic the cost is
-//   therefore hoistable. It is not hoistable as written, because the layer is
-//   stored as round(q·u, 5) (`buildCostLedgerRow`): row n+1 reads the rounded
-//   cost back and divides by q, so the average drifts by up to half a unit of
-//   the 5th decimal per row — and the drift is scaled up by the next row's
-//   quantity. A 1-unit row at 1/3 stores 0.33333; a following 1000-unit row
-//   then books 333.33, not 333.33333. Replaying the rounded layer keeps the
-//   batch path byte-identical to the per-row path instead of "close".
-// - The fallback branch (no open layers → itemCost.unitCost) is covered by the
-//   same replay: the first row opens a layer at that fallback cost, and every
-//   later row averages over it.
-//
-// Rows whose quantity rounds to 0 open no layer the next row can see (the
-// open-layer query filters remainingQuantity > 0), so they are skipped here
-// exactly as the query would skip them.
+/**
+ * Successive increases for ONE item, in the order they will be written.
+ *
+ * Booking them one at a time re-reads the item's open cost layers before every
+ * row, so row n+1 sees the layer row n just wrote. This replays that read in
+ * memory from a SINGLE starting snapshot, which is what lets the caller write
+ * the whole file in a few statements instead of a query per row.
+ *
+ * Why the replay and not one hoisted unit cost per item:
+ *
+ * - Standard and Average ignore the layers entirely (`computeCurrentUnitCost`
+ *   returns standardCost / itemCost.unitCost), so every row of an item gets
+ *   the same unit cost. The replay reproduces that for free.
+ * - FIFO and LIFO take the remaining-quantity-weighted average of the open
+ *   layers. Adding a layer of quantity q at exactly that average u contributes
+ *   value q·u against quantity q, so the average is unchanged: (V + q·u) /
+ *   (R + q) = (u·R + q·u) / (R + q) = u. In EXACT arithmetic the cost is
+ *   therefore hoistable. It is not hoistable as written, because the layer is
+ *   stored as round(q·u, 5) (`buildCostLedgerRow`): row n+1 reads the rounded
+ *   cost back and divides by q, so the average drifts by up to half a unit of
+ *   the 5th decimal per row — and the drift is scaled up by the next row's
+ *   quantity. A 1-unit row at 1/3 stores 0.33333; a following 1000-unit row
+ *   then books 333.33, not 333.33333. Replaying the rounded layer keeps the
+ *   batch path byte-identical to the per-row path instead of "close".
+ * - The fallback branch (no open layers → itemCost.unitCost) is covered by the
+ *   same replay: the first row opens a layer at that fallback cost, and every
+ *   later row averages over it.
+ *
+ * Rows whose quantity rounds to 0 open no layer the next row can see (the
+ * open-layer query filters remainingQuantity > 0), so they are skipped here
+ * exactly as the query would skip them.
+ */
 export function planIncreaseUnitCosts(
   itemCost: AdjustmentItemCost,
   openLayers: OpenCostLayer[],
@@ -18000,9 +18759,11 @@ export function planIncreaseUnitCosts(
   });
 }
 
-// Whether a movement carries value at all — `bookAdjustment`'s early return:
-// a Non-Inventory item or a zero-quantity movement books the ledger row alone,
-// with no cost layer and no journal.
+/**
+ * Whether a movement carries value at all — `bookAdjustment`'s early return:
+ * a Non-Inventory item or a zero-quantity movement books the ledger row alone,
+ * with no cost layer and no journal.
+ */
 export function carriesAdjustmentValue(
   quantity: number,
   itemTrackingType: string | null
@@ -18025,16 +18786,18 @@ export interface StockRowPlan {
   postsJournal: boolean;
 }
 
-// The whole-file plan the bulk opening-stock importer writes from, one entry
-// per source row in source order.
-//
-// This is the batching itself, kept pure and away from the transaction: group
-// the valued rows by item, replay each item's cost layers once
-// (`planIncreaseUnitCosts`), scatter the per-item costs back onto the rows
-// they came from, and decide which rows post to the GL. `bookAdjustment` makes
-// the same three decisions one movement at a time; getting the scatter or the
-// journal filter wrong here is what would put a wrong cost on every row, so it
-// is a function with a test rather than a loop inside a transaction.
+/**
+ * The whole-file plan the bulk opening-stock importer writes from, one entry
+ * per source row in source order.
+ *
+ * This is the batching itself, kept pure and away from the transaction: group
+ * the valued rows by item, replay each item's cost layers once
+ * (`planIncreaseUnitCosts`), scatter the per-item costs back onto the rows
+ * they came from, and decide which rows post to the GL. `bookAdjustment` makes
+ * the same three decisions one movement at a time; getting the scatter or the
+ * journal filter wrong here is what would put a wrong cost on every row, so it
+ * is a function with a test rather than a loop inside a transaction.
+ */
 export function planStockRows(args: {
   rows: StockRowPlanInput[];
   itemCosts: ReadonlyMap<string, AdjustmentItemCost>;
@@ -18088,10 +18851,12 @@ export interface OpenCostLayer {
   appliedChildCost: number;
 }
 
-// Current carrying unit cost for a POSITIVE adjustment's new layer / journal
-// value. Mirrors the valuation RPC's carrying CTE: FIFO/LIFO use the
-// weighted-average effective cost of open layers (including applied
-// invoice-vs-receipt children); Average/Standard come straight from itemCost.
+/**
+ * Current carrying unit cost for a POSITIVE adjustment's new layer / journal
+ * value. Mirrors the valuation RPC's carrying CTE: FIFO/LIFO use the
+ * weighted-average effective cost of open layers (including applied
+ * invoice-vs-receipt children); Average/Standard come straight from itemCost.
+ */
 export function computeCurrentUnitCost(
   itemCost: AdjustmentItemCost,
   openLayers: OpenCostLayer[]
@@ -18352,9 +19117,11 @@ export interface CreateAdjustmentJournalArgs {
   sourceType?: Database["public"]["Enums"]["journalEntrySourceType"];
 }
 
-// One journal header for adjustment postings ('Inventory Adjustment' source,
-// Provisional before the accounting cutover, Posted after it). Manual adjustments create one per movement; inventory
-// counts share ONE journal per count post via accounting.getJournalId.
+/**
+ * One journal header for adjustment postings ('Inventory Adjustment' source,
+ * Provisional before the accounting cutover, Posted after it). Manual adjustments create one per movement; inventory
+ * counts share ONE journal per count post via accounting.getJournalId.
+ */
 export async function createAdjustmentJournal(
   trx: Transaction<DB>,
   args: CreateAdjustmentJournalArgs
@@ -18459,9 +19226,11 @@ export async function loadOpenCostLayers(
   return byItem;
 }
 
-// Book one adjustment movement inside the caller's transaction: the item
-// ledger row, then its valuation (`valueMovement`). Tracked-entity mutations
-// are the caller's responsibility.
+/**
+ * Book one adjustment movement inside the caller's transaction: the item
+ * ledger row, then its valuation (`valueMovement`). Tracked-entity mutations
+ * are the caller's responsibility.
+ */
 export async function bookAdjustment(
   trx: Transaction<DB>,
   args: BookAdjustmentArgs
@@ -18555,13 +19324,15 @@ export interface ValueMovementArgs {
   fixedUnitCost?: number;
 }
 
-// Value a stock movement whose item ledger row the caller has already written:
-// cost-layer maintenance (consume via calculateCOGS on decreases, open a layer
-// at current cost — or `fixedUnitCost` — on increases) and, when the caller
-// passes `accounting`, a balanced journal of the inventory account against
-// the offset account: for every decrease, and for an increase with value. `bookAdjustment` is this plus the ledger
-// row; maintenance consumption calls it directly because its ledger rows are
-// written alongside tracked-entity splits.
+/**
+ * Value a stock movement whose item ledger row the caller has already written:
+ * cost-layer maintenance (consume via calculateCOGS on decreases, open a layer
+ * at current cost — or `fixedUnitCost` — on increases) and, when the caller
+ * passes `accounting`, a balanced journal of the inventory account against
+ * the offset account: for every decrease, and for an increase with value. `bookAdjustment` is this plus the ledger
+ * row; maintenance consumption calls it directly because its ledger rows are
+ * written alongside tracked-entity splits.
+ */
 export async function valueMovement(
   trx: Transaction<DB>,
   args: ValueMovementArgs
@@ -18769,10 +19540,9 @@ export async function assertPostable(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (document && !["Draft", "Pending"].includes(document.status ?? "")) {
-    throw new ServerFnError(
-      `Cannot post: it is already ${document.status}`,
-      409
-    );
+    throw new ConflictRefusal({
+      message: `Cannot post: it is already ${document.status}`
+    });
   }
 }
 
@@ -18795,16 +19565,17 @@ export async function lockPostable(
     .forUpdate()
     .executeTakeFirst();
   if (document && !["Draft", "Pending"].includes(document.status ?? "")) {
-    throw new ServerFnError(
-      `Cannot post: it is already ${document.status}`,
-      409
-    );
+    throw new ConflictRefusal({
+      message: `Cannot post: it is already ${document.status}`
+    });
   }
 }
-// Manual accounting work (recognition runs here) runs only after the
-// company's accounting cutover: before it, journals are Provisional and count
-// nowhere (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1). The ERP
-// service functions refuse the same work with the same message.
+/**
+ * Manual accounting work (recognition runs here) runs only after the
+ * company's accounting cutover: before it, journals are Provisional and count
+ * nowhere (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1). The ERP
+ * service functions refuse the same work with the same message.
+ */
 export const ACCOUNTING_NOT_STARTED =
   "Set up accounting before you post journals, runs or period closes.";
 
@@ -18813,7 +19584,7 @@ export async function assertAccountingCutover(
   companyId: string
 ) {
   if (!(await readAccountingCutoverDate(db, companyId))) {
-    throw new InvalidInputError(ACCOUNTING_NOT_STARTED);
+    throw new ValidationRefusal({ message: ACCOUNTING_NOT_STARTED });
   }
 }
 type AccountDefaults = Database["public"]["Tables"]["accountDefault"]["Row"];
@@ -19275,20 +20046,22 @@ export async function lockOrderLinesAsRead(
         : Number(before ?? 0) !== Number(after ?? 0);
     });
   });
-  if (moved) throw new InvalidInputError(refusal);
+  if (moved) throw new ValidationRefusal({ message: refusal });
 }
 
-// Each item's untracked on-hand per bin and stripe at a location. `nettable`:
-// a guess may take from it (active, nettable, not lineside; no storage unit
-// always is).
-//
-// `inspectionHolds`: a unit's stock is net of what open inspection lots hold
-// there (`inspection_held_quantity`; "openLots" leaves out a Partial lot's
-// remainder, as a supplier return does), taken off the common stripe first,
-// and the unit is marked `inspectionHeld`. The hold guard refuses any draw
-// that takes a unit below what its lots hold, so a guess must not count that
-// stock. Every path that guesses a bin passes it; the job backflush, which
-// the SQL backflush mirrors, does not yet.
+/**
+ * Each item's untracked on-hand per bin and stripe at a location. `nettable`:
+ * a guess may take from it (active, nettable, not lineside; no storage unit
+ * always is).
+ *
+ * `inspectionHolds`: a unit's stock is net of what open inspection lots hold
+ * there (`inspection_held_quantity`; "openLots" leaves out a Partial lot's
+ * remainder, as a supplier return does), taken off the common stripe first,
+ * and the unit is marked `inspectionHeld`. The hold guard refuses any draw
+ * that takes a unit below what its lots hold, so a guess must not count that
+ * stock. Every path that guesses a bin passes it; the job backflush, which
+ * the SQL backflush mirrors, does not yet.
+ */
 export async function getUntrackedBinStock(
   trx: Kysely<DB>,
   args: {
@@ -19689,7 +20462,9 @@ async function lineBinChooser(
   };
 }
 
-// Utility function to update pickMethod defaultStorageUnitId if this is the only non-null storage unit
+/**
+ * Updates pickMethod.defaultStorageUnitId if this is the only non-null storage unit.
+ */
 export async function updatePickMethodDefaultStorageUnitIfNeeded(
   trx: Transaction<DB>,
   itemId: string,
@@ -19956,7 +20731,7 @@ type CompanyRecordTable =
   | "workCenter";
 
 /**
- * Throws `NotFoundError` unless every provided id is a row of `table` in
+ * Throws `NotFoundRefusal` unless every provided id is a row of `table` in
  * `companyId`. Null / undefined / duplicate ids are ignored, so optional input
  * fields stay optional. One query per call — collect the ids first.
  */
@@ -19980,7 +20755,7 @@ export async function assertCompanyRecords(
     .execute();
 
   if (rows.length !== unique.length) {
-    throw new NotFoundError(`${label} not found`);
+    throw new NotFoundRefusal({ message: `${label} not found` });
   }
 }
 export type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
@@ -20079,7 +20854,9 @@ export function postingCredential(
     return { type: "system" };
   }
   if (bearerSubject(headers.Authorization) !== userId) {
-    throw new ForbiddenError("userId does not match the signed-in user");
+    throw new ForbiddenRefusal({
+      message: "userId does not match the signed-in user"
+    });
   }
   return { type: "user", client };
 }
@@ -20101,6 +20878,15 @@ function bearerSubject(authorization: string | undefined): string | undefined {
 
 /** Refuses a caller who does not pass `required` in the company (`admits`). */
 export async function authorizePostingCaller(
+  handles: Pick<PostingHandles, "db" | "companyId" | "userId">,
+  caller: PostingCredential,
+  resolved: Requirement | RowsToRead
+): Promise<void> {
+  await admitPostingCaller(handles, caller, resolved);
+}
+
+/** `authorizePostingCaller`, returning what else the caller holds. */
+async function admitPostingCaller(
   {
     db,
     companyId,
@@ -20108,10 +20894,12 @@ export async function authorizePostingCaller(
   }: Pick<PostingHandles, "db" | "companyId" | "userId">,
   caller: PostingCredential,
   resolved: Requirement | RowsToRead
-): Promise<void> {
-  if (caller.type === "system") return;
+): Promise<(required: AccessRequirement) => boolean> {
+  if (caller.type === "system") return () => true;
   if (resolved === "system") {
-    throw new ForbiddenError("Only server-side callers may run this");
+    throw new ForbiddenRefusal({
+      message: "Only server-side callers may run this"
+    });
   }
   // A row rule reads its rows the way the service function gate does.
   const required =
@@ -20121,30 +20909,31 @@ export async function authorizePostingCaller(
   if (caller.type === "apiKey") {
     const { key, refusal } = await authenticateApiKey(caller.apiKey);
     if (refusal?.status === 429) {
-      throw new ServerFnError(refusal.message, 429, refusal.headers);
+      throw new RateLimitedRefusal({ message: refusal.message });
     }
     if (!key || key.companyId !== companyId) {
-      throw new ForbiddenError(refusal?.message ?? "Invalid API key");
+      throw new ForbiddenRefusal({
+        message: refusal?.message ?? "Invalid API key"
+      });
     }
-    if (
-      !admits(
-        { type: "apiKey", permissions: key.permissions },
-        companyId,
-        required
-      )
-    ) {
-      throw new ForbiddenError("API key lacks required permissions");
+    const actor = { type: "apiKey" as const, permissions: key.permissions };
+    if (!admits(actor, companyId, required)) {
+      throw new ForbiddenRefusal({
+        message: "API key lacks required permissions"
+      });
     }
-    return;
+    return (other) => admits(actor, companyId, other);
   }
   const { role, permissions } = await readClaimsFresh(
     caller.client,
     userId,
     companyId
   );
-  if (!admits(userActor({ role, permissions }), companyId, required)) {
-    throw new ForbiddenError();
+  const actor = userActor({ role, permissions });
+  if (!admits(actor, companyId, required)) {
+    throw new ForbiddenRefusal({ message: "Insufficient permissions" });
   }
+  return (other) => admits(actor, companyId, other);
 }
 
 // ---------------------------------------------------------------------------
@@ -20221,7 +21010,7 @@ export async function customerLineTaxes(
     date: args.date
   });
   if (hasNoRateInForce(decision)) {
-    throw new InvalidInputError(noRateInForceMessage(args.date));
+    throw new ValidationRefusal({ message: noRateInForceMessage(args.date) });
   }
   const taxable = new Map(items.map((item) => [item.id, item.taxable]));
   return (itemId) => {
@@ -20340,9 +21129,9 @@ export function taxCodesInForceOn(
     taxCodesWithoutComponents(codes, args.taxCodeIds, args.taxPointDate)
       .length > 0
   ) {
-    throw new InvalidInputError(
-      `${args.document} has a tax code with no component in force on ${args.taxPointDate}, its tax date. Add a component that covers that date, or change the tax code.`
-    );
+    throw new ValidationRefusal({
+      message: `${args.document} has a tax code with no component in force on ${args.taxPointDate}, its tax date. Add a component that covers that date, or change the tax code.`
+    });
   }
   return taxCodesOn(codes, args.taxPointDate);
 }
@@ -20382,9 +21171,9 @@ export async function loadTaxCodesInForce(
     const names = named.length
       ? named.map((code) => code.name).join(", ")
       : missing.join(", ");
-    throw new InvalidInputError(
-      `Tax code ${names} has no component in force on ${args.taxPointDate}, the ${args.document}'s tax date. Add a component that covers that date, or change the line's tax code.`
-    );
+    throw new ValidationRefusal({
+      message: `Tax code ${names} has no component in force on ${args.taxPointDate}, the ${args.document}'s tax date. Add a component that covers that date, or change the line's tax code.`
+    });
   }
   return codes;
 }
@@ -20430,9 +21219,9 @@ export async function refuseLineRateMismatches<
     .where("companyId", "=", args.companyId)
     .where("id", "=", mismatch.line.taxCodeId!)
     .executeTakeFirst();
-  throw new InvalidInputError(
-    `${documentLineLabel(mismatch.line, args.lines)} charges ${percentLabel(mismatch.line.taxPercent)}, but tax code ${named?.name ?? mismatch.line.taxCodeId} is ${percentLabel(mismatch.chargedPercent)} on ${args.taxPointDate}, the ${args.document}'s tax date. Save the line again to take the code's rate on that date. Recalculate taxes replaces every line's code with the customer's default.`
-  );
+  throw new ValidationRefusal({
+    message: `${documentLineLabel(mismatch.line, args.lines)} charges ${percentLabel(mismatch.line.taxPercent)}, but tax code ${named?.name ?? mismatch.line.taxCodeId} is ${percentLabel(mismatch.chargedPercent)} on ${args.taxPointDate}, the ${args.document}'s tax date. Save the line again to take the code's rate on that date. Recalculate taxes replaces every line's code with the customer's default.`
+  });
 }
 
 type TaxedPurchaseLine = {
@@ -20502,9 +21291,9 @@ export function withPurchaseTax<T extends TaxedPurchaseLine & PositionedLine>(
       code.calculationType === "Reverse Charge" &&
       !equals(line.taxAmount ?? 0, 0)
     ) {
-      throw new InvalidInputError(
-        `${documentLineLabel(line, lines)} has a Reverse Charge tax code and a tax amount of ${line.taxAmount}. A supplier charges no tax on a reverse charge, and Carbon self-assesses it when it posts. Clear the line's tax amount.`
-      );
+      throw new ValidationRefusal({
+        message: `${documentLineLabel(line, lines)} has a Reverse Charge tax code and a tax amount of ${line.taxAmount}. A supplier charges no tax on a reverse charge, and Carbon self-assesses it when it posts. Clear the line's tax amount.`
+      });
     }
     return {
       ...line,
@@ -20583,9 +21372,9 @@ export async function loadTaxAccountClasses(
   const found = new Set(rows.map((row) => row.id));
   const foreign = requested.find((id) => !found.has(id));
   if (foreign) {
-    throw new InvalidInputError(
-      `Tax account ${foreign} is not an account of this company. Choose one of this company's accounts on the tax code or in the account defaults.`
-    );
+    throw new ValidationRefusal({
+      message: `Tax account ${foreign} is not an account of this company. Choose one of this company's accounts on the tax code or in the account defaults.`
+    });
   }
   return new Map(
     rows.flatMap((row) => (row.class ? [[row.id, row.class] as const] : []))
@@ -20699,4 +21488,1299 @@ export async function negateDocumentTaxLedger(
       })
     )
     .execute();
+}
+
+export function designatedApproverId(
+  documentType: "documentForceDelete" | "purchaseOrderForceDelete",
+  requestIdRef: "forceDeleteRequest.id" | "purchaseOrderForceDeleteRequest.id"
+) {
+  return sql<
+    string | null
+  >`(select "approverId" from "approvalRequest" where "documentType" = ${documentType} and "documentId" = ${sql.ref(requestIdRef)} limit 1)`.as(
+    "approverId"
+  );
+}
+
+// Payroll total import
+
+// Payroll totals (Government Contracting 5a): one row per employee and pay
+// period, the gross wages and the hours paid, from the payroll system's
+// export. The labor distribution report compares them with the timesheets.
+// A re-import of the same period updates its row, never adds a second.
+// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 28, P8).
+
+type PayrollTotalSummary = {
+  inserted: number;
+  updated: number;
+  errors: Array<{ row: number; reason: string }>;
+  skipped: Array<{ row: number; reason: string }>;
+};
+
+export type PayrollTotalRow = {
+  employeeId: string;
+  periodStart: string;
+  periodEnd: string;
+  grossWages: number;
+  hoursPaid: number;
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A `YYYY-MM-DD` that is a real calendar date. */
+function isCalendarDate(value: string): boolean {
+  if (!DATE.test(value)) return false;
+  try {
+    return parseDate(value).toString() === value;
+  } catch {
+    return false;
+  }
+}
+
+/** A money or hours cell: "1,234.50" and "$1,234.50" read as 1234.5. */
+function readAmount(value: string | undefined): number | null {
+  const text = (value ?? "").trim().replace(/[$,]/g, "");
+  if (text === "") return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+/**
+ * Reads one mapped CSV row. Returns the row, or the reason it is refused.
+ * Whether the employee belongs to the company is checked by the caller.
+ */
+export function readPayrollTotalRow(
+  record: Rec
+): { row: PayrollTotalRow } | { error: string } {
+  const employeeId = (record.employeeId ?? "").trim();
+  if (!employeeId) return { error: "Employee is required" };
+
+  const periodStart = (record.periodStart ?? "").trim();
+  const periodEnd = (record.periodEnd ?? "").trim();
+  if (!isCalendarDate(periodStart)) {
+    return { error: "Period Start must be a date as YYYY-MM-DD" };
+  }
+  if (!isCalendarDate(periodEnd)) {
+    return { error: "Period End must be a date as YYYY-MM-DD" };
+  }
+  if (periodEnd < periodStart) {
+    return { error: "Period End is before Period Start" };
+  }
+
+  const grossWages = readAmount(record.grossWages);
+  if (grossWages === null || grossWages < 0) {
+    return { error: "Gross Wages must be a number of 0 or more" };
+  }
+  const hoursPaid = readAmount(record.hoursPaid);
+  if (hoursPaid === null || hoursPaid < 0) {
+    return { error: "Hours Paid must be a number of 0 or more" };
+  }
+
+  return { row: { employeeId, periodStart, periodEnd, grossWages, hoursPaid } };
+}
+
+/**
+ * Writes the payroll totals of a file: one `INSERT … ON CONFLICT DO UPDATE`
+ * per 500 rows, in one transaction. A row with an unknown employee or bad
+ * dates or amounts is a row error and does not stop the file. A second row
+ * for the same employee and period is skipped.
+ */
+export async function importPayrollTotals(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    mappedRecords: Rec[];
+    companyId: string;
+    userId: string;
+    summary: PayrollTotalSummary;
+  }
+) {
+  const { mappedRecords, companyId, userId, summary } = args;
+
+  const read = mappedRecords.map((record) => readPayrollTotalRow(record));
+  const employeeIds = [
+    ...new Set(
+      read.flatMap((result) => ("row" in result ? [result.row.employeeId] : []))
+    )
+  ];
+  const employees =
+    employeeIds.length === 0
+      ? []
+      : await db
+          .selectFrom("employee")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("id", "in", employeeIds)
+          .execute();
+  const knownEmployees = new Set(employees.map((employee) => employee.id));
+
+  const accepted: PayrollTotalRow[] = [];
+  const firstRowByKey = new Map<string, number>();
+  read.forEach((result, index) => {
+    if ("error" in result) {
+      summary.errors.push({ row: index, reason: result.error });
+      return;
+    }
+    const { row } = result;
+    if (!knownEmployees.has(row.employeeId)) {
+      summary.errors.push({
+        row: index,
+        reason: "The employee was not found in this company"
+      });
+      return;
+    }
+    const key = `${row.employeeId}|${row.periodStart}|${row.periodEnd}`;
+    const first = firstRowByKey.get(key);
+    if (first !== undefined) {
+      summary.skipped.push({
+        row: index,
+        reason: `Repeats the employee and period of row ${first + 1}`
+      });
+      return;
+    }
+    firstRowByKey.set(key, index);
+    accepted.push(row);
+  });
+  if (accepted.length === 0) return;
+
+  const written = await db.transaction().execute((trx) =>
+    inChunks(accepted, (chunk) =>
+      trx
+        .insertInto("payrollPeriodTotal")
+        .values(
+          chunk.map((row) => ({
+            ...row,
+            companyId,
+            importedBy: userId
+          }))
+        )
+        .onConflict((oc) =>
+          oc
+            .columns(["employeeId", "periodStart", "periodEnd", "companyId"])
+            .doUpdateSet((eb) => ({
+              grossWages: eb.ref("excluded.grossWages"),
+              hoursPaid: eb.ref("excluded.hoursPaid"),
+              updatedBy: userId,
+              updatedAt: sql<string>`now()`
+            }))
+        )
+        // `xmax = 0` on a row the statement inserted, not on one it updated.
+        .returning(sql<boolean>`(xmax = 0)`.as("inserted"))
+        .execute()
+    )
+  );
+  for (const row of written) {
+    if (row.inserted) summary.inserted += 1;
+    else summary.updated += 1;
+  }
+}
+
+// Sort order
+
+// Drag-sort persistence for every child list (document lines, assembly steps,
+// change-notice actions). Not a `*.service.ts` on purpose: a generic
+// "reorder any table" function must never be scanned into the API/MCP
+// manifest — the per-table wrappers in each module's service are the contract.
+//
+// Kysely bypasses RLS, and the ids come from the request body, so the
+// companyId AND parent-document predicates are the only thing stopping a
+// request made through one document's route from reordering another
+// document's rows. Both are mandatory arguments, not options.
+
+type Row<T extends keyof PublicTables> = PublicTables[T]["Row"];
+
+type SortColumnName = "sortOrder" | "order";
+type RequiredColumns = "id" | "companyId" | "updatedBy" | "updatedAt";
+
+/** Columns of `T` holding a text value (ids, foreign keys). */
+type TextColumn<T extends keyof PublicTables> = {
+  [K in keyof Row<T>]: Row<T>[K] extends string | null ? K : never;
+}[keyof Row<T>] &
+  string;
+
+/** Tables with an `id` and a `companyId` — anything a parent can be. */
+export type TenantTable = {
+  [T in keyof PublicTables]: "id" | "companyId" extends keyof Row<T>
+    ? T
+    : never;
+}[keyof PublicTables];
+
+/** Tables a drag-sort can reorder: tenant key, audit columns and a sort column. */
+export type SortableTable = {
+  [T in keyof PublicTables]: RequiredColumns extends keyof Row<T>
+    ? [Extract<keyof Row<T>, SortColumnName>] extends [never]
+      ? never
+      : T
+    : never;
+}[keyof PublicTables];
+
+export type SortColumn<T extends SortableTable> = Extract<
+  keyof Row<T>,
+  SortColumnName
+>;
+
+export type ParentColumn<T extends keyof PublicTables> = Exclude<
+  TextColumn<T>,
+  RequiredColumns | "createdBy"
+>;
+
+/**
+ * How the rows are tied to the document whose route is reordering them.
+ * `id` when the row carries the parent's id itself (`quoteLine.quoteId`);
+ * `via` when it is one hop away (`assemblyInstructionStepMaterial.stepId` →
+ * `assemblyInstructionStep.assemblyInstructionId`).
+ */
+export type SortParent<T extends SortableTable, P extends TenantTable> =
+  | { column: ParentColumn<T>; id: string }
+  | {
+      column: ParentColumn<T>;
+      via: { table: P; column: ParentColumn<P>; id: string };
+    };
+
+export type UpdateSortOrderArgs<
+  T extends SortableTable,
+  P extends TenantTable = TenantTable
+> = {
+  table: T;
+  column: SortColumn<T>;
+  companyId: string;
+  userId: string;
+  parent: SortParent<T, P>;
+  updates: { id: string; sortOrder: number }[];
+  /** Runs in the same transaction after the reorder, for rules the new order can break. */
+  afterUpdate?: (trx: Transaction<KyselyDatabase>) => Promise<void>;
+};
+
+/** The single statement behind `updateSortOrder`. */
+function buildSortOrderUpdate<
+  T extends SortableTable,
+  P extends TenantTable = TenantTable
+>(args: UpdateSortOrderArgs<T, P> & { updatedAt: string }) {
+  const { table, column, companyId, userId, parent, updates, updatedAt } = args;
+
+  const values = sql.join(
+    updates.map(
+      ({ id, sortOrder }) => sql`(${id}::text, ${sortOrder}::numeric)`
+    )
+  );
+
+  const parentPredicate =
+    "via" in parent
+      ? sql`${sql.ref(`t.${parent.column}`)} IN (SELECT p."id" FROM ${sql.table(parent.via.table)} AS p WHERE ${sql.ref(`p.${parent.via.column}`)} = ${parent.via.id} AND p."companyId" = ${companyId})`
+      : sql`${sql.ref(`t.${parent.column}`)} = ${parent.id}`;
+
+  return sql<{
+    id: string;
+  }>`UPDATE ${sql.table(table)} AS t SET ${sql.ref(column)} = v."sortOrder", "updatedBy" = ${userId}, "updatedAt" = ${updatedAt} FROM (VALUES ${values}) AS v("id", "sortOrder") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND ${parentPredicate} RETURNING t."id"`;
+}
+
+/**
+ * Persist a drag-sort in ONE `UPDATE … FROM (VALUES …)`, scoped to the company
+ * and the parent document. All-or-nothing: if any id is outside that scope (or
+ * missing, or repeated) fewer rows come back than were sent, and the
+ * transaction rolls the whole reorder back.
+ *
+ * Takes the Kysely handle as an argument — never builds one (see AGENTS.md:
+ * service files are browser-bundled). Throws; the route try/catches it.
+ */
+export async function updateSortOrder<
+  T extends SortableTable,
+  P extends TenantTable = TenantTable
+>(db: Kysely<KyselyDatabase>, args: UpdateSortOrderArgs<T, P>) {
+  if (args.updates.length === 0) return;
+
+  const parentId = "via" in args.parent ? args.parent.via.id : args.parent.id;
+  if (!parentId) throw new Error(`${args.table}: missing parent id`);
+
+  const query = buildSortOrderUpdate({
+    ...args,
+    updatedAt: datetime.timestamp()
+  });
+
+  await db.transaction().execute(async (trx) => {
+    const { rows } = await query.execute(trx);
+    if (rows.length !== args.updates.length) {
+      throw new Error(
+        `${args.table}: ${args.updates.length - rows.length} of ${args.updates.length} rows are not on this document`
+      );
+    }
+    await args.afterUpdate?.(trx);
+  });
+}
+
+// The drag-sort UI posts `updates` as a JSON map of row id → new sort order.
+// A value must be a real finite number (or a numeric string): `Number()` turns
+// garbage into NaN and "" into 0, and either would be written as a sort order.
+const sortOrderValue = z.union([
+  z.number(),
+  z.string().trim().min(1).pipe(z.coerce.number())
+]);
+const sortOrderUpdatesValidator = z
+  .record(z.string().min(1), sortOrderValue)
+  .refine((map) => Object.keys(map).length > 0);
+
+/**
+ * Parse a reorder route's `updates` form field. Returns null when it is
+ * missing, not JSON, empty, or carries a non-numeric sort order — the route
+ * flashes an error instead of writing anything.
+ */
+export function parseSortOrderUpdates(
+  formData: FormData
+): { id: string; sortOrder: number }[] | null {
+  const raw = formData.get("updates");
+  if (typeof raw !== "string" || !raw) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = sortOrderUpdatesValidator.safeParse(json);
+  if (!parsed.success) return null;
+  return Object.entries(parsed.data).map(([id, sortOrder]) => ({
+    id,
+    sortOrder
+  }));
+}
+
+// The assembly step list also moves steps in and out of sub-assemblies: each
+// id maps to a sort order, or to `{ sortOrder, parentStepId }` when its
+// sub-assembly changed (`parentStepId: null` = back to the top level).
+const stepOrderUpdatesValidator = z
+  .record(
+    z.string().min(1),
+    z.union([
+      sortOrderValue,
+      z.object({
+        sortOrder: sortOrderValue,
+        parentStepId: z.string().min(1).nullable()
+      })
+    ])
+  )
+  .refine((map) => Object.keys(map).length > 0);
+
+/** `parseSortOrderUpdates` for the assembly step list (see above). */
+export function parseStepOrderUpdates(
+  formData: FormData
+): { id: string; sortOrder: number; parentStepId?: string | null }[] | null {
+  const raw = formData.get("updates");
+  if (typeof raw !== "string" || !raw) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = stepOrderUpdatesValidator.safeParse(json);
+  if (!parsed.success) return null;
+  return Object.entries(parsed.data).map(([id, value]) =>
+    typeof value === "number" ? { id, sortOrder: value } : { id, ...value }
+  );
+}
+
+// Strict backflush
+
+// SQL `backflush_job_materials` mirrors these rules.
+
+const strictBackflushLogger = getLogger("erp", "strict-backflush");
+
+type LedgerInsert = Database["public"]["Tables"]["itemLedger"]["Insert"];
+
+export async function isStrictBackflush(
+  db: Kysely<DB>,
+  companyId: string
+): Promise<boolean> {
+  return (await getStrictBackflushSettings(db, companyId)).strict;
+}
+
+type BinCoverArgs = {
+  companyId: string;
+  itemId: string;
+  locationId: string;
+  storageUnitId: string | null | undefined;
+  quantity: number;
+  plannedRows: LedgerInsert[];
+  preventNegative: boolean;
+  jobReadableId: string;
+  /** False in a dry run: its lock would end with its rollback. */
+  lock?: boolean;
+};
+
+export async function resolvePullFromStorageUnits(
+  db: Kysely<DB>,
+  companyId: string,
+  materials: { id: string; storageUnitId: string | null }[]
+): Promise<Map<string, string | null>> {
+  const ids = materials.map((material) => material.id);
+  const pickLines =
+    ids.length === 0
+      ? []
+      : await db
+          .selectFrom("pickingListLine")
+          .where("companyId", "=", companyId)
+          .where("jobMaterialId", "in", ids)
+          .where("storageUnitId", "is not", null)
+          .select(["jobMaterialId", "storageUnitId", "toStorageUnitId"])
+          .orderBy("createdAt")
+          .orderBy("id")
+          .execute();
+  return new Map(
+    materials.map((material) => [
+      material.id,
+      pullFromStorageUnit(
+        material.storageUnitId,
+        pickLines.filter((line) => line.jobMaterialId === material.id)
+      )
+    ])
+  );
+}
+
+/** Locks every (bin, item) pair in key-hash order, as the SQL does, so two
+ *  completions cannot deadlock. */
+export async function lockStrictBins(
+  db: Kysely<DB>,
+  companyId: string,
+  pairs: { storageUnitId: string | null | undefined; itemId: string }[]
+): Promise<void> {
+  const keys = [
+    ...new Set(
+      pairs.flatMap((pair) =>
+        pair.storageUnitId
+          ? [strictBackflushLockKey(companyId, pair.storageUnitId, pair.itemId)]
+          : []
+      )
+    )
+  ];
+  if (keys.length === 0) return;
+  await sql`SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(key, 0) AS k FROM unnest(${keys}::text[]) AS key ORDER BY k) AS locks`.execute(
+    db
+  );
+}
+
+/** `plannedRows`: ledger rows built but not yet written. */
+export async function assertBinCovers(
+  db: Kysely<DB>,
+  args: BinCoverArgs
+): Promise<void> {
+  const problem = await binCoverProblem(db, args);
+  if (problem) throw strictBackflushRefusal([problem]);
+}
+
+const SHORTFALLS_SHOWN = 3;
+
+export function strictBackflushRefusal(problems: string[]): ServiceError {
+  if (problems.length > SHORTFALLS_SHOWN) {
+    strictBackflushLogger.warning("Strict backflush refused", { problems });
+  }
+  return new ConflictRefusal({
+    message: summarizeList(problems, SHORTFALLS_SHOWN)
+  });
+}
+
+export async function binCoverProblem(
+  db: Kysely<DB>,
+  args: BinCoverArgs
+): Promise<string | null> {
+  const { companyId, itemId, locationId, storageUnitId, quantity } = args;
+
+  if (!storageUnitId) {
+    const item = await readItemName(db, itemId, companyId);
+    return `${item} has no Pull From storage unit on job ${args.jobReadableId}`;
+  }
+
+  if (!args.preventNegative) return null;
+
+  // Held until the caller's transaction ends, so two completions cannot both
+  // pass the check and overdraw the bin.
+  if (args.lock !== false) {
+    await lockStrictBins(db, companyId, [{ storageUnitId, itemId }]);
+  }
+
+  const row = await db
+    .selectFrom("itemLedger")
+    .where("itemId", "=", itemId)
+    .where("storageUnitId", "=", storageUnitId)
+    .where("locationId", "=", locationId)
+    .where("companyId", "=", companyId)
+    .where("trackedEntityId", "is", null)
+    .select((eb) => eb.fn.sum<number>("quantity").as("onHand"))
+    .executeTakeFirst();
+  const onHand = Number(row?.onHand ?? 0);
+
+  const alreadyDrawn = args.plannedRows
+    .filter(
+      (planned) =>
+        planned.itemId === itemId && planned.storageUnitId === storageUnitId
+    )
+    .reduce((sum, planned) => sum - Number(planned.quantity), 0);
+
+  if (binShortfall({ onHand, alreadyDrawn, quantity }) === 0) return null;
+
+  const [item, storageUnit] = await inOrder([
+    () => readItemName(db, itemId, companyId),
+    () =>
+      db
+        .selectFrom("storageUnit")
+        .where("id", "=", storageUnitId)
+        .where("companyId", "=", companyId)
+        .select("name")
+        .executeTakeFirst()
+  ]);
+  const have = round(Math.max(onHand - alreadyDrawn, 0));
+  return `Not enough ${item} in ${storageUnit?.name ?? storageUnitId}: need ${round(quantity)}, have ${have}`;
+}
+
+export async function assertMethodHasPullFrom(
+  db: Kysely<DB>,
+  args: { makeMethodId: string; companyId: string }
+): Promise<void> {
+  const parts = await getMethodPartsMissingPullFrom(db, args);
+  if (parts.length > 0) {
+    throw new ValidationRefusal({ message: activationRefusalMessage(parts) });
+  }
+}
+
+async function readItemName(
+  db: Kysely<DB>,
+  itemId: string,
+  companyId: string
+): Promise<string> {
+  const item = await db
+    .selectFrom("item")
+    .where("id", "=", itemId)
+    .where("companyId", "=", companyId)
+    .select("readableIdWithRevision")
+    .executeTakeFirst();
+  return item?.readableIdWithRevision ?? itemId;
+}
+
+// Journal entry import
+
+// Journal entries from another accounting system, one row per journal line.
+// Spec: .ai/specs/implemented/2026-11-14-journal-entry-import.md
+
+const journalImportLogger = getLogger("erp", "shared", "journal-entry-import");
+
+type Issue = { row: number; reason: string };
+
+type JournalImportSummary = {
+  inserted: number;
+  updated: number;
+  errors: Issue[];
+  skipped: Issue[];
+};
+
+type DimensionEntityType = Database["public"]["Enums"]["dimensionEntityType"];
+
+export type JournalEntryImportStatus =
+  (typeof journalEntryImportStatuses)[number];
+
+export const JOURNAL_ENTRY_DIMENSION_SLOTS = [1, 2, 3] as const;
+
+const JOURNAL_MAPPING_ENTITY = "journal";
+const CSV_INTEGRATION = "csv";
+
+export type JournalEntryImportRow = {
+  reference: string;
+  postingDate: string;
+  accountNumber: string;
+  debit: number;
+  credit: number;
+  description: string;
+  journalDescription: string;
+  status: JournalEntryImportStatus;
+  dimensions: Array<{ slot: number; dimensionId: string; value: string }>;
+};
+
+export type JournalEntryImportLookups = {
+  accountIdByNumber: ReadonlyMap<string, string>;
+  dimensions: ReadonlyMap<string, { name: string }>;
+  /** Per dimension id: the value ids under each normalized value name. */
+  dimensionValueIds: ReadonlyMap<string, ReadonlyMap<string, string[]>>;
+  periods: ReadonlyArray<{
+    startDate: string;
+    endDate: string;
+    closeStatus: string;
+  }>;
+  hasCutover: boolean;
+  /**
+   * The newest closing snapshot's date. Balances start from it and add only
+   * journals dated after it, so a journal on or before it would be in the
+   * ledger but in no balance.
+   */
+  latestSnapshotDate: string | null;
+  /** References a previous import wrote, with their journal entry number. */
+  importedReferences: ReadonlyMap<string, string>;
+};
+
+export type PlannedJournalLine = {
+  accountId: string;
+  description?: string;
+  debit: number;
+  credit: number;
+  dimensions: Array<{ dimensionId: string; valueId: string }>;
+};
+
+export type PlannedJournalEntry = {
+  reference: string;
+  rows: number[];
+  postingDate: string;
+  description: string;
+  status: JournalEntryImportStatus;
+  lines: PlannedJournalLine[];
+};
+
+function readJournalAmount(
+  value: string | undefined,
+  label: "Debit" | "Credit"
+): { amount: number } | { error: string } {
+  const result = parseTrialBalanceAmount(value);
+  if (!("error" in result)) return result;
+  return result.error === "ambiguous-amount"
+    ? {
+        error: `${label} "${(value ?? "").trim()}" has a comma. Write amounts with a point for decimals and no thousands separator, such as 1234.56`
+      }
+    : { error: `${label} must be a number of 0 or more` };
+}
+
+/** A row's own checks; the plan checks its account and dimension values. */
+export function readJournalEntryRow(
+  record: Rec
+): { row: JournalEntryImportRow } | { error: string } {
+  const reference = (record.journalReference ?? "").trim();
+  if (!reference) return { error: "Journal Reference is required" };
+
+  const postingDate = (record.postingDate ?? "").trim();
+  if (!isCalendarDate(postingDate)) {
+    return { error: "Posting Date must be a date as YYYY-MM-DD" };
+  }
+
+  const accountNumber = (record.accountNumber ?? "").trim();
+  if (!accountNumber) return { error: "Account Number is required" };
+
+  const debit = readJournalAmount(record.debit, "Debit");
+  if ("error" in debit) return debit;
+  const credit = readJournalAmount(record.credit, "Credit");
+  if ("error" in credit) return credit;
+  // The manual journal entry's rule (`saveJournalEntry`).
+  if (
+    (debit.amount <= 0 && credit.amount <= 0) ||
+    (debit.amount > 0 && credit.amount > 0)
+  ) {
+    return { error: "Each line must have either a debit or credit amount" };
+  }
+
+  // Blank (no column, Default cleared) is a Draft, as a new manual entry is.
+  const statusText = (record.status ?? "").trim() || "Draft";
+  const status = journalEntryImportStatuses.find(
+    (option) => option === statusText
+  );
+  if (!status) return { error: "Status must be Draft or Posted" };
+
+  const dimensions: JournalEntryImportRow["dimensions"] = [];
+  for (const slot of JOURNAL_ENTRY_DIMENSION_SLOTS) {
+    const dimensionId = (record[`dimension${slot}`] ?? "").trim();
+    const value = (record[`dimension${slot}Value`] ?? "").trim();
+    if (!value) continue;
+    if (!dimensionId) {
+      return {
+        error: `Dimension ${slot} Value has no dimension. Choose the dimension for Dimension ${slot}`
+      };
+    }
+    // journalLineDimension is unique on (line, dimension): one value each.
+    if (dimensions.some((d) => d.dimensionId === dimensionId)) {
+      return {
+        error: `Dimension ${slot} names a dimension another Dimension column already names`
+      };
+    }
+    dimensions.push({ slot, dimensionId, value });
+  }
+
+  return {
+    row: {
+      reference,
+      postingDate,
+      accountNumber,
+      debit: debit.amount,
+      credit: credit.amount,
+      description: (record.description ?? "").trim(),
+      journalDescription: (record.journalDescription ?? "").trim(),
+      status,
+      dimensions
+    }
+  };
+}
+
+function resolveLine(
+  row: JournalEntryImportRow,
+  lookups: JournalEntryImportLookups
+): { line: PlannedJournalLine } | { error: string } {
+  const accountId = lookups.accountIdByNumber.get(row.accountNumber);
+  if (!accountId) {
+    return {
+      error: `Account "${row.accountNumber}" was not found in the chart of accounts`
+    };
+  }
+  const dimensions: PlannedJournalLine["dimensions"] = [];
+  for (const { slot, dimensionId, value } of row.dimensions) {
+    const dimension = lookups.dimensions.get(dimensionId);
+    if (!dimension) {
+      return { error: `Dimension ${slot} is not an active dimension` };
+    }
+    const valueIds =
+      lookups.dimensionValueIds
+        .get(dimensionId)
+        ?.get(normalizeLookupName(value)) ?? [];
+    if (valueIds.length === 0) {
+      return { error: `${dimension.name} "${value}" was not found` };
+    }
+    if (valueIds.length > 1) {
+      return {
+        error: `${dimension.name} "${value}" matches more than one value`
+      };
+    }
+    dimensions.push({ dimensionId, valueId: valueIds[0]! });
+  }
+  return {
+    line: {
+      accountId,
+      description: row.description || undefined,
+      debit: row.debit,
+      credit: row.credit,
+      dimensions
+    }
+  };
+}
+
+/**
+ * Rows group by Journal Reference, in first-appearance order. A journal is
+ * whole or nothing: any refusal puts every row of it in `errors`, so the rows
+ * to fix and import again are the whole journal. A reference a previous
+ * import wrote is skipped.
+ */
+export function planJournalEntryImport(
+  records: Rec[],
+  lookups: JournalEntryImportLookups
+): { journals: PlannedJournalEntry[]; errors: Issue[]; skipped: Issue[] } {
+  const errors: Issue[] = [];
+  const skipped: Issue[] = [];
+  const journals: PlannedJournalEntry[] = [];
+
+  const rowsByReference = new Map<string, number[]>();
+  records.forEach((record, index) => {
+    const reference = (record.journalReference ?? "").trim();
+    if (!reference) {
+      errors.push({ row: index, reason: "Journal Reference is required" });
+      return;
+    }
+    const rows = rowsByReference.get(reference) ?? [];
+    rows.push(index);
+    rowsByReference.set(reference, rows);
+  });
+
+  for (const [reference, rows] of rowsByReference) {
+    const refuse = (reason: string) => {
+      for (const row of rows) errors.push({ row, reason });
+    };
+
+    const imported = lookups.importedReferences.get(reference);
+    if (imported !== undefined) {
+      for (const row of rows) {
+        skipped.push({
+          row,
+          reason: `Journal ${reference} was imported before as ${imported}`
+        });
+      }
+      continue;
+    }
+
+    const read: JournalEntryImportRow[] = [];
+    const lines: PlannedJournalLine[] = [];
+    const rowErrors = new Map<number, string>();
+    for (const row of rows) {
+      const result = readJournalEntryRow(records[row]!);
+      const resolved =
+        "error" in result ? result : resolveLine(result.row, lookups);
+      if ("error" in resolved) {
+        rowErrors.set(row, resolved.error);
+        continue;
+      }
+      if ("row" in result) read.push(result.row);
+      lines.push(resolved.line);
+    }
+    if (rowErrors.size > 0) {
+      for (const row of rows) {
+        errors.push({
+          row,
+          reason:
+            rowErrors.get(row) ??
+            `Not imported: another row of journal ${reference} needs fixing`
+        });
+      }
+      continue;
+    }
+
+    const first = read[0]!;
+    if (read.some((row) => row.postingDate !== first.postingDate)) {
+      refuse(`Journal ${reference} has rows with different posting dates`);
+      continue;
+    }
+    if (read.some((row) => row.status !== first.status)) {
+      refuse(`Journal ${reference} has rows with different statuses`);
+      continue;
+    }
+
+    const debits = read.reduce((sum, row) => sum + row.debit, 0);
+    const credits = read.reduce((sum, row) => sum + row.credit, 0);
+    // The manual journal entry's test (`postJournalEntry`), for a Draft too:
+    // the file is the legacy books, and an unbalanced journal is a broken one.
+    if (!isBalanced(debits, credits, JOURNAL_BALANCE_TOLERANCE)) {
+      refuse(
+        `Journal ${reference} does not balance: debits ${round(debits)}, credits ${round(credits)}`
+      );
+      continue;
+    }
+
+    if (first.status === "Posted" && !lookups.hasCutover) {
+      refuse(`Journal ${reference}: ${ACCOUNTING_NOT_STARTED}`);
+      continue;
+    }
+
+    // A manual journal posts as an "accounting" source: a Closed period
+    // refuses it, a Locked one accepts it. A Draft is held to the same rule,
+    // so the import never leaves a Draft that cannot post.
+    const period = lookups.periods.find(
+      (p) => p.startDate <= first.postingDate && first.postingDate <= p.endDate
+    );
+    const refusal = period
+      ? periodPostingRefusal(period.closeStatus, "accounting")
+      : null;
+    if (refusal) {
+      refuse(`Journal ${reference}: ${refusal}`);
+      continue;
+    }
+
+    if (
+      lookups.latestSnapshotDate &&
+      first.postingDate <= lookups.latestSnapshotDate
+    ) {
+      refuse(
+        `Journal ${reference}: dated on or before ${lookups.latestSnapshotDate}, the end of the latest closed period. Reopen the periods back to this date first.`
+      );
+      continue;
+    }
+
+    journals.push({
+      reference,
+      rows,
+      postingDate: first.postingDate,
+      description:
+        read.find((row) => row.journalDescription)?.journalDescription ??
+        reference,
+      status: first.status,
+      lines
+    });
+  }
+
+  return { journals, errors, skipped };
+}
+
+// Values match the label the journal form's DimensionSelector shows.
+const ENTITY_DIMENSION_SOURCES: Record<
+  Exclude<DimensionEntityType, "Custom">,
+  { table: string; label: string; only?: "active" | "isChargeable" }
+> = {
+  Location: { table: "location", label: "name" },
+  ItemPostingGroup: { table: "itemPostingGroup", label: "name" },
+  SupplierType: { table: "supplierType", label: "name" },
+  CustomerType: { table: "customerType", label: "name" },
+  Department: { table: "department", label: "name" },
+  Employee: { table: "employeeSummary", label: "name" },
+  CostCenter: { table: "costCenter", label: "name" },
+  WorkCenter: { table: "workCenter", label: "name" },
+  Process: { table: "process", label: "name" },
+  FixedAssetClass: { table: "fixedAssetClass", label: "name" },
+  Customer: { table: "customer", label: "name" },
+  Supplier: { table: "supplier", label: "name" },
+  Item: { table: "item", label: "readableIdWithRevision" },
+  ScrapReason: { table: "scrapReason", label: "name" },
+  // Only what the form offers: active projects, chargeable elements by number.
+  Project: { table: "project", label: "name", only: "active" },
+  ProjectElement: {
+    table: "projectElement",
+    label: "readableId",
+    only: "isChargeable"
+  }
+};
+
+function groupIdsByName(rows: Array<{ id: string; label: string | null }>) {
+  const idsByName = new Map<string, string[]>();
+  for (const { id, label } of rows) {
+    if (!label) continue;
+    const key = normalizeLookupName(label);
+    const ids = idsByName.get(key) ?? [];
+    if (!ids.includes(id)) ids.push(id);
+    idsByName.set(key, ids);
+  }
+  return idsByName;
+}
+
+function distinct<T extends string>(values: Iterable<T>): T[] {
+  return [...new Set([...values].filter((value) => value !== ""))];
+}
+
+async function loadJournalEntryImportLookups(
+  db: Kysely<KyselyDatabase>,
+  {
+    records,
+    companyId,
+    companyGroupId
+  }: { records: Rec[]; companyId: string; companyGroupId: string }
+): Promise<JournalEntryImportLookups> {
+  const text = (value: string | undefined) => (value ?? "").trim();
+  const accountNumbers = distinct(records.map((r) => text(r.accountNumber)));
+  const references = distinct(records.map((r) => text(r.journalReference)));
+  const dates = distinct(
+    records.map((r) => text(r.postingDate)).filter(isCalendarDate)
+  ).sort();
+  const valueNamesByDimension = new Map<string, Set<string>>();
+  for (const record of records) {
+    for (const slot of JOURNAL_ENTRY_DIMENSION_SLOTS) {
+      const dimensionId = text(record[`dimension${slot}`]);
+      const value = text(record[`dimension${slot}Value`]);
+      if (!dimensionId || !value) continue;
+      const names = valueNamesByDimension.get(dimensionId) ?? new Set();
+      names.add(normalizeLookupName(value));
+      valueNamesByDimension.set(dimensionId, names);
+    }
+  }
+
+  const [accounts, dimensionRows, periods, settings, snapshot, imported] =
+    await Promise.all([
+      inChunks(accountNumbers, (chunk) =>
+        db
+          .selectFrom("account")
+          .select(["id", "number"])
+          .where("companyGroupId", "=", companyGroupId)
+          .where("isGroup", "=", false)
+          .where("active", "=", true)
+          .where("number", "in", chunk)
+          .execute()
+      ),
+      valueNamesByDimension.size === 0
+        ? []
+        : db
+            .selectFrom("dimension")
+            .select(["id", "name", "entityType"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("active", "=", true)
+            .where("id", "in", [...valueNamesByDimension.keys()])
+            .execute(),
+      dates.length === 0
+        ? []
+        : db
+            .selectFrom("accountingPeriod")
+            .select([
+              sql<string>`"startDate"::text`.as("startDate"),
+              sql<string>`"endDate"::text`.as("endDate"),
+              "closeStatus"
+            ])
+            .where("companyId", "=", companyId)
+            .where("endDate", ">=", dates[0]!)
+            .where("startDate", "<=", dates[dates.length - 1]!)
+            .execute(),
+      db
+        .selectFrom("companySettings")
+        .select("accountingCutoverDate")
+        .where("id", "=", companyId)
+        .executeTakeFirst(),
+      db
+        .selectFrom("accountingPeriodBalance")
+        .select(sql<string | null>`MAX("endingBalanceDate")::text`.as("date"))
+        .where("companyId", "=", companyId)
+        .executeTakeFirst(),
+      // A mapping counts only while its journal exists: a deleted Draft can
+      // be imported again.
+      inChunks(references, (chunk) =>
+        db
+          .selectFrom("externalIntegrationMapping as mapping")
+          .innerJoin("journal", (join) =>
+            join
+              .onRef("journal.id", "=", "mapping.entityId")
+              .onRef("journal.companyId", "=", "mapping.companyId")
+          )
+          .select(["mapping.externalId", "journal.journalEntryId"])
+          .where("mapping.integration", "=", CSV_INTEGRATION)
+          .where("mapping.entityType", "=", JOURNAL_MAPPING_ENTITY)
+          .where("mapping.companyId", "=", companyId)
+          .where("mapping.externalId", "in", chunk)
+          .execute()
+      )
+    ]);
+
+  const customIds = dimensionRows
+    .filter((d) => d.entityType === "Custom")
+    .map((d) => d.id);
+  const entityTypes = distinct(dimensionRows.map((d) => d.entityType)).filter(
+    (type): type is Exclude<DimensionEntityType, "Custom"> => type !== "Custom"
+  );
+  const namesOf = (types: DimensionEntityType[]) =>
+    distinct(
+      dimensionRows
+        .filter((d) => types.includes(d.entityType))
+        .flatMap((d) => [...(valueNamesByDimension.get(d.id) ?? [])])
+    );
+
+  const [customValues, ...entityValues] = await Promise.all([
+    customIds.length === 0
+      ? []
+      : inChunks(namesOf(["Custom"]), (chunk) =>
+          db
+            .selectFrom("dimensionValue")
+            .select(["id", "name as label", "dimensionId"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("dimensionId", "in", customIds)
+            .where(sql<string>`lower(trim("name"))`, "in", chunk)
+            .execute()
+        ),
+    ...entityTypes.map((type) => {
+      const source = ENTITY_DIMENSION_SOURCES[type];
+      return inChunks(namesOf([type]), (chunk) => {
+        let query = db
+          // The table varies by type; each has an id and a companyId.
+          .selectFrom(source.table as "location")
+          .select([
+            sql<string>`${sql.ref("id")}`.as("id"),
+            sql<string | null>`${sql.ref(source.label)}`.as("label")
+          ])
+          .where(sql.ref("companyId"), "=", companyId)
+          .where(sql`lower(trim(${sql.ref(source.label)}))`, "in", chunk);
+        if (source.only) query = query.where(sql.ref(source.only), "=", true);
+        return query.execute();
+      });
+    })
+  ]);
+
+  const valuesByType = new Map(
+    entityTypes.map((type, index) => [
+      type,
+      groupIdsByName(entityValues[index] ?? [])
+    ])
+  );
+  const dimensionValueIds = new Map<string, Map<string, string[]>>();
+  for (const dimension of dimensionRows) {
+    dimensionValueIds.set(
+      dimension.id,
+      dimension.entityType === "Custom"
+        ? groupIdsByName(
+            customValues.filter((v) => v.dimensionId === dimension.id)
+          )
+        : (valuesByType.get(dimension.entityType) ?? new Map())
+    );
+  }
+
+  return {
+    accountIdByNumber: new Map(
+      accounts.flatMap((account) =>
+        account.number ? [[account.number, account.id] as const] : []
+      )
+    ),
+    dimensions: new Map(dimensionRows.map((d) => [d.id, { name: d.name }])),
+    dimensionValueIds,
+    periods,
+    hasCutover: hasAccountingCutover(settings),
+    latestSnapshotDate: snapshot?.date ?? null,
+    importedReferences: new Map(
+      imported.flatMap((row) =>
+        row.externalId ? [[row.externalId, row.journalEntryId] as const] : []
+      )
+    )
+  };
+}
+
+/** A failure's own message, unless it is a database error, which is logged. */
+function reasonOf(err: unknown, fallback: string, context: object) {
+  const message = (err as { message?: unknown } | null)?.message;
+  if (typeof message === "string" && message !== "" && !isDataLayerError(err)) {
+    return message;
+  }
+  journalImportLogger.error(fallback, { ...context, error: err });
+  return fallback;
+}
+
+/**
+ * Writes each journal in file order through the manual journal entry's
+ * building blocks, as the caller, so its number, Manual source, period rules
+ * and audit trail are a manual entry's. A journal that fails part-way is
+ * deleted while still a Draft.
+ *
+ * Each journal claims its reference in `externalIntegrationMapping` right
+ * after it is created, before its lines are saved or it is posted, so a
+ * retried or overlapping import of the same file never writes a reference
+ * twice: the claim succeeds only when no existing journal holds the
+ * reference, and the import that loses it deletes its empty Draft.
+ */
+export async function importJournalEntries(
+  ctx: ServiceContext,
+  {
+    mappedRecords,
+    summary
+  }: { mappedRecords: Rec[]; summary: JournalImportSummary }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const userId = ctx.auditUserId;
+
+  const lookups = await loadJournalEntryImportLookups(db, {
+    records: mappedRecords,
+    companyId,
+    companyGroupId
+  });
+  const plan = planJournalEntryImport(mappedRecords, lookups);
+  summary.errors.push(...plan.errors);
+  summary.skipped.push(...plan.skipped);
+
+  const discardDraft = (journalId: string) =>
+    db
+      .deleteFrom("journal")
+      .where("id", "=", journalId)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .execute();
+
+  for (const journal of plan.journals) {
+    const refuse = (reason: string) => {
+      for (const row of journal.rows) {
+        summary.errors.push({
+          row,
+          reason: `Journal ${journal.reference} was not imported: ${reason}`
+        });
+      }
+    };
+    const context = { companyId, reference: journal.reference };
+
+    const created = await invokeCreate(ctx, { type: "journalEntry" });
+    if (created.error || !created.data) {
+      refuse(
+        reasonOf(created.error, "Failed to create journal entry", context)
+      );
+      continue;
+    }
+    const journalId = String(created.data.id);
+
+    let claimed: string | undefined;
+    try {
+      claimed = await claimJournalReference(db, {
+        journalId,
+        reference: journal.reference,
+        companyId,
+        userId
+      });
+    } catch (err) {
+      await discardDraft(journalId);
+      refuse(reasonOf(err, "Failed to record the journal reference", context));
+      continue;
+    }
+    if (claimed !== journalId) {
+      await discardDraft(journalId);
+      for (const row of journal.rows) {
+        summary.skipped.push({
+          row,
+          reason: `Journal ${journal.reference} was imported by another import at the same time`
+        });
+      }
+      continue;
+    }
+
+    const saved = await saveJournalEntryWithLines(ctx.asCaller.supabase, {
+      journalEntryId: journalId,
+      postingDate: journal.postingDate,
+      description: journal.description,
+      updatedBy: userId,
+      lines: journal.lines,
+      companyId,
+      companyGroupId
+    });
+    if (saved.error) {
+      await discardDraft(journalId);
+      refuse(reasonOf(saved.error, "Failed to save journal entry", context));
+      continue;
+    }
+
+    if (journal.status === "Posted") {
+      const posted = await postJournalEntry(
+        ctx.asCaller.supabase,
+        journalId,
+        userId
+      );
+      if (posted.error) {
+        await discardDraft(journalId);
+        refuse(reasonOf(posted.error, "Failed to post journal entry", context));
+        continue;
+      }
+    }
+
+    summary.inserted += 1;
+  }
+}
+
+/**
+ * Points the reference's mapping at the journal and returns the journal the
+ * mapping names afterwards. A mapping whose journal still exists is kept, so
+ * the returned id differs from `journalId` when another import holds the
+ * reference; a mapping left by a deleted journal is taken over.
+ */
+async function claimJournalReference(
+  db: Kysely<KyselyDatabase>,
+  {
+    journalId,
+    reference,
+    companyId,
+    userId
+  }: { journalId: string; reference: string; companyId: string; userId: string }
+) {
+  const now = datetime.timestamp();
+  const row = await db
+    .insertInto("externalIntegrationMapping")
+    .values({
+      entityType: JOURNAL_MAPPING_ENTITY,
+      entityId: journalId,
+      integration: CSV_INTEGRATION,
+      externalId: reference,
+      companyId,
+      allowDuplicateExternalId: false,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now
+    })
+    .onConflict((oc) =>
+      oc
+        .columns(["integration", "externalId", "entityType", "companyId"])
+        .where("allowDuplicateExternalId", "=", false)
+        .doUpdateSet((eb) => ({
+          entityId: eb.ref("excluded.entityId"),
+          updatedAt: eb.ref("excluded.updatedAt")
+        }))
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("journal")
+                .select("journal.id")
+                .whereRef(
+                  "journal.id",
+                  "=",
+                  "externalIntegrationMapping.entityId"
+                )
+                .whereRef(
+                  "journal.companyId",
+                  "=",
+                  "externalIntegrationMapping.companyId"
+                )
+            )
+          )
+        )
+    )
+    .returning("entityId")
+    .executeTakeFirst();
+  return row?.entityId;
 }

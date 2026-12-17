@@ -78,20 +78,22 @@ export function withRunningBalance<T extends LedgerRow>(
   }));
 }
 
-// A Direct Transfer writes two ledger rows in one transaction — the negative
-// out of the source bin and the positive into the destination — so the feed
-// renders the same move twice. Collapse each pair into the inbound row and hang
-// the source bin off it.
-//
-// The pair is identified by document + item + tracked entity + `createdAt`:
-// Postgres NOW() is transaction time, so both rows share it exactly. Keying on
-// the timestamp keeps repeat picks of the same line as separate entries, and
-// makes the merge idempotent, so it's safe to re-run over the accumulated list
-// as infinite scroll appends pages.
-//
-// Rows carrying a running balance keep it across the merge: the collapsed entry
-// spans both halves, from the older half's balance before to the newer half's
-// balance after — so a move between two bins of one location reads as no change.
+/**
+ * A Direct Transfer writes two ledger rows in one transaction — the negative
+ * out of the source bin and the positive into the destination — so the feed
+ * renders the same move twice. Collapse each pair into the inbound row and hang
+ * the source bin off it.
+ *
+ * The pair is identified by document + item + tracked entity + `createdAt`:
+ * Postgres NOW() is transaction time, so both rows share it exactly. Keying on
+ * the timestamp keeps repeat picks of the same line as separate entries, and
+ * makes the merge idempotent, so it's safe to re-run over the accumulated list
+ * as infinite scroll appends pages.
+ *
+ * Rows carrying a running balance keep it across the merge: the collapsed entry
+ * spans both halves, from the older half's balance before to the newer half's
+ * balance after — so a move between two bins of one location reads as no change.
+ */
 export type CollapsedItemLedger = ItemLedger &
   Partial<RunningBalance> & {
     transferFromStorageUnitName?: string | null;

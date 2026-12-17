@@ -15,6 +15,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
@@ -49,6 +50,7 @@ const FixedAssetRegisterForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "fixedAsset.register")}
             validator={fixedAssetRegisterValidator}
             method="post"
             fetcher={fetcher}

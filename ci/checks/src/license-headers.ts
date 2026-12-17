@@ -46,7 +46,7 @@ export const LICENSE_ROOTS = [
   "docs",
   "ci",
   "scripts",
-  "e2e"
+  "tests"
 ] as const;
 
 /** Extensions in scope. SQL, CSS, JSON and MDX are not. */

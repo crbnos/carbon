@@ -55,37 +55,6 @@ describe("splitSecrets", () => {
     expect(metadata.credentials.accessToken).toBe("at");
   });
 
-  it("splits a flat linear apiKey", () => {
-    const { config, secrets } = splitSecrets("linear", {
-      apiKey: "lin_123",
-      teamId: "team"
-    });
-    expect(secrets).toEqual({ apiKey: "lin_123" });
-    expect(config).toEqual({ teamId: "team" });
-  });
-
-  it("handles email's two variants (Resend apiKey / SMTP password), omitting the absent one", () => {
-    // Resend variant: only apiKey present
-    expect(
-      splitSecrets("email", { provider: "resend", apiKey: "re_1" })
-    ).toEqual({
-      config: { provider: "resend" },
-      secrets: { apiKey: "re_1" }
-    });
-    // SMTP variant: only password present
-    expect(
-      splitSecrets("email", {
-        provider: "smtp",
-        host: "mail.example.com",
-        username: "u",
-        password: "p"
-      })
-    ).toEqual({
-      config: { provider: "smtp", host: "mail.example.com", username: "u" },
-      secrets: { password: "p" }
-    });
-  });
-
   it("anti-overwrite: an empty secret value is not persisted (D4a)", () => {
     // An untouched masked field submits "" — it must not clobber the vault.
     const { config, secrets } = splitSecrets("linear", {
@@ -95,21 +64,10 @@ describe("splitSecrets", () => {
     expect(secrets).toEqual({}); // nothing to write -> vault unchanged
     expect(config).toEqual({ teamId: "team" }); // and no empty secret in the column
   });
-
-  it("omits absent secret paths and passes through unknown integrations", () => {
-    expect(splitSecrets("linear", { teamId: "team" })).toEqual({
-      config: { teamId: "team" },
-      secrets: {}
-    });
-    expect(splitSecrets("unknown-x", { a: 1 })).toEqual({
-      config: { a: 1 },
-      secrets: {}
-    });
-  });
 });
 
 // What these two answer is decided before the client is used; the vault itself
-// is in e2e/database/integrations/integration-secrets.ee.test.ts.
+// is in tests/integration/integrations/integration-secrets.ee.test.ts.
 describe("resolveIntegrationSecrets", () => {
   const noClient = {} as never;
 

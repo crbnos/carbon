@@ -130,7 +130,7 @@ Every lot needs a sample size and an accept/reject rule. Sampling lives on the i
 2. Otherwise, the plan's default rule, set with the sampling button in the **Characteristics** header. The button shows the rule, or **Inspect All** when none is set.
 3. Otherwise, **Inspect All**. A lot with no plan inspects all too.
 
-The plan's default rule is also the lot-level snapshot. There are four rule types (`samplingPlanTypes`, `samplingStandards.ts`):
+The plan's default rule is also the lot-level snapshot. There are four rule types (`samplingPlanTypes`, `quality.utils.ts`):
 
 <FieldTable>
   <Field name="Inspect All" type="All">Sample size equals the whole lot. Accept on 0 defects, reject on 1.</Field>
@@ -148,7 +148,7 @@ The first three rules use a zero-defect rule. **AQL** uses standard acceptance t
 1. **Lot size → code letter.** A single lot-size-range table maps the lot to a code letter (A–R) for the chosen **inspection level**. Level II is the general default; I and III trade sample size for confidence, and S1–S4 are special small-sample levels (`inspectionLevels`).
 2. **Code letter + AQL + severity → sample plan.** The code letter and AQL pick a cell giving the sample size `n`, the **acceptance number** (`Ac`, max defects to still accept), and the **rejection number** (`Re`). Severity switches which table is used: **Normal**, **Tightened** (stricter, used when a supplier's quality slips), or **Reduced** (`inspectionSeverities`).
 
-The standard AQL values Carbon exposes are the twelve canonical steps `0.065, 0.1, 0.15, 0.25, 0.4, 0.65, 1.0, 1.5, 2.5, 4.0, 6.5, 10.0` (`standardAqlValues`). The Z1.4 / ISO 2859-1 tables live in `samplingStandards.ts`. ISO 2859-1 cells match Z1.4 for the plans Carbon exposes, so both standards share the same tables today.
+The standard AQL values Carbon exposes are the twelve canonical steps `0.065, 0.1, 0.15, 0.25, 0.4, 0.65, 1.0, 1.5, 2.5, 4.0, 6.5, 10.0` (`standardAqlValues`). The Z1.4 / ISO 2859-1 tables live in `quality.utils.ts`. ISO 2859-1 cells match Z1.4 for the plans Carbon exposes, so both standards share the same tables today.
 
 <Callout type="note" title="The sampling is snapshotted, not referenced">
 When the lot is created, the resolved numbers are copied onto the `inspection` row (`sampleSize`, `acceptanceNumber`, `rejectionNumber`, `aql`, `inspectionLevel`, `severity`, `codeLetter`), and each characteristic's resolved numbers onto its own per-lot row. A characteristic added to the plan later gets its numbers when the lot is next opened. The lot already on the dock never changes otherwise.

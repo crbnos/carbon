@@ -5,9 +5,11 @@
 import type { ChartPeriodSeries, PeriodCell } from "../../types";
 import { NET_INCOME_ACCOUNT_ID } from "../../types";
 
-// The condensed lines an executive P&L rolls the income-statement account tree
-// up into. Base categories are summed directly from leaf accounts; the three
-// subtotals are derived from them.
+/**
+ * The condensed lines an executive P&L rolls the income-statement account tree
+ * up into. Base categories are summed directly from leaf accounts; the three
+ * subtotals are derived from them.
+ */
 export type ExecutivePnlRowKey =
   | "revenue"
   | "cogs"

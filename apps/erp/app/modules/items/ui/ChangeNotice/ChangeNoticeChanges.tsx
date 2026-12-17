@@ -15,9 +15,11 @@ import ChangeNoticeDiffViewer from "./ChangeNoticeDiffViewer";
 import type { ReleaseChange } from "./ChangeNoticeReleaseMerge";
 import ChangeTypeBadge from "./ChangeTypeBadge";
 
-// The CO-wide changes rollup shown on the top-level overview ($id.details):
-// every affected item's read-only authoring diff in one card, mirroring the
-// release confirmation dialog's list (label + ChangeNoticeDiffViewer per item).
+/**
+ * The CO-wide changes rollup shown on the top-level overview ($id.details):
+ * every affected item's read-only authoring diff in one card, mirroring the
+ * release confirmation dialog's list (label + ChangeNoticeDiffViewer per item).
+ */
 export default function ChangeNoticeChanges({
   changes
 }: {

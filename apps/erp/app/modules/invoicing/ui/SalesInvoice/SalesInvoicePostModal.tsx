@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useLoaderQuery } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -26,7 +27,11 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { getTestId } from "@carbon/testing";
+import {
+  calculateDueDate,
+  DEFAULT_PAYMENT_TERM
+} from "@carbon/utils/calculate-due-date";
 import { formatExchangeRate } from "@carbon/utils/format";
 import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
@@ -34,14 +39,14 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
-import { type FetcherWithComponents, useFetcher } from "react-router";
-import { CustomerAvatar } from "~/components";
+import type { FetcherWithComponents } from "react-router";
+import { useFetcher } from "react-router";
+import { CustomerAvatar, DateTime } from "~/components";
 import {
   CustomerContact,
   DatePicker,
-  EmailRecipients,
   Hidden,
-  SelectControlled
+  Recipients
 } from "~/components/Form";
 import Money from "~/components/Money";
 import {
@@ -54,6 +59,7 @@ import {
 } from "~/hooks";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import type { StripeCustomerResolution } from "~/modules/invoicing/invoicing.service";
+import type { loader as checkPostingDate } from "~/routes/api+/sales-invoice.$invoiceId.posting-date";
 import { path } from "~/utils/path";
 import { salesInvoicePostValidator } from "../../invoicing.models";
 import {
@@ -76,6 +82,7 @@ export type SalesInvoicePostResult = {
     certificate?: { ok: boolean; message: string } | null;
   } | null;
   error?: { message: string } | null;
+  refreshDatePreview?: { postingDate: string; key: string };
   violations?: unknown[];
 };
 
@@ -96,7 +103,8 @@ type SalesInvoicePostModalProps = {
   postFactsFailed: boolean;
   customerId: string | null;
   customerContactId: string | null;
-  dateDue: string | null;
+  dateIssued: string | null;
+  paymentTerm: typeof DEFAULT_PAYMENT_TERM | null;
   defaultCc?: string[];
 };
 
@@ -111,7 +119,7 @@ const SalesInvoicePostModal = ({
       if (!open) onClose();
     }}
   >
-    <ModalContent>
+    <ModalContent data-testid={getTestId("dialog", "salesInvoice.post")}>
       <SalesInvoicePostBody onClose={onClose} {...props} />
     </ModalContent>
   </Modal>
@@ -137,8 +145,7 @@ const SummaryFact = ({
  * finds is flagged in amber; everything else, $0 shipping included, is shown
  * plainly. The checks are nudges, not blocks. Amounts are in base currency
  * with the invoice's own currency under them, and line amounts include tax,
- * as on the invoice card. The due date is not shown: posting sets it from the
- * payment term.
+ * as on the invoice card.
  */
 const SalesInvoicePostSummary = ({
   invoiceId,
@@ -472,6 +479,8 @@ const SalesInvoicePostSummary = ({
   );
 };
 
+type SendVia = "Email" | "Stripe" | "None";
+
 const SalesInvoicePostBody = ({
   fetcher,
   onClose,
@@ -481,28 +490,59 @@ const SalesInvoicePostBody = ({
   postFactsFailed,
   customerId,
   customerContactId,
-  dateDue,
+  dateIssued,
+  paymentTerm,
   defaultCc = []
 }: Omit<SalesInvoicePostModalProps, "isOpen">) => {
   const { t } = useLingui();
   const hasLinesToShip = linesToShip.length > 0;
   const integrations = useIntegrations();
+  const { company } = useUser();
   const canEmail = integrations.has("email");
-  const canStripe = integrations.has("stripe-connect");
+  // Stripe emails the customer itself, so a sandbox never sends through it
+  // (`refuseStripeSendInSandbox`).
+  const canStripe = integrations.has("stripe-connect") && !company.isSandbox;
 
-  // The invoice's own dateDue is a business date, so the "would this survive
-  // stripeDueDate" check anchors on the company's calendar, not the browser's.
-  const companyToday = parseDate(useCompanyToday());
+  const today = useCompanyToday();
+  const companyToday = parseDate(today);
+  const defaultPostingDate =
+    dateIssued && dateIssued <= today ? dateIssued : today;
+  const [postingDate, setPostingDate] = useState<string | null>(
+    defaultPostingDate
+  );
+  const refresh = fetcher.data?.refreshDatePreview;
+  // A fetcher retains its previous response when the dialog reopens. Only
+  // a conflict from this opening should show its message and force a new read.
+  const [refreshKeyOnOpen] = useState(refresh?.key);
+  const refreshKey =
+    refresh?.postingDate === postingDate && refresh.key !== refreshKeyOnOpen
+      ? refresh.key
+      : undefined;
+  const dateCheck = useLoaderQuery<typeof checkPostingDate>(
+    postingDate
+      ? path.to.api.salesInvoicePostingDate(invoiceId, postingDate, refreshKey)
+      : null,
+    { refetchOnMount: "always" }
+  );
+  const dateError =
+    dateCheck.data?.error?.message ??
+    (dateCheck.isError ? t`The preview could not be loaded.` : null);
+  const preview = dateCheck.data?.data;
+  const expectedDueDate =
+    !dateError && !dateCheck.isFetching && preview?.postingDate === postingDate
+      ? preview.dateDue
+      : null;
+  // A refused date still shows an estimate based on the draft's term.
+  // Only the server's successful preview can supply a confirmation.
+  const dateDue =
+    expectedDueDate ??
+    (dateCheck.data?.error && postingDate && paymentTerm
+      ? calculateDueDate(postingDate, paymentTerm)
+      : null);
+
   const minStripeDueDate = companyToday.add({ days: 1 });
   const maxStripeDueDate = companyToday.add({ years: 5 });
-  const parsedDateDue = (() => {
-    if (!dateDue) return null;
-    try {
-      return parseDate(dateDue.slice(0, 10));
-    } catch {
-      return null;
-    }
-  })();
+  const parsedDateDue = dateDue ? parseDate(dateDue) : null;
   // Mirrors stripeDueDate's server-side rule (missing, on/before today, or
   // more than 5 years out) — if the invoice's own date wouldn't survive that
   // check, ask the user for one instead of silently sending with none.
@@ -511,9 +551,14 @@ const SalesInvoicePostBody = ({
     parsedDateDue.compare(companyToday) <= 0 ||
     parsedDateDue.compare(maxStripeDueDate) > 0;
 
-  const [notificationType, setNotificationType] = useState<
-    "Email" | "Stripe" | "None"
-  >(canStripe ? "Stripe" : canEmail ? "Email" : "None");
+  const [notificationType, setNotificationType] = useState<SendVia>(
+    canStripe ? "Stripe" : canEmail ? "Email" : "None"
+  );
+  const sendOptions: { value: SendVia; label: string }[] = [
+    ...(canEmail ? [{ value: "Email" as const, label: t`Email` }] : []),
+    ...(canStripe ? [{ value: "Stripe" as const, label: t`Stripe` }] : []),
+    { value: "None", label: t`Don't send` }
+  ];
 
   const [contactId, setContactId] = useState<string | null>(customerContactId);
   const [contactMissingEmail, setContactMissingEmail] = useState(false);
@@ -577,6 +622,7 @@ const SalesInvoicePostBody = ({
       validator={salesInvoicePostValidator}
       action={path.to.salesInvoicePost(invoiceId)}
       defaultValues={{
+        postingDate: defaultPostingDate,
         notification: notificationType,
         customerContact: customerContactId ?? undefined,
         cc: defaultCc,
@@ -646,53 +692,70 @@ const SalesInvoicePostBody = ({
             </div>
           )}
 
-          {(canEmail || canStripe) && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                {
-                  label: "None",
-                  value: "None"
-                },
-                ...(canEmail
-                  ? [
-                      {
-                        label: "Email",
-                        value: "Email"
-                      }
-                    ]
-                  : []),
-                ...(canStripe
-                  ? [
-                      {
-                        label: "Stripe",
-                        value: "Stripe"
-                      }
-                    ]
-                  : [])
-              ]}
-              value={notificationType}
-              onChange={(t) => {
-                if (t)
-                  setNotificationType(t.value as "Email" | "Stripe" | "None");
-              }}
-            />
+          <DatePicker
+            name="postingDate"
+            label={t`Invoice Date`}
+            value={postingDate ?? ""}
+            maxValue={companyToday}
+            isRequired
+            onChange={setPostingDate}
+          />
+          {expectedDueDate && (
+            <Hidden name="expectedDueDate" value={expectedDueDate} />
+          )}
+          <div className="w-full">
+            <SummaryFact label={t`Due Date`}>
+              {dateDue ? <DateTime value={dateDue} variant="date" /> : "—"}
+            </SummaryFact>
+          </div>
+          {refreshKey && fetcher.data?.error && (
+            <p role="status" className="w-full text-sm">
+              {fetcher.data.error.message}
+            </p>
+          )}
+          {dateError && (
+            <Alert variant="destructive" className="w-full">
+              <LuTriangleAlert className="h-4 w-4" />
+              <AlertTitle>
+                <Trans>Can't post on this date</Trans>
+              </AlertTitle>
+              <AlertDescription>{dateError}</AlertDescription>
+            </Alert>
           )}
 
-          {(notificationType === "Email" || notificationType === "Stripe") && (
-            <CustomerContact
-              name="customerContact"
-              customer={customerId ?? undefined}
-              warnIfNoEmail={notificationType === "Email"}
-              onMissingEmailChange={setContactMissingEmail}
-              onChange={(contact) => {
-                setContactId(contact?.id ?? null);
-                // A different contact may have an email of its own, so
-                // drop anything typed for the previous one.
-                setStripeEmail("");
-                setCommittedEmail(undefined);
-              }}
+          {(canEmail || canStripe) && (
+            <Recipients.Send
+              aria-label={t`Send the invoice`}
+              value={notificationType}
+              onChange={setNotificationType}
+              options={sendOptions}
+              hasDefaultCc={defaultCc.length > 0}
+              search={{ customerId: customerId ?? undefined }}
+              note={
+                notificationType === "None" ? (
+                  <Trans>
+                    Posted without sending. You can send it from the invoice
+                    later.
+                  </Trans>
+                ) : undefined
+              }
+              to={
+                <CustomerContact
+                  name="customerContact"
+                  label=""
+                  aria-label={t`To`}
+                  customer={customerId ?? undefined}
+                  warnIfNoEmail={notificationType === "Email"}
+                  onMissingEmailChange={setContactMissingEmail}
+                  onChange={(contact) => {
+                    setContactId(contact?.id ?? null);
+                    // A different contact may have an email of its own, so
+                    // drop anything typed for the previous one.
+                    setStripeEmail("");
+                    setCommittedEmail(undefined);
+                  }}
+                />
+              }
             />
           )}
           {isStripe && contactId && (
@@ -721,14 +784,6 @@ const SalesInvoicePostBody = ({
               isRequired
             />
           )}
-          {notificationType === "Email" && (
-            <EmailRecipients
-              name="cc"
-              label={t`CC`}
-              type="employee"
-              customerId={customerId ?? undefined}
-            />
-          )}
         </VStack>
       </ModalBody>
       <ModalFooter>
@@ -740,9 +795,11 @@ const SalesInvoicePostBody = ({
             isDisabled={
               fetcher.state !== "idle" ||
               isStripeBlocked ||
+              !expectedDueDate ||
               (notificationType === "Email" && contactMissingEmail)
             }
             isLoading={fetcher.state !== "idle"}
+            data-testid={getTestId("action", "submit")}
             type="submit"
           >
             {hasLinesToShip ? "Post and Ship Invoice" : "Post Invoice"}

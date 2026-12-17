@@ -19,8 +19,10 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "sales-return-order");
 
-// Feeds the Issue Credit modal: per-line creditable pool (received − already
-// credited over non-voided memos) with the pricing needed for the preview.
+/**
+ * Feeds the Issue Credit modal: per-line creditable pool (received − already
+ * credited over non-voided memos) with the pricing needed for the preview.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api } = await authorize(request, { "sales.returns": "View" });
 

@@ -708,6 +708,18 @@ export async function runTier1(ctx: Ctx): Promise<void> {
           maxValue: step.maxValue ?? null,
           listValues: step.listValues ?? null,
           fileTypes: step.fileTypes ?? null,
+          // An object, not a bare array: see the migration that added it.
+          photoCaptures: step.photoCaptures
+            ? {
+                keepFullResolution: false,
+                items: step.photoCaptures.map((capture, i) => ({
+                  id: `photo-${i + 1}`,
+                  label: capture.label,
+                  required: capture.required,
+                  referenceImagePath: null
+                }))
+              }
+            : null,
           description: RICH(step.instruction)
         });
       }

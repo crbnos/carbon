@@ -17,6 +17,7 @@ import {
   CLOCK_ALREADY_RUNNING,
   getRunningServiceClock,
   getServiceLaborRates,
+  getServiceUnit,
   insertServiceJob,
   isRunningClockConflict,
   SERVICE_LABOR_COST_RATE_MISSING,
@@ -52,34 +53,34 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const serviceRole = await getCarbonServiceRole();
 
   // The writes below are service-role, so every id from the form must be this
-  // company's: the customer, and the asset (which must be that customer's).
-  const [customer, asset, rates, running] = await Promise.all([
+  // company's: the customer, and the unit (which must be that customer's). A
+  // rental line is a unit only while On Rent.
+  const link = input.customerAssetId
+    ? { assetType: "Sale" as const, id: input.customerAssetId }
+    : input.rentalAgreementLineId
+      ? { assetType: "Rental" as const, id: input.rentalAgreementLineId }
+      : null;
+  const [customer, unit, rates, running] = await Promise.all([
     serviceRole
       .from("customer")
       .select("id")
       .eq("id", input.customerId)
       .eq("companyId", companyId)
       .maybeSingle(),
-    input.customerAssetId
-      ? serviceRole
-          .from("customerAsset")
-          .select("id, customerId, itemId, trackedEntityId")
-          .eq("id", input.customerAssetId)
-          .eq("companyId", companyId)
-          .maybeSingle()
-      : null,
+    link ? getServiceUnit(serviceRole, companyId, link) : null,
     getServiceLaborRates(serviceRole, companyId),
     getRunningServiceClock(serviceRole, { employeeId: userId, companyId })
   ]);
   if (
     !customer.data ||
-    (asset && (!asset.data || asset.data.customerId !== input.customerId))
+    (unit && (!unit.data || unit.data.customerId !== input.customerId))
   ) {
     log.warning("Service job references records outside the company", {
       companyId,
       customerId: input.customerId,
       customerAssetId: input.customerAssetId,
-      error: customer.error ?? asset?.error
+      rentalAgreementLineId: input.rentalAgreementLineId,
+      error: customer.error ?? unit?.error
     });
     return data(
       {},
@@ -119,9 +120,11 @@ export async function action({ context, request }: ActionFunctionArgs) {
 
   const job = await insertServiceJob(serviceRole, {
     customerId: input.customerId,
-    customerAssetId: asset?.data?.id ?? null,
-    itemId: asset?.data?.itemId ?? null,
-    trackedEntityId: asset?.data?.trackedEntityId ?? null,
+    customerAssetId: unit?.data?.assetType === "Sale" ? unit.data.id : null,
+    rentalAgreementLineId:
+      unit?.data?.assetType === "Rental" ? unit.data.id : null,
+    itemId: unit?.data?.itemId ?? null,
+    trackedEntityId: unit?.data?.trackedEntityId ?? null,
     locationId,
     workSite: input.workSite,
     coverage: input.coverage,

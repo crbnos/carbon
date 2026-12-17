@@ -1,6 +1,6 @@
 # PRD — MES Execution Views (Operation / Assembly / Inspection)
 
-Status: implemented (branch `feat/mes-assembly`) · Owner: MES execution-views
+Status: implemented (on main) · Owner: MES execution-views
 
 Single consolidated spec for the MES execution-view work: the `operationKind` classification,
 the mobile Assembly view, part/tool ↔ step linking, step reference images ("slides"), and the
@@ -350,7 +350,7 @@ display; consistency is the extraction/save path's responsibility.
 > guard double-posting); the NCR is optional documentation only.
 > The **plan-link half of this ADR stands**: `inspectionDocumentId` FK on
 > method/quote/job operations, propagated by get-method. See
-> `.claude/rules/inspection-system.md` for the live model.
+> `apps/erp/app/modules/quality/docs/inspection-system.md` for the live model.
 **Plan link — explicit FK, not resolve-by-item.** A nullable `inspectionDocumentId` FK is added
 to `methodOperation` / `jobOperation` / `quoteOperation` and propagated through `get-method`
 (added in the Inspection workstream, not the `operationKind` migration, to keep the keystone

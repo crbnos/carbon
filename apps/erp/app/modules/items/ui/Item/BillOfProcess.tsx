@@ -114,7 +114,10 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { OperationTypeIcon, ProcedureStepTypeIcon } from "~/components/Icons";
@@ -139,6 +142,7 @@ import {
 } from "~/components/StepLinkEditor";
 import { CompactEmpty } from "~/components/Table/components/Compact/CompactEmpty";
 import { useCurrencyDecimals, useImageUpload, useUser } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import { useTags } from "~/hooks/useTags";
 import {
@@ -290,7 +294,6 @@ const BillOfProcess = ({
     releaseControl
   });
   const { isPhone } = useViewport();
-  const [allItems] = useItems();
   const { methodItem, isEditable } = useMethodEditable(makeMethod);
   const itemName = methodItem?.name;
   const isReadOnly = !isEditable || isReleaseLocked || isDisabled;
@@ -302,22 +305,7 @@ const BillOfProcess = ({
   const deleteOperationFetcher = useAction();
   const { id: userId } = useUser();
 
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name ? item.readableIdWithRevision : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const addOperationButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -1074,9 +1062,12 @@ function OperationForm({
     operationUnitCost: item.data.operationUnitCost ?? 0
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // suppliers' costs. A cost with nothing to average keeps its value. The
-  // work center stays if it runs the new process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its suppliers' costs. A cost with nothing to
+  // average keeps its value. The work center stays if it runs the new process,
+  // else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["item-operation-process", processData.processId],
     enabled: !!processData.processId,
@@ -1116,7 +1107,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         machineUnit: process.defaultStandardFactor ?? "Hours/Piece",
@@ -2436,6 +2429,21 @@ function AttributesForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={companyId}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
+            )}
 
             <SlidesEditor
               slides={draftSlides.map((slide) => ({
@@ -2661,6 +2669,7 @@ function AttributesListItem({
     }
   });
   const duplicateFetcher = useFetcher();
+  const { company } = useUser();
 
   const [type, setType] = useState<OperationStep["type"]>(attribute.type);
   const [numericControls, setNumericControls] = useState<string[]>(() => {
@@ -2852,6 +2861,21 @@ function AttributesListItem({
                 label={t`List Options`}
                 isRequired
               />
+            )}
+            {type === "Inspection" && (
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <StepSlides step={attribute} isDisabled={isDisabled} />
             <StepParts

@@ -414,7 +414,9 @@ const JobDocuments = ({
                               target="_blank"
                               to={getModelPath(modelUpload)}
                             >
-                              {modelUpload.modelName}
+                              <span className="min-w-0 [overflow-wrap:anywhere]">
+                                {modelUpload.modelName}
+                              </span>
                             </Hyperlink>
                           </VStack>
                           <ModelOptimizedIndicator

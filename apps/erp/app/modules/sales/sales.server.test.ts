@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { employee, testContext } from "@e2e/helpers/test-context";
+import { employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
   cancelContract,
@@ -12,7 +12,7 @@ import {
 } from "~/modules/sales/sales.server";
 
 type Held = Parameters<typeof employee>[0];
-type Result = Promise<{ error: { category: string } | null }>;
+type Result = Promise<{ isOk(): boolean; error?: { category: string } }>;
 
 // No handle is reachable: a refusal comes before anything is read or written,
 // and a call past it fails on the first read, in another category.

@@ -60,7 +60,7 @@ export default function RuleViolationModal({
       }}
     >
       <ModalOverlay />
-      <ModalContent data-testid={getTestId("dialog", "ruleViolation")}>
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>
             <span className="flex items-center gap-2">

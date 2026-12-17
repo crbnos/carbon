@@ -2087,7 +2087,7 @@ export function OnshapePanel({
   return (
     // Pinned header, one scrolling body (min-h-0 lets it shrink), a pinned action bar.
     // Tabs is outermost: Radix needs the strip and the panes in one root.
-    // See .claude/rules/onshape-panel.md.
+    // See packages/ee/src/onshape/AGENTS.md.
     <Tabs
       value={tab}
       onValueChange={(value) =>

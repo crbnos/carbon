@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { ssoDomainStatus } from "@carbon/database/lifecycle";
 import { getAppUrl } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -458,6 +459,7 @@ export async function verifySsoDomain(
     })
     .eq("id", args.domainId)
     .eq("companyId", args.companyId)
+    .in("status", ssoDomainStatus.from("verified"))
     .select("*")
     .single();
   if (update.error) {

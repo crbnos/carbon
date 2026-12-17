@@ -8,8 +8,10 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
-// Reopen (Pending -> Draft): returns the count to entry so lines can be edited
-// again before posting.
+/**
+ * Reopen (Pending -> Draft): returns the count to entry so lines can be edited
+ * again before posting.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;

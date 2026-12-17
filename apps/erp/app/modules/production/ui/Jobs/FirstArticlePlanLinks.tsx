@@ -7,8 +7,10 @@ import { Link } from "react-router";
 import { path } from "~/utils/path";
 import type { FirstArticleWithoutPlan } from "../../production.service";
 
-// The parts a release blocker names, each linking to the part's quality tab,
-// where its First Article inspection plan slot is assigned.
+/**
+ * The parts a release blocker names, each linking to the part's quality tab,
+ * where its First Article inspection plan slot is assigned.
+ */
 export function FirstArticlePlanLinks({
   parts
 }: {

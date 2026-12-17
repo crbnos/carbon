@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import type { DocumentApprovalState } from "@carbon/ee/approvals";
 import { Select, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -27,7 +28,6 @@ import { useTags } from "~/hooks/useTags";
 import type { action } from "~/routes/x+/quality-document+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { qualityDocumentStatus } from "../../quality.models";
 import type { QualityDocument } from "../../types";
 import QualityDocumentStatus from "./QualityDocumentStatus";
 
@@ -67,11 +67,12 @@ const QualityDocumentProperties = () => {
     (approval?.canApprove ?? false);
   const currentStatus = routeData?.document?.status ?? null;
   const isArchived = currentStatus === "Archived";
+  const reachable = qualityDocumentStatus.states.filter(
+    (s) => !currentStatus || qualityDocumentStatus.can(currentStatus, s)
+  );
   const statusOptions = hasPendingApproval
-    ? qualityDocumentStatus.filter(
-        (s) => s !== "Active" && (s !== "Draft" || canReopen)
-      )
-    : qualityDocumentStatus;
+    ? reachable.filter((s) => s !== "Active" && (s !== "Draft" || canReopen))
+    : reachable;
   const statusValue =
     currentStatus && statusOptions.includes(currentStatus)
       ? currentStatus

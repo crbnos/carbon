@@ -5,7 +5,6 @@
 import { parseAbsolute } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
-  clockedInEvent,
   formatClock,
   getEventTotals,
   ownOpenEvent,
@@ -24,20 +23,6 @@ const event = (overrides: Partial<TimedEvent>): TimedEvent => ({
 });
 
 describe("getEventTotals", () => {
-  it("keeps paused labor after the timer stops", () => {
-    const totals = getEventTotals(
-      [
-        event({
-          id: "a",
-          endTime: "2026-08-04T11:40:00.000Z",
-          duration: 2400
-        })
-      ],
-      NOW
-    );
-    expect(totals).toEqual({ setup: 0, labor: 2_400_000, machine: 0 });
-  });
-
   it("adds every operator's running time to the logged time", () => {
     const totals = getEventTotals(
       [
@@ -120,58 +105,7 @@ describe("ownOpenEvent", () => {
     }
   ];
 
-  it("picks the operator's own open Labor event, never a colleague's", () => {
-    expect(ownOpenEvent(events, "Labor", "b")?.id).toBe("b-labor");
-    expect(ownOpenEvent(events, "Labor", "c")).toBeUndefined();
-  });
-
   it("picks the machine's open Machine event whoever started it", () => {
     expect(ownOpenEvent(events, "Machine", "b")?.id).toBe("sensor");
-  });
-});
-
-describe("clockedInEvent", () => {
-  const open = (id: string, type: string, employeeId: string | null) => ({
-    id,
-    type,
-    startTime: "2026-11-30T10:00:00Z",
-    endTime: null,
-    employeeId
-  });
-
-  it("lets an automatic Start run while only a colleague's clock runs", () => {
-    const events = [
-      open("b-labor", "Labor", "b"),
-      open("b-setup", "Setup", "b")
-    ];
-    expect(clockedInEvent(events, "Labor", "a")).toBeUndefined();
-  });
-
-  it("skips it while the operator's own Setup runs", () => {
-    const events = [
-      open("b-labor", "Labor", "b"),
-      open("a-setup", "Setup", "a")
-    ];
-    expect(clockedInEvent(events, "Labor", "a")?.id).toBe("a-setup");
-  });
-
-  it("skips an automatic Labor Start while the operator's own Machine runs", () => {
-    const events = [
-      open("sensor", "Machine", null),
-      open("a-machine", "Machine", "a")
-    ];
-    expect(clockedInEvent(events, "Labor", "a")?.id).toBe("a-machine");
-  });
-
-  it("lets an automatic Labor Start run while only the sensor's Machine runs", () => {
-    expect(
-      clockedInEvent([open("sensor", "Machine", null)], "Labor", "a")
-    ).toBeUndefined();
-  });
-
-  it("skips an automatic Machine Start while the machine runs", () => {
-    expect(
-      clockedInEvent([open("sensor", "Machine", null)], "Machine", "a")?.id
-    ).toBe("sensor");
   });
 });

@@ -7,8 +7,10 @@
 // runtime entry, before anything that touches these globals (notably pdfjs-dist,
 // whose module init runs `new DOMMatrix()`, and d3-interpolate's SSR transforms).
 
-// Returns a plain identity matrix instead of a real instance: consumers only read
-// the a–f components, and this keeps the class body dependency-free.
+/**
+ * Returns a plain identity matrix instead of a real instance: consumers only read
+ * the a–f components, and this keeps the class body dependency-free.
+ */
 export class DOMMatrixShim {
   constructor() {
     return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };

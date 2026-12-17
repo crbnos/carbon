@@ -31,6 +31,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { BsThreeDotsVertical } from "react-icons/bs";
@@ -221,6 +222,7 @@ const SupplierQuoteLineForm = ({
           >
             <ModalCardContent size="xxlarge">
               <ValidatedForm
+                data-testid={getTestId("form", "supplierQuote.line")}
                 defaultValues={initialValues}
                 validator={supplierQuoteLineValidator}
                 method="post"

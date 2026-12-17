@@ -9,6 +9,7 @@ import {
   toDocumentAmount
 } from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
+import { paymentStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { now as currentTime } from "@internationalized/date";
 import { createMappingService } from "./external-mapping";
@@ -86,6 +87,12 @@ export interface UpsertPaymentDraftArgs {
   /** Yields the next readable payment id (get_next_sequence). Called on insert. */
   getNextReadableId: () => Promise<string>;
   normalized: NormalizedPayment;
+  /**
+   * The Carbon document each remote document pays, when the caller knows it
+   * without a document mapping. A Ramp payment request's bill is one: an
+   * invoice may have several, and a mapping names one per invoice.
+   */
+  localDocumentIds?: ReadonlyMap<string, string>;
 }
 
 export interface UpsertPaymentDraftResult {
@@ -388,18 +395,23 @@ export async function upsertLocalPaymentDraft(
 
   const linked = linkedDocumentsOf(normalized);
 
-  const mappings = await tx
-    .selectFrom("externalIntegrationMapping")
-    .select(["entityId", "externalId"])
-    .where("integration", "=", providerId)
-    .where("entityType", "=", docEntityType)
-    .where(
-      "externalId",
-      "in",
-      linked.map((doc) => doc.remoteId)
-    )
-    .where("companyId", "=", companyId)
-    .execute();
+  const mappings = args.localDocumentIds
+    ? [...args.localDocumentIds].map(([externalId, entityId]) => ({
+        externalId,
+        entityId
+      }))
+    : await tx
+        .selectFrom("externalIntegrationMapping")
+        .select(["entityId", "externalId"])
+        .where("integration", "=", providerId)
+        .where("entityType", "=", docEntityType)
+        .where(
+          "externalId",
+          "in",
+          linked.map((doc) => doc.remoteId)
+        )
+        .where("companyId", "=", companyId)
+        .execute();
   const ids = [...new Set(mappings.map((row) => row.entityId))];
   const [company, documents] = await Promise.all([
     tx
@@ -497,7 +509,7 @@ export async function upsertLocalPaymentDraft(
   let paymentRowId: string;
   if (existingPayment) {
     paymentRowId = existingPayment.id;
-    await tx
+    const redrafted = await tx
       .updateTable("payment")
       .set({
         status: "Draft",
@@ -513,7 +525,11 @@ export async function upsertLocalPaymentDraft(
       })
       .where("id", "=", paymentRowId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where("status", "in", paymentStatus.from("Draft"))
+      .returning("id")
+      .executeTakeFirst();
+    // Posted since it was read: leave it, as the plan does for a Posted payment.
+    if (!redrafted) return { paymentRowId, family, postAction: "none" };
   } else {
     const readableId = await getNextReadableId();
     const inserted = await tx

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { quoteStatus } from "@carbon/database/lifecycle";
 import { getQuoteDisplayId } from "@carbon/documents/utils";
 import {
   Button,
@@ -127,8 +128,12 @@ const QuoteHeader = () => {
     routeData?.quote?.status === "Sent" ? "secondary" : "overflow";
   const isExpired = routeData?.quote?.status === "Expired";
   const { isPhone } = useViewport();
+  const nextStatuses: readonly NonNullable<Quotation["status"]>[] = routeData
+    ?.quote?.status
+    ? quoteStatus.next(routeData.quote.status)
+    : [];
   const isReopenDisabled =
-    isDraft ||
+    !nextStatuses.includes("Draft") ||
     (routeData?.opportunity?.salesOrders.length ?? 0) > 0 ||
     statusFetcher.state !== "idle" ||
     !permissions.has({ "sales.quotes": "Edit" });

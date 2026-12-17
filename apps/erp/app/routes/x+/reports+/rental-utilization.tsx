@@ -165,7 +165,7 @@ export default function RentalUtilizationRoute() {
           row.original.assetId ? (
             <Link
               to={path.to.fixedAsset(row.original.assetId)}
-              className="hover:underline"
+              className="inline-block max-w-full truncate align-bottom hover:underline"
             >
               {row.original.asset}
             </Link>
@@ -242,16 +242,19 @@ export default function RentalUtilizationRoute() {
         value={parseDate(to)}
         onChange={(value) => setParams({ to: value?.toString() ?? to })}
       />
-      <Combobox
-        size="sm"
-        className="w-48"
-        aria-label={t`Fixed asset class`}
-        options={classes}
-        value={fixedAssetClassId ?? undefined}
-        placeholder={t`All classes`}
-        isClearable
-        onChange={(value) => setParams({ fixedAssetClassId: value || null })}
-      />
+      {/* A fixed box: the trigger alone does not hold its width in this row. */}
+      <div className="w-48 shrink-0">
+        <Combobox
+          size="sm"
+          className="w-full"
+          aria-label={t`Fixed asset class`}
+          options={classes}
+          value={fixedAssetClassId ?? undefined}
+          placeholder={t`All classes`}
+          isClearable
+          onChange={(value) => setParams({ fixedAssetClassId: value || null })}
+        />
+      </div>
     </HStack>
   );
 

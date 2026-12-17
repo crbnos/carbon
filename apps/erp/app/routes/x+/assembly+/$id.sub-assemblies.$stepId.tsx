@@ -12,8 +12,10 @@ import { assemblySubAssemblyUpdateValidator } from "~/modules/production/product
 import { updateAssemblySubAssembly } from "~/modules/production/production.service";
 import { getDatabaseClient } from "~/services/database.server";
 
-// Autosave target for a sub-assembly's name and "Used in" step. Only the fields
-// posted are changed; an empty `usedInStepId` means it joins the main build.
+/**
+ * Autosave target for a sub-assembly's name and "Used in" step. Only the fields
+ * posted are changed; an empty `usedInStepId` means it joins the main build.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { companyId, userId } = await authorize(request, {

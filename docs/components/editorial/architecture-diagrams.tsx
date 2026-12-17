@@ -940,7 +940,7 @@ const TRIAGE: TriageColumn[] = [
         answer: [
           "Check the Network tab. No request",
           "is the browser validator; a 403",
-          "is requirePermissions"
+          "is the permission gate"
         ]
       }
     ]

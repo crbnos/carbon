@@ -198,6 +198,7 @@ function StockTransferMoveBody({
                 stockedFirst
                 excludeId={fromStorageUnitId}
                 placeholder={t`Storage unit`}
+                aria-label={t`To`}
                 onChange={(storageUnit) =>
                   setToStorageUnitId(storageUnit?.id ?? null)
                 }

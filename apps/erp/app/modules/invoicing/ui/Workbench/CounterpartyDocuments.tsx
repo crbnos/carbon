@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { DateTime } from "~/components";
 import { IndeterminateCheckbox } from "~/components/Table/components";
-import { daysPastDue } from "~/modules/invoicing/invoicing.reports";
+import { daysPastDue } from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
 import type { OpenInvoiceRow, OpenPaymentRow } from "./types";
 
@@ -27,7 +27,9 @@ type CounterpartyDocumentsProps = {
   ) => void;
 };
 
-// One counterparty's open documents and payments, shown when its report row is expanded.
+/**
+ * One counterparty's open documents and payments, shown when its report row is expanded.
+ */
 export function CounterpartyDocuments({
   side,
   asOfDate,

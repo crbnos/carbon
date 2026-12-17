@@ -13,6 +13,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -87,6 +88,7 @@ const QuoteForm = ({ initialValues }: QuoteFormProps) => {
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "quote")}
         method="post"
         validator={quoteValidator}
         defaultValues={initialValues}

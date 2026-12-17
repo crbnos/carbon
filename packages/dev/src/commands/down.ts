@@ -6,8 +6,10 @@ import { intro, log, outro } from "@clack/prompts";
 import { currentStack } from "../stack.js";
 import { teardown } from "../teardown.js";
 
-// No slug-in-use guard as in `up`: stopping your own stack must work for a
-// moved, borrowed or stale worktree too, or its containers are orphaned.
+/**
+ * No slug-in-use guard as in `up`: stopping your own stack must work for a
+ * moved, borrowed or stale worktree too, or its containers are orphaned.
+ */
 export async function down(opts: { volumes?: boolean; purge?: boolean } = {}) {
   intro("Carbon · dev down");
   const failures = await teardown(await currentStack(), opts);

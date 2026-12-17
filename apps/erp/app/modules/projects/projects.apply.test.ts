@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { PLAN_LAYER_FIELDS } from "@carbon/database/project-plan";
 import { describe, expect, it } from "vitest";
 import {
   type ChangeRequestItem,
+  changeRequestAddPayloadValidators,
   findConflicts,
   pickPlanLayerFields,
   toPlanSnapshot
@@ -71,5 +73,46 @@ describe("findConflicts", () => {
         missing: true
       }
     ]);
+  });
+});
+
+describe("changeRequestAddPayloadValidators", () => {
+  const keys = (table: keyof typeof changeRequestAddPayloadValidators) =>
+    Object.keys(changeRequestAddPayloadValidators[table].shape);
+
+  it("inserts an added element's plan-layer and progress fields, not its identity", () => {
+    expect(keys("projectElement")).toEqual([
+      ...PLAN_LAYER_FIELDS.projectElement.filter(
+        (field) => field !== "id" && field !== "readableId"
+      ),
+      "stateId",
+      "ownerId",
+      "priority",
+      "milestoneId",
+      "startDate",
+      "targetDate"
+    ]);
+  });
+
+  it("inserts an added link's or plan line's plan-layer fields, not its identity or project", () => {
+    for (const table of [
+      "projectElementLink",
+      "projectElementMaterial",
+      "projectElementLabor",
+      "projectElementCost"
+    ] as const) {
+      expect(keys(table).toSorted()).toEqual(
+        PLAN_LAYER_FIELDS[table]
+          .filter((field) => field !== "id" && field !== "projectId")
+          .toSorted()
+      );
+    }
+  });
+
+  it("refuses an added element without a name, type or state", () => {
+    const parsed = changeRequestAddPayloadValidators.projectElement.safeParse({
+      parentId: null
+    });
+    expect(parsed.success).toBe(false);
   });
 });

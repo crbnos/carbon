@@ -6,7 +6,8 @@ import { blankComments } from "./comments";
 import { IDENT_PART, IDENT_START } from "./text";
 /**
  * The row writes and row locks a TypeScript file makes, read from its text,
- * for the concurrency checks (`status-write-guarded`, `counter-write-relative`).
+ * for the concurrency checks (`status-write-guarded`,
+ * `status-write-through-machine`, `counter-write-relative`).
  *
  * A write is one of:
  *  - Kysely `.updateTable("t").set({ … })…` (the predicates are its `.where*`)
@@ -499,7 +500,9 @@ function rowWrites(text: string, regions: Region[]): RowWrite[] {
         args[byId ? 3 : 2],
         byId
       ),
-      guards: byId ? "" : (args[3]?.text ?? "")
+      // `updateRowsById` takes no filter; its fifth argument is the machine
+      // that guards a status it writes.
+      guards: (byId ? args[4]?.text : args[3]?.text) ?? ""
     });
   }
 

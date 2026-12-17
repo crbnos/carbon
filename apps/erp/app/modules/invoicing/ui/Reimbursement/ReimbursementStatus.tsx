@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import type { reimbursementStatus } from "~/modules/invoicing/invoicing.models";
+import type { reimbursementStatuses } from "~/modules/invoicing/invoicing.models";
 
 type ReimbursementStatusProps = {
-  status?: (typeof reimbursementStatus)[number] | null;
+  status?: (typeof reimbursementStatuses)[number] | null;
 };
 
 const ReimbursementStatus = ({ status }: ReimbursementStatusProps) => {

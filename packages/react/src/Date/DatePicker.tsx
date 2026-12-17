@@ -26,7 +26,7 @@ import {
 } from "../Popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
 import { FieldButton } from "./components/Button";
-import { Calendar } from "./components/Calendar";
+import { Calendar, focusCalendarDay } from "./components/Calendar";
 import DateField from "./components/DateField";
 
 const DatePicker = (
@@ -170,21 +170,25 @@ const DatePicker = (
                     exactly — without -mr-px its rounded corner sits 1px inside
                     the group's corner and both edges show. The sm field is
                     shorter, so the button needs a deeper pull-up. */}
-                <PopoverAnchor asChild>
-                  <div
-                    ref={anchorRef}
-                    className={cn(
-                      "flex-shrink-0 -mr-px",
-                      props.size === "sm" ? "mt-[-3px]" : "-mt-px"
-                    )}
-                  >
-                    <FieldButton
-                      {...buttonProps}
-                      size={props.size}
-                      isPressed={state.isOpen}
-                    />
-                  </div>
-                </PopoverAnchor>
+                {/* A DOM element as InputGroup's child: it passes
+                    isFirstChild, isInvalid and the like to a component child,
+                    and PopoverAnchor would put them on its div. */}
+                <div
+                  className={cn(
+                    "flex-shrink-0 -mr-px",
+                    props.size === "sm" ? "mt-[-3px]" : "-mt-px"
+                  )}
+                >
+                  <PopoverAnchor asChild>
+                    <div ref={anchorRef}>
+                      <FieldButton
+                        {...buttonProps}
+                        size={props.size}
+                        isPressed={state.isOpen}
+                      />
+                    </div>
+                  </PopoverAnchor>
+                </div>
               </InputGroup>
             </>
           )}
@@ -192,6 +196,7 @@ const DatePicker = (
         <PopoverContent
           align="end"
           {...dialogProps}
+          onOpenAutoFocus={focusCalendarDay}
           onInteractOutside={() => {
             closedFromOutside.current = true;
           }}

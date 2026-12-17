@@ -168,7 +168,9 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ContractStatus status={status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <ContractStatus status={status} />
+            </HStack>
             {isCancelled && contract.endDate && (
               <Badge variant="orange" className="whitespace-nowrap">
                 <Trans>Ends {formatDate(contract.endDate)}</Trans>

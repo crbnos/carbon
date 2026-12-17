@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
@@ -33,11 +34,13 @@ import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 
-// One decision surface: the quality verdict carries its physical outcome.
-// Accept completes the remaining lot; Reject/Partial split the failed set
-// between Scrap (reason) and Rework (upstream target via trigger-rework's
-// routing clone — the cloned Inspection op re-inspects for free) — or record
-// only. The disposition is one-shot (requireOpen): postings can never re-run.
+/**
+ * One decision surface: the quality verdict carries its physical outcome.
+ * Accept completes the remaining lot; Reject/Partial split the failed set
+ * between Scrap (reason) and Rework (upstream target via trigger-rework's
+ * routing clone — the cloned Inspection op re-inspects for free) — or record
+ * only. The disposition is one-shot (requireOpen): postings can never re-run.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {
@@ -343,7 +346,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
         .from("trackedEntity")
         .update({ status: "Rejected" })
         .in("id", scrapEntityIds)
-        .eq("companyId", companyId);
+        .eq("companyId", companyId)
+        .in("status", trackedEntityStatus.from("Rejected"));
       if (flip.error) {
         warnings.push("failed to mark scrapped units Rejected");
       }

@@ -30,6 +30,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -424,6 +425,7 @@ export default function AccountingSettingsRoute() {
         </Card>
 
         <ValidatedForm
+          data-testid={getTestId("form", "settings.leasePolicy")}
           className="w-full"
           validator={leasePolicySettingsValidator}
           method="post"

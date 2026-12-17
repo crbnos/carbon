@@ -16,6 +16,7 @@ import {
 } from "@carbon/database/accounting-cutover-reads";
 import { ValidatedForm, validator } from "@carbon/form";
 import { Alert, AlertDescription, AlertTitle } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -261,6 +262,7 @@ export default function AccountingActivationEnableRoute() {
             </AlertDescription>
           </Alert>
           <ValidatedForm
+            data-testid={getTestId("form", "accounting.activation")}
             validator={activateAccountingValidator}
             method="post"
             action={activationStepPath("enable", cutoverDate)}

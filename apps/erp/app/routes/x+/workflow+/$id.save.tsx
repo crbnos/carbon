@@ -95,8 +95,8 @@ export async function action({ request }: ActionFunctionArgs) {
   const update = await updateWorkflowDefinition(client, {
     versionId,
     companyId,
-    nodes: definition.data.nodes as unknown as Json,
-    edges: definition.data.edges as unknown as Json,
+    nodes: definition.data.nodes as unknown as NonNullable<Json>,
+    edges: definition.data.edges as unknown as NonNullable<Json>,
     formatVersion: CURRENT_DEFINITION_FORMAT_VERSION,
     updatedBy: userId
   });

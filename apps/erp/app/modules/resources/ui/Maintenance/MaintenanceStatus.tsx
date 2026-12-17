@@ -4,10 +4,10 @@
 
 import { Status } from "@carbon/react";
 import { MAINTENANCE_DISPATCH_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { maintenanceDispatchStatus } from "../../resources.models";
+import type { maintenanceDispatchStatuses } from "../../resources.models";
 
 type MaintenanceStatusProps = {
-  status?: (typeof maintenanceDispatchStatus)[number] | null;
+  status?: (typeof maintenanceDispatchStatuses)[number] | null;
   className?: string;
 };
 

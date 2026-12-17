@@ -7,8 +7,10 @@ import { Alert, AlertTitle } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { LuWrench } from "react-icons/lu";
 
-// Shown while an open maintenance dispatch blocks the operation's work center:
-// the timer Start refuses it, so the view disables Start. Pausing still works.
+/**
+ * Shown while an open maintenance dispatch blocks the operation's work center:
+ * the timer Start refuses it, so the view disables Start. Pausing still works.
+ */
 export function MaintenanceBlockWarning({
   block
 }: {

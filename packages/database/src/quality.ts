@@ -15,6 +15,7 @@
 import type { NotNull, Selectable, Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
+import { classify } from "./database-error.ts";
 import {
   type FirstArticleNeed,
   type FirstArticleNeedInput,
@@ -31,10 +32,14 @@ import {
   valuateMeasurement
 } from "./inspection-verdict.ts";
 import {
+  inspectionMeasurementStatus,
+  inspectionSampleStatus,
+  inspectionStatus
+} from "./lifecycle/index.ts";
+import {
   assertReceiptNotVoided,
   engineErrResult,
   errResult,
-  INSPECTION_CLOSED_STATUSES,
   type InspectionSource,
   isInspectionClosed,
   type Result
@@ -45,16 +50,16 @@ import {
   resolveLotSamplingPlans,
   toSamplingPlanInput
 } from "./quality-sampling.ts";
+import { updateRowsById } from "./rows.ts";
 import type { SamplingPlanInput, SamplingStandard } from "./sampling.ts";
 import { resolveSamplingPlan } from "./sampling.ts";
-import { getNextSequence } from "./sequence.ts";
+import { getNextSequence, getNextSequences } from "./sequence.ts";
 import type { Database } from "./types.ts";
 
 export {
   engineErrResult,
   errResult,
   type InspectionSource,
-  isDatabaseError,
   isInspectionClosed,
   type Result
 } from "./quality-core.ts";
@@ -94,8 +99,10 @@ export {
 } from "./quality-sampling.ts";
 export { valuateGeometricMeasurement, valuateMeasurement };
 
-// Plain input shapes (structurally assignable from the apps' zod-inferred
-// validator types — zod stays app-side, the engine takes data).
+/**
+ * Plain input shapes (structurally assignable from the apps' zod-inferred
+ * validator types — zod stays app-side, the engine takes data).
+ */
 export type InspectionSampleInput = {
   inspectionId: string;
   // Optional: update an existing sample in place (the grid's "Overall result"
@@ -481,7 +488,7 @@ export async function upsertInspectionSample(
           })
           .where("id", "=", sample.inspectionId)
           .where("companyId", "=", sample.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 
@@ -498,11 +505,13 @@ export async function upsertInspectionSample(
 // 3. Measurements (document-driven lots)
 // -------------------------------------------------------------
 
-// Records one cell of the features x samples grid. Valuates the reading,
-// upserts the measurement, derives the sample's status from its required
-// measurements (strict: no override), applies serial-entity side effects on
-// status transitions (Receipt source only), and recomputes the non-terminal
-// lot status.
+/**
+ * Records one cell of the features x samples grid. Valuates the reading,
+ * upserts the measurement, derives the sample's status from its required
+ * measurements (strict: no override), applies serial-entity side effects on
+ * status transitions (Receipt source only), and recomputes the non-terminal
+ * lot status.
+ */
 export async function upsertInspectionMeasurement(
   db: Kysely<KyselyDatabase>,
   args: InspectionMeasurementInput
@@ -547,10 +556,16 @@ export async function upsertInspectionMeasurement(
         args.inspectionId,
         "update"
       );
+      // A feature of the lot's plan: another plan's reading would judge its sample.
       const feature = await trx
         .selectFrom("inspectionFeature")
+        .innerJoin(
+          "inspectionSamplingPlan as plan",
+          "plan.inspectionFeatureId",
+          "inspectionFeature.id"
+        )
         .select([
-          "id",
+          "inspectionFeature.id",
           "type",
           "nominalValue",
           "tolerancePlus",
@@ -559,8 +574,10 @@ export async function upsertInspectionMeasurement(
           "featureOfSize",
           "sizeFeatureId"
         ])
-        .where("id", "=", args.inspectionFeatureId)
-        .where("companyId", "=", args.companyId)
+        .where("inspectionFeature.id", "=", args.inspectionFeatureId)
+        .where("inspectionFeature.companyId", "=", args.companyId)
+        .where("plan.inspectionId", "=", args.inspectionId)
+        .where("plan.companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!feature) throw new Error("Inspection feature not found");
 
@@ -748,36 +765,38 @@ export async function upsertInspectionMeasurement(
           value: numericValue,
           status: measurementStatus
         };
-        for (const dependent of dependentMeasurements) {
+        const revaluations = dependentMeasurements.flatMap((dependent) => {
           const dependentFeature = dependentById.get(
             dependent.inspectionFeatureId
           );
-          if (!dependentFeature || dependent.value == null) continue;
+          if (!dependentFeature || dependent.value == null) return [];
           const valuation = valuateGeometricMeasurement(
             dependentFeature,
             Number(dependent.value),
             sizeReading
           );
-          // The sample row lock above serialises every reading of this unit,
-          // so the status read here is still the row's; the predicate says so.
-          const revalued = await trx
-            .updateTable("inspectionMeasurement")
-            .set({
+          return [{ dependent, valuation }];
+        });
+        // One statement for every dependent reading; the machine guards each
+        // row's status, and the sample row lock above serialises the readings
+        // of this unit.
+        await updateRowsById(
+          trx,
+          "inspectionMeasurement",
+          args.companyId,
+          revaluations.map(({ dependent, valuation }) => ({
+            id: dependent.id,
+            data: {
               status: valuation.status,
               bonus: valuation.bonus,
               allowable: valuation.allowable,
               updatedBy: args.userId,
               updatedAt: nowIso
-            })
-            .where("id", "=", dependent.id)
-            .where("companyId", "=", args.companyId)
-            .where("status", "=", dependent.status)
-            .executeTakeFirst();
-          if (Number(revalued.numUpdatedRows) === 0) {
-            throw new Error(
-              "A reading on this unit changed while it was saved. Save it again."
-            );
-          }
+            }
+          })),
+          inspectionMeasurementStatus
+        );
+        for (const { dependent, valuation } of revaluations) {
           dependents.push({
             inspectionFeatureId: dependent.inspectionFeatureId,
             measurementId: dependent.id,
@@ -815,6 +834,8 @@ export async function upsertInspectionMeasurement(
             updatedAt: nowIso
           })
           .where("id", "=", sample.id)
+          .where("companyId", "=", args.companyId)
+          .where("status", "in", inspectionSampleStatus.from(derivedStatus))
           .execute();
 
         if (
@@ -853,7 +874,7 @@ export async function upsertInspectionMeasurement(
           })
           .where("id", "=", args.inspectionId)
           .where("companyId", "=", args.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 
@@ -1261,7 +1282,7 @@ export async function getOrCreateJobOperationInspection(
     // Concurrent first-open race: the partial unique index on
     // (sourceDocument, sourceDocumentLineId) rejects the second insert with a
     // unique violation. The winner's lot is the lot.
-    if ((err as { code?: string })?.code === "23505") {
+    if (classify(err)?.kind === "duplicate") {
       const existing = await selectExisting();
       if (existing)
         return { data: { id: existing.id, created: false }, error: null };
@@ -1765,25 +1786,29 @@ export async function createFirstArticleInspections(
         context.samplingStandard
       );
 
-      const firstArticleInspectionIds: string[] = [];
-      for (const need of toCreate) {
+      const lots = toCreate.map((need) => {
         const planId = need.planId as string;
         const plan = planById.get(planId);
         if (!plan) throw new Error(`Inspection plan ${planId} not found`);
         const item = items.get(need.itemId);
         if (!item) throw new Error(`Item ${need.itemId} not found`);
+        return { need, planId, plan, item };
+      });
+      if (lots.length === 0) return { firstArticleInspectionIds: [] };
 
-        const readableInspectionId = await getNextSequence(
-          trx,
-          "inspection",
-          companyId
-        );
+      const lotNumbers = await getNextSequences(
+        trx,
+        "inspection",
+        companyId,
+        lots.length
+      );
 
-        const inserted = await trx
-          .insertInto("inspection")
-          .values({
-            inspectionId: readableInspectionId,
-            sourceDocument: "First Article",
+      const inserted = await trx
+        .insertInto("inspection")
+        .values(
+          lots.map(({ need, planId, item }, index) => ({
+            inspectionId: lotNumbers[index]!,
+            sourceDocument: "First Article" as const,
             sourceDocumentId: job.id,
             sourceDocumentLineId: need.jobMakeMethodId,
             sourceDocumentReadableId: job.jobId,
@@ -1801,89 +1826,106 @@ export async function createFirstArticleInspections(
             severity: allPlan.severity ?? null,
             codeLetter: snapshot.codeLetter,
             inspectionDocumentId: planId,
-            status: "Pending",
+            status: "Pending" as const,
             companyId,
             createdBy: userId
-          })
-          // Lost a race with a concurrent generation for this make method:
-          // the partial unique index keeps one lot, the winner's.
-          .onConflict((oc) =>
-            oc
-              .columns(["sourceDocument", "sourceDocumentLineId"])
-              .where("sourceDocumentLineId", "is not", null)
-              .doNothing()
-          )
-          .returning(["id"])
-          .executeTakeFirst();
-        if (!inserted) continue;
+          }))
+        )
+        // Lost a race with a concurrent generation for a make method: the
+        // partial unique index keeps one lot, the winner's, and this one
+        // makes nothing for it.
+        .onConflict((oc) =>
+          oc
+            .columns(["sourceDocument", "sourceDocumentLineId"])
+            .where("sourceDocumentLineId", "is not", null)
+            .doNothing()
+        )
+        .returning(["id", "sourceDocumentLineId"])
+        .execute();
+      const lotIdByMakeMethod = new Map(
+        inserted.map((row) => [row.sourceDocumentLineId, row.id])
+      );
+      const created = lots.flatMap((lot) => {
+        const inspectionId = lotIdByMakeMethod.get(lot.need.jobMakeMethodId);
+        return inspectionId ? [{ ...lot, inspectionId }] : [];
+      });
+      if (created.length === 0) return { firstArticleInspectionIds: [] };
 
-        const defaultPlan = toSamplingPlanInput(plan);
-        const planFeatures = featuresByPlan.get(planId) ?? [];
-        if (planFeatures.length > 0) {
-          await trx
-            .insertInto("inspectionSamplingPlan")
-            .values(
-              planFeatures.map((feature) => ({
-                inspectionId: inserted.id,
-                inspectionFeatureId: feature.id,
-                ...resolveLotFeaturePlan(
-                  "First Article",
-                  feature,
-                  defaultPlan,
-                  lotSize,
-                  context.samplingStandard
-                ),
-                companyId,
-                createdBy: userId
-              }))
-            )
-            .execute();
+      const samplingPlans = created.flatMap(
+        ({ planId, plan, inspectionId }) => {
+          const defaultPlan = toSamplingPlanInput(plan);
+          return (featuresByPlan.get(planId) ?? []).map((feature) => ({
+            inspectionId,
+            inspectionFeatureId: feature.id,
+            ...resolveLotFeaturePlan(
+              "First Article",
+              feature,
+              defaultPlan,
+              lotSize,
+              context.samplingStandard
+            ),
+            companyId,
+            createdBy: userId
+          }));
         }
-
-        const customerPart = customerPartByItem.get(need.itemId);
-        const changes = changesByReadableId.get(item.readableId);
-
-        const fai = await trx
-          .insertInto("firstArticleInspection")
-          .values({
-            companyId,
-            inspectionId: inserted.id,
-            itemId: need.itemId,
-            jobId: job.id,
-            jobMakeMethodId: need.jobMakeMethodId,
-            type: assemblyMakeMethodIds.has(need.jobMakeMethodId)
-              ? "Assembly"
-              : "Detail",
-            scope: only?.scope ?? "Full",
-            reason: only?.reason ?? need.reason ?? "New Part",
-            baselineFirstArticleInspectionId:
-              only?.baselineFirstArticleInspectionId || null,
-            baselineReference: only?.baselineReference || null,
-            partNumber: customerPart?.customerPartId ?? item.readableId,
-            partName: item.name,
-            partRevision:
-              customerPart?.customerPartRevision ||
-              firstArticleItemRevision(item.revision) ||
-              "N/C",
-            // A plan's name names the plan ("R1234 Receipt"), not a drawing,
-            // so Form 1's drawing number is the inspector's to fill in.
-            drawingNumber: null,
-            drawingRevision: plan.drawingRevision,
-            additionalChanges:
-              changes && changes.size > 0
-                ? [...changes.values()].join(", ")
-                : null,
-            manufacturingProcessReference: `${job.jobId} / ${item.readableId}`,
-            organizationName: context.companyName,
-            purchaseOrderNumber: salesOrder?.customerReference ?? null,
-            comments: customerPart ? `Carbon part: ${item.readableId}` : null,
-            createdBy: userId
-          })
-          .returning(["id"])
-          .executeTakeFirstOrThrow();
-
-        firstArticleInspectionIds.push(fai.id);
+      );
+      if (samplingPlans.length > 0) {
+        await trx
+          .insertInto("inspectionSamplingPlan")
+          .values(samplingPlans)
+          .execute();
       }
+
+      const reports = await trx
+        .insertInto("firstArticleInspection")
+        .values(
+          created.map(({ need, plan, item, inspectionId }) => {
+            const customerPart = customerPartByItem.get(need.itemId);
+            const changes = changesByReadableId.get(item.readableId);
+            return {
+              companyId,
+              inspectionId,
+              itemId: need.itemId,
+              jobId: job.id,
+              jobMakeMethodId: need.jobMakeMethodId,
+              type: assemblyMakeMethodIds.has(need.jobMakeMethodId)
+                ? "Assembly"
+                : "Detail",
+              scope: only?.scope ?? "Full",
+              reason: only?.reason ?? need.reason ?? "New Part",
+              baselineFirstArticleInspectionId:
+                only?.baselineFirstArticleInspectionId || null,
+              baselineReference: only?.baselineReference || null,
+              partNumber: customerPart?.customerPartId ?? item.readableId,
+              partName: item.name,
+              partRevision:
+                customerPart?.customerPartRevision ||
+                firstArticleItemRevision(item.revision) ||
+                "N/C",
+              // A plan's name names the plan ("R1234 Receipt"), not a drawing,
+              // so Form 1's drawing number is the inspector's to fill in.
+              drawingNumber: null,
+              drawingRevision: plan.drawingRevision,
+              additionalChanges:
+                changes && changes.size > 0
+                  ? [...changes.values()].join(", ")
+                  : null,
+              manufacturingProcessReference: `${job.jobId} / ${item.readableId}`,
+              organizationName: context.companyName,
+              purchaseOrderNumber: salesOrder?.customerReference ?? null,
+              comments: customerPart ? `Carbon part: ${item.readableId}` : null,
+              createdBy: userId
+            };
+          })
+        )
+        .returning(["id", "inspectionId"])
+        .execute();
+      const reportByLot = new Map(
+        reports.map((row) => [row.inspectionId, row.id])
+      );
+      const firstArticleInspectionIds = created.map(({ inspectionId }) =>
+        reportByLot.get(inspectionId)!
+      );
 
       return { firstArticleInspectionIds };
     });

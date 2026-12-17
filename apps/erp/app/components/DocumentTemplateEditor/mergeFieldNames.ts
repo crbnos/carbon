@@ -56,6 +56,8 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Company VAT Number": msg`Company VAT Number`,
   "Company Website": msg`Company Website`,
   "Completed Date": msg`Completed Date`,
+  "Confirmation Date": msg`Confirmation Date`,
+  "Confirmed By": msg`Confirmed By`,
   Currency: msg`Currency`,
   Customer: msg`Customer`,
   "Customer Address": msg`Customer Address`,
@@ -88,6 +90,7 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Discount Percent": msg`Discount Percent`,
   Disposition: msg`Disposition`,
   "Due Date": msg`Due Date`,
+  "End Date": msg`End Date`,
   "Expiration Date": msg`Expiration Date`,
   Fees: msg`Fees`,
   "From Storage Unit": msg`From Storage Unit`,
@@ -149,6 +152,7 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Payment Terms": msg`Payment Terms`,
   Price: msg`Price`,
   "Procedure Step": msg`Procedure Step`,
+  "Production Record": msg`Production Record`,
   "Promised Date": msg`Promised Date`,
   "Purchase Order Number": msg`Purchase Order Number`,
   Quantity: msg`Quantity`,
@@ -177,7 +181,9 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Return To Country": msg`Return To Country`,
   "Return To Name": msg`Return To Name`,
   "Return To State and Postal Code": msg`Return To State and Postal Code`,
+  "Review Date": msg`Review Date`,
   "Review Status": msg`Review Status`,
+  "Reviewed By": msg`Reviewed By`,
   Reviewer: msg`Reviewer`,
   Revision: msg`Revision`,
   "Sales Order": msg`Sales Order`,
@@ -250,7 +256,8 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Transfer Number": msg`Transfer Number`,
   "Traveler Link": msg`Traveler Link`,
   "Unit Price": msg`Unit Price`,
-  "Unit of Measure": msg`Unit of Measure`
+  "Unit of Measure": msg`Unit of Measure`,
+  Version: msg`Version`
 };
 
 /** Turns a merge field's or group's English name into the reader's language. */

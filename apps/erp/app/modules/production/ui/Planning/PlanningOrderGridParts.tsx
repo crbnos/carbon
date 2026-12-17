@@ -56,9 +56,11 @@ export const QUANTITY_FIELD = {
   step: INPUT_STEP.quantity
 };
 
-// About eight orders tall. A part can have hundreds of open orders; past this
-// the grid scrolls inside itself and renders only the rows in view. That grid
-// lays its columns out fixed, so each column's `size` IS its width.
+/**
+ * About eight orders tall. A part can have hundreds of open orders; past this
+ * the grid scrolls inside itself and renders only the rows in view. That grid
+ * lays its columns out fixed, so each column's `size` IS its width.
+ */
 export const ORDER_GRID_MAX_HEIGHT = 400;
 
 export function SectionTitle({

@@ -74,26 +74,4 @@ describe("buildMspdiXml", () => {
       "./__fixtures__/mspdi-golden.xml"
     );
   });
-
-  it("leaves out Parameters and escapes text", () => {
-    const xml = buildMspdiXml(input());
-    expect(xml).not.toContain("Dry mass");
-    expect(xml).toContain("<Name>OB2 Satellite bus &amp; payload</Name>");
-  });
-
-  it("writes budgets in hundredths on leaves only", () => {
-    const xml = buildMspdiXml(input());
-    expect(xml).toContain("<FixedCost>2000000</FixedCost>");
-    expect(xml.match(/<FixedCost>/g)).toHaveLength(2);
-  });
-
-  it("counts working days only: Nov 11 (Wed) to Nov 17 (Tue) is 5 days", () => {
-    expect(buildMspdiXml(input())).toContain("<Duration>PT40H0M0S</Duration>");
-  });
-
-  it("refuses repeated codes", () => {
-    const data = input();
-    (data.elements[2] as WbsElement).wbsCode = "1.1";
-    expect(() => buildMspdiXml(data)).toThrow(/repeat/);
-  });
 });

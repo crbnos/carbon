@@ -18,6 +18,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuInfo } from "react-icons/lu";
@@ -79,6 +80,7 @@ const FixedAssetCapitalizeForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "fixedAsset.capitalize")}
             validator={fixedAssetCapitalizeValidator}
             method="post"
             fetcher={fetcher}

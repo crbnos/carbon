@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { EntitlementError } from "@carbon/ee/entitlements.server";
-import { testContext } from "@e2e/helpers/test-context";
+import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
   createContractLine,
@@ -66,9 +66,15 @@ describe("a contract line write's refusal", () => {
     });
   });
 
-  it("is internal for a database failure", () => {
+  it("is unavailable for a lost connection, which a retry gets past", () => {
     expect(
       contractLineWriteResult(ctx, refused("08006", "connection failure"))
+    ).toMatchObject({ category: "unavailable" });
+  });
+
+  it("is internal for a fault in our SQL", () => {
+    expect(
+      contractLineWriteResult(ctx, refused("22012", "division by zero"))
     ).toMatchObject({ category: "internal" });
   });
 

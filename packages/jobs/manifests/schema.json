@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261201231847",
+  "schemaVersion": "20261217104131",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-02T08:31:37.347Z",
+  "exportedAt": "2026-12-17T11:50:28.478Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -317,7 +317,8 @@
         "updatedBy",
         "updatedAt",
         "decisionSignaturePath",
-        "hasPriorVersion"
+        "hasPriorVersion",
+        "approverId"
       ]
     },
     {
@@ -527,7 +528,13 @@
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
         "lastMrpRunStartedAt",
-        "pickMadePartsOnRelease"
+        "pickMadePartsOnRelease",
+        "planReorderPointItemsFromStock",
+        "operationIdleTimeoutMinutes",
+        "planningWeekStartDay",
+        "stepOrderPolicy",
+        "requirePauseReason",
+        "requireNextJob"
       ]
     },
     {
@@ -1735,6 +1742,11 @@
       ]
     },
     {
+      "name": "operatorActivity",
+      "rows": 0,
+      "columns": ["companyId", "employeeId", "lastActiveAt"]
+    },
+    {
       "name": "part",
       "rows": 0,
       "columns": [
@@ -1750,6 +1762,20 @@
         "updatedAt",
         "customFields",
         "tags"
+      ]
+    },
+    {
+      "name": "pauseReason",
+      "rows": 0,
+      "columns": [
+        "id",
+        "name",
+        "companyId",
+        "customFields",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -2569,7 +2595,10 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2760,7 +2789,10 @@
         "hiddenComponentNodeIds",
         "usedInStepId",
         "isSubAssembly",
-        "orientation"
+        "orientation",
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2930,7 +2962,8 @@
         "mpn",
         "revisionStatus",
         "changeOrderId",
-        "taxable"
+        "taxable",
+        "looseKit"
       ]
     },
     {
@@ -4105,7 +4138,8 @@
         "planningHorizonDays",
         "allowCommonSupplyForProjects",
         "deliveryDateControl",
-        "planningTimeFenceDays"
+        "planningTimeFenceDays",
+        "autoCreateJobs"
       ]
     },
     {
@@ -4220,6 +4254,45 @@
       ]
     },
     {
+      "name": "jobOperationStepRecordFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "stepRecordId",
+        "photoCaptureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "jobOperationStepResultFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "resultId",
+        "captureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "size",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "jobOperationStepSlide",
       "rows": 0,
       "columns": [
@@ -4268,6 +4341,18 @@
         "createdBy",
         "createdAt",
         "updatedBy"
+      ]
+    },
+    {
+      "name": "jobPause",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "pausedAt",
+        "resumedAt",
+        "createdAt"
       ]
     },
     {
@@ -5044,7 +5129,8 @@
         "departmentId",
         "alwaysOn",
         "batchCapacity",
-        "minimumBatchQuantity"
+        "minimumBatchQuantity",
+        "oneJobAtATime"
       ]
     },
     {
@@ -6027,26 +6113,6 @@
       ]
     },
     {
-      "name": "materialRequest",
-      "rows": 0,
-      "columns": [
-        "id",
-        "companyId",
-        "locationId",
-        "workCenterId",
-        "jobOperationId",
-        "itemId",
-        "note",
-        "status",
-        "resolvedBy",
-        "resolvedAt",
-        "createdBy",
-        "createdAt",
-        "updatedBy",
-        "updatedAt"
-      ]
-    },
-    {
       "name": "methodCorrectionTrigger",
       "rows": 0,
       "columns": [
@@ -6167,7 +6233,10 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6268,7 +6337,10 @@
         "description",
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6291,6 +6363,34 @@
       "name": "jobMaterialStep",
       "rows": 0,
       "columns": ["jobMaterialId", "jobOperationStepId", "quantity"]
+    },
+    {
+      "name": "jobOperationStepResult",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobOperationStepId",
+        "unitIndex",
+        "jobId",
+        "stepKey",
+        "trackedEntityId",
+        "position",
+        "attempt",
+        "verdict",
+        "verdictSource",
+        "metrics",
+        "data",
+        "failureReason",
+        "source",
+        "idempotencyKey",
+        "requestHash",
+        "occurredAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "nonConformancePurchaseReturnOrderLine",
@@ -6444,7 +6544,8 @@
         "updatedBy",
         "notes",
         "postedToGL",
-        "jobOperationBatchId"
+        "jobOperationBatchId",
+        "pauseReasonId"
       ]
     },
     {
@@ -6467,6 +6568,31 @@
         "scrapReasonId",
         "inspectionId",
         "inspectionSampleId"
+      ]
+    },
+    {
+      "name": "productionRecord",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "version",
+        "status",
+        "formatVersion",
+        "snapshot",
+        "snapshotHash",
+        "factsHash",
+        "correctionReason",
+        "previousRecordId",
+        "reviewedBy",
+        "reviewedAt",
+        "confirmedBy",
+        "confirmedAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -7036,7 +7162,8 @@
         "consumeToProject",
         "receiveToProjectStock",
         "planningGroupId",
-        "customerContractLineId"
+        "customerContractLineId",
+        "createdByMrp"
       ]
     },
     {
@@ -7292,6 +7419,32 @@
         "jobId",
         "companyId",
         "createdAt"
+      ]
+    },
+    {
+      "name": "materialRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "locationId",
+        "workCenterId",
+        "jobOperationId",
+        "itemId",
+        "note",
+        "status",
+        "resolvedBy",
+        "resolvedAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "quantity",
+        "jobMaterialId",
+        "storageUnitId",
+        "deliveredQuantity",
+        "dismissedReason",
+        "parentTrackedEntityId"
       ]
     },
     {
@@ -7982,6 +8135,29 @@
       ]
     },
     {
+      "name": "purchaseRequisition",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "locationId",
+        "itemId",
+        "quantity",
+        "neededBy",
+        "jobId",
+        "note",
+        "supplierId",
+        "status",
+        "purchaseOrderLineId",
+        "dismissedReason",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "materialRequestId"
+      ]
+    },
+    {
       "name": "purchaseReturnOrderLineTrackedEntity",
       "rows": 0,
       "columns": [
@@ -8148,7 +8324,10 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -8591,7 +8770,8 @@
         "updatedBy",
         "updatedAt",
         "customFields",
-        "laborBillRate"
+        "laborBillRate",
+        "rentalAgreementLineId"
       ]
     },
     {
@@ -9118,6 +9298,31 @@
         "customerContractId",
         "purchaseOrderId",
         "postError"
+      ]
+    },
+    {
+      "name": "paymentRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "purchaseInvoiceId",
+        "purchaseOrderId",
+        "requestNumber",
+        "status",
+        "amount",
+        "currencyCode",
+        "dueDate",
+        "description",
+        "documentPath",
+        "isAutomatic",
+        "paymentId",
+        "idempotencyKey",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
       ]
     },
     {

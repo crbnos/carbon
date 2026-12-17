@@ -91,11 +91,13 @@ function BatchErrorSummary() {
   );
 }
 
-// The batch completion form, opened from the batched operation view. Posts to
-// batch.$batchId.complete (the same action the retired batch page used), which
-// runs the batch-operations posting: slice the shared timers per member,
-// record quantities, flip members Done + batch Completed. A phase-2 failure
-// leaves the batch Completing and re-submitting resumes without double effects.
+/**
+ * The batch completion form, opened from the batched operation view. Posts to
+ * batch.$batchId.complete (the same action the retired batch page used), which
+ * runs the batch-operations posting: slice the shared timers per member,
+ * record quantities, flip members Done + batch Completed. A phase-2 failure
+ * leaves the batch Completing and re-submitting resumes without double effects.
+ */
 export function BatchCompleteModal({
   batch,
   isCompleting,

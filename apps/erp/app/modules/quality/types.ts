@@ -41,8 +41,8 @@ import type {
   getRisks
 } from "./quality.service";
 
-export type { CertificationLineageRow } from "./certificationLineage";
-export type { FirstArticleIndexPartType, Form3Row } from "./firstArticleRows";
+export type { CertificationLineageRow } from "./quality.utils";
+export type { FirstArticleIndexPartType, Form3Row } from "./quality.utils";
 
 export type Certificate = NonNullable<
   Awaited<ReturnType<typeof getCertificates>>["data"]
@@ -116,9 +116,11 @@ type IssueAssociationNodeBase = {
   }[];
 };
 
-// `changeNotices` is not an association junction — it is the reverse FK
-// changeOrder.nonConformanceId. Modelling it as a read-only variant lets
-// `!node.readOnly` narrow the key, so the add/delete paths can never see it.
+/**
+ * `changeNotices` is not an association junction — it is the reverse FK
+ * changeOrder.nonConformanceId. Modelling it as a read-only variant lets
+ * `!node.readOnly` narrow the key, so the add/delete paths can never see it.
+ */
 export type IssueAssociationNode =
   | (IssueAssociationNodeBase & {
       key: IssueAssociationKey;

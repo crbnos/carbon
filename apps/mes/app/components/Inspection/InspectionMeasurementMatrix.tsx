@@ -76,12 +76,15 @@ import type {
 } from "#/services/types";
 import { path } from "#/utils/path";
 import InspectionGaugePicker from "./InspectionGaugePicker";
+import { FAIL_TONE, PASS_TONE } from "./PassFail";
 
 const logger = getLogger("mes", "inspection");
 
-// A cell save's response payload (the measurement action returns it so the
-// matrix can update without a revalidation roundtrip). Same contract as the
-// ERP quality module's InspectionMeasurementGrid.
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * matrix can update without a revalidation roundtrip). Same contract as the
+ * ERP quality module's InspectionMeasurementGrid.
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -103,9 +106,11 @@ export type MeasurementSaveResult = {
 
 type Verdict = "Pending" | "Passed" | "Failed";
 
-// Synthetic feature id for the single pass/fail row shown when the lot has no
-// inspection document. Its cells write the sample's status directly (via the
-// sample route) rather than a per-feature measurement.
+/**
+ * Synthetic feature id for the single pass/fail row shown when the lot has no
+ * inspection document. Its cells write the sample's status directly (via the
+ * sample route) rather than a per-feature measurement.
+ */
 export const OVERALL_ROW_ID = "__overall__";
 
 // Mirrors RECENT_INSPECTION_GAUGE_LIMIT in packages/database/src/quality.ts
@@ -194,7 +199,7 @@ function verdictFill(status: string | undefined) {
 // large batches. Implements the same per-cell quiet POST contract as the ERP
 // grid (measurement route for feature cells, sample route for the "Overall
 // result" row) with plain touch-sized cells instead of the ERP Table.
-// Spec: .ai/specs/2026-11-05-inspection-entry-ergonomics.md.
+// Spec: .ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md.
 const InspectionMeasurementMatrix = ({
   inspectionId,
   isReadOnly,
@@ -2128,7 +2133,7 @@ function PassFailCell({
         className={cn(
           "flex flex-1 items-center justify-center border-r border-border transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           status === "Passed"
-            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+            ? PASS_TONE
             : "text-muted-foreground hover:bg-accent"
         )}
       >
@@ -2144,7 +2149,7 @@ function PassFailCell({
         className={cn(
           "flex flex-1 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           status === "Failed"
-            ? "bg-red-500/15 text-red-600 dark:text-red-400"
+            ? FAIL_TONE
             : "text-muted-foreground hover:bg-accent"
         )}
       >

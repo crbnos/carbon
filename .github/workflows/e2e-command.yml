@@ -1,0 +1,113 @@
+name: "E2E: command"
+
+# `/e2e` on a pull request starts the browser tests (browser-tests.yml):
+# `/e2e` for the tests the change reaches, `/e2e all` for every test, `/e2e
+# sales purchasing` for some folders of tests/e2e. `/e2e failed` runs the
+# failed machines of the commit's last run again, and `/e2e cancel` stops it.
+# A comment from anyone who is not an owner, member or collaborator of the
+# repository does nothing.
+#
+# Each command is answered at once with a comment of its own, which the run
+# it starts then edits: queued, running, and the result.
+#
+# This workflow only reads the comment and dispatches. The tests do not run
+# here, because a comment event runs the default branch's copy of a workflow,
+# and every comment (a bot's too) starts a run of it. A dispatch runs the copy
+# on the branch it names, in a run of its own that no comment can cancel. A
+# pull request from a branch of this repository is tested by its own
+# browser-tests.yml, so one that changes the suite proves the change. A fork
+# has no branch here: its commit is tested by the default branch's copy.
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Dispatch
+    if: >-
+      github.event.issue.pull_request &&
+      (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.issue.number }}
+      COMMENT_ID: ${{ github.event.comment.id }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      # The comment is text someone typed: it reaches the shell only through
+      # the environment, never inside the script.
+      COMMENT: ${{ github.event.comment.body }}
+      ASKER: ${{ github.event.comment.user.login }}
+    steps:
+      - name: React to the comment
+        run: |
+          gh api --method POST "repos/$GH_REPO/issues/comments/$COMMENT_ID/reactions" \
+            -f content=eyes > /dev/null
+
+      - name: Answer the command
+        run: |
+          # The command's first line, after /e2e.
+          args=$(printf '%s\n' "$COMMENT" | head -1)
+          args=$(printf '%s' "${args#/e2e}" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+          IFS=$'\t' read -r sha head_repo branch < <(gh api "repos/$GH_REPO/pulls/$PR" \
+            --jq '[.head.sha, (.head.repo.full_name // ""), .head.ref] | @tsv')
+          commit="\`${sha:0:10}\`"
+          # A fresh comment answers each command; the run then edits it.
+          post() { gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$1" --jq .id; }
+          edit() { gh api --method PATCH "repos/$GH_REPO/issues/comments/$1" -f body="$2" > /dev/null; }
+          fenced() { printf '```\n%s\n```' "$(printf '%s' "$1" | tr -d '`')"; }
+
+          case "$args" in
+            cancel | failed)
+              IFS=$'\t' read -r run url < <(gh run list --workflow browser-tests.yml --commit "$sha" \
+                --limit 1 --json databaseId,url --jq '.[] | [.databaseId, .url] | @tsv') || true
+              if [ -z "${run:-}" ]; then
+                post "### Browser tests"$'\n'"No run of the browser tests on $commit to act on. Comment \`/e2e\` to start one." > /dev/null
+                exit 0
+              fi
+              if [ "$args" = cancel ]; then
+                did="### ⏹️ Browser tests cancelled"
+                out=$(gh run cancel "$run" 2>&1) && ok=1 || ok=0
+              else
+                did="### 🔁 Browser tests: running the failed ones again"
+                out=$(gh run rerun "$run" --failed 2>&1) && ok=1 || ok=0
+              fi
+              if [ "$ok" = 1 ]; then
+                post "$did"$'\n'"Asked by @$ASKER, on $commit. [The run]($url)." > /dev/null
+                exit 0
+              fi
+              echo "::error::$out"
+              post "### 🔴 Browser tests: \`/e2e $args\` did nothing"$'\n'"[The run]($url) on $commit:"$'\n'"$(fenced "$out")" > /dev/null
+              exit 1
+              ;;
+          esac
+
+          scope="the tests the change reaches"
+          [ "$args" = all ] && scope="every test"
+          # Shown before browser-tests.yml checks the folders: letters only.
+          [ -n "$args" ] && [ "$args" != all ] && scope="\`$(printf '%s' "$args" | tr -cd 'a-z0-9/._ -')\`"
+          queued="### ⏳ Browser tests queued"$'\n'"Asked by @$ASKER, on $commit, for $scope."
+          status=$(post "$queued")
+
+          ref="$DEFAULT_BRANCH"
+          [ "$head_repo" = "$GH_REPO" ] && ref="$branch"
+          if out=$(gh workflow run browser-tests.yml --ref "$ref" \
+            -f pr="$PR" -f sha="$sha" -f folders="$args" -f comment="$status" 2>&1); then
+            echo "$out"
+            url=$(printf '%s' "$out" | grep -o 'https://[^ ]*/actions/runs/[0-9]*' | head -1 || true)
+            [ -n "$url" ] && edit "$status" "$queued [Follow the run]($url)."
+            exit 0
+          fi
+          echo "::error::$out"
+          hint=""
+          [[ "$out" == *"Unexpected inputs"* ]] && hint=$'\n\n'"The branch's browser-tests.yml is older than this command: merge main into it."
+          edit "$status" "### 🔴 Browser tests did not start"$'\n'"\`/e2e\` could not start browser-tests.yml on \`$ref\`:"$'\n'"$(fenced "$out")$hint"
+          exit 1

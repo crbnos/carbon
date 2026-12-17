@@ -9,10 +9,12 @@ import type { ActionFunctionArgs } from "react-router";
 import { salesReturnOrderNextStepValidator } from "~/modules/sales/sales.models";
 import { path, requestReferrer } from "~/utils/path";
 
-// What happens to a serviced unit after its job: scrap it, replace it at no
-// charge (a Return for Warranty line), or bill the job when the warranty is
-// denied. Shipping the unit back is the RMA shipment, as for Return to
-// Customer.
+/**
+ * What happens to a serviced unit after its job: scrap it, replace it at no
+ * charge (a Return for Warranty line), or bill the job when the warranty is
+ * denied. Shipping the unit back is the RMA shipment, as for Return to
+ * Customer.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(salesReturnOrderNextStepValidator).request(
     args,

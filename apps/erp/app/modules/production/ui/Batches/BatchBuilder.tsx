@@ -1255,6 +1255,7 @@ function ScopeBar({
             value={locationId}
             options={locationOptions}
             onChange={onLocationChange}
+            aria-label={t`Location`}
             placeholder={t`Location`}
           />
         </div>
@@ -1264,6 +1265,7 @@ function ScopeBar({
             value={processId ?? ""}
             options={processOptions}
             onChange={onProcessChange}
+            aria-label={t`Batchable process`}
             placeholder={t`Batchable process`}
           />
         </div>
@@ -1877,7 +1879,7 @@ function CandidateTable({
               type="Part"
               size="sm"
             />
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="text-sm truncate">
                 {row.original.itemReadableId}
               </span>
@@ -2213,7 +2215,7 @@ function CandidateGroup({
                   type="Part"
                   size="sm"
                 />
-                <VStack spacing={0} className="min-w-0 flex-1">
+                <VStack spacing={0} className="min-w-0 flex-1 [&>*]:max-w-full">
                   <HStack spacing={2} className="items-baseline">
                     <span className="text-sm font-medium">
                       {c.jobReadableId}
@@ -2526,7 +2528,7 @@ function ReviewPanel({
                     : "opacity-60"
                 )}
               >
-                <VStack spacing={0} className="min-w-0">
+                <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                   <span className="text-sm font-medium truncate">
                     {m.jobReadableId}
                   </span>
@@ -2558,7 +2560,7 @@ function ReviewPanel({
                   type="Part"
                   size="sm"
                 />
-                <VStack spacing={0} className="min-w-0">
+                <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                   <span className="text-sm font-medium truncate">
                     {c.jobReadableId}
                   </span>

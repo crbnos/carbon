@@ -5,8 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { sideEffectImportDeclared } from "./side-effect-import-declared";
 
-const pkg = (sideEffects: false | string[], files: Record<string, string>) => ({
+const pkg = (
+  sideEffects: boolean | string[],
+  files: Record<string, string>
+) => ({
   dir: "apps/erp",
+  name: "erp",
+  exports: {},
   sideEffects,
   paths: new Set(Object.keys(files)),
   files: Object.entries(files).map(([file, contents]) => ({ file, contents }))
@@ -40,6 +45,27 @@ describe("sideEffectImportDeclared", () => {
     expect(
       undeclared(["./app/modules/carbon.server.ts", "**/zod.client.ts"], files)
     ).toEqual([]);
+  });
+
+  it("flags a bare import of another package's file its sideEffects do not list", () => {
+    const logger = (sideEffects: boolean | string[]) => ({
+      ...pkg(sideEffects, {}),
+      dir: "packages/logger",
+      name: "@carbon/logger",
+      exports: { "./configure.server": "./src/configure.server.ts" }
+    });
+    const app = pkg(true, {
+      "apps/erp/app/entry.server.tsx":
+        'import "@carbon/logger/configure.server";\n'
+    });
+    const flagged = (sideEffects: boolean | string[]) =>
+      sideEffectImportDeclared
+        .find({ packages: [app, logger(sideEffects)] })
+        .map((v) => v.snippet);
+
+    expect(flagged(false)).toEqual(["@carbon/logger/configure.server"]);
+    expect(flagged(["./src/configure.server.ts"])).toEqual([]);
+    expect(flagged(true)).toEqual([]);
   });
 
   it("ignores a css import whose file is in the package", () => {

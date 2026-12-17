@@ -15,6 +15,7 @@ import {
   useRouteDialog,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { Hidden, Input, Submit, Users } from "~/components/Form";
@@ -47,6 +48,7 @@ const GroupForm = ({ initialValues }: GroupFormProps) => {
     >
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "group")}
           validator={groupValidator}
           method="post"
           action={

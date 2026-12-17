@@ -48,7 +48,6 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { distinctItemText } from "@carbon/utils/items";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -98,7 +97,10 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -120,6 +122,7 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
   AddStepActions,
@@ -150,7 +153,7 @@ import type { action as editQuoteOperationStepAction } from "~/routes/x+/quote+/
 import type { action as newQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.new";
 import type { action as editQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.$id";
 import type { action as newQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.new";
-import { useItems, useTools } from "~/stores";
+import { useTools } from "~/stores";
 import { path } from "~/utils/path";
 import { quoteOperationValidator } from "../../sales.models";
 import type { Quotation } from "../../types";
@@ -295,26 +298,7 @@ const QuoteBillOfProcess = ({
   const permissions = usePermissions();
   const { id: userId } = useUser();
 
-  const [allItems] = useItems();
-
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name
-            ? distinctItemText(item.name, item.readableIdWithRevision)
-            : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const addOperationButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -856,6 +840,7 @@ function AttributesForm({
     }
   });
   const sortOrderFetcher = useFetcher<{ success: boolean }>();
+  const { company } = useUser();
   const [type, setType] = useState<OperationStep["type"]>("Task");
   const [numericControls, setNumericControls] = useState<string[]>([]);
 
@@ -1066,6 +1051,21 @@ function AttributesForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
+            )}
 
             <AddStepActions
               onCancel={onCancelAddStep}
@@ -1182,6 +1182,7 @@ function AttributesListItem({
       }
     }
   });
+  const { company } = useUser();
 
   const [type, setType] = useState<OperationStep["type"]>(attribute.type);
 
@@ -1223,8 +1224,6 @@ function AttributesListItem({
           resetAfterSubmit
           onSubmit={() => {
             disclosure.onClose();
-            setType("Task");
-            setDescription({});
           }}
           defaultValues={{
             ...attribute,
@@ -1319,6 +1318,21 @@ function AttributesListItem({
                 label={t`List Options`}
                 isRequired
               />
+            )}
+            {type === "Inspection" && (
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <HStack className="w-full justify-end" spacing={2}>
               <Button variant="secondary" onClick={disclosure.onClose}>
@@ -1779,10 +1793,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["quote-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -1822,7 +1838,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),

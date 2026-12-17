@@ -9,14 +9,15 @@
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
+import { batchTrigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import { stepRecordValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
-  backflushUntrackedMaterialsOnStepRecord,
   completeAllStepsForUnit,
   getCorrectionSuggestion,
   insertAttributeRecord
@@ -25,8 +26,36 @@ import { resolveWorkUnit } from "#/services/work-unit.server";
 
 const log = getLogger("mes");
 
+/**
+ * Queues the issue of the untracked parts recorded steps own (the
+ * `step-record-backflush` job). The records have committed: a failed send is
+ * logged and never fails them, and the parts stay manually issuable.
+ */
+export async function queueStepRecordBackflush(
+  jobOperationStepIds: string[],
+  { companyId, userId }: { companyId: string; userId: string }
+) {
+  if (jobOperationStepIds.length === 0) return;
+  try {
+    await batchTrigger(
+      "step-record-backflush",
+      jobOperationStepIds.map((jobOperationStepId) => ({
+        payload: { jobOperationStepId, companyId, userId }
+      }))
+    );
+  } catch (error) {
+    log.error("Queueing the step record backflush failed", {
+      error,
+      jobOperationStepIds
+    });
+  }
+}
+
 export async function recordStep(
-  deps: { client: SupabaseClient<Database> },
+  deps: {
+    client: SupabaseClient<Database>;
+    db: () => Kysely<KyselyDatabase>;
+  },
   {
     request,
     companyId,
@@ -79,7 +108,7 @@ export async function recordStep(
     return data({}, await flash(request, error(null, refusal)));
   }
 
-  const attributeRecord = await insertAttributeRecord(serviceRole, {
+  const attributeRecord = await insertAttributeRecord(deps.db(), {
     ...record,
     index,
     companyId,
@@ -105,17 +134,10 @@ export async function recordStep(
   // (unassigned) on the operation's first step. The operator builds unit by unit
   // and never scans these. A backflush failure (e.g. insufficient stock) never
   // blocks the record; the part just stays manually issuable.
-  const backflush = await backflushUntrackedMaterialsOnStepRecord(serviceRole, {
-    jobOperationStepId: record.jobOperationStepId,
+  await queueStepRecordBackflush([record.jobOperationStepId], {
     companyId,
     userId
   });
-  if (backflush.error) {
-    log.error("Backflush on step record failed", {
-      error: backflush.error,
-      jobOperationStepId: record.jobOperationStepId
-    });
-  }
 
   // A result mapped to a correction asks the operator to confirm it.
   const correction = await getCorrectionSuggestion(serviceRole, {
@@ -188,19 +210,30 @@ export async function completeAllSteps(
     );
   }
 
-  if (result.data?.backflushError) {
-    log.error("Backflush on complete-all override failed", {
-      error: result.data.backflushError,
-      operationId,
-      index: unitIndex
+  // The override marks steps done without their data capture: it still
+  // issues the parts those steps own, as recording each would.
+  if (result.data?.recordedStepId) {
+    await queueStepRecordBackflush([result.data.recordedStepId], {
+      companyId,
+      userId
     });
   }
 
+  // Lingui does not extract `*.server.*` files, so these flashes, like their
+  // neighbours, are English; the notice for steps that need photos or results
+  // still words one and several apart. A flash has no warning kind: it is the
+  // toast's second line.
+  const skipped = result.data?.skippedForPhotos ?? 0;
   return data(
     { success: true },
-    await flash(
-      request,
-      success(`Completed ${result.data?.count ?? 0} remaining step(s)`)
-    )
+    await flash(request, {
+      ...success(`Completed ${result.data?.count ?? 0} remaining step(s)`),
+      ...(skipped > 0 && {
+        description:
+          skipped === 1
+            ? "1 step needs photos or results"
+            : `${skipped} steps need photos or results`
+      })
+    })
   );
 }

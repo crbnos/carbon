@@ -34,7 +34,7 @@ Start one with **Add Project Contract** on the list, or with **New Project Contr
 </Step>
 </Steps>
 
-**"Confirm"** stays disabled while a gap blocks it: no line, a Time & Materials or Cost Plus line with no billing element or an element not marked as a billing element, a project whose cost treatment is not Contract, a contract currency other than the base currency, or billing events that do not add up to their line's price.
+**"Confirm"** stays disabled while a gap blocks it: no line, a Time & Materials or Cost Plus line with no billing element or an element not marked as a billing element, a project whose cost treatment is not Contract WIP, a contract currency other than the base currency, or billing events that do not add up to their line's price.
 
 A labor category with no bill rate and an empty Project WIP, Deferred Revenue, Contract Assets or Contract Loss Provision default account are warnings only.
 
@@ -47,7 +47,7 @@ On the contract page, the properties show the period of performance and the bill
 On a project contract, open a line and set **Billing Method** to Time & Materials or Cost Plus. The line has no quantity or rate; it bills its items instead.
 
 <FieldTable>
-  <Field name="Project" type="reference" required>A [project](/docs/reference/projects) with cost treatment **Contract**.</Field>
+  <Field name="Project" type="reference" required>A [project](/docs/reference/projects) with cost treatment **Contract WIP**.</Field>
   <Field name="Billing Element" type="reference" required>An element of the project marked for billing: turn on **Billing element** in the **Work** properties of the element page. The line bills the work charged to it and to every element below it. Two billing lines cannot bill the same element or one inside the other.</Field>
   <Field name="Handling (%)" type="number">Time & Materials: the markup on material and other direct cost.</Field>
   <Field name="Fee (%)" type="number">Cost Plus, required: the fee on cost.</Field>
@@ -117,7 +117,7 @@ For Percent Complete, the estimate at completion is the billing element's **Esti
 - **Cost.** The same run moves the line's cost from Project WIP to cost of goods sold, so revenue and its cost land in the same month. It moves each cost once. A cost posted to an expense account, or with accounting off, stays where it is.
 - **Loss.** When the estimate is above the price, the run provides the whole forecast loss at once and adjusts it each month as the work progresses. It posts to the **Contract Loss Provision** account under **Accounting → Default Accounts**.
 - **Review.** A run's page lists each project line with its estimate, price, progress, earned to date, this month, cost relieved and loss provision change before you post. A Draft run also shows a **Journal** card: what posting it will write, by account. The project's **Billing** page shows each line's **Progress** and **Revenue**, and the contract's **Project Billing** card shows **Revenue**.
-- **Project.** A Contract project with a confirmed project contract shows a **Contract** card on its Overview, under **Budget**: a funding bar and the **Funded**, **Cost**, **Billed**, **Unbilled** and **Revenue** figures.
+- **Project.** A Contract WIP project with a confirmed project contract shows a **Contract** card on its Overview, under **Budget**: a funding bar and the **Funded**, **Cost**, **Billed**, **Unbilled** and **Revenue** figures.
 
 Percent Complete and the loss provision need the Business plan.
 

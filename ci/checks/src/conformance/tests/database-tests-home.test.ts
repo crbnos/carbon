@@ -37,7 +37,7 @@ it.skipIf(!hasLocalDatabase)("writes the pegs", async () => {});`
   it("accepts the database tests themselves", () => {
     expect(
       lines(
-        "e2e/database/mes/work-unit.test.ts",
+        "tests/integration/mes/work-unit.test.ts",
         "const client = hasLocalDatabase ? localServiceRoleClient() : null;"
       )
     ).toEqual([]);

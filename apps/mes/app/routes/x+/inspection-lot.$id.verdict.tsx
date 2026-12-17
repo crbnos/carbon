@@ -22,11 +22,13 @@ import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "inspection-verdict");
 
-// Accept or Reject a receipt or manual inspection, each one-shot like every
-// MES disposition. Accept releases the lot's tracked entities in the engine.
-// Reject is the ERP's own Reject Lot, sent as the `reject-inspection` posting: it
-// also writes off an untracked Inventory item and opens the NCR, which are
-// ERP code. Neither carries a production posting.
+/**
+ * Accept or Reject a receipt or manual inspection, each one-shot like every
+ * MES disposition. Accept releases the lot's tracked entities in the engine.
+ * Reject is the ERP's own Reject Lot, sent as the `reject-inspection` posting: it
+ * also writes off an untracked Inventory item and opens the NCR, which are
+ * ERP code. Neither carries a production posting.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

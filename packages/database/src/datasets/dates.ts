@@ -20,6 +20,7 @@ import {
   startOfWeek,
   toZoned
 } from "@internationalized/date";
+import { startOfPlanningWeek, type WeekStartDay } from "../period.ts";
 import type { DayOffset } from "./types.ts";
 
 /** "YYYY-MM-DD" for a DATE column. */
@@ -79,8 +80,10 @@ export function previousMonthEnd(anchor: CalendarDate): string {
   return endOfMonth(anchor.subtract({ months: 1 })).toString();
 }
 
-// Seeded accounting periods: trailing months ending with the anchor's. Close is
-// sequential, so the oldest are Closed, the next Locked, the rest Open.
+/**
+ * Seeded accounting periods: trailing months ending with the anchor's. Close is
+ * sequential, so the oldest are Closed, the next Locked, the rest Open.
+ */
 export const SEEDED_PERIOD_MONTHS = 12;
 export const CLOSED_PERIOD_MONTHS_BACK = [11, 10] as const;
 export const LOCKED_PERIOD_MONTHS_BACK = 9;
@@ -102,15 +105,16 @@ export function monthBack(
 }
 
 /**
- * `count` consecutive Sunday-start weeks beginning with the anchor's own week.
- * Mirrors getOrCreatePeriods' startOfWeek(today, "en-US") so the seeded periods
- * are the ones the projections loader looks up rather than duplicates.
+ * `count` consecutive planning weeks, starting on `startDay`, beginning with
+ * the anchor's own week. Mirrors getOrCreatePeriods so the seeded periods are
+ * the ones the projections loader looks up rather than duplicates.
  */
 export function weekRangesFrom(
   anchor: CalendarDate,
-  count: number
+  count: number,
+  startDay: WeekStartDay
 ): { startDate: string; endDate: string }[] {
-  const first = startOfWeek(anchor, "en-US");
+  const first = startOfPlanningWeek(anchor, startDay);
   return Array.from({ length: count }, (_, week) => {
     const start = first.add({ weeks: week });
     return {

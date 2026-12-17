@@ -13,7 +13,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import {
   CHART_CSV_COLUMNS,
   chartTemplate
-} from "~/modules/accounting/account-import-csv";
+} from "~/modules/accounting/accounting.utils";
 import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "accounting", "chart-of-accounts-csv");

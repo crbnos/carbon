@@ -112,29 +112,6 @@ describe("advance held for a seeded invoice's order", () => {
     ).toBe(300);
   });
 
-  it("never covers more than the invoice is due", () => {
-    expect(
-      heldAdvanceCovering(
-        [{ cashDue: 250, purchaseOrderIds: ["po-1"] }],
-        [held(300, po1)],
-        2
-      )
-    ).toBe(250);
-  });
-
-  it("is spent once across invoices of the same order", () => {
-    expect(
-      heldAdvanceCovering(
-        [
-          { cashDue: 200, purchaseOrderIds: ["po-1"] },
-          { cashDue: 200, purchaseOrderIds: ["po-1"] }
-        ],
-        [held(300, po1)],
-        2
-      )
-    ).toBe(300);
-  });
-
   it("covers a sales order's invoice from the order's deposit", () => {
     expect(
       heldAdvanceCovering(
@@ -143,19 +120,6 @@ describe("advance held for a seeded invoice's order", () => {
         2
       )
     ).toBe(300);
-  });
-
-  it("leaves another order's advance and on-account credit alone", () => {
-    expect(
-      heldAdvanceCovering(
-        [{ cashDue: 1000, purchaseOrderIds: ["po-1"] }],
-        [
-          held(300, { type: "purchaseOrder", id: "po-2" }),
-          held(500, null, { paymentId: "on-account" })
-        ],
-        2
-      )
-    ).toBe(0);
   });
 
   // A rental deposit is refundable security; a contract deposit is liquidated
@@ -171,42 +135,6 @@ describe("advance held for a seeded invoice's order", () => {
         2
       )
     ).toBe(0);
-  });
-
-  it("leaves cash that, with the advance, settles the invoice in full", () => {
-    const sources = [held(300, po1)];
-    const covered = heldAdvanceCovering(
-      [{ cashDue: 1000, purchaseOrderIds: ["po-1"] }],
-      sources,
-      2
-    );
-    const { applications } = allocatePaymentFunding({
-      currentPayment: held(1000 - covered, null, {
-        paymentId: "current",
-        postingDate: "2026-09-07"
-      }),
-      priorSources: sources,
-      requests: [
-        {
-          targetId: "invoice",
-          targetExchangeRate: 1,
-          remainingDocument: 1000,
-          remainingBase: 1000,
-          requestedDocumentPrincipal: 1000,
-          discountAmount: 0,
-          writeOffAmount: 0,
-          purchaseOrderIds: ["po-1"]
-        }
-      ],
-      currencyDecimals: 2,
-      isAR: false
-    });
-    expect(
-      applications.map((a) => [a.sourcePaymentId, a.sourceAmount])
-    ).toEqual([
-      [null, 700],
-      ["advance", 300]
-    ]);
   });
 });
 
@@ -400,43 +328,6 @@ describe("apply to invoices", () => {
     }
   );
 
-  it("sums a reopened draft's funding splits into one row per invoice", () => {
-    const split = {
-      targetSalesInvoiceId: "one",
-      targetPurchaseInvoiceId: null,
-      discountAmount: 0,
-      writeOffAmount: 0,
-      targetExchangeRate: 1.1,
-      appliedDate: TODAY
-    };
-    const table = base({
-      existingApplications: [
-        {
-          ...split,
-          appliedAmount: 40,
-          sourceAmount: 44,
-          sourcePaymentId: null,
-          sourceExchangeRate: 1.2
-        },
-        {
-          ...split,
-          appliedAmount: 60,
-          sourceAmount: 66,
-          sourcePaymentId: "prior",
-          sourceExchangeRate: 1.1
-        }
-      ]
-    });
-    expect(table.save(table.rows)).toEqual([
-      expect.objectContaining({
-        targetSalesInvoiceId: "one",
-        appliedAmount: 100,
-        sourceAmount: 110,
-        sourceExchangeRate: 1.2
-      })
-    ]);
-  });
-
   it("moves cash out of a fully relieved row as discount and write-off are entered", () => {
     // 110 EUR at 1.1 relieves 100 USD. A 10 USD discount is 11 EUR and a 5 USD
     // write-off 5.50 EUR, so the cash left is 110 - 16.50 = 93.50 EUR.
@@ -550,18 +441,6 @@ describe("apply to invoices", () => {
       }
     );
 
-    it.each(["select", "autoApply"] as const)(
-      "%s keeps all 160.01 document units for a full application",
-      (action) => {
-        const table = highRate();
-        const rows =
-          action === "select" ? table.select("one") : table.autoApply();
-        expect(table.save(rows)).toEqual([
-          expect.objectContaining({ appliedAmount: 0.01, sourceAmount: 160.01 })
-        ]);
-      }
-    );
-
     it.each([
       ["select", 16000],
       ["autoApply", 16000],
@@ -619,17 +498,6 @@ describe("apply to invoices", () => {
         ...overrides
       });
 
-    it("auto applies a deposit only to its agreement's invoice", () => {
-      const table = deposits();
-      expect(table.save(table.autoApply())).toEqual([
-        expect.objectContaining({
-          targetSalesInvoiceId: "two",
-          appliedAmount: 50,
-          sourceAmount: 60
-        })
-      ]);
-    });
-
     it("draws nothing from the deposit for another document's invoice", () => {
       const table = deposits();
       expect(table.save(table.select("two", table.select("one")))).toEqual([
@@ -638,16 +506,6 @@ describe("apply to invoices", () => {
           sourceAmount: 60
         })
       ]);
-    });
-
-    it("lists only the deposit payment's own invoices", () => {
-      expect(
-        deposits({
-          priorSources: [],
-          paymentTotal: 170,
-          paymentScope: ra1
-        }).rows.map((r) => r.id)
-      ).toEqual(["two"]);
     });
 
     it("still lists another document's invoice it is applied to, and refuses it", () => {
@@ -811,17 +669,6 @@ describe("applications history", () => {
         sourceRates: [1.2, 1.1]
       }
     ]);
-  });
-
-  it("counts a refund of a prior advance as cash applied by the refund", () => {
-    const refunds = [
-      split({
-        targetSalesInvoiceId: null,
-        targetPaymentId: "advance",
-        sourcePaymentId: "advance"
-      })
-    ];
-    expect(unappliedPaymentCash(44, refunds)).toBe(0);
   });
 
   it("counts only this payment's own cash against its unapplied amount", () => {

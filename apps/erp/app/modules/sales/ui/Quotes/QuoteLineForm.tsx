@@ -29,6 +29,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -340,6 +341,9 @@ const QuoteLineForm = ({
 
   const deleteDisclosure = useDisclosure();
 
+  const unit = lineType === "Service" ? "" : itemData.uom;
+  const quantityLabel = unit ? t`Quantity (${unit})` : t`Quantity`;
+
   return (
     <>
       <ModalCardProvider type={type}>
@@ -351,6 +355,7 @@ const QuoteLineForm = ({
         >
           <ModalCardContent size="xxlarge">
             <ValidatedForm
+              data-testid={getTestId("form", "quote.line")}
               fetcher={fetcher}
               defaultValues={{ ...initialValues, quantity: sortedQuantity }}
               validator={quoteLineValidator}
@@ -611,7 +616,7 @@ const QuoteLineForm = ({
                     <div className="flex gap-y-4">
                       <ArrayNumeric
                         name="quantity"
-                        label={t`Quantity`}
+                        label={quantityLabel}
                         termId="quantity-breaks"
                         defaults={[1, 25, 50, 100]}
                         isDisabled={!isEditable}

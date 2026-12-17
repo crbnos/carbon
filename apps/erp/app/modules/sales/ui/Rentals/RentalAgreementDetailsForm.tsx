@@ -5,6 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { ChoiceCardGroup } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -137,6 +138,7 @@ const RentalAgreementDetailsForm = ({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "rentalAgreement")}
       method="post"
       action={action}
       validator={rentalAgreementValidator}

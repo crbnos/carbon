@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
   Button,
   Count,
@@ -26,6 +27,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -261,6 +263,7 @@ export default function SalesOrderExplorer() {
           ) : (
             <>
               <Button
+                data-testid={getTestId("action", "salesOrder.addLine")}
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
@@ -322,8 +325,10 @@ function SalesOrderLineBody({
     <ReorderableRow dragHandle={dragHandle} isOverlay={isOverlay}>
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
-        <VStack spacing={0} className="min-w-0">
-          <span className="font-semibold line-clamp-1">{readableId}</span>
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
+          <span className="font-semibold line-clamp-1">
+            {getSalesOrderLinePartNumber(line)}
+          </span>
           {description && (
             <span className="text-muted-foreground text-xs truncate line-clamp-1">
               {description}
@@ -451,12 +456,12 @@ function SalesOrderLineItem({
               type="Part" // TODO
             />
 
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <HStack spacing={1} className="min-w-0">
                 <span className="font-semibold line-clamp-1">
                   {line.salesOrderLineType === "Fixed Asset"
                     ? (line as any).assetReadableId || "Fixed Asset"
-                    : getItemReadableId(items, line.itemId)}
+                    : getSalesOrderLinePartNumber(line)}
                 </span>
                 <DeliveryDateFlag line={line} />
               </HStack>

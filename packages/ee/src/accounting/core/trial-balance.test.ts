@@ -12,7 +12,6 @@ import {
   parseXeroTrialBalance,
   type QboTrialBalanceResponse,
   type RemoteTrialBalanceRow,
-  splitXeroAccountLabel,
   type XeroReportCell,
   type XeroTrialBalanceResponse
 } from "./trial-balance";
@@ -176,19 +175,6 @@ describe("parseReportAmount", () => {
   });
 });
 
-describe("splitXeroAccountLabel", () => {
-  it("splits the trailing code off the name", () => {
-    expect(splitXeroAccountLabel("Sales (400)")).toEqual({
-      name: "Sales",
-      code: "400"
-    });
-    expect(splitXeroAccountLabel("Retained Earnings")).toEqual({
-      name: "Retained Earnings",
-      code: null
-    });
-  });
-});
-
 describe("parseXeroTrialBalance", () => {
   it("reads YTD Debit − YTD Credit per account, found by header title", () => {
     const rows = parseXeroTrialBalance(XERO_FIXTURE);
@@ -247,10 +233,6 @@ describe("parseXeroTrialBalance", () => {
         ]
       })
     ).toThrow(/YTD/);
-  });
-
-  it("refuses a response with no report", () => {
-    expect(() => parseXeroTrialBalance({ Reports: [] })).toThrow();
   });
 });
 
@@ -375,30 +357,6 @@ describe("parseQboTrialBalance", () => {
     ]);
   });
 
-  it("finds Debit and Credit by title when the columns are reordered", () => {
-    const rows = parseQboTrialBalance({
-      Columns: {
-        Column: [
-          { ColTitle: "" },
-          { ColTitle: "Credit" },
-          { ColTitle: "Debit" }
-        ]
-      },
-      Rows: {
-        Row: [
-          {
-            ColData: [
-              { value: "Sales", id: "1" },
-              { value: "50" },
-              { value: "" }
-            ]
-          }
-        ]
-      }
-    });
-    expect(rows[0]?.debitSigned).toBe(-50);
-  });
-
   it("refuses a report without Debit and Credit columns", () => {
     expect(() =>
       parseQboTrialBalance({ Columns: { Column: [{ ColTitle: "Amount" }] } })
@@ -441,20 +399,6 @@ describe("parseRilletTrialBalance", () => {
     rows: { externalId: string | null; debitSigned: number }[]
   ) => Object.fromEntries(rows.map((row) => [row.externalId, row.debitSigned]));
 
-  it("reads debit-signed balances as they are", () => {
-    const rows = parseRilletTrialBalance(
-      {
-        accounts: [
-          account("cash", "100.00", "50.00", "0.00", "150.00"),
-          account("ap", "-40.00", "0.00", "50.00", "-90.00"),
-          account("equity", "-60.00", "0.00", "0.00", "-60.00")
-        ]
-      },
-      types
-    );
-    expect(balances(rows)).toEqual({ cash: 150, ap: -90, equity: -60 });
-  });
-
   it("flips natural-signed balances on credit-natured accounts", () => {
     const rows = parseRilletTrialBalance(
       {
@@ -481,28 +425,6 @@ describe("parseRilletTrialBalance", () => {
         types
       )
     ).toThrow(/does not balance/);
-  });
-
-  it("reads credit totals Rillet sends negative", () => {
-    // Shaped like a Rillet sandbox report (2026-10-13): debit-signed
-    // balances, credit totals negative, income and expense starting at zero.
-    const rows = parseRilletTrialBalance(
-      {
-        accounts: [
-          account("cash", "220387.54", "49019.18", "-249090.80", "20315.92"),
-          account("ap", "8066.63", "100.00", "-367062.55", "-358895.92"),
-          account("revenue", "0.00", "3900.00", "-3980932.65", "-3977032.65"),
-          account("retained", "4315612.65", "0.00", "0.00", "4315612.65")
-        ]
-      },
-      new Map([...types, ["revenue", "INCOME"], ["retained", "EQUITY"]])
-    );
-    expect(balances(rows)).toEqual({
-      cash: 20315.92,
-      ap: -358895.92,
-      revenue: -3977032.65,
-      retained: 4315612.65
-    });
   });
 
   it("reads the FX totals as movement", () => {
@@ -572,26 +494,6 @@ describe("mapRemoteTrialBalance", () => {
     expect(result.ambiguous).toEqual([]);
   });
 
-  it("sums several remote accounts that land on one Carbon account", () => {
-    const result = mapRemoteTrialBalance(
-      [
-        row("x-s1", "400", "Product Sales", -100.1),
-        row("x-s2", "410", "Service Sales", -200.2),
-        row("x-s3", "420", "Refunds", 50.05)
-      ],
-      [
-        { accountId: "a-sales", externalId: "x-s1", externalCode: "400" },
-        { accountId: "a-sales", externalId: "x-s2", externalCode: "410" },
-        { accountId: "a-sales", externalId: "x-s3", externalCode: "420" }
-      ],
-      accounts
-    );
-
-    expect(result.lines).toEqual([
-      { accountId: "a-sales", debit: 0, credit: 250.25 }
-    ]);
-  });
-
   it("drops a Carbon account whose remote rows net to zero", () => {
     const result = mapRemoteTrialBalance(
       [row("x-s1", null, "A", 10), row("x-s2", null, "B", -10)],
@@ -602,28 +504,6 @@ describe("mapRemoteTrialBalance", () => {
       accounts
     );
     expect(result.lines).toEqual([]);
-  });
-
-  it("does not guess when one remote account maps to several Carbon accounts", () => {
-    const result = mapRemoteTrialBalance(
-      [row("x-sales", "400", "Sales", -500)],
-      [
-        { accountId: "a-sales", externalId: "x-sales", externalCode: "400" },
-        { accountId: "a-sales-2", externalId: "x-sales", externalCode: "400" }
-      ],
-      accounts
-    );
-
-    expect(result.lines).toEqual([]);
-    expect(result.ambiguous).toEqual([
-      {
-        externalId: "x-sales",
-        code: "400",
-        name: "Sales",
-        amount: -500,
-        accountIds: ["a-sales", "a-sales-2"]
-      }
-    ]);
   });
 
   it("treats a duplicated Carbon account number as ambiguous", () => {

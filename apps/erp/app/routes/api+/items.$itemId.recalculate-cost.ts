@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 
-// The Recalculate confirm dialog toasts `{ success, message }`.
+/** The Recalculate confirm dialog toasts `{ success, message }`. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["itemId"] });
   if ("invalid" in input) return input.invalid;

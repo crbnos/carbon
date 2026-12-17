@@ -41,9 +41,11 @@ const CONSOLE_PIN_ACTIVITY_PREFIX = "console-pin-activity-";
 const CONSOLE_PIN_MAX_AGE = 60 * 60; // 1 hour in seconds
 const CONSOLE_PIN_MAX_AGE_MS = CONSOLE_PIN_MAX_AGE * 1000;
 
-// A controlled environment (ITAR/CUI, NIST 3.1.10) drops a shared-console operator
-// to re-PIN after the standard idle-lock window instead of 1h. The separate
-// activity cookie is refreshed only on real user input.
+/**
+ * A controlled environment (ITAR/CUI, NIST 3.1.10) drops a shared-console operator
+ * to re-PIN after the standard idle-lock window instead of 1h. The separate
+ * activity cookie is refreshed only on real user input.
+ */
 export const consolePinIdleMs = () =>
   CONTROLLED_ENVIRONMENT ? SESSION_IDLE_LOCK_MS : CONSOLE_PIN_MAX_AGE_MS;
 

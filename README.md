@@ -276,11 +276,11 @@ carbon
 
 ## Local Development
 
-**Prerequisites:** [Docker](https://docs.docker.com/get-docker/), [Node.js](https://nodejs.org) 24.22.1+ (see `.nvmrc`) and [pnpm](https://pnpm.io) (via Corepack). On Windows, use WSL or Git Bash.
+**Prerequisites:** [Docker](https://docs.docker.com/get-docker/), [Node.js](https://nodejs.org) 26.14.0+ (see `.nvmrc`) and [pnpm](https://pnpm.io) (via Corepack, which Node 26 no longer bundles). On Windows, use WSL or Git Bash.
 
 ```bash
 git clone https://github.com/crbnos/carbon.git && cd carbon
-corepack enable && pnpm install
+npm install --global corepack@0.36.0 && corepack enable && pnpm install
 cp .env.example .env
 pnpm dev
 ```
@@ -305,7 +305,7 @@ No external accounts are needed to run locally. Email, Google/Microsoft sign-in,
 
 Set `SESSION_SECRET` in the cloud environment’s secret settings before booting the stack (generate a value with `openssl rand -hex 32`).
 
-`scripts/cloud-dev.sh` boots the stack in a Claude Code cloud container: run it from the repo root, or from a `SessionStart` hook in your own Claude Code settings. It selects Node 24, starts `crbn up --no-portless` in the background and points `agent-browser` at the preinstalled Chrome. The ERP answers on `http://localhost:3000` a few minutes later. Its dev server listens about 40 s in, and from then on a request waits for the database instead of failing. Run by hand rather than from a hook, the script prints a file to `source` for the session's `PATH` and settings.
+`scripts/cloud-dev.sh` boots the stack in a Claude Code cloud container: run it from the repo root, or from a `SessionStart` hook in your own Claude Code settings. It selects the Node of `.nvmrc`, installing it when the container's is older, starts `crbn up --no-portless` in the background and points `agent-browser` at the preinstalled Chrome. The ERP answers on `http://localhost:3000` a few minutes later. Its dev server listens about 40 s in, and from then on a request waits for the database instead of failing. Run by hand rather than from a hook, the script prints a file to `source` for the session's `PATH` and settings.
 
 To take the image pull (about 50 s on a fresh container) out of that wait, put this in the environment's Setup script (cloud environment menu, Edit). It installs dependencies, starts Docker and pulls the images the default stack boots, then stops; the environment keeps the result for new sessions, and the guard makes it harmless on a branch without the script:
 
@@ -334,7 +334,7 @@ The script sets `CARBON_DEV_CLOUD=1`, and only that switch turns on the containe
 - The ERP dev server starts before the database is migrated and holds requests until it is, and Vite warms up the login page and app shell at start.
 - The boot passes `--no-regen`: a fresh volume applies every migration, so the type and swagger regeneration would run in every new container (about 30 s) to rewrite committed generated files. The Database types workflow verifies that committed database types match the migrations.
 - `BOT_PROTECTION=none`, so `test@carbon.ms` can sign in from a script or a browser automation without the Cloudflare Turnstile widget.
-- A browser for checking the UI: Chrome is in the container (`/usr/bin/google-chrome`, which adds `--no-sandbox` for root) and the script installs `agent-browser`, the CLI the `/auth`, `/test` and `/smoke-test` skills drive it with (pinned by `AGENT_BROWSER_VERSION`; about 4 s, in the background at boot, or in `--prepare`), and sets `AGENT_BROWSER_EXECUTABLE_PATH`. From a cold browser, opening the login page, signing in as the bypass user and reaching the dashboard takes about 15 s; the next page about 8 s the first time.
+- A browser for checking the UI: Chrome is in the container (`/usr/bin/google-chrome`, which adds `--no-sandbox` for root) and the script installs `agent-browser`, the CLI the `/auth` and `/test` skills drive it with (pinned by `AGENT_BROWSER_VERSION`; about 4 s, in the background at boot, or in `--prepare`), and sets `AGENT_BROWSER_EXECUTABLE_PATH`. From a cold browser, opening the login page, signing in as the bypass user and reaching the dashboard takes about 15 s; the next page about 8 s the first time.
 
 ### Worktrees and the `crbn` CLI
 

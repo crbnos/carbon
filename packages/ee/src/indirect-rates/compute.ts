@@ -36,7 +36,7 @@ export type PoolMapping = {
   role: "Cost" | "Base";
 };
 
-// YTD, debit-positive. dims holds the line's value per mapped dimension id.
+/** YTD, debit-positive. dims holds the line's value per mapped dimension id. */
 export type GlCell = {
   accountId: string;
   dims: Record<string, string>;
@@ -46,7 +46,9 @@ export type GlCell = {
 
 export type BurdenedCostObjective = (typeof BURDENED_COST_OBJECTIVES)[number];
 
-// YTD project ledger cost by objective and bucket. A LaborHours cell carries hours in amount.
+/**
+ * YTD project ledger cost by objective and bucket. A LaborHours cell carries hours in amount.
+ */
 export type ProjectCell = {
   costObjective: BurdenedCostObjective;
   bucket: BaseBucket;
@@ -384,7 +386,9 @@ export function periodRateFrom(
 // Burden and burden billing (B5, B7, B8)
 // ---------------------------------------------------------------------------
 
-// YTD cost of one element (null = project level), by bucket. Hours in the LaborHours bucket.
+/**
+ * YTD cost of one element (null = project level), by bucket. Hours in the LaborHours bucket.
+ */
 export type ElementCells = {
   projectId: string;
   projectElementId: string | null;

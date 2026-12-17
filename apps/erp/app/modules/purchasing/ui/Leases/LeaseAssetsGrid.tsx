@@ -18,6 +18,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -319,6 +320,7 @@ const LeaseAddAssetModal = ({
     >
       <ModalContent>
         <ValidatedForm
+          data-testid={getTestId("form", "lease.asset")}
           validator={leaseLineValidator}
           method="post"
           action={path.to.leaseLinesNew(leaseId)}

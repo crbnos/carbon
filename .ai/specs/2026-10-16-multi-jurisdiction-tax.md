@@ -1,12 +1,8 @@
 # Multi-Jurisdiction Tax, Recoverable Purchase Tax and Provider Tax Mapping
 
-> Status: Phase 1 built (PR #1957, not merged yet). Phases 2 and 3 are not started.
+> Status: Phase 1 implemented (on main, PR #1957). Phases 2 and 3 are not started.
 > Author: Claude (with Brad Barbin)
 > Date: 2026-10-16
-> Supersedes: `.ai/specs/archived/2026-07-03-multi-jurisdiction-tax.md` (none of it shipped except the sales tax split, see Problem Statement)
-> Research: `.ai/research/2026-10-16-purchase-tax-recovery-and-xero-tax-mapping.md`, `.ai/research/multi-jurisdiction-tax.md`, `.ai/research/shipping-tax-accounting.md`
-> Grill log: `.ai/runs/2026-10-16-grill-multi-jurisdiction-tax.md`
-> Extended by: `.ai/specs/2026-07-04-withholding-ecsl-intrastat-mtd.md` (HMRC MTD submission, EC Sales List, Intrastat, withholding), `.ai/specs/2026-07-04-e-invoicing.md`. Phase 3 plugs into `.ai/specs/2026-07-04-avalara-integration-foundation.md`.
 
 ## TLDR
 
@@ -577,7 +573,7 @@ From the July spec (still valid unless noted):
 - [x] **July 5. Shipping taxability.** — **Answer:** Replaced by grill 4 (`taxCode.taxesShipping`).
 - [x] **July 6. Historical reclassification.** — **Answer:** Out of scope. An accountant writes a one-time reclass journal. Docs give the guidance.
 
-From the 2026-10-16 grill (`.ai/runs/2026-10-16-grill-multi-jurisdiction-tax.md`):
+From the 2026-10-16 grill:
 
 - [x] **1. How does a tax code mark recoverability?** — **Answer:** `recoverablePercent` per component, 0–1, default 0. Receipts leave the recoverable share out of cost. The invoice posts it to Tax Paid.
 - [x] **2. Which account holds recoverable tax, and what are the defaults called?** — **Answer:** Odoo's names: `taxReceivedAccount`, `taxPaidAccount`, and in Phase 2 `taxPayableAccount` and `taxReceivableAccount`. Column renames only; existing accounts are not migrated.

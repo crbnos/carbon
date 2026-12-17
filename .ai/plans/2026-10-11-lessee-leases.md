@@ -1,8 +1,6 @@
 # Lessee leases and the lease run — implementation plan
 
-**Spec:** .ai/specs/2026-10-11-lessee-leases.md
-**Research:** .ai/research/2026-10-11-lessee-lease-accounting.md
-**Run log:** .ai/runs/2026-10-11-lessee-leases.md
+**Spec:** .ai/specs/implemented/2026-10-11-lessee-leases.md
 **Branch:** tirana
 
 ## Plan decisions not in the spec
@@ -79,7 +77,6 @@
 
 ## Conventions for every task
 
-- Read `.ai/lessons.md` sections "A migration file created while migrations are running is recorded as applied — empty", "A new FK on a busy table breaks bare PostgREST embeds of it (TS2589)" and "A sales invoice's documents…" (the opportunity lesson) before Task 1.
 - Never create or edit a migration file while `pnpm db:migrate` or `crbn up` runs.
 - In a server function, every Kysely read and write filters on `companyId`.
 - Refusals the user must read throw `InvalidInputError` from `../errors`. A missing record throws `NotFoundError`.
@@ -107,7 +104,7 @@
 ```sql
 -- Enums for lessee leases and the lease run.
 -- Enum additions live alone: ADD VALUE cannot be used in the same transaction as the value.
--- Spec: .ai/specs/2026-10-11-lessee-leases.md
+-- Spec: .ai/specs/implemented/2026-10-11-lessee-leases.md
 
 ALTER TYPE "payableLineType" ADD VALUE IF NOT EXISTS 'Lease';
 ALTER TYPE "journalLineDocumentType" ADD VALUE IF NOT EXISTS 'Lease';
@@ -1169,7 +1166,7 @@ pnpm --filter @carbon/server-functions test -- post-lease
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — run types, Lease Run source, Lease Liabilities report, lessee open items
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` — rental rows post in lease runs
 - Modify: `apps/erp/app/modules/invoicing/AGENTS.md` (if present) — the Lease line type
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — purchase option creates an asset
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — purchase option creates an asset
 - Create: `docs/content/docs/reference/leases.mdx`
 - Modify: `docs/content/docs/reference/rental-agreements.mdx`, `accounting.mdx` — lease runs
 - Modify: `docs/content/src/glossary/terms.ts` — Lease (lessee), Right-of-Use Asset, Lease Liability, Lease Run

@@ -101,8 +101,10 @@ import {
   cleanupFunction,
   dispatchFunction,
   generateMaintenanceForScheduleFunction,
+  idleTimersFunction,
   markScheduleStaleFunction,
   mrpFunction,
+  mrpRequestedFunction,
   nightlyReplanFunction,
   notificationDigestFunction,
   purgeInactiveCompaniesFunction,
@@ -135,6 +137,7 @@ import {
   onboardFunction,
   pmiInspectionPlanFunction,
   postTransactionFunction,
+  stepRecordBackflushFunction,
   printJobDeliverFunction,
   printJobFunction,
   recalculateFunction,
@@ -151,7 +154,7 @@ import {
   workflowSchedulerFunction
 } from "./functions/workflows";
 
-// Export all functions for serving via serve() or connect()
+/** Export all functions for serving via serve() or connect() */
 export const functions = [
   // Notifications
   notifyFunction,
@@ -197,6 +200,7 @@ export const functions = [
   indirectRatesFunction,
   userAdminFunction,
   postTransactionFunction,
+  stepRecordBackflushFunction,
   onboardFunction,
   printJobFunction,
   printJobDeliverFunction,
@@ -209,6 +213,7 @@ export const functions = [
   generateMaintenanceForScheduleFunction,
   auditArchiveFunction,
   mrpFunction,
+  mrpRequestedFunction,
   markScheduleStaleFunction,
   nightlyReplanFunction,
   scheduleReplanWaveFunction,
@@ -221,6 +226,7 @@ export const functions = [
     : []),
   workflowRunRetentionFunction,
   timesheetMissingTimeFunction,
+  idleTimersFunction,
   revenueRecognitionProposalFunction,
   recurringBillingFunction,
   // Integrations

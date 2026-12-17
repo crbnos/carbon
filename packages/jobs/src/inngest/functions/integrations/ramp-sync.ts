@@ -39,6 +39,7 @@ import {
   loadRampOutboundCandidates,
   OUTBOUND_RECONCILE_BATCH_SIZE
 } from "./ramp-sync-outbound";
+import { pushRampPaymentRequests } from "./ramp-sync-payment-request";
 import { syncRampReimbursements } from "./ramp-sync-reimbursement-family";
 import { syncRampRepayments } from "./ramp-sync-repayment";
 import type { RampSyncContext } from "./ramp-sync-shared";
@@ -52,9 +53,9 @@ export const rampSyncFunction = inngest.createFunction(
   {
     id: "ramp-sync",
     retries: 2,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/ramp-sync" }
   },
-  { event: "carbon/ramp-sync" },
   async ({ event, step, runId }) => {
     const { companyId } = event.data;
     const client = getCarbonServiceRole();
@@ -200,7 +201,6 @@ export const rampSyncFunction = inngest.createFunction(
           if (!resolved) {
             return {
               purchaseOrders: 0,
-              invoices: 0,
               enqueued: 0,
               failed: 0,
               skippedReasons: ["ramp provider could not be resolved"]
@@ -242,7 +242,8 @@ export const rampSyncFunction = inngest.createFunction(
             companyId,
             integration: SpendProviderID.RAMP,
             provider: resolved.provider,
-            integrationMetadata: resolved.metadata
+            integrationMetadata: resolved.metadata,
+            only: resolved.drainOnly
           });
 
           return {
@@ -258,10 +259,45 @@ export const rampSyncFunction = inngest.createFunction(
           });
           return {
             purchaseOrders: 0,
-            invoices: 0,
             enqueued: 0,
             failed: 1,
             skippedReasons: [],
+            error: err instanceof Error ? err.message : String(err)
+          };
+        }
+      }
+    );
+
+    // After the coding pushes, so a request's account is a Ramp option, and
+    // before the inbound bills, which recognize a request's bill by its
+    // remote_id. Gated on the same "push invoices" setting the whole-invoice
+    // push used; selection is by Ready status, not a date window.
+    const paymentRequestResult = await step.run(
+      "ramp-payment-requests",
+      async () => {
+        try {
+          const resolved = await resolveSyncProvider(
+            client,
+            companyId,
+            SpendProviderID.RAMP
+          );
+          if (!resolved?.provider.getSyncConfig("bill")?.enabled) {
+            return { sent: 0, failed: 0, skipped: "invoice push disabled" };
+          }
+          return await pushRampPaymentRequests(
+            ctx,
+            ramp,
+            (resolved.provider as { codingIdentityIntegrationId?: string })
+              .codingIdentityIntegrationId
+          );
+        } catch (err) {
+          logger.error("Ramp payment request push failed", {
+            companyId,
+            error: err
+          });
+          return {
+            sent: 0,
+            failed: 1,
             error: err instanceof Error ? err.message : String(err)
           };
         }
@@ -309,6 +345,7 @@ export const rampSyncFunction = inngest.createFunction(
       costCenterResult,
       projectResult,
       outboundResult,
+      paymentRequestResult,
       cardResult,
       transferResult,
       cashbackResult,
@@ -350,6 +387,7 @@ export const rampSyncFunction = inngest.createFunction(
       costCenters: costCenterResult,
       projects: projectResult,
       outbound: outboundResult,
+      paymentRequests: paymentRequestResult,
       card: cardResult,
       transfers: transferResult,
       cashbacks: cashbackResult,

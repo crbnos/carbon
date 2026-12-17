@@ -17,7 +17,7 @@ import {
   noMaterialProperties,
   resolveMaterialProperties,
   sentMaterialProperties
-} from "~/modules/items/material-properties";
+} from "~/modules/items/items.service";
 
 // The properties panel's rules for material edits, which updateMaterial,
 // updateMaterialProperties (MCP) and the panel's own route all apply.

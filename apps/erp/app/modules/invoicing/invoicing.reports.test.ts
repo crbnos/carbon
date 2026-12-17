@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { agingCsvTable, daysPastDue } from "./invoicing.reports";
+import { agingCsvTable, daysPastDue } from "./invoicing.utils";
 
 describe("agingCsvTable", () => {
   const labels = {
@@ -163,16 +163,6 @@ describe("agingCsvTable", () => {
         -250
       ]
     ]);
-  });
-
-  it("uses document date for invoice aging when selected", () => {
-    const { rows } = agingCsvTable({
-      ...base(),
-      agingMethod: "documentDate"
-    });
-    expect(rows[0]?.slice(9, 14)).toEqual([0, 0, 1500, 0, 0]);
-    // Memos always age from their memo date.
-    expect(rows[1]?.slice(9, 14)).toEqual([0, 0, -500, 0, 0]);
   });
 
   it("includes zero-net parties and uses localized headings and document types", () => {

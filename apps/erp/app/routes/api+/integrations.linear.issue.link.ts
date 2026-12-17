@@ -17,7 +17,7 @@ import {
 
 const linear = getLinearClient();
 
-// POST links an existing Linear issue, DELETE unlinks it.
+/** POST links an existing Linear issue, DELETE unlinks it. */
 export async function action(args: ActionFunctionArgs) {
   if (args.request.method === "DELETE") {
     const input = await validator(unlinkLinearIssue.input).request(args, {

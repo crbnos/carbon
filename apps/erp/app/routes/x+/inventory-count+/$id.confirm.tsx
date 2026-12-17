@@ -8,8 +8,10 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
-// Confirm (Draft -> Pending): moves the count out of entry into review. The
-// acknowledgement of row-level warnings happens in the confirm dialog.
+/**
+ * Confirm (Draft -> Pending): moves the count out of entry into review. The
+ * acknowledgement of row-level warnings happens in the confirm dialog.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;

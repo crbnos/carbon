@@ -29,6 +29,7 @@ import {
   useDisclosure,
   useViewport
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -813,6 +814,7 @@ function MaterialForm({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "job.material")}
       action={
         temporaryItems[item.id]
           ? path.to.newJobMaterial(jobId)

@@ -18,9 +18,11 @@ import type {
 import { resolveFeatureSamplingPlan, resolveSamplingPlan } from "./sampling.ts";
 import type { Database } from "./types.ts";
 
-// The sampling hierarchy is: feature rule -> document default -> All. This
-// maps an inspectionDocument row's default-rule columns into the engine's
-// plan shape (NUMERIC columns come back from pg as strings — coerce).
+/**
+ * The sampling hierarchy is: feature rule -> document default -> All. This
+ * maps an inspectionDocument row's default-rule columns into the engine's
+ * plan shape (NUMERIC columns come back from pg as strings — coerce).
+ */
 export function toSamplingPlanInput(
   row:
     | {
@@ -53,10 +55,12 @@ export type LotFeaturePlan = {
   codeLetter: string | null;
 };
 
-// The per-feature plan of a lot that inspects against its source's rules. A
-// First Article lot is a single unit inspected on every characteristic
-// (AS9102), so it ignores the feature/document sampling rules; every other
-// source resolves feature rule -> document default -> All.
+/**
+ * The per-feature plan of a lot that inspects against its source's rules. A
+ * First Article lot is a single unit inspected on every characteristic
+ * (AS9102), so it ignores the feature/document sampling rules; every other
+ * source resolves feature rule -> document default -> All.
+ */
 export function resolveLotFeaturePlan(
   sourceDocument: Database["public"]["Enums"]["inspectionSourceDocument"],
   feature: FeatureSamplingRule,

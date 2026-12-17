@@ -167,7 +167,6 @@ const ActionsTable = memo(
           header: t`Due Date`,
           cell: ({ row }) => {
             const isOverdue =
-              // @ts-expect-error
               !["Completed", "Skipped"].includes(row.original.status) &&
               row.original.nonConformanceStatus !== "Closed" &&
               row.original.dueDate &&

@@ -22,6 +22,18 @@ const logger = getLogger("ee", "slack");
 
 export type DocumentType = "nonConformance";
 
+export type IssueTaskType = "investigation" | "action" | "approval" | "review";
+
+// Where each task type is stored, as `updateIssueTaskStatus` writes it.
+// Investigation tasks were merged into action tasks, ids kept
+// (20251120214020_action-investigation-merge.sql).
+const issueTaskTable = {
+  investigation: "nonConformanceActionTask",
+  action: "nonConformanceActionTask",
+  approval: "nonConformanceApprovalTask",
+  review: "nonConformanceReviewer"
+} as const satisfies Record<IssueTaskType, string>;
+
 export interface SlackAuth {
   slackToken: string;
   slackUserId?: string;
@@ -496,58 +508,44 @@ export async function syncDocumentToSlack(
 
         case "task-update":
           let taskName = "";
-          let assignee: string | null | undefined = null;
+          let assigneeId: string | null = null;
           const taskId = data.payload.taskId || data.documentId; // fallback for backward compatibility
-          if (data.payload.taskType === "investigation") {
-            const task: any = await (client as any)
-              .from("nonConformanceInvestigationTask")
-              .select(
-                "assignee, status, ...nonConformanceInvestigationType(name)"
-              )
-              .eq("id", taskId)
-              .single();
-            if (task.error) throw task.error;
-            taskName = task.data?.name || "";
-            assignee = task.data?.assignee
-              ? await getSlackUserIdByCarbonId(
-                  client,
-                  slackAuth.slackToken,
-                  task.data?.assignee || ""
-                )
-              : null;
-          } else if (data.payload.taskType === "action") {
-            const task: any = await client
-              .from("nonConformanceActionTask")
-              .select("assignee,status, ...nonConformanceRequiredAction(name)")
-              .eq("id", taskId)
-              .single();
-            if (task.error) throw task.error;
-
-            taskName = task.data?.name || "";
-            assignee = task.data?.assignee
-              ? await getSlackUserIdByCarbonId(
-                  client,
-                  slackAuth.slackToken,
-                  task.data?.assignee || ""
-                )
-              : null;
-          } else if (data.payload.taskType === "approval") {
+          const taskType: IssueTaskType = data.payload.taskType;
+          if (taskType === "investigation" || taskType === "action") {
             const task = await client
-              .from("nonConformanceApprovalTask")
-              .select("assignee, status, approvalType")
+              .from(issueTaskTable[taskType])
+              .select("assignee, ...nonConformanceRequiredAction(name)")
               .eq("id", taskId)
               .single();
             if (task.error) throw task.error;
-
-            taskName = task.data?.approvalType || "";
-            assignee = task.data?.assignee
-              ? await getSlackUserIdByCarbonId(
-                  client,
-                  slackAuth.slackToken,
-                  task.data?.assignee || ""
-                )
-              : "";
+            taskName = task.data.name ?? "";
+            assigneeId = task.data.assignee;
+          } else if (taskType === "approval") {
+            const task = await client
+              .from(issueTaskTable[taskType])
+              .select("assignee, approvalType")
+              .eq("id", taskId)
+              .single();
+            if (task.error) throw task.error;
+            taskName = task.data.approvalType ?? "";
+            assigneeId = task.data.assignee;
+          } else if (taskType === "review") {
+            const task = await client
+              .from(issueTaskTable[taskType])
+              .select("assignee, title")
+              .eq("id", taskId)
+              .single();
+            if (task.error) throw task.error;
+            taskName = task.data.title;
+            assigneeId = task.data.assignee;
           }
+          const assignee = assigneeId
+            ? await getSlackUserIdByCarbonId(
+                client,
+                slackAuth.slackToken,
+                assigneeId
+              )
+            : null;
           result = await trigger("slack-document-task-update", {
             assignee,
             documentType: data.documentType,
@@ -749,52 +747,28 @@ export async function syncIssueTaskToSlack(
     completedAt?: string;
     id: string;
     status: string;
-    taskType: "investigation" | "action" | "review";
+    taskType: IssueTaskType;
     userId: string;
   }
 ) {
-  // Without the task's issue there is no thread to post to.
-  const taskNotRead = (error: { message: string }) => {
+  const task = await client
+    .from(issueTaskTable[data.taskType])
+    .select("nonConformanceId")
+    .eq("id", data.id)
+    .single();
+  if (task.error) {
+    // Without the task's issue there is no thread to post to.
     logger.error("Failed to read the issue task to sync to Slack", {
       taskId: data.id,
       taskType: data.taskType,
-      error
+      error: task.error
     });
-    return { data: null, error: error.message };
-  };
-
-  let nonConformanceId = "";
-  if (data.taskType === "investigation") {
-    const nonConformance: any = await (client as any)
-      .from("nonConformanceInvestigationTask")
-      .select("nonConformanceId")
-      .eq("id", data.id)
-      .single();
-    if (nonConformance.error) return taskNotRead(nonConformance.error);
-    nonConformanceId = nonConformance.data?.nonConformanceId || "";
-  }
-  if (data.taskType === "action") {
-    const nonConformance: any = await client
-      .from("nonConformanceActionTask")
-      .select("nonConformanceId")
-      .eq("id", data.id)
-      .single();
-    if (nonConformance.error) return taskNotRead(nonConformance.error);
-    nonConformanceId = nonConformance.data?.nonConformanceId || "";
-  }
-  if (data.taskType === "review") {
-    const nonConformance: any = await client
-      .from("nonConformanceApprovalTask")
-      .select("nonConformanceId")
-      .eq("id", data.id)
-      .single();
-    if (nonConformance.error) return taskNotRead(nonConformance.error);
-    nonConformanceId = nonConformance.data?.nonConformanceId || "";
+    return { data: null, error: task.error.message };
   }
 
   return syncDocumentToSlack(client, {
     documentType: "nonConformance",
-    documentId: nonConformanceId,
+    documentId: task.data.nonConformanceId,
     companyId: data.companyId,
     userId: data.userId,
     type: "task-update",

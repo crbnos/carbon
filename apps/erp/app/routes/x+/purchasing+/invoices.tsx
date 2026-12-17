@@ -11,9 +11,11 @@ export const handle: Handle = {
   realtime: ["purchaseInvoice"]
 };
 
-// Purchase invoices now live solely in the invoicing module. This legacy
-// Purchasing-module URL redirects there, preserving any filter query string
-// (e.g. ?filter=supplierId:eq:...).
+/**
+ * Purchase invoices now live solely in the invoicing module. This legacy
+ * Purchasing-module URL redirects there, preserving any filter query string
+ * (e.g. ?filter=supplierId:eq:...).
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   throw redirect(`${path.to.invoicingPurchasing}${url.search}`);

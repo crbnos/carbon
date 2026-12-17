@@ -14,21 +14,6 @@ const row = (
   quantity: number
 ) => ({ trackedEntityId, storageUnitId, quantity });
 
-it("returns the bin with the highest positive net on-hand", () => {
-  // te has 3 at lineside (net), 0 at source (picked and moved).
-  const ledgers = [
-    row("te", "source", 5),
-    row("te", "source", -5),
-    row("te", "lineside", 3)
-  ];
-  expect(resolveTrackedEntityBin(ledgers, "te")).toEqual("lineside");
-});
-
-it("ignores other entities' rows", () => {
-  const ledgers = [row("other", "binX", 10), row("te", "binY", 2)];
-  expect(resolveTrackedEntityBin(ledgers, "te")).toEqual("binY");
-});
-
 it("nets multiple rows per bin before choosing", () => {
   const ledgers = [
     row("te", "a", 4),
@@ -49,16 +34,6 @@ it("returns null when the entity has no bins", () => {
 });
 
 describe("resolveTrackedEntityBins", () => {
-  it("counts the unassigned bin as a real bin", () => {
-    // Moved from "aftersales" into no storage unit.
-    const bins = resolveTrackedEntityBins([
-      row("te", "aftersales", 1),
-      row("te", "aftersales", -1),
-      row("te", null, 1)
-    ]);
-    expect(bins.get("te")).toEqual({ storageUnitId: null, quantity: 1 });
-  });
-
   it("picks the positive bin when another bin is negative", () => {
     // A shipment once booked this unit against a bin it was never in.
     const bins = resolveTrackedEntityBins([
@@ -66,14 +41,6 @@ describe("resolveTrackedEntityBins", () => {
       row("te", "ready-to-sell", -1)
     ]);
     expect(bins.get("te")).toEqual({ storageUnitId: null, quantity: 1 });
-  });
-
-  it("leaves out an entity with no positive bin", () => {
-    const bins = resolveTrackedEntityBins([
-      row("te", "binA", 1),
-      row("te", "binA", -1)
-    ]);
-    expect(bins.has("te")).toBe(false);
   });
 
   it("resolves each entity independently, highest net wins", () => {

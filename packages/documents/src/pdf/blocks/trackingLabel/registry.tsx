@@ -63,6 +63,13 @@ export const trackingLabelBlockRegistry: Record<
   conformityDetails: () => null,
   conformityStatement: () => null,
   approval: () => null,
+  recordIdentification: () => null,
+  recordMaterials: () => null,
+  recordSteps: () => null,
+  recordScrap: () => null,
+  recordOutput: () => null,
+  recordPurchases: () => null,
+  recordSignOff: () => null,
   // Single-line fields are supported (and mirrored in ZPL). Rich text /
   // key-value lists / spacers / shared sections are not.
   field: ({ block, data }) =>

@@ -2,21 +2,37 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
 import {
-  CarbonError,
-  defineServiceFn,
-  refusalOf
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  refusal,
+  ValidationRefusal,
+  withFailureMessage
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import {
   type Database,
   fetchAllByIds,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  approvalRequestStatus,
+  purchaseOrderForceDeleteRequestStatus,
+  purchaseOrderStatus,
+  supplierQuoteStatus,
+  supplierSupplierStatus
+} from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
   convertUnitPrice,
@@ -25,12 +41,11 @@ import {
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
-  approveRequest,
   canApproveRequest,
+  getAdminApprovers,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getLatestApprovalRequestForDocument,
-  getLowerTierApproverUserIds,
   isApprovalRequired,
   isCompanyAdmin
 } from "@carbon/ee/approvals.server";
@@ -48,8 +63,8 @@ import type { JSONContent } from "@carbon/react";
 import { colorNames } from "@carbon/utils/color";
 import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
-import { groupBy, unchecked } from "@carbon/utils/object";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { groupBy, patchOf } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sanitize } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
@@ -98,8 +113,8 @@ import {
   applyPurchasingPlanningActionsGate,
   plannedOrderChangePages
 } from "~/modules/production/production.utils";
-import { pegMovesForSettledActions } from "~/modules/projects/peg-transfer-plan";
 import {
+  pegMovesForSettledActions,
   applyTransferPlanningActions,
   checkProjectBudget,
   getPlanningSegmentOwners,
@@ -110,6 +125,9 @@ import {
   getCompanySettings
 } from "~/modules/settings/settings.service";
 import {
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -122,12 +140,15 @@ import {
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   isActiveCompanyEmployee,
-  refuseUnlessOwned
+  refuseKeyWithout,
+  refuseUnlessOwned,
+  refuseWithoutEmailDelivery
 } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { fromServerFn } from "../shared/shared.service";
+import { customFieldValues } from "../shared/shared.models";
+import { designatedApproverId } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,
@@ -162,14 +183,21 @@ import {
   purchaseOrderLineDateFields,
   purchaseOrderLineDateRefusal,
   purchaseOrderLineReceivingIntents,
+  purchaseOrderLineTypeForItem,
   purchaseOrderPromisedDateRefusal,
   purchaseOrderStatusType,
+  priceRequisitionLine,
+  purchaseRequisitionIdsValidator,
+  purchaseRequisitionOrderRefusal,
+  purchaseRequisitionUpdateValidator,
+  purchaseRequisitionValidator,
   purchaseReturnOrderLineValidator,
   purchasingRfqFinalizeValidator,
   purchasingRfqValidator,
   type RfqLineFromMethod,
   requestQuoteValidator,
   selectedLineSchema,
+  selectedLinesValidator,
   supplierQuoteFinalizeValidator,
   taxPairForQuantity
 } from "./purchasing.models";
@@ -217,7 +245,10 @@ export const createPurchasingRfq = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to insert RFQ", created.error);
+      return new InternalFailure({
+        message: "Failed to insert RFQ",
+        cause: created.error
+      });
     }
 
     const suppliers = await service.upsertPurchasingRFQSuppliers(
@@ -228,11 +259,10 @@ export const createPurchasingRfq = defineServiceFn({
       ctx.auditUserId
     );
     if (suppliers.error) {
-      return ctx.error(
-        "internal",
-        "Failed to assign suppliers",
-        suppliers.error
-      );
+      return new InternalFailure({
+        message: "Failed to assign suppliers",
+        cause: suppliers.error
+      });
     }
     return { id: created.data.id, rfqId: created.data.rfqId };
   }
@@ -246,13 +276,12 @@ const rfqDateFields = [
 ] as const;
 
 /**
- * Change one field of RFQs.
+ * Change one field on one or more RFQs.
  *
  * @remarks
- * The RFQ properties panel's edit. `employeeId`, `expirationDate`,
- * `locationId` and `rfqDate` take one value (null clears it); `supplierIds`
- * replaces the invited suppliers of every RFQ. Refused when any of the RFQs is
- * locked (Requested or Closed).
+ * `employeeId`, `expirationDate`, `locationId` and `rfqDate` take one value
+ * (null clears it); `supplierIds` replaces the invited suppliers of every RFQ.
+ * Refused when any of the RFQs is locked (Requested or Closed).
  *
  * @mcp
  */
@@ -275,9 +304,9 @@ export const updatePurchasingRfqs = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const statuses = await service.statusesOf(ctx, "purchasingRfq", input.ids);
-    if (statuses instanceof CarbonError) return statuses;
+    if (isServiceError(statuses)) return statuses;
     if (statuses.some(isRfqLocked)) {
-      return ctx.error("rule", "Cannot modify a locked RFQ.");
+      return new RuleRefusal({ message: "Cannot modify a locked RFQ." });
     }
 
     if (input.field === "supplierIds") {
@@ -287,11 +316,10 @@ export const updatePurchasingRfqs = defineServiceFn({
         .in("purchasingRfqId", input.ids)
         .eq("companyId", companyId);
       if (removed.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update suppliers",
-          removed.error
-        );
+        return new InternalFailure({
+          message: "Failed to update suppliers",
+          cause: removed.error
+        });
       }
       if (input.value.length === 0) return { ids: input.ids };
       const added = await client.from("purchasingRfqSupplier").insert(
@@ -305,24 +333,33 @@ export const updatePurchasingRfqs = defineServiceFn({
         )
       );
       if (added.error) {
-        return ctx.error("internal", "Failed to update suppliers", added.error);
+        return new InternalFailure({
+          message: "Failed to update suppliers",
+          cause: added.error
+        });
       }
       return { ids: input.ids };
     }
 
+    if (input.field === "rfqDate" && !input.value) {
+      return new ValidationRefusal({ message: "RFQ date is required" });
+    }
+    const patch: Database["public"]["Tables"]["purchasingRfq"]["Update"] =
+      patchOf(input.field, input.value || null);
     const update = await client
       .from("purchasingRfq")
-      .update(
-        unchecked({
-          [input.field]: input.value || null,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
+      .update({
+        ...patch,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
       .in("id", input.ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return ctx.error("internal", "Failed to update the RFQ", update.error);
+      return new InternalFailure({
+        message: "Failed to update the RFQ",
+        cause: update.error
+      });
     }
     return { ids: input.ids };
   }
@@ -350,7 +387,10 @@ export const cancelPurchasingRfq = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error("internal", "Failed to cancel RFQ", update.error);
+      return new InternalFailure({
+        message: "Failed to cancel RFQ",
+        cause: update.error
+      });
     }
 
     const linked = await service.getLinkedSupplierQuotes(client, rfqId);
@@ -362,7 +402,8 @@ export const cancelPurchasingRfq = defineServiceFn({
         .from("supplierQuote")
         .update({ status: "Cancelled", updatedBy: ctx.auditUserId })
         .in("id", quoteIds)
-        .eq("companyId", ctx.company.id);
+        .eq("companyId", ctx.company.id)
+        .in("status", supplierQuoteStatus.from("Cancelled"));
       if (quotes.error) {
         logger.error("Failed to cancel the RFQ's supplier quotes", {
           companyId: ctx.company.id,
@@ -376,14 +417,13 @@ export const cancelPurchasingRfq = defineServiceFn({
 });
 
 /**
- * List the files sent with an RFQ or supplier quote for these items.
+ * List the item files an RFQ or supplier quote can share.
  *
  * @remarks
  * Each item's model, then the files on its Files tab, as
- * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles`
- * takes on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`.
- * `includeSupplierPartFiles` (company settings) is whether the send dialogs
- * start with every file ticked.
+ * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles` takes
+ * on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`. Also
+ * needs View on at least one of the item pages.
  *
  * @mcp read
  */
@@ -399,7 +439,9 @@ export const listItemSupplierFiles = defineServiceFn({
     // An item page too: the list is the items' Files tabs. Checked here so
     // the published permission stays the purchasing pages.
     if (!anyOf(ITEM_PAGES, "View").some((gate) => ctx.can(gate))) {
-      return ctx.error("forbidden", "You do not have permission to do this");
+      return new ForbiddenRefusal({
+        message: "You do not have permission to do this"
+      });
     }
     const files = await service.getItemSupplierFiles(
       ctx.asSystem.supabase,
@@ -423,14 +465,18 @@ export const listItemSupplierFiles = defineServiceFn({
  * Creates one supplier quote per invited supplier, with the RFQ's lines and a
  * share link, and marks the RFQ Requested, in one transaction
  * (`finalize-purchasing-rfq`, which refuses an RFQ that is not Draft). Then,
- * for each supplier with a `contactId`, emails the contact the quote's link
- * with the RFQ's documents attached; a failed email is logged and the rest
- * still go. Refused when the RFQ has no lines.
+ * for each supplier in `suppliers` with a `contactId` whose contact has an
+ * email, emails the contact the quote's link with the RFQ's documents
+ * attached. The sender is also a recipient. A failed email is logged and the
+ * rest still go. Refused when the RFQ has no lines.
  *
  * `partFiles` are the storage paths of the line items' files to share
  * (`listItemSupplierFiles`); a path that is not one of them is ignored, and
- * none are shared when it is left out. They go in each email and are saved
- * on each quote (`sharedFilePaths`), whose share page lists only them.
+ * none are shared when it is left out. They go in each email and are saved on
+ * each quote (`sharedFilePaths`), whose share page lists only them.
+ *
+ * Returns `quotesCreated` and `emailsSent`; `emailsSent` counts the contacts
+ * it tried to email, whether or not the send worked.
  *
  * @mcp
  */
@@ -439,6 +485,10 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
   permission: finalizePurchasingRfqAndNotifyPermission,
 
   async run(ctx, { rfqId, suppliers, partFiles }) {
+    if (suppliers.some((supplier) => supplier.contactId)) {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -451,12 +501,18 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       service.getPurchasingRFQLines(client, rfqId)
     ]);
     if (rfq.error)
-      return ctx.error("internal", "Failed to load RFQ", rfq.error);
+      return new InternalFailure({
+        message: "Failed to load RFQ",
+        cause: rfq.error
+      });
     if (lines.error) {
-      return ctx.error("internal", "Failed to load RFQ lines", lines.error);
+      return new InternalFailure({
+        message: "Failed to load RFQ lines",
+        cause: lines.error
+      });
     }
     if ((lines.data ?? []).length === 0) {
-      return ctx.error("rule", "No line items found for this RFQ");
+      return new RuleRefusal({ message: "No line items found for this RFQ" });
     }
 
     const [company, user, sharedFiles] = await Promise.all([
@@ -480,8 +536,7 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       service.finalizePurchasingRfq
     );
     if (finalize.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         finalize.error,
         "Failed to create supplier quotes"
       );
@@ -540,31 +595,38 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       );
 
       for (const email of emails) {
-        try {
-          const link = `${ERP_URL}${path.to.externalSupplierQuote(email.externalLinkId)}`;
-          const body = `Hey ${email.firstName},\n\nPlease provide pricing and lead time(s) for the linked quote:`;
-          const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
-          await trigger("send-email", {
-            document: true,
-            to: [user.data.email, email.to],
-            from: user.data.email,
-            subject: `Supplier Quote ${email.quoteReadableId} from ${company.data.name}`,
-            html: [
-              body.replace(/\n/g, "<br>"),
-              `<br><a href="${link}">${link}</a>`,
-              itemFiles.html,
-              notesHtml ? `<br><br>${notesHtml}` : "",
-              `<br><br>${signature.replace(/\n/g, "<br>")}`
-            ].join(""),
-            text: `${body}\n\n${link}${itemFiles.text}\n\n${signature}`,
-            attachments: [
-              ...attachments.map(({ filename, path }) => ({ filename, path })),
-              ...itemFiles.attachments
-            ],
-            companyId
-          });
-        } catch (err) {
-          logger.error("Failed to send email", { error: err });
+        const sent = await Result.tryPromise({
+          try: async () => {
+            const link = `${ERP_URL}${path.to.externalSupplierQuote(email.externalLinkId)}`;
+            const body = `Hey ${email.firstName},\n\nPlease provide pricing and lead time(s) for the linked quote:`;
+            const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
+            await trigger("send-email", {
+              document: true,
+              to: [user.data.email, email.to],
+              from: user.data.email,
+              subject: `Supplier Quote ${email.quoteReadableId} from ${company.data.name}`,
+              html: [
+                body.replace(/\n/g, "<br>"),
+                `<br><a href="${link}">${link}</a>`,
+                itemFiles.html,
+                notesHtml ? `<br><br>${notesHtml}` : "",
+                `<br><br>${signature.replace(/\n/g, "<br>")}`
+              ].join(""),
+              text: `${body}\n\n${link}${itemFiles.text}\n\n${signature}`,
+              attachments: [
+                ...attachments.map(({ filename, path }) => ({
+                  filename,
+                  path
+                })),
+                ...itemFiles.attachments
+              ],
+              companyId
+            });
+          },
+          catch: (error) => error
+        });
+        if (sent.isErr()) {
+          logger.error("Failed to send email", { error: sent.error });
         }
       }
     }
@@ -583,15 +645,14 @@ const supplierQuoteTextFields = [
 ] as const;
 
 /**
- * Change one field of supplier quotes.
+ * Change one field on one or more supplier quotes.
  *
  * @remarks
- * The supplier quote properties panel's edit; `value` null clears the field.
- * A new `supplierId` on one quote takes the supplier's currency. A new
- * `currencyCode` takes today's exchange rate (refused when there is none).
- * A new `expirationDate` (`YYYY-MM-DD`) sets the quote Expired when it is
- * before today on the company's calendar, else Active. Refused when any of
- * the quotes is locked.
+ * `value` null clears the field. A new `supplierId` on one quote takes the
+ * supplier's currency. A new `currencyCode` takes today's exchange rate
+ * (refused when there is none). A new `expirationDate` (`YYYY-MM-DD`) sets the
+ * quote Expired when it is before today on the company's calendar, else
+ * Active. Refused when any of the quotes is locked.
  *
  * @mcp
  */
@@ -612,12 +673,11 @@ export const updateSupplierQuotes = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const statuses = await service.statusesOf(ctx, "supplierQuote", ids);
-    if (statuses instanceof CarbonError) return statuses;
+    if (isServiceError(statuses)) return statuses;
     if (statuses.some(isSupplierQuoteLocked)) {
-      return ctx.error(
-        "rule",
-        "Cannot modify a locked supplier quote. Reopen it first."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a locked supplier quote. Reopen it first."
+      });
     }
 
     const write = (
@@ -646,20 +706,17 @@ export const updateSupplierQuotes = defineServiceFn({
           patch.currencyCode = supplier.data.currencyCode;
         }
       }
-    } else if (field === "currencyCode" && value) {
-      const rate = await getExchangeRate(client, companyId, value);
-      if (rate.error) {
-        return ctx.error("rule", rate.error.message, rate.error);
-      }
-      patch = { currencyCode: value, exchangeRate: rate.data };
     } else if (field === "expirationDate") {
       let expirationDate: CalendarDate | null = null;
       if (value) {
-        try {
-          expirationDate = parseDate(value);
-        } catch {
-          return ctx.error("validation", "Invalid expiration date");
+        const parsed = Result.try({
+          try: () => parseDate(value),
+          catch: (error) => error
+        });
+        if (parsed.isErr()) {
+          return new ValidationRefusal({ message: "Invalid expiration date" });
         }
+        expirationDate = parsed.value;
       }
       // Expiry is judged on the company's calendar — one set of books, one
       // "today" — not the server's or the editing user's.
@@ -671,19 +728,35 @@ export const updateSupplierQuotes = defineServiceFn({
             : "Active",
         expirationDate: expirationDate ? expirationDate.toString() : null
       };
+    } else if (field === "quotedDate" && !value) {
+      return new ValidationRefusal({ message: "Quoted date is required" });
     } else {
-      patch = unchecked({ [field]: value ? value : null });
+      patch = patchOf(field, value ? value : null);
+    }
+
+    if (patch.currencyCode) {
+      const rate = await getExchangeRate(client, companyId, patch.currencyCode);
+      if (rate.error) {
+        return new RuleRefusal({
+          message: rate.error.message,
+          cause: rate.error
+        });
+      }
+      patch.exchangeRate = rate.data;
     }
 
     const update = await write(patch);
     if (update.error) {
-      return ctx.error("internal", "Failed to update the quote", update.error);
+      return new InternalFailure({
+        message: "Failed to update the quote",
+        cause: update.error
+      });
     }
     return { ids };
   }
 });
 /**
- * Finalize a supplier quote.
+ * Check a supplier quote's prices and mark it Active.
  *
  * @remarks
  * Refused when the company requires a reachable supplier contact and the
@@ -708,7 +781,10 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
 
     const quote = await service.getSupplierQuote(client, supplierQuoteId);
     if (quote.error) {
-      return ctx.error("internal", "Failed to get supplier quote", quote.error);
+      return new InternalFailure({
+        message: "Failed to get supplier quote",
+        cause: quote.error
+      });
     }
 
     // A supplier with no reachable contact cannot be created as a vendor at
@@ -718,13 +794,13 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
       kind: "supplier",
       id: quote.data.supplierId
     });
-    if (contactRule) return ctx.error("rule", contactRule);
+    if (contactRule) return new RuleRefusal({ message: contactRule });
 
     const link = await service.supplierQuoteLink(ctx, {
       ...quote.data,
       id: supplierQuoteId
     });
-    if (link instanceof CarbonError) return link;
+    if (isServiceError(link)) return link;
 
     const finalize = await invokePosting(
       ctx,
@@ -733,8 +809,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
       service.finalizeSupplierQuote
     );
     if (finalize.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         finalize.error,
         "Failed to finalize supplier quote"
       );
@@ -749,15 +824,19 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
  * @remarks
  * Makes sure the quote has a share link and stamps it sent; the status stays
  * as it is. With `notification` Email, emails `supplierContact` (required
- * then) the link, copying `cc`, with the interaction's and the lines'
- * documents and the picked part files attached (`supplierFileEmailParts`).
- * Share sends nothing: the link is shared by hand.
+ * then, and it needs an email address) the link, copying `cc`, with the
+ * interaction's and the lines' documents and the picked part files attached
+ * (`supplierFileEmailParts`). The sender is also a recipient. Share sends
+ * nothing: the link is shared by hand.
+ *
+ * The quote is marked sent before the email goes out, so an email error comes
+ * back after the quote is already marked sent.
  *
  * `partFiles` are the storage paths of the line items' files to share
  * (`listItemSupplierFiles`); a path that is not one of them is ignored. When
  * sent, they replace the quote's `sharedFilePaths` (what its share page
- * lists); left out, the email carries no part files and the quote keeps
- * the ones it had.
+ * lists); left out, the email carries no part files and the quote keeps the
+ * ones it had.
  *
  * @mcp
  */
@@ -769,8 +848,12 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
   async run(
     ctx,
-    { supplierQuoteId, notification, supplierContact, cc, partFiles }
+    { supplierQuoteId, notification, supplierContact, cc, bcc, partFiles }
   ) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -781,7 +864,9 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
     if (owned) return owned;
 
     if (notification === "Email" && !supplierContact) {
-      return ctx.error("validation", "Supplier contact is required for email");
+      return new ValidationRefusal({
+        message: "Supplier contact is required for email"
+      });
     }
 
     if (
@@ -793,30 +878,32 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
         companyId
       ))
     ) {
-      return ctx.error(
-        "validation",
-        "The supplier contact has no email address. Pick another contact, or send without email."
-      );
+      return new ValidationRefusal({
+        message:
+          "The supplier contact has no email address. Pick another contact, or send without email."
+      });
     }
 
     const quote = await service.getSupplierQuote(client, supplierQuoteId);
     if (quote.error) {
-      return ctx.error("internal", "Failed to get supplier quote", quote.error);
+      return new InternalFailure({
+        message: "Failed to get supplier quote",
+        cause: quote.error
+      });
     }
 
     const link = await service.supplierQuoteLink(ctx, {
       ...quote.data,
       id: supplierQuoteId
     });
-    if (link instanceof CarbonError) return link;
+    if (isServiceError(link)) return link;
 
     const lines = await service.getSupplierQuoteLines(client, supplierQuoteId);
     if (lines.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load supplier quote lines",
-        lines.error
-      );
+      return new InternalFailure({
+        message: "Failed to load supplier quote lines",
+        cause: lines.error
+      });
     }
     const sharedFiles = partFiles
       ? await service.getItemSupplierFiles(
@@ -837,12 +924,17 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       partFiles ? sharedFiles.map((file) => file.path) : undefined
     );
     if (send.error) {
-      return ctx.error("internal", "Failed to send supplier quote", send.error);
+      return new InternalFailure({
+        message: "Failed to send supplier quote",
+        cause: send.error
+      });
     }
 
     if (notification !== "Email") return { supplierQuoteId };
     if (!supplierContact) {
-      return ctx.error("validation", "Supplier contact is required for email");
+      return new ValidationRefusal({
+        message: "Supplier contact is required for email"
+      });
     }
 
     const [company, contact, user] = await Promise.all([
@@ -851,11 +943,10 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       getUser(client, userId)
     ]);
     if (!company.data || !contact.data?.contact || !user.data) {
-      return ctx.error(
-        "internal",
-        "Failed to send email",
-        company.error ?? contact.error ?? user.error
-      );
+      return new InternalFailure({
+        message: "Failed to send email",
+        cause: company.error ?? contact.error ?? user.error
+      });
     }
 
     const interactionId = quote.data.supplierInteractionId;
@@ -886,26 +977,29 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       contact.data.contact.firstName || "there"
     },\n\nPlease provide pricing and lead time(s) for the linked quote:`;
     const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
-    try {
-      await trigger("send-email", {
-        document: true,
-        to: [user.data.email, contact.data.contact.email].filter(
-          Boolean
-        ) as string[],
-        cc: cc?.length ? cc : undefined,
-        from: user.data.email,
-        subject: `Supplier Quote ${quote.data.supplierQuoteId} from ${company.data.name}`,
-        html: `${body.replace(/\n/g, "<br>")}<br><a href="${url}">${url}</a>${itemFiles.html}<br><br>${signature.replace(/\n/g, "<br>")}`,
-        text: `${body}\n\n${url}${itemFiles.text}\n\n${signature}`,
-        attachments: [
-          ...attachments.map(({ filename, path }) => ({ filename, path })),
-          ...itemFiles.attachments
-        ],
-        companyId
-      });
-    } catch (err) {
-      return ctx.error("internal", "Failed to send email", err);
-    }
+    const sent = await Result.tryPromise({
+      try: () =>
+        trigger("send-email", {
+          document: true,
+          to: [user.data.email, contact.data.contact.email].filter(
+            Boolean
+          ) as string[],
+          cc: cc?.length ? cc : undefined,
+          bcc: bcc?.length ? bcc : undefined,
+          from: user.data.email,
+          subject: `Supplier Quote ${quote.data.supplierQuoteId} from ${company.data.name}`,
+          html: `${body.replace(/\n/g, "<br>")}<br><a href="${url}">${url}</a>${itemFiles.html}<br><br>${signature.replace(/\n/g, "<br>")}`,
+          text: `${body}\n\n${url}${itemFiles.text}\n\n${signature}`,
+          attachments: [
+            ...attachments.map(({ filename, path }) => ({ filename, path })),
+            ...itemFiles.attachments
+          ],
+          companyId
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to send email", cause })
+    });
+    if (sent.isErr()) return sent.error;
     return { supplierQuoteId };
   }
 });
@@ -920,32 +1014,6 @@ const supplierResponder = {
 };
 
 /**
- * Record that the supplier opened a quote's share link.
- *
- * @remarks
- * Stamps the link's `lastAccessedAt`.
- */
-export const recordSupplierQuoteLinkVisit = defineServiceFn({
-  input: z.object({ externalLinkId: z.string() }),
-  permission: "system",
-
-  async run(ctx, { externalLinkId }) {
-    const visited = await requireAffected(
-      ctx.asSystem.supabase
-        .from("externalLink")
-        .update({ lastAccessedAt: datetime.timestamp() } as never)
-        .eq("id", externalLinkId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
-    if (visited.error) {
-      return ctx.error("internal", "Failed to record the visit", visited.error);
-    }
-    return { externalLinkId };
-  }
-});
-
-/**
  * The supplier submits prices from a quote's share link.
  *
  * @remarks
@@ -953,8 +1021,8 @@ export const recordSupplierQuoteLinkVisit = defineServiceFn({
  * with its tax (`supplierQuotePriceTaxes`: a code's rate, else the rate
  * derived from the amounts; a Reverse Charge code refuses a tax amount),
  * sets the quote Active with who
- * submitted it, stamps the link, and notifies the company's supplier-quote
- * group. A failed notification is logged; the submission stands.
+ * submitted it in its `externalNotes`, and notifies the company's
+ * supplier-quote group. A failed notification is logged; the submission stands.
  */
 export const submitDigitalSupplierQuote = defineServiceFn({
   input: z.object({
@@ -974,7 +1042,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     const client = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const quote = await service.sharedSupplierQuote(ctx, supplierQuoteId);
-    if (quote instanceof CarbonError) return quote;
+    if (isServiceError(quote)) return quote;
 
     const prices = Object.entries(selectedLines).flatMap(
       ([lineId, byQuantity]) =>
@@ -997,14 +1065,15 @@ export const submitDigitalSupplierQuote = defineServiceFn({
         .eq("companyId", companyId)
         .in("id", lineIds);
       if (owned.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the quote lines",
-          owned.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the quote lines",
+          cause: owned.error
+        });
       }
       if (owned.data.length !== lineIds.length) {
-        return ctx.error("validation", "Invalid selected lines data");
+        return new ValidationRefusal({
+          message: "Invalid selected lines data"
+        });
       }
       for (const line of owned.data) itemByLine.set(line.id, line.itemId);
     }
@@ -1018,11 +1087,10 @@ export const submitDigitalSupplierQuote = defineServiceFn({
             .in("supplierQuoteLineId", lineIds)
         : { data: [], error: null };
     if (existing.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save quote prices",
-        existing.error
-      );
+      return new InternalFailure({
+        message: "Failed to save quote prices",
+        cause: existing.error
+      });
     }
     const stored = new Map(
       existing.data.map((row) => [
@@ -1051,7 +1119,8 @@ export const submitDigitalSupplierQuote = defineServiceFn({
         )
       }))
     });
-    if (taxes.error !== null) return ctx.error("validation", taxes.error);
+    if (taxes.error !== null)
+      return new ValidationRefusal({ message: taxes.error });
 
     const now = datetime.timestamp();
     const userId = quote.createdBy;
@@ -1082,40 +1151,38 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     // ponytail: one write per price, as the page always did; batch if quotes grow large.
     const failed = (await Promise.all(writes)).find((write) => write.error);
     if (failed?.error) {
-      return ctx.error("internal", "Failed to save quote prices", failed.error);
+      return new InternalFailure({
+        message: "Failed to save quote prices",
+        cause: failed.error
+      });
     }
 
-    const submitted = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Active",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            lastSubmittedBy: submittedBy,
-            lastSubmittedByEmail: submittedByEmail,
-            lastSubmittedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const submitted = await client
+      .from("supplierQuote")
+      .update({
+        status: "Active",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          lastSubmittedBy: submittedBy,
+          lastSubmittedByEmail: submittedByEmail,
+          lastSubmittedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", companyId)
+      .in("status", supplierQuoteStatus.from("Active"))
+      .select("id");
     if (submitted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to submit the quote",
-        submitted.error
-      );
+      return new InternalFailure({
+        message: "Failed to submit the quote",
+        cause: submitted.error
+      });
     }
-
-    if (quote.externalLinkId) {
-      await client
-        .from("externalLink")
-        .update({ submittedAt: now, submittedBy, submittedByEmail } as never)
-        .eq("id", quote.externalLinkId)
-        .eq("companyId", companyId);
+    if (submitted.data.length === 0) {
+      return new RuleRefusal({
+        message: supplierQuoteStatus.refusal(quote.status, "Active")
+      });
     }
 
     const settings = await getCompanySettings(client, companyId);
@@ -1124,16 +1191,19 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     }
     const groupIds = settings.data?.supplierQuoteNotificationGroup ?? [];
     if (groupIds.length > 0) {
-      try {
-        await trigger("notify", {
-          companyId,
-          documentId: supplierQuoteId,
-          event: NotificationEvent.SupplierQuoteResponse,
-          recipient: { type: "group", groupIds }
-        });
-      } catch (err) {
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            companyId,
+            documentId: supplierQuoteId,
+            event: NotificationEvent.SupplierQuoteResponse,
+            recipient: { type: "group", groupIds }
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger supplier quote notification", {
-          error: err
+          error: notified.error
         });
       }
     }
@@ -1146,8 +1216,8 @@ export const submitDigitalSupplierQuote = defineServiceFn({
  * The supplier declines a quote from its share link.
  *
  * @remarks
- * Sets the quote Declined with who declined it and their note, and stamps the
- * link.
+ * Sets the quote Declined, with who declined it and their note in its
+ * `externalNotes`.
  */
 export const declineDigitalSupplierQuote = defineServiceFn({
   input: z.object({
@@ -1160,46 +1230,36 @@ export const declineDigitalSupplierQuote = defineServiceFn({
   async run(ctx, { supplierQuoteId, submittedBy, submittedByEmail, note }) {
     const client = ctx.asSystem.supabase;
     const quote = await service.sharedSupplierQuote(ctx, supplierQuoteId);
-    if (quote instanceof CarbonError) return quote;
+    if (isServiceError(quote)) return quote;
 
     const now = datetime.timestamp();
-    const declined = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Declined",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            declineNote: note ?? null,
-            declinedBy: submittedBy,
-            declinedByEmail: submittedByEmail,
-            declinedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
-    if (declined.error) {
-      return ctx.error(
-        "internal",
-        "Failed to decline the quote",
-        declined.error
-      );
-    }
-
-    if (quote.externalLinkId) {
-      await client
-        .from("externalLink")
-        .update({
-          declinedAt: now,
+    const declined = await client
+      .from("supplierQuote")
+      .update({
+        status: "Declined",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          declineNote: note ?? null,
           declinedBy: submittedBy,
           declinedByEmail: submittedByEmail,
-          declineNote: note ?? null
-        } as never)
-        .eq("id", quote.externalLinkId)
-        .eq("companyId", ctx.company.id);
+          declinedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", ctx.company.id)
+      .in("status", supplierQuoteStatus.from("Declined"))
+      .select("id");
+    if (declined.error) {
+      return new InternalFailure({
+        message: "Failed to decline the quote",
+        cause: declined.error
+      });
+    }
+    if (declined.data.length === 0) {
+      return new RuleRefusal({
+        message: supplierQuoteStatus.refusal(quote.status, "Declined")
+      });
     }
     return { supplierQuoteId };
   }
@@ -1234,7 +1294,10 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
         .select("id")
     );
     if (updated.error) {
-      return ctx.error("internal", "Failed to update notes", updated.error);
+      return new InternalFailure({
+        message: "Failed to update notes",
+        cause: updated.error
+      });
     }
     return { lineId };
   }
@@ -1243,7 +1306,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
 // ── Suppliers ───────────────────────────────────────────────────────────────
 
 /**
- * Submit a supplier for approval.
+ * Open an approval request for a supplier.
  *
  * @remarks
  * Opens an approval request under the company's supplier approval rule, sets
@@ -1269,16 +1332,15 @@ export const requestSupplierApproval = defineServiceFn({
       userId
     });
     if (opened.status === "not-required") {
-      return ctx.error("rule", "Suppliers do not require approval");
+      return new RuleRefusal({ message: "Suppliers do not require approval" });
     }
     if (opened.status !== "opened") {
-      return ctx.error("internal", "Failed to submit for approval");
+      return new InternalFailure({ message: "Failed to submit for approval" });
     }
     if (opened.requested.length === 0) {
-      return ctx.error(
-        "conflict",
-        "An approval request already exists for this supplier"
-      );
+      return new ConflictRefusal({
+        message: "An approval request already exists for this supplier"
+      });
     }
 
     const update = await requireAffected(
@@ -1291,38 +1353,45 @@ export const requestSupplierApproval = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Pending"))
         .select("id")
     );
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "The approval request is open, but the supplier could not be set Pending",
-        update.error
-      );
+      return new InternalFailure({
+        message:
+          "The approval request is open, but the supplier could not be set Pending",
+        cause: update.error
+      });
     }
 
     if (opened.approverIds.length > 0) {
-      await trigger("notify", {
-        event: NotificationEvent.ApprovalRequested,
-        companyId,
-        documentId: supplierId,
-        documentType: "supplier",
-        recipient: { type: "users", userIds: opened.approverIds },
-        from: userId
-      }).catch((e) =>
-        logger.error("Failed to trigger approval notification", { error: e })
-      );
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event: NotificationEvent.ApprovalRequested,
+            companyId,
+            documentId: supplierId,
+            documentType: "supplier",
+            recipient: { type: "users", userIds: opened.approverIds },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
+        logger.error("Failed to trigger approval notification", {
+          error: notified.error
+        });
+      }
     }
     return { supplierId };
   }
 });
 
 /**
- * Deactivate a supplier.
+ * Set a supplier Inactive.
  *
  * @remarks
- * Sets the supplier Inactive. Only someone who may approve suppliers may do
- * it.
+ * Only someone who may approve suppliers may do it.
  *
  * @mcp destructive
  */
@@ -1341,10 +1410,9 @@ export const deactivateSupplier = defineServiceFn({
       ctx.auditUserId
     );
     if (!canApprove) {
-      return ctx.error(
-        "forbidden",
-        "You do not have permission to deactivate this supplier"
-      );
+      return new ForbiddenRefusal({
+        message: "You do not have permission to deactivate this supplier"
+      });
     }
 
     const update = await requireAffected(
@@ -1357,14 +1425,14 @@ export const deactivateSupplier = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Inactive"))
         .select("id")
     );
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to deactivate the supplier",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to deactivate the supplier",
+        cause: update.error
+      });
     }
     return { supplierId };
   }
@@ -1404,32 +1472,37 @@ export const decideSupplierApproval = defineServiceFn({
       }
     );
     if (result.error) {
-      return ctx.error(
+      return refusal(
         result.error.code === "not-found"
           ? "notFound"
           : result.error.code === "forbidden"
             ? "forbidden"
             : "internal",
-        result.error.message
+        { message: result.error.message }
       );
     }
 
     if (result.requestedBy !== userId) {
-      await trigger("notify", {
-        event:
-          decision === "Approved"
-            ? NotificationEvent.ApprovalApproved
-            : NotificationEvent.ApprovalRejected,
-        companyId,
-        documentId: supplierId,
-        documentType: "supplier",
-        recipient: { type: "user", userId: result.requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event:
+              decision === "Approved"
+                ? NotificationEvent.ApprovalApproved
+                : NotificationEvent.ApprovalRejected,
+            companyId,
+            documentId: supplierId,
+            documentType: "supplier",
+            recipient: { type: "user", userId: result.requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger approval decision notification", {
-          error: e
-        })
-      );
+          error: notified.error
+        });
+      }
     }
     return { supplierId, decision };
   }
@@ -1447,13 +1520,13 @@ const returnOrderTextFields = [
 ] as const;
 
 /**
- * Change one field of purchase return orders.
+ * Change one field on one or more purchase return orders.
  *
  * @remarks
- * The return order properties panel's edit; `value` null clears the field. A
- * new `supplierId` on one return takes the supplier's currency and today's
- * rate. A new `currencyCode` takes today's rate (refused when there is
- * none). Refused when any of the returns is Completed or Cancelled.
+ * `value` null clears the field. A new `supplierId` on one return takes the
+ * supplier's currency and today's rate. A new `currencyCode` takes today's
+ * rate (refused when there is none). Refused when any of the returns is
+ * Completed or Cancelled.
  *
  * @mcp
  */
@@ -1469,12 +1542,11 @@ export const updateReturnOrders = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const statuses = await service.statusesOf(ctx, "purchaseReturnOrder", ids);
-    if (statuses instanceof CarbonError) return statuses;
+    if (isServiceError(statuses)) return statuses;
     if (statuses.some(isPurchaseReturnOrderLocked)) {
-      return ctx.error(
-        "rule",
-        "Cannot modify a completed or cancelled return order."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a completed or cancelled return order."
+      });
     }
 
     let patch: Database["public"]["Tables"]["purchaseReturnOrder"]["Update"];
@@ -1490,17 +1562,28 @@ export const updateReturnOrders = defineServiceFn({
         if (currencyCode) {
           const rate = await getExchangeRate(client, companyId, currencyCode);
           if (rate.error)
-            return ctx.error("rule", rate.error.message, rate.error);
+            return new RuleRefusal({
+              message: rate.error.message,
+              cause: rate.error
+            });
           patch = { ...patch, currencyCode, exchangeRate: rate.data };
         }
       }
     } else if (field === "currencyCode" && value) {
       // Missing rate = refusal, never a stale rate or 1.
       const rate = await getExchangeRate(client, companyId, value);
-      if (rate.error) return ctx.error("rule", rate.error.message, rate.error);
+      if (rate.error)
+        return new RuleRefusal({
+          message: rate.error.message,
+          cause: rate.error
+        });
       patch = { currencyCode: value, exchangeRate: rate.data };
+    } else if (field === "currencyCode") {
+      return new ValidationRefusal({ message: "Currency is required" });
+    } else if (field === "orderDate" && !value) {
+      return new ValidationRefusal({ message: "Order date is required" });
     } else {
-      patch = unchecked({ [field]: value ? value : null });
+      patch = patchOf(field, value ? value : null);
     }
 
     const update = await client
@@ -1513,11 +1596,10 @@ export const updateReturnOrders = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the return order",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update the return order",
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -1538,14 +1620,17 @@ export const cancelReturnOrder = defineServiceFn({
   permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId }) {
-    try {
-      await service.cancelPurchaseReturnOrder(ctx.asSystem.pg, {
-        id: purchaseReturnOrderId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusedBy(ctx, err, "Failed to update status");
+    const cancelled = await Result.tryPromise({
+      try: () =>
+        service.cancelPurchaseReturnOrder(ctx.asSystem.pg, {
+          id: purchaseReturnOrderId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (cancelled.isErr()) {
+      return service.refusedBy(ctx, cancelled.error, "Failed to update status");
     }
     return { purchaseReturnOrderId };
   }
@@ -1565,14 +1650,17 @@ export const reopenReturnOrder = defineServiceFn({
   permission: { "purchasing.returns": "Edit" },
 
   async run(ctx, { purchaseReturnOrderId }) {
-    try {
-      await service.reopenPurchaseReturnOrder(ctx.asSystem.pg, {
-        id: purchaseReturnOrderId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.refusedBy(ctx, err, "Failed to update status");
+    const reopened = await Result.tryPromise({
+      try: () =>
+        service.reopenPurchaseReturnOrder(ctx.asSystem.pg, {
+          id: purchaseReturnOrderId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (reopened.isErr()) {
+      return service.refusedBy(ctx, reopened.error, "Failed to update status");
     }
     return { purchaseReturnOrderId };
   }
@@ -1586,15 +1674,14 @@ const returnOrderLineInput = purchaseReturnOrderLineValidator
   });
 
 /**
- * Add a line to a purchase return order.
+ * Add a line to a Draft purchase return order.
  *
  * @remarks
- * Only while the return is Draft: quantities are checked against their
- * source lines at Confirm. A line added from a purchase order or receipt
- * line links the return to that purchase order when it has none yet (best
- * effort). The batch or serial to send back is `trackedEntityIds`; with none
- * given and a receipt line holding exactly one Available entity, that one is
- * chosen.
+ * Only while the return is Draft: quantities are checked against their source
+ * lines at Confirm. A line added from a purchase order or receipt line links
+ * the return to that purchase order when it has none yet (best effort). The
+ * batch or serial to send back is `trackedEntityIds`; with none given and a
+ * receipt line holding exactly one Available entity, that one is chosen.
  *
  * @mcp
  */
@@ -1610,16 +1697,14 @@ export const addReturnOrderLine = defineServiceFn({
 
     const order = await service.getPurchaseReturnOrder(client, orderId);
     if (isPurchaseReturnOrderLocked(order.data?.status)) {
-      return ctx.error(
-        "rule",
-        "Cannot add lines to a completed or cancelled return order."
-      );
+      return new RuleRefusal({
+        message: "Cannot add lines to a completed or cancelled return order."
+      });
     }
     if (order.data?.status !== "Draft") {
-      return ctx.error(
-        "rule",
-        "Lines can only be added while the return order is Draft"
-      );
+      return new RuleRefusal({
+        message: "Lines can only be added while the return order is Draft"
+      });
     }
 
     const created = await service.upsertPurchaseReturnOrderLine(client, {
@@ -1628,11 +1713,10 @@ export const addReturnOrderLine = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create return order line",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create return order line",
+        cause: created.error
+      });
     }
     const id = created.data.id;
 
@@ -1690,11 +1774,11 @@ export const addReturnOrderLine = defineServiceFn({
         userId
       );
       if (set.error) {
-        return ctx.error(
-          "internal",
-          "The line was added, but its tracked entities could not be set",
-          set.error
-        );
+        return new InternalFailure({
+          message:
+            "The line was added, but its tracked entities could not be set",
+          cause: set.error
+        });
       }
     }
     return { id };
@@ -1705,11 +1789,13 @@ export const addReturnOrderLine = defineServiceFn({
  * Change a line of a purchase return order.
  *
  * @remarks
- * Refused when the return is Completed or Cancelled, or the line is not on
- * it. Once the return is confirmed, the quantity, item, unit price,
- * restocking fee, unit of measure and source links are locked: they were
- * checked against their source lines at Confirm. `trackedEntityIds`
- * replaces the line's batches and serials.
+ * Refused when the return is Completed or Cancelled, or the line is not on it.
+ * Once the return is confirmed, the quantity, item, unit price, restocking
+ * fee, unit of measure and source links are locked: they were checked against
+ * their source lines at Confirm.
+ *
+ * `trackedEntityIds` replaces the line's batches and serials. Leaving it out
+ * clears them.
  *
  * @mcp
  */
@@ -1724,10 +1810,9 @@ export const updateReturnOrderLine = defineServiceFn({
 
     const order = await service.getPurchaseReturnOrder(client, orderId);
     if (isPurchaseReturnOrderLocked(order.data?.status)) {
-      return ctx.error(
-        "rule",
-        "Cannot modify a completed or cancelled return order."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a completed or cancelled return order."
+      });
     }
 
     const existing = await client
@@ -1739,16 +1824,17 @@ export const updateReturnOrderLine = defineServiceFn({
       .eq("companyId", companyId)
       .single();
     if (existing.error || existing.data.purchaseReturnOrderId !== orderId) {
-      return ctx.error(
-        "notFound",
-        "This line does not belong to this return order"
-      );
+      return new NotFoundRefusal({
+        message: "This line does not belong to this return order"
+      });
     }
 
     if (order.data?.status !== "Draft") {
       const locked = lockedReturnLineField(line, existing.data);
       if (locked) {
-        return ctx.error("rule", `${locked} is locked after confirmation`);
+        return new RuleRefusal({
+          message: `${locked} is locked after confirmation`
+        });
       }
     }
 
@@ -1758,11 +1844,10 @@ export const updateReturnOrderLine = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update return order line",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update return order line",
+        cause: update.error
+      });
     }
 
     const set = await service.setPurchaseReturnOrderLineTrackedEntities(
@@ -1773,7 +1858,10 @@ export const updateReturnOrderLine = defineServiceFn({
       ctx.auditUserId
     );
     if (set.error) {
-      return ctx.error("internal", "Failed to set tracked entities", set.error);
+      return new InternalFailure({
+        message: "Failed to set tracked entities",
+        cause: set.error
+      });
     }
     return { id: lineId };
   }
@@ -1991,13 +2079,12 @@ const purchaseOrderDeliveryFields = [
 ] as const;
 
 /**
- * Change one field of purchase orders.
+ * Change one field on one or more purchase orders.
  *
  * @remarks
- * The purchase order properties panel's edit; `value` null clears the field
- * (an empty `supplierId` changes nothing). A new `supplierId` on one order
- * takes the supplier's currency and today's rate; a new `currencyCode` takes
- * today's rate (refused when there is none). `receiptRequestedDate`,
+ * `value` null clears the field (an empty `supplierId` changes nothing). A
+ * new `supplierId` on one order takes the supplier's currency and today's
+ * rate; a new `currencyCode` takes today's rate (refused when there is none). `receiptRequestedDate`,
  * `receiptPromisedDate`, `locationId` and `deliveryDate` are the delivery's;
  * a new date also moves the lines still on the order's previous one. Refused
  * on an order in Needs Approval, Completed or Closed, except for
@@ -2036,14 +2123,14 @@ export const updatePurchaseOrders = defineServiceFn({
 
       if (field === "receiptPromisedDate") {
         const statuses = await service.statusesOf(ctx, "purchaseOrder", ids);
-        if (statuses instanceof CarbonError) return statuses;
+        if (isServiceError(statuses)) return statuses;
         const refusal = statuses
           .map(purchaseOrderPromisedDateRefusal)
           .find((message) => message !== null);
-        if (refusal) return ctx.error("rule", refusal);
+        if (refusal) return new RuleRefusal({ message: refusal });
       } else if (field !== "deliveryDate") {
         const statuses = await service.statusesOf(ctx, "purchaseOrder", ids);
-        if (statuses instanceof CarbonError) return statuses;
+        if (isServiceError(statuses)) return statuses;
         const refusal = statuses
           .map((status) =>
             purchaseOrderEditRefusal(status, {
@@ -2052,40 +2139,46 @@ export const updatePurchaseOrders = defineServiceFn({
             })
           )
           .find((message) => message !== null);
-        if (refusal) return ctx.error("rule", refusal);
+        if (refusal) return new RuleRefusal({ message: refusal });
       }
 
       const failed = (error: unknown) =>
-        ctx.error("internal", "Failed to update the purchase order", error);
+        new InternalFailure({
+          message: "Failed to update the purchase order",
+          cause: error
+        });
 
       if (isPurchaseOrderDateField(field)) {
         // One transaction: the lines compare against the order's previous date,
         // so they are written before the delivery row changes it.
-        const saved = await ctx
-          .transaction(async (tx) => {
-            const db = tx.asSystem.pg;
-            await service.cascadePurchaseOrderDateToLines(db, {
-              companyId,
-              userId: ctx.auditUserId,
-              purchaseOrderIds: ids,
-              field,
-              value
-            });
-            await db
-              .updateTable("purchaseOrderDelivery")
-              .set({ [field]: value, ...stamp() })
-              .where("id", "in", ids)
-              .where("companyId", "=", companyId)
-              .execute();
-          })
-          .catch(failed);
-        return saved instanceof CarbonError ? saved : { ids };
+        const saved = await ctx.transaction(async (tx) => {
+          const db = tx.asSystem.pg;
+          await service.cascadePurchaseOrderDateToLines(db, {
+            companyId,
+            userId: ctx.auditUserId,
+            purchaseOrderIds: ids,
+            field,
+            value
+          });
+          await db
+            .updateTable("purchaseOrderDelivery")
+            .set({ [field]: value, ...stamp() })
+            .where("id", "in", ids)
+            .where("companyId", "=", companyId)
+            .execute();
+        });
+        if (saved.isErr()) {
+          return saved.error.category === "internal"
+            ? failed(saved.error.cause)
+            : saved.error;
+        }
+        return { ids };
       }
 
-      if ((purchaseOrderDeliveryFields as readonly string[]).includes(field)) {
+      if (field === "locationId") {
         const delivery = await client
           .from("purchaseOrderDelivery")
-          .update(unchecked({ [field]: value, ...stamp() }))
+          .update({ locationId: value, ...stamp() })
           .in("id", ids)
           .eq("companyId", companyId);
         return delivery.error ? failed(delivery.error) : { ids };
@@ -2104,17 +2197,31 @@ export const updatePurchaseOrders = defineServiceFn({
           if (currencyCode) {
             const rate = await getExchangeRate(client, companyId, currencyCode);
             if (rate.error)
-              return ctx.error("rule", rate.error.message, rate.error);
+              return new RuleRefusal({
+                message: rate.error.message,
+                cause: rate.error
+              });
             patch = { ...patch, currencyCode, exchangeRate: rate.data };
           }
         }
       } else if (field === "currencyCode" && value) {
         const rate = await getExchangeRate(client, companyId, value);
         if (rate.error)
-          return ctx.error("rule", rate.error.message, rate.error);
+          return new RuleRefusal({
+            message: rate.error.message,
+            cause: rate.error
+          });
         patch = { currencyCode: value, exchangeRate: rate.data };
+      } else if (field === "exchangeRate") {
+        const exchangeRate = value?.trim() ? Number(value) : null;
+        if (exchangeRate !== null && !Number.isFinite(exchangeRate)) {
+          return new ValidationRefusal({
+            message: "Exchange rate must be a number"
+          });
+        }
+        patch = { exchangeRate };
       } else {
-        patch = unchecked({ [field]: value ? value : null });
+        patch = patchOf(field, value ? value : null);
       }
 
       // A new rate changes the base total: a released order above its approved
@@ -2132,10 +2239,16 @@ export const updatePurchaseOrders = defineServiceFn({
       const amendableIds = [...(before?.data?.values() ?? [])]
         .filter((order) => isPurchaseOrderAmendable(order.status))
         .map((order) => order.id);
-      const priorVersions = await service
-        .getPurchaseOrderVersions(ctx.asSystem.pg, companyId, amendableIds)
-        .catch((error: unknown) => failed(error));
-      if (priorVersions instanceof CarbonError) return priorVersions;
+      const versions = await Result.tryPromise({
+        try: () =>
+          service.getPurchaseOrderVersions(
+            ctx.asSystem.pg,
+            companyId,
+            amendableIds
+          ),
+        catch: failed
+      });
+      if (versions.isErr()) return versions.error;
 
       const update = await client
         .from("purchaseOrder")
@@ -2146,24 +2259,27 @@ export const updatePurchaseOrders = defineServiceFn({
 
       for (const order of before?.data?.values() ?? []) {
         if (!isPurchaseOrderAmendable(order.status)) continue;
-        await service
-          .settlePurchaseOrderAmendment(
-            ctx.asSystem.pg,
-            ctx.asSystem.supabase,
-            {
-              companyId,
-              userId: ctx.auditUserId,
-              purchaseOrderId: order.id,
-              previousTotal: order.total,
-              priorVersion: priorVersions.get(order.id)
-            }
-          )
-          .catch((error) =>
-            logger.error(
-              "Failed to settle the approval of an edited purchase order",
-              { companyId, purchaseOrderId: order.id, error }
-            )
+        const settled = await Result.tryPromise({
+          try: () =>
+            service.settlePurchaseOrderAmendment(
+              ctx.asSystem.pg,
+              ctx.asSystem.supabase,
+              {
+                companyId,
+                userId: ctx.auditUserId,
+                purchaseOrderId: order.id,
+                previousTotal: order.total,
+                priorVersion: versions.value.get(order.id)
+              }
+            ),
+          catch: (error) => error
+        });
+        if (settled.isErr()) {
+          logger.error(
+            "Failed to settle the approval of an edited purchase order",
+            { companyId, purchaseOrderId: order.id, error: settled.error }
           );
+        }
       }
       return { ids };
     });
@@ -2174,9 +2290,10 @@ export const updatePurchaseOrders = defineServiceFn({
  * Change one date of a purchase order line.
  *
  * @remarks
- * The requested date is refused once the order is released, the promised date
- * once the line or the order is received; the delivery date can always be
- * corrected.
+ * `requiredDate` is refused when the order is in Needs Approval, Completed or
+ * Closed. `promisedDate` is refused when the order is Closed or fully received
+ * (To Invoice, Completed or Closed), or when the line itself is received in
+ * full. `receivedDate`, the line's delivery date, can always be changed.
  *
  * @param lineId - The purchase order line's id.
  * @param field - Which date: `requiredDate`, `promisedDate` or `receivedDate`.
@@ -2194,9 +2311,6 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
   async run(ctx, { lineId, field, value }) {
     const companyId = ctx.company.id;
     const db = ctx.asSystem.pg;
-    const failed = (error: unknown) =>
-      ctx.error("internal", "Failed to update the purchase order line", error);
-
     const line = await db
       .selectFrom("purchaseOrderLine")
       .innerJoin("purchaseOrder", (join) =>
@@ -2207,15 +2321,14 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
       .select(["purchaseOrderLine.receivedComplete", "purchaseOrder.status"])
       .where("purchaseOrderLine.id", "=", lineId)
       .where("purchaseOrderLine.companyId", "=", companyId)
-      .executeTakeFirst()
-      .catch(failed);
-    if (line instanceof CarbonError) return line;
-    if (!line) return ctx.error("notFound", "Purchase order line not found");
+      .executeTakeFirst();
+    if (!line)
+      return new NotFoundRefusal({ message: "Purchase order line not found" });
 
     const refusal = purchaseOrderLineDateRefusal(field, line);
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
 
-    const updated = await db
+    await db
       .updateTable("purchaseOrderLine")
       .set({
         [field]: value,
@@ -2224,9 +2337,8 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
       })
       .where("id", "=", lineId)
       .where("companyId", "=", companyId)
-      .execute()
-      .catch(failed);
-    return updated instanceof CarbonError ? updated : { lineId };
+      .execute();
+    return { lineId };
   }
 });
 
@@ -2254,7 +2366,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
     notes: z.string().optional(),
     incoterm: z.enum(incoterms).optional(),
     incotermLocation: z.string().optional(),
-    customFields: z.record(z.string(), z.unknown()).optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
 
@@ -2268,48 +2380,48 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
     );
     if (promised) return promised;
     return service.amendPurchaseOrder(ctx, id, async () => {
-      const saved = await ctx
-        .transaction(async (tx) => {
-          const db = tx.asSystem.pg;
-          for (const field of [
-            "receiptRequestedDate",
-            "receiptPromisedDate",
-            "deliveryDate"
-          ] as const) {
-            await service.cascadePurchaseOrderDateToLines(db, {
-              companyId,
-              userId: ctx.auditUserId,
-              purchaseOrderIds: [id],
-              field,
-              value: delivery[field] ?? null
-            });
-          }
-          await db
-            .updateTable("purchaseOrderDelivery")
-            .set({
-              ...sanitize(delivery),
-              customFields: (customFields ?? null) as Json,
-              updatedBy: ctx.auditUserId,
-              updatedAt: datetime.timestamp()
+      const saved = await ctx.transaction(async (tx) => {
+        const db = tx.asSystem.pg;
+        for (const field of [
+          "receiptRequestedDate",
+          "receiptPromisedDate",
+          "deliveryDate"
+        ] as const) {
+          await service.cascadePurchaseOrderDateToLines(db, {
+            companyId,
+            userId: ctx.auditUserId,
+            purchaseOrderIds: [id],
+            field,
+            value: delivery[field] ?? null
+          });
+        }
+        await db
+          .updateTable("purchaseOrderDelivery")
+          .set({
+            ...sanitize(delivery),
+            customFields: (customFields ?? null) as Json,
+            updatedBy: ctx.auditUserId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", id)
+          .where("companyId", "=", companyId)
+          .execute();
+      });
+      if (saved.isErr()) {
+        return saved.error.category === "internal"
+          ? new InternalFailure({
+              message: "Failed to update purchase order delivery",
+              cause: saved.error.cause
             })
-            .where("id", "=", id)
-            .where("companyId", "=", companyId)
-            .execute();
-        })
-        .catch((error: unknown) =>
-          ctx.error(
-            "internal",
-            "Failed to update purchase order delivery",
-            error
-          )
-        );
-      return saved instanceof CarbonError ? saved : { id };
+          : saved.error;
+      }
+      return { id };
     });
   }
 });
 
 /**
- * Delete purchase orders.
+ * Delete purchase orders that are not yet released.
  *
  * @remarks
  * Deletes the Draft and Planned orders, and the Needs Approval orders the
@@ -2340,11 +2452,10 @@ export const deletePurchaseOrders = defineServiceFn({
         .order("id")
     );
     if (orders.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the purchase orders",
-        orders.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the purchase orders",
+        cause: orders.error
+      });
     }
 
     const inApproval = orders.data
@@ -2365,11 +2476,10 @@ export const deletePurchaseOrders = defineServiceFn({
           )
         : null;
     if (pending?.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the approval requests",
-        pending.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the approval requests",
+        cause: pending.error
+      });
     }
 
     const deletable: string[] = [];
@@ -2397,12 +2507,12 @@ export const deletePurchaseOrders = defineServiceFn({
     }
 
     if (deletable.length === 0) {
-      if (!refused) return ctx.error("notFound", "Purchase order not found");
+      if (!refused)
+        return new NotFoundRefusal({ message: "Purchase order not found" });
       if (refused.refusal === "status") {
-        return ctx.error(
-          "rule",
-          `Cannot delete purchase order with status "${refused.status ?? "unknown"}". Only Draft, Planned, or Needs Approval (if you're the requester) purchase orders can be deleted.`
-        );
+        return new RuleRefusal({
+          message: `Cannot delete purchase order with status "${refused.status ?? "unknown"}". Only Draft, Planned, or Needs Approval (if you're the requester) purchase orders can be deleted.`
+        });
       }
       const isApprover = await canApproveRequest(
         system,
@@ -2413,12 +2523,11 @@ export const deletePurchaseOrders = defineServiceFn({
         },
         userId
       );
-      return ctx.error(
-        "forbidden",
-        isApprover
+      return new ForbiddenRefusal({
+        message: isApprover
           ? "Please reject the approval request instead of deleting"
           : "You do not have permission to delete this purchase order"
-      );
+      });
     }
 
     // Each order is deleted only in the status it was checked in: one sent
@@ -2429,41 +2538,44 @@ export const deletePurchaseOrders = defineServiceFn({
     );
     // One transaction: a delete that fails (an invoice line still names the
     // order) must leave its approval requests pending.
-    const removed = await ctx
-      .transaction(async (tx) => {
-        const rows = await tx.asSystem.pg
-          .deleteFrom("purchaseOrder")
-          .where("companyId", "=", companyId)
-          .where((eb) =>
-            eb.or(
-              Object.entries(deletableByStatus).map(([status, group]) =>
-                eb.and([
-                  eb(
-                    "id",
-                    "in",
-                    group.map((order) => order.id)
-                  ),
-                  eb("status", "=", status as PurchaseOrderStatus)
-                ])
-              )
+    const removed = await ctx.transaction(async (tx) => {
+      const rows = await tx.asSystem.pg
+        .deleteFrom("purchaseOrder")
+        .where("companyId", "=", companyId)
+        .where((eb) =>
+          eb.or(
+            Object.entries(deletableByStatus).map(([status, group]) =>
+              eb.and([
+                eb(
+                  "id",
+                  "in",
+                  group.map((order) => order.id)
+                ),
+                eb("status", "=", status as PurchaseOrderStatus)
+              ])
             )
           )
-          .returning(["id", "status"])
-          .execute();
-        await service.cancelPendingApprovals(tx.asSystem.pg, {
-          companyId,
-          userId,
-          purchaseOrderIds: rows
-            .filter((row) => row.status === "Needs Approval")
-            .map((row) => row.id)
-        });
-        return rows;
-      })
-      .catch((err) =>
-        ctx.error("internal", "Failed to delete purchase orders", err)
-      );
-    if (removed instanceof CarbonError) return removed;
-    const deleted = (removed.data ?? []).map((order) => order.id);
+        )
+        .returning(["id", "status"])
+        .execute();
+      await service.cancelPendingApprovals(tx.asSystem.pg, {
+        companyId,
+        userId,
+        purchaseOrderIds: rows
+          .filter((row) => row.status === "Needs Approval")
+          .map((row) => row.id)
+      });
+      return rows;
+    });
+    if (removed.isErr()) {
+      return removed.error.category === "internal"
+        ? new InternalFailure({
+            message: "Failed to delete purchase orders",
+            cause: removed.error.cause
+          })
+        : removed.error;
+    }
+    const deleted = removed.value.map((order) => order.id);
     return { purchaseOrderIds: deleted, skipped: ids.length - deleted.length };
   }
 });
@@ -2477,16 +2589,17 @@ const NOT_ADMIN_FORCE_DELETE =
  * @remarks
  * An Admin override for an order the normal delete refuses (a released
  * order, or one in approval the caller did not request). The caller must be
- * an Admin, give a reason and type the order's number. Nothing is deleted
- * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
- * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
+ * an Admin, give a reason and type the order's number. The request and its
+ * `approvalRequest` (type `purchaseOrderForceDelete`) are opened and the
+ * other Admins notified; when the caller is the only Admin who can approve,
+ * it is approved at once. Approving (`decidePurchaseOrderForceDelete`) also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
  * since used (it cannot be un-received). One open request per order.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `purchaseOrderReadableId`.
  */
 export const requestPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({
@@ -2495,17 +2608,35 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .string()
       .trim()
       .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: { "purchasing.purchaseOrders": "Full" },
 
-  async run(ctx, { purchaseOrderId, reason, confirmation }) {
+  async run(ctx, { purchaseOrderId, reason, confirmation, approverId }) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
-      return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin)
+      return new ForbiddenRefusal({ message: NOT_ADMIN_FORCE_DELETE });
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return new ValidationRefusal({
+        message: FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE
+      });
+    }
+    if (notified.length === 0) {
+      return new RuleRefusal({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
     }
 
     const order = await db
@@ -2514,15 +2645,15 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!order) return ctx.error("notFound", "Purchase order not found");
+    if (!order)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
 
     if (
       !isPurchaseOrderForceDeleteConfirmed(confirmation, order.purchaseOrderId)
     ) {
-      return ctx.error(
-        "validation",
-        `Type ${order.purchaseOrderId} to confirm the force delete`
-      );
+      return new ValidationRefusal({
+        message: `Type ${order.purchaseOrderId} to confirm the force delete`
+      });
     }
 
     const blocked = purchaseOrderForceDeleteBlockerMessage(
@@ -2531,7 +2662,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
         purchaseOrderId
       })
     );
-    if (blocked) return ctx.error("rule", blocked);
+    if (blocked) return new RuleRefusal({ message: blocked });
 
     // What approving would refuse anyway, refused now.
     const receipts = await service.getPurchaseOrderForceDeleteReceipts(db, {
@@ -2545,48 +2676,52 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
         receipts
       }
     );
-    if (receiptRefusal) return ctx.error("rule", receiptRefusal);
+    if (receiptRefusal) return new RuleRefusal({ message: receiptRefusal });
 
-    let requestId: string;
-    try {
-      const opened = await ctx.transaction(async (tx) => {
-        const request = await tx.asSystem.pg
-          .insertInto("purchaseOrderForceDeleteRequest")
-          .values({
-            companyId,
-            purchaseOrderId,
-            purchaseOrderReadableId: order.purchaseOrderId,
-            purchaseOrderStatus: order.status,
-            reason,
-            requestedBy: userId,
-            createdBy: userId
+    const opened = await ctx.transaction(async (tx) => {
+      const request = await tx.asSystem.pg
+        .insertInto("purchaseOrderForceDeleteRequest")
+        .values({
+          companyId,
+          purchaseOrderId,
+          purchaseOrderReadableId: order.purchaseOrderId,
+          purchaseOrderStatus: order.status,
+          reason,
+          requestedBy: userId,
+          createdBy: userId
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await tx.asSystem.pg
+        .insertInto("approvalRequest")
+        .values({
+          documentType: "purchaseOrderForceDelete",
+          documentId: request.id,
+          companyId,
+          requestedBy: userId,
+          approverId: approverId ?? null,
+          createdBy: userId
+        })
+        .execute();
+      return request;
+    });
+    if (opened.isErr()) {
+      return classify(opened.error.cause)?.kind === "duplicate"
+        ? new ConflictRefusal({
+            message:
+              "A force delete of this purchase order is already waiting for approval"
           })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await tx.asSystem.pg
-          .insertInto("approvalRequest")
-          .values({
-            documentType: "purchaseOrderForceDelete",
-            documentId: request.id,
-            companyId,
-            requestedBy: userId,
-            createdBy: userId
-          })
-          .execute();
-        return request;
-      });
-      if (!opened.data) {
-        return ctx.error("internal", "Failed to request the force delete");
-      }
-      requestId = opened.data.id;
-    } catch (err) {
-      return isUniqueViolation(err)
-        ? ctx.error(
-            "conflict",
-            "A force delete of this purchase order is already waiting for approval"
-          )
-        : ctx.error("internal", "Failed to request the force delete", err);
+        : new InternalFailure({
+            message: "Failed to request the force delete",
+            cause: opened.error.cause
+          });
     }
+    if (!opened.value) {
+      return new InternalFailure({
+        message: "Failed to request the force delete"
+      });
+    }
+    const requestId = opened.value.id;
 
     await service.auditForceDelete(ctx, {
       purchaseOrderId,
@@ -2602,10 +2737,23 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       event: "Requested",
       purchaseOrderId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds: notified
     });
 
-    return { requestId };
+    if (notified[0] === userId) {
+      const decided = await decidePurchaseOrderForceDelete(ctx, {
+        requestId,
+        decision: "approve"
+      });
+      return decided.isErr() ? decided.error : decided.value;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      purchaseOrderReadableId: order.purchaseOrderId
+    };
   }
 });
 
@@ -2645,7 +2793,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
   async run(ctx, { requestId, decision, notes }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -2659,7 +2807,8 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           requestId
         }
       );
-    if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    if (!isAdmin)
+      return new ForbiddenRefusal({ message: NOT_ADMIN_FORCE_DELETE });
 
     // Step 1 (approve): void the receipts, each in its own posting. Checked
     // first, so a caller who may not decide this request voids nothing; the
@@ -2678,177 +2827,204 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       });
     };
     if (decision === "approve") {
+      const readPending = () =>
+        system
+          .selectFrom("purchaseOrderForceDeleteRequest")
+          .select([
+            "status",
+            "requestedBy",
+            "purchaseOrderId",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
+          ])
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+      const pending = await readPending();
+      if (!pending) {
+        return new NotFoundRefusal({
+          message: "Force delete request not found"
+        });
+      }
+      const refusal = purchaseOrderForceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
+        userId,
+        approverIds
+      });
+      if (refusal) return new RuleRefusal({ message: refusal });
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
-      const pending = await system
-        .selectFrom("purchaseOrderForceDeleteRequest")
-        .select(["status", "requestedBy", "purchaseOrderId"])
-        .where("id", "=", requestId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst();
-      if (!pending) {
-        return ctx.error("notFound", "Force delete request not found");
-      }
       if (!claimed) {
-        return ctx.error(
-          "rule",
-          purchaseOrderForceDeleteApprovalRefusal({
-            status: pending.status,
-            requestedBy: pending.requestedBy,
-            userId,
-            isAdmin
-          }) ?? "This force delete request can no longer be approved"
-        );
+        const current = (await readPending()) ?? pending;
+        return new RuleRefusal({
+          message:
+            purchaseOrderForceDeleteApprovalRefusal({
+              status: current.status,
+              requestedBy: current.requestedBy,
+              approverId: current.approverId,
+              userId,
+              approverIds
+            }) ?? "This force delete request can no longer be approved"
+        });
       }
 
-      try {
-        if (pending.purchaseOrderId) {
-          const receipts = await service.getPurchaseOrderForceDeleteReceipts(
-            system,
-            { companyId, purchaseOrderId: pending.purchaseOrderId }
-          );
-          for (const receipt of receipts) {
-            if (receipt.status !== "Posted") continue;
-            const voided = await invokePosting(
-              ctx,
-              "post-receipt",
-              { type: "void" as const, receiptId: receipt.id },
-              postReceipt
+      const voiding = await Result.tryPromise({
+        try: async () => {
+          if (pending.purchaseOrderId) {
+            const receipts = await service.getPurchaseOrderForceDeleteReceipts(
+              system,
+              { companyId, purchaseOrderId: pending.purchaseOrderId }
             );
-            if (!voided.error) continue;
-            // Reversed by adjusting the stock out, in step 2.
-            if (
-              voided.error.status < 500 &&
-              (voided.error.message === INVENTORY_VOID_BEFORE_CUTOVER_ERROR ||
-                voided.error.message === RECEIPT_VOID_STOCK_MOVED_ERROR)
-            ) {
-              continue;
+            for (const receipt of receipts) {
+              if (receipt.status !== "Posted") continue;
+              const voided = await invokePosting(
+                ctx,
+                "post-receipt",
+                { type: "void" as const, receiptId: receipt.id },
+                postReceipt
+              );
+              if (!voided.error) continue;
+              // Reversed by adjusting the stock out, in step 2.
+              if (
+                voided.error.status < 500 &&
+                (voided.error.message === INVENTORY_VOID_BEFORE_CUTOVER_ERROR ||
+                  voided.error.message === RECEIPT_VOID_STOCK_MOVED_ERROR)
+              ) {
+                continue;
+              }
+              await release();
+              return voided.error.status < 500
+                ? new RuleRefusal({
+                    message: `${receipt.readableId} could not be reversed: ${voided.error.message}`
+                  })
+                : new InternalFailure({
+                    message: `Failed to reverse ${receipt.readableId}`,
+                    cause: voided.error
+                  });
             }
-            await release();
-            return voided.error.status < 500
-              ? ctx.error(
-                  "rule",
-                  `${receipt.readableId} could not be reversed: ${voided.error.message}`
-                )
-              : ctx.error(
-                  "internal",
-                  `Failed to reverse ${receipt.readableId}`,
-                  voided.error
-                );
           }
-        }
-        reversal = await service.resolveForceDeleteReversalAccounting(system, {
-          companyId,
-          userId
-        });
-      } catch (error) {
+          return service.resolveForceDeleteReversalAccounting(system, {
+            companyId,
+            userId
+          });
+        },
+        catch: (error) => error
+      });
+      if (voiding.isErr()) {
         await release();
-        throw error;
+        throw voiding.error;
       }
+      if (isServiceError(voiding.value)) return voiding.value;
+      reversal = voiding.value;
     }
 
-    const settled = await ctx
-      .transaction(async (tx) => {
-        const db = tx.asSystem.pg;
-        const request = await db
-          .selectFrom("purchaseOrderForceDeleteRequest")
-          .select([
-            "id",
-            "status",
-            "requestedBy",
-            "purchaseOrderId",
-            "purchaseOrderReadableId",
-            "decidedBy"
-          ])
-          .where("id", "=", requestId)
-          .where("companyId", "=", companyId)
-          .forUpdate()
-          .executeTakeFirst();
-        if (!request) {
-          return ctx.error("notFound", "Force delete request not found");
-        }
-        if (decision === "approve") {
-          if (request.status !== "Approving" || request.decidedBy !== userId) {
-            return ctx.error(
-              "conflict",
+    const settled = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg;
+      const request = await db
+        .selectFrom("purchaseOrderForceDeleteRequest")
+        .select([
+          "id",
+          "status",
+          "requestedBy",
+          "purchaseOrderId",
+          "purchaseOrderReadableId",
+          "decidedBy",
+          designatedApproverId(
+            "purchaseOrderForceDelete",
+            "purchaseOrderForceDeleteRequest.id"
+          )
+        ])
+        .where("id", "=", requestId)
+        .where("companyId", "=", companyId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!request) {
+        return new NotFoundRefusal({
+          message: "Force delete request not found"
+        });
+      }
+      if (decision === "approve") {
+        if (request.status !== "Approving" || request.decidedBy !== userId) {
+          return new ConflictRefusal({
+            message:
               "This force delete request is no longer being approved by you"
-            );
-          }
-        } else {
-          const refusal = purchaseOrderForceDeleteApprovalRefusal({
-            status: request.status,
-            requestedBy: request.requestedBy,
-            userId,
-            isAdmin
           });
-          if (refusal) return ctx.error("rule", refusal);
+        }
+      } else {
+        const refusal = purchaseOrderForceDeleteApprovalRefusal({
+          status: request.status,
+          requestedBy: request.requestedBy,
+          approverId: request.approverId,
+          userId,
+          approverIds
+        });
+        if (refusal) return new RuleRefusal({ message: refusal });
+      }
+
+      const approval = await db
+        .selectFrom("approvalRequest")
+        .select("id")
+        .where("documentType", "=", "purchaseOrderForceDelete")
+        .where("documentId", "=", requestId)
+        .where("companyId", "=", companyId)
+        .where("status", "=", "Pending")
+        .forUpdate()
+        .executeTakeFirst();
+      if (!approval) {
+        return new ConflictRefusal({
+          message: "This force delete request is no longer waiting for approval"
+        });
+      }
+
+      const now = datetime.timestamp();
+      const decided = decision === "approve" ? "Approved" : "Rejected";
+      if (decision === "approve") {
+        const purchaseOrderId = request.purchaseOrderId;
+        const order = purchaseOrderId
+          ? await db
+              .selectFrom("purchaseOrder")
+              .select("id")
+              .where("id", "=", purchaseOrderId)
+              .where("companyId", "=", companyId)
+              .forUpdate()
+              .executeTakeFirst()
+          : undefined;
+        if (!purchaseOrderId || !order) {
+          return new ConflictRefusal({
+            message: "This purchase order no longer exists"
+          });
         }
 
-        const approval = await db
-          .selectFrom("approvalRequest")
-          .select("id")
-          .where("documentType", "=", "purchaseOrderForceDelete")
-          .where("documentId", "=", requestId)
-          .where("companyId", "=", companyId)
-          .where("status", "=", "Pending")
-          .forUpdate()
-          .executeTakeFirst();
-        if (!approval) {
-          return ctx.error(
-            "conflict",
-            "This force delete request is no longer waiting for approval"
-          );
+        // Step 2: reverse what the void left, and delete the drafts.
+        if (!reversal) throw new Error("Force delete accounting not resolved");
+        await assertPostingStatusUnchanged(
+          db,
+          companyId,
+          reversal.accounting.postingStatus
+        );
+        const receipts = await service.getPurchaseOrderForceDeleteReceipts(db, {
+          companyId,
+          purchaseOrderId,
+          lock: true
+        });
+        const reversible = await service.forceDeleteReceiptRefusal(db, {
+          companyId,
+          receipts,
+          afterVoid: true
+        });
+        if (reversible.refusal !== null) {
+          return new RuleRefusal({ message: reversible.refusal });
         }
-
-        const now = datetime.timestamp();
-        const decided = decision === "approve" ? "Approved" : "Rejected";
-        if (decision === "approve") {
-          const purchaseOrderId = request.purchaseOrderId;
-          const order = purchaseOrderId
-            ? await db
-                .selectFrom("purchaseOrder")
-                .select("id")
-                .where("id", "=", purchaseOrderId)
-                .where("companyId", "=", companyId)
-                .forUpdate()
-                .executeTakeFirst()
-            : undefined;
-          if (!purchaseOrderId || !order) {
-            return ctx.error(
-              "conflict",
-              "This purchase order no longer exists"
-            );
-          }
-
-          // Step 2: reverse what the void left, and delete the drafts.
-          if (!reversal)
-            throw new Error("Force delete accounting not resolved");
-          await assertPostingStatusUnchanged(
-            db,
-            companyId,
-            reversal.accounting.postingStatus
-          );
-          const receipts = await service.getPurchaseOrderForceDeleteReceipts(
-            db,
-            {
-              companyId,
-              purchaseOrderId,
-              lock: true
-            }
-          );
-          const reversible = await service.forceDeleteReceiptRefusal(db, {
-            companyId,
-            receipts,
-            afterVoid: true
-          });
-          if (reversible.refusal !== null) {
-            return ctx.error("rule", reversible.refusal);
-          }
-          const plan = reversible.plan;
-          try {
-            await service.reverseReceiptsByAdjustment(db, {
+        const plan = reversible.plan;
+        const adjusted = await Result.tryPromise({
+          try: () =>
+            service.reverseReceiptsByAdjustment(db, {
               companyId,
               userId,
               purchaseOrderId,
@@ -2858,94 +3034,100 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
               ),
               removals: plan.removals,
               reversal
-            });
-          } catch (error) {
-            // A stock rule raised by the database (held stock, a picked Put
-            // Away): a refusal in words for the person, as the void gives it.
-            const raised = raisedMessage(error);
-            if (raised) {
-              return ctx.error("rule", `Cannot force delete: ${raised}`);
-            }
-            if (error instanceof InvalidInputError) {
-              return ctx.error("rule", error.message);
-            }
-            throw error;
+            }),
+          catch: (error) => error
+        });
+        if (adjusted.isErr()) {
+          // A stock rule raised by the database (held stock, a picked Put
+          // Away): a refusal in words for the person, as the void gives it.
+          if (
+            isServiceError(adjusted.error) &&
+            adjusted.error.category === "validation"
+          ) {
+            return new RuleRefusal({ message: adjusted.error.message });
           }
-          const drafts = receipts.filter(
-            (receipt) => receipt.status === "Draft"
-          );
-          if (drafts.length > 0) {
-            await db
-              .deleteFrom("receipt")
-              .where("companyId", "=", companyId)
-              .where(
-                "id",
-                "in",
-                drafts.map((receipt) => receipt.id)
-              )
-              .where("status", "=", "Draft")
-              .execute();
-          }
-
-          const blocked = purchaseOrderForceDeleteBlockerMessage(
-            await service.getPurchaseOrderForceDeleteBlockers(db, {
-              companyId,
-              purchaseOrderId
-            })
-          );
-          if (blocked) return ctx.error("rule", blocked);
-        }
-
-        await db
-          .updateTable("approvalRequest")
-          .set({
-            status: decided,
-            decisionBy: userId,
-            decisionAt: now,
-            decisionNotes: notes || null,
-            updatedBy: userId,
-            updatedAt: now
-          })
-          .where("id", "=", approval.id)
-          .where("companyId", "=", companyId)
-          .execute();
-        await db
-          .updateTable("purchaseOrderForceDeleteRequest")
-          .set({
-            status: decision === "approve" ? "Executed" : "Rejected",
-            decidedBy: userId,
-            decidedAt: now,
-            decisionNotes: notes || null,
-            updatedBy: userId,
-            updatedAt: now
-          })
-          .where("id", "=", requestId)
-          .where("companyId", "=", companyId)
-          .execute();
-
-        if (decision === "approve" && request.purchaseOrderId) {
-          await service.cancelPendingApprovals(db, {
-            companyId,
-            userId,
-            purchaseOrderIds: [request.purchaseOrderId]
+          return new InternalFailure({
+            message: "Cannot force delete",
+            cause: adjusted.error
           });
+        }
+        const drafts = receipts.filter((receipt) => receipt.status === "Draft");
+        if (drafts.length > 0) {
           await db
-            .deleteFrom("purchaseOrder")
-            .where("id", "=", request.purchaseOrderId)
+            .deleteFrom("receipt")
             .where("companyId", "=", companyId)
+            .where(
+              "id",
+              "in",
+              drafts.map((receipt) => receipt.id)
+            )
+            .where("status", "=", "Draft")
             .execute();
         }
-        return request;
-      })
-      .catch(async (error: unknown) => {
-        await release();
-        throw error;
-      });
-    if (settled.error) {
+
+        const blocked = purchaseOrderForceDeleteBlockerMessage(
+          await service.getPurchaseOrderForceDeleteBlockers(db, {
+            companyId,
+            purchaseOrderId
+          })
+        );
+        if (blocked) return new RuleRefusal({ message: blocked });
+      }
+
+      await db
+        .updateTable("approvalRequest")
+        .set({
+          status: decided,
+          decisionBy: userId,
+          decisionAt: now,
+          decisionNotes: notes || null,
+          updatedBy: userId,
+          updatedAt: now
+        })
+        .where("id", "=", approval.id)
+        .where("companyId", "=", companyId)
+        .where("status", "in", approvalRequestStatus.from(decided))
+        .execute();
+      await db
+        .updateTable("purchaseOrderForceDeleteRequest")
+        .set({
+          status: decision === "approve" ? "Executed" : "Rejected",
+          decidedBy: userId,
+          decidedAt: now,
+          decisionNotes: notes || null,
+          updatedBy: userId,
+          updatedAt: now
+        })
+        .where("id", "=", requestId)
+        .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseOrderForceDeleteRequestStatus.from(
+            decision === "approve" ? "Executed" : "Rejected"
+          )
+        )
+        .execute();
+
+      if (decision === "approve" && request.purchaseOrderId) {
+        await service.cancelPendingApprovals(db, {
+          companyId,
+          userId,
+          purchaseOrderIds: [request.purchaseOrderId]
+        });
+        await db
+          .deleteFrom("purchaseOrder")
+          .where("id", "=", request.purchaseOrderId)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
+      return request;
+    });
+    if (settled.isErr()) {
       await release();
       return settled.error;
     }
-    const request = settled.data;
+    const request = settled.value;
     const status = decision === "approve" ? "Executed" : "Rejected";
     // Read before the delete, so it still names the order.
     const purchaseOrderId = request.purchaseOrderId ?? "";
@@ -3006,16 +3188,18 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!request) {
-        return ctx.error("notFound", "Force delete request not found");
+        return new NotFoundRefusal({
+          message: "Force delete request not found"
+        });
       }
-      const refusal = purchaseOrderForceDeleteWithdrawRefusal({
+      const why = purchaseOrderForceDeleteWithdrawRefusal({
         intent: "cancel",
         status: request.status,
         requestedBy: request.requestedBy,
         userId,
         isAdmin
       });
-      if (refusal) return ctx.error(isAdmin ? "rule" : "forbidden", refusal);
+      if (why) return refusal(isAdmin ? "rule" : "forbidden", { message: why });
 
       const now = datetime.timestamp();
       await db
@@ -3029,6 +3213,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         })
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseOrderForceDeleteRequestStatus.from("Cancelled")
+        )
         .execute();
       await db
         .updateTable("approvalRequest")
@@ -3036,14 +3225,18 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .where("documentType", "=", "purchaseOrderForceDelete")
         .where("documentId", "=", requestId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Pending")
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Cancelled", ["Pending"])
+        )
         .execute();
       return request;
     });
-    if (settled.error) return settled.error;
+    if (settled.isErr()) return settled.error;
 
     await service.auditForceDelete(ctx, {
-      purchaseOrderId: settled.data.purchaseOrderId ?? requestId,
+      purchaseOrderId: settled.value.purchaseOrderId ?? requestId,
       requestId,
       operation: "UPDATE",
       diff: { status: { old: "Pending", new: "Cancelled" } }
@@ -3065,11 +3258,12 @@ const MRP_SUPPLY_STATUSES = new Set<string>([
  * @remarks
  * Moves the order back to Draft (from the order page) or Planned (from the
  * planning pages: Draft is not MRP supply). Reopening a released order needs
- * Full on Purchase Orders. Pending approval requests are cancelled; an order
- * that needs approval can be reopened only by its requester or an approver.
- * With `createRevision`, a released order is reopened as its next revision
- * (refused for an order never released). Reopening to Planned runs MRP for
- * the order unless it already was supply.
+ * Full on Purchase Orders. An order in Needs Approval can be reopened only by
+ * its requester or an approver. Pending approval requests are cancelled only
+ * when the order was Needs Approval or Closed. With `createRevision`, a
+ * released order is reopened as its next revision (refused for an order never
+ * released). Reopening to Planned runs MRP for the order unless it already was
+ * supply.
  *
  * @mcp
  */
@@ -3092,13 +3286,13 @@ export const reopenPurchaseOrder = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (current.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the purchase order",
-        current.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the purchase order",
+        cause: current.error
+      });
     }
-    if (!current.data) return ctx.error("notFound", "Purchase order not found");
+    if (!current.data)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
     const currentStatus = current.data.status;
 
     // Checked BEFORE the approvals are cancelled below: a request about to
@@ -3111,16 +3305,18 @@ export const reopenPurchaseOrder = defineServiceFn({
         orderDate: current.data.orderDate
       })
     ) {
-      return ctx.error("rule", "Only a released purchase order can be revised");
+      return new RuleRefusal({
+        message: "Only a released purchase order can be revised"
+      });
     }
     if (
       isPurchaseOrderLocked(currentStatus) &&
       !ctx.can({ "purchasing.purchaseOrders": "Full" })
     ) {
-      return ctx.error(
-        "forbidden",
-        "Reopening a released purchase order needs permission to delete purchase orders"
-      );
+      return new ForbiddenRefusal({
+        message:
+          "Reopening a released purchase order needs permission to delete purchase orders"
+      });
     }
 
     if (currentStatus === "Needs Approval") {
@@ -3134,11 +3330,10 @@ export const reopenPurchaseOrder = defineServiceFn({
         .limit(1)
         .maybeSingle();
       if (latest.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the approval requests",
-          latest.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the approval requests",
+          cause: latest.error
+        });
       }
       // Only the requester or an approver: anyone else would bypass the
       // approval by reopening.
@@ -3155,55 +3350,58 @@ export const reopenPurchaseOrder = defineServiceFn({
           userId
         ))
       ) {
-        return ctx.error(
-          "forbidden",
-          "You do not have permission to reopen this purchase order"
-        );
+        return new ForbiddenRefusal({
+          message: "You do not have permission to reopen this purchase order"
+        });
       }
     }
     // One transaction: a reopen that fails leaves the requests pending.
-    const reopened = await ctx
-      .transaction(async (tx) => {
-        if (currentStatus === "Needs Approval" || currentStatus === "Closed") {
-          await service.cancelPendingApprovals(tx.asSystem.pg, {
-            companyId,
-            userId,
-            purchaseOrderIds: [purchaseOrderId]
-          });
-        }
-        if (!createRevision) {
-          await service.setPurchaseOrderStatus(tx.asSystem.pg, {
-            id: purchaseOrderId,
-            companyId,
-            status,
-            assignee: undefined,
-            updatedBy: userId
-          });
-          return false;
-        }
-        const rows = await service.reopenPurchaseOrderAsRevision(
-          tx.asSystem.pg,
-          { id: purchaseOrderId, companyId, updatedBy: userId, status }
-        );
+    const reopened = await ctx.transaction(async (tx) => {
+      if (currentStatus === "Needs Approval" || currentStatus === "Closed") {
+        await service.cancelPendingApprovals(tx.asSystem.pg, {
+          companyId,
+          userId,
+          purchaseOrderIds: [purchaseOrderId]
+        });
+      }
+      if (!createRevision) {
+        const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+          id: purchaseOrderId,
+          companyId,
+          status,
+          assignee: undefined,
+          updatedBy: userId
+        });
         return rows === 0
-          ? tx.error(
-              "conflict",
-              "Only a released purchase order can be revised"
-            )
-          : true;
-      })
-      .catch((err) =>
-        ctx.error(
-          "internal",
-          createRevision
-            ? "Failed to create revision"
-            : "Failed to update purchasing order status",
-          err
-        )
-      );
-    if (reopened instanceof CarbonError) return reopened;
-    if (reopened.error) return reopened.error;
-    if (reopened.data) return { purchaseOrderId, status, revision: true };
+          ? new RuleRefusal({
+              message: purchaseOrderStatus.refusal(currentStatus, status)
+            })
+          : false;
+      }
+      const rows = await service.reopenPurchaseOrderAsRevision(tx.asSystem.pg, {
+        id: purchaseOrderId,
+        companyId,
+        updatedBy: userId,
+        status
+      });
+      return rows === 0
+        ? new ConflictRefusal({
+            message: "Only a released purchase order can be revised"
+          })
+        : true;
+    });
+    if (reopened.isErr()) {
+      return reopened.error.category === "internal"
+        ? new InternalFailure({
+            message: createRevision
+              ? "Failed to create revision"
+              : "Failed to update purchasing order status",
+            cause: reopened.error.cause
+          })
+        : reopened.error;
+    }
+
+    if (reopened.value) return { purchaseOrderId, status, revision: true };
 
     // Planned makes the lines MRP supply. An order that already was supply
     // changes nothing MRP reads, so the reopen does not wait on a run.
@@ -3220,12 +3418,12 @@ export const reopenPurchaseOrder = defineServiceFn({
 });
 
 /**
- * Close a purchase order.
+ * Close a purchase order and cancel its pending approvals.
  *
  * @remarks
  * Sets the order Closed and clears its assignee; nothing more is received or
- * invoiced against it. Its pending approval requests are cancelled. Needs
- * permission to update and to delete purchase orders.
+ * invoiced against it. Needs permission to update and to delete purchase
+ * orders.
  *
  * @mcp destructive
  */
@@ -3241,31 +3439,40 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
     if (owned) return owned;
 
     // One transaction: a close that fails leaves the requests pending.
-    const closed = await ctx
-      .transaction(async (tx) => {
-        const requests = await service.cancelPendingApprovals(tx.asSystem.pg, {
-          companyId: ctx.company.id,
-          userId: ctx.auditUserId,
-          purchaseOrderIds: [purchaseOrderId]
+    const closed = await ctx.transaction(async (tx) => {
+      const requests = await service.cancelPendingApprovals(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        purchaseOrderIds: [purchaseOrderId]
+      });
+      const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+        id: purchaseOrderId,
+        companyId: ctx.company.id,
+        status: "Closed",
+        assignee: null,
+        updatedBy: ctx.auditUserId
+      });
+      if (rows === 0) {
+        return new RuleRefusal({
+          message: purchaseOrderStatus.refusal(null, "Closed")
         });
-        await service.setPurchaseOrderStatus(tx.asSystem.pg, {
-          id: purchaseOrderId,
-          companyId: ctx.company.id,
-          status: "Closed",
-          assignee: null,
-          updatedBy: ctx.auditUserId
-        });
-        return requests.length;
-      })
-      .catch((err) =>
-        ctx.error("internal", "Failed to update purchasing order status", err)
-      );
-    if (closed instanceof CarbonError) return closed;
-    if (closed.data) {
+      }
+      return requests.length;
+    });
+    if (closed.isErr()) {
+      return closed.error.category === "internal"
+        ? new InternalFailure({
+            message: "Failed to update purchasing order status",
+            cause: closed.error.cause
+          })
+        : closed.error;
+    }
+
+    if (closed.value) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
         purchaseOrderId,
-        count: closed.data
+        count: closed.value
       });
     }
     return { purchaseOrderId };
@@ -3275,26 +3482,36 @@ const purchaseOrderNotification = {
   notification: z.enum(["Email", "None"]).optional(),
   supplierContact: z.string().optional(),
   cc: z.array(z.string()).optional(),
+  /** Gets a copy the other recipients can't see. */
+  bcc: z.array(z.string()).optional(),
   /** The PDF's and email's locale (BCP 47); en-US when absent. */
   locale: z.string().optional()
 };
 
 /**
- * Finalize a purchase order.
+ * Release a purchase order, or send it for approval.
  *
  * @remarks
- * Refused when the company requires a reachable supplier contact and the
- * supplier has none, or requires approved suppliers and this one is not
- * Active. The order gets its status from its lines and today's order date.
- * When the company's approval rule covers its total (a planning order skips
- * it if the company allows), it goes to Needs Approval instead: an approval
- * request is opened and the approvers notified, and nothing else happens
- * until it is approved. Otherwise the supplier prices are updated (when the
- * company does that on finalize), the PDF is stored as a document, and with
- * `notification` Email the supplier contact gets it with the interaction's
- * files and the default attachments (refused over the attachment limit).
- * Every line charged to a project is checked against the project's budget
- * as a new commitment: a Block project refuses the finalize, a Warn project
+ * Refused when the order has no lines, when the company requires a promised
+ * date and a line has neither its own nor the order's, when the company
+ * requires a reachable supplier contact and the supplier has none, or when it
+ * requires approved suppliers and this one is not Active. The order gets its
+ * status from its lines and today's order date.
+ *
+ * When the company's approval rule covers its total (a planning order skips it
+ * if the company allows), it goes to Needs Approval instead: an approval
+ * request is opened and the approvers notified, and nothing else happens until
+ * it is approved.
+ *
+ * Otherwise the order is released first. Then the supplier prices are updated
+ * (when the company does that on finalize), the PDF is stored as a document,
+ * and with `notification` Email the supplier contact gets it with the
+ * interaction's files and the default attachments. A failure of the PDF, an
+ * email error or going over the attachment limit comes back as an error, but
+ * the order stays released.
+ *
+ * Every line charged to a project is checked against the project's budget as a
+ * new commitment: a Block project refuses the finalize, a Warn project
  * finalizes and the overrun comes back as `budgetWarning`.
  *
  * @mcp
@@ -3312,8 +3529,12 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
 
   async run(
     ctx,
-    { purchaseOrderId, notification, supplierContact, cc, locale }
+    { purchaseOrderId, notification, supplierContact, cc, bcc, locale }
   ) {
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -3323,14 +3544,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       purchaseOrderId
     );
     if (purchaseOrder.error) {
-      return ctx.error(
-        "internal",
-        "Failed to get purchase order",
-        purchaseOrder.error
-      );
+      return new InternalFailure({
+        message: "Failed to get purchase order",
+        cause: purchaseOrder.error
+      });
     }
     if (purchaseOrder.data.companyId !== companyId) {
-      return ctx.error("notFound", "Purchase order not found");
+      return new NotFoundRefusal({ message: "Purchase order not found" });
     }
 
     const line = await ctx.asSystem.pg
@@ -3341,14 +3561,16 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       .limit(1)
       .executeTakeFirst();
     if (!line) {
-      return ctx.error(
-        "rule",
-        "Add at least one line before you finalize this purchase order."
-      );
+      return new RuleRefusal({
+        message:
+          "Add at least one line before you finalize this purchase order."
+      });
     }
 
     if (notification === "Email" && !supplierContact) {
-      return ctx.error("validation", "Supplier contact is required for email");
+      return new ValidationRefusal({
+        message: "Supplier contact is required for email"
+      });
     }
 
     if (
@@ -3360,10 +3582,10 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         companyId
       ))
     ) {
-      return ctx.error(
-        "validation",
-        "The supplier contact has no email address. Pick another contact, or send without email."
-      );
+      return new ValidationRefusal({
+        message:
+          "The supplier contact has no email address. Pick another contact, or send without email."
+      });
     }
 
     const contactRule = await checkPartyContactRequirement(
@@ -3371,13 +3593,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       companyId,
       { kind: "supplier", id: purchaseOrder.data.supplierId }
     );
-    if (contactRule) return ctx.error("rule", contactRule);
+    if (contactRule) return new RuleRefusal({ message: contactRule });
 
     const promisedDateRule = await service.requiredPromisedDateRefusal(
       ctx,
       purchaseOrderId
     );
-    if (promisedDateRule) return ctx.error("rule", promisedDateRule);
+    if (promisedDateRule) return new RuleRefusal({ message: promisedDateRule });
 
     if (
       purchaseOrder.data.supplierId &&
@@ -3388,10 +3610,9 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         purchaseOrder.data.supplierId
       );
       if (supplier.data?.status !== "Active") {
-        return ctx.error(
-          "rule",
-          "Cannot finalize: supplier is not approved (Active)"
-        );
+        return new RuleRefusal({
+          message: "Cannot finalize: supplier is not approved (Active)"
+        });
       }
     }
 
@@ -3462,7 +3683,8 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         }))
       }
     );
-    if (budget.status === "block") return ctx.error("rule", budget.message);
+    if (budget.status === "block")
+      return new RuleRefusal({ message: budget.message });
     const budgetWarning = budget.status === "warn" ? budget.message : null;
 
     // The PDF, the email and the prices wait for the approval. The order is
@@ -3472,31 +3694,37 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       const orderDate = datetime
         .today(await getCompanyTimeZone(system, companyId))
         .toString();
-      const submitted = await ctx
-        .transaction((tx) =>
-          service.submitPurchaseOrderForApproval(tx.asSystem.pg, {
-            id: purchaseOrderId,
-            companyId,
-            userId,
-            amount,
-            orderDate
-          })
-        )
-        .catch((err) =>
-          ctx.error(
-            "internal",
-            "Failed to submit the purchase order for approval",
-            err
-          )
-        );
-      if (submitted instanceof CarbonError) return submitted;
+      const submitted = await ctx.transaction((tx) =>
+        service.submitPurchaseOrderForApproval(tx.asSystem.pg, {
+          id: purchaseOrderId,
+          companyId,
+          userId,
+          amount,
+          orderDate
+        })
+      );
+      if (submitted.isErr()) {
+        const { category, cause } = submitted.error;
+        if (category === "validation") {
+          return new RuleRefusal({
+            message: submitted.error.message,
+            cause: submitted.error
+          });
+        }
+        return category === "internal"
+          ? new InternalFailure({
+              message: "Failed to submit the purchase order for approval",
+              cause
+            })
+          : submitted.error;
+      }
       trackWorkEvent(
         "purchase_order_finalized",
         { companyId, userId, purchaseOrderId, stage: "gated" },
         { discriminator: "gated" }
       );
 
-      if (submitted.data) {
+      if (submitted.value) {
         const rule = await getApprovalRuleByAmount(
           system,
           "purchaseOrder",
@@ -3507,18 +3735,23 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           ? await getApproverUserIdsForRule(system, rule.data)
           : [];
         if (approverIds.length > 0) {
-          await trigger("notify", {
-            event: NotificationEvent.ApprovalRequested,
-            companyId,
-            documentId: purchaseOrderId,
-            documentType: "purchaseOrder",
-            recipient: { type: "users", userIds: approverIds },
-            from: userId
-          }).catch((e) =>
+          const notified = await Result.tryPromise({
+            try: () =>
+              trigger("notify", {
+                event: NotificationEvent.ApprovalRequested,
+                companyId,
+                documentId: purchaseOrderId,
+                documentType: "purchaseOrder",
+                recipient: { type: "users", userIds: approverIds },
+                from: userId
+              }),
+            catch: (error) => error
+          });
+          if (notified.isErr()) {
             logger.error("Failed to trigger approval notification", {
-              error: e
-            })
-          );
+              error: notified.error
+            });
+          }
         }
       }
       return { purchaseOrderId, needsApproval: true, budgetWarning };
@@ -3530,11 +3763,16 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       userId
     );
     if (finalize.error) {
-      return ctx.error(
-        "internal",
-        "Failed to finalize purchase order",
-        finalize.error
-      );
+      return isServiceError(finalize.error) &&
+        finalize.error.category === "validation"
+        ? new RuleRefusal({
+            message: finalize.error.message,
+            cause: finalize.error
+          })
+        : new InternalFailure({
+            message: "Failed to finalize purchase order",
+            cause: finalize.error
+          });
     }
     trackWorkEvent(
       "purchase_order_finalized",
@@ -3548,70 +3786,78 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       purchaseOrder: purchaseOrder.data,
       locale: locale ?? "en-US"
     });
-    if (pdf instanceof CarbonError) return pdf;
+    if (isServiceError(pdf)) return pdf;
 
     if (notification === "Email" && supplierContact) {
-      try {
-        const email = await service.purchaseOrderEmail(ctx, {
-          purchaseOrderId,
-          supplierContactId: supplierContact,
-          locale: locale ?? "en-US"
-        });
-        if (email) {
-          const interactionId = email.purchaseOrder.supplierInteractionId;
-          const defaults = await service.getDefaultAttachmentsForPO(system, {
-            companyId,
-            supplierId: email.purchaseOrder.supplierId ?? null,
-            itemIds: [
-              ...new Set(
-                email.lines.flatMap((line) =>
-                  line.itemId ? [line.itemId] : []
-                )
-              )
-            ]
+      const sent = await Result.tryPromise({
+        try: async () => {
+          const email = await service.purchaseOrderEmail(ctx, {
+            purchaseOrderId,
+            supplierContactId: supplierContact,
+            locale: locale ?? "en-US"
           });
-          const attachments = [
-            ...(await service.signedAttachments(system, companyId, [
-              { filename: pdf.fileName, path: pdf.path }
-            ])),
-            ...(interactionId
-              ? await service.interactionAttachments(
-                  system,
-                  companyId,
-                  interactionId,
-                  { withoutPurchaseOrderPdfs: true }
-                )
-              : []),
-            ...(await service.signedAttachments(
-              system,
+          if (email) {
+            const interactionId = email.purchaseOrder.supplierInteractionId;
+            const defaults = await service.getDefaultAttachmentsForPO(system, {
               companyId,
-              defaults.map((file) => ({ filename: file.name, path: file.path }))
-            ))
-          ];
-          const totalKb = attachments.length
-            ? pdf.size + defaults.reduce((sum, r) => sum + (r.size ?? 0), 0)
-            : 0;
-          if (totalKb > PO_EMAIL_ATTACHMENT_LIMIT_MB * 1024) {
-            return ctx.error(
-              "rule",
-              `Total attachments exceed ${PO_EMAIL_ATTACHMENT_LIMIT_MB} MB limit`
-            );
+              supplierId: email.purchaseOrder.supplierId ?? null,
+              itemIds: [
+                ...new Set(
+                  email.lines.flatMap((line) =>
+                    line.itemId ? [line.itemId] : []
+                  )
+                )
+              ]
+            });
+            const attachments = [
+              ...(await service.signedAttachments(system, companyId, [
+                { filename: pdf.fileName, path: pdf.path }
+              ])),
+              ...(interactionId
+                ? await service.interactionAttachments(
+                    system,
+                    companyId,
+                    interactionId,
+                    { withoutPurchaseOrderPdfs: true }
+                  )
+                : []),
+              ...(await service.signedAttachments(
+                system,
+                companyId,
+                defaults.map((file) => ({
+                  filename: file.name,
+                  path: file.path
+                }))
+              ))
+            ];
+            const totalKb = attachments.length
+              ? pdf.size + defaults.reduce((sum, r) => sum + (r.size ?? 0), 0)
+              : 0;
+            if (totalKb > PO_EMAIL_ATTACHMENT_LIMIT_MB * 1024) {
+              return new RuleRefusal({
+                message: `Total attachments exceed ${PO_EMAIL_ATTACHMENT_LIMIT_MB} MB limit`
+              });
+            }
+            await trigger("send-email", {
+              document: true,
+              to: email.to,
+              cc: cc?.length ? cc : undefined,
+              bcc: bcc?.length ? bcc : undefined,
+              from: email.from,
+              subject: email.subject,
+              html: email.html,
+              text: email.text,
+              attachments: attachments.length ? attachments : undefined,
+              companyId
+            });
           }
-          await trigger("send-email", {
-            document: true,
-            to: email.to,
-            cc: cc?.length ? cc : undefined,
-            from: email.from,
-            subject: email.subject,
-            html: email.html,
-            text: email.text,
-            attachments: attachments.length ? attachments : undefined,
-            companyId
-          });
-        }
-      } catch (err) {
-        return ctx.error("internal", "Failed to send email", err);
-      }
+          return null;
+        },
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to send email", cause })
+      });
+      if (sent.isErr()) return sent.error;
+      if (sent.value) return sent.value;
     }
     return { purchaseOrderId, needsApproval: false, budgetWarning };
   }
@@ -3648,156 +3894,145 @@ export const decidePurchaseOrderApproval = defineServiceFn({
   permission: { "purchasing.purchaseOrders": "Edit" },
 
   async run(ctx, input) {
-    const { purchaseOrderId, approvalRequestId, decision } = input;
-    const system = ctx.asSystem.supabase;
-    const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
-
+    // Only an approval emails the supplier.
+    if (input.decision === "Approved" && input.notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const request = await getLatestApprovalRequestForDocument(
-      system,
+      ctx.asSystem.supabase,
       "purchaseOrder",
-      purchaseOrderId
+      input.purchaseOrderId
     );
     // The request must be this order's pending one AND this company's.
     if (
       !request.data ||
-      request.data.id !== approvalRequestId ||
-      request.data.companyId !== companyId
+      request.data.id !== input.approvalRequestId ||
+      request.data.companyId !== ctx.company.id
     ) {
-      return ctx.error("notFound", "Approval request not found");
+      return new NotFoundRefusal({ message: "Approval request not found" });
     }
-    const canApprove = await canApproveRequest(
-      system,
-      {
-        amount: request.data.amount,
-        documentType: request.data.documentType,
-        companyId
-      },
-      userId
-    );
-    if (!canApprove) {
-      return ctx.error(
-        "forbidden",
-        "You do not have permission to approve this request"
-      );
-    }
-
-    // The date can be cleared while the order waits for approval.
-    if (decision === "Approved") {
-      const promisedDateRule = await service.requiredPromisedDateRefusal(
-        ctx,
-        purchaseOrderId
-      );
-      if (promisedDateRule) return ctx.error("rule", promisedDateRule);
-    }
-
-    if (
-      decision === "Approved" &&
-      input.notification === "Email" &&
-      !input.supplierContact
-    ) {
-      return ctx.error("validation", "Supplier contact is required for email");
-    }
-
-    if (
-      decision === "Approved" &&
-      input.notification === "Email" &&
-      input.supplierContact &&
-      !(await service.supplierContactHasEmail(
-        system,
-        input.supplierContact,
-        companyId
-      ))
-    ) {
-      return ctx.error(
-        "validation",
-        "The supplier contact has no email address. Pick another contact, or send without email."
-      );
-    }
-
-    // An edit's rejection puts back the version that was approved.
-    const rejected =
-      decision === "Rejected"
-        ? await service.rejectPurchaseOrderApproval(ctx.asSystem.pg, {
-            approvalRequestId,
-            purchaseOrderId,
-            companyId,
-            userId
-          })
-        : null;
-    const decided =
-      rejected ??
-      (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));
-    if (decided.error && "code" in decided.error) {
-      return ctx.error("validation", decided.error.message);
-    }
-    if (decided.error) {
-      return ctx.error(
-        "internal",
-        decided.error.message ?? "Failed to process approval decision",
-        decided.error
-      );
-    }
-
-    const event =
-      decision === "Approved"
-        ? NotificationEvent.ApprovalApproved
-        : NotificationEvent.ApprovalRejected;
-    const requestedBy = request.data.requestedBy;
-    if (requestedBy && requestedBy !== userId) {
-      await trigger("notify", {
-        event,
-        companyId,
-        documentId: purchaseOrderId,
-        documentType: "purchaseOrder",
-        recipient: { type: "user", userId: requestedBy },
-        from: userId
-      }).catch((e) =>
-        logger.error("Failed to trigger approval decision notification", {
-          error: e
-        })
-      );
-    }
-    // The approvers of every lower tier see spend that bypassed their tier.
-    try {
-      const lowerTier = await getLowerTierApproverUserIds(
-        system,
-        "purchaseOrder",
-        companyId,
-        request.data.amount ?? undefined
-      );
-      const recipients = lowerTier.filter(
-        (id) => id !== requestedBy && id !== userId
-      );
-      if (recipients.length > 0) {
-        await trigger("notify", {
-          event,
-          companyId,
-          documentId: purchaseOrderId,
-          documentType: "purchaseOrder",
-          recipient: { type: "users", userIds: recipients },
-          from: userId
-        });
-      }
-    } catch (e) {
-      logger.error(
-        "Failed to trigger lower-tier spend notification for purchase order",
-        { error: e }
-      );
-    }
-
-    if (decision === "Approved") {
-      await service.releaseApprovedPurchaseOrder(ctx, input);
-    }
-    // The rejection stands; the order is Rejected with the edit's values, and
-    // someone has to correct the lines or reopen it.
-    const warning =
-      rejected?.data?.versionKept && !rejected.data.restored
-        ? "Rejected, but the approved version could not be put back, so the order is Rejected with the edited values. Correct the lines, or reopen it."
-        : null;
-    return { purchaseOrderId, decision, warning };
+    return service.decidePendingPurchaseOrderRequest(ctx, request.data, input);
   }
 });
+
+/**
+ * Approve the pending approval requests of several purchase orders.
+ *
+ * @remarks
+ * Each order is decided on its own as `decidePurchaseOrderApproval` decides
+ * it, without emailing the supplier. An order with no pending request, one
+ * above the caller's approval tier, one decided by someone else meanwhile, or
+ * (with `approvalRequestIds`) one whose pending request is not among those the
+ * caller saw, is skipped; an order the approval refuses (a missing promised
+ * date or signature) is failed with the reason. Approving the same orders
+ * again skips the ones already approved, so a retried call is safe.
+ *
+ * @returns `approved`, the orders approved, `skipped`, and `failed`, each
+ * with its readable id and the reason.
+ *
+ * @mcp
+ */
+export const approvePurchaseOrders = defineServiceFn({
+  input: z.object({
+    purchaseOrderIds: z.array(z.string()).min(1).max(100),
+    /** The pending requests the caller decided on. An order whose latest
+     *  pending request is not one of them was resubmitted since, and is
+     *  skipped. Absent: the latest pending request of each order. */
+    approvalRequestIds: z.array(z.string()).optional(),
+    /** The PDFs' locale (BCP 47); en-US when absent. */
+    locale: z.string().optional()
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+
+  async run(ctx, { purchaseOrderIds, approvalRequestIds, locale }) {
+    const system = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const ids = [...new Set(purchaseOrderIds)];
+    const seen = approvalRequestIds ? new Set(approvalRequestIds) : null;
+
+    const [orders, requests] = await Promise.all([
+      system
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId")
+        .in("id", ids)
+        .eq("companyId", companyId),
+      system
+        .from("approvalRequest")
+        .select("id, documentId, amount, requestedBy")
+        .eq("documentType", "purchaseOrder")
+        .in("documentId", ids)
+        .eq("companyId", companyId)
+        .eq("status", "Pending")
+        .order("requestedAt", { ascending: false })
+    ]);
+    if (orders.error || requests.error) {
+      return new InternalFailure({
+        message: "Failed to read the purchase orders",
+        cause: orders.error ?? requests.error
+      });
+    }
+
+    // The latest pending request of each order: the first one read.
+    const pending = new Map<string, service.PendingPurchaseOrderRequest>();
+    for (const request of requests.data) {
+      if (request.documentId && !pending.has(request.documentId)) {
+        pending.set(request.documentId, request);
+      }
+    }
+
+    const approved: string[] = [];
+    const skipped: { purchaseOrderId: string; readableId: string }[] = [];
+    const failed: {
+      purchaseOrderId: string;
+      readableId: string;
+      message: string;
+    }[] = [];
+    // One at a time: each decision takes its own transaction and row locks.
+    for (const order of orders.data) {
+      const readableId = order.purchaseOrderId ?? order.id;
+      const request = pending.get(order.id);
+      if (!request || (seen && !seen.has(request.id))) {
+        skipped.push({ purchaseOrderId: order.id, readableId });
+        continue;
+      }
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const attempt = await Result.tryPromise({
+        try: () =>
+          service.decidePendingPurchaseOrderRequest(ctx, request, {
+            purchaseOrderId: order.id,
+            decision: "Approved",
+            notification: "None",
+            locale
+          }),
+        catch: (error) => error
+      });
+      const decided = attempt.isErr()
+        ? new InternalFailure({
+            message: "Failed to approve the purchase order",
+            cause: attempt.error
+          })
+        : attempt.value;
+      if (!isServiceError(decided)) {
+        approved.push(order.id);
+      } else if (
+        decided.category === "forbidden" ||
+        !(await service.isPendingApprovalRequest(ctx, request.id))
+      ) {
+        // Above the caller's tier, or decided by someone else meanwhile.
+        skipped.push({ purchaseOrderId: order.id, readableId });
+      } else {
+        failed.push({
+          purchaseOrderId: order.id,
+          readableId,
+          message: decided.message
+        });
+      }
+    }
+    return { approved, skipped, failed };
+  }
+});
+
 /**
  * Confirm a purchase return order.
  *
@@ -3827,63 +4062,75 @@ export const confirmReturnOrder = defineServiceFn({
       purchaseReturnOrderId
     );
     if (order.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load purchase return order",
-        order.error
-      );
+      return new InternalFailure({
+        message: "Failed to load purchase return order",
+        cause: order.error
+      });
     }
     if (order.data.companyId !== companyId) {
-      return ctx.error("notFound", "Purchase return order not found");
-    }
-
-    try {
-      await service.confirmPurchaseReturnOrder(
-        ctx.asSystem.pg,
-        { id: purchaseReturnOrderId, companyId },
-        userId
-      );
-    } catch (err) {
-      return service.refusedBy(ctx, err, "Failed to confirm return order");
-    }
-
-    try {
-      const pdf = await renderPurchaseReturnOrderPdf(ctx.asCaller.supabase, {
-        companyId,
-        companyGroupId: ctx.company.groupId,
-        purchaseReturnOrderId,
-        locale: locale ?? "en-US"
+      return new NotFoundRefusal({
+        message: "Purchase return order not found"
       });
-      const fileName = storedDocumentPdfName(
-        order.data.purchaseReturnOrderId ?? "",
-        datetime.timestamp()
+    }
+
+    const confirmed = await Result.tryPromise({
+      try: () =>
+        service.confirmPurchaseReturnOrder(
+          ctx.asSystem.pg,
+          { id: purchaseReturnOrderId, companyId },
+          userId
+        ),
+      catch: (error) => error
+    });
+    if (confirmed.isErr()) {
+      return service.refusedBy(
+        ctx,
+        confirmed.error,
+        "Failed to confirm return order"
       );
-      const path = `${companyId}/purchase-return-order/${purchaseReturnOrderId}/${fileName}`;
-      const upload = await storage(system)
-        .company(companyId)
-        .upload(path, pdf.body, {
-          cacheControl: `${12 * 60 * 60}`,
-          contentType: "application/pdf",
-          upsert: true
+    }
+
+    const attached = await Result.tryPromise({
+      try: async () => {
+        const pdf = await renderPurchaseReturnOrderPdf(ctx.asCaller.supabase, {
+          companyId,
+          companyGroupId: ctx.company.groupId,
+          purchaseReturnOrderId,
+          locale: locale ?? "en-US"
         });
-      if (upload.error) throw upload.error;
-      const document = await upsertDocument(system, {
-        path,
-        name: fileName,
-        size: service.kilobytes(pdf.body),
-        sourceDocument: "Purchase Return Order",
-        sourceDocumentId: purchaseReturnOrderId,
-        readGroups: [userId],
-        writeGroups: [userId],
-        createdBy: userId,
-        companyId
-      });
-      if (document.error) throw document.error;
-    } catch (err) {
+        const fileName = storedDocumentPdfName(
+          order.data.purchaseReturnOrderId ?? "",
+          datetime.timestamp()
+        );
+        const path = `${companyId}/purchase-return-order/${purchaseReturnOrderId}/${fileName}`;
+        const upload = await storage(system)
+          .company(companyId)
+          .upload(path, pdf.body, {
+            cacheControl: `${12 * 60 * 60}`,
+            contentType: "application/pdf",
+            upsert: true
+          });
+        if (upload.error) throw upload.error;
+        const document = await upsertDocument(system, {
+          path,
+          name: fileName,
+          size: service.kilobytes(pdf.body),
+          sourceDocument: "Purchase Return Order",
+          sourceDocumentId: purchaseReturnOrderId,
+          readGroups: [userId],
+          writeGroups: [userId],
+          createdBy: userId,
+          companyId
+        });
+        if (document.error) throw document.error;
+      },
+      catch: (error) => error
+    });
+    if (attached.isErr()) {
       logger.error("Failed to attach the return order PDF", {
         companyId,
         purchaseReturnOrderId,
-        error: err
+        error: attached.error
       });
       return {
         purchaseReturnOrderId,
@@ -3899,7 +4146,7 @@ export const confirmReturnOrder = defineServiceFn({
  * Order purchasing suggestions at a location.
  *
  * @remarks
- * The purchasing planning page's Order. Each suggested order with a supplier
+ * Each suggested order with a supplier
  * and a period becomes a line on a Planned purchase order: one order per
  * supplier per week (`planningPurchaseOrderWeek`), reusing the supplier's open
  * Draft / Planned order at the location that covers only that week in the
@@ -3962,10 +4209,9 @@ export const orderPlannedPurchases = defineServiceFn({
         item.orders.some((o) => o.existingLineId || o.existingId)
       )
     ) {
-      return ctx.error(
-        "validation",
-        "Existing orders are changed from the Open Orders list"
-      );
+      return new ValidationRefusal({
+        message: "Existing orders are changed from the Open Orders list"
+      });
     }
 
     const supplierIds = new Set<string>();
@@ -4006,10 +4252,14 @@ export const orderPlannedPurchases = defineServiceFn({
       plannedOrderId?: string;
     }[] = [];
 
-    // Weeks are counted from the location's today, as the planning grid's are.
-    const asOf = datetime.today(
-      await getLocationTimeZone(client, locationId, companyId)
-    );
+    // Weeks are counted from the location's today, and start on the
+    // company's planning week start day, as the planning grid's are.
+    const [asOf, weekStartDay] = await Promise.all([
+      getLocationTimeZone(client, locationId, companyId).then((tz) =>
+        datetime.today(tz)
+      ),
+      getPlanningWeekStartDay(ctx.asSystem.pg, companyId)
+    ]);
     const today = asOf.toString();
     const refusedOrders: RefusedPlanningOrder[] = [];
     const invalidCountByItem = new Map<string, number>();
@@ -4048,7 +4298,7 @@ export const orderPlannedPurchases = defineServiceFn({
         itemIds: Array.from(itemIds),
         error: ownedItems.error
       });
-      return ctx.error("notFound", "Item not found");
+      return new NotFoundRefusal({ message: "Item not found" });
     }
     const readableIdByItem = new Map(
       ownedItems.data.map((item) => [
@@ -4143,7 +4393,7 @@ export const orderPlannedPurchases = defineServiceFn({
         segmentIds: segments.unknownIds,
         error: segments.error
       });
-      return ctx.error("notFound", "Project not found");
+      return new NotFoundRefusal({ message: "Project not found" });
     }
 
     const [
@@ -4182,25 +4432,22 @@ export const orderPlannedPurchases = defineServiceFn({
       )
     ]);
     if (suppliers.error) {
-      return ctx.error(
-        "internal",
-        "Failed to retrieve supplier information from database",
-        suppliers.error
-      );
+      return new InternalFailure({
+        message: "Failed to retrieve supplier information from database",
+        cause: suppliers.error
+      });
     }
     if (supplierParts.error) {
-      return ctx.error(
-        "internal",
-        "Failed to retrieve supplier part information from database",
-        supplierParts.error
-      );
+      return new InternalFailure({
+        message: "Failed to retrieve supplier part information from database",
+        cause: supplierParts.error
+      });
     }
     if (company.error) {
-      return ctx.error(
-        "internal",
-        "Failed to retrieve company information from database",
-        company.error
-      );
+      return new InternalFailure({
+        message: "Failed to retrieve company information from database",
+        cause: company.error
+      });
     }
 
     const suppliersById = new Map(
@@ -4242,11 +4489,10 @@ export const orderPlannedPurchases = defineServiceFn({
     // A retired code a supplier still names keeps resolving, as everywhere.
     const taxCodes = await getTaxCodeInputs(client, companyId, taxCodeIds);
     if (supplierTaxes.error || taxCodes.error) {
-      return ctx.error(
-        "internal",
-        "Failed to retrieve supplier tax codes from database",
-        supplierTaxes.error ?? taxCodes.error
-      );
+      return new InternalFailure({
+        message: "Failed to retrieve supplier tax codes from database",
+        cause: supplierTaxes.error ?? taxCodes.error
+      });
     }
     const taxCodeById = taxCodes.data;
     const supplierTaxCode = new Map(
@@ -4272,11 +4518,10 @@ export const orderPlannedPurchases = defineServiceFn({
       .eq("purchaseOrderDelivery.locationId", locationId)
       .order("createdAt", { ascending: true });
     if (openPurchaseOrders.error) {
-      return ctx.error(
-        "internal",
-        "Failed to retrieve open purchase orders from database",
-        openPurchaseOrders.error
-      );
+      return new InternalFailure({
+        message: "Failed to retrieve open purchase orders from database",
+        cause: openPurchaseOrders.error
+      });
     }
 
     const candidatePurchaseOrders = openPurchaseOrders.data.map((po) => ({
@@ -4310,7 +4555,11 @@ export const orderPlannedPurchases = defineServiceFn({
       // resize or cancel them.
       const ordersByWeek = new Map<string, OrderEntry[]>();
       for (const entry of ordersForSupplier) {
-        const week = planningPurchaseOrderWeek(entry.order.dueDate, asOf);
+        const week = planningPurchaseOrderWeek(
+          entry.order.dueDate,
+          asOf,
+          weekStartDay
+        );
         ordersByWeek.set(week, [...(ordersByWeek.get(week) ?? []), entry]);
       }
 
@@ -4318,7 +4567,8 @@ export const orderPlannedPurchases = defineServiceFn({
         let purchaseOrder = findPlanningPurchaseOrder(
           candidatePurchaseOrders,
           { supplierId, currencyCode, week },
-          asOf
+          asOf,
+          weekStartDay
         );
 
         if (purchaseOrder) {
@@ -4636,12 +4886,12 @@ export const orderPlannedPurchases = defineServiceFn({
           periodIds: Array.from(periodIds),
           errors
         });
-      return ctx.error(
-        "rule",
-        problems.length === 0
-          ? "There were no orders to place"
-          : nothingOrderedMessage("orders", problems, errors.length === 0)
-      );
+      return new RuleRefusal({
+        message:
+          problems.length === 0
+            ? "There were no orders to place"
+            : nothingOrderedMessage("orders", problems, errors.length === 0)
+      });
     }
 
     return {
@@ -4670,7 +4920,7 @@ export const orderPlannedPurchases = defineServiceFn({
  * Change the quantity or due date of a purchase order line from planning.
  *
  * @remarks
- * The planning drawer's Open Orders cell. Only a line at `locationId`, on a
+ * Changes only a line at `locationId`, on a
  * Draft or Planned order (not in approval, not sent), and for a due date only
  * when the supplier has promised none. The tax pair is restated with the
  * quantity.
@@ -4698,10 +4948,10 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
   async run(ctx, { locationId, line }) {
     const companyId = ctx.company.id;
     const committed = () =>
-      ctx.error(
-        "conflict",
-        "This purchase order is in approval or has been sent to the supplier. Change it on the order."
-      );
+      new ConflictRefusal({
+        message:
+          "This purchase order is in approval or has been sent to the supplier. Change it on the order."
+      });
 
     const target = await ctx.asSystem.supabase
       .from("purchaseOrderLine")
@@ -4712,19 +4962,17 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (target.error || !target.data) {
-      return ctx.error(
-        "notFound",
-        "Purchase order line not found",
-        target.error
-      );
+      return new NotFoundRefusal({
+        message: "Purchase order line not found",
+        cause: target.error
+      });
     }
     // The drawer lists one location's orders; a request for another
     // location's line did not come from it.
     if (target.data.locationId !== locationId) {
-      return ctx.error(
-        "conflict",
-        "This purchase order line is for another location."
-      );
+      return new ConflictRefusal({
+        message: "This purchase order line is for another location."
+      });
     }
     if (
       !isPurchaseOrderEditableFromPlanning(target.data.purchaseOrder?.status)
@@ -4739,10 +4987,10 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
           target.data.purchaseOrder?.purchaseOrderDelivery?.receiptPromisedDate
       }) !== null
     ) {
-      return ctx.error(
-        "conflict",
-        "The supplier has promised a date for this line. Change it on the order."
-      );
+      return new ConflictRefusal({
+        message:
+          "The supplier has promised a date for this line. Change it on the order."
+      });
     }
 
     const saved = await service.updatePurchaseOrderLineSchedule(
@@ -4759,11 +5007,10 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       }
     );
     if (saved.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update purchase order line",
-        saved.error
-      );
+      return new InternalFailure({
+        message: "Failed to update purchase order line",
+        cause: saved.error
+      });
     }
     // Sent or put in approval after the status check above.
     if (!saved.updated) return committed();
@@ -4856,11 +5103,10 @@ export const applyPlanningActions = defineServiceFn({
       // `errors` line in the answer, never an error that hides `applied`.
       const actionRows = await getPlanningActionsByIds(db, { ids, companyId });
       if (actionRows.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read planning actions",
-          actionRows.error
-        );
+        return new InternalFailure({
+          message: "Failed to read planning actions",
+          cause: actionRows.error
+        });
       }
       const rowById = new Map(actionRows.data.map((row) => [row.id, row]));
 
@@ -4950,38 +5196,41 @@ export const applyPlanningActions = defineServiceFn({
       const lineIds = [
         ...new Set(eligible.map(({ row }) => row.purchaseOrderLineId!))
       ];
-      let lineById: Map<string, PlanningLine>;
-      try {
-        const lines =
-          lineIds.length > 0
-            ? await db
-                .selectFrom("purchaseOrderLine as pol")
-                .innerJoin("purchaseOrder as po", (join) =>
-                  join
-                    .onRef("po.id", "=", "pol.purchaseOrderId")
-                    .on("po.companyId", "=", companyId)
-                )
-                .leftJoin("purchaseOrderDelivery as pod", "pod.id", "po.id")
-                .select([
-                  "pol.id",
-                  "pol.purchaseOrderId",
-                  "pol.conversionFactor",
-                  "pol.promisedDate",
-                  "po.status as purchaseOrderStatus",
-                  "pod.receiptPromisedDate"
-                ])
-                .where("pol.id", "in", lineIds)
-                .where("pol.companyId", "=", companyId)
-                .execute()
-            : [];
-        lineById = new Map(lines.map((line) => [line.id, line]));
-      } catch (err) {
-        return ctx.error(
-          "internal",
-          "Failed to read the planning actions' purchase order lines",
-          err
-        );
-      }
+      const read = await Result.tryPromise({
+        try: async () => {
+          const lines =
+            lineIds.length > 0
+              ? await db
+                  .selectFrom("purchaseOrderLine as pol")
+                  .innerJoin("purchaseOrder as po", (join) =>
+                    join
+                      .onRef("po.id", "=", "pol.purchaseOrderId")
+                      .on("po.companyId", "=", companyId)
+                  )
+                  .leftJoin("purchaseOrderDelivery as pod", "pod.id", "po.id")
+                  .select([
+                    "pol.id",
+                    "pol.purchaseOrderId",
+                    "pol.conversionFactor",
+                    "pol.promisedDate",
+                    "po.status as purchaseOrderStatus",
+                    "pod.receiptPromisedDate"
+                  ])
+                  .where("pol.id", "in", lineIds)
+                  .where("pol.companyId", "=", companyId)
+                  .execute()
+              : [];
+          return new Map(lines.map((line) => [line.id, line]));
+        },
+        catch: (cause) =>
+          new InternalFailure({
+            message:
+              "Failed to read the planning actions' purchase order lines",
+            cause
+          })
+      });
+      if (read.isErr()) return read.error;
+      const lineById: Map<string, PlanningLine> = read.value;
 
       const mayDeleteLines = ctx.can({ "purchasing.purchaseOrders": "Full" });
       const toClaim: {
@@ -5050,46 +5299,51 @@ export const applyPlanningActions = defineServiceFn({
 
       // PO lines: ONE transaction. A failure rolls all of them back (their
       // actions stay Open) and is listed, since the writes above stand.
-      try {
-        const outcome = await service.applyPurchasingPlanningActions(db, {
-          companyId,
-          companyGroupId: ctx.company.groupId,
-          userId: ctx.auditUserId,
-          actions: toClaim.map(({ planningActionId, row, line }) => ({
-            planningActionId,
-            type: row.type as
-              | "Expedite"
-              | "Defer"
-              | "Increase"
-              | "Decrease"
-              | "Cancel",
-            lineId: line.id,
-            purchaseOrderId: line.purchaseOrderId,
-            suggestedDate: row.suggestedDate ?? null,
-            suggestedQuantity: planningActionQuantity(row.suggestedQuantity)
-          }))
-        });
-        applied.push(...outcome.applied);
-        requiresManualAction.push(...outcome.refused);
-        for (const id of outcome.alreadyApplied) {
-          errors.push(`Planning action ${id} was already applied`);
-        }
-        for (const failure of outcome.failed) {
-          errors.push(`Planning action ${failure.id}: ${failure.message}`);
-        }
-      } catch (err) {
+      const lineActions = await Result.tryPromise({
+        try: async () => {
+          const outcome = await service.applyPurchasingPlanningActions(db, {
+            companyId,
+            companyGroupId: ctx.company.groupId,
+            userId: ctx.auditUserId,
+            actions: toClaim.map(({ planningActionId, row, line }) => ({
+              planningActionId,
+              type: row.type as
+                | "Expedite"
+                | "Defer"
+                | "Increase"
+                | "Decrease"
+                | "Cancel",
+              lineId: line.id,
+              purchaseOrderId: line.purchaseOrderId,
+              suggestedDate: row.suggestedDate ?? null,
+              suggestedQuantity: planningActionQuantity(row.suggestedQuantity)
+            }))
+          });
+          applied.push(...outcome.applied);
+          requiresManualAction.push(...outcome.refused);
+          for (const id of outcome.alreadyApplied) {
+            errors.push(`Planning action ${id} was already applied`);
+          }
+          for (const failure of outcome.failed) {
+            errors.push(`Planning action ${failure.id}: ${failure.message}`);
+          }
+        },
+        catch: (error) => error
+      });
+      if (lineActions.isErr()) {
         logger.error(
           "Failed to apply planning actions to purchase order lines",
           {
             companyId,
             planningActionIds: toClaim.map((a) => a.planningActionId),
-            error: err
+            error: lineActions.error
           }
         );
         errors.push(
-          `Failed to apply planning actions: ${
-            err instanceof Error ? err.message : "unknown error"
-          }`
+          `Failed to apply planning actions: ${getErrorMessage(
+            lineActions.error,
+            "unknown error"
+          )}`
         );
       }
 
@@ -5145,11 +5399,10 @@ export const dismissPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to dismiss planning actions",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to dismiss planning actions",
+        cause: result.error
+      });
     }
     return service.worklistChange(
       ctx,
@@ -5181,11 +5434,10 @@ export const reopenPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to reopen planning actions",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to reopen planning actions",
+        cause: result.error
+      });
     }
     return service.worklistChange(
       ctx,
@@ -5221,7 +5473,9 @@ export const assignPurchasingPlanningActions = defineServiceFn({
         assignee
       ))
     ) {
-      return ctx.error("validation", "Choose an employee of this company");
+      return new ValidationRefusal({
+        message: "Choose an employee of this company"
+      });
     }
     const result = await assignPlanningActions(ctx.asSystem.pg, {
       ids,
@@ -5231,11 +5485,10 @@ export const assignPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to assign planning actions",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to assign planning actions",
+        cause: result.error
+      });
     }
     return service.worklistChange(
       ctx,
@@ -5246,18 +5499,24 @@ export const assignPurchasingPlanningActions = defineServiceFn({
   }
 });
 /**
- * Convert supplier quote to order
+ * Create a purchase order from supplier quote lines.
  *
  * @remarks
- * Refused while supplier approval is on and the quote's supplier is not
- * Active.
+ * Creates a purchase order from the quote lines in `selectedLines`, keyed by
+ * quote line id with the quantity, price and tax chosen for each. A line left
+ * out, or with a quantity of 0, is not ordered. The order takes the quote's
+ * supplier, contact, location, reference, currency and exchange rate, and the
+ * supplier's payment and shipping settings. Refused while supplier approval is
+ * on and the quote's supplier is not Active.
  *
+ * @param id - The supplier quote's id.
+ * @param selectedLines - The quote lines to order, keyed by quote line id.
  * @mcp
  */
 export const convertSupplierQuoteToOrder = defineServiceFn({
   input: z.looseObject({
     id: z.string(),
-    selectedLines: z.record(z.string(), z.unknown())
+    selectedLines: selectedLinesValidator
   }),
   permission: supplierQuoteToPurchaseOrderPermission,
   async run(ctx, input) {
@@ -5270,11 +5529,10 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (quote.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the supplier quote",
-        quote.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the supplier quote",
+        cause: quote.error
+      });
     }
     if (
       quote.data?.supplierId &&
@@ -5282,10 +5540,9 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
     ) {
       const supplier = await service.getSupplier(system, quote.data.supplierId);
       if (supplier.data?.status !== "Active") {
-        return ctx.error(
-          "rule",
-          "Cannot convert to order: supplier is not approved (Active)"
-        );
+        return new RuleRefusal({
+          message: "Cannot convert to order: supplier is not approved (Active)"
+        });
       }
     }
     return unwrap(
@@ -5293,19 +5550,20 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
       await service.convertSupplierQuoteToOrder(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpdate() as never
+        payload(ctx, input).withUser().forUpdate()
       )
     );
   }
 });
 
 /**
- * Delete purchase order line
+ * Delete one line from a purchase order.
  *
  * @remarks
  * Refused in Needs Approval, Completed and Closed, on a released order (lower
  * the line's quantity instead), and for a line with anything received or
- * invoiced.
+ * invoiced. Deleting a line also takes a planning order off the planning
+ * approval bypass.
  *
  * @mcp destructive
  */
@@ -5318,14 +5576,13 @@ export const deletePurchaseOrderLine = defineServiceFn({
       input.purchaseOrderLineId
     );
     if (line.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the purchase order line",
-        line.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the purchase order line",
+        cause: line.error
+      });
     }
     if (!line.data) {
-      return ctx.error("notFound", "Purchase order line not found");
+      return new NotFoundRefusal({ message: "Purchase order line not found" });
     }
     return service.amendPurchaseOrder(
       ctx,
@@ -5344,8 +5601,17 @@ export const deletePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Duplicate purchase order
+ * Copy a purchase order into a new Draft order.
  *
+ * @remarks
+ * Creates a Draft order for the same supplier, contact, location, reference,
+ * currency, type, notes, delivery location and requested date, numbered from
+ * the `purchaseOrder` sequence, then copies the source's lines onto it.
+ * Receipt and invoice progress is not copied. When the lines cannot be copied,
+ * the new order is deleted again. Returns the new order's `id` and
+ * `purchaseOrderId`.
+ *
+ * @param sourcePurchaseOrderId - The purchase order to copy (its id).
  * @mcp
  */
 export const duplicatePurchaseOrder = defineServiceFn({
@@ -5356,14 +5622,18 @@ export const duplicatePurchaseOrder = defineServiceFn({
       ctx,
       await service.duplicatePurchaseOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never
+        payload(ctx, input).withGroup().withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete supplier
+ * Delete a supplier.
+ *
+ * @remarks
+ * Deletes the supplier by `supplierId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5373,16 +5643,17 @@ export const deleteSupplier = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSupplier(
-        ctx.asCaller.supabase,
-        input.supplierId as never
-      )
+      await service.deleteSupplier(ctx.asCaller.supabase, input.supplierId)
     );
   }
 });
 
 /**
- * Delete supplier contact
+ * Delete a supplier's contact.
+ *
+ * @remarks
+ * Deletes the contact record behind `supplierContactId`. Fails when that is
+ * not one of the supplier's contacts.
  *
  * @mcp destructive
  */
@@ -5397,15 +5668,19 @@ export const deleteSupplierContact = defineServiceFn({
       ctx,
       await service.deleteSupplierContact(
         ctx.asCaller.supabase,
-        input.supplierId as never,
-        input.supplierContactId as never
+        input.supplierId,
+        input.supplierContactId
       )
     );
   }
 });
 
 /**
- * Delete supplier location
+ * Delete a supplier's location.
+ *
+ * @remarks
+ * Deletes the location's address record. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5420,15 +5695,19 @@ export const deleteSupplierLocation = defineServiceFn({
       ctx,
       await service.deleteSupplierLocation(
         ctx.asCaller.supabase,
-        input.supplierId as never,
-        input.supplierLocationId as never
+        input.supplierId,
+        input.supplierLocationId
       )
     );
   }
 });
 
 /**
- * Delete supplier bank account
+ * Delete a supplier's bank account.
+ *
+ * @remarks
+ * Needs Full on bank accounts in accounting. Fails when nothing was deleted:
+ * the record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5438,16 +5717,17 @@ export const deleteSupplierBankAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSupplierBankAccount(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteSupplierBankAccount(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Lists a supplier's bank accounts
+ * List a supplier's bank accounts.
+ *
+ * @remarks
+ * Sorted by name. Needs View on bank accounts in accounting, not only on
+ * suppliers.
  *
  * @mcp read
  */
@@ -5459,17 +5739,18 @@ export const getSupplierBankAccounts = defineServiceFn({
       ctx,
       await service.getSupplierBankAccounts(
         ctx.asCaller.supabase,
-        input.supplierId as never
+        input.supplierId
       )
     );
   }
 });
 
 /**
- * Create a supplier bank account
+ * Add a bank account to a supplier.
  *
  * @remarks
- * Upsert supplier bank account
+ * Needs Create on bank accounts in accounting. Always creates a new account; a
+ * sent `id` is ignored.
  *
  * @mcp
  */
@@ -5486,27 +5767,31 @@ export const createSupplierBankAccount = defineServiceFn({
     bankCode: z.string().optional(),
     swiftBic: z.string().optional(),
     notes: z.string().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Ignored: a new account is always created and given its own id."
+      )
       .optional()
   }),
   permission: { "accounting.bankAccounts": "Create" },
   async run(ctx, input) {
     return await service.upsertSupplierBankAccount(
       ctx.asSystem.pg,
-      payload(ctx, input).forCreate() as never
+      payload(ctx, input).forCreate()
     );
   }
 });
 
 /**
- * Update a supplier bank account
+ * Change a supplier's bank account.
  *
  * @remarks
- * Upsert supplier bank account
+ * Needs Edit on bank accounts in accounting. The account is matched on `id`
+ * and `supplierId` together, so an account of another supplier is not changed.
  *
+ * @param id - The bank account to change.
  * @mcp
  */
 export const updateSupplierBankAccount = defineServiceFn({
@@ -5523,24 +5808,26 @@ export const updateSupplierBankAccount = defineServiceFn({
       bankCode: z.string().optional(),
       swiftBic: z.string().optional(),
       notes: z.string().optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The bank account to change.").optional()
     })
     .required({ id: true }),
   permission: { "accounting.bankAccounts": "Edit" },
   async run(ctx, input) {
     return await service.upsertSupplierBankAccount(
       ctx.asSystem.pg,
-      payload(ctx, input).forUpdate() as never
+      payload(ctx, input).forUpdate()
     );
   }
 });
 
 /**
- * Delete supplier process
+ * Remove a process from a supplier.
+ *
+ * @remarks
+ * Deletes the supplier's process entry (its minimum cost and lead time for the
+ * process) by `supplierProcessId`. Fails when nothing was deleted: the record
+ * does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5552,14 +5839,18 @@ export const deleteSupplierProcess = defineServiceFn({
       ctx,
       await service.deleteSupplierProcess(
         ctx.asCaller.supabase,
-        input.supplierProcessId as never
+        input.supplierProcessId
       )
     );
   }
 });
 
 /**
- * Delete supplier quote
+ * Delete a supplier quote.
+ *
+ * @remarks
+ * Deletes the quote by `supplierQuoteId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5571,14 +5862,18 @@ export const deleteSupplierQuote = defineServiceFn({
       ctx,
       await service.deleteSupplierQuote(
         ctx.asCaller.supabase,
-        input.supplierQuoteId as never
+        input.supplierQuoteId
       )
     );
   }
 });
 
 /**
- * Delete supplier quote line
+ * Delete one line from a supplier quote.
+ *
+ * @remarks
+ * Fails when nothing was deleted: the record does not exist or is not the
+ * caller's to delete.
  *
  * @mcp destructive
  */
@@ -5588,16 +5883,17 @@ export const deleteSupplierQuoteLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSupplierQuoteLine(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteSupplierQuoteLine(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Delete supplier type
+ * Delete a supplier type.
+ *
+ * @remarks
+ * Deletes the type by `supplierTypeId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -5609,14 +5905,18 @@ export const deleteSupplierType = defineServiceFn({
       ctx,
       await service.deleteSupplierType(
         ctx.asCaller.supabase,
-        input.supplierTypeId as never
+        input.supplierTypeId
       )
     );
   }
 });
 
 /**
- * Get purchase order
+ * Get a purchase order's header.
+ *
+ * @remarks
+ * The purchase orders view row for the order: status, supplier, totals and
+ * dates. `purchaseOrderId` is the order's id, not its readable number.
  *
  * @mcp read
  */
@@ -5628,7 +5928,7 @@ export const getPurchaseOrder = defineServiceFn({
       ctx,
       await service.getPurchaseOrder(
         ctx.asCaller.supabase,
-        input.purchaseOrderId as never
+        input.purchaseOrderId
       )
     );
   }
@@ -5659,14 +5959,13 @@ export const getPurchaseOrderApproval = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (order.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load purchase order",
-        order.error
-      );
+      return new InternalFailure({
+        message: "Failed to load purchase order",
+        cause: order.error
+      });
     }
     if (!order.data) {
-      return ctx.error("notFound", "Purchase order not found");
+      return new NotFoundRefusal({ message: "Purchase order not found" });
     }
 
     const approval = await service.getPurchaseOrderApproval(
@@ -5690,7 +5989,11 @@ export const getPurchaseOrderApproval = defineServiceFn({
 });
 
 /**
- * Get purchase orders
+ * List purchase orders, newest number first.
+ *
+ * @remarks
+ * `search` matches the order or any of its lines (every word must occur);
+ * `status` and `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -5713,14 +6016,18 @@ export const getPurchaseOrders = defineServiceFn({
       await service.getPurchaseOrders(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get purchase order delivery
+ * Get a purchase order's delivery details.
+ *
+ * @remarks
+ * Delivery location, shipping method, requested and promised dates, drop
+ * shipment, incoterm and shipping cost.
  *
  * @mcp read
  */
@@ -5732,7 +6039,7 @@ export const getPurchaseOrderDelivery = defineServiceFn({
       ctx,
       await service.getPurchaseOrderDelivery(
         ctx.asCaller.supabase,
-        input.purchaseOrderId as never
+        input.purchaseOrderId
       )
     );
   }
@@ -5754,7 +6061,10 @@ export const getPurchaseOrderForceDeleteReceipts = defineServiceFn({
 });
 
 /**
- * Get purchase order payment
+ * Get a purchase order's payment details.
+ *
+ * @remarks
+ * The payment term and the invoice-to supplier, contact and location.
  *
  * @mcp read
  */
@@ -5766,14 +6076,17 @@ export const getPurchaseOrderPayment = defineServiceFn({
       ctx,
       await service.getPurchaseOrderPayment(
         ctx.asCaller.supabase,
-        input.purchaseOrderId as never
+        input.purchaseOrderId
       )
     );
   }
 });
 
 /**
- * Get purchase order lines
+ * List a purchase order's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
@@ -5785,14 +6098,17 @@ export const getPurchaseOrderLines = defineServiceFn({
       ctx,
       await service.getPurchaseOrderLines(
         ctx.asCaller.supabase,
-        input.purchaseOrderId as never
+        input.purchaseOrderId
       )
     );
   }
 });
 
 /**
- * Get purchase order line
+ * Get one purchase order line.
+ *
+ * @remarks
+ * By `purchaseOrderLineId`.
  *
  * @mcp read
  */
@@ -5804,17 +6120,19 @@ export const getPurchaseOrderLine = defineServiceFn({
       ctx,
       await service.getPurchaseOrderLine(
         ctx.asCaller.supabase,
-        input.purchaseOrderLineId as never
+        input.purchaseOrderLineId
       )
     );
   }
 });
 
 /**
- * Get purchasing documents assigned to me
+ * List the purchasing documents assigned to the caller.
  *
  * @remarks
- * Only the document types the caller can view: purchase orders, supplier quotes and purchase invoices.
+ * Purchase orders, supplier quotes and purchase invoices whose assignee is the
+ * caller, oldest first, each with a `type`. Only the document types the caller
+ * can view are listed.
  *
  * @mcp read
  */
@@ -5844,13 +6162,18 @@ export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
 });
 
 /**
- * Get purchasing planning
+ * Get a location's purchasing plan by week.
+ *
+ * @remarks
+ * One row per item and netting segment over the weekly `periods`. `search`
+ * matches the item name or number. `actionTypes` keeps items with an open
+ * planning action of those types, and `actionAssignees` those whose action is
+ * assigned to one of those users.
  *
  * @param locationId - The location to plan.
  * @param periods - The weekly period ids, earliest first, from
  *   `shared_getPlanningPeriods` for the same location.
  * @param asOf - The location's today (YYYY-MM-DD).
- *
  * @mcp read
  */
 export const getPurchasingPlanning = defineServiceFn({
@@ -5874,17 +6197,20 @@ export const getPurchasingPlanning = defineServiceFn({
       ctx,
       await service.getPurchasingPlanning(
         ctx.asCaller.supabase,
-        input.locationId as never,
+        input.locationId,
         ctx.company.id,
-        payload(ctx, input.periods).build() as never,
-        payload(ctx, input).build() as never
+        payload(ctx, input.periods).build(),
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get supplier
+ * Get a supplier by id.
+ *
+ * @remarks
+ * The suppliers view row.
  *
  * @mcp read
  */
@@ -5894,16 +6220,17 @@ export const getSupplier = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSupplier(
-        ctx.asCaller.supabase,
-        input.supplierId as never
-      )
+      await service.getSupplier(ctx.asCaller.supabase, input.supplierId)
     );
   }
 });
 
 /**
- * Get supplier contact
+ * Get a supplier contact with the person's details.
+ *
+ * @remarks
+ * By `supplierContactId`: the link to the supplier plus the contact's name,
+ * title, email, phones and notes.
  *
  * @mcp read
  */
@@ -5915,7 +6242,7 @@ export const getSupplierContact = defineServiceFn({
       ctx,
       await service.getSupplierContact(
         ctx.asCaller.supabase,
-        input.supplierContactId as never,
+        input.supplierContactId,
         ctx.company.id
       )
     );
@@ -5923,7 +6250,11 @@ export const getSupplierContact = defineServiceFn({
 });
 
 /**
- * Get supplier contacts
+ * List a supplier's contacts.
+ *
+ * @remarks
+ * Each with the person's details and the linked user's active flag, when there
+ * is one.
  *
  * @mcp read
  */
@@ -5933,17 +6264,20 @@ export const getSupplierContacts = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSupplierContacts(
-        ctx.asCaller.supabase,
-        input.supplierId as never
-      )
+      await service.getSupplierContacts(ctx.asCaller.supabase, input.supplierId)
     );
   }
 });
 
 /**
- * Get supplier interaction
+ * Get the documents raised under a supplier interaction.
  *
+ * @remarks
+ * The RFQ, supplier quotes, purchase orders and purchase invoices that share
+ * one supplier interaction. Null when `opportunityId` is null.
+ *
+ * @param opportunityId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document); null answers null.
  * @mcp read
  */
 export const getSupplierInteraction = defineServiceFn({
@@ -5954,15 +6288,21 @@ export const getSupplierInteraction = defineServiceFn({
       ctx,
       await service.getSupplierInteraction(
         ctx.asCaller.supabase,
-        input.opportunityId as never
+        input.opportunityId
       )
     );
   }
 });
 
 /**
- * Get supplier interaction documents
+ * List the files on a supplier interaction.
  *
+ * @remarks
+ * The files on the Files tab of a purchase order, supplier quote or RFQ. An
+ * empty list when the files cannot be read.
+ *
+ * @param interactionId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document).
  * @mcp read
  */
 export const getSupplierInteractionDocuments = defineServiceFn({
@@ -5978,14 +6318,19 @@ export const getSupplierInteractionDocuments = defineServiceFn({
     return await service.getSupplierInteractionDocuments(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.interactionId as never
+      input.interactionId
     );
   }
 });
 
 /**
- * Get supplier interaction line documents
+ * List the files on a line of a supplier interaction.
  *
+ * @remarks
+ * The files on the Files tab of one purchase order, supplier quote or RFQ
+ * line. An empty list when the files cannot be read.
+ *
+ * @param lineId - The document line's id.
  * @mcp read
  */
 export const getSupplierInteractionLineDocuments = defineServiceFn({
@@ -5995,13 +6340,16 @@ export const getSupplierInteractionLineDocuments = defineServiceFn({
     return await service.getSupplierInteractionLineDocuments(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.lineId as never
+      input.lineId
     );
   }
 });
 
 /**
- * Get supplier locations
+ * List a supplier's locations.
+ *
+ * @remarks
+ * Each with its address and country.
  *
  * @mcp read
  */
@@ -6013,15 +6361,16 @@ export const getSupplierLocations = defineServiceFn({
       ctx,
       await service.getSupplierLocations(
         ctx.asCaller.supabase,
-        input.supplierId as never
+        input.supplierId
       )
     );
   }
 });
 
 /**
- * Get supplier location
+ * Get one supplier location with its address.
  *
+ * @param supplierContactId - The supplier location's id (not a contact id).
  * @mcp read
  */
 export const getSupplierLocation = defineServiceFn({
@@ -6032,14 +6381,17 @@ export const getSupplierLocation = defineServiceFn({
       ctx,
       await service.getSupplierLocation(
         ctx.asCaller.supabase,
-        input.supplierContactId as never
+        input.supplierContactId
       )
     );
   }
 });
 
 /**
- * Get supplier payment
+ * Get a supplier's payment settings.
+ *
+ * @remarks
+ * The payment term and the invoice-to supplier, contact and location.
  *
  * @mcp read
  */
@@ -6049,16 +6401,16 @@ export const getSupplierPayment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSupplierPayment(
-        ctx.asCaller.supabase,
-        input.supplierId as never
-      )
+      await service.getSupplierPayment(ctx.asCaller.supabase, input.supplierId)
     );
   }
 });
 
 /**
- * Get supplier processes by process
+ * List the suppliers that offer a process.
+ *
+ * @remarks
+ * Rows of the supplier processes view for `processId`.
  *
  * @mcp read
  */
@@ -6070,14 +6422,17 @@ export const getSupplierProcessesByProcess = defineServiceFn({
       ctx,
       await service.getSupplierProcessesByProcess(
         ctx.asCaller.supabase,
-        input.processId as never
+        input.processId
       )
     );
   }
 });
 
 /**
- * Get supplier processes by supplier
+ * List the processes a supplier offers.
+ *
+ * @remarks
+ * Rows of the supplier processes view for `supplierId`.
  *
  * @mcp read
  */
@@ -6089,14 +6444,17 @@ export const getSupplierProcessesBySupplier = defineServiceFn({
       ctx,
       await service.getSupplierProcessesBySupplier(
         ctx.asCaller.supabase,
-        input.supplierId as never
+        input.supplierId
       )
     );
   }
 });
 
 /**
- * Get supplier quote
+ * Get a supplier quote by id.
+ *
+ * @remarks
+ * The supplier quotes view row.
  *
  * @mcp read
  */
@@ -6108,14 +6466,17 @@ export const getSupplierQuote = defineServiceFn({
       ctx,
       await service.getSupplierQuote(
         ctx.asCaller.supabase,
-        input.supplierQuoteId as never
+        input.supplierQuoteId
       )
     );
   }
 });
 
 /**
- * Get supplier quote by external link id
+ * Get the supplier quote behind a share link.
+ *
+ * @remarks
+ * `externalLinkId` is the id in the quote's share link.
  *
  * @mcp read
  */
@@ -6127,14 +6488,17 @@ export const getSupplierQuoteByExternalLinkId = defineServiceFn({
       ctx,
       await service.getSupplierQuoteByExternalLinkId(
         ctx.asCaller.supabase,
-        input.externalLinkId as never
+        input.externalLinkId
       )
     );
   }
 });
 
 /**
- * Get supplier quotes
+ * List supplier quotes, newest number first.
+ *
+ * @remarks
+ * `search` matches the quote or any of its lines (every word must occur).
  *
  * @mcp read
  */
@@ -6155,14 +6519,17 @@ export const getSupplierQuotes = defineServiceFn({
       await service.getSupplierQuotes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get supplier quote line
+ * Get one supplier quote line.
+ *
+ * @remarks
+ * By `supplierQuoteLineId`.
  *
  * @mcp read
  */
@@ -6174,14 +6541,17 @@ export const getSupplierQuoteLine = defineServiceFn({
       ctx,
       await service.getSupplierQuoteLine(
         ctx.asCaller.supabase,
-        input.supplierQuoteLineId as never
+        input.supplierQuoteLineId
       )
     );
   }
 });
 
 /**
- * Get supplier quote lines
+ * List a supplier quote's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
@@ -6193,14 +6563,17 @@ export const getSupplierQuoteLines = defineServiceFn({
       ctx,
       await service.getSupplierQuoteLines(
         ctx.asCaller.supabase,
-        input.supplierQuoteId as never
+        input.supplierQuoteId
       )
     );
   }
 });
 
 /**
- * Get supplier quote line prices
+ * List the prices quoted for one supplier quote line.
+ *
+ * @remarks
+ * One row per quantity the supplier priced.
  *
  * @mcp read
  */
@@ -6212,14 +6585,17 @@ export const getSupplierQuoteLinePrices = defineServiceFn({
       ctx,
       await service.getSupplierQuoteLinePrices(
         ctx.asCaller.supabase,
-        input.supplierQuoteLineId as never
+        input.supplierQuoteLineId
       )
     );
   }
 });
 
 /**
- * Get supplier quote line prices by quote id
+ * List the prices quoted for every line of a supplier quote.
+ *
+ * @remarks
+ * Ordered by line.
  *
  * @mcp read
  */
@@ -6231,14 +6607,18 @@ export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
       ctx,
       await service.getSupplierQuoteLinePricesByQuoteId(
         ctx.asCaller.supabase,
-        input.supplierQuoteId as never
+        input.supplierQuoteId
       )
     );
   }
 });
 
 /**
- * Get supplier shipping
+ * Get a supplier's shipping settings.
+ *
+ * @remarks
+ * The shipping supplier, contact and location, shipping method, incoterm and
+ * incoterm location.
  *
  * @mcp read
  */
@@ -6248,16 +6628,18 @@ export const getSupplierShipping = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSupplierShipping(
-        ctx.asCaller.supabase,
-        input.supplierId as never
-      )
+      await service.getSupplierShipping(ctx.asCaller.supabase, input.supplierId)
     );
   }
 });
 
 /**
- * Get supplier report contacts
+ * Get the contacts printed for suppliers on reports.
+ *
+ * @remarks
+ * For each id in `supplierIds`, three lists: the purchasing contacts, the
+ * payment (invoice) contacts and locations, and the shipping contacts and
+ * locations.
  *
  * @mcp read
  */
@@ -6270,14 +6652,18 @@ export const getSupplierReportContacts = defineServiceFn({
       ...(await service.getSupplierReportContacts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input.supplierIds).build() as never
+        payload(ctx, input.supplierIds).build()
       ))
     );
   }
 });
 
 /**
- * Get suppliers
+ * List suppliers by name.
+ *
+ * @remarks
+ * `search` matches the supplier name, `type` is a supplier type id, and
+ * `status` is Active, Inactive, Pending or Rejected.
  *
  * @mcp read
  */
@@ -6300,14 +6686,17 @@ export const getSuppliers = defineServiceFn({
       await service.getSuppliers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get suppliers list
+ * List every supplier's id and name.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
@@ -6323,7 +6712,7 @@ export const getSuppliersList = defineServiceFn({
 });
 
 /**
- * Get supplier type
+ * Get a supplier type by id.
  *
  * @mcp read
  */
@@ -6333,16 +6722,16 @@ export const getSupplierType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSupplierType(
-        ctx.asCaller.supabase,
-        input.supplierTypeId as never
-      )
+      await service.getSupplierType(ctx.asCaller.supabase, input.supplierTypeId)
     );
   }
 });
 
 /**
- * Get supplier types
+ * List supplier types by name.
+ *
+ * @remarks
+ * `search` matches the type name.
  *
  * @mcp read
  */
@@ -6363,14 +6752,17 @@ export const getSupplierTypes = defineServiceFn({
       await service.getSupplierTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get supplier types list
+ * List every supplier type's id and name.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
@@ -6386,7 +6778,13 @@ export const getSupplierTypesList = defineServiceFn({
 });
 
 /**
- * Insert supplier contact
+ * Add a contact to a supplier.
+ *
+ * @remarks
+ * Creates the contact and its link to the supplier in one transaction;
+ * `supplierLocationId` puts it at one of the supplier's locations. Refused
+ * when the contact has neither a name nor an email, when the company requires
+ * an email and none is given, or when the supplier or location is not found.
  *
  * @mcp
  */
@@ -6412,7 +6810,7 @@ export const insertSupplierContact = defineServiceFn({
       supplierLocationId: z.string().optional()
     }),
     supplierLocationId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.suppliers": "Create" },
   async run(ctx, input) {
@@ -6420,14 +6818,18 @@ export const insertSupplierContact = defineServiceFn({
       ctx,
       await service.insertSupplierContact(
         ctx.asSystem.pg,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Insert supplier location
+ * Add a location to a supplier.
+ *
+ * @remarks
+ * Creates the address, then the location `name` on it. The two writes are
+ * separate: when the location cannot be saved, the address stays.
  *
  * @mcp
  */
@@ -6443,7 +6845,7 @@ export const insertSupplierLocation = defineServiceFn({
       postalCode: z.string().optional(),
       countryCode: z.string().optional()
     }),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.suppliers": "Create" },
   async run(ctx, input) {
@@ -6451,15 +6853,20 @@ export const insertSupplierLocation = defineServiceFn({
       ctx,
       await service.insertSupplierLocation(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Update purchase order exchange rate
+ * Set a purchase order's exchange rate.
  *
+ * @remarks
+ * Refused in Needs Approval, Completed and Closed. A rate that takes a
+ * released order above its approved amount sends it back to Needs Approval.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const updatePurchaseOrderExchangeRate = defineServiceFn({
@@ -6471,7 +6878,7 @@ export const updatePurchaseOrderExchangeRate = defineServiceFn({
         ctx,
         await service.updatePurchaseOrderExchangeRate(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -6494,15 +6901,21 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
       ctx,
       await service.updatePurchaseOrderFavorite(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
 });
 
 /**
- * Update supplier contact
+ * Change a supplier contact's details.
  *
+ * @remarks
+ * A field left out keeps its value; a blank one clears it. Refused when the
+ * contact would have neither a name nor an email, or no email while the
+ * company requires one.
+ *
+ * @param contactId - The contact's id (not the supplier contact's).
  * @mcp
  */
 export const updateSupplierContact = defineServiceFn({
@@ -6527,23 +6940,46 @@ export const updateSupplierContact = defineServiceFn({
       supplierLocationId: z.string().optional()
     }),
     supplierLocationId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.supplierContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        supplierLocationId: input.supplierLocationId,
+        customFields: input.customFields
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No supplier contact has this contact id"
+      })
     );
   }
 });
 
 /**
- * Update supplier location
+ * Change a supplier location's address.
  *
+ * @remarks
+ * Writes the location's `name` and its address fields.
+ *
+ * @param addressId - The id of the location's address (not the supplier
+ *   location's).
  * @mcp
  */
 export const updateSupplierLocation = defineServiceFn({
@@ -6558,22 +6994,35 @@ export const updateSupplierLocation = defineServiceFn({
       countryCode: z.string().optional(),
       postalCode: z.string().optional()
     }),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateSupplierLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    const settled = await ctx.transaction((tx) =>
+      service.updateSupplierLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        customFields: input.customFields
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No supplier location has this address id"
+      })
     );
   }
 });
 
 /**
- * Update supplier payment
+ * Change a supplier's payment settings.
+ *
+ * @remarks
+ * Sets the invoice-to supplier, contact and location and the payment term of
+ * `supplierId`.
  *
  * @mcp
  */
@@ -6584,7 +7033,7 @@ export const updateSupplierPayment = defineServiceFn({
     invoiceSupplierLocationId: z.string().optional(),
     invoiceSupplierContactId: z.string().optional(),
     paymentTermId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
@@ -6592,15 +7041,19 @@ export const updateSupplierPayment = defineServiceFn({
       ctx,
       await service.updateSupplierPayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update supplier quote exchange rate
+ * Set a supplier quote's exchange rate.
  *
+ * @remarks
+ * Also stamps when the rate was set. Fails when no quote matches `id`.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuoteExchangeRate = defineServiceFn({
@@ -6611,15 +7064,20 @@ export const updateSupplierQuoteExchangeRate = defineServiceFn({
       ctx,
       await service.updateSupplierQuoteExchangeRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update supplier quote status
+ * Set a supplier quote's status.
  *
+ * @remarks
+ * `assignee` accepts only null, which clears the quote's assignee. Fails when
+ * no quote matches `id`.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuoteStatus = defineServiceFn({
@@ -6634,14 +7092,18 @@ export const updateSupplierQuoteStatus = defineServiceFn({
       ctx,
       await service.updateSupplierQuoteStatus(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update supplier shipping
+ * Change a supplier's shipping settings.
+ *
+ * @remarks
+ * Sets the shipping supplier, contact and location, shipping method, incoterm
+ * and incoterm location of `supplierId`.
  *
  * @mcp
  */
@@ -6668,7 +7130,7 @@ export const updateSupplierShipping = defineServiceFn({
       ])
       .optional(),
     incotermLocation: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {
@@ -6676,14 +7138,18 @@ export const updateSupplierShipping = defineServiceFn({
       ctx,
       await service.updateSupplierShipping(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Get supplier tax
+ * Get a supplier's tax settings.
+ *
+ * @remarks
+ * Tax and VAT numbers, EORI, exemption and default tax code. Null when the
+ * supplier has none.
  *
  * @mcp read
  */
@@ -6693,16 +7159,17 @@ export const getSupplierTax = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSupplierTax(
-        ctx.asCaller.supabase,
-        input.supplierId as never
-      )
+      await service.getSupplierTax(ctx.asCaller.supabase, input.supplierId)
     );
   }
 });
 
 /**
- * Update supplier tax
+ * Change a supplier's tax settings.
+ *
+ * @remarks
+ * Sets the tax and VAT numbers, EORI, exemption flag, reason and certificate,
+ * and default tax code of `supplierId`.
  *
  * @mcp
  */
@@ -6738,7 +7205,7 @@ export const updateSupplierTax = defineServiceFn({
       ctx,
       await service.updateSupplierTax(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
@@ -6781,15 +7248,22 @@ export const assignSupplierTaxCode = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     if (taxCode.error) {
-      return ctx.error("internal", taxCode.error.message, taxCode.error);
+      return new InternalFailure({
+        message: taxCode.error.message,
+        cause: taxCode.error
+      });
     }
-    if (!taxCode.data) return ctx.error("notFound", "Tax code not found");
+    if (!taxCode.data)
+      return new NotFoundRefusal({ message: "Tax code not found" });
     if (suppliers.error) {
-      return ctx.error("internal", suppliers.error.message, suppliers.error);
+      return new InternalFailure({
+        message: suppliers.error.message,
+        cause: suppliers.error
+      });
     }
     const supplierIds = suppliers.data.map((supplier) => supplier.id);
     if (supplierIds.length === 0) {
-      return ctx.error("notFound", "No suppliers found");
+      return new NotFoundRefusal({ message: "No suppliers found" });
     }
 
     const upsert = await service.upsertSupplierTaxCodes(ctx.asSystem.supabase, {
@@ -6799,19 +7273,32 @@ export const assignSupplierTaxCode = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (upsert.error) {
-      return ctx.error("internal", upsert.error.message, upsert.error);
+      return new InternalFailure({
+        message: upsert.error.message,
+        cause: upsert.error
+      });
     }
     return { ids: supplierIds };
   }
 });
 
 /**
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier
+ * Create a purchase order for a supplier.
  *
  * @remarks
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier. LLM can create a PO with just supplierId.
- * A supplier contact or location that is not sent is filled from the supplier's defaults (send null to leave it empty): its purchasing contact, and its shipping location when that is one of the supplier's own, else its only location.
- * The order starts as Draft (or Planned): finalize it to release it, through approval when a rule applies.
+ * Only `supplierId` is required. The number comes from the `purchaseOrder`
+ * sequence unless `purchaseOrderId` is sent. The order takes the supplier's
+ * payment and shipping settings; its delivery location is `locationId`, else
+ * the caller's own location. A `currencyCode` takes its current rate (refused
+ * when there is none).
+ *
+ * A supplier contact or location that is not sent is filled from the
+ * supplier's defaults (send null to leave it empty): its purchasing contact,
+ * and its shipping location when that is one of the supplier's own, else its
+ * only location.
+ *
+ * The order starts as Draft (or Planned): finalize it to release it, through
+ * approval when a rule applies.
  *
  * @mcp
  */
@@ -6834,17 +7321,17 @@ export const insertPurchaseOrder = defineServiceFn({
     supplierReference: z.string().optional(),
     notes: optionalTiptapDoc,
     externalNotes: optionalTiptapDoc.describe(purchaseOrderExternalNotesNote),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertPurchaseOrder(ctx.asCaller.supabase, {
-        ...(payload(ctx, input).withGroup().forUpsert() as object),
+        ...payload(ctx, input).withGroup().forUpsert(),
         // A contact or location the caller leaves out takes the supplier's.
         defaultSupplierParty: true
-      } as never)
+      })
     );
   }
 });
@@ -6872,7 +7359,7 @@ export const updatePurchaseOrder = defineServiceFn({
     supplierReference: z.string().optional(),
     purchaseOrderType: z.enum(["Purchase", "Outside Processing"]).optional(),
     notes: z.string().nullable().optional(),
-    customFields: z.record(z.string(), z.unknown()).optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, { customFields, ...input }) {
@@ -6886,7 +7373,7 @@ export const updatePurchaseOrder = defineServiceFn({
           ctx,
           await service.updatePurchaseOrder(ctx.asCaller.supabase, {
             ...input,
-            customFields: customFields as Json | undefined,
+            customFields: customFields as NonNullable<Json> | undefined,
             updatedBy: ctx.auditUserId
           })
         ),
@@ -6900,8 +7387,15 @@ export const updatePurchaseOrder = defineServiceFn({
 });
 
 /**
- * Upsert purchase order delivery
+ * Change a purchase order's delivery details.
  *
+ * @remarks
+ * Always an update of the order `id`. Refused in Needs Approval, Completed and
+ * Closed, and a new `receiptPromisedDate` is refused once the order is fully
+ * received. A released order whose new shipping cost takes it above its
+ * approved amount goes back to Needs Approval.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const upsertPurchaseOrderDelivery = defineServiceFn({
@@ -6934,7 +7428,7 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
       ])
       .optional(),
     incotermLocation: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
@@ -6950,7 +7444,7 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
         ctx,
         await service.upsertPurchaseOrderDelivery(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
+          payload(ctx, input).forUpdate()
         )
       )
     );
@@ -6958,14 +7452,19 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
 });
 
 /**
- * Create a purchase order line
+ * Add a line to a purchase order.
  *
  * @remarks
- * Upsert purchase order line. A line sent with no `taxCodeId` takes the
- * supplier's tax code at the order date; an empty `taxCodeId` keeps the sent
- * percent with no code. A sent code sets the rate (its rate on the order
- * date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
+ * Always creates a new line; a sent `id` is ignored. The line goes last, and a
+ * date left out takes the order's requested or promised date. A line sent with
+ * no `taxCodeId` takes the supplier's tax code at the order date; an empty
+ * `taxCodeId` keeps the sent percent with no code. A sent code sets the rate
+ * (its rate on the order date), and a Reverse Charge code refuses a supplier
+ * tax amount. A non-taxable item carries no tax, whatever was sent.
+ *
+ * Refused in Needs Approval, Completed and Closed, and for an item a change
+ * notice still holds. A line that takes a released order above its approved
+ * amount sends the order back to Needs Approval.
  *
  * @mcp
  */
@@ -7017,7 +7516,7 @@ export const createPurchaseOrderLine = defineServiceFn({
       .max(1)
       .default(0)
       .describe(
-        "Applied when creating; on update a field left out keeps its value."
+        "Defaults to 0. A tax code, sent or taken from the supplier, sets the rate."
       ),
     taxCodeId: z
       .string()
@@ -7025,11 +7524,8 @@ export const createPurchaseOrderLine = defineServiceFn({
       .describe(
         "Omit to take the supplier's tax code; an empty string keeps the sent percent with no code."
       ),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: customFieldValues.optional(),
+    id: z.string().describe("Ignored: a new line is always created.").optional()
   }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, { id: _id, ...fields }) {
@@ -7038,7 +7534,7 @@ export const createPurchaseOrderLine = defineServiceFn({
     const held = await service.unreleasedChangeOrderRefusal(ctx, fields.itemId);
     if (held) return held;
     const jobId = await service.lineOperationJob(ctx, fields);
-    if (jobId instanceof CarbonError) return jobId;
+    if (isServiceError(jobId)) return jobId;
     const input = jobId ? { ...fields, jobId } : fields;
     const client = ctx.asCaller.supabase;
     // A new line takes the tax the form would have opened with: the
@@ -7059,7 +7555,8 @@ export const createPurchaseOrderLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
     return service.amendPurchaseOrder(
       ctx,
       input.purchaseOrderId,
@@ -7072,7 +7569,7 @@ export const createPurchaseOrderLine = defineServiceFn({
               ...input,
               supplierTaxAmount: input.supplierTaxAmount ?? 0,
               ...tax.data
-            }).forCreate() as never
+            }).forCreate()
           )
         ),
       {
@@ -7084,13 +7581,19 @@ export const createPurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Update a purchase order line
+ * Change a purchase order line.
  *
  * @remarks
- * Upsert purchase order line. A non-taxable item carries no tax, whatever was
- * sent. A sent code (or the stored one, when only a percent is sent) sets
- * the rate; an empty `taxCodeId` clears the code. A Reverse Charge code
- * refuses a supplier tax amount.
+ * `id` is the line and `purchaseOrderId` must be its order. Refused in Needs
+ * Approval, Completed and Closed. The quantity cannot go below what was
+ * received or invoiced, and once a line has either, its type, item, asset,
+ * purchase unit, conversion factor, job and operation are fixed. A changed
+ * `requiredDate` or `promisedDate` follows the rules of
+ * `updatePurchaseOrderLineDate`.
+ *
+ * A non-taxable item carries no tax, whatever was sent. A sent code (or the
+ * stored one, when only a percent is sent) sets the rate; an empty `taxCodeId`
+ * clears the code. A Reverse Charge code refuses a supplier tax amount.
  *
  * @mcp
  */
@@ -7139,16 +7642,11 @@ export const updatePurchaseOrderLine = defineServiceFn({
         .number()
         .min(0)
         .max(1)
-        .describe(
-          "Applied when creating; on update a field left out keeps its value."
-        )
+        .describe("Left out, the line keeps its value.")
         .optional(),
       taxCodeId: z.string().optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.purchaseOrders": "Edit" },
@@ -7156,18 +7654,17 @@ export const updatePurchaseOrderLine = defineServiceFn({
     const jobId = fields.jobOperationId
       ? await service.lineOperationJob(ctx, fields)
       : null;
-    if (jobId instanceof CarbonError) return jobId;
+    if (isServiceError(jobId)) return jobId;
     const input = jobId ? { ...fields, jobId } : fields;
     const line = await service.getPurchaseOrderLineForAmendment(ctx, input.id);
     if (line.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the purchase order line",
-        line.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the purchase order line",
+        cause: line.error
+      });
     }
     if (!line.data || line.data.purchaseOrderId !== input.purchaseOrderId) {
-      return ctx.error("notFound", "Purchase order line not found");
+      return new NotFoundRefusal({ message: "Purchase order line not found" });
     }
     // A non-taxable item carries no tax, a code its rate, and a Reverse
     // Charge code no supplier tax. A field left out keeps its stored value.
@@ -7187,7 +7684,8 @@ export const updatePurchaseOrderLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
     if (input.itemId !== undefined && input.itemId !== line.data.itemId) {
       const held = await service.unreleasedChangeOrderRefusal(
         ctx,
@@ -7204,7 +7702,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
           await service.upsertPurchaseOrderLine(ctx.asCaller.supabase, {
             ...payload(ctx, { ...input, ...tax.data }).forUpdate(),
             companyId: ctx.company.id
-          } as never)
+          })
         ),
       {
         line: {
@@ -7237,7 +7735,11 @@ export const updatePurchaseOrderLine = defineServiceFn({
 });
 
 /**
- * Update purchase order line order
+ * Reorder a purchase order's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `purchaseOrderId` only. Does not check the order's status.
  *
  * @mcp
  */
@@ -7252,19 +7754,24 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.purchaseOrderId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.purchaseOrderId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
 
 /**
- * Short-close ("stop receiving") or reopen a purchase order line whose remaining quantity will never arrive.
- * Only on a released order (To Receive, To Receive and Invoice, To Invoice, Completed): the header status is
- * recomputed from the line flags, so on an unreleased order this would stand in for approval.
+ * Stop or resume receiving a purchase order line.
  *
+ * @remarks
+ * For a line whose remaining quantity will never arrive. Only on a released
+ * order (To Receive, To Receive and Invoice, To Invoice, Completed): the
+ * header status is recomputed from the line flags, so on an unreleased order
+ * this would stand in for approval.
+ *
+ * @param intent - `close` stops receiving the line's remainder; `reopen`
+ *   resumes it.
  * @mcp
- * @param intent - `close` stops receiving the line's remainder; `reopen` resumes it
  */
 export const shortClosePurchaseOrderLine = defineServiceFn({
   input: z.object({
@@ -7282,16 +7789,22 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
       intent
     });
     if (!result.found) {
-      return ctx.error("notFound", "Purchase order line not found");
+      return new NotFoundRefusal({ message: "Purchase order line not found" });
     }
-    if (result.refusal) return ctx.error("rule", result.refusal);
+    if (result.refusal) return new RuleRefusal({ message: result.refusal });
     return { purchaseOrderId, lineId, status: result.status };
   }
 });
 
 /**
- * Upsert purchase order payment
+ * Change a purchase order's payment details.
  *
+ * @remarks
+ * Always an update of the order `id`: sets the invoice-to supplier, contact
+ * and location and the payment term. Refused in Needs Approval, Completed and
+ * Closed.
+ *
+ * @param id - The purchase order's id.
  * @mcp
  */
 export const upsertPurchaseOrderPayment = defineServiceFn({
@@ -7301,7 +7814,7 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
     invoiceSupplierLocationId: z.string().optional(),
     invoiceSupplierContactId: z.string().optional(),
     paymentTermId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
@@ -7313,7 +7826,7 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
           ctx,
           await service.upsertPurchaseOrderPayment(
             ctx.asCaller.supabase,
-            payload(ctx, input).forUpdate() as never
+            payload(ctx, input).forUpdate()
           )
         ),
       { settle: false }
@@ -7322,10 +7835,11 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
 });
 
 /**
- * Create a supplier
+ * Create a supplier.
  *
  * @remarks
- * Upsert supplier
+ * Only `name` is required. Returns the new supplier's id, name, website,
+ * status and readable id.
  *
  * @mcp
  */
@@ -7350,10 +7864,12 @@ export const createSupplier = defineServiceFn({
       )
       .nullable()
       .optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new supplier's id when sent; left out, one is generated."
+      )
       .optional()
   }),
   permission: { "purchasing.suppliers": "Create" },
@@ -7362,17 +7878,17 @@ export const createSupplier = defineServiceFn({
       ctx,
       await service.upsertSupplier(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a supplier
+ * Change a supplier.
  *
  * @remarks
- * Upsert supplier
+ * `id` and `name` are required; send the current name to keep it.
  *
  * @mcp
  */
@@ -7398,11 +7914,8 @@ export const updateSupplier = defineServiceFn({
         )
         .nullable()
         .optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The supplier to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.suppliers": "Edit" },
@@ -7411,17 +7924,17 @@ export const updateSupplier = defineServiceFn({
       ctx,
       await service.upsertSupplier(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a supplier process
+ * Add a process to a supplier.
  *
  * @remarks
- * Upsert supplier process
+ * Records the supplier's `minimumCost` and `leadTime` for the process.
  *
  * @mcp
  */
@@ -7431,10 +7944,12 @@ export const createSupplierProcess = defineServiceFn({
     processId: z.string().min(1),
     minimumCost: z.number().min(0),
     leadTime: z.number().min(0),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new record's id when sent; left out, one is generated."
+      )
       .optional()
   }),
   permission: { "resources.processes": "Create" },
@@ -7443,17 +7958,17 @@ export const createSupplierProcess = defineServiceFn({
       ctx,
       await service.upsertSupplierProcess(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a supplier process
+ * Change a supplier's process entry.
  *
  * @remarks
- * Upsert supplier process
+ * Changes the `minimumCost` and `leadTime` of the supplier process `id`.
  *
  * @mcp
  */
@@ -7464,11 +7979,8 @@ export const updateSupplierProcess = defineServiceFn({
       processId: z.string().min(1),
       minimumCost: z.number().min(0),
       leadTime: z.number().min(0),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The supplier process to change.").optional()
     })
     .required({ id: true }),
   permission: { "resources.processes": "Edit" },
@@ -7477,17 +7989,21 @@ export const updateSupplierProcess = defineServiceFn({
       ctx,
       await service.upsertSupplierProcess(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link
+ * Create a supplier quote for a supplier.
  *
  * @remarks
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link. LLM can create a quote with just supplierId.
+ * Only `supplierId` is required. The number comes from the `supplierQuote`
+ * sequence unless `supplierQuoteId` is sent. A supplier interaction and a
+ * share link are created with the quote, and a `currencyCode` takes its
+ * current rate (refused when there is none). The quote starts Draft unless
+ * `status` is sent.
  *
  * @mcp
  */
@@ -7504,7 +8020,7 @@ export const insertSupplierQuote = defineServiceFn({
     supplierContactId: z.string().optional(),
     supplierLocationId: z.string().optional(),
     notes: z.string().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     quotedDate: z.string().optional(),
     supplierReference: z.string().optional(),
     supplierQuoteType: z.enum(["Purchase", "Outside Processing"]).optional()
@@ -7515,15 +8031,21 @@ export const insertSupplierQuote = defineServiceFn({
       ctx,
       await service.insertSupplierQuote(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
+        payload(ctx, input).withGroup().forUpsert()
       )
     );
   }
 });
 
 /**
- * Update an existing supplier quote - handles exchange rate updates when currency changes
+ * Change a supplier quote's header.
  *
+ * @remarks
+ * A new `currencyCode` takes that currency's current rate (refused when there
+ * is none). `notes` is the internal notes. A null `expirationDate`,
+ * `supplierContactId`, `supplierLocationId` or `notes` clears it.
+ *
+ * @param id - The supplier quote's id.
  * @mcp
  */
 export const updateSupplierQuote = defineServiceFn({
@@ -7537,7 +8059,7 @@ export const updateSupplierQuote = defineServiceFn({
     supplierContactId: z.string().nullable().optional(),
     supplierLocationId: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
@@ -7545,17 +8067,17 @@ export const updateSupplierQuote = defineServiceFn({
       ctx,
       await service.updateSupplierQuote(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a supplier quote line
+ * Add a line to a supplier quote.
  *
  * @remarks
- * Upsert supplier quote line
+ * The line goes last. `quantity` lists the quantities to price.
  *
  * @mcp
  */
@@ -7583,29 +8105,28 @@ export const createSupplierQuoteLine = defineServiceFn({
     conversionFactor: z.number().optional(),
     requiredDate: z.string().optional(),
     quantity: z.array(z.number().min(0.00001)),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertSupplierQuoteLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a supplier quote line
+ * Change a supplier quote line.
  *
  * @remarks
- * Upsert supplier quote line
+ * `id` is the line to change.
  *
  * @mcp
  */
@@ -7634,11 +8155,8 @@ export const updateSupplierQuoteLine = defineServiceFn({
       conversionFactor: z.number().optional(),
       requiredDate: z.string().optional(),
       quantity: z.array(z.number().min(0.00001)),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.supplierQuotes": "Edit" },
@@ -7647,14 +8165,18 @@ export const updateSupplierQuoteLine = defineServiceFn({
       ctx,
       await service.upsertSupplierQuoteLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update supplier quote line order
+ * Reorder a supplier quote's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `supplierQuoteId` only.
  *
  * @mcp
  */
@@ -7669,27 +8191,26 @@ export const updateSupplierQuoteLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.supplierQuoteId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.supplierQuoteId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
 
 /**
- * Create a supplier type
- *
- * @remarks
- * Upsert supplier type
+ * Create a supplier type.
  *
  * @mcp
  */
 export const createSupplierType = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Becomes the new record's id when sent; left out, one is generated."
+      )
       .optional()
   }),
   permission: { "purchasing.types": "Create" },
@@ -7698,17 +8219,17 @@ export const createSupplierType = defineServiceFn({
       ctx,
       await service.upsertSupplierType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a supplier type
+ * Change a supplier type.
  *
  * @remarks
- * Upsert supplier type
+ * Sets the `name` and custom fields of the type `id`.
  *
  * @mcp
  */
@@ -7716,11 +8237,8 @@ export const updateSupplierType = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The supplier type to change.").optional()
     })
     .required({ id: true }),
   permission: { "purchasing.types": "Edit" },
@@ -7729,14 +8247,18 @@ export const updateSupplierType = defineServiceFn({
       ctx,
       await service.upsertSupplierType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Delete purchasing r f q
+ * Delete an RFQ.
+ *
+ * @remarks
+ * Deletes the RFQ by `purchasingRfqId`. Fails when nothing was deleted: the
+ * record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -7748,14 +8270,18 @@ export const deletePurchasingRFQ = defineServiceFn({
       ctx,
       await service.deletePurchasingRFQ(
         ctx.asCaller.supabase,
-        input.purchasingRfqId as never
+        input.purchasingRfqId
       )
     );
   }
 });
 
 /**
- * Delete purchasing r f q line
+ * Delete one line from an RFQ.
+ *
+ * @remarks
+ * Fails when nothing was deleted: the record does not exist or is not the
+ * caller's to delete.
  *
  * @mcp destructive
  */
@@ -7767,15 +8293,19 @@ export const deletePurchasingRFQLine = defineServiceFn({
       ctx,
       await service.deletePurchasingRFQLine(
         ctx.asCaller.supabase,
-        input.purchasingRfqLineId as never
+        input.purchasingRfqLineId
       )
     );
   }
 });
 
 /**
- * Get purchasing r f q
+ * Get an RFQ by id.
  *
+ * @remarks
+ * The purchasing RFQs view row.
+ *
+ * @param id - The RFQ's id, not its readable number.
  * @mcp read
  */
 export const getPurchasingRFQ = defineServiceFn({
@@ -7784,13 +8314,16 @@ export const getPurchasingRFQ = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getPurchasingRFQ(ctx.asCaller.supabase, input.id as never)
+      await service.getPurchasingRFQ(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get purchasing r f qs
+ * List RFQs, newest number first.
+ *
+ * @remarks
+ * `search` matches the RFQ or any of its lines (every word must occur).
  *
  * @mcp read
  */
@@ -7811,14 +8344,17 @@ export const getPurchasingRFQs = defineServiceFn({
       await service.getPurchasingRFQs(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get purchasing r f q line
+ * Get one RFQ line.
+ *
+ * @remarks
+ * By `lineId`.
  *
  * @mcp read
  */
@@ -7828,16 +8364,16 @@ export const getPurchasingRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getPurchasingRFQLine(
-        ctx.asCaller.supabase,
-        input.lineId as never
-      )
+      await service.getPurchasingRFQLine(ctx.asCaller.supabase, input.lineId)
     );
   }
 });
 
 /**
- * Get purchasing r f q lines
+ * List an RFQ's lines.
+ *
+ * @remarks
+ * In line order.
  *
  * @mcp read
  */
@@ -7849,14 +8385,20 @@ export const getPurchasingRFQLines = defineServiceFn({
       ctx,
       await service.getPurchasingRFQLines(
         ctx.asCaller.supabase,
-        input.purchasingRfqId as never
+        input.purchasingRfqId
       )
     );
   }
 });
 
 /**
- * Upsert purchasing r f q
+ * Create or change an RFQ.
+ *
+ * @remarks
+ * With `id`, changes that RFQ. Without it, inserts one numbered `rfqId`: no
+ * number is drawn from the sequence (`createPurchasingRfq` does that). Does
+ * not touch the invited suppliers, and does not check whether the RFQ is
+ * locked.
  *
  * @mcp
  */
@@ -7869,7 +8411,7 @@ export const upsertPurchasingRFQ = defineServiceFn({
     locationId: z.string().optional(),
     employeeId: z.string().optional(),
     status: z.enum(["Draft", "Requested", "Closed"]).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
@@ -7877,17 +8419,18 @@ export const upsertPurchasingRFQ = defineServiceFn({
       ctx,
       await service.upsertPurchasingRFQ(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Create a purchasing rfqline
+ * Add a line to an RFQ.
  *
  * @remarks
- * Upsert purchasing r f q line
+ * `quantity` lists the quantities to quote, and `order` is the line's
+ * position.
  *
  * @mcp
  */
@@ -7901,25 +8444,28 @@ export const createPurchasingRFQLine = defineServiceFn({
     inventoryUnitOfMeasureCode: z.string(),
     conversionFactor: z.number().optional(),
     order: z.number(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.rfqs": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertPurchasingRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a purchasing rfqline
+ * Change an RFQ line.
  *
  * @remarks
- * Upsert purchasing r f q line
+ * `id` is the line to change.
  *
  * @mcp
  */
@@ -7934,7 +8480,7 @@ export const updatePurchasingRFQLine = defineServiceFn({
     inventoryUnitOfMeasureCode: z.string(),
     conversionFactor: z.number().optional(),
     order: z.number(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.rfqs": "Edit" },
   async run(ctx, input) {
@@ -7942,14 +8488,18 @@ export const updatePurchasingRFQLine = defineServiceFn({
       ctx,
       await service.upsertPurchasingRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update purchasing r f q line order
+ * Reorder an RFQ's lines.
+ *
+ * @remarks
+ * Sets the `sortOrder` of each line in `updates` (`id` and `sortOrder`), for
+ * lines of `purchasingRfqId` only.
  *
  * @mcp
  */
@@ -7964,14 +8514,20 @@ export const updatePurchasingRFQLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.purchasingRfqId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.purchasingRfqId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
 
 /**
- * Upsert purchasing r f q suppliers
+ * Replace the suppliers invited to an RFQ.
+ *
+ * @remarks
+ * Deletes all the RFQ's invited suppliers, then inserts `supplierIds`; an
+ * empty list leaves it with none. The two writes are separate: when the insert
+ * fails, the RFQ is left without suppliers. Does not check whether the RFQ is
+ * locked.
  *
  * @mcp destructive
  */
@@ -7986,8 +8542,8 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
       ctx,
       await service.upsertPurchasingRFQSuppliers(
         ctx.asCaller.supabase,
-        input.purchasingRfqId as never,
-        payload(ctx, input.supplierIds).forUpsert() as never,
+        input.purchasingRfqId,
+        payload(ctx, input.supplierIds).forUpsert(),
         ctx.company.id,
         ctx.auditUserId
       )
@@ -7996,8 +8552,15 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
 });
 
 /**
- * Update purchasing r f q status
+ * Set an RFQ's status and assignee.
  *
+ * @remarks
+ * Only sets `status` (Draft, Requested or Closed) and, when sent, `assignee`.
+ * Refused when the current status does not allow the move. It does not send
+ * the RFQ, create supplier quotes or cancel them:
+ * `finalizePurchasingRfqAndNotify` sends and `cancelPurchasingRfq` cancels.
+ *
+ * @param id - The RFQ's id.
  * @mcp
  */
 export const updatePurchasingRFQStatus = defineServiceFn({
@@ -8012,14 +8575,17 @@ export const updatePurchasingRFQStatus = defineServiceFn({
       ctx,
       await service.updatePurchasingRFQStatus(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Get linked supplier quotes
+ * List the supplier quotes raised from an RFQ.
+ *
+ * @remarks
+ * Each with its supplier.
  *
  * @mcp read
  */
@@ -8031,14 +8597,18 @@ export const getLinkedSupplierQuotes = defineServiceFn({
       ctx,
       await service.getLinkedSupplierQuotes(
         ctx.asCaller.supabase,
-        input.purchasingRfqId as never
+        input.purchasingRfqId
       )
     );
   }
 });
 
 /**
- * Get sibling quotes for quote
+ * List the other quotes raised from the same RFQ.
+ *
+ * @remarks
+ * The supplier quotes that share an RFQ with `supplierQuoteId`, without that
+ * quote. Empty when the quote came from no RFQ.
  *
  * @mcp read
  */
@@ -8050,14 +8620,18 @@ export const getSiblingQuotesForQuote = defineServiceFn({
       ctx,
       await service.getSiblingQuotesForQuote(
         ctx.asCaller.supabase,
-        input.supplierQuoteId as never
+        input.supplierQuoteId
       )
     );
   }
 });
 
 /**
- * Get supplier quotes for comparison
+ * Get an RFQ's supplier quotes to compare.
+ *
+ * @remarks
+ * `quotes` holds every quote of the RFQ with its supplier; `lines` and
+ * `prices` cover only the Active quotes.
  *
  * @mcp read
  */
@@ -8069,14 +8643,17 @@ export const getSupplierQuotesForComparison = defineServiceFn({
       ctx,
       await service.getSupplierQuotesForComparison(
         ctx.asCaller.supabase,
-        input.purchasingRfqId as never
+        input.purchasingRfqId
       )
     );
   }
 });
 
 /**
- * Get purchasing r f q suppliers with links
+ * List the suppliers invited to an RFQ.
+ *
+ * @remarks
+ * Each with the supplier's id and name.
  *
  * @mcp read
  */
@@ -8088,14 +8665,19 @@ export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
       ctx,
       await service.getPurchasingRFQSuppliersWithLinks(
         ctx.asCaller.supabase,
-        input.purchasingRfqId as never
+        input.purchasingRfqId
       )
     );
   }
 });
 
 /**
- * Get default attachments for p o
+ * List the default files for purchase order emails.
+ *
+ * @remarks
+ * The default attachments stored for the company, for `supplierId` (when
+ * given) and for each item in `itemIds`. Each file has its `source` (company,
+ * supplier or item), `name`, `size` in KB and `path`.
  *
  * @mcp read
  */
@@ -8108,13 +8690,17 @@ export const getDefaultAttachmentsForPO = defineServiceFn({
   async run(ctx, input) {
     return await service.getDefaultAttachmentsForPO(
       ctx.asCaller.supabase,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
   }
 });
 
 /**
- * Get purchase return orders
+ * List purchase return orders, newest first.
+ *
+ * @remarks
+ * `search` matches the return number and the supplier reference; `status` and
+ * `supplierId` narrow the list.
  *
  * @mcp read
  */
@@ -8137,14 +8723,17 @@ export const getPurchaseReturnOrders = defineServiceFn({
       await service.getPurchaseReturnOrders(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get purchase return order
+ * Get a purchase return order by id.
+ *
+ * @remarks
+ * The purchase return orders view row.
  *
  * @mcp read
  */
@@ -8156,14 +8745,18 @@ export const getPurchaseReturnOrder = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrder(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never
+        input.purchaseReturnOrderId
       )
     );
   }
 });
 
 /**
- * Get purchase return order lines
+ * List a purchase return order's lines.
+ *
+ * @remarks
+ * In line number order, each with its return reason and the item's name,
+ * number, tracking type and thumbnail.
  *
  * @mcp read
  */
@@ -8175,7 +8768,7 @@ export const getPurchaseReturnOrderLines = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrderLines(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never,
+        input.purchaseReturnOrderId,
         ctx.company.id
       )
     );
@@ -8183,7 +8776,10 @@ export const getPurchaseReturnOrderLines = defineServiceFn({
 });
 
 /**
- * Get purchase return order line
+ * Get one purchase return order line.
+ *
+ * @remarks
+ * By `lineId`.
  *
  * @mcp read
  */
@@ -8195,14 +8791,18 @@ export const getPurchaseReturnOrderLine = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrderLine(
         ctx.asCaller.supabase,
-        input.lineId as never
+        input.lineId
       )
     );
   }
 });
 
 /**
- * Get purchase return order line tracked entities
+ * List the batches and serials set on return lines.
+ *
+ * @remarks
+ * For the lines in `lineIds`: each tracked entity with its readable id, status
+ * and quantity.
  *
  * @mcp read
  */
@@ -8214,14 +8814,20 @@ export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrderLineTrackedEntities(
         ctx.asCaller.supabase,
-        payload(ctx, input.lineIds).build() as never
+        payload(ctx, input.lineIds).build()
       )
     );
   }
 });
 
 /**
- * Insert purchase return order
+ * Create a purchase return order.
+ *
+ * @remarks
+ * `supplierId` and `orderDate` are required. The number comes from the
+ * `purchaseReturnOrder` sequence unless `purchaseReturnOrderId` is sent. The
+ * currency is `currencyCode`, else the supplier's, else the company's base
+ * currency, at its current rate (refused when there is none).
  *
  * @mcp
  */
@@ -8238,7 +8844,7 @@ export const insertPurchaseReturnOrder = defineServiceFn({
     currencyCode: z.string().optional(),
     expirationDate: z.string().optional(),
     assignee: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.returns": "Create" },
   async run(ctx, input) {
@@ -8246,14 +8852,18 @@ export const insertPurchaseReturnOrder = defineServiceFn({
       ctx,
       await service.insertPurchaseReturnOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
+        payload(ctx, input).withGroup().forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete purchase return order
+ * Delete a purchase return order.
+ *
+ * @remarks
+ * Deletes the return by `purchaseReturnOrderId`. Fails when nothing was
+ * deleted: the record does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -8265,14 +8875,18 @@ export const deletePurchaseReturnOrder = defineServiceFn({
       ctx,
       await service.deletePurchaseReturnOrder(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never
+        input.purchaseReturnOrderId
       )
     );
   }
 });
 
 /**
- * Delete purchase return order line
+ * Delete one line from a purchase return order.
+ *
+ * @remarks
+ * Deletes the line by `lineId`. Fails when nothing was deleted: the record
+ * does not exist or is not the caller's to delete.
  *
  * @mcp destructive
  */
@@ -8284,14 +8898,17 @@ export const deletePurchaseReturnOrderLine = defineServiceFn({
       ctx,
       await service.deletePurchaseReturnOrderLine(
         ctx.asCaller.supabase,
-        input.lineId as never
+        input.lineId
       )
     );
   }
 });
 
 /**
- * Get purchase return order shipments
+ * List a purchase return order's shipments.
+ *
+ * @remarks
+ * Newest first, each with its number, status and posting date.
  *
  * @mcp read
  */
@@ -8303,7 +8920,7 @@ export const getPurchaseReturnOrderShipments = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrderShipments(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never,
+        input.purchaseReturnOrderId,
         ctx.company.id
       )
     );
@@ -8311,7 +8928,10 @@ export const getPurchaseReturnOrderShipments = defineServiceFn({
 });
 
 /**
- * Get purchase return order credits
+ * List the credit memos issued for a purchase return order.
+ *
+ * @remarks
+ * Newest first, each with its number, status, amount, currency and dates.
  *
  * @mcp read
  */
@@ -8323,7 +8943,7 @@ export const getPurchaseReturnOrderCredits = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrderCredits(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never,
+        input.purchaseReturnOrderId,
         ctx.company.id
       )
     );
@@ -8331,7 +8951,11 @@ export const getPurchaseReturnOrderCredits = defineServiceFn({
 });
 
 /**
- * Get purchase return order issues
+ * List the issues raised on a purchase return order.
+ *
+ * @remarks
+ * Each links a return line to a non-conformance, with its number, name and
+ * status.
  *
  * @mcp read
  */
@@ -8343,7 +8967,7 @@ export const getPurchaseReturnOrderIssues = defineServiceFn({
       ctx,
       await service.getPurchaseReturnOrderIssues(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never,
+        input.purchaseReturnOrderId,
         ctx.company.id
       )
     );
@@ -8351,8 +8975,15 @@ export const getPurchaseReturnOrderIssues = defineServiceFn({
 });
 
 /**
- * Short-close ("stop expecting") a supplier return line — the shortClosePurchaseOrderLine mechanic
+ * Stop or resume expecting a return line's remainder.
  *
+ * @remarks
+ * `close` marks the line complete so nothing more is expected; `reopen` clears
+ * that. While the return is To Ship or Completed its status follows its lines:
+ * closing the last open line completes it, and reopening a line of a completed
+ * return puts it back to To Ship. Fails when the line is not on the return.
+ *
+ * @param intent - `close` or `reopen`.
  * @mcp
  */
 export const shortClosePurchaseReturnOrderLine = defineServiceFn({
@@ -8365,13 +8996,20 @@ export const shortClosePurchaseReturnOrderLine = defineServiceFn({
   async run(ctx, input) {
     return await service.shortClosePurchaseReturnOrderLine(
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().build() as never
+      payload(ctx, input).withUser().build()
     );
   }
 });
 
 /**
- * Returnable receipt lines for a supplier, searched + paginated in the database via the get_returnable_receipt_lines RPC
+ * List a supplier's receipt lines that can still be returned.
+ *
+ * @remarks
+ * Posted receipt lines with a remainder (received less what returns already
+ * claim), most recent first. `search` matches the receipt, order, item number
+ * and item name, and `purchaseOrderId` narrows it to one order. Pages by
+ * `limit` (5 when left out) and `offset`; each row carries `totalCount`, the
+ * size of the whole set.
  *
  * @mcp read
  */
@@ -8390,15 +9028,19 @@ export const getReturnableLinesForSupplier = defineServiceFn({
       await service.getReturnableLinesForSupplier(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.supplierId as never,
-        payload(ctx, input).build() as never
+        input.supplierId,
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Entity picker source for supplier return lines: serials/batches on hand that were received from this supplier
+ * List the batches and serials that can go back to a supplier.
+ *
+ * @remarks
+ * Tracked entities of `itemId` that are Available or Rejected and came in on
+ * one of the supplier's posted receipts.
  *
  * @mcp read
  */
@@ -8411,15 +9053,20 @@ export const getReturnableEntitiesForSupplier = defineServiceFn({
       await service.getReturnableEntitiesForSupplier(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.supplierId as never,
-        input.itemId as never
+        input.supplierId,
+        input.itemId
       )
     );
   }
 });
 
 /**
- * Per-line creditable pool = shipped − already credited
+ * Get how much of each return line can still be credited.
+ *
+ * @remarks
+ * Per line: the quantity shipped, the quantity already credited (on memos that
+ * are not voided, drafts included), the creditable remainder, the unit price
+ * and the restocking fee percent.
  *
  * @mcp read
  */
@@ -8431,7 +9078,7 @@ export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
       ctx,
       await service.getCreditableQuantitiesForPurchaseReturn(
         ctx.asCaller.supabase,
-        input.purchaseReturnOrderId as never,
+        input.purchaseReturnOrderId,
         ctx.company.id
       )
     );
@@ -8439,7 +9086,19 @@ export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
 });
 
 /**
- * Issue supplier credit: one AP memo + per-line purchaseReturnOrderCreditLine breakdown
+ * Credit a supplier for the shipped quantities of a return.
+ *
+ * @remarks
+ * Creates accounts-payable memos dated `memoDate`, one per tax rate, that
+ * reduce what the company owes the supplier, with a credit line for each entry
+ * of `lines` (`purchaseReturnOrderLineId` and `quantity`). The memos are
+ * created as Draft; nothing is posted here. A line takes the tax of the
+ * invoice line it returns, else of its order line. Returns the first memo's
+ * id.
+ *
+ * Refused when the return is Draft or Cancelled, a line is not on the return,
+ * a quantity is above what was shipped and not yet credited (voided memos do
+ * not count), or there is nothing to credit.
  *
  * @mcp
  */
@@ -8459,17 +9118,20 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
     return await service.createPurchaseReturnOrderCredit(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
-      payload(ctx, input).withGroup().withUser().forUpsert() as never
+      payload(ctx, input).withGroup().withUser().forUpsert()
     );
   }
 });
 
 /**
- * Create a replacement purchase order from a supplier return: a Draft order of
- * the return lines, priced from the linked order line, else the supplier part.
+ * Create a Draft purchase order that replaces a supplier return.
  *
  * @remarks
- * One replacement per return.
+ * Copies the return's lines onto a new order for the same supplier, priced
+ * from the linked order line, else the supplier part (converted to the order's
+ * currency at today's rate). One replacement per return: when one exists, its
+ * id comes back instead. Refused when the return is Draft or Cancelled, or has
+ * no lines.
  *
  * @mcp
  */
@@ -8481,7 +9143,7 @@ export const createReplacementPurchaseOrder = defineServiceFn({
       ctx,
       await service.createReplacementPurchaseOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never,
+        payload(ctx, input).withGroup().withUser().forUpsert(),
         ctx.asSystem.supabase
       )
     );
@@ -8489,8 +9151,17 @@ export const createReplacementPurchaseOrder = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for a supplier interaction (purchase order/supplier quote/RFQ) document
+ * Create a signed upload URL for a file on a supplier interaction.
  *
+ * @remarks
+ * First step of an upload to the Files tab of a purchase order, supplier quote
+ * or RFQ: PUT the file bytes to the returned `signedUrl`, then call
+ * `documents_insertUploadedDocument` with the returned `path`, the document
+ * type as `sourceDocument` and the document id as `sourceDocumentId`. `name`
+ * is the file name.
+ *
+ * @param interactionId - The supplier interaction's id
+ *   (`supplierInteractionId` on the document).
  * @mcp
  */
 export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
@@ -8501,14 +9172,14 @@ export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createSupplierInteractionDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Get a signed download URL for a supplier interaction (purchase order/supplier quote/RFQ) document
+ * Get a signed download URL for a file on a supplier interaction.
  *
  * @remarks
  * A signed link to a file on the supplier interaction's Files tab, valid for an
@@ -8543,7 +9214,13 @@ export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for a supplier interaction LINE document
+ * Create a signed upload URL for a file on a document line.
+ *
+ * @remarks
+ * First step of an upload to a line's Files tab: PUT the file bytes to the
+ * returned `signedUrl`, then call `documents_insertUploadedDocument` with the
+ * returned `path`, the line's document type as `sourceDocument` and the line
+ * id as `sourceDocumentId`. `name` is the file name.
  *
  * @mcp
  */
@@ -8555,14 +9232,14 @@ export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createSupplierInteractionLineDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Get a signed download URL for a supplier interaction LINE document
+ * Get a signed download URL for a file on a document line.
  *
  * @remarks
  * A signed link to a file on the line's Files tab, valid for an hour
@@ -8588,7 +9265,10 @@ export const getSupplierInteractionLineDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Get leases
+ * List leases, newest first.
+ *
+ * @remarks
+ * `search` matches the lease number, name and supplier name.
  *
  * @mcp read
  */
@@ -8609,15 +9289,16 @@ export const getLeases = defineServiceFn({
       await service.getLeases(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get lease
+ * Get a lease by id.
  *
+ * @param leaseId - The lease's id, not its LSE number.
  * @mcp read
  */
 export const getLease = defineServiceFn({
@@ -8628,7 +9309,7 @@ export const getLease = defineServiceFn({
       ctx,
       await service.getLease(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8639,8 +9320,8 @@ export const getLease = defineServiceFn({
  * Create a lease.
  *
  * @remarks
- * The caller supplies `leaseId`, the readable LSE number. The app draws it from
- * the sequence.
+ * `leaseId` is the readable LSE number and is required: this operation does
+ * not draw one from the sequence.
  *
  * @mcp
  */
@@ -8666,7 +9347,7 @@ export const insertLease = defineServiceFn({
     annualEscalationPercent: z.number().min(0).default(0),
     discountRate: z.number().min(0),
     currencyCode: z.string().min(1),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "purchasing.leases": "Create" },
   async run(ctx, input) {
@@ -8674,18 +9355,20 @@ export const insertLease = defineServiceFn({
       ctx,
       await service.insertLease(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Update a lease's details.
+ * Change a lease's name, notes, owner or notice date.
  *
  * @remarks
- * The details are its name, notes, owner and notice date (`leaseDetailFields`).
- * They stay editable in every status, because nothing is measured from them.
+ * Sets `name`, `description`, `assignee` and `noticeDate` (a blank value
+ * clears one), in any status, because nothing is measured from them. Send at
+ * least one. A Draft lease's terms and an active lease's terms are not changed
+ * here.
  *
  * @mcp
  */
@@ -8703,14 +9386,18 @@ export const updateLeaseDetails = defineServiceFn({
       ctx,
       await service.updateLeaseDetails(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Only a Draft lease can be deleted; cancel an active one
+ * Delete a Draft lease.
+ *
+ * @remarks
+ * Refused unless the lease is Draft; cancel or terminate an active one
+ * instead.
  *
  * @mcp destructive
  */
@@ -8722,7 +9409,7 @@ export const deleteLease = defineServiceFn({
       ctx,
       await service.deleteLease(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8730,7 +9417,10 @@ export const deleteLease = defineServiceFn({
 });
 
 /**
- * The lease's assets in their order
+ * List a lease's assets.
+ *
+ * @remarks
+ * In their order, each with its fixed asset's thumbnail.
  *
  * @mcp read
  */
@@ -8742,7 +9432,7 @@ export const getLeaseLines = defineServiceFn({
       ctx,
       await service.getLeaseLines(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8750,7 +9440,10 @@ export const getLeaseLines = defineServiceFn({
 });
 
 /**
- * Every payment row of every asset: a long lease of many assets runs past PostgREST's 1,000-row page
+ * List every payment row of a lease's assets.
+ *
+ * @remarks
+ * All rows, ordered by due date, not only the first page of 1,000.
  *
  * @mcp read
  */
@@ -8762,7 +9455,7 @@ export const getLeasePayments = defineServiceFn({
       ctx,
       await service.getLeasePayments(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8770,7 +9463,11 @@ export const getLeasePayments = defineServiceFn({
 });
 
 /**
- * Removes an asset, and its payment rows with it, from a Draft lease
+ * Remove an asset from a Draft lease.
+ *
+ * @remarks
+ * Its payment rows go with it. Refused unless the lease is Draft, or when the
+ * asset is not on it.
  *
  * @mcp destructive
  */
@@ -8782,14 +9479,19 @@ export const deleteLeaseLine = defineServiceFn({
       ctx,
       await service.deleteLeaseLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Add or change one payment row of a Draft lease's asset (a rent holiday, an irregular step)
+ * Add or change one payment row of a Draft lease's asset.
+ *
+ * @remarks
+ * With `id`, changes that row; without it, adds one (a rent holiday, an
+ * irregular step). A row due before the lease's invoice-from date is stored as
+ * Skipped, else Pending. Refused unless the lease is Draft.
  *
  * @mcp
  */
@@ -8812,14 +9514,17 @@ export const upsertLeasePayment = defineServiceFn({
       ctx,
       await service.upsertLeasePayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpdate() as never
+        payload(ctx, input).withUser().forUpdate()
       )
     );
   }
 });
 
 /**
- * Delete lease payment
+ * Delete one payment row of a Draft lease.
+ *
+ * @remarks
+ * Refused unless the lease is Draft, or when the payment is not on it.
  *
  * @mcp destructive
  */
@@ -8831,14 +9536,19 @@ export const deleteLeasePayment = defineServiceFn({
       ctx,
       await service.deleteLeasePayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * The monthly schedule of every asset, each line with whether its lease run rows have posted: a long lease of many assets runs past PostgREST's 1,000-row page
+ * Get a lease's monthly schedule.
+ *
+ * @remarks
+ * Every asset's schedule lines by period date, each with the lease run rows
+ * (type, status, journal) that book it. Not capped at PostgREST's 1,000-row
+ * page.
  *
  * @mcp read
  */
@@ -8850,7 +9560,7 @@ export const getLeaseSchedule = defineServiceFn({
       ctx,
       await service.getLeaseSchedule(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8858,7 +9568,7 @@ export const getLeaseSchedule = defineServiceFn({
 });
 
 /**
- * Get lease events
+ * List a lease's events, latest effective date first.
  *
  * @mcp read
  */
@@ -8870,7 +9580,7 @@ export const getLeaseEvents = defineServiceFn({
       ctx,
       await service.getLeaseEvents(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8878,7 +9588,10 @@ export const getLeaseEvents = defineServiceFn({
 });
 
 /**
- * The purchase invoices that bill the lease, and the journals that name it
+ * List the purchase invoices and journals tied to a lease.
+ *
+ * @remarks
+ * The purchase invoices that bill the lease, and the journals that name it.
  *
  * @mcp read
  */
@@ -8890,7 +9603,7 @@ export const getLeaseRelatedDocuments = defineServiceFn({
       ctx,
       await service.getLeaseRelatedDocuments(
         ctx.asCaller.supabase,
-        input.leaseId as never,
+        input.leaseId,
         ctx.company.id
       )
     );
@@ -8898,7 +9611,7 @@ export const getLeaseRelatedDocuments = defineServiceFn({
 });
 
 /**
- * Get a supplier stage
+ * Get a supplier stage by id.
  *
  * @mcp read
  */
@@ -8918,7 +9631,10 @@ export const getSupplierStage = defineServiceFn({
 });
 
 /**
- * Get supplier stages
+ * List supplier stages by name.
+ *
+ * @remarks
+ * `search` matches the stage name.
  *
  * @mcp read
  */
@@ -8939,14 +9655,17 @@ export const getSupplierStages = defineServiceFn({
       await service.getSupplierStages(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get supplier stages list
+ * List every supplier stage's id, name and color.
+ *
+ * @remarks
+ * Not paged. Sorted by name.
  *
  * @mcp read
  */
@@ -8962,7 +9681,10 @@ export const getSupplierStagesList = defineServiceFn({
 });
 
 /**
- * Create a supplier stage
+ * Create a supplier stage.
+ *
+ * @remarks
+ * `name` is required; `color` is an optional badge color.
  *
  * @mcp
  */
@@ -8986,7 +9708,7 @@ export const createSupplierStage = defineServiceFn({
 });
 
 /**
- * Update a supplier stage
+ * Rename a supplier stage or change its color.
  *
  * @param color - A badge color. Leave out to keep the stage's color; null clears it.
  *
@@ -9054,7 +9776,7 @@ export const getRequestQuoteRows = defineServiceFn({
   permission: { "purchasing.rfqs": "View" },
 
   async run(ctx, { itemId }) {
-    const refused = await refusalOf(ctx, itemRule("View", { id: "itemId" }), {
+    const refused = await ctx.check(itemRule("View", { id: "itemId" }), {
       itemId
     });
     if (refused) return refused;
@@ -9067,7 +9789,7 @@ export const getRequestQuoteRows = defineServiceFn({
       .eq("id", itemId)
       .eq("companyId", companyId)
       .single();
-    if (item.error) return ctx.error("notFound", "Item not found");
+    if (item.error) return new NotFoundRefusal({ message: "Item not found" });
 
     const methods = await client
       .from("makeMethod")
@@ -9076,7 +9798,10 @@ export const getRequestQuoteRows = defineServiceFn({
       .eq("companyId", companyId)
       .order("version", { ascending: false });
     if (methods.error) {
-      return ctx.error("internal", "Failed to read the methods", methods.error);
+      return new InternalFailure({
+        message: "Failed to read the methods",
+        cause: methods.error
+      });
     }
     const method =
       methods.data.find((m) => m.status === "Active") ?? methods.data[0];
@@ -9085,11 +9810,10 @@ export const getRequestQuoteRows = defineServiceFn({
     if (method) {
       const tree = await getMethodTreeArray(client, method.id);
       if (tree.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the Bill of Material",
-          tree.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the Bill of Material",
+          cause: tree.error
+        });
       }
       lines = getRfqLinesFromMethod(
         tree.data ?? [],
@@ -9118,11 +9842,10 @@ export const getRequestQuoteRows = defineServiceFn({
       )
     ]);
     if (replenishment.error || supplierParts.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the suppliers",
-        replenishment.error ?? supplierParts.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the suppliers",
+        cause: replenishment.error ?? supplierParts.error
+      });
     }
 
     const preferred = new Map(
@@ -9158,9 +9881,11 @@ export const getRequestQuoteRows = defineServiceFn({
 });
 
 /**
- * Creates the Draft RFQs for an item or its Bill of Material, one per set of
- * suppliers, in one transaction. Nothing goes to a supplier until each RFQ is
- * finalized.
+ * Create Draft RFQs for an item or its Bill of Material.
+ *
+ * @remarks
+ * One RFQ per set of suppliers, in one transaction. Nothing goes to a supplier
+ * until each RFQ is finalized.
  *
  * @returns `rfqs`, the id and number of each new RFQ.
  *
@@ -9185,7 +9910,508 @@ export const requestQuoteFromItem = defineServiceFn({
         groups: groupRequestQuoteLines(lines)
       })
     );
-    if (rfqs instanceof CarbonError) return rfqs;
+    if (isServiceError(rfqs)) return rfqs;
     return { rfqs };
+  }
+});
+
+// ── Purchase requisitions ───────────────────────────────────────────────────
+
+/** Who works the requisition queue: the people who create purchase orders. */
+const PURCHASE_REQUISITION_BUYER = {
+  "purchasing.purchaseOrders": "Create"
+} as const;
+
+/** What an API key needs to act as a requester. */
+const PURCHASE_REQUISITION_KEY = {
+  "purchasing.purchaseOrders": "View"
+} as const;
+
+/**
+ * Create a purchase requisition.
+ *
+ * @remarks
+ * Asks purchasing to buy a quantity of a part for a location by a date,
+ * optionally for a job. Any employee may ask. The requisition goes straight
+ * to the Purchasing → Requisitions queue with the part's preferred supplier
+ * chosen. Sending an `id` (it starts `preq_`) the same user already sent
+ * returns that requisition instead of making another, so a retry is safe. An
+ * API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const createPurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionValidator,
+  permission: "employee",
+
+  async run(ctx, requisition) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const created = await service.insertPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      requisition
+    });
+    if (!created) {
+      return new NotFoundRefusal({
+        message: "The part, location or job was not found"
+      });
+    }
+    return created;
+  }
+});
+
+/**
+ * Get a purchase requisition.
+ *
+ * @remarks
+ * One requisition with its part, location, job, supplier and requester, and
+ * where it is: Open, Ordered (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled. A requester sees their own; anyone with View on
+ * purchasing.purchaseOrders sees every one.
+ *
+ * @mcp read
+ */
+export const getPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (
+      !requisition ||
+      (requisition.requestedBy !== ctx.auditUserId &&
+        !ctx.can({ "purchasing.purchaseOrders": "View" }))
+    ) {
+      return new NotFoundRefusal({ message: "The requisition was not found" });
+    }
+    return requisition;
+  }
+});
+
+/**
+ * List purchase requisitions to order.
+ *
+ * @remarks
+ * The purchasing queue: requisitions not yet ordered, soonest needed first.
+ * Each has the stock on hand and on order at its location, the part's active
+ * suppliers with their prices (the preferred one first), the chosen supplier,
+ * and that supplier's Draft PO at the location if it has one. Up to `limit`
+ * rows after the `after` cursor (the last row's `neededBy` and `id`).
+ *
+ * @mcp
+ */
+export const getPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    locationId: z.string().nullish(),
+    after: z.object({ neededBy: z.iso.date(), id: z.string() }).nullish(),
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: { "purchasing.purchaseOrders": "View" },
+
+  async run(ctx, { locationId, after, limit }) {
+    return service.getPurchaseRequisitionQueue(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      locationId,
+      after,
+      limit
+    });
+  }
+});
+
+/**
+ * List my purchase requisitions.
+ *
+ * @remarks
+ * The caller's own requisitions, newest first: Open, Ordered (with its PO),
+ * Dismissed (with the buyer's reason) or Cancelled.
+ *
+ * @mcp read
+ */
+export const getMyPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: "employee",
+
+  async run(ctx, { limit }) {
+    return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      limit
+    });
+  }
+});
+
+/**
+ * Update my purchase requisition.
+ *
+ * @remarks
+ * Changes the quantity, needed-by date or note of one of the caller's own
+ * requisitions while purchasing has not yet ordered, dismissed or cancelled
+ * it. What is omitted is kept; a null note clears it. Returns the
+ * requisition. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const updatePurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionUpdateValidator,
+  permission: "employee",
+
+  async run(ctx, { id, quantity, neededBy, note }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const updated = await service.updatePurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      id,
+      quantity,
+      neededBy,
+      note
+    });
+    if (!updated) {
+      return new ConflictRefusal({
+        message:
+          "Only your own open requisition can be changed, before it is ordered"
+      });
+    }
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (!requisition) {
+      return new NotFoundRefusal({ message: "The requisition was not found" });
+    }
+    return requisition;
+  }
+});
+
+/**
+ * Choose the supplier for purchase requisitions.
+ *
+ * @remarks
+ * Sets the supplier the requisitions will be ordered from. Requisitions
+ * already ordered, dismissed or cancelled are left alone and listed in
+ * `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const setPurchaseRequisitionSupplier = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    supplierId: z.string()
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, supplierId }) {
+    const changed = await service.setPurchaseRequisitionSupplier(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, userId: ctx.auditUserId, ids, supplierId }
+    );
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Take purchase requisitions off the queue without ordering them.
+ *
+ * @remarks
+ * Takes requisitions off the queue without ordering them. The reason is shown
+ * to the requester. Requisitions already ordered, dismissed or cancelled are
+ * listed in `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const dismissPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    reason: z.string().trim().min(1, "A reason is required").max(500)
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, reason }) {
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids,
+      status: "Dismissed",
+      dismissedReason: reason
+    });
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Cancel my purchase requisition.
+ *
+ * @remarks
+ * Withdraws one of the caller's own requisitions while purchasing has not yet
+ * ordered or dismissed it. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @mcp
+ */
+export const cancelPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids: [id],
+      status: "Cancelled",
+      createdBy: ctx.auditUserId
+    });
+    if (changed.length === 0) {
+      return new ConflictRefusal({
+        message:
+          "Only your own open requisition can be cancelled, before it is ordered"
+      });
+    }
+    return { id };
+  }
+});
+
+/**
+ * Put purchase requisitions on Draft purchase orders for their suppliers.
+ *
+ * @remarks
+ * Puts each requisition on a PO line for its chosen supplier: on that
+ * supplier's Draft purchase order at the requisition's location, or on a new
+ * Draft one. The line is in the supplier's unit (converted from the
+ * requisition, raised to the minimum order quantity and order multiple),
+ * priced from the supplier part's price breaks in the order's currency (else
+ * the item's cost), taxed as the supplier is, required by the requisition's
+ * date and charged to its job. Requisitions with no supplier, or whose part
+ * has purchasing blocked, are listed in `refused`; ones already ordered,
+ * dismissed or cancelled (here or by someone else meanwhile) in
+ * `alreadyHandled`. Safe to retry.
+ *
+ * @returns `ordered` (requisition and PO), the `purchaseOrders` used,
+ * `refused` and `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const orderPurchaseRequisitions = defineServiceFn({
+  input: z.object({ ids: purchaseRequisitionIdsValidator }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids }) {
+    const pg = ctx.asSystem.pg;
+    const client = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const companyGroupId = ctx.company.groupId;
+    const userId = ctx.auditUserId;
+
+    const [requisitions, company, exchangeRates] = await Promise.all([
+      service.getPurchaseRequisitionsToOrder(pg, { companyId, ids }),
+      client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", companyId)
+        .single(),
+      client.rpc("get_exchange_rates", { p_company_id: companyId })
+    ]);
+    if (company.error || exchangeRates.error) {
+      return new InternalFailure({
+        message: "Failed to read the currencies to price the orders",
+        cause: company.error ?? exchangeRates.error
+      });
+    }
+    const baseCurrencyCode = company.data.baseCurrencyCode ?? "USD";
+    const exchangeRateByCurrency = new Map(
+      exchangeRates.data.map((rate) => [rate.currencyCode, Number(rate.rate)])
+    );
+
+    const refused: { id: string; message: string }[] = [];
+    const orderable: service.PurchaseRequisitionToOrder[] = [];
+    for (const requisition of requisitions) {
+      const message = purchaseRequisitionOrderRefusal(requisition);
+      if (message) refused.push({ id: requisition.id, message });
+      else orderable.push(requisition);
+    }
+
+    // One Draft PO per supplier and location: the oldest open one, else a new one.
+    const groups = groupBy(
+      orderable,
+      (requisition) => `${requisition.supplierId}:${requisition.locationId}`
+    );
+    const drafts = await service.getDraftPurchaseOrdersFor(pg, {
+      companyId,
+      pairs: Object.values(groups).map(([first]) => ({
+        supplierId: first!.supplierId!,
+        locationId: first!.locationId
+      }))
+    });
+    const created = new Set<string>();
+    await Promise.all(
+      Object.entries(groups).map(async ([key, [first]]) => {
+        if (drafts.has(key)) return;
+        const order = await service.insertPurchaseOrder(client, {
+          supplierId: first!.supplierId!,
+          locationId: first!.locationId,
+          currencyCode: first!.supplierCurrencyCode ?? undefined,
+          status: "Draft",
+          purchaseOrderType: "Purchase",
+          defaultSupplierParty: true,
+          companyId,
+          companyGroupId,
+          createdBy: userId
+        });
+        if (order.error || !order.data) {
+          logger.error("Failed to create a purchase order for requisitions", {
+            companyId,
+            supplierId: first!.supplierId,
+            error: order.error
+          });
+          return;
+        }
+        created.add(order.data.id);
+        drafts.set(key, {
+          id: order.data.id,
+          purchaseOrderId: order.data.purchaseOrderId,
+          currencyCode: first!.supplierCurrencyCode,
+          exchangeRate: order.data.exchangeRate
+        });
+      })
+    );
+
+    // Price each group's lines, then tax them as their order's supplier is.
+    const priced = await Promise.all(
+      Object.entries(groups).map(async ([key, group]) => {
+        const order = drafts.get(key);
+        if (!order) {
+          for (const requisition of group) {
+            refused.push({
+              id: requisition.id,
+              message: `Failed to create a purchase order for ${requisition.itemReadableId}`
+            });
+          }
+          return [];
+        }
+        const currency = {
+          currencyCode: order.currencyCode ?? baseCurrencyCode,
+          exchangeRate: order.exchangeRate
+        };
+        const lines = group.map((requisition) => ({
+          requisition,
+          ...priceRequisitionLine(requisition, {
+            baseCurrencyCode,
+            exchangeRateByCurrency,
+            order: currency
+          })
+        }));
+        const taxes = await service.newPurchaseOrderLineTaxes(client, {
+          companyId,
+          companyGroupId,
+          purchaseOrderId: order.id,
+          lines: lines.map((line) => ({
+            itemId: line.requisition.itemId,
+            base: taxableBase(line.supplierUnitPrice, line.purchaseQuantity, 0)
+          }))
+        });
+        if (taxes.error !== null) {
+          for (const { requisition } of lines) {
+            refused.push({ id: requisition.id, message: taxes.error });
+          }
+          return [];
+        }
+        return lines.map(
+          (
+            { requisition, ...line },
+            index
+          ): service.PurchaseRequisitionLine => ({
+            requisitionId: requisition.id,
+            supplierId: requisition.supplierId!,
+            purchaseOrderId: order.id,
+            purchaseOrderLineType: purchaseOrderLineTypeForItem(
+              requisition.itemType
+            ),
+            itemId: requisition.itemId,
+            description: requisition.itemName,
+            purchaseQuantity: line.purchaseQuantity,
+            purchaseUnitOfMeasureCode:
+              requisition.supplierPart?.supplierUnitOfMeasureCode ??
+              requisition.unitOfMeasureCode,
+            inventoryUnitOfMeasureCode: requisition.unitOfMeasureCode,
+            conversionFactor: line.conversionFactor,
+            supplierUnitPrice: line.supplierUnitPrice,
+            exchangeRate: currency.exchangeRate,
+            supplierPartId: requisition.supplierPart?.supplierPartId ?? null,
+            taxCodeId: taxes.data[index]?.taxCodeId ?? null,
+            // the columns' defaults, as a line with no tax decided gets them
+            taxPercent: taxes.data[index]?.taxPercent ?? 0,
+            supplierTaxAmount: taxes.data[index]?.supplierTaxAmount ?? 0,
+            requiredDate: requisition.neededBy,
+            locationId: requisition.locationId,
+            jobId: requisition.jobId
+          })
+        );
+      })
+    );
+
+    const settled = await ctx.transaction((tx) =>
+      service.orderPurchaseRequisitionLines(tx.asSystem.pg, {
+        companyId,
+        userId,
+        lines: priced.flat()
+      })
+    );
+    const ordered = settled.isOk() ? settled.value : [];
+
+    // A PO raised here that got no line is removed, whether its requisitions
+    // went elsewhere meanwhile or the transaction failed; an existing Draft is
+    // left as it was.
+    const usedIds = new Set(ordered.map((row) => row.purchaseOrderId));
+    await Promise.all(
+      [...created]
+        .filter((id) => !usedIds.has(id))
+        .map(async (id) => {
+          const removed = await service.deletePurchaseOrder(client, id);
+          if (removed.error) {
+            logger.error("Failed to remove an unused purchase order", {
+              companyId,
+              purchaseOrderId: id,
+              error: removed.error
+            });
+          }
+        })
+    );
+    if (settled.isErr()) {
+      return new InternalFailure({
+        message: "Failed to order the requisitions",
+        cause: settled.error
+      });
+    }
+
+    const handled = new Set([
+      ...ordered.map((row) => row.requisitionId),
+      ...refused.map((row) => row.id)
+    ]);
+    return {
+      ordered,
+      purchaseOrders: [...drafts.values()]
+        .filter((po) => usedIds.has(po.id))
+        .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId })),
+      refused,
+      alreadyHandled: ids.filter((id) => !handled.has(id))
+    };
   }
 });

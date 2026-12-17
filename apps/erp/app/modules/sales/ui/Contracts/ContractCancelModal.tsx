@@ -20,6 +20,7 @@ import {
   useDebounce,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuCircleAlert } from "react-icons/lu";
@@ -114,6 +115,7 @@ const ContractCancelBody = ({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "contract.cancel")}
       validator={customerContractCancelValidator}
       method="post"
       action={action}

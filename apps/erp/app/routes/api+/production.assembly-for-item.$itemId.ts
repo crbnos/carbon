@@ -5,9 +5,11 @@
 import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
 
-// The item's most relevant assembly instruction for the BOP editors' steps-source
-// panel: a Published one wins (it can be synced), else the newest Draft/Archived
-// (it can be opened/finished), else null (one can be created from the item's model).
+/**
+ * The item's most relevant assembly instruction for the BOP editors' steps-source
+ * panel: a Published one wins (it can be synced), else the newest Draft/Archived
+ * (it can be opened/finished), else null (one can be created from the item's model).
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "production.assemblies": "View"

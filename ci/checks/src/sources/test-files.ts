@@ -9,26 +9,32 @@ import type { SourceFile } from "../check";
 
 // ci is not listed: the tests in ci/checks read source and migration text, by
 // design.
-const TEST_PATHSPECS = [
-  "apps",
-  "packages",
-  "scripts",
-  "docs/content",
-  "e2e"
-].flatMap((dir) => [
-  `:(glob)${dir}/**/*.test.ts`,
-  `:(glob)${dir}/**/*.test.tsx`
-]);
+const TEST_DIRS = ["apps", "packages", "scripts", "docs/content", "tests"];
 
 /**
- * Every git-tracked vitest file, repo-relative and sorted. Tracked only, so
- * node_modules and build output never appear; a tracked file deleted from the
- * working tree is skipped.
+ * Every git-tracked vitest file under `dirs`, repo-relative and sorted, and
+ * with `fixtures` the shared `*-test-fixture.ts(x)` files those tests import.
+ * Tracked only, so node_modules and build output never appear; a tracked file
+ * deleted from the working tree is skipped.
  */
-export function loadTestFiles(root: string): SourceFile[] {
+export function loadTestFiles(
+  root: string,
+  dirs: string[] = TEST_DIRS,
+  { fixtures = false }: { fixtures?: boolean } = {}
+): SourceFile[] {
+  const suffixes = fixtures
+    ? ["test.ts", "test.tsx", "-test-fixture.ts", "-test-fixture.tsx"]
+    : ["test.ts", "test.tsx"];
+  const pathspecs = dirs.flatMap((dir) =>
+    suffixes.map((suffix) =>
+      suffix.startsWith("-")
+        ? `:(glob)${dir}/**/*${suffix}`
+        : `:(glob)${dir}/**/*.${suffix}`
+    )
+  );
   const out = execFileSync(
     "git",
-    ["ls-files", "--cached", "-z", "--", ...TEST_PATHSPECS],
+    ["ls-files", "--cached", "-z", "--", ...pathspecs],
     { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
   );
   return out

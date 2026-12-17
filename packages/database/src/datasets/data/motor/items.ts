@@ -286,7 +286,7 @@ export const SERVICES: ItemSpec[] = [
   }
 ];
 
-// Make parts — BOM/BOP built programmatically in the tier
+/** Make parts — BOM/BOP built programmatically in the tier */
 export const MAKE_PARTS: ItemSpec[] = [
   {
     readableId: "MTR-9000",
@@ -381,11 +381,13 @@ export const MAKE_PARTS: ItemSpec[] = [
   }
 ];
 
-// BOMs and BOPs, in the order they are inserted — components before the
-// assemblies that consume them.
-// Fractional per-unit quantities are kept to halves, quarters and eighths.
-// Extended quantity is float multiplication, so 0.05 x 3 renders as
-// 0.15000000000000002 on the shop floor — these values multiply out clean.
+/**
+ * BOMs and BOPs, in the order they are inserted — components before the
+ * assemblies that consume them.
+ * Fractional per-unit quantities are kept to halves, quarters and eighths.
+ * Extended quantity is float multiplication, so 0.05 x 3 renders as
+ * 0.15000000000000002 on the shop floor — these values multiply out clean.
+ */
 export const METHODS: MakeMethodSpec[] = [
   {
     readableId: "LAM-STK-STA",
@@ -751,7 +753,6 @@ export const METHODS: MakeMethodSpec[] = [
   }
 ];
 
-// Which supplier can supply what
 export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   {
     supplier: "Meridian Magnetics",
@@ -851,9 +852,11 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   }
 ];
 
-// MTR-4500 still names BRG-6206-C3 (60 on shelf A2-L1), so Consume First
-// keeps pulling the steel bearing until the shelf is empty, then swaps to
-// the hybrid ceramic.
+/**
+ * MTR-4500 still names BRG-6206-C3 (60 on shelf A2-L1), so Consume First
+ * keeps pulling the steel bearing until the shelf is empty, then swaps to
+ * the hybrid ceramic.
+ */
 export const SUPERSESSIONS: SupersessionSpec[] = [
   {
     predecessor: "BRG-6206-C3",
@@ -963,7 +966,9 @@ export const REVISION_LADDER: RevisionLadderSpec[] = [
   }
 ];
 
-// A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+/**
+ * A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+ */
 export const INSPECTION_PLANS: InspectionPlanSpec[] = [
   {
     key: "SHF-9000-JOURNAL",

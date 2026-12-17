@@ -5,8 +5,10 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { data, type LoaderFunctionArgs } from "react-router";
 
-// GET ?locationId=&targetQuantity= — how many of the item the location can
-// make now, through every BOM level, and what limits it.
+/**
+ * GET ?locationId=&targetQuantity= — how many of the item the location can
+ * make now, through every BOM level, and what limits it.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const search = new URL(request.url).searchParams;
   const target = search.get("targetQuantity");

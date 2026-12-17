@@ -22,9 +22,11 @@ function pdfResponse(body: BodyInit, fileName: string) {
   });
 }
 
-// An approved FAI serves the PDF stored at approval — that file is the record,
-// and later plan or data edits must not change it. Anything else renders live
-// with a DRAFT mark.
+/**
+ * An approved FAI serves the PDF stored at approval — that file is the record,
+ * and later plan or data edits must not change it. Anything else renders live
+ * with a DRAFT mark.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "quality.firstArticles": "View"

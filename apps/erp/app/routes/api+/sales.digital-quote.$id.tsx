@@ -38,8 +38,10 @@ const response = z.discriminatedUnion("type", [
   })
 ]);
 
-// Unauthenticated: the share link is the only credential, so the quote it
-// names states the company and the actor.
+/**
+ * Unauthenticated: the share link is the only credential, so the quote it
+ * names states the company and the actor.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(response).request(args, { params: ["id"] });
   if ("invalid" in input) {
@@ -66,7 +68,7 @@ export async function action(args: ActionFunctionArgs) {
           rejectedBy: form.digitalQuoteRejectedBy,
           rejectedByEmail: form.digitalQuoteRejectedByEmail
         });
-  if (result.error) return { success: false, message: result.error.message };
+  if (result.isErr()) return { success: false, message: result.error.message };
   return {
     success: true,
     message: form.type === "accept" ? "Quote accepted!" : "Quote rejected!"

@@ -14,11 +14,13 @@ export const meta: MetaFunction = () => {
   return [{ title: "Carbon | Finish setup" }];
 };
 
-// A terminal screen for an authenticated user who has no company yet — MES does
-// not host the onboarding wizard, so it points them at ERP onboarding rather
-// than looping them through an ERP `/x` route that also requires a company.
-// Unauthenticated visitors go to login; company-less authed users see the
-// message (this route is NOT under the `x+` company guard).
+/**
+ * A terminal screen for an authenticated user who has no company yet — MES does
+ * not host the onboarding wizard, so it points them at ERP onboarding rather
+ * than looping them through an ERP `/x` route that also requires a company.
+ * Unauthenticated visitors go to login; company-less authed users see the
+ * message (this route is NOT under the `x+` company guard).
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const authSession = await getAuthSession(request);
   if (!authSession) {

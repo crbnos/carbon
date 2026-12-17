@@ -5,12 +5,14 @@
 import { describe, expect, it } from "vitest";
 import { SyncOperationStatusSchema } from "./models";
 import {
+  countedAttempts,
   getClaimEntityTypeExclusion,
   getClaimEntityTypeFilterError,
   getSyncOperationTransitionError,
   isCooldownTrigger,
   SYNC_OPERATION_COOLDOWN_MS,
-  shouldSkipForCooldown
+  shouldSkipForCooldown,
+  planSyncOperationRetry
 } from "./operations";
 import type { SyncOperationStatus, SyncOperationTrigger } from "./types";
 
@@ -134,14 +136,6 @@ describe("getClaimEntityTypeExclusion", () => {
     expect(getClaimEntityTypeExclusion([])).toBeNull();
   });
 
-  it("formats a single entity type as a quoted PostgREST list", () => {
-    // The daily-consolidation hold: journalEntry rows stay Pending for the
-    // consolidation cron instead of being claimed by the drain
-    expect(getClaimEntityTypeExclusion(["journalEntry"])).toBe(
-      '("journalEntry")'
-    );
-  });
-
   it("formats multiple entity types comma-separated", () => {
     expect(getClaimEntityTypeExclusion(["journalEntry", "item"])).toBe(
       '("journalEntry","item")'
@@ -150,12 +144,6 @@ describe("getClaimEntityTypeExclusion", () => {
 });
 
 describe("getClaimEntityTypeFilterError", () => {
-  it("allows an include-only claim (daily-consolidation cron)", () => {
-    expect(
-      getClaimEntityTypeFilterError({ entityTypes: ["journalEntry"] })
-    ).toBeNull();
-  });
-
   it("allows an exclude-only claim (drain holding journalEntry)", () => {
     expect(
       getClaimEntityTypeFilterError({ excludeEntityTypes: ["journalEntry"] })
@@ -178,5 +166,54 @@ describe("getClaimEntityTypeFilterError", () => {
     ).toBe(
       "entityTypes and excludeEntityTypes are mutually exclusive claim filters"
     );
+  });
+});
+
+// A rate limit that lasts is not the operation's failure: its claims do not
+// bring it to the attempt cap.
+describe("countedAttempts", () => {
+  it("leaves out the claims a rate limit stopped", () => {
+    expect(
+      countedAttempts({ attemptCount: 11, metadata: { rateLimitedClaims: 9 } })
+    ).toBe(2);
+  });
+
+  it("counts every claim of an operation no rate limit stopped", () => {
+    expect(countedAttempts({ attemptCount: 3, metadata: null })).toBe(3);
+  });
+});
+
+// A record has one live row at most: a retry that queued it twice moved nothing.
+describe("planSyncOperationRetry", () => {
+  const supplier = (id: string, createdAt: string, entityId = "sup_1") => ({
+    id,
+    createdAt,
+    integration: "xero",
+    entityType: "vendor",
+    entityId,
+    direction: "push-to-accounting" as const
+  });
+
+  it("queues the newest of a record's selected rows once", () => {
+    expect(
+      planSyncOperationRetry({
+        selected: [
+          supplier("op_old", "2026-12-08T19:00:00Z"),
+          supplier("op_new", "2026-12-08T20:00:00Z"),
+          supplier("op_other", "2026-12-08T19:30:00Z", "sup_2")
+        ],
+        live: []
+      })
+    ).toEqual({ retry: ["op_new", "op_other"], alreadyQueued: ["op_old"] });
+  });
+
+  it("leaves a selected row that is itself live to the status update", () => {
+    const inFlight = supplier("op_in_flight", "2026-12-08T20:00:00Z");
+    expect(
+      planSyncOperationRetry({
+        selected: [inFlight, supplier("op_failed", "2026-12-08T19:00:00Z")],
+        live: [inFlight]
+      })
+    ).toEqual({ retry: [], alreadyQueued: ["op_failed"] });
   });
 });

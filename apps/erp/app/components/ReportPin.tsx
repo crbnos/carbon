@@ -6,7 +6,9 @@ import { cn, IconButton, PrefetchLink } from "@carbon/react";
 import type { IconType } from "react-icons";
 import { LuPin } from "react-icons/lu";
 
-// A pinned item (report or saved view) rendered as a card in the Pinned grid.
+/**
+ * A pinned item (report or saved view) rendered as a card in the Pinned grid.
+ */
 export const PinnedCard = ({
   to,
   icon: Icon,
@@ -49,8 +51,10 @@ export const PinnedCard = ({
   </div>
 );
 
-// Sits beside the card/row's stretched link, so it must not trigger navigation. Pinned
-// shows a solid pin; unpinned shows a muted pin that fills in on hover.
+/**
+ * Sits beside the card/row's stretched link, so it must not trigger navigation. Pinned
+ * shows a solid pin; unpinned shows a muted pin that fills in on hover.
+ */
 export const PinToggle = ({
   pinned,
   onToggle,

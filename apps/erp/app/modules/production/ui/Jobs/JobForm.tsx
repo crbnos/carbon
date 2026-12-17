@@ -398,6 +398,8 @@ const JobForm = ({
     if (itemId) setItemData((d) => ({ ...d, itemId }));
   };
 
+  const unit = itemData.uom;
+
   return (
     <>
       <Tabs defaultValue="job">
@@ -511,7 +513,7 @@ const JobForm = ({
 
                           <NumberControlled
                             name="quantity"
-                            label={t`Quantity`}
+                            label={unit ? t`Quantity (${unit})` : t`Quantity`}
                             value={itemData.quantity}
                             onChange={(value) =>
                               setItemData((prev) => ({
@@ -757,6 +759,7 @@ const JobForm = ({
             <TabsContent value="bulk" className="w-full">
               <Card>
                 <ValidatedForm
+                  data-testid={getTestId("form", "job.bulk")}
                   method="post"
                   action={path.to.newBulkJob}
                   validator={bulkJobValidator}
@@ -821,7 +824,11 @@ const JobForm = ({
 
                         <NumberControlled
                           name="quantityPerJob"
-                          label={t`Quantity Per Job`}
+                          label={
+                            unit
+                              ? t`Quantity Per Job (${unit})`
+                              : t`Quantity Per Job`
+                          }
                           termId="job-bulk-quantity-per-job"
                           value={itemData.quantityPerJob}
                           onChange={(value) =>

@@ -15,7 +15,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { CustomerAvatar, DateTime } from "~/components";
+import { DateTime } from "~/components";
 import Money from "~/components/Money";
 import {
   useCompanyToday,
@@ -125,7 +125,6 @@ const ContractSummary = ({
             </CardTitle>
           </div>
           <div className="flex flex-col gap-1 items-end shrink-0">
-            <CustomerAvatar customerId={contract.customerId ?? null} />
             <span className="text-xs text-muted-foreground tracking-tight">
               <DateTime value={contract.startDate} variant="date" />
               {" – "}

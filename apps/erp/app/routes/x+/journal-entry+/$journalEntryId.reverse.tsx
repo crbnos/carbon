@@ -2,40 +2,30 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { assertIsPost, error, success } from "@carbon/auth";
+import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
-import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils/redirect";
+import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
-import { reverseJournalEntry } from "~/modules/accounting/accounting.service";
+import { journalEntryReverseValidator } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
 
-export async function action({ request, params }: ActionFunctionArgs) {
-  assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "accounting.journalEntries": "Create"
+export async function action(args: ActionFunctionArgs) {
+  const input = await validator(journalEntryReverseValidator).request(args, {
+    params: ["journalEntryId"]
   });
+  if ("invalid" in input) return input.invalid;
+  const { journalEntryId } = input.params;
 
-  const { journalEntryId } = params;
-  if (!journalEntryId) throw new Error("Could not find journalEntryId");
-
-  const result = await reverseJournalEntry(client, journalEntryId, {
-    companyId,
-    userId
+  const { api } = await authorize(args.request);
+  const result = await api.accounting.reverseJournalEntry({
+    id: journalEntryId,
+    data: { postingDate: input.data.postingDate }
   });
-
-  if (result.error) {
-    throw redirect(
-      path.to.journalEntryDetails(journalEntryId),
-      await flash(
-        request,
-        error(result.error, "Failed to reverse journal entry")
-      )
-    );
-  }
-
-  throw redirect(
+  return respond(args.request, result).redirect(
     path.to.journalEntryDetails(journalEntryId),
-    await flash(request, success("Journal entry reversed"))
+    {
+      message: "Journal entry reversed",
+      onError: path.to.journalEntryDetails(journalEntryId)
+    }
   );
 }

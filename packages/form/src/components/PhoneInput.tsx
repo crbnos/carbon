@@ -90,6 +90,9 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
           id: name,
           ...props
         })}
+        // The visible input shows the number spaced out; the form posts the
+        // number itself (E.164), from the hidden input below.
+        name={undefined}
         value={value}
         /**
          * Handles the onChange event.
@@ -104,6 +107,7 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
         onChange={onChange}
         {...props}
       />
+      <input type="hidden" name={name} value={value ?? ""} />
       {error && <FormErrorMessage>{error}</FormErrorMessage>}
     </FormControl>
   );

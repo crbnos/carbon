@@ -7,7 +7,7 @@ import { toast } from "@carbon/react";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
-import { useFetchers } from "react-router";
+import { useFetchers, useSubmit } from "react-router";
 import { path } from "~/utils/path";
 
 type Result = {
@@ -18,6 +18,9 @@ type Result = {
     assigned?: number;
     skipped?: number;
     personDays?: number;
+    restored?: number;
+    /** rows an unassign removed — posted back verbatim to undo it */
+    removed?: Record<string, unknown>[];
   } | null;
   error: { message: string } | null;
 };
@@ -32,6 +35,7 @@ type Result = {
 export function usePeopleBoardFeedback() {
   const { t } = useLingui();
   const fetchers = useFetchers();
+  const submit = useSubmit();
   const answered = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -98,6 +102,37 @@ export function usePeopleBoardFeedback() {
             })}`
           );
         }
+      } else if (
+        (intent === "unassign" || intent === "unassign-week") &&
+        counts.removed?.length
+      ) {
+        // offered only once the server has removed them, with what it
+        // actually removed — the undo restores exactly that
+        const rows = counts.removed;
+        const name = String(fetcher.formData?.get("employeeName") ?? "");
+        toast(
+          intent === "unassign-week"
+            ? t`${name} removed for the week`
+            : t`${name} unassigned`,
+          {
+            duration: 8000,
+            action: {
+              label: t`Undo`,
+              onClick: () =>
+                submit(
+                  { intent: "restore", rows: JSON.stringify(rows) },
+                  {
+                    method: "post",
+                    action: path.to.priorityPeopleUpdate,
+                    navigate: false,
+                    fetcherKey: `people-undo:${fetcher.key}`
+                  }
+                )
+            }
+          }
+        );
+      } else if (intent === "restore") {
+        toast.success(t`Undone`);
       } else if (intent === "absent-range") {
         toast.success(
           t`${plural(counts.created ?? 0, {
@@ -107,5 +142,5 @@ export function usePeopleBoardFeedback() {
         );
       }
     }
-  }, [fetchers, t]);
+  }, [fetchers, submit, t]);
 }

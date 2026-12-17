@@ -7,7 +7,7 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { setIssueTaskStatus } from "~/modules/quality/quality.server";
 
-// The body carries the task id too; the URL's is the one written.
+/** The body carries the task id too; the URL's is the one written. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(setIssueTaskStatus.input).request(args, {
     params: ["id"]

@@ -30,11 +30,13 @@ export function parseSpecNumber(
   return Number(trimmed);
 }
 
-// Measurement features with a parseable nominal are judged numerically inside
-// [nominal - |tol-|, nominal + |tol+|], with the limits rounded to the spec's
-// own decimals (toleranceLimits) so the verdict matches the band the grid shows
-// (0.8 − 0.1 is 0.7, not 0.7000000000000001). Everything else (attribute
-// features, GD&T strings that don't parse) is a pass/fail toggle.
+/**
+ * Measurement features with a parseable nominal are judged numerically inside
+ * [nominal - |tol-|, nominal + |tol+|], with the limits rounded to the spec's
+ * own decimals (toleranceLimits) so the verdict matches the band the grid shows
+ * (0.8 − 0.1 is 0.7, not 0.7000000000000001). Everything else (attribute
+ * features, GD&T strings that don't parse) is a pass/fail toggle.
+ */
 export function valuateMeasurement(
   feature: MeasurementFeatureSpec,
   value: number | null,
@@ -77,16 +79,18 @@ export type GeometricValuation = {
   allowable: number | null;
 };
 
-// Bonus tolerance (ASME Y14.5): a geometric tolerance stated at MMC (or LMC)
-// grows by how far the related feature of size departs from that condition,
-// capped at the size's own tolerance band. RFS, attribute features and
-// unparseable nominals fall back to `valuateMeasurement` with no bonus. A
-// missing size reading, or a feature with no declared feature of size, earns
-// no bonus (the stated tolerance still applies); a
-// FAILED size reading fails the geometric feature outright — a bonus cannot be
-// derived from an out-of-spec size.
-// `passed` is forwarded to the fallback so an attribute or unparseable-nominal
-// feature that happens to carry a material condition still records its toggle.
+/**
+ * Bonus tolerance (ASME Y14.5): a geometric tolerance stated at MMC (or LMC)
+ * grows by how far the related feature of size departs from that condition,
+ * capped at the size's own tolerance band. RFS, attribute features and
+ * unparseable nominals fall back to `valuateMeasurement` with no bonus. A
+ * missing size reading, or a feature with no declared feature of size, earns
+ * no bonus (the stated tolerance still applies); a
+ * FAILED size reading fails the geometric feature outright — a bonus cannot be
+ * derived from an out-of-spec size.
+ * `passed` is forwarded to the fallback so an attribute or unparseable-nominal
+ * feature that happens to carry a material condition still records its toggle.
+ */
 export function valuateGeometricMeasurement(
   feature: GeometricFeatureSpec,
   value: number | null,
@@ -166,12 +170,14 @@ export function valuateGeometricMeasurement(
   };
 }
 
-// Sampling is count-based, not positional — a feature's n is the minimum
-// number of readings across ANY samples (per-feature gating at disposition
-// enforces the counts), so a sample's own verdict is: Failed the moment any of
-// its readings fails, Passed once every lot feature has a passing reading on
-// it (a fully-inspected unit), otherwise Pending. A lot with no features never
-// passes a sample.
+/**
+ * Sampling is count-based, not positional — a feature's n is the minimum
+ * number of readings across ANY samples (per-feature gating at disposition
+ * enforces the counts), so a sample's own verdict is: Failed the moment any of
+ * its readings fails, Passed once every lot feature has a passing reading on
+ * it (a fully-inspected unit), otherwise Pending. A lot with no features never
+ * passes a sample.
+ */
 export function deriveSampleStatus(
   lotFeatureIds: readonly string[],
   measurements: readonly { inspectionFeatureId: string; status: string }[]
@@ -187,8 +193,10 @@ export function deriveSampleStatus(
   return allFeaturesPassed ? "Passed" : "Pending";
 }
 
-// Terminal states (Passed/Failed/Partial) are owned by the disposition path,
-// so the per-sample recompute only flips between Pending and In Progress.
+/**
+ * Terminal states (Passed/Failed/Partial) are owned by the disposition path,
+ * so the per-sample recompute only flips between Pending and In Progress.
+ */
 export function computeLotStatus(
   samples: readonly { status: string }[]
 ): "Pending" | "In Progress" {
@@ -220,8 +228,10 @@ function decimalPlaces(value: string | null | undefined): number {
   return Math.max(0, fraction - exponent);
 }
 
-// The band a numeric Measurement passes in — the same band valuateMeasurement
-// judges. Null when the feature is judged as an attribute.
+/**
+ * The band a numeric Measurement passes in — the same band valuateMeasurement
+ * judges. Null when the feature is judged as an attribute.
+ */
 export function toleranceLimits(
   feature: MeasurementFeatureSpec
 ): ToleranceLimits | null {
@@ -243,7 +253,7 @@ export function toleranceLimits(
   };
 }
 
-// Which side of the band a failed reading is on, for the ↑ / ↓ marker.
+/** Which side of the band a failed reading is on, for the ↑ / ↓ marker. */
 export function measurementDeviation(
   feature: MeasurementFeatureSpec,
   value: number | null

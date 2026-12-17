@@ -157,9 +157,11 @@ const ItemDocuments = ({
                 <Tr>
                   <Td>
                     <HStack>
-                      <LuAxis3D className="text-emerald-500 w-6 h-6" />
+                      <LuAxis3D className="text-emerald-500 w-6 h-6 shrink-0" />
                       <Hyperlink target="_blank" to={getModelPath(modelUpload)}>
-                        {modelUpload.modelName}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {modelUpload.modelName}
+                        </span>
                       </Hyperlink>
                       <ModelOptimizedIndicator
                         modelPath={modelUpload.modelPath}

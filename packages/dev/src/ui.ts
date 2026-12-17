@@ -40,11 +40,13 @@ function calm<T>(make: () => T): T {
   }
 }
 
-// Every 80 ms clack erases the spinner line in one write and draws it again in
-// the next. A terminal that paints between the two shows an empty line: the
-// flicker. Hold writes that only move the cursor or erase, and send them with
-// the next write that has text, as one synchronized update (DEC mode 2026;
-// terminals without it ignore the markers).
+/**
+ * Every 80 ms clack erases the spinner line in one write and draws it again in
+ * the next. A terminal that paints between the two shows an empty line: the
+ * flicker. Hold writes that only move the cursor or erase, and send them with
+ * the next write that has text, as one synchronized update (DEC mode 2026;
+ * terminals without it ignore the markers).
+ */
 export function steady(
   stream: NodeJS.WriteStream,
   onExit: (flush: () => void) => void = (flush) => process.once("exit", flush)

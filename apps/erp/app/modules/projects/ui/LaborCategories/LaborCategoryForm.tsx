@@ -340,8 +340,8 @@ function LaborRatesGrid({
       {rows.length === 0 && (
         <p className="text-xs text-muted-foreground">
           <Trans>
-            Time on this category cannot post to an Expense or Contract project
-            until it has a rate.
+            Time on this category cannot post to an Expense or Contract WIP
+            project until it has a rate.
           </Trans>
         </p>
       )}

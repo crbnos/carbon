@@ -1,0 +1,32 @@
+diff --git a/dist/cjs/parser/table-parser.d.ts b/dist/cjs/parser/table-parser.d.ts
+index ccfd057b3464c5aada0e7935c22e255e5f824628..bf1412e4eb8e0bd33046a936e36906f1e9a7852b 100644
+--- a/dist/cjs/parser/table-parser.d.ts
++++ b/dist/cjs/parser/table-parser.d.ts
+@@ -8,7 +8,10 @@ import { type AliasedDynamicTableBuilder } from '../dynamic/dynamic-table-builde
+ export type TableExpression<DB, TB extends keyof DB> = AnyAliasedTable<DB> | AnyTable<DB> | AliasedExpressionOrFactory<DB, TB> | AliasedDynamicTableBuilder<any, any>;
+ export type TableExpressionOrList<DB, TB extends keyof DB> = TableExpression<DB, TB> | ReadonlyArray<TableExpression<DB, TB>>;
+ export type SimpleTableReference<DB> = AnyAliasedTable<DB> | AnyTable<DB>;
+-export type AnyAliasedTable<DB> = `${AnyTable<DB>} as ${string}`;
++// Patched (crbnos/carbon): a template literal over every table name made each
++// selectFrom/join check its argument against a union of all tables. The
++// table name is still checked when the query builder reads its row type.
++export type AnyAliasedTable<DB> = `${string} as ${string}`;
+ export type AnyTable<DB> = keyof DB & string;
+ export type From<DB, TE> = DrainOuterGeneric<{
+     [C in keyof DB | ExtractAliasFromTableExpression<DB, TE>]: C extends ExtractAliasFromTableExpression<DB, TE> ? ExtractRowTypeFromTableExpression<DB, TE, C> : C extends keyof DB ? DB[C] : never;
+diff --git a/dist/esm/parser/table-parser.d.ts b/dist/esm/parser/table-parser.d.ts
+index ccfd057b3464c5aada0e7935c22e255e5f824628..bf1412e4eb8e0bd33046a936e36906f1e9a7852b 100644
+--- a/dist/esm/parser/table-parser.d.ts
++++ b/dist/esm/parser/table-parser.d.ts
+@@ -8,7 +8,10 @@ import { type AliasedDynamicTableBuilder } from '../dynamic/dynamic-table-builde
+ export type TableExpression<DB, TB extends keyof DB> = AnyAliasedTable<DB> | AnyTable<DB> | AliasedExpressionOrFactory<DB, TB> | AliasedDynamicTableBuilder<any, any>;
+ export type TableExpressionOrList<DB, TB extends keyof DB> = TableExpression<DB, TB> | ReadonlyArray<TableExpression<DB, TB>>;
+ export type SimpleTableReference<DB> = AnyAliasedTable<DB> | AnyTable<DB>;
+-export type AnyAliasedTable<DB> = `${AnyTable<DB>} as ${string}`;
++// Patched (crbnos/carbon): a template literal over every table name made each
++// selectFrom/join check its argument against a union of all tables. The
++// table name is still checked when the query builder reads its row type.
++export type AnyAliasedTable<DB> = `${string} as ${string}`;
+ export type AnyTable<DB> = keyof DB & string;
+ export type From<DB, TE> = DrainOuterGeneric<{
+     [C in keyof DB | ExtractAliasFromTableExpression<DB, TE>]: C extends ExtractAliasFromTableExpression<DB, TE> ? ExtractRowTypeFromTableExpression<DB, TE, C> : C extends keyof DB ? DB[C] : never;

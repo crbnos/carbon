@@ -29,11 +29,13 @@ import { path } from "~/utils/path";
 import type { JobReleaseReadiness } from "../../production.service";
 import { FirstArticlePlanLinks } from "../Jobs/FirstArticlePlanLinks";
 
-// Releasing a batch releases its Draft/Planned member jobs, so this is the job
-// Release dialog for all of them at once: the same checks (every assembly has an
-// operation, every part needing a first article has a plan, manufacturing not
-// blocked — any failure blocks the whole batch) and the same purchase-order
-// choice, made once per supplier across every job.
+/**
+ * Releasing a batch releases its Draft/Planned member jobs, so this is the job
+ * Release dialog for all of them at once: the same checks (every assembly has an
+ * operation, every part needing a first article has a plan, manufacturing not
+ * blocked — any failure blocks the whole batch) and the same purchase-order
+ * choice, made once per supplier across every job.
+ */
 export function BatchReleaseModal({
   open = true,
   target,
@@ -168,7 +170,9 @@ export function BatchReleaseModal({
                             {job.firstArticlesWithoutPlan.length > 0 && (
                               <>
                                 {reasons.length > 0 && "; "}
-                                <Trans>assign a first article plan for</Trans>{" "}
+                                <Trans>
+                                  assign a first article plan for
+                                </Trans>{" "}
                                 <FirstArticlePlanLinks
                                   parts={job.firstArticlesWithoutPlan}
                                 />

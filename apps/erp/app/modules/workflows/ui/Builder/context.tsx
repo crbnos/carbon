@@ -24,8 +24,10 @@ export function useBuilderStore<T>(selector: (state: BuilderState) => T): T {
   return useStore(store, selector);
 }
 
-// Use this when the selector returns a new array/object every call (e.g. .filter()).
-// Compares by shallow equality (element-by-element) instead of reference.
+/**
+ * Use this when the selector returns a new array/object every call (e.g. .filter()).
+ * Compares by shallow equality (element-by-element) instead of reference.
+ */
 export function useBuilderStoreShallow<T>(
   selector: (state: BuilderState) => T
 ): T {

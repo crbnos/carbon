@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Actor } from "@carbon/api/service-fn.server";
-import { apiKey, employee, testContext } from "@e2e/helpers/test-context";
+import { apiKey, employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { getPlanningPeriods } from "~/modules/shared/shared.server";
 
@@ -21,8 +21,8 @@ describe("getPlanningPeriods", () => {
     ],
     ["an API key that views no planning screen", apiKey({ sales: ["view"] })]
   ])("refuses %s", async (_case, actor) => {
-    const { error } = await read(actor);
-    expect(error?.category).toBe("forbidden");
+    const result = await read(actor);
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it.each([
@@ -31,7 +31,7 @@ describe("getPlanningPeriods", () => {
     "purchasing.materialPlanning",
     "parts.tools"
   ])("lets a %s viewer past the refusal", async (page) => {
-    const { error } = await read(employee({ [page]: ["view"] }));
-    expect(error?.category).not.toBe("forbidden");
+    const result = await read(employee({ [page]: ["view"] }));
+    expect(result.isErr() && result.error.category).not.toBe("forbidden");
   });
 });

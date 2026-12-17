@@ -15,6 +15,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { BsExclamationSquareFill } from "react-icons/bs";
@@ -100,6 +101,7 @@ const MaintenanceDispatchForm = ({
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "maintenanceDispatch")}
         validator={maintenanceDispatchValidator}
         method="post"
         action={path.to.newMaintenanceDispatch}

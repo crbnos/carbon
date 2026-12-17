@@ -37,7 +37,7 @@ export const handle: Handle = {
   )
 };
 
-// Approving makes the document Active; rejecting leaves it in Draft.
+/** Approving makes the document Active; rejecting leaves it in Draft. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(approvalDecisionValidator).request(args, {
     params: ["id"]

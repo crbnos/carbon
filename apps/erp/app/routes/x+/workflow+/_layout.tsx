@@ -11,9 +11,11 @@ export { RouteErrorBoundary as ErrorBoundary } from "@carbon/react/ErrorBoundary
 
 export const meta = moduleMeta("Workflow");
 
-// No breadcrumb here: the detail route ($id.tsx) already emits the "Workflows"
-// list link via detailBreadcrumb, so declaring it on the layout too would render
-// "Workflows" twice. `module` is kept for navigation highlighting / recently-viewed.
+/**
+ * No breadcrumb here: the detail route ($id.tsx) already emits the "Workflows"
+ * list link via detailBreadcrumb, so declaring it on the layout too would render
+ * "Workflows" twice. `module` is kept for navigation highlighting / recently-viewed.
+ */
 export const handle: Handle = {};
 
 export default function WorkflowRoute() {

@@ -26,7 +26,7 @@ import { lineOf } from "../../sources/text";
 //
 // Roughly a third of Carbon's tables have no audit columns — favourites, link
 // tables, the lean material lookups, `companySettings` — while the convention
-// (`conventions-index.md` golden rule 3) says to include them, so this is an
+// (`.claude/rules/conventions-database.md`) says to include them, so this is an
 // easy assumption to carry into the wrong table.
 //
 // Scope is the KEYS of the literal row object(s) in the write's FIRST argument.

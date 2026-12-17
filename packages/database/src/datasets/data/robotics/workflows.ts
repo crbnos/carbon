@@ -511,8 +511,10 @@ export function buildRoboticsWorkflows(refs: {
   ];
 }
 
-// The queued run was skipped at load while the workflow was briefly unpublished,
-// so it has no steps.
+/**
+ * The queued run was skipped at load while the workflow was briefly unpublished,
+ * so it has no steps.
+ */
 export const roboticsWorkflows: WorkflowData = {
   build: buildRoboticsWorkflows,
   runs: [

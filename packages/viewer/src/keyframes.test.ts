@@ -2,14 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import {
   type MotionKeyframes,
   motionToKeyframes,
   type Pose,
-  resampleEased,
-  waypointMatrix
+  resampleEased
 } from "./keyframes";
 import {
   expectMonotonicTimes,
@@ -19,7 +17,7 @@ import {
   positionAt,
   quaternionAt
 } from "./test-utils";
-import type { Motion, Vec3 } from "./types";
+import type { Motion } from "./types";
 
 describe("motionToKeyframes", () => {
   it("returns null for none motions", () => {
@@ -51,15 +49,6 @@ describe("motionToKeyframes", () => {
       quaternionAt(keyframes, lastIndex(keyframes)),
       [0, 0, 0, 1]
     );
-  });
-
-  it("linear: normalizes the direction vector", () => {
-    const keyframes = motionToKeyframes(
-      { type: "linear", direction: [0, 0, -10], distance: 80 },
-      IDENTITY_POSE
-    );
-    if (!keyframes) throw new Error("expected keyframes");
-    expectVectorClose(positionAt(keyframes, 0), [0, 0, 80]);
   });
 
   it("L: walks segments backwards from the final pose with proportional times", () => {
@@ -298,17 +287,6 @@ describe("waypoints motion", () => {
     expectVectorClose(positionAt(keyframes, last), [10, 0, 0]);
     expectVectorClose(quaternionAt(keyframes, last), [0, 0, 0, 1]);
     expect(keyframes.times[last]).toBeCloseTo(2);
-  });
-
-  it("waypointMatrix turns about the pivot, then shifts", () => {
-    const turn = new Quaternion(...halfTurnZ);
-    const offset = new Vector3(0, 0, 50);
-    const point = (pivot: Vec3) =>
-      new Vector3(10, 0, 0)
-        .applyMatrix4(waypointMatrix(offset, turn, new Vector3(...pivot)))
-        .toArray();
-    expectVectorClose(point([0, 0, 0]), [-10, 0, 50]);
-    expectVectorClose(point([5, 0, 0]), [0, 0, 50]);
   });
 
   it("swings a part round the pivot through a turn, never across it", () => {

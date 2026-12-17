@@ -80,7 +80,7 @@ const BurdenSettingsForm = ({
             />
             <Boolean
               name="postAppliedBurden"
-              label={t`Post applied burden for Contract projects`}
+              label={t`Post applied burden for Contract WIP projects`}
               bordered
               description={t`Debit Project WIP and credit each pool's applied account`}
             />

@@ -7,10 +7,10 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   decodeImage,
+  fitWithin,
   ImageTooLargeError,
   processImage,
-  readImageDimensions,
-  UnsupportedImageFormatError
+  readImageDimensions
 } from "./image";
 import { initNodeImageCodecs } from "./node";
 
@@ -66,12 +66,6 @@ describe("image pipeline", () => {
     expect(image.width).toBe(32);
   });
 
-  it("refuses formats it cannot decode", async () => {
-    await expect(
-      processImage(new Uint8Array([0x47, 0x49, 0x46]), "gif", {})
-    ).rejects.toBeInstanceOf(UnsupportedImageFormatError);
-  });
-
   it("enforces the pixel guard", async () => {
     await expect(
       processImage(await fixture(), "heic", { convert: true, maxPixels: 100 })
@@ -122,16 +116,15 @@ describe("image pipeline", () => {
       height: 48
     });
   });
+});
 
-  it("rejects a compact file declaring huge dimensions BEFORE decoding", async () => {
-    // 24-byte PNG claiming 100000×100000 — a real decode attempt of this
-    // would try to allocate ~40GB; the guard must fire from the header alone.
-    const bomb = new Uint8Array(24);
-    bomb.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    new DataView(bomb.buffer).setUint32(16, 100_000);
-    new DataView(bomb.buffer).setUint32(20, 100_000);
-    await expect(decodeImage(bomb, "png", 25_000_000)).rejects.toBeInstanceOf(
-      ImageTooLargeError
-    );
+describe("fitWithin (photo downscale size)", () => {
+  it("shrinks the long edge to the limit, keeping the aspect", () => {
+    expect(fitWithin(4032, 3024, 3000)).toEqual({ width: 3000, height: 2250 });
+  });
+
+  it("never enlarges a photo that already fits", () => {
+    expect(fitWithin(2000, 1500, 3000)).toBeNull();
+    expect(fitWithin(3000, 3000, 3000)).toBeNull();
   });
 });

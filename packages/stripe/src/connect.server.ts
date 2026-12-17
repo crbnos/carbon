@@ -70,6 +70,17 @@ export function isStaleConnectAccountError(err: unknown): boolean {
 }
 
 /**
+ * Whether Stripe refused because the platform's own account is not a Connect
+ * platform: an administrator has to fix the platform, so a retry never helps.
+ */
+export function isPlatformAccountRequiredError(err: unknown): boolean {
+  return (
+    err instanceof Stripe.errors.StripeError &&
+    err.code === "platform_account_required"
+  );
+}
+
+/**
  * Whether a previously-created Connect account is still usable from the
  * platform's side. Mirrors `getConnectAccountStatus`'s `include`d retrieve
  * (not a bare one) — that's the call shape that actually surfaces a revoked
@@ -863,8 +874,10 @@ export async function createAndSendConnectInvoice(
 // Deliberately kept out of `processStripeEvent` (@carbon/stripe/AGENTS.md fences
 // that to platform subscription state).
 
-// Re-exported so consumers (the ERP app) can type webhook payloads without
-// taking a direct dependency on the `stripe` package themselves.
+/**
+ * Re-exported so consumers (the ERP app) can type webhook payloads without
+ * taking a direct dependency on the `stripe` package themselves.
+ */
 export type ConnectWebhookEvent = Stripe.Event;
 export type ConnectInvoice = Stripe.Invoice;
 export type ConnectCharge = Stripe.Charge;

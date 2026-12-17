@@ -34,7 +34,9 @@ import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  getPushedVersion,
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseRilletDate, type Rillet } from "../models";
@@ -732,7 +734,13 @@ export abstract class RilletEntitySyncer<
 
       // 6. Update mapping
       await withTriggersDisabled(this.database, async (tx) => {
-        await this.linkEntities(tx, entityId, remoteId);
+        await this.linkEntities(
+          tx,
+          entityId,
+          remoteId,
+          undefined,
+          getPushedVersion(localEntity)
+        );
       });
 
       return {
@@ -742,6 +750,7 @@ export abstract class RilletEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",
@@ -769,18 +778,7 @@ export abstract class RilletEntitySyncer<
   override async pushBatchToAccounting(
     entityIds: string[]
   ): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+    return this.pushEach(entityIds);
   }
 }
 
@@ -1186,6 +1184,7 @@ export abstract class RilletTransactionSyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",

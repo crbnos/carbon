@@ -13,6 +13,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -86,6 +87,7 @@ const SupplierQuoteForm = ({ initialValues }: SupplierQuoteFormProps) => {
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "supplierQuote")}
         method="post"
         validator={supplierQuoteValidator}
         defaultValues={initialValues}

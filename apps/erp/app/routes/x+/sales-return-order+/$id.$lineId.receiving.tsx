@@ -16,8 +16,10 @@ import {
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-// Intentionally does NOT use requireUnlocked — short close only makes sense
-// on confirmed (in-flight) return orders.
+/**
+ * Intentionally does NOT use requireUnlocked — short close only makes sense
+ * on confirmed (in-flight) return orders.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

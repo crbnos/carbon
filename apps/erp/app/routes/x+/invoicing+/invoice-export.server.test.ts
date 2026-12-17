@@ -47,7 +47,10 @@ describe("invoice export responses", () => {
     expect(sheet?.getRow(1).values).toContain("Customer");
     expect(sheet?.getCell("B2").value).toBe('=HYPERLINK("bad")');
     expect(sheet?.getCell("C2").numFmt).toBe("yyyy-mm-dd");
-    expect(sheet?.getCell("C2").value).toBeTruthy();
+    // A typed date cell, at midnight UTC of the due date.
+    expect(sheet?.getCell("C2").value).toEqual(
+      new Date("2026-11-14T00:00:00.000Z")
+    );
     expect(sheet?.getCell("D2").value).toBe(125.5);
     expect(sheet?.getCell("D2").numFmt).toBe("#,##0.00;[Red](#,##0.00)");
   });

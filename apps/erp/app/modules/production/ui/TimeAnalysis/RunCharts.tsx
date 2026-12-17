@@ -19,7 +19,7 @@ import {
   YAxis
 } from "recharts";
 import { useCompanyTimeZone } from "~/hooks/useCompanyTimeZone";
-import type { TimeDistribution, TimeRun } from "../../operation-time-analysis";
+import type { TimeDistribution, TimeRun } from "../../production.service";
 import { formatSeconds } from "./BoxPlot";
 
 const axis = { tickLine: false, axisLine: false } as const;

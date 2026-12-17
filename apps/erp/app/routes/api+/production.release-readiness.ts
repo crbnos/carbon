@@ -7,10 +7,12 @@ import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import type { JobReleaseReadiness } from "~/modules/production/production.service";
 
-// What releasing a batch would release, and what stands in its way: the
-// Draft/Planned jobs behind `?batchId=` (an existing batch) or `?jobId=`
-// (the builder's selection, before the batch exists). Already-released jobs are
-// left out — their outside operations were handled when they were released.
+/**
+ * What releasing a batch would release, and what stands in its way: the
+ * Draft/Planned jobs behind `?batchId=` (an existing batch) or `?jobId=`
+ * (the builder's selection, before the batch exists). Already-released jobs are
+ * left out — their outside operations were handled when they were released.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(request, {
     "production.jobs": "View"

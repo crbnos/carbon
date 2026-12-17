@@ -2,8 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { describe, expect, it } from "vitest";
-import { completeJobOperationBatchValidator } from "./models";
+import {
+  batchStepRecordsValidator,
+  completeJobOperationBatchValidator
+} from "./models";
 
 function parse(members: Record<string, unknown>[]) {
   return completeJobOperationBatchValidator.safeParse({
@@ -56,5 +60,35 @@ describe("completeJobOperationBatchValidator", () => {
       { jobOperationId: "op_1", quantity: 5 },
       { jobOperationId: "op_2", excluded: "true" }
     ]);
+  });
+});
+
+describe("batchStepRecordsValidator", () => {
+  const photos = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ path: `co_1/job/op/st/${i}` }));
+
+  it("refuses a step named twice, which the write cannot upsert", () => {
+    const parsed = batchStepRecordsValidator.safeParse({
+      records: [
+        { jobOperationStepId: "step_1", booleanValue: "true" },
+        { jobOperationStepId: "step_1", booleanValue: "false" }
+      ]
+    });
+    expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
+      "Each job can be recorded once"
+    ]);
+  });
+
+  it("takes at most as many photos as a step can ask for", () => {
+    const record = (count: number) => ({
+      records: [{ jobOperationStepId: "step_1", files: photos(count) }]
+    });
+    expect(
+      batchStepRecordsValidator.safeParse(record(MAX_PHOTO_CAPTURES)).success
+    ).toBe(true);
+    expect(
+      batchStepRecordsValidator.safeParse(record(MAX_PHOTO_CAPTURES + 1))
+        .success
+    ).toBe(false);
   });
 });

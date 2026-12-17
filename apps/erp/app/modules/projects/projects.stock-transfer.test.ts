@@ -65,7 +65,9 @@ describe("projectStockTransferValidator", () => {
 
 describe("governmentFurnishedRefusal", () => {
   it("refuses common stock and another customer's project", () => {
-    expect(governmentFurnishedRefusal(gfp, null)).toContain("GFP");
+    const refusal =
+      "Government-furnished stock of project GFP can only move to a project of the same customer";
+    expect(governmentFurnishedRefusal(gfp, null)).toBe(refusal);
     expect(
       governmentFurnishedRefusal(gfp, {
         ...gfp,
@@ -73,7 +75,7 @@ describe("governmentFurnishedRefusal", () => {
         customerId: "c2",
         governmentFurnished: false
       })
-    ).not.toBeNull();
+    ).toBe(refusal);
   });
 
   it("allows a project of the same customer and any ordinary owner", () => {

@@ -16,8 +16,12 @@ import { MOUNT_INTEGRATION_ID } from "@carbon/ee/mount";
 import { inngest } from "../../client";
 
 export const mountSweepFunction = inngest.createFunction(
-  { id: "mount-sweep", retries: 2 },
-  { cron: "30 2 * * *" }, // daily, 02:30 UTC
+  {
+    id: "mount-sweep",
+    retries: 2,
+    // daily, 02:30 UTC
+    triggers: { cron: "30 2 * * *" }
+  },
   async ({ step }) => {
     const companyIds = await step.run("find-mount-sweep-targets", async () => {
       const { data, error } = await getCarbonServiceRole()

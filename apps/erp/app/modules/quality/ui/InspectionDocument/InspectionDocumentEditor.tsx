@@ -47,7 +47,7 @@ import {
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type { InspectionDocumentStatus } from "~/modules/quality/quality.models";
-import type { SamplingStandard } from "~/modules/quality/samplingStandards";
+import type { SamplingStandard } from "~/modules/quality/quality.utils";
 import type { InspectionDocumentContent } from "~/modules/quality/types";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";

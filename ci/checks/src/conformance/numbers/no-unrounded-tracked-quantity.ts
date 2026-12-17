@@ -44,7 +44,7 @@ import { typescript } from "../../sources/inputs";
  *   (`> 0`, `!== 1`, `<= 0`) are "is there any stock" / "is this a serial"
  *   tests, not split gates, and are not flagged.
  *
- * See `.claude/rules/traceability-model.md` and `.claude/rules/numeric-precision.md`.
+ * See `apps/erp/app/modules/inventory/docs/traceability-model.md` and `.claude/rules/numeric-precision.md`.
  */
 export const noUnroundedTrackedQuantity = defineCheck({
   files: typescript,

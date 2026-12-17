@@ -12,6 +12,7 @@ import {
   reconcileInspectionSamplingPlans
 } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
+import type { StartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import {
@@ -257,6 +258,17 @@ export async function action({ request, params }: ActionFunctionArgs) {
   );
 }
 
+/** A First Article lot has no operation, so no timer and nothing gating one. */
+const NO_START_GATES: StartGates = {
+  ability: null,
+  maintenance: null,
+  stepOrder: null,
+  nextJob: null,
+  machineBusy: null,
+  jobPaused: false,
+  requirePauseReason: false
+};
+
 export default function FirstArticleRoute() {
   const data = useLoaderData<typeof loader>();
   return (
@@ -264,6 +276,7 @@ export default function FirstArticleRoute() {
       {...data}
       operationId={null}
       operation={null}
+      gates={NO_START_GATES}
       events={[]}
       productionQuantities={{ scrap: 0, production: 0, rework: 0 }}
       linkedSampleIds={[]}

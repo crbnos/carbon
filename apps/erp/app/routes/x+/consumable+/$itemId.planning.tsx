@@ -95,8 +95,9 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.items.updateItemPlanning({
     ...input.data,
-    // the form always posts the fence: an emptied field inherits
+    // the form always posts the fence and the check: an emptied field inherits
     planningTimeFenceDays: input.data.planningTimeFenceDays ?? null,
+    deliveryDateControl: input.data.deliveryDateControl ?? null,
     itemId,
     customFields: input.formData && setCustomFields(input.formData)
   });

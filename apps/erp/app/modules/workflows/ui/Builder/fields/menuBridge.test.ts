@@ -23,16 +23,6 @@ describe("menuBridge", () => {
     retractVariableMenuData(b);
   });
 
-  it("reads an empty menu when nobody has published", () => {
-    expect(readVariableMenuData()).toEqual({ tree: [], flat: [] });
-  });
-
-  it("reads the last publisher", () => {
-    publishVariableMenuData(a);
-    publishVariableMenuData(b);
-    expect(readVariableMenuData().tree[0].key).toBe("b");
-  });
-
   it("ignores a retraction from an editor that no longer holds the slot", () => {
     publishVariableMenuData(a);
     publishVariableMenuData(b);

@@ -151,7 +151,7 @@ const SubmitButton = forwardRef<
     }, [shortcutActive]);
 
     // Focus-aware guard: submit the form being edited; never steal keys from
-    // other editable surfaces (lesson .ai/lessons.md:373); on body-focus fire
+    // other editable surfaces; on body-focus fire
     // only when this is the sole active Submit — ambiguity means no-op.
     const shortcutGuard = useCallback((_event: KeyboardEvent) => {
       const el = innerRef.current;

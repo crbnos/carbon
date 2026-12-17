@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { salesOrderStatus } from "@carbon/database/lifecycle";
 import { useRuleViolations } from "@carbon/ee/rules";
-import { SelectControlled, ValidatedForm } from "@carbon/form";
+import { ValidatedForm } from "@carbon/form";
 import {
   Button,
   DropdownMenu,
@@ -24,6 +25,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { SalesOrderForProductionCheck } from "@carbon/utils/status";
 import { hasLinesRequiringJobs } from "@carbon/utils/status";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -50,7 +52,7 @@ import {
   EditDocumentMenuItem,
   useDocumentEditModal
 } from "~/components/DocumentEditModal";
-import { CustomerContact, EmailRecipients } from "~/components/Form";
+import { CustomerContact, Recipients } from "~/components/Form";
 import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import Confirm from "~/components/Modals/Confirm/Confirm";
@@ -94,7 +96,7 @@ const SalesOrderConfirmModal = ({
       }
     }}
   >
-    <ModalContent>
+    <ModalContent data-testid={getTestId("dialog", "salesOrder.confirm")}>
       <SalesOrderConfirmBody onClose={onClose} {...props} />
     </ModalContent>
   </Modal>
@@ -154,43 +156,30 @@ const SalesOrderConfirmBody = ({
               </Trans>
             </p>
             {canEmail && (
-              <SelectControlled
-                label={t`Send Via`}
-                name="notification"
-                options={[
-                  {
-                    label: t`None`,
-                    value: "None"
-                  },
-                  {
-                    label: t`Email`,
-                    value: "Email"
-                  }
-                ]}
+              <Recipients.Send
+                aria-label={t`Send the sales order`}
                 value={notificationType}
-                onChange={(t) => {
-                  if (t) setNotificationType(t.value as "Email" | "None");
-                }}
+                onChange={setNotificationType}
+                options={[
+                  { value: "Email", label: t`Email` },
+                  { value: "None", label: t`Don't send` }
+                ]}
+                hasDefaultCc={defaultCc.length > 0}
+                search={{ customerId: salesOrder?.customerId ?? undefined }}
+                to={
+                  <CustomerContact
+                    name="customerContact"
+                    label=""
+                    aria-label={t`To`}
+                    customer={salesOrder?.customerId ?? undefined}
+                    warnIfNoEmail={notificationType === "Email"}
+                    onMissingEmailChange={setContactMissingEmail}
+                    emailNotice={(name) =>
+                      t`This will email the sales order to ${name}.`
+                    }
+                  />
+                }
               />
-            )}
-            {notificationType === "Email" && (
-              <>
-                <CustomerContact
-                  name="customerContact"
-                  customer={salesOrder?.customerId ?? undefined}
-                  warnIfNoEmail
-                  onMissingEmailChange={setContactMissingEmail}
-                  emailNotice={(name) =>
-                    t`This will email the sales order to ${name}.`
-                  }
-                />
-                <EmailRecipients
-                  name="cc"
-                  label={t`CC`}
-                  type="employee"
-                  customerId={salesOrder?.customerId ?? undefined}
-                />
-              </>
             )}
           </VStack>
         </ModalBody>
@@ -199,6 +188,7 @@ const SalesOrderConfirmBody = ({
             <Trans>Cancel</Trans>
           </Button>
           <Button
+            data-testid={getTestId("action", "submit")}
             type="submit"
             isLoading={fetcher.state !== "idle"}
             isDisabled={notificationType === "Email" && contactMissingEmail}
@@ -313,6 +303,10 @@ const SalesOrderHeader = () => {
   // Phones lead the action bar with the control the desktop highlights for
   // this status, with Invoice beside Ship when both are due.
   const orderStatus = routeData?.salesOrder?.status ?? "";
+  const nextStatuses: readonly NonNullable<SalesOrder["status"]>[] = routeData
+    ?.salesOrder?.status
+    ? salesOrderStatus.next(routeData.salesOrder.status)
+    : [];
   const isDraft = orderStatus === "Draft";
   const isShipStep = ["To Ship", "To Ship and Invoice"].includes(orderStatus);
   const isInvoiceStep = ["To Invoice", "To Ship and Invoice"].includes(
@@ -370,7 +364,7 @@ const SalesOrderHeader = () => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         disabled={
-          ["Draft"].includes(routeData?.salesOrder?.status ?? "") ||
+          !nextStatuses.includes("Draft") ||
           statusFetcher.state !== "idle" ||
           !permissions.has({ "sales.salesOrders": "Edit" })
         }
@@ -471,6 +465,7 @@ const SalesOrderHeader = () => {
 
             <RecordAction slot={confirmSlot}>
               <Button
+                data-testid={getTestId("action", "salesOrder.confirm")}
                 leftIcon={<LuCheckCheck />}
                 variant={isDraft ? "primary" : "secondary"}
                 onClick={confirmDisclosure.onOpen}
@@ -492,9 +487,7 @@ const SalesOrderHeader = () => {
                 leftIcon={<LuCircleStop />}
                 onClick={cancelDisclosure.onOpen}
                 isDisabled={
-                  ["Cancelled", "Closed", "Completed", "Invoiced"].includes(
-                    routeData?.salesOrder?.status ?? ""
-                  ) ||
+                  !nextStatuses.includes("Cancelled") ||
                   statusFetcher.state !== "idle" ||
                   !permissions.has({ "sales.salesOrders": "Edit" })
                 }
@@ -590,6 +583,7 @@ const SalesOrderHeader = () => {
                       ) : (
                         <RecordAction slot={shipSlot}>
                           <Button
+                            data-testid={getTestId("action", "salesOrder.ship")}
                             leftIcon={<LuTruck />}
                             isDisabled={!isShipStep}
                             variant={isShipStep ? "primary" : "secondary"}

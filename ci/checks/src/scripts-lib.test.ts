@@ -73,6 +73,15 @@ describe("stripPerTenantTables", () => {
       [table("buckets_analytics"), table("objects")].join("\n")
     );
   });
+
+  it("drops a table in oxfmt's layout, whose block ends with a semicolon", () => {
+    const formatted = (name: string) =>
+      [`      ${name}: {`, "        Row: {};", "      };"].join("\n");
+    const source = [formatted("searchIndex_abc"), formatted("objects")].join(
+      "\n"
+    );
+    expect(stripPerTenantTables(source)).toBe(formatted("objects"));
+  });
 });
 
 describe("splitConstants", () => {
@@ -132,6 +141,22 @@ describe("sortRelationships", () => {
     // Every entry but the last keeps its trailing comma.
     expect(sortRelationships(unsorted)).toBe(sorted);
     expect(sortRelationships(sorted)).toBe(sorted);
+  });
+
+  it("orders a block in oxfmt's layout, whose array ends with a semicolon", () => {
+    const formatted = (columns: string[]) =>
+      [
+        "        Relationships: [",
+        ...columns.flatMap((column, index) => [
+          "          {",
+          `            columns: ["${column}"];`,
+          index < columns.length - 1 ? "          }," : "          }"
+        ]),
+        "        ];"
+      ].join("\n");
+    expect(sortRelationships(formatted(["b", "a"]))).toBe(
+      formatted(["a", "b"])
+    );
   });
 
   it("leaves an empty block alone", () => {

@@ -8,7 +8,9 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { path, requestReferrer } from "~/utils/path";
 
-// The body is the configuration itself, as JSON; the operation validates it.
+/**
+ * The body is the configuration itself, as JSON; the operation validates it.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["jobId"] });
   if ("invalid" in input) return input.invalid;

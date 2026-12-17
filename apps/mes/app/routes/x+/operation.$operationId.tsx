@@ -6,7 +6,9 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { holdsGate } from "@carbon/database/access";
 import { floorRule } from "@carbon/lib/production/floor";
+import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import {
   type LoaderFunctionArgs,
@@ -17,12 +19,12 @@ import {
 import { JobOperation } from "#/components/JobOperation";
 import { getCompanySettings } from "#/services/inventory.service";
 import {
-  getAbilityShortfall,
   getBatchMaterialTotals,
   getBatchWorkInstructions,
   getJob,
   getJobFiles,
   getJobMakeMethod,
+  getMethodVersion,
   getJobMaterialsByOperationId,
   getJobMethodBomIdMap,
   getJobOperationBatch,
@@ -40,6 +42,7 @@ import {
   getWorkCenter,
   isFirstOpenOperationOfMakeMethod
 } from "#/services/operations.service";
+import { getPickingListsForJob } from "#/services/picking.service";
 import { getFirstArticlePlansMissingForJob } from "#/services/quality.server";
 import { getOpenFirstArticleInspectionsForJob } from "#/services/quality.service";
 import type { OperationWithDetails } from "#/services/types";
@@ -55,7 +58,7 @@ type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 
 import { redirect } from "@carbon/utils/redirect";
 import { makeDurations } from "#/utils/durations";
-import { type Handle, operationMaintenanceRealtime } from "#/utils/handle";
+import { type Handle, startGateRealtime } from "#/utils/handle";
 import {
   OUTSIDE_PROCESSING_REFUSAL,
   resolveOperationView
@@ -117,7 +120,15 @@ export const handle: Handle = {
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
     },
-    operationMaintenanceRealtime
+    {
+      // A replacement the water spider brings clears the material's marker.
+      table: "materialRequest",
+      filter: ({ data, params }) =>
+        data?.batch || !data?.job?.id
+          ? undefined
+          : `jobOperationId=eq.${params.operationId}`
+    },
+    ...startGateRealtime
   ]
 };
 
@@ -133,7 +144,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { userId, companyId } = await authorize(request, {});
+  const { userId, companyId, permissions } = await authorize(request, {});
 
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
@@ -219,6 +230,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? batchId
       : null
   );
+  const opEventsPromise = getProductionEventsForJobOperation(serviceRole, {
+    operationId,
+    userId
+  });
+  const batchEventsPromise =
+    releasedBatchId?.then((id) =>
+      id ? getProductionEventsForBatch(serviceRole, id) : null
+    ) ?? null;
+  const companySettingsPromise = getCompanySettings(serviceRole, companyId);
+  // One read for the work center's name, the Maintenance button and Start.
+  const workCenterPromise = operationPromise.then((result) => {
+    const workCenterId = result.data?.[0]?.workCenterId;
+    return workCenterId
+      ? getWorkCenter(serviceRole, workCenterId, companyId)
+      : null;
+  });
   const [
     opEvents,
     quantities,
@@ -231,29 +258,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     kanban,
     bomIdMap,
     companySettings,
-    abilityWarning,
     isFirstOperation,
     openFirstArticles,
     firstArticlePlansMissingForJob,
     isFirstOpenOperation,
     materialItems,
     unitHolds,
-    workCenterRead
+    workCenterRead,
+    pickingLists,
+    startGates
   ] = await Promise.all([
-    getProductionEventsForJobOperation(serviceRole, {
-      operationId,
-      userId
-    }),
+    opEventsPromise,
     getProductionQuantitiesForJobOperation(serviceRole, operationId),
     getJob(serviceRole, jobId),
     operationPromise,
     batchPromise,
-    releasedBatchId?.then((id) =>
-      id ? getProductionEventsForBatch(serviceRole, id) : null
-    ) ?? null,
+    batchEventsPromise,
     releasedBatchId?.then((id) =>
       id
         ? getBatchMaterialTotals(serviceRole, { batchId: id, companyId })
@@ -272,14 +296,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ),
     unitsPromise,
     makeMethodPromise,
+    makeMethodPromise?.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ) ?? null,
     getKanbanByJobId(serviceRole, jobId),
     getJobMethodBomIdMap(serviceRole, jobId),
-    getCompanySettings(serviceRole, companyId),
-    getAbilityShortfall(serviceRole, {
-      operationId,
-      employeeId: userId,
-      companyId
-    }),
+    companySettingsPromise,
     jobMakeMethodId
       ? isFirstOperationOfMakeMethod(serviceRole, { companyId, operationId })
       : false,
@@ -310,12 +332,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         unitIds: (units?.data ?? []).map((unit) => unit.id)
       })
     ),
-    // One read for the work center's name, the Maintenance button and Start.
-    operationPromise.then((result) => {
-      const workCenterId = result.data?.[0]?.workCenterId;
-      return workCenterId
-        ? getWorkCenter(serviceRole, workCenterId, companyId)
-        : null;
+    workCenterPromise,
+    // The lists the Pick List menu item opens. A failed read only hides it.
+    getPickingListsForJob(serviceRole, { jobId, companyId }),
+    // A failed read fails open; the timer Start re-checks on its own read.
+    Promise.all([
+      operationPromise,
+      opEventsPromise,
+      batchEventsPromise,
+      companySettingsPromise,
+      workCenterPromise
+    ]).then(([operation, events, batchEvents, settings, workCenter]) => {
+      const row = operation.data?.[0];
+      return loadStartGates(serviceRole, {
+        companyId,
+        employeeId: userId,
+        operation: {
+          id: operationId,
+          status: row?.operationStatus ?? null,
+          workCenterId: row?.workCenterId ?? null,
+          jobOperationBatchId: batchId ?? null
+        },
+        jobStatus: row?.jobStatus ?? null,
+        hasTime: !!events.error || (events.data ?? []).length > 0,
+        batchHasTime: batchEvents
+          ? !!batchEvents.error || (batchEvents.data ?? []).length > 0
+          : undefined,
+        settings: settings.data,
+        workCenter: workCenter?.data ?? null,
+        permitted: (gate) => holdsGate(permissions, gate, companyId)
+      });
     })
   ]);
   // A failed read is not blocked, as the timer Start's own read (`maintenanceBlock`).
@@ -324,6 +370,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       companyId,
       operationId,
       error: workCenterRead.error
+    });
+  }
+  if (pickingLists.error) {
+    logger.warning("Could not read the job's picking lists", {
+      companyId,
+      jobId,
+      error: pickingLists.error
     });
   }
   const workCenterRow = workCenterRead?.data;
@@ -510,7 +563,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ...new Set((materialItems.data ?? []).map((row) => row.itemId))
     ],
     jobMakeMethod: jobMakeMethod?.data ?? null,
+    methodVersion,
     kanban: kanban.data,
+    pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
+      id,
+      pickingListId
+    })),
     files: getJobFiles(serviceRole, companyId, job.data, operation.data),
     // Batch mode: the combined per-item requirement across every member, so
     // the materials panel can show the one shared pick.
@@ -548,11 +606,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       companyId
     }),
     operation: makeDurations(operation.data?.[0]) as OperationWithDetails,
-    abilityWarning,
-    // The timer Start refuses a blocked work center; the view disables Start.
-    maintenanceBlock: workCenter?.isBlocked
-      ? { dispatchReadableId: workCenter.blockingDispatchReadableId }
-      : null,
+    gates: startGates.gates,
+    oneJobAtATime: startGates.oneJobAtATime,
     expiredEntityPolicy,
     autoSelectMaterialWithoutPickingList,
     firstArticles,
@@ -569,8 +624,7 @@ export default function OperationRoute() {
   if (!operationId) throw new Error("Operation ID is required");
 
   const {
-    abilityWarning,
-    maintenanceBlock: workCenterBlock,
+    gates,
     batch,
     batchMaterialTotals,
     batchWorkInstructions,
@@ -582,9 +636,11 @@ export default function OperationRoute() {
     firstArticlePlansMissing,
     job,
     jobMakeMethod,
+    methodVersion,
     kanban,
     materials,
     operation,
+    pickingLists,
     procedure,
     thumbnailPath,
     correctionName,
@@ -600,8 +656,7 @@ export default function OperationRoute() {
   return (
     <JobOperation
       key={`job-operation-${operationId}`}
-      abilityWarning={abilityWarning}
-      maintenanceBlock={workCenterBlock}
+      gates={gates}
       batch={batch}
       batchMaterialTotals={batchMaterialTotals}
       batchWorkInstructions={batchWorkInstructions}
@@ -614,8 +669,10 @@ export default function OperationRoute() {
       firstArticles={firstArticles}
       firstArticlePlansMissing={firstArticlePlansMissing}
       kanban={kanban}
+      pickingLists={pickingLists}
       materials={materials}
       method={jobMakeMethod}
+      methodVersion={methodVersion}
       trackedEntities={trackedEntities}
       unitHolds={unitHolds}
       isFirstOperation={isFirstOperation}

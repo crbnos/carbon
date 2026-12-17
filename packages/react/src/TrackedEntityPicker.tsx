@@ -47,9 +47,11 @@ export type TrackedEntityOption = {
   createdAt?: string | null;
 };
 
-// Values match the `pickMethodSortMethod` DB enum so a stored pick order can be
-// passed straight to `defaultOrder` with no translation. "Default" = the smart
-// order (expiring soonest first, then oldest).
+/**
+ * Values match the `pickMethodSortMethod` DB enum so a stored pick order can be
+ * passed straight to `defaultOrder` with no translation. "Default" = the smart
+ * order (expiring soonest first, then oldest).
+ */
 export type TrackedEntityPickOrder = "Default" | "FEFO" | "FIFO" | "LIFO";
 
 /**
@@ -327,7 +329,10 @@ function TrackedEntityPickerBody({
                             blocked && "opacity-50"
                           )}
                         >
-                          <VStack spacing={0} className="min-w-0 items-start">
+                          <VStack
+                            spacing={0}
+                            className="min-w-0 items-start [&>*]:max-w-full"
+                          >
                             <p className="text-base font-medium truncate">
                               {e.readableId ?? e.trackedEntityId}
                             </p>

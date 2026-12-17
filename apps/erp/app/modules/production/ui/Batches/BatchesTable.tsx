@@ -69,12 +69,14 @@ const BATCH_STATUSES = [
   "Completed"
 ] as const;
 
-// The ONE status → badge map for batches: the list, its filter options, and the
-// detail drawer all render through it. Colors come from the shared
-// BATCH_STATUS_COLOR_MAP (same source-of-truth convention as JobStatus), so a
-// batch reads with the same color language as the jobs it dispatches. The stored
-// `Active` value is DISPLAYED as "Released" (exactly like jobs display `Ready` as
-// "Released"); `Planned` is the pre-floor state — composed, not yet dispatched.
+/**
+ * The ONE status → badge map for batches: the list, its filter options, and the
+ * detail drawer all render through it. Colors come from the shared
+ * BATCH_STATUS_COLOR_MAP (same source-of-truth convention as JobStatus), so a
+ * batch reads with the same color language as the jobs it dispatches. The stored
+ * `Active` value is DISPLAYED as "Released" (exactly like jobs display `Ready` as
+ * "Released"); `Planned` is the pre-floor state — composed, not yet dispatched.
+ */
 export function BatchStatus({ status }: { status: string | null }) {
   if (!status) return null;
   const color =

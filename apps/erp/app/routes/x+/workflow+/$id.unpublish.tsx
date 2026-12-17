@@ -12,9 +12,11 @@ import { unpublishWorkflow } from "~/modules/workflows/workflows.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-// The one route both the list row menu and the builder button post to, so there is
-// exactly one place that has to remember to re-sync the trigger rows. It carries no
-// body: clearing the published version is the whole operation.
+/**
+ * The one route both the list row menu and the builder button post to, so there is
+ * exactly one place that has to remember to re-sync the trigger rows. It carries no
+ * body: clearing the published version is the whole operation.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

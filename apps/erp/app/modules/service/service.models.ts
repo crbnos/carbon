@@ -28,6 +28,49 @@ export const customerAssetStatuses = [
   "Returned"
 ] as const satisfies readonly CustomerAssetStatus[];
 
+/** Whether a unit at a customer was sold to them or is on a rental agreement. */
+export const customerAssetTypes = ["Sale", "Rental"] as const;
+export type CustomerAssetType = (typeof customerAssetTypes)[number];
+
+/** A row's status on the customer assets list: a sold unit's, or a rented unit's. */
+export const customerAssetListStatuses = [
+  ...customerAssetStatuses,
+  "On Rent"
+] as const satisfies readonly (
+  | CustomerAssetStatus
+  | Enums["rentalAgreementLineStatus"]
+)[];
+export type CustomerAssetListStatus =
+  (typeof customerAssetListStatuses)[number];
+
+/**
+ * A row of the `customerAssets` view. A view types every column nullable;
+ * these come from NOT NULL columns of `customerAsset` and `rentalAgreementLine`.
+ */
+export type CustomerAssetViewRow = Omit<
+  Database["public"]["Views"]["customerAssets"]["Row"],
+  | "id"
+  | "companyId"
+  | "assetType"
+  | "status"
+  | "itemId"
+  | "customerId"
+  | "createdAt"
+> & {
+  id: string;
+  companyId: string;
+  assetType: CustomerAssetType;
+  status: CustomerAssetListStatus;
+  itemId: string;
+  customerId: string;
+  createdAt: string;
+};
+
+/** A customer assets list row: the view row and its open service jobs. */
+export type CustomerAssetRow = CustomerAssetViewRow & {
+  openServiceJobs: number;
+};
+
 // The warranty rule is shared with the MES.
 export {
   type WarrantyStatus,
@@ -158,26 +201,35 @@ export const returnTypes = [
   "Return for Warranty"
 ] as const satisfies readonly SalesReturnType[];
 
-/** A new job: the customer, the unit, where the work is done and how it bills. */
-export const serviceJobValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  customerId: z.string().min(1, { message: "Customer is required" }),
-  customerLocationId: zfd.text(z.string().optional()),
-  customerContactId: zfd.text(z.string().optional()),
-  customerAssetId: zfd.text(z.string().optional()),
-  locationId: z.string().min(1, { message: "Location is required" }),
-  workSite: z.enum(serviceWorkSites, { message: "Work site is required" }),
-  /** Left out, an asset's warranty suggests it; with no asset, Billable. */
-  coverage: zfd.text(z.enum(serviceCoverages).optional()),
-  billingMethod: z.enum(serviceBillingMethods, {
-    message: "Billing method is required"
-  }),
-  priority: z.enum(serviceJobPriorities, { message: "Priority is required" }),
-  assignee: zfd.text(z.string().optional()),
-  dueDate: optionalDate,
-  /** The editor's TipTap document as JSON (plain text is taken as paragraphs). */
-  problem: zfd.text(z.string().optional())
-});
+/**
+ * A new job: the customer, the unit, where the work is done and how it bills.
+ * The unit is a sold customer asset or a rental line On Rent, never both.
+ */
+export const serviceJobValidator = z
+  .object({
+    id: zfd.text(z.string().optional()),
+    customerId: z.string().min(1, { message: "Customer is required" }),
+    customerLocationId: zfd.text(z.string().optional()),
+    customerContactId: zfd.text(z.string().optional()),
+    customerAssetId: zfd.text(z.string().optional()),
+    rentalAgreementLineId: zfd.text(z.string().optional()),
+    locationId: z.string().min(1, { message: "Location is required" }),
+    workSite: z.enum(serviceWorkSites, { message: "Work site is required" }),
+    /** Left out, an asset's warranty suggests it; with no asset, Billable. */
+    coverage: zfd.text(z.enum(serviceCoverages).optional()),
+    billingMethod: z.enum(serviceBillingMethods, {
+      message: "Billing method is required"
+    }),
+    priority: z.enum(serviceJobPriorities, { message: "Priority is required" }),
+    assignee: zfd.text(z.string().optional()),
+    dueDate: optionalDate,
+    /** The editor's TipTap document as JSON (plain text is taken as paragraphs). */
+    problem: zfd.text(z.string().optional())
+  })
+  .refine((job) => !(job.customerAssetId && job.rentalAgreementLineId), {
+    message: "A job is on a sold unit or a rented one, not both",
+    path: ["rentalAgreementLineId"]
+  });
 
 /**
  * The header fields `updateServiceJob` sets one at a time. Not the status,
@@ -188,6 +240,7 @@ export const serviceJobUpdateFields = [
   "customerLocationId",
   "customerContactId",
   "customerAssetId",
+  "rentalAgreementLineId",
   "locationId",
   "workSite",
   "billingMethod",
@@ -362,7 +415,8 @@ export const serviceJobEstimateSendFormValidator = z
   .object({
     notification: z.enum(["Email", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? !!data.customerContact : true),
@@ -377,6 +431,8 @@ export const serviceJobEstimateSendValidator = z.object({
   notification: z.enum(["Email", "None"]).optional(),
   customerContact: z.string().optional(),
   cc: z.array(z.string()).optional(),
+  /** Gets a copy the other recipients can't see. */
+  bcc: z.array(z.string()).optional(),
   locale: z.string().default("en-US")
 });
 

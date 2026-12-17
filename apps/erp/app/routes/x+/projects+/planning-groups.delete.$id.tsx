@@ -35,7 +35,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { group: group.data };
 }
 
-// Deleting is not plan-gated: a company whose plan lapsed can still clean up.
+/**
+ * Deleting is not plan-gated: a company whose plan lapsed can still clean up.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   const { id } = params;
   if (!id) throw notFound("Planning group ID was not found");

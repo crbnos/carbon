@@ -22,7 +22,7 @@ import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { reimbursementStatus } from "../../invoicing.models";
+import { reimbursementStatuses } from "../../invoicing.models";
 import ReimbursementStatus from "./ReimbursementStatus";
 
 type ReimbursementRow = Database["public"]["Tables"]["reimbursement"]["Row"];
@@ -65,7 +65,7 @@ const ReimbursementsTable = memo(
             icon: <LuCircleDot />,
             filter: {
               type: "static",
-              options: reimbursementStatus.map((status) => ({
+              options: reimbursementStatuses.map((status) => ({
                 value: status,
                 label: <ReimbursementStatus status={status} />
               }))

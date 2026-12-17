@@ -26,9 +26,9 @@ export const invoiceAutomateFunction = inngest.createFunction(
   {
     id: "invoice-automate",
     retries: 2,
-    concurrency: { key: "event.data.invoiceId", limit: 1 }
+    concurrency: { key: "event.data.invoiceId", limit: 1 },
+    triggers: { event: "carbon/invoice.automate" }
   },
-  { event: "carbon/invoice.automate" },
   async ({ event, step, logger }) => {
     const { companyId, invoiceId } = event.data;
     const client = getCarbonServiceRole();
@@ -80,7 +80,12 @@ export const invoiceAutomateFunction = inngest.createFunction(
     }
 
     const emailed = await step.run("email", () =>
-      emailPostedInvoice({ client, companyId, invoiceId })
+      emailPostedInvoice({
+        client,
+        db: getJobDatabaseClient(),
+        companyId,
+        invoiceId
+      })
     );
     return { mode, posted, emailed };
   }

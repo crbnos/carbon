@@ -6,14 +6,14 @@ import type { Database } from "@carbon/database";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { procedureStepType } from "../shared/shared.models";
-import { requiredActionIdList } from "./quality.utils";
 import {
+  requiredActionIdList,
   inspectionLevels,
   inspectionSeverities,
   samplingPlanTypes,
   samplingStandards,
   standardAqlValues
-} from "./samplingStandards";
+} from "./quality.utils";
 
 export {
   inspectionLevels,
@@ -50,7 +50,7 @@ export const nonConformanceApprovalRequirement = ["MRB"] as const;
 
 export const nonConformanceSource = ["Internal", "External"] as const;
 
-export const nonConformanceStatus = [
+export const nonConformanceStatuses = [
   "Registered",
   "In Progress",
   "Closed"
@@ -88,8 +88,6 @@ export const nonConformanceAssociationType = [
   "trackedEntities",
   "inspections"
 ] as const;
-
-export const qualityDocumentStatus = ["Draft", "Active", "Archived"] as const;
 
 export const inspectionDocumentStatus = [
   "Draft",
@@ -419,7 +417,9 @@ export const requiredActionValidator = z.object({
   active: zfd.checkbox()
 });
 
-// Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const QualityKPIs = [
   {
     key: "weeklyTracking",
@@ -536,7 +536,7 @@ export const inspectionSourceDocuments = [
   "Manual"
 ] as const satisfies readonly Database["public"]["Enums"]["inspectionSourceDocument"][];
 
-// A manual inspection of specific tracked entities of one item.
+/** A manual inspection of specific tracked entities of one item. */
 export const manualInspectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),
   trackedEntityIds: z
@@ -623,9 +623,11 @@ export const customerApprovalVerifications = [
   "N/A"
 ] as const satisfies readonly Database["public"]["Enums"]["customerApprovalVerification"][];
 
-// A certificate is evidence for exactly one thing: a received line (supplier
-// cert) or a job operation (special process / functional test). The DB
-// enforces the same rule (certificate_one_target).
+/**
+ * A certificate is evidence for exactly one thing: a received line (supplier
+ * cert) or a job operation (special process / functional test). The DB
+ * enforces the same rule (certificate_one_target).
+ */
 export const certificateValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -714,7 +716,9 @@ export const firstArticleInspectionHeaderValidator = z.object({
   comments: zfd.text(z.string().optional())
 });
 
-// AS9102 Form 2 row: a material, special process or functional test.
+/**
+ * AS9102 Form 2 row: a material, special process or functional test.
+ */
 export const firstArticleInspectionProductValidator = z.object({
   id: zfd.text(z.string().optional()),
   firstArticleInspectionId: z
@@ -742,7 +746,10 @@ export const firstArticleCustomerApprovalValidator = z.object({
   customerApprovalName: zfd.text(z.string().optional()),
   customerApprovalDate: zfd.text(z.string().optional())
 });
-// Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+
+/**
+ * Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+ */
 export const inspectionGaugeValidator = z.object({
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   inspectionFeatureId: z.string().min(1, { message: "Feature is required" }),
@@ -865,10 +872,12 @@ export const balloonUpdateItemsValidator = z.array(
 
 export const balloonDeleteIdsValidator = z.array(z.string().min(1));
 
-// The document-level default sampling rule (fallback for features without
-// their own rule; the lot-level plan base). Sent by the editor as JSON. Only
-// the values of the plan type are kept (`samplingRuleForPlanType`), so the
-// rest may be left out.
+/**
+ * The document-level default sampling rule (fallback for features without
+ * their own rule; the lot-level plan base). Sent by the editor as JSON. Only
+ * the values of the plan type are kept (`samplingRuleForPlanType`), so the
+ * rest may be left out.
+ */
 export const inspectionDocumentSamplingValidator = z.object({
   samplingPlanType: z.enum(samplingPlanTypes).nullable(),
   samplingSampleSize: z.number().int().positive().nullable().optional(),
@@ -878,8 +887,10 @@ export const inspectionDocumentSamplingValidator = z.object({
   samplingSeverity: z.enum(inspectionSeverities).nullable().optional()
 });
 
-// The plan's parameters, the whole list in display order. Sent by the editor
-// as JSON with the ids it minted (`idp_…`).
+/**
+ * The plan's parameters, the whole list in display order. Sent by the editor
+ * as JSON with the ids it minted (`idp_…`).
+ */
 export const inspectionDocumentParametersValidator = z.array(
   z.object({
     id: z.string().min(1),
@@ -909,8 +920,10 @@ const inspectionFeatureGaugeTypeValidator = {
 // read the persisted id back from the save's id maps.
 const clientIdValidator = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 
-// Geometric (bonus) tolerance of a Measurement feature: RFS = no bonus; MMC/LMC
-// read the bonus off the measured size of `sizeFeatureId`.
+/**
+ * Geometric (bonus) tolerance of a Measurement feature: RFS = no bonus; MMC/LMC
+ * read the bonus off the measured size of `sizeFeatureId`.
+ */
 export const materialConditions = [
   "RFS",
   "MMC",

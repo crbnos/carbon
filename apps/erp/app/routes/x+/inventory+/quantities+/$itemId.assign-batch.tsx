@@ -7,7 +7,7 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { assignBatchValidator } from "~/modules/inventory/inventory.models";
 
-// Sent by a fetcher; its useAction toasts a refusal.
+/** Sent by a fetcher; its useAction toasts a refusal. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(assignBatchValidator).request(args, {
     params: ["itemId"]

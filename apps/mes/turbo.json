@@ -4,6 +4,13 @@
   "tasks": {
     "typecheck": {
       "outputs": [".react-router/types/**"]
+    },
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/locale/locales/*/mes.po",
+        "$TURBO_ROOT$/lingui.config.js"
+      ]
     }
   }
 }

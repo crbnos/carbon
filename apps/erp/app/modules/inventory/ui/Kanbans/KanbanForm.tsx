@@ -23,6 +23,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";
@@ -239,6 +240,7 @@ const KanbanForm = ({
     >
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "kanban")}
           method="post"
           validator={kanbanValidator}
           defaultValues={initialValues}

@@ -38,7 +38,7 @@ function HamburgerIcon({ open }: { open: boolean }) {
   return (
     <span className="relative block h-[15px] w-[18px]" aria-hidden="true">
       <span
-        className={`absolute left-0 h-[1.6px] w-full rounded-full bg-current transition-all duration-300 ease-out ${
+        className={`absolute left-0 h-[1.6px] w-full rounded-full bg-current transition-[top,bottom,translate,rotate] duration-300 ease-out ${
           open ? "top-1/2 -translate-y-1/2 rotate-45" : "top-0.5"
         }`}
       />
@@ -48,7 +48,7 @@ function HamburgerIcon({ open }: { open: boolean }) {
         }`}
       />
       <span
-        className={`absolute left-0 h-[1.6px] w-full rounded-full bg-current transition-all duration-300 ease-out ${
+        className={`absolute left-0 h-[1.6px] w-full rounded-full bg-current transition-[top,bottom,translate,rotate] duration-300 ease-out ${
           open ? "top-1/2 -translate-y-1/2 -rotate-45" : "bottom-0.5"
         }`}
       />

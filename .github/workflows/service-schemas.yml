@@ -1,7 +1,7 @@
 name: Service schemas
 
 # packages/dev/docker/service-schemas.sql must match the schemas this branch's
-# GoTrue, Storage and Realtime build when they boot: the Database tests load it
+# GoTrue, Storage and Realtime build when they boot: the Integration tests load it
 # instead of booting them. Only a change of their images, or of how crbn boots
 # them and writes the file, can make it differ.
 on:
