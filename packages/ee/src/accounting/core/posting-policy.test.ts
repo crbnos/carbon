@@ -455,4 +455,28 @@ describe("memo family resolution", () => {
       ).toMatchObject(expected);
     }
   );
+
+  // A provider's credit document only lowers a balance.
+  it.each([
+    ["Debit Memo", "customer", PUSH],
+    ["Credit Memo", "supplier", PUSH],
+    ["Credit Memo", "customer", docBacked("creditMemo")],
+    ["Debit Memo", "supplier", docBacked("supplierCredit")]
+  ] as const)(
+    "with debit memos on, sends the journal of a %s from a %s party only when it raises the balance",
+    (sourceType, memoParty, expected) => {
+      const decision = (fragment: Record<string, unknown>) =>
+        decide({ sourceType, memoParty, fragment, docSync: MEMO_DOC_SYNC });
+
+      expect(
+        decision({ ...families("documents", "documents"), debitMemos: true })
+      ).toMatchObject(expected);
+      expect(decision(families("documents", "documents"))).toMatchObject(
+        docBacked()
+      );
+      expect(
+        decision({ ...families("none", "none"), debitMemos: true })
+      ).toMatchObject(excluded("FAMILY_OFF"));
+    }
+  );
 });

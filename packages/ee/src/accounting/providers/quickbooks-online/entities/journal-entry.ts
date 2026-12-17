@@ -22,7 +22,10 @@ import {
   resolveDimensionValueLabels,
   upsertDimensionValueMapping
 } from "../../../core/dimension-mapping";
-import { resolveMemoJournalPartyFromDatabase } from "../../../core/memo-party";
+import {
+  loadMemoJournalParty,
+  resolveMemoJournalPartyFromDatabase
+} from "../../../core/memo-party";
 import type { PostingSyncDimensionSlot } from "../../../core/models";
 import {
   getPostingSyncSourceTypeSkipReason,
@@ -158,12 +161,16 @@ export type QboJournalDimensionArgs = {
   refsByValue: ReadonlyMap<string, Qbo.Ref>;
 };
 
+type QboJournalParty = NonNullable<Qbo.JournalEntryLineDetail["Entity"]>;
+
 export function mapJournalEntryToQboJournalEntry(args: {
   journal: Accounting.JournalEntry;
   accountRefsById: ReadonlyMap<string, Qbo.Ref>;
   pushDate: string;
   redatedFromDate?: string;
   dimensions?: QboJournalDimensionArgs;
+  /** Whom a receivable or payable line is for, by Carbon account id. */
+  partiesByAccountId?: ReadonlyMap<string, QboJournalParty>;
 }): QboCreatePayload<Qbo.JournalEntry> {
   const { journal } = args;
   const sign = journal.reversal ? -1 : 1;
@@ -194,6 +201,8 @@ export function mapJournalEntryToQboJournalEntry(args: {
       PostingType: signedAmount > 0 ? "Debit" : "Credit",
       AccountRef: accountRef
     };
+    const party = args.partiesByAccountId?.get(line.accountId!);
+    if (party) detail.Entity = party;
 
     if (args.dimensions) {
       for (const slot of args.dimensions.slots) {
@@ -629,6 +638,42 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     });
   }
 
+  /** Whom the control-account line of a memo journal is for, by account. */
+  private async getMemoParties(
+    journal: Accounting.JournalEntry
+  ): Promise<Map<string, QboJournalParty>> {
+    if (
+      journal.sourceType !== "Credit Memo" &&
+      journal.sourceType !== "Debit Memo"
+    ) {
+      return new Map();
+    }
+    const memo = await loadMemoJournalParty(this.database, {
+      companyId: this.companyId,
+      journalId: journal.id
+    });
+    if (!memo?.customerId && !memo?.supplierId) return new Map();
+    const party: QboJournalParty = memo.customerId
+      ? {
+          Type: "Customer",
+          EntityRef: {
+            value: await this.ensureDependencySynced(
+              "customer",
+              memo.customerId
+            )
+          }
+        }
+      : {
+          Type: "Vendor",
+          EntityRef: {
+            value: await this.ensureDependencySynced("vendor", memo.supplierId!)
+          }
+        };
+    return new Map(
+      [...(await this.getControlAccountIds())].map((id) => [id, party])
+    );
+  }
+
   /** The bill another system posted for this journal's invoice, if any. */
   private async getExternalBill(
     journal: Accounting.JournalEntry
@@ -742,7 +787,16 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
       if (accountId)
         accountRefsById.set(remoteAccountKey(accountId), { value: accountId });
     }
-    const controlAccountIds = await this.getControlAccountIds();
+    const partiesByAccountId = settings.debitMemos
+      ? await this.getMemoParties(journal)
+      : new Map<string, QboJournalParty>();
+    // A memo's own journal is the one that may move a control account: no
+    // document carries it, and its line names the customer or supplier.
+    const controlAccountIds = new Set(
+      [...(await this.getControlAccountIds())].filter(
+        (accountId) => !partiesByAccountId.has(accountId)
+      )
+    );
     const lockDate = getQboLockDate(settings);
 
     // The shared pre-flight takes account "codes"; for QBO that role is
@@ -796,6 +850,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
       accountRefsById,
       pushDate: preflight.pushDate,
       redatedFromDate: preflight.redatedFromDate,
+      partiesByAccountId,
       ...(dimensionValueMappings
         ? {
             dimensions: {

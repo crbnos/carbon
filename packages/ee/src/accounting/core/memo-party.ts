@@ -49,6 +49,16 @@ export type MemoPartyLookup = {
   ): Promise<{ receivables: boolean; payables: boolean }>;
 };
 
+async function findMemoRow(
+  lookup: MemoPartyLookup,
+  journalId: string
+): Promise<MemoPartyRow | null> {
+  const memoId = await lookup.findMemoIdOnJournalLines(journalId);
+  return memoId
+    ? lookup.findMemoById(memoId)
+    : lookup.findMemoByJournalId(journalId);
+}
+
 /** A memo carries a customer XOR a supplier; neither means "unresolved". */
 export function memoPartyFromRow(row: MemoPartyRow | null): MemoParty {
   if (!row) return null;
@@ -81,11 +91,7 @@ export async function resolveMemoPartyFromLookup(
   lookup: MemoPartyLookup,
   journalId: string
 ): Promise<MemoParty> {
-  const memoId = await lookup.findMemoIdOnJournalLines(journalId);
-  const row = memoId
-    ? await lookup.findMemoById(memoId)
-    : await lookup.findMemoByJournalId(journalId);
-  const party = memoPartyFromRow(row);
+  const party = memoPartyFromRow(await findMemoRow(lookup, journalId));
   if (party) return party;
   const control = await lookup.findControlAccounts(journalId);
   if (control.receivables === control.payables) return null;
@@ -231,6 +237,17 @@ export function memoPartyLookupFromClient(
       };
     }
   };
+}
+
+/** The customer or supplier of a memo journal; null when its memo is gone. */
+export async function loadMemoJournalParty(
+  database: Kysely<KyselyDatabase>,
+  args: { companyId: string; journalId: string }
+): Promise<MemoPartyRow | null> {
+  return findMemoRow(
+    memoPartyLookupFromDatabase(database, args.companyId),
+    args.journalId
+  );
 }
 
 /** `resolveMemoPartyFromLookup` over a Kysely database (provider syncers). */

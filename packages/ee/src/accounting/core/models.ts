@@ -928,6 +928,11 @@ const PostingSyncStoredSchema = z.object({
    * when its name differs from Carbon's in nothing else.
    */
   keepPartyNames: z.boolean().default(false),
+  /**
+   * A memo that raises what a customer owes, or what a supplier is owed, goes
+   * out as its journal: a provider's credit document only lowers a balance.
+   */
+  debitMemos: z.boolean().default(false),
   /** Manually captured provider lock date (YYYY-MM-DD) — required for providers whose API cannot report it (QBO); merged with the provider-reported lock date when both exist. */
   lockDate: z.string().optional()
 });

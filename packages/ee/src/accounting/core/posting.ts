@@ -376,6 +376,16 @@ export function getJournalPostingPolicyDecision(args: {
       };
     }
 
+    const raisesBalance =
+      (memoFamily === "creditMemo") === (sourceType === "Debit Memo");
+    if (
+      raisesBalance &&
+      settings.debitMemos &&
+      settings.families[memoFamily] === "documents"
+    ) {
+      return { kind: "push", granularity: "individual" };
+    }
+
     return decideDocumentFamily({
       sourceType,
       policy,

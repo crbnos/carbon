@@ -96,7 +96,7 @@ export function qboVendorCreditSkipReason(memo: QboMemoSource): string | null {
   const statusReason = qboMemoStatusSkipReason(memo);
   if (statusReason) return statusReason;
   if (memo.direction !== "Debit") {
-    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a supplier + Credit memo, which INCREASES the payable and has no safe QuickBooks Online representation (TotalAmt is read-only)`;
+    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a supplier + Credit memo, which INCREASES the payable. QuickBooks Online has no document for it; its journal is sent when debit memos are turned on in the posting settings`;
   }
   return qboMemoApplicationSkipReason(memo);
 }

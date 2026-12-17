@@ -323,7 +323,7 @@ export function qboCreditMemoSkipReason(memo: QboMemoSource): string | null {
   const statusReason = qboMemoStatusSkipReason(memo);
   if (statusReason) return statusReason;
   if (memo.direction !== "Credit") {
-    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a customer + Debit memo, which INCREASES the receivable and has no safe QuickBooks Online representation (TotalAmt is read-only)`;
+    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a customer + Debit memo, which INCREASES the receivable. QuickBooks Online has no document for it; its journal is sent when debit memos are turned on in the posting settings`;
   }
   return qboMemoApplicationSkipReason(memo);
 }
