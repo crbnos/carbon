@@ -18,7 +18,8 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.sales.invoiceRentalAgreementPeriods({
     rentalAgreementId: input.params.id,
     periods: input.data.periods,
-    fromPeriodStart: input.data.fromPeriodStart
+    fromPeriodStart: input.data.fromPeriodStart,
+    schedule: input.data.schedule
   });
   const drafted = result.data;
   return respond(args.request, result).redirect(
@@ -32,7 +33,9 @@ export async function action(args: ActionFunctionArgs) {
         ? drafted.invoiceId
           ? "Drafted the invoice and a credit memo for the early return"
           : "Drafted a credit memo for the early return"
-        : "Drafted the invoice",
+        : drafted?.postsOn
+          ? "Scheduled the invoice"
+          : "Drafted the invoice",
       onError: path.to.rentalAgreementDetails(input.params.id)
     }
   );

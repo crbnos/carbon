@@ -1082,11 +1082,26 @@ async function fillDate(group: Locator, date: string, label: string) {
   const [year, month, day] = date.split("-");
   if (!year || !month || !day)
     throw new Error(`${label} takes a YYYY-MM-DD date, not "${date}"`);
-  for (const [part, value] of Object.entries({ month, day, year })) {
-    await group
-      .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
-      .pressSequentially(value);
-  }
+  // A picker filled just before gives focus back to its own field a moment
+  // after its list has gone (13 ms in a measured run), and a key typed then
+  // lands there: "12" typed into the month read 01. A person who sees the
+  // wrong date types it again. The date the form posts is the field's hidden
+  // input; a date and time posts a UTC instant, whose day can differ, and is
+  // not checked.
+  const posted = group.locator('input[type="hidden"]');
+  await poll(
+    async () => {
+      for (const [part, value] of Object.entries({ month, day, year })) {
+        await group
+          .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
+          .pressSequentially(value);
+      }
+      if ((await posted.count()) === 0) return true;
+      const value = await posted.first().inputValue();
+      return !isDate(value) || value === date;
+    },
+    { message: `${label} does not take ${date}` }
+  ).toBe(true);
 }
 
 /** Picks the option a picker lists as `value`, searching where it can be;

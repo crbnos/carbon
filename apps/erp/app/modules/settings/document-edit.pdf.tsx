@@ -40,6 +40,7 @@ import {
 import { renderIssuePdf } from "~/modules/quality/quality.pdf";
 import {
   renderQuotePdf,
+  renderRentalAgreementInvoicePdf,
   renderSalesOrderPdf,
   renderSalesReturnOrderPdf
 } from "~/modules/sales/sales.pdf";
@@ -272,5 +273,14 @@ export async function renderDocumentWithEdit(
         })
       );
     }
+    case "rentalAgreementInvoice":
+      // `documentId` is the agreement's row id: a sample of its next invoice.
+      return renderRentalAgreementInvoicePdf(client, {
+        id,
+        companyId,
+        companyGroupId,
+        edit,
+        valueCollector
+      });
   }
 }
