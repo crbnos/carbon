@@ -903,6 +903,33 @@ describe("an accounting integration", () => {
     periodLockPolicy: "park"
   } as const;
 
+  test("keeps a QuickBooks option the save leaves out, and turns off one it clears", async ({
+    as,
+    company
+  }) => {
+    await connect(company, { syncEnabled: true });
+    const ctx = as.employee(INTEGRATIONS);
+    const save = async (options: Record<string, boolean>) => {
+      expect(
+        await settings.updatePostingSync(ctx, { ...POSTING, ...options })
+      ).toBeOk();
+      const { paymentDetail, keepPartyNames, debitMemos } = (
+        await metadataOf(company)
+      ).settings.postingSync;
+      return { paymentDetail, keepPartyNames, debitMemos };
+    };
+
+    expect(await save({})).toEqual({});
+    expect(await save({ paymentDetail: true, debitMemos: true })).toEqual({
+      paymentDetail: true,
+      debitMemos: true
+    });
+    expect(await save({ debitMemos: false })).toEqual({
+      paymentDetail: true,
+      debitMemos: false
+    });
+  });
+
   test("turns a journal type on or off only when the save says so", async ({
     as,
     company

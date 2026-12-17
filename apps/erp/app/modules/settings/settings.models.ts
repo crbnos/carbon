@@ -897,7 +897,10 @@ export const postingSyncSettingsValidator = z.object({
   familySupplierCredit: z.enum(["documents", "journals", "none"]),
   periodLockPolicy: z.enum(["park", "redate"]),
   lockDate: zfd.text(z.string().optional()),
-  syncFromDate: zfd.text(z.string().optional())
+  syncFromDate: zfd.text(z.string().optional()),
+  paymentDetail: zfd.checkbox(),
+  keepPartyNames: zfd.checkbox(),
+  debitMemos: zfd.checkbox()
 });
 
 /**

@@ -89,7 +89,7 @@ An accounting integration has these tabs beyond the basic connection settings. *
   <Field name="Sync Activity">Watch every sync operation and retry the ones that failed (see below).</Field>
 </FieldTable>
 
-The **Posting Sync** tab controls three things:
+The **Posting Sync** tab controls these things:
 
 <FieldTable>
   <Field name="Source types">Posted journals of the types that are on sync. Most types are **Always on**. Returns, projects, service, leases and revenue recognition each have a switch and start off. Manual journals and opening balances never sync. On Xero, a per-type **Daily summary** toggle groups a day's journals of that type into one provider entry instead of sending each individually.</Field>
@@ -97,6 +97,7 @@ The **Posting Sync** tab controls three things:
   <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed. Under the re-date policy an entry moves to the day after it, but never past today. Clear the date and save to remove it.</Field>
   <Field name="Go-live date">The day the ledger starts taking Carbon's records, set to the day sync is first turned on (QuickBooks Online). Automatic sync sends no journal or document dated before it, and a payment of one waits: your ledger's opening balances hold them. **Send history from go-live date** sends what was posted from it, documents posted before it that are still open, and the payments and credits applied to them. A credit also applied to an older closed document is left out: enter it in the ledger by hand.</Field>
   <Field name="Family start">A representation changed after go-live (credit memos turned on, receivables moved from journals to documents) starts on the day it changed: automatic sync creates no document of it dated before that day, which the ledger already holds.</Field>
+  <Field name="QuickBooks options">Three switches, each off until you turn it on (QuickBooks Online). **Keep payment detail**: a payment from QuickBooks keeps its deposit account and check number, and a payment from Carbon settles all its invoices as one QuickBooks payment. **Keep QuickBooks names**: a linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks. **Send debit memos**: a memo that raises what a customer owes, or what you owe a supplier, goes as a journal entry.</Field>
 </FieldTable>
 
 ### Tax rates

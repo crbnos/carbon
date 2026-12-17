@@ -3896,8 +3896,9 @@ export const resetIntegrationLinks = defineServiceFn({
  * documents, as journals or not at all; a family that changes mode sends
  * nothing dated before the day it changed. A posting into a locked provider
  * period is parked or redated, and `lockDate` is the provider's lock date:
- * null clears it, left out it is kept. Keys this form does not own (the
- * weekly reconciliation's) are kept.
+ * null clears it, left out it is kept. `paymentDetail`, `keepPartyNames` and
+ * `debitMemos` are QuickBooks Online's, off until turned on and kept when left
+ * out. Keys this form does not own (the weekly reconciliation's) are kept.
  *
  * @mcp
  */
@@ -3919,7 +3920,15 @@ export const updatePostingSync = defineServiceFn({
     periodLockPolicy: z.enum(["park", "redate"]),
     lockDate: z.string().nullable().optional(),
     /** Go-live date: history from it is what "Send history" sends. */
-    syncFromDate: z.string().optional()
+    syncFromDate: z.string().optional(),
+    /** A pulled payment keeps its deposit account and check number, and a sent
+     *  one settles all its documents in one QuickBooks payment. */
+    paymentDetail: z.boolean().optional(),
+    /** A linked name that differs only in capital letters or spaces stays as
+     *  QuickBooks has it. */
+    keepPartyNames: z.boolean().optional(),
+    /** A memo that raises a balance goes as a journal entry. */
+    debitMemos: z.boolean().optional()
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
@@ -4024,7 +4033,10 @@ export const updatePostingSync = defineServiceFn({
             // No key when cleared: a stored null fails the settings' schema,
             // which resets every posting setting to its default.
             ...(lockDate ? { lockDate } : {}),
-            ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {})
+            ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {}),
+            paymentDetail: input.paymentDetail ?? rest.paymentDetail,
+            keepPartyNames: input.keepPartyNames ?? rest.keepPartyNames,
+            debitMemos: input.debitMemos ?? rest.debitMemos
           }
         }
       },

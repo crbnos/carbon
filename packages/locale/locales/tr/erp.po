@@ -2199,6 +2199,9 @@ msgstr "Bir kiralama aktifleştirilmek için şirketin temel para biriminde olma
 msgid "A line settles more than its invoice's open balance"
 msgstr "Bir satır, faturasının açık bakiyesinden fazlasını kapatıyor"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr ""
+
 msgid "A linked element changed. Review the link."
 msgstr "Bağlantılı bir element değişti. Bağlantıyı inceleyiniz."
 
@@ -2242,6 +2245,9 @@ msgstr "Bir malzeme talebinin durumu değiştiğinde"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Ölçüm aleti (kumpas, mikrometre, pin ölçüm aleti, CMM) bir kayıt olarak izlenen ve yinelenen bir kalibrasyon çizelgesine tabi tutulan."
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr ""
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "Bir yöntem sürümü, aktif hale gelmeden önce her çekilen malzeme için çekilecek bir depolama birimine ihtiyaç duyar."
@@ -2308,6 +2314,9 @@ msgstr "Bir parça, satın alınabilir veya üretilebilir belirli bir öğe hakk
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Bu adımda yerleştirildikten sonra bir parça devrilebilir — bir bağlama aparatı veya ikinci bir kişi göz önünde bulundurun."
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
+msgstr ""
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."
@@ -17825,8 +17834,14 @@ msgstr "Yalnızca {entityName} sakla…"
 msgid "Keep Open"
 msgstr "Açık Tut"
 
+msgid "Keep payment detail"
+msgstr ""
+
 msgid "Keep picking"
 msgstr "Toplamaya devam et"
+
+msgid "Keep QuickBooks names"
+msgstr ""
 
 msgid "Keep your numbers through plan updates?"
 msgstr "Plan güncellemelerinde numaralarınız korunsun mu?"
@@ -26137,6 +26152,9 @@ msgstr "QuickBooks bir yetkilendirme kodu döndürmedi"
 msgid "QuickBooks isn't configured"
 msgstr "QuickBooks yapılandırılmadı"
 
+msgid "QuickBooks options"
+msgstr ""
+
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks yetkilendirmeyi reddetti"
 
@@ -29838,6 +29856,9 @@ msgstr "Gönder"
 
 msgid "Send all to"
 msgstr "Tümünü şuraya gönder"
+
+msgid "Send debit memos"
+msgstr ""
 
 msgid "Send error"
 msgstr "Gönderme Hatası"

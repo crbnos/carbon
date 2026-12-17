@@ -2199,6 +2199,9 @@ msgstr "A lease must be in the company's base currency to be activated."
 msgid "A line settles more than its invoice's open balance"
 msgstr "A line settles more than its invoice's open balance"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+
 msgid "A linked element changed. Review the link."
 msgstr "A linked element changed. Review the link."
 
@@ -2242,6 +2245,9 @@ msgstr "A material request's status changes"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "A method version needs a Pull From storage unit on each pulled material before it can be made active."
@@ -2308,6 +2314,9 @@ msgstr "A part contains the information about a specific item that can be purcha
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "A part in this step may tip once placed — consider a fixture or a second person."
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
+msgstr "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "A PDF drawing to balloon, or a STEP model. Click to choose a file."
@@ -17825,8 +17834,14 @@ msgstr "Keep only the {entityName} where…"
 msgid "Keep Open"
 msgstr "Keep Open"
 
+msgid "Keep payment detail"
+msgstr "Keep payment detail"
+
 msgid "Keep picking"
 msgstr "Keep picking"
+
+msgid "Keep QuickBooks names"
+msgstr "Keep QuickBooks names"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "Keep your numbers through plan updates?"
@@ -26137,6 +26152,9 @@ msgstr "QuickBooks didn't return an authorization code"
 msgid "QuickBooks isn't configured"
 msgstr "QuickBooks isn't configured"
 
+msgid "QuickBooks options"
+msgstr "QuickBooks options"
+
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks rejected the authorization"
 
@@ -29838,6 +29856,9 @@ msgstr "Send"
 
 msgid "Send all to"
 msgstr "Send all to"
+
+msgid "Send debit memos"
+msgstr "Send debit memos"
 
 msgid "Send error"
 msgstr "Send error"

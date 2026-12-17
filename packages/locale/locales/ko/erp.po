@@ -2199,6 +2199,9 @@ msgstr "리스를 활성화하려면 회사의 기본 통화여야 합니다."
 msgid "A line settles more than its invoice's open balance"
 msgstr "한 항목이 송장의 미결제 잔액보다 많이 정산합니다"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr ""
+
 msgid "A linked element changed. Review the link."
 msgstr "연결된 요소가 변경됨. 링크를 검토하세요."
 
@@ -2242,6 +2245,9 @@ msgstr "자재 요청의 상태가 변경됨"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "계측기(캘리퍼, 마이크로미터, 핀 게이지, CMM)로 기록으로 추적되며 반복되는 교정 일정을 유지합니다."
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr ""
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "방법 버전을 활성화하려면 각 자재에 Pull From 보관 단위가 설정되어야 합니다."
@@ -2308,6 +2314,9 @@ msgstr "품목(Part)은 구매하거나 제조할 수 있는 특정 아이템에
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "이 단계에서 부품이 배치되면 넘어질 수 있습니다. 지그나 추가 작업자를 고려하세요."
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment."
+msgstr ""
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "번호 풍선을 붙일 PDF 도면 또는 STEP 모델입니다. 클릭하여 파일을 선택하세요."
@@ -17825,8 +17834,14 @@ msgstr "{entityName}만 ...인 경우 유지"
 msgid "Keep Open"
 msgstr "열린 상태 유지"
 
+msgid "Keep payment detail"
+msgstr ""
+
 msgid "Keep picking"
 msgstr "피킹 유지"
+
+msgid "Keep QuickBooks names"
+msgstr ""
 
 msgid "Keep your numbers through plan updates?"
 msgstr "계획 업데이트 후에도 번호를 유지할까요?"
@@ -26137,6 +26152,9 @@ msgstr "QuickBooks에서 인증 코드를 반환하지 않았습니다"
 msgid "QuickBooks isn't configured"
 msgstr "QuickBooks가 설정되지 않았습니다"
 
+msgid "QuickBooks options"
+msgstr ""
+
 msgid "QuickBooks rejected the authorization"
 msgstr "QuickBooks에서 인증을 거부했습니다"
 
@@ -29838,6 +29856,9 @@ msgstr "전송"
 
 msgid "Send all to"
 msgstr "모두 다음으로 보내기"
+
+msgid "Send debit memos"
+msgstr ""
 
 msgid "Send error"
 msgstr "전송 오류"

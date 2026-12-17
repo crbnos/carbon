@@ -4,6 +4,7 @@
 
 import type { PostingSourceFamily } from "@carbon/ee/accounting";
 import {
+  Boolean,
   ChoiceCardGroup,
   DatePicker,
   Select,
@@ -90,6 +91,12 @@ type PostingSyncSettingsProps = {
   delegatedFamilies?: Partial<Record<LedgerFamily, string>>;
   /** Whether this provider can take a day's journals as one summary entry. */
   dailySummary?: boolean;
+  /** The options only QuickBooks Online has; null for another provider. */
+  quickBooksOptions?: {
+    paymentDetail: boolean;
+    keepPartyNames: boolean;
+    debitMemos: boolean;
+  } | null;
 };
 
 type SourceTypeRowState = {
@@ -193,7 +200,8 @@ export function PostingSyncSettings({
   policy,
   mappingReadiness,
   delegatedFamilies = {},
-  dailySummary = true
+  dailySummary = true,
+  quickBooksOptions = null
 }: PostingSyncSettingsProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -289,7 +297,8 @@ export function PostingSyncSettings({
         familySupplierCredit: settings.families.supplierCredit,
         periodLockPolicy: settings.periodLockPolicy,
         lockDate: settings.lockDate,
-        syncFromDate: settings.syncFromDate
+        syncFromDate: settings.syncFromDate,
+        ...quickBooksOptions
       }}
       className="flex h-full min-h-0 flex-1 flex-col"
     >
@@ -502,6 +511,32 @@ export function PostingSyncSettings({
             ))}
           </div>
         </section>
+
+        {quickBooksOptions && (
+          <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
+            <Subheading variant="light">
+              <Trans>QuickBooks options</Trans>
+            </Subheading>
+            <Boolean
+              name="paymentDetail"
+              label={t`Keep payment detail`}
+              description={t`A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon settles all its invoices as one QuickBooks payment.`}
+              bordered
+            />
+            <Boolean
+              name="keepPartyNames"
+              label={t`Keep QuickBooks names`}
+              description={t`A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks.`}
+              bordered
+            />
+            <Boolean
+              name="debitMemos"
+              label={t`Send debit memos`}
+              description={t`A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry.`}
+              bordered
+            />
+          </section>
+        )}
 
         <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
           <PeriodLockPolicyChoice />

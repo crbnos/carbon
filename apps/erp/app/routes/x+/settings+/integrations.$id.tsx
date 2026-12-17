@@ -1139,6 +1139,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           lockDate: resolvedPostingSettings.lockDate,
           syncFromDate: resolvedPostingSettings.syncFromDate?.slice(0, 10)
         },
+        quickBooksOptions:
+          integrationId === ProviderID.QUICKBOOKS
+            ? {
+                paymentDetail: resolvedPostingSettings.paymentDetail,
+                keepPartyNames: resolvedPostingSettings.keepPartyNames,
+                debitMemos: resolvedPostingSettings.debitMemos
+              }
+            : null,
         // A type that never syncs (Manual, Opening Balance) has no setting.
         policy: JOURNAL_ENTRY_SOURCE_TYPES.filter(
           (sourceType) => POSTING_POLICY[sourceType].syncable !== false
@@ -1448,8 +1456,14 @@ export async function action(args: ActionFunctionArgs) {
       );
       if ("invalid" in input) return input.invalid;
       const { api } = await authorize(args.request);
+      const { paymentDetail, keepPartyNames, debitMemos, ...posting } =
+        input.data;
       return api.settings.updatePostingSync({
-        ...input.data,
+        ...posting,
+        // Only its form shows them: an absent checkbox is not an answer.
+        ...(input.params.id === ProviderID.QUICKBOOKS
+          ? { paymentDetail, keepPartyNames, debitMemos }
+          : {}),
         // The form posts the field every time: empty means cleared.
         lockDate: input.data.lockDate ?? null,
         integrationId: input.params.id
@@ -1986,6 +2000,7 @@ export default function IntegrationRoute() {
           mappingReadiness={postingSync.mappingReadiness}
           delegatedFamilies={postingSync.delegatedFamilies}
           dailySummary={postingSync.dailySummary}
+          quickBooksOptions={postingSync.quickBooksOptions}
         />
       )
     });
