@@ -4614,7 +4614,8 @@ export async function getJobReleaseReadiness(
           .filter(
             (po) =>
               po.supplierId === supplierId &&
-              po.currencyCode === supplierCurrency.get(supplierId)
+              (po.currencyCode ?? company.data.baseCurrencyCode) ===
+                supplierCurrency.get(supplierId)
           )
           .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId }))
       }))

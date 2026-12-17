@@ -90,8 +90,10 @@ const RepriceOutsideProcessingBody = ({
   ).length;
 
   const reprice = useAction<typeof repriceAction>({
-    onSuccess: () => {
-      toast.success(repriced(changes));
+    // The preview reloads after the save, so it no longer shows what changed:
+    // count what the server wrote.
+    onSuccess: (data) => {
+      toast.success(repriced(data.data?.updated ?? 0));
       onClose();
     },
     onError: (data) => {

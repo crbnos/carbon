@@ -1234,14 +1234,14 @@ describe("purchaseOrderMoveSourceRefusal", () => {
     );
   });
 
-  it("refuses an order with a version", () => {
+  it("refuses an order with a version a pending approval keeps", () => {
     expect(
       purchaseOrderMoveSourceRefusal({
         purchaseOrderId: "PO-1",
         status: "Draft",
         versions: 1
       })
-    ).toBe("PO-1 has a saved version. Lines on it cannot move.");
+    ).toBe("PO-1 has an edit waiting for approval. Lines on it cannot move.");
   });
 });
 

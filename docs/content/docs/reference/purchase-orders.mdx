@@ -140,9 +140,9 @@ Your company requires a promised date to finalize. Set the **Promised Date** on 
 
 A job operation's unit cost or minimum changed after the Reprice dialog loaded its prices, so nothing was written. The dialog loads the new prices; check them and reprice again.
 
-### "… has a saved version. Lines on it cannot move."
+### "… has an edit waiting for approval. Lines on it cannot move."
 
-An edit sent the order back to approval after it was released, and the approval keeps the order's earlier version. Rejecting the approval restores that version, which would bring a moved line back, so its lines stay on it. Release the jobs' remaining work onto another order instead.
+An edit of the order is waiting for approval, and the approval keeps the order's earlier version. Rejecting the approval restores that version, which would bring a moved line back, so its lines stay on it until the approval is decided. Release the jobs' remaining work onto another order instead.
 
 ### "Failed to finalize purchase order"
 Generic wrapper. Common underlying causes: no PO number sequence configured for the company, or a PDF/email step failing (separate "Failed to generate PDF" / "Failed to send email" messages). Ask for the full error text and check the supplier contact's email if sending failed.

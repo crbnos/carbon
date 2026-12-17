@@ -116,6 +116,10 @@ const MovePurchaseOrderLinesBody = ({
     });
   };
 
+  // Until the orders load, "New purchase order" is the only choice: a Move
+  // then would make a new order where the user meant an existing one.
+  const targetsLoaded = targets.data !== undefined && !targets.data.error;
+
   const options = [
     ...(targets.data?.data ?? []).map((order) => ({
       value: order.id,
@@ -180,6 +184,11 @@ const MovePurchaseOrderLinesBody = ({
               onChange={(value) => setTarget((value as string) || NEW_ORDER)}
             />
           </FormControl>
+          {targets.data?.error && (
+            <p className="text-sm text-destructive">
+              {targets.data.error.message}
+            </p>
+          )}
         </VStack>
       </ModalBody>
       <ModalFooter>
@@ -189,7 +198,9 @@ const MovePurchaseOrderLinesBody = ({
           </Button>
           <Button
             isLoading={move.isPending}
-            isDisabled={move.isPending || selected.length === 0}
+            isDisabled={
+              move.isPending || selected.length === 0 || !targetsLoaded
+            }
             onClick={onSubmit}
           >
             <Trans>Move</Trans>
