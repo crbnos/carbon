@@ -13,14 +13,18 @@
  * call. Enqueues carry trigger "reconcile" — state-derived decisions are
  * never cooldown-gated (idempotence replaces the cooldown).
  */
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllByIds } from "@carbon/database";
 import {
   CHARGE_CREDIT_PROVIDERS,
   CHARGE_NATIVE_VOID_PROVIDERS,
   type ChargePolicyInput,
+  DOCUMENT_SYNC_FAMILY,
   type GlobalSyncConfig,
+  HISTORY_SEND_PROVIDERS,
+  loadExternalBillJournalIds,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
+  type PostingSyncFamily,
   type ProviderID,
   REIMBURSEMENT_NATIVE_VOID_PROVIDERS,
   type resolveSyncConfig,
@@ -32,9 +36,11 @@ import {
 } from "@carbon/ee/accounting";
 import {
   applyLedgerDelegation,
+  documentsPostedElsewhere,
   type IntegrationTopology
 } from "@carbon/ee/sync";
 import { getLogger } from "@carbon/logger";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import {
@@ -58,21 +64,31 @@ import {
 
 const logger = getLogger("jobs", "reconcile-executor");
 
-const SNAPSHOT_TABLES: Record<
+/** The row each entity type's decision reads, and the columns it selects. */
+export const SNAPSHOT_TABLES: Record<
   ReconcileEntityType,
   { table: string; columns: string }
 > = {
   journalEntry: {
     table: "journal",
-    columns: "id, status, sourceType, reversalOfId"
+    columns: "id, status, sourceType, reversalOfId, postingDate"
   },
-  bill: { table: "purchaseInvoice", columns: "id, status, updatedAt" },
-  invoice: { table: "salesInvoice", columns: "id, status, updatedAt" },
+  bill: {
+    table: "purchaseInvoice",
+    columns: "id, status, updatedAt, postingDate"
+  },
+  invoice: {
+    table: "salesInvoice",
+    columns: "id, status, updatedAt, postingDate"
+  },
   charge: { table: "charge", columns: "id, status, type, updatedAt" },
   // No `type` column to read: unlike a charge, every reimbursement is
   // document-shaped, so there is nothing to discriminate per row.
   reimbursement: { table: "reimbursement", columns: "id, status, updatedAt" },
-  payment: { table: "payment", columns: "id, status, updatedAt" },
+  payment: {
+    table: "payment",
+    columns: "id, status, updatedAt, postingDate, paymentType"
+  },
   customer: { table: "customer", columns: "id, updatedAt" },
   vendor: { table: "supplier", columns: "id, updatedAt" },
   item: { table: "item", columns: "id, updatedAt" },
@@ -82,11 +98,13 @@ const SNAPSHOT_TABLES: Record<
   // policy can resolve the family without a second read.
   creditMemo: {
     table: "memo",
-    columns: "id, status, direction, customerId, supplierId, updatedAt"
+    columns:
+      "id, status, direction, customerId, supplierId, updatedAt, postingDate"
   },
   supplierCredit: {
     table: "memo",
-    columns: "id, status, direction, customerId, supplierId, updatedAt"
+    columns:
+      "id, status, direction, customerId, supplierId, updatedAt, postingDate"
   }
 };
 
@@ -104,10 +122,15 @@ const NATIVE_VOID_PROVIDERS_BY_ENTITY: Partial<
   supplierCredit: MEMO_NATIVE_VOID_PROVIDERS
 };
 
-/** Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`). */
+/**
+ * Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`),
+ * QuickBooks voids an invoice and deletes a bill
+ * (`quickbooks-online/entities/void.ts`).
+ */
 const DEFAULT_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
   "rillet",
-  "xero"
+  "xero",
+  "quickbooks"
 ]);
 
 /** Whether the provider can void this document type natively. */
@@ -164,6 +187,8 @@ type SnapshotRow = {
   sourceType?: string | null;
   reversalOfId?: string | null;
   updatedAt?: string | null;
+  postingDate?: string | null;
+  paymentType?: string | null;
 };
 
 type LedgerRow = {
@@ -218,6 +243,8 @@ export async function reconcileEntities(args: {
   /** Idempotency scope for this reconcile occasion (event id / run id). */
   scope: string;
   refs: ReconcileRef[];
+  /** The history send: documents dated before the go-live date go too. */
+  includeBeforeGoLive?: boolean;
 }): Promise<ReconcileSummary> {
   const summary = emptySummary();
   if (args.refs.length === 0) return summary;
@@ -275,7 +302,16 @@ export async function reconcileEntities(args: {
     // VOID journal resolves to the same row as the posting journal (one
     // batch of queries, keyed by journal id).
     let chargeByJournalId = new Map<string, ChargePolicyInput>();
+    let externalBillJournalIds = new Set<string>();
     if (entityType === "journalEntry") {
+      externalBillJournalIds = await loadExternalBillJournalIds(args.client, {
+        companyId: args.companyId,
+        providerId: args.providerId,
+        settings,
+        journalIds: ids.filter(
+          (id) => snapshotById.get(id)?.sourceType === "Purchase Invoice"
+        )
+      });
       const cardJournalIds = ids.filter(
         (id) => snapshotById.get(id)?.sourceType === "Charge"
       );
@@ -446,6 +482,16 @@ export async function reconcileEntities(args: {
       }
     }
 
+    const paymentsPostedElsewhere =
+      entityType === "payment"
+        ? await loadPaymentsPostedElsewhere(args.client, {
+            companyId: args.companyId,
+            providerId: args.providerId,
+            topology: args.topology,
+            paymentIds: ids
+          })
+        : new Set<string>();
+
     const entityPushEnabled = isEntityPushEnabled(syncConfig, entityType);
 
     for (const entityId of ids) {
@@ -493,7 +539,8 @@ export async function reconcileEntities(args: {
                 normalCovered: coveredEntityIds.has(entityId),
                 reversalCovered: coveredEntityIds.has(`${entityId}:reversal`)
               },
-              charge: chargeByJournalId.get(entityId) ?? null
+              charge: chargeByJournalId.get(entityId) ?? null,
+              externalBill: externalBillJournalIds.has(entityId)
             }
           : {}),
         ...(entityType === "bill"
@@ -501,6 +548,8 @@ export async function reconcileEntities(args: {
           : {}),
         ...(entityType === "payment"
           ? {
+              settlesDocumentPostedElsewhere:
+                paymentsPostedElsewhere.has(entityId),
               settledDocumentMapped: (() => {
                 const target = targetDocumentByEntity.get(entityId);
                 return target ? mappedSettledTargets.has(target) : false;
@@ -521,6 +570,13 @@ export async function reconcileEntities(args: {
           ),
           journalEntryPushEnabled,
           entityPushEnabled,
+          ...reconcileHoldDates({
+            entityType,
+            providerId: args.providerId,
+            settings,
+            paymentType: snapshot?.paymentType
+          }),
+          includeBeforeGoLive: args.includeBeforeGoLive === true,
           providerSupportsPaymentPush: PAYMENT_PUSH_PROVIDERS.has(
             args.providerId as ProviderID
           ),
@@ -602,6 +658,121 @@ export async function reconcileEntities(args: {
   }
 
   return summary;
+}
+
+/**
+ * The payments that settle a document another system posts in the ledger, less
+ * those whose document Carbon sent before that system took the family over.
+ */
+async function loadPaymentsPostedElsewhere(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    providerId: string;
+    topology: IntegrationTopology;
+    paymentIds: string[];
+  }
+): Promise<Set<string>> {
+  const postedElsewhere = documentsPostedElsewhere(
+    args.topology,
+    args.providerId
+  );
+  if (postedElsewhere.size === 0) return new Set();
+
+  const settlements = await fetchAllByIds(args.paymentIds, (paymentIds) =>
+    client
+      .from("invoiceSettlement")
+      .select(
+        "paymentId, targetSalesInvoiceId, targetPurchaseInvoiceId, targetReimbursementId"
+      )
+      .eq("companyId", args.companyId)
+      .in("paymentId", paymentIds)
+      .order("id")
+  );
+  if (settlements.error) {
+    throw new Error(
+      `Failed to load payment settlements: ${settlements.error.message}`
+    );
+  }
+  const settled = (settlements.data ?? []).flatMap((row) => {
+    const targets = [
+      ["invoice", row.targetSalesInvoiceId],
+      ["bill", row.targetPurchaseInvoiceId],
+      ["reimbursement", row.targetReimbursementId]
+    ] as const;
+    return targets.flatMap(([documentType, documentId]) =>
+      row.paymentId && documentId && postedElsewhere.has(documentType)
+        ? [{ paymentId: row.paymentId, documentType, documentId }]
+        : []
+    );
+  });
+
+  const documentIds = [...new Set(settled.map((row) => row.documentId))];
+  const pages = await Promise.all(
+    chunkArray(documentIds, 100).map((documentIdChunk) =>
+      client
+        .from("externalIntegrationMapping")
+        .select("entityType, entityId")
+        .eq("companyId", args.companyId)
+        .eq("integration", args.providerId)
+        .in("entityType", ["invoice", "bill", "reimbursement"])
+        .not("externalId", "is", null)
+        .in("entityId", documentIdChunk)
+    )
+  );
+  const linked = new Set<string>();
+  for (const links of pages) {
+    if (links.error) {
+      throw new Error(
+        `Failed to load settled-document links: ${links.error.message}`
+      );
+    }
+    for (const link of links.data ?? []) {
+      linked.add(`${link.entityType}:${link.entityId}`);
+    }
+  }
+  return new Set(
+    settled
+      .filter((row) => !linked.has(`${row.documentType}:${row.documentId}`))
+      .map((row) => row.paymentId)
+  );
+}
+
+/** The family a payment of each `paymentType` settles. */
+const PAYMENT_SYNC_FAMILY: Partial<Record<string, PostingSyncFamily>> = {
+  Receipt: "ar",
+  Disbursement: "ap"
+};
+
+/**
+ * The dates an unlinked record of this type is held back for
+ * (`isHeldForGoLive`). Only a provider that stamps a go-live date when sync is
+ * turned on, and has the history send to lift it, holds by that date:
+ * elsewhere `syncFromDate` only bounds the journal backfill, and a record it
+ * held would wait for ever. A family's start holds on every provider. A
+ * payment belongs to the family of the side it settles.
+ */
+export function reconcileHoldDates(args: {
+  entityType: ReconcileEntityType;
+  providerId: string;
+  settings: {
+    syncFromDate?: string | null;
+    familyStartDates?: Partial<Record<PostingSyncFamily, string>>;
+  };
+  paymentType?: string | null;
+}): { goLiveDate: string | null; familyStartDate: string | null } {
+  const family: PostingSyncFamily | undefined =
+    args.entityType === "payment"
+      ? PAYMENT_SYNC_FAMILY[args.paymentType ?? ""]
+      : DOCUMENT_SYNC_FAMILY[args.entityType];
+  return {
+    goLiveDate: HISTORY_SEND_PROVIDERS.has(args.providerId)
+      ? (args.settings.syncFromDate?.slice(0, 10) ?? null)
+      : null,
+    familyStartDate: family
+      ? (args.settings.familyStartDates?.[family]?.slice(0, 10) ?? null)
+      : null
+  };
 }
 
 /** The posting settings and sync config a reconcile occasion decides against. */

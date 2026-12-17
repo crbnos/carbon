@@ -16,7 +16,7 @@ import {
 import { MEMO_INCREASER_SKIP_REASON } from "../../../core/models";
 import { JournalEntrySyncError } from "../../../core/posting";
 import { getTaxCodeMappings } from "../../../core/tax-mapping";
-import { BaseEntitySyncer, type ShouldSyncContext } from "../../../core/types";
+import type { ShouldSyncContext } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import {
@@ -42,11 +42,12 @@ import {
   qboMemoNetAmount
 } from "./memo-source";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
-  QBO_NAME_MAX_LENGTH,
-  type QboWriteOmit
+  QBO_NAME_MAX_LENGTH
 } from "./shared";
+import { QboVoidingSyncer } from "./void";
 
 /**
  * QboCreditMemoSyncer — a posted Carbon CUSTOMER `memo` → a QuickBooks Online
@@ -316,7 +317,7 @@ export function qboCreditMemoSkipReason(memo: QboMemoSource): string | null {
   const statusReason = qboMemoStatusSkipReason(memo);
   if (statusReason) return statusReason;
   if (memo.direction !== "Credit") {
-    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a customer + Debit memo, which INCREASES the receivable and has no safe QuickBooks Online representation (TotalAmt is read-only)`;
+    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a customer + Debit memo, which INCREASES the receivable. QuickBooks Online has no document for it; its journal is sent when debit memos are turned on in the posting settings`;
   }
   return qboMemoApplicationSkipReason(memo);
 }
@@ -449,11 +450,15 @@ export function readQboAppliedSettlementIds(
     : [];
 }
 
-export class QboCreditMemoSyncer extends BaseEntitySyncer<
+export class QboCreditMemoSyncer extends QboVoidingSyncer<
   QboMemoSource,
-  Qbo.CreditMemo,
-  QboWriteOmit
+  Qbo.CreditMemo
 > {
+  protected readonly voidTarget = {
+    entityType: "creditMemo",
+    resource: "creditmemo"
+  } as const;
+
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
   private baseCurrencyCodePromise?: Promise<string>;
   private readonly taxContext = new QboTaxContext({
@@ -620,6 +625,17 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: QboMemoSource
   ): Promise<QboCreatePayload<Qbo.CreditMemo>> {
+    await assertQboKeepsCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
+      {
+        currencyCode: local.currencyCode,
+        subject: `credit memo ${local.memoId}`
+      }
+    );
     if (!local.customerId) {
       throw new Error(
         `Cannot sync memo ${local.memoId}: no customer linked to this credit memo`

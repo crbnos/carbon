@@ -152,7 +152,7 @@ describe("the account a Ramp bill payment comes out of", () => {
         { id: "bp-1", payment_method: "ACH" }
       )
     ).toEqual({
-      error: "Set the Ramp statement bank account to sync bank-paid bills"
+      error: "Set the Ramp bank account to sync bank-paid bills"
     });
   });
 

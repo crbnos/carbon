@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { QUICKBOOKS_WEBHOOK_SECRET } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   buildQboPaymentSyncChange,
@@ -132,10 +133,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // Intuit signs webhooks with the app's "verifier token" (base64
-  // HMAC-SHA256 of the raw body). VERIFY: it currently lives on the QBO
-  // credentials as providerMetadata.webhookVerifierToken (per-company), with an
-  // env fallback for a single app-wide token — confirm where Carbon persists
-  // it during QBO setup and drop whichever branch is unused.
+  // HMAC-SHA256 of the raw body): the company's own, else the app-wide one.
   let verifierToken: string | null = null;
   let realmId: string | null = null;
   try {
@@ -157,11 +155,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       error
     });
   }
-  if (!verifierToken) {
-    const envToken = process.env.QUICKBOOKS_WEBHOOK_VERIFIER_TOKEN;
-    if (typeof envToken === "string" && envToken.length > 0) {
-      verifierToken = envToken;
-    }
+  if (!verifierToken && QUICKBOOKS_WEBHOOK_SECRET) {
+    verifierToken = QUICKBOOKS_WEBHOOK_SECRET;
   }
   if (!verifierToken) {
     logger.error("QuickBooks Online webhook verifier token not configured", {

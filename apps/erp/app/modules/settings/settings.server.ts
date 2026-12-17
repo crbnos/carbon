@@ -24,8 +24,10 @@ import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
+import { MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { getCompanySandbox } from "@carbon/database/sandbox";
+import { chargedTaxPercent } from "@carbon/database/tax-components";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -45,19 +47,41 @@ import {
   validateTemplateText,
   withoutDocumentValues
 } from "@carbon/documents/template";
-import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import {
+  formatOverridesSchema,
+  PART_NUMBER_DISPLAYS
+} from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
+  collectHistoryCandidates,
+  describeHistoryCandidates,
+  enabledPostingUses,
+  getAccountingIntegration,
+  getProviderIntegration,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
+  HISTORY_SEND_PROVIDERS,
+  historyScope,
+  isAccountingSyncEnabled,
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
+  pendingOrganizationChange,
   POSTING_POLICY,
+  ProviderID,
+  type RecreateRemoteOutcome,
+  recreateDeletedRemote,
+  resolvePostingSyncSettings,
+  sentTaxDirections,
+  startFreshWithConnectedOrganization,
   suggestAccountMatchesWithAI,
+  syncSwitchBlockerMessage,
+  syncSwitchBlockers,
   upsertAccountMappings,
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
-  validateDimensionSlots
+  validateDimensionSlots,
+  withFamilyStartDates,
+  withGoLiveDate
 } from "@carbon/ee/accounting";
 import { deleteApiKey, saveApiKey } from "@carbon/ee/api-keys.server";
 import {
@@ -86,6 +110,7 @@ import { companyHasFeature } from "@carbon/ee/plan.server";
 import { updateRequireMfaSetting } from "@carbon/ee/two-factor.server";
 import { trigger } from "@carbon/jobs";
 import {
+  getCompanyFormats,
   getCompanyTemplate,
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
@@ -139,6 +164,7 @@ import {
 } from "~/modules/shared/shared.service";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
 import * as accountingPostings from "../accounting/accounting.service";
+import { toTaxCodeInput } from "../accounting/accounting.utils";
 import { getCustomFieldsSchemas } from "../shared/shared.service";
 import { grantsSchema } from "../users/users.models";
 import {
@@ -1021,6 +1047,38 @@ export const updateSequenceSettings = defineServiceFn({
       ctx,
       input,
       "Failed to save the sequence settings"
+    );
+    return saved ?? input;
+  }
+});
+
+/**
+ * Set the language, date format and number format documents print with.
+ *
+ * @remarks
+ * Writes the fields sent and leaves the rest. Every PDF and the email it goes
+ * out with print their dates, amounts and quantities this way, unless the
+ * document's template or the document itself sets its own. Documents already
+ * sent keep the PDF that was saved. Read the current values with
+ * `getCompanySettings`.
+ *
+ * @param language - The language of month names: one of `en`, `fr`, `de`,
+ * `es`, `it`, `pl`, `pt`, `tr`. The words on a document come from its template.
+ * @param dateFormat - How dates print, such as `dd.MM.yyyy` for "16.12.2026".
+ * @param numberFormat - How amounts and quantities print, named by an example.
+ *
+ * @mcp
+ */
+export const updateCompanyFormats = defineServiceFn({
+  input: formatOverridesSchema,
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = service.nothingSent(ctx, input);
+    if (refused) return refused;
+    const saved = await service.saveCompanySettings(
+      ctx,
+      input,
+      "Failed to save the language and formats"
     );
     return saved ?? input;
   }
@@ -2284,8 +2342,8 @@ export const viewPrintJobContent = defineServiceFn({
 
 /**
  * Get the editor for one document: the company template, this document's own
- * edits, whether the record is locked, its notes, and its item lines' part
- * number choice.
+ * edits, the company's language and formats, whether the record is locked, its
+ * notes, and its item lines' part number choice.
  */
 export const getDocumentEditor = defineServiceFn({
   input: z.object({
@@ -2313,27 +2371,34 @@ export const getDocumentEditor = defineServiceFn({
       });
     }
     const termsField = DOCUMENT_TERMS_FIELD[documentType];
-    const [template, edit, terms, partNumberLines, customFieldSchemas] =
-      await Promise.all([
-        getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
-        getDocumentEdit(client, {
-          companyId: ctx.company.id,
-          documentType,
-          documentId
-        }),
-        termsField ? service.getTerms(client, ctx.company.id) : null,
-        service.getDocumentPartNumberLines(
-          client,
-          ctx.company.id,
-          documentType,
-          documentId
-        ),
-        // A custom field block's panel names the field it prints.
-        getCustomFieldsSchemas(client, {
-          companyId: ctx.company.id,
-          table: documentType
-        })
-      ]);
+    const [
+      companyFormats,
+      template,
+      edit,
+      terms,
+      partNumberLines,
+      customFieldSchemas
+    ] = await Promise.all([
+      getCompanyFormats(client, ctx.company.id),
+      getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
+      getDocumentEdit(client, {
+        companyId: ctx.company.id,
+        documentType,
+        documentId
+      }),
+      termsField ? service.getTerms(client, ctx.company.id) : null,
+      service.getDocumentPartNumberLines(
+        client,
+        ctx.company.id,
+        documentType,
+        documentId
+      ),
+      // A custom field block's panel names the field it prints.
+      getCustomFieldsSchemas(client, {
+        companyId: ctx.company.id,
+        table: documentType
+      })
+    ]);
     if (customFieldSchemas.error) {
       return new InternalFailure({
         message: "Failed to load the custom fields",
@@ -2361,6 +2426,7 @@ export const getDocumentEditor = defineServiceFn({
       partNumberLineCount: partNumberLines.data?.count ?? 0,
       documentType,
       documentId,
+      companyFormats,
       template,
       edit,
       termsSeed,
@@ -2371,9 +2437,9 @@ export const getDocumentEditor = defineServiceFn({
 });
 
 /**
- * Save how one document prints: the words, hidden fields and blocks, and Terms
- * that differ from the company template, plus its notes and, when picked, the
- * part numbers every item line prints. Refused once the record is locked; a
+ * Save how one document prints: the words, hidden fields and blocks, language
+ * and formats, and Terms that differ from the company template, plus its notes
+ * and, when picked, the part numbers every item line prints. Refused once the record is locked; a
  * pick is also refused while the lines' choice cannot change
  * (`partNumberLinesRefusal`).
  */
@@ -2468,7 +2534,9 @@ export const saveDocumentEdit = defineServiceFn({
  *
  * @remarks
  * Writes the company's template for one document type: its blocks, theme,
- * settings and the header and footer sections it uses. The logo and header
+ * settings and the header and footer sections it uses. Each one sent replaces
+ * the stored one whole: `settings` without `formats` goes back to the company's
+ * language and formats. The logo and header
  * layout (`headerConfig`) is edited with the template but lives on the
  * company-wide header section, so it is saved onto that section in the same
  * transaction as the template, with the section's name and content kept, and
@@ -3220,9 +3288,10 @@ export const setRecordCustomFields = defineServiceFn({
  * Retry, re-send or skip accounting sync operations.
  *
  * @remarks
- * "Pending" queues each operation for sync again (retry, re-send);
- * "Skipped" drops it from the inbox. Each operation's transition is checked
- * against its current status, and one that cannot move is reported.
+ * "Pending" queues each operation for sync again (retry, re-send) and starts
+ * its integration's sync at once; "Skipped" drops it from the inbox. Each
+ * operation's transition is checked against its current status, and one that
+ * cannot move is reported.
  *
  * @mcp
  */
@@ -3246,6 +3315,9 @@ export const transitionSyncOperations = defineServiceFn({
         cause: result.error
       });
     }
+    if (to === "Pending") {
+      await service.startSyncDrain(ctx.company.id, result.integrations);
+    }
     if (result.failures.length > 0) {
       logger.warning("Sync operations were not transitioned", {
         companyId: ctx.company.id,
@@ -3261,6 +3333,85 @@ export const transitionSyncOperations = defineServiceFn({
       });
     }
     return { count: result.moved, to };
+  }
+});
+
+const RECREATE_REFUSALS: Record<
+  Exclude<RecreateRemoteOutcome, "queued">,
+  string
+> = {
+  "not-waiting":
+    "This sync operation no longer waits on a deleted record. Refresh Sync Activity, or retry the sync.",
+  "still-exists":
+    "QuickBooks still has this record, so it was not created again. Retry the sync instead.",
+  "already-queued":
+    "A sync of this record is already queued. Wait for it to finish, then try again."
+};
+
+/**
+ * Create a record again in QuickBooks after it was deleted there.
+ *
+ * Only for a failed push whose record QuickBooks could not find. QuickBooks is
+ * asked first, and nothing changes while it still has the record.
+ */
+export const recreateSyncedRecord = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { id }) {
+    const companyId = ctx.company.id;
+    const integration = ProviderID.QUICKBOOKS;
+    const existing = await service.integrationSettings(ctx, integration);
+    if (!existing?.active) {
+      return new NotFoundRefusal({ message: "QuickBooks is not connected" });
+    }
+    // The links name records of another QuickBooks company: none is in this one.
+    const change = pendingOrganizationChange(existing.metadata);
+    if (change) {
+      return new RuleRefusal({
+        message: syncSwitchBlockerMessage({
+          code: "ORGANIZATION_CHANGED",
+          ...change
+        })
+      });
+    }
+
+    const result = await Result.tryPromise({
+      try: async () => {
+        const client = ctx.asCaller.supabase;
+        const { metadata } = await getAccountingIntegration(
+          client,
+          companyId,
+          integration
+        );
+        const quickBooks = getProviderIntegration(
+          client,
+          companyId,
+          integration,
+          metadata
+        );
+        return recreateDeletedRemote(ctx.asSystem.pg, {
+          companyId,
+          integration,
+          operationId: id,
+          userId: ctx.auditUserId,
+          isDeleted: (entityType, externalId) =>
+            quickBooks.isDeleted(entityType, externalId)
+        });
+      },
+      catch: (cause) =>
+        cause instanceof MoveRefusedError
+          ? new RuleRefusal({ message: cause.message, cause })
+          : new InternalFailure({
+              message: "Failed to check the record in QuickBooks",
+              cause
+            })
+    });
+    if (result.isErr()) return result.error;
+    if (result.value !== "queued") {
+      return new RuleRefusal({ message: RECREATE_REFUSALS[result.value] });
+    }
+    await service.startSyncDrain(companyId, [integration]);
+    return { id, status: "Pending" as const };
   }
 });
 
@@ -3328,8 +3479,9 @@ export const saveAccountMappings = defineServiceFn({
  *
  * @remarks
  * Each slot pairs a Carbon dimension with one of the provider's analytics
- * targets; the slots are checked against the targets the provider declares
- * and its slot limit. No slots turns dimension sync off. Unmapped values are
+ * targets, by the target's id ("class" or "department" on QuickBooks Online);
+ * the slots are checked against the targets the provider declares and its
+ * slot limit. No slots turns dimension sync off. Unmapped values are
  * warned about or dropped.
  *
  * @mcp
@@ -3366,8 +3518,7 @@ export const updateDimensionSync = defineServiceFn({
     });
     if (slotErrors.length > 0) {
       return new RuleRefusal({
-        message: "Invalid dimension slot configuration",
-        cause: slotErrors.join(" ")
+        message: `Invalid dimension slot configuration. ${slotErrors.join(" ")}`
       });
     }
 
@@ -3494,9 +3645,7 @@ export const saveTaxCodeMappings = defineServiceFn({
     }
     const reverseCharge = await loadReverseChargeCodeIds(ctx.asSystem.pg, {
       companyId: ctx.company.id,
-      taxCodeIds: mappings
-        .filter((m) => m.direction === "sales")
-        .map((m) => m.taxCodeId)
+      taxCodeIds: mappings.map((m) => m.taxCodeId)
     });
     if (
       resolved.some(
@@ -3511,6 +3660,37 @@ export const saveTaxCodeMappings = defineServiceFn({
           "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
       });
     }
+    // A rate that charges another percentage parks every document that uses
+    // the code: refuse it here, where the person can still pick another.
+    const [codes, timeZone] = await Promise.all([
+      accountingPostings.getTaxCodesList(ctx.asCaller.supabase, ctx.company.id),
+      getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id)
+    ]);
+    if (codes.error) {
+      return new InternalFailure({
+        message: "Failed to load the tax codes",
+        cause: codes.error
+      });
+    }
+    const today = datetime.today(timeZone).toString();
+    const codeById = new Map((codes.data ?? []).map((code) => [code.id, code]));
+    const mismatch = service.taxMappingRateMismatch(
+      resolved.flatMap(({ mapping, option }) => {
+        const code = codeById.get(mapping.taxCodeId);
+        if (!code || !option || reverseCharge.has(mapping.taxCodeId)) {
+          return [];
+        }
+        return [
+          {
+            codeName: code.name,
+            charged: chargedTaxPercent(toTaxCodeInput(code), today),
+            direction: mapping.direction,
+            option
+          }
+        ];
+      })
+    );
+    if (mismatch) return new RuleRefusal({ message: mismatch });
     const result = await upsertTaxCodeMappings(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       integration: integrationId,
@@ -3541,9 +3721,11 @@ export const saveTaxCodeMappings = defineServiceFn({
  *
  * @remarks
  * A new connection starts with sync off. Turning it on is refused until
- * every required account is mapped, so the first push cannot park a wall of
- * unmapped-account warnings. Xero and QuickBooks Online also need a provider
- * rate for every tax code in each direction it is used in.
+ * every required account is mapped: the default accounts the enabled families
+ * and journal types post to, and the expense accounts document lines already
+ * use. Any other account stops only the records that use it. Xero and
+ * QuickBooks Online also need a provider rate for every tax code in each
+ * direction it is used in and sent.
  *
  * @mcp
  */
@@ -3561,10 +3743,68 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       });
     }
 
+    let metadata = existing.metadata;
     if (syncEnabled) {
+      const [ledgerProfile, baseCurrency, sends] = await Promise.all([
+        Result.tryPromise({
+          try: () =>
+            service.readLedgerProfile(
+              ctx.asSystem.supabase,
+              ctx.company.id,
+              integrationId
+            ),
+          catch: (error) => error
+        }),
+        service.getCompanyBaseCurrencyCode(
+          ctx.asCaller.supabase,
+          ctx.company.id
+        ),
+        // Only what this integration sends has to be mapped.
+        service.getEffectivePostingState(ctx.asSystem.supabase, {
+          companyId: ctx.company.id,
+          integrationId,
+          metadata
+        })
+      ]);
+      // A failed read checks nothing rather than blocking sync.
+      if (ledgerProfile.isErr()) {
+        logger.warning("Failed to read the ledger profile", {
+          companyId: ctx.company.id,
+          integrationId,
+          error: ledgerProfile.error
+        });
+      } else if (ledgerProfile.value) {
+        metadata = {
+          ...metadata,
+          settings: { ...existing.settings, ledgerProfile: ledgerProfile.value }
+        };
+      }
+      if (baseCurrency.error) {
+        return new InternalFailure({
+          message: "Failed to read the company's base currency",
+          cause: baseCurrency.error
+        });
+      }
+      // Links made in another ledger company, or a ledger booking in another
+      // currency, would misstate every record: those come before mappings.
+      const [blocker] = syncSwitchBlockers({
+        metadata,
+        baseCurrency: baseCurrency.data.baseCurrencyCode
+      });
+      if (blocker) {
+        return new RuleRefusal({ message: syncSwitchBlockerMessage(blocker) });
+      }
+
+      if (sends.error) {
+        return new InternalFailure({
+          message: "Failed to read the company's integrations",
+          cause: sends.error
+        });
+      }
       const unmapped = await getUnmappedRequiredAccounts(ctx.asSystem.pg, {
         companyId: ctx.company.id,
-        integration: integrationId
+        integration: integrationId,
+        uses: enabledPostingUses(sends.data.settings)
       });
       if (unmapped.error || !unmapped.data) {
         return new InternalFailure({
@@ -3598,7 +3838,9 @@ export const setIntegrationSyncEnabled = defineServiceFn({
         const unmappedTaxCodes = await getUnmappedTaxCodes(ctx.asSystem.pg, {
           companyId: ctx.company.id,
           integration: integrationId,
-          directions: directions.data
+          directions: sentTaxDirections(sends.data.syncConfig).filter(
+            (direction) => directions.data.includes(direction)
+          )
         });
         if (unmappedTaxCodes.error || !unmappedTaxCodes.data) {
           return new InternalFailure({
@@ -3619,14 +3861,25 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       }
     }
 
+    let settings: Record<string, unknown> = {
+      ...(metadata.settings as Record<string, unknown> | undefined),
+      syncEnabled
+    };
+    if (syncEnabled && HISTORY_SEND_PROVIDERS.has(integrationId)) {
+      settings = withGoLiveDate(
+        settings,
+        datetime
+          .today(
+            await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id)
+          )
+          .toString()
+      );
+    }
     const saved = await service.saveIntegrationMetadata(
       ctx,
       integrationId,
       existing.active,
-      {
-        ...existing.metadata,
-        settings: { ...existing.settings, syncEnabled }
-      },
+      { ...metadata, settings },
       "Failed to update sync"
     );
     return saved ?? { syncEnabled };
@@ -3634,16 +3887,148 @@ export const setIntegrationSyncEnabled = defineServiceFn({
 });
 
 /**
+ * Start fresh with the ledger company an integration is now connected to.
+ *
+ * @remarks
+ * An integration connected to another ledger company than the one its links
+ * were made in keeps sync off: ledgers reuse record ids across companies, so
+ * an old link would write over an unrelated record. This clears every link
+ * (record, account, tax and dimension mappings), skips the old company's open
+ * sync operations, drops its tie-out, and links the integration to the
+ * connected company. Accounts and tax codes are then mapped again.
+ *
+ * @mcp destructive
+ */
+export const resetIntegrationLinks = defineServiceFn({
+  input: z.object({
+    integrationId: z.string().min(1)
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId }) {
+    const existing = await service.integrationSettings(ctx, integrationId);
+    if (!existing?.active) {
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
+    }
+    const alreadyLinked = () =>
+      new RuleRefusal({
+        message:
+          "The integration's links already belong to the connected company"
+      });
+    if (!pendingOrganizationChange(existing.metadata)) return alreadyLinked();
+
+    // Checked again under the integration's lock: a reconnect or a second
+    // start since the read above changes what is pending.
+    const cleared = await Result.tryPromise({
+      try: () =>
+        startFreshWithConnectedOrganization(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          integration: integrationId,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to start fresh with the connected company",
+          cause
+        })
+    });
+    if (cleared.isErr()) return cleared.error;
+    if (!cleared.value) return alreadyLinked();
+
+    await service.clearCompanyIntegrationCache(ctx.company.id);
+    await service.invalidateIntegrationHealthCache(
+      integrationId,
+      ctx.company.id
+    );
+    return cleared.value;
+  }
+});
+
+/**
+ * What sending an integration's history would send, checked before the send
+ * starts.
+ *
+ * @remarks
+ * Refuses unless the integration sends history, is connected with sync on,
+ * its links belong to the connected company, and it has a go-live date. The
+ * message counts the documents, payments and journals from the go-live date.
+ */
+export const previewHistorySend = defineServiceFn({
+  input: z.object({
+    integrationId: z.string().min(1)
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId }) {
+    if (!HISTORY_SEND_PROVIDERS.has(integrationId)) {
+      return new ValidationRefusal({
+        message: "This integration cannot send history"
+      });
+    }
+    const existing = await service.integrationSettings(ctx, integrationId);
+    if (!existing?.active) {
+      return new ValidationRefusal({
+        message: `${integrationId} integration not found or inactive`
+      });
+    }
+    if (!isAccountingSyncEnabled(existing.metadata)) {
+      return new ValidationRefusal({
+        message: "Turn on sync for this integration first"
+      });
+    }
+    if (pendingOrganizationChange(existing.metadata)) {
+      return new ValidationRefusal({
+        message:
+          "Start fresh with the connected company first: Carbon's links belong to another company"
+      });
+    }
+    const fromDate = resolvePostingSyncSettings(
+      existing.metadata
+    ).syncFromDate?.slice(0, 10);
+    if (!fromDate) {
+      return new ValidationRefusal({
+        message: "Set a go-live date in Posting settings first"
+      });
+    }
+
+    const candidates = await Result.tryPromise({
+      try: () =>
+        collectHistoryCandidates(ctx.asCaller.supabase, {
+          companyId: ctx.company.id,
+          fromDate,
+          scope: historyScope(existing.metadata, integrationId)
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to start the history send",
+          cause
+        })
+    });
+    if (candidates.isErr()) return candidates.error;
+    return { message: describeHistoryCandidates(candidates.value, fromDate) };
+  }
+});
+
+/**
  * Set how an accounting integration receives postings.
  *
  * @remarks
- * Posting sync is always on. Each journal-represented source type except
- * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
- * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
- * default). Receivables, payables, credit memos and supplier credits each go
- * as documents, as journals or not at all. A posting into a locked provider
- * period is parked or redated, and `lockDate` is the provider's lock date.
- * Keys this form does not own (the weekly reconciliation's) are kept.
+ * Journal-represented source types are sent individually or as a daily
+ * summary (`sourceTypeConfigs`: "<source type>|individual" or
+ * "|daily-summary"; an unlisted type takes its default). Most of them always
+ * sync. The ones a company turns on itself (returns, projects, services,
+ * leases, revenue recognition) take "|on" or "|off" after that, and keep
+ * their state when it is left out. Manual and Opening Balance never sync.
+ * Receivables, payables, credit memos and supplier credits each go as
+ * documents, as journals or not at all; a family that changes mode sends
+ * nothing dated before the day it changed. A posting into a locked provider
+ * period is parked or redated, and `lockDate` (YYYY-MM-DD) is the provider's
+ * lock date: null clears it, left out it is kept. `syncFromDate` (YYYY-MM-DD)
+ * is the go-live date, only for QuickBooks Online, and kept when left out.
+ * `paymentDetail`, `keepPartyNames`, `matchPartiesByEmail` and `debitMemos`
+ * are QuickBooks Online's, off until turned on and kept when left out. Another
+ * integration refuses the QuickBooks Online fields. Keys this form does not
+ * own (the weekly reconciliation's) are kept.
  *
  * @mcp
  */
@@ -3654,7 +4039,7 @@ export const updatePostingSync = defineServiceFn({
       z
         .string()
         .regex(
-          /^[^|]+\|(individual|daily-summary)$/,
+          /^[^|]+\|(individual|daily-summary)(\|(on|off))?$/,
           "Malformed source-type config"
         )
     ),
@@ -3663,33 +4048,62 @@ export const updatePostingSync = defineServiceFn({
     familyCreditMemo: z.enum(["documents", "journals", "none"]),
     familySupplierCredit: z.enum(["documents", "journals", "none"]),
     periodLockPolicy: z.enum(["park", "redate"]),
-    lockDate: z.string().optional()
+    lockDate: z.iso.date().nullable().optional(),
+    /** Go-live date: history from it is what "Send history" sends. */
+    syncFromDate: z.iso.date().optional(),
+    /** A pulled payment keeps its deposit account and check number, and a sent
+     *  one settles all its documents in one QuickBooks payment. */
+    paymentDetail: z.boolean().optional(),
+    /** A linked name that differs only in capital letters or spaces stays as
+     *  QuickBooks has it. */
+    keepPartyNames: z.boolean().optional(),
+    /** An import links a customer or vendor no name matches by its email. */
+    matchPartiesByEmail: z.boolean().optional(),
+    /** A memo that raises a balance goes as a journal entry. */
+    debitMemos: z.boolean().optional()
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
-    const granularityBySourceType = new Map(
+    // The app's form shows these fields only for the providers that read them.
+    if (
+      input.syncFromDate !== undefined &&
+      !HISTORY_SEND_PROVIDERS.has(input.integrationId)
+    ) {
+      return new RuleRefusal({
+        message: "syncFromDate is only for QuickBooks Online"
+      });
+    }
+    const quickBooksOnly = (
+      [
+        "paymentDetail",
+        "keepPartyNames",
+        "matchPartiesByEmail",
+        "debitMemos"
+      ] as const
+    ).filter((field) => input[field] !== undefined);
+    if (
+      quickBooksOnly.length > 0 &&
+      input.integrationId !== ProviderID.QUICKBOOKS
+    ) {
+      return new RuleRefusal({
+        message: `${quickBooksOnly.join(", ")} ${
+          quickBooksOnly.length === 1 ? "is" : "are"
+        } only for QuickBooks Online`
+      });
+    }
+
+    const sent = new Map(
       input.sourceTypeConfigs.map((config) => {
-        const separator = config.lastIndexOf("|");
+        const [sourceType, granularity, state] = config.split("|");
         return [
-          config.slice(0, separator),
-          config.slice(separator + 1) as "individual" | "daily-summary"
+          sourceType,
+          {
+            granularity: granularity as "individual" | "daily-summary",
+            state
+          }
         ] as const;
       })
     );
-    const sourceTypes: Record<
-      string,
-      { enabled: boolean; granularity: "individual" | "daily-summary" }
-    > = {};
-    for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
-      if (POSTING_POLICY[sourceType].representation !== "journal") continue;
-      if (sourceType === "Manual") continue;
-      sourceTypes[sourceType] = {
-        enabled: true,
-        granularity:
-          granularityBySourceType.get(sourceType) ??
-          POSTING_POLICY[sourceType].defaultGranularity
-      };
-    }
 
     const existing = await service.integrationSettings(
       ctx,
@@ -3713,6 +4127,54 @@ export const updatePostingSync = defineServiceFn({
     } = (existing.settings.postingSync as
       | Record<string, unknown>
       | undefined) ?? {};
+    const families = {
+      ar: input.familyAr,
+      ap: input.familyAp,
+      creditMemo: input.familyCreditMemo,
+      supplierCredit: input.familySupplierCredit
+    };
+    const current = resolvePostingSyncSettings({
+      settings: existing.settings
+    });
+
+    const sourceTypes: Record<
+      string,
+      { enabled: boolean; granularity: "individual" | "daily-summary" }
+    > = {};
+    for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
+      const policy = POSTING_POLICY[sourceType];
+      if (policy.representation !== "journal") continue;
+      const config = sent.get(sourceType);
+      const optIn = policy.syncable !== false && !policy.defaultEnabled;
+      if (config?.state && !optIn) {
+        return new RuleRefusal({
+          message: `${sourceType} cannot be turned on or off`
+        });
+      }
+      if (policy.syncable === false) continue;
+      sourceTypes[sourceType] = {
+        // A type nobody turned on must stay off: storing it as on starts
+        // sending its journals.
+        enabled:
+          !optIn ||
+          (config?.state
+            ? config.state === "on"
+            : current.sourceTypes[sourceType].enabled),
+        granularity: config?.granularity ?? policy.defaultGranularity
+      };
+    }
+    const { lockDate: storedLockDate, ...rest } = postingSync;
+    const lockDate =
+      input.lockDate === undefined ? storedLockDate : input.lockDate;
+
+    const familyStartDates = withFamilyStartDates({
+      previous: current.families,
+      next: families,
+      starts: current.familyStartDates,
+      today: datetime
+        .today(await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id))
+        .toString()
+    });
 
     const saved = await service.saveIntegrationMetadata(
       ctx,
@@ -3723,16 +4185,20 @@ export const updatePostingSync = defineServiceFn({
         settings: {
           ...existing.settings,
           postingSync: {
-            ...postingSync,
-            families: {
-              ar: input.familyAr,
-              ap: input.familyAp,
-              creditMemo: input.familyCreditMemo,
-              supplierCredit: input.familySupplierCredit
-            },
+            ...rest,
+            families,
+            familyStartDates,
             sourceTypes,
             periodLockPolicy: input.periodLockPolicy,
-            ...(input.lockDate ? { lockDate: input.lockDate } : {})
+            // No key when cleared: a stored null fails the settings' schema,
+            // which resets every posting setting to its default.
+            ...(lockDate ? { lockDate } : {}),
+            ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {}),
+            paymentDetail: input.paymentDetail ?? rest.paymentDetail,
+            keepPartyNames: input.keepPartyNames ?? rest.keepPartyNames,
+            matchPartiesByEmail:
+              input.matchPartiesByEmail ?? rest.matchPartiesByEmail,
+            debitMemos: input.debitMemos ?? rest.debitMemos
           }
         }
       },

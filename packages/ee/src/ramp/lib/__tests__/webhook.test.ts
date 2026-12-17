@@ -5,6 +5,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { verifyRampWebhookSignature } from "../webhook";
+import { rampWebhookEventTypes } from "../webhooks";
 
 const secret = "whsec_ramp_test_secret";
 
@@ -51,5 +52,36 @@ describe("signature encoding tolerance", () => {
         secret
       })
     ).toBe(true);
+  });
+});
+
+describe("rampWebhookEventTypes", () => {
+  const whenCarbonHoldsTheConnection = [
+    "transactions.ready_to_sync",
+    "transactions.cleared",
+    "bills.ready_to_sync",
+    "bills.updated",
+    "bills.paid",
+    "payments.updated",
+    "reimbursements.ready_to_sync",
+    "purchase_orders.updated"
+  ];
+
+  it("hears the ready-to-sync queues while Carbon holds the connection", () => {
+    expect(rampWebhookEventTypes({ syncMode: "provider" })).toEqual(
+      whenCarbonHoldsTheConnection
+    );
+  });
+
+  it("also hears bills and vendors change while another system drains them", () => {
+    expect(rampWebhookEventTypes({ syncMode: "push-only" })).toEqual([
+      ...whenCarbonHoldsTheConnection,
+      "bills.approved",
+      "bills.archived",
+      "bills.rejected",
+      "vendors.activated",
+      "vendors.approved",
+      "vendors.updated"
+    ]);
   });
 });

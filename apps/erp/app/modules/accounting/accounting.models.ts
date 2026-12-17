@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
-import { isReportDate } from "@carbon/utils/accounting";
+import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { months } from "~/modules/shared/shared.models";
@@ -794,6 +794,11 @@ export const intercompanyEliminationRoles = [
   "Capitalization"
 ] as const;
 
+function refinePostingYear(date: string, ctx: z.RefinementCtx) {
+  const message = postingYearRefusal(date);
+  if (message) ctx.addIssue({ code: "custom", message });
+}
+
 export const intercompanyTransactionValidator = z
   .object({
     sourceCompanyId: z
@@ -811,7 +816,7 @@ export const intercompanyTransactionValidator = z
     creditAccountId: z
       .string()
       .min(1, { message: "Credit account is required" }),
-    postingDate: zfd.text(z.string().optional())
+    postingDate: zfd.text(z.string().superRefine(refinePostingYear).optional())
   })
   .refine(
     (data) => {
@@ -975,7 +980,10 @@ export const journalLineInput = z.object({
 export const journalEntryValidator = z.object({
   id: zfd.text(z.string().optional()),
   description: z.string().optional(),
-  postingDate: z.string().min(1, { message: "Posting date is required" })
+  postingDate: z
+    .string()
+    .min(1, { message: "Posting date is required" })
+    .superRefine(refinePostingYear)
 });
 
 /** Reverse Entry: the reversal's posting date. */

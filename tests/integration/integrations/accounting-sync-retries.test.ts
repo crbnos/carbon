@@ -22,11 +22,13 @@ import {
   getSyncOperationsByIds,
   ProviderID,
   type QboProvider,
+  recreateDeletedRemote,
   type SyncOperation,
   transitionOperation,
   type XeroProvider
 } from "@carbon/ee/accounting";
 import { buildIntegrationTopology } from "@carbon/ee/sync";
+import { datetime } from "@carbon/utils/datetime";
 import { consolidateIntegration } from "@packages/jobs/src/inngest/functions/integrations/accounting-consolidation";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
@@ -238,12 +240,27 @@ class FakeQuickBooks {
         }
       });
     }
+    if (method === "GET" && path === "/preferences") {
+      return json({
+        Preferences: {
+          CurrencyPrefs: {
+            HomeCurrency: { value: "USD" },
+            MultiCurrencyEnabled: false
+          }
+        }
+      });
+    }
     const read = path.match(/^\/customer\/([^/]+)$/);
     if (method === "GET" && read) {
       const customer = this.customers.find((c) => c.Id === read[1]);
       return customer
         ? json({ Customer: customer })
-        : json({ Fault: { Error: [{ Message: "Object Not Found" }] } }, 400);
+        : json(
+            {
+              Fault: { Error: [{ Message: "Object Not Found", code: "610" }] }
+            },
+            400
+          );
     }
     if (method === "POST" && path === "/customer") {
       const body = JSON.parse(String(init.body)) as Json;
@@ -263,7 +280,10 @@ class FakeQuickBooks {
         ...body,
         Id: String(++this.sequence),
         SyncToken: "0",
-        MetaData: { LastUpdatedTime: "2026-11-02T00:00:00Z" }
+        MetaData: {
+          CreateTime: "2026-11-02T00:00:00Z",
+          LastUpdatedTime: "2026-11-02T00:00:00Z"
+        }
       };
       this.customers.push(created);
       const reply = { Customer: { ...created } };
@@ -503,7 +523,8 @@ describe("accounting sync retries (Postgres)", () => {
       companyId: scope.companyId,
       integration: scope.integration,
       provider: scope.provider,
-      integrationMetadata: scope.metadata
+      integrationMetadata: scope.metadata,
+      topology: buildIntegrationTopology([], [])
     });
   }
 
@@ -577,6 +598,109 @@ describe("accounting sync retries (Postgres)", () => {
       expect((await operation(scope.companyId, id)).status).toBe("Completed");
     }
     expect(fake.journals).toHaveLength(2);
+  });
+
+  // Every edit and every sweep enqueues a record that has not synced, so one
+  // it refuses for the same reason each time would fill the activity list.
+  test("a record refused again for the same reason keeps one row, and a different outcome keeps its own", async () => {
+    const scope = await quickBooksCompany();
+    const customerId = `${scope.prefix}-long-name`;
+    await db
+      .insertInto("customer")
+      .values({
+        id: customerId,
+        name: "Long name ".repeat(11),
+        companyId: scope.companyId
+      })
+      .execute();
+    const rename = (name: string) =>
+      db
+        .updateTable("customer")
+        .set({ name })
+        .where("id", "=", customerId)
+        .where("companyId", "=", scope.companyId)
+        .execute();
+    const push = async () => {
+      await enqueue(
+        scope.companyId,
+        "customer",
+        customerId,
+        undefined,
+        scope.integration
+      );
+      await drain(scope);
+    };
+    const rows = () =>
+      db
+        .selectFrom("accountingSyncOperation")
+        .select(["id", "status", "attemptCount", "errorMessage"])
+        .where("companyId", "=", scope.companyId)
+        .orderBy("createdAt")
+        .execute();
+
+    await push();
+    const [first] = await rows();
+    await push();
+    await push();
+    const repeated = await rows();
+    expect(repeated).toEqual([
+      expect.objectContaining({ status: "Warning", attemptCount: 1 })
+    ]);
+    expect(repeated[0]!.id).not.toBe(first!.id);
+
+    await rename("Long name ".repeat(12));
+    await push();
+    await rename("Short name");
+    await push();
+    await rename("Long name ".repeat(11));
+    await push();
+
+    expect((await rows()).map((row) => [row.status, row.errorMessage])).toEqual(
+      [
+        ["Warning", expect.stringContaining("is 110 characters")],
+        ["Warning", expect.stringContaining("is 120 characters")],
+        ["Completed", null],
+        ["Warning", expect.stringContaining("is 110 characters")]
+      ]
+    );
+  });
+
+  test("a row a person skipped stays when the record is refused again", async () => {
+    const scope = await quickBooksCompany();
+    const customerId = `${scope.prefix}-skipped`;
+    await db
+      .insertInto("customer")
+      .values({
+        id: customerId,
+        name: "Long name ".repeat(11),
+        companyId: scope.companyId
+      })
+      .execute();
+    const push = async () => {
+      const op = await enqueue(
+        scope.companyId,
+        "customer",
+        customerId,
+        undefined,
+        scope.integration
+      );
+      await drain(scope);
+      return op;
+    };
+    const skipped = await push();
+    await transitionOperation(client, {
+      id: skipped.id,
+      companyId: scope.companyId,
+      to: "Skipped",
+      userId: "system"
+    });
+
+    const again = await push();
+
+    expect((await operation(scope.companyId, skipped.id)).status).toBe(
+      "Skipped"
+    );
+    expect((await operation(scope.companyId, again.id)).status).toBe("Warning");
   });
 
   test("a journal's first push makes one call to Xero", async () => {
@@ -764,9 +888,95 @@ describe("accounting sync retries (Postgres)", () => {
     expect(mapping.externalId).toBe("1");
   });
 
+  // Intuit answers a repeated requestid with the record it made even after
+  // that record was deleted, and a replacement can be deleted in its turn.
+  test("a QuickBooks customer deleted there is created again once a person asks, and once per request", async () => {
+    const scope = await quickBooksCompany();
+    const customerId = `${scope.prefix}-deleted`;
+    await db
+      .insertInto("customer")
+      .values({ id: customerId, name: "Acme", companyId: scope.companyId })
+      .execute();
+    const push = async () => {
+      await db
+        .updateTable("customer")
+        .set({ updatedAt: sql<string>`now()` })
+        .where("id", "=", customerId)
+        .where("companyId", "=", scope.companyId)
+        .execute();
+      const op = await enqueue(
+        scope.companyId,
+        "customer",
+        customerId,
+        undefined,
+        "quickbooks"
+      );
+      await drain(scope);
+      return op.id;
+    };
+    const recreate = (operationId: string) =>
+      recreateDeletedRemote(db, {
+        companyId: scope.companyId,
+        integration: "quickbooks",
+        operationId,
+        userId: "system",
+        isDeleted: (entityType, externalId) =>
+          scope.provider.isDeleted(entityType, externalId)
+      });
+    const linkedTo = async () =>
+      (
+        await db
+          .selectFrom("externalIntegrationMapping")
+          .select("externalId")
+          .where("companyId", "=", scope.companyId)
+          .where("entityType", "=", "customer")
+          .where("entityId", "=", customerId)
+          .executeTakeFirst()
+      )?.externalId;
+
+    await push();
+    quickBooks.customers = [];
+    const failed = await push();
+    expect(await operation(scope.companyId, failed)).toMatchObject({
+      status: "Failed",
+      errorCode: "REMOTE_NOT_FOUND"
+    });
+    expect(quickBooks.customers).toEqual([]);
+
+    const clicks = await Promise.all([recreate(failed), recreate(failed)]);
+    expect(clicks.sort()).toEqual(["not-waiting", "queued"]);
+    expect(await linkedTo()).toBeUndefined();
+
+    quickBooks.next("lose");
+    await drain(scope);
+    expect((await operation(scope.companyId, failed)).status).toBe("Failed");
+    await transitionOperation(client, {
+      id: failed,
+      companyId: scope.companyId,
+      to: "Pending",
+      userId: "system"
+    });
+    await drain(scope);
+    expect(quickBooks.customers.map((c) => c.Id)).toEqual(["2"]);
+    expect(await linkedTo()).toBe("2");
+    expect(await recreate(failed)).toBe("not-waiting");
+
+    quickBooks.customers = [];
+    const failedAgain = await push();
+    expect(await recreate(failedAgain)).toBe("queued");
+    await drain(scope);
+    expect(quickBooks.customers.map((c) => c.Id)).toEqual(["3"]);
+    expect(await linkedTo()).toBe("3");
+  });
+
   /** A company that consolidates Transfer Receipts daily, with one posted journal per name queued. */
-  async function dailyCompany(...names: string[]) {
+  function dailyCompany(...names: string[]) {
+    return dailyCompanyWith({}, names);
+  }
+
+  async function dailyCompanyWith(postingSync: Json, names: string[]) {
     const scope = await company({
+      ...postingSync,
       sourceTypes: {
         "Transfer Receipt": { enabled: true, granularity: "daily-summary" }
       }
@@ -1169,5 +1379,60 @@ describe("accounting sync retries (Postgres)", () => {
         externalId: "ManualJournals-1"
       });
     }
+  });
+
+  // A summary past the books' lock date moves to the day after it, but never
+  // past the company's today: dated in the future, it would sit outside every
+  // report up to today. The company's zone is one whose date is not UTC's
+  // right now, so the UTC day in its place would show.
+  describe("a daily summary re-dated past the lock date", () => {
+    const zone =
+      datetime.now("UTC").hour < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati";
+
+    async function lockedDay(
+      name: string,
+      lockDate: (today: string) => string
+    ) {
+      const today = datetime.today(zone);
+      const day = await dailyCompanyWith(
+        {
+          periodLockPolicy: "redate",
+          lockDate: lockDate(today.toString())
+        },
+        [`${name}-1`, `${name}-2`]
+      );
+      await db
+        .updateTable("company")
+        .set({ timezone: zone })
+        .where("id", "=", day.scope.companyId)
+        .execute();
+      await day.consolidate();
+      return { ...day, today: today.toString() };
+    }
+
+    test("parks its journals when the day after the lock date is after today", async () => {
+      const { scope, ops } = await lockedDay("lock-today", (today) => today);
+
+      expect(fake.journals).toEqual([]);
+      for (const op of ops) {
+        expect(await operation(scope.companyId, op.id)).toMatchObject({
+          status: "Warning",
+          errorCode: "PERIOD_LOCKED"
+        });
+      }
+    });
+
+    test("is dated today when the lock date is yesterday", async () => {
+      const { ops, scope, today } = await lockedDay("lock-yesterday", () =>
+        datetime.today(zone).subtract({ days: 1 }).toString()
+      );
+
+      expect(fake.journals.map((j) => j.Date)).toEqual([today]);
+      for (const op of ops) {
+        expect((await operation(scope.companyId, op.id)).status).toBe(
+          "Completed"
+        );
+      }
+    });
   });
 });

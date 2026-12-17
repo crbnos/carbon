@@ -65,6 +65,8 @@ export namespace Qbo {
     PrimaryPhone: TelephoneNumberSchema.optional(),
     BillAddr: PhysicalAddressSchema.optional(),
     Active: z.boolean().optional(),
+    // Fixed when the customer is created; only with multicurrency on.
+    CurrencyRef: RefSchema.optional(),
     MetaData: MetaDataSchema.optional()
   });
 
@@ -79,6 +81,8 @@ export namespace Qbo {
     PrimaryPhone: TelephoneNumberSchema.optional(),
     BillAddr: PhysicalAddressSchema.optional(),
     Active: z.boolean().optional(),
+    // Fixed when the vendor is created; only with multicurrency on.
+    CurrencyRef: RefSchema.optional(),
     MetaData: MetaDataSchema.optional()
   });
 
@@ -473,6 +477,9 @@ export namespace Qbo {
     CurrencyRef: RefSchema.optional(),
     ExchangeRate: z.number().optional(),
     CustomerRef: RefSchema.optional(),
+    /** The check or reference number typed on the payment. */
+    PaymentRefNum: z.string().optional(),
+    DepositToAccountRef: RefSchema.optional(),
     PrivateNote: z.string().optional(),
     Line: z.array(PaymentLineSchema).optional(),
     MetaData: MetaDataSchema.optional()
@@ -493,6 +500,12 @@ export namespace Qbo {
     CurrencyRef: RefSchema.optional(),
     ExchangeRate: z.number().optional(),
     VendorRef: RefSchema.optional(),
+    /** The check number. */
+    DocNumber: z.string().optional(),
+    CheckPayment: z.object({ BankAccountRef: RefSchema.optional() }).optional(),
+    CreditCardPayment: z
+      .object({ CCAccountRef: RefSchema.optional() })
+      .optional(),
     PrivateNote: z.string().optional(),
     Line: z.array(PaymentLineSchema).optional(),
     MetaData: MetaDataSchema.optional()
@@ -504,6 +517,13 @@ export namespace Qbo {
     /** QBO journal lines are unsigned; the side lives here. */
     PostingType: z.enum(["Debit", "Credit"]),
     AccountRef: RefSchema,
+    /** Required on an A/R or A/P line: the customer or vendor it is for. */
+    Entity: z
+      .object({
+        Type: z.enum(["Customer", "Vendor", "Employee"]),
+        EntityRef: RefSchema
+      })
+      .optional(),
     /** Dimension slot target "class" (QBO Class entity). */
     ClassRef: RefSchema.optional(),
     /** Dimension slot target "department" (QBO Department entity). */
@@ -592,6 +612,33 @@ export namespace Qbo {
   });
 
   export type CompanyInfo = z.infer<typeof CompanyInfoSchema>;
+
+  /** The parts of GET /preferences the connect check and the pre-flights read. */
+  export const PreferencesSchema = z.object({
+    CurrencyPrefs: z
+      .object({
+        MultiCurrencyEnabled: z.boolean().optional(),
+        HomeCurrency: RefSchema.optional()
+      })
+      .optional(),
+    TaxPrefs: z
+      .object({
+        UsingSalesTax: z.boolean().optional(),
+        // Automated Sales Tax: QuickBooks computes US sales tax itself.
+        PartnerTaxEnabled: z.boolean().optional()
+      })
+      .optional(),
+    ProductAndServicesPrefs: z
+      .object({
+        QuantityOnHand: z.boolean().optional()
+      })
+      .optional()
+      // Only a warning reads it: an odd value must not lose the currency
+      // the pre-flights check.
+      .catch(undefined)
+  });
+
+  export type Preferences = z.infer<typeof PreferencesSchema>;
 }
 
 /**

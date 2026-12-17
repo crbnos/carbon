@@ -9,7 +9,13 @@ import {
   ProviderID,
   REQUIRED_SYNC_SUBSCRIPTIONS
 } from "@carbon/ee/accounting";
+import { quickbooksOnInstall } from "@carbon/ee/quickbooks/hooks.server";
+import {
+  AUTH_FAILURE_DISABLE_THRESHOLD,
+  recordIntegrationAuthFailure
+} from "@packages/jobs/src/inngest/functions/integrations/accounting-auth-failure";
 import { type Company } from "@tests/helpers/company";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 
 const subscriptions = (company: Company, name: string) =>
@@ -82,4 +88,61 @@ test("ensureProviderSubscriptions keeps the rows of a converged install", async 
 
   expect(again.removed).toEqual([]);
   expect(await subscriptions(company, "xero-sync")).toEqual(before);
+});
+
+// The subscriptions of a disabled connection kept posted documents calling the
+// provider with the dead grant.
+test("a connection disabled for failed sign-ins listens to nothing until it is connected again", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  for (const { db, companyId } of [company, otherCompany]) {
+    await db
+      .insertInto("companyIntegration")
+      .values({ id: "quickbooks", companyId, active: true, metadata: "{}" })
+      .execute();
+    await quickbooksOnInstall(companyId);
+  }
+  const connected = await subscriptions(company, "quickbooks-sync");
+  const otherBefore = await subscriptions(otherCompany, "quickbooks-sync");
+
+  const outcomes: string[] = [];
+  for (let i = 0; i < AUTH_FAILURE_DISABLE_THRESHOLD; i++) {
+    outcomes.push(
+      await recordIntegrationAuthFailure(client, {
+        companyId: company.companyId,
+        providerId: ProviderID.QUICKBOOKS,
+        recipientId: "configurer"
+      })
+    );
+  }
+
+  expect(outcomes.at(-1)).toBe("deactivated");
+  expect(
+    await company.db
+      .selectFrom("companyIntegration")
+      .select("active")
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ active: false });
+  expect(
+    receivedEvents({ companyId: company.companyId }).map(
+      (event) => event.data.title
+    )
+  ).toEqual([
+    "Accounting integration disconnected",
+    "Accounting integration disabled"
+  ]);
+  expect(await subscriptions(company, "quickbooks-sync")).toEqual([]);
+  expect(await subscriptions(otherCompany, "quickbooks-sync")).toEqual(
+    otherBefore
+  );
+
+  // What the OAuth callback runs once the new grant is stored.
+  await quickbooksOnInstall(company.companyId);
+  const reconnected = await subscriptions(company, "quickbooks-sync");
+  expect(reconnected.map((row) => row.table)).toEqual(
+    connected.map((row) => row.table)
+  );
 });

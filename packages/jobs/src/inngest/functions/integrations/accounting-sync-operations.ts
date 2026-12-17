@@ -32,6 +32,7 @@
  */
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import {
+  DAILY_SUMMARY_PROVIDERS,
   AccountingAuthError,
   type AccountingEntityType,
   type BatchSyncResult,
@@ -39,6 +40,7 @@ import {
   type ChargePolicyInput,
   claimPendingOperations,
   completeOperation,
+  dropRepeatedOutcomes,
   countedAttempts,
   enqueueSyncOperation,
   failOperation,
@@ -48,6 +50,7 @@ import {
   insertTerminalSyncOperation,
   isAccountingSyncEnabled,
   isJournalEntrySyncFailure,
+  loadExternalBillJournalIds,
   netJournalLinesPerAccount,
   type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
@@ -69,6 +72,7 @@ import {
 } from "@carbon/ee/accounting";
 import {
   applyLedgerDelegation,
+  documentsPostedElsewhere,
   type EffectivePostingSyncSettings,
   type IntegrationTopology
 } from "@carbon/ee/sync";
@@ -527,6 +531,16 @@ export async function planJournalPostingOperation(args: {
     charge = byJournalId.get(args.event.recordId) ?? null;
   }
 
+  const externalBills =
+    sourceType === "Purchase Invoice"
+      ? await loadExternalBillJournalIds(args.client, {
+          companyId: args.companyId,
+          providerId: args.providerId,
+          settings,
+          journalIds: [args.event.recordId]
+        })
+      : null;
+
   return planJournalPostingFromState({
     journalId: args.event.recordId,
     sourceType,
@@ -547,7 +561,8 @@ export async function planJournalPostingOperation(args: {
     memoParty,
     inventoryAdjustmentEntitySyncEnabled:
       syncConfig.entities.inventoryAdjustment.enabled,
-    charge
+    charge,
+    externalBill: externalBills?.has(args.event.recordId) ?? false
   });
 }
 
@@ -623,6 +638,8 @@ export function planJournalPostingFromState(args: {
   inventoryAdjustmentEntitySyncEnabled: boolean;
   /** "Charge" journals only: the backing charge. */
   charge?: ChargePolicyInput | null;
+  /** "Purchase Invoice" journals only: see {@link loadExternalBillJournalIds}. */
+  externalBill?: boolean;
 }): JournalPostingOperationPlan {
   const entityId = getJournalEntrySyncEntityId(args.journalId, args.reversal);
 
@@ -634,7 +651,8 @@ export function planJournalPostingFromState(args: {
     memoParty: args.memoParty ?? null,
     inventoryAdjustmentEntitySyncEnabled:
       args.inventoryAdjustmentEntitySyncEnabled,
-    charge: args.charge ?? null
+    charge: args.charge ?? null,
+    externalBill: args.externalBill ?? false
   });
 
   const baseMetadata = {
@@ -986,6 +1004,8 @@ export async function drainSyncOperations(args: {
    * silently push daily-consolidation journal operations individually.
    */
   integrationMetadata: unknown;
+  /** Who posts each ledger family; required for the same reason. */
+  topology: IntegrationTopology;
   /**
    * Claim only these operations. A master-data import passes its own entity
    * type and the pull direction, so it drains what it enqueued and nothing
@@ -1020,13 +1040,20 @@ export async function drainSyncOperations(args: {
   const postingSyncSettings = resolvePostingSyncSettings(
     args.integrationMetadata
   );
+  const postedElsewhere = documentsPostedElsewhere(
+    args.topology,
+    args.integration
+  );
   // Two hold mechanisms for the consolidation cron's work:
   // - transitional: pure-daily configs (v2 shims) hold ALL journal ops by
   //   entity type — covers legacy Pending rows with no granularity stamp;
   // - v3: otherwise hold only journal ops stamped granularity
   //   "daily-summary"; individual ones drain right here in the event path.
+  // A provider without the consolidation cron holds nothing for it: nothing
+  // would release what it held.
+  const consolidates = DAILY_SUMMARY_PROVIDERS.has(args.integration);
   const excludeEntityTypes: AccountingEntityType[] | undefined =
-    postingSyncSettings.consolidation === "daily"
+    consolidates && postingSyncSettings.consolidation === "daily"
       ? ["journalEntry"]
       : undefined;
 
@@ -1041,7 +1068,7 @@ export async function drainSyncOperations(args: {
           }
         : excludeEntityTypes
           ? { excludeEntityTypes }
-          : { holdDailySummaryJournalEntries: true })
+          : { holdDailySummaryJournalEntries: consolidates })
     });
 
     if (claimed.error) {
@@ -1108,6 +1135,7 @@ export async function drainSyncOperations(args: {
             entityType as AccountingEntityType
           ),
           entityType: entityType as AccountingEntityType,
+          postedElsewhere,
           ...(attempted
             ? {
                 attempted: {
@@ -1226,6 +1254,16 @@ export async function drainSyncOperations(args: {
         }
       }
     }
+
+    await dropRepeatedOutcomes(args.database, {
+      companyId: args.companyId,
+      operationIds: workable.map((operation) => operation.id)
+    }).catch((error: unknown) =>
+      logger.error("Could not drop repeated sync outcomes", {
+        companyId: args.companyId,
+        error
+      })
+    );
   }
 
   return summary;
@@ -1633,13 +1671,28 @@ export function getPullCursorDecision(args: {
 export function getAdvancedPullCursor(args: {
   changedSince: string;
   lastUpdatedTimes: ReadonlyArray<string | null>;
+  /**
+   * Changes the run fetched but did not enqueue because the completed-row
+   * cooldown absorbed them. The cursor stays a second before the earliest,
+   * so the next run fetches it again once the cooldown has passed: moving
+   * past it lost a payment deleted in the provider right after its pull.
+   */
+  heldUpdatedTimes?: ReadonlyArray<string | null>;
 }): string {
-  let max = toUtcIsoString(args.changedSince) ?? args.changedSince;
+  const start = toUtcIsoString(args.changedSince) ?? args.changedSince;
+  let max = start;
   for (const value of args.lastUpdatedTimes) {
     const iso = toUtcIsoString(value);
     if (iso && iso > max) max = iso;
   }
-  return max;
+  const held = (args.heldUpdatedTimes ?? [])
+    .map(toUtcIsoString)
+    .filter((iso): iso is string => !!iso)
+    .sort()[0];
+  if (!held) return max;
+  const beforeHeld = new Date(Date.parse(held) - 1000).toISOString();
+  if (beforeHeld >= max) return max;
+  return beforeHeld > start ? beforeHeld : start;
 }
 
 /**
@@ -1976,28 +2029,52 @@ export function buildRemoteAccountRefIndex(
   }>
 ): Map<string, string> {
   const index = new Map<string, string>();
-  for (const mapping of mappings) {
-    const refs: Array<string | null> = [mapping.externalId];
-    if (
-      typeof mapping.metadata === "object" &&
-      mapping.metadata !== null &&
-      !Array.isArray(mapping.metadata)
-    ) {
-      const externalCode = (mapping.metadata as Record<string, unknown>)
-        .externalCode;
-      if (typeof externalCode === "string") refs.push(externalCode);
+  const add = (ref: unknown, entityId: string) => {
+    if (typeof ref === "string" && ref && !index.has(ref)) {
+      index.set(ref, entityId);
     }
-    for (const ref of refs) {
-      if (!ref) continue;
-      if (!index.has(ref)) index.set(ref, mapping.entityId);
+  };
+  // Every id before any code: one account's id can equal another's number.
+  for (const mapping of mappings) add(mapping.externalId, mapping.entityId);
+  for (const { metadata, entityId } of mappings) {
+    if (
+      typeof metadata === "object" &&
+      metadata !== null &&
+      !Array.isArray(metadata)
+    ) {
+      add((metadata as Record<string, unknown>).externalCode, entityId);
     }
   }
   return index;
 }
 
+/**
+ * The mapped Carbon accounts, each with the one whose cell holds the
+ * provider's amounts. Accounts mapped to the same provider account share it:
+ * the provider keeps one balance for them, so only their sum can be compared.
+ *
+ * @param index - The index `buildRemoteAccountRefIndex` made of `mappings`.
+ */
+export function getRemoteAccountOwners(
+  mappings: ReadonlyArray<{ entityId: string; externalId: string | null }>,
+  index: ReadonlyMap<string, string>
+): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const { entityId, externalId } of mappings) {
+    const owner = externalId ? index.get(externalId) : undefined;
+    if (owner) owners.set(entityId, owner);
+  }
+  return owners;
+}
+
 export type TieOutCellCents = {
   carbonPostedCents: number;
   syncedCents: number;
+  /**
+   * `syncedCents` of every account that shares this one's provider account,
+   * this one included. `providerCents` is their shared amount.
+   */
+  sharedSyncedCents: number;
   docBackedCents: number;
   excludedCents: number;
   pendingCents: number;
@@ -2009,7 +2086,8 @@ export type TieOutCellCents = {
 /**
  * The two tie-out invariants as deltas (cents):
  * internal = carbonPosted − (synced+docBacked+excluded+pending+blocked);
- * external = synced − provider (null while providerCents is null).
+ * external = synced − provider, over the accounts that share the provider
+ * account (null while providerCents is null).
  */
 export function computeTieOutDeltas(cell: TieOutCellCents): {
   internalDeltaCents: number;
@@ -2024,6 +2102,8 @@ export function computeTieOutDeltas(cell: TieOutCellCents): {
   return {
     internalDeltaCents: cell.carbonPostedCents - accounted,
     externalDeltaCents:
-      cell.providerCents === null ? null : cell.syncedCents - cell.providerCents
+      cell.providerCents === null
+        ? null
+        : cell.sharedSyncedCents - cell.providerCents
   };
 }

@@ -36,11 +36,17 @@ const RAMP_SETTINGS_PATHS = [
   "statementBankAccountId",
   "cashbackIncomeAccountId",
   "reimbursementBankAccountId",
+  "billPaymentBankAccountId",
+  "billPaymentCardAccountId",
   "pullTransactions",
   "pullBills",
   "pullReimbursements",
   "pushPurchaseOrders",
-  "pushInvoices"
+  "pushInvoices",
+  "pullOrderBills",
+  "pushBillAdjustments",
+  "pullPaidBills",
+  "pullVendors"
 ] as const;
 
 type RampSettingsPath = (typeof RAMP_SETTINGS_PATHS)[number];

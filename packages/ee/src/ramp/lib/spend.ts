@@ -335,7 +335,7 @@ export function decideRampSpendVendor(
  * the accounting vendor the Ramp vendor is now linked to, or undefined when it
  * is not (so the next push tries again).
  */
-async function linkAccountingVendor(
+export async function linkAccountingVendor(
   client: RampClient,
   rampVendorId: string,
   accountingVendorId: string

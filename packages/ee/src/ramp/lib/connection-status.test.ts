@@ -8,6 +8,7 @@ import {
   extractConnections,
   isCarbonConnection,
   isConnectionLinked,
+  rampAccountingIntegration,
   resolveConnectedProviderName
 } from "./connection-status";
 
@@ -110,5 +111,27 @@ describe("isCarbonConnection", () => {
     );
     expect(isCarbonConnection({})).toBe(false);
     expect(isCarbonConnection({ remote_provider_name: null })).toBe(false);
+  });
+});
+
+describe("rampAccountingIntegration", () => {
+  it.each([
+    ["QuickBooks", "quickbooks"],
+    ["QuickBooks Online", "quickbooks"],
+    ["XERO", "xero"]
+  ])("is %s's integration %s", (holder, integration) => {
+    expect(rampAccountingIntegration(holder, integration)).toBe(integration);
+  });
+
+  it("is none when another system holds the connection", () => {
+    expect(rampAccountingIntegration("Xero", "quickbooks")).toBeUndefined();
+    expect(rampAccountingIntegration("Carbon", "quickbooks")).toBeUndefined();
+  });
+
+  it("keeps the integration of an install that has not read the holder", () => {
+    expect(rampAccountingIntegration(undefined, "quickbooks")).toBe(
+      "quickbooks"
+    );
+    expect(rampAccountingIntegration("", "quickbooks")).toBe("quickbooks");
   });
 });

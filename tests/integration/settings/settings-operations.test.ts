@@ -13,6 +13,10 @@ import {
   DEFAULT_THEME
 } from "@packages/documents/src/template";
 import {
+  DATE_FORMATS,
+  NUMBER_FORMATS
+} from "@packages/documents/src/utils/formats";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
@@ -61,6 +65,51 @@ describe("a settings page", () => {
     expect(result).toBeOk();
     expect(await stored(ours)).toEqual({ ...before, kanbanOutput: "label" });
     expect(await stored(otherCompany)).toEqual(theirsBefore);
+  });
+
+  test("changes one document format and leaves the others, and refuses an unknown one", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.employee({ "settings.company": "all" });
+
+    expect(
+      await settings.updateCompanyFormats(ctx, { dateFormat: "dd.MM.yyyy" })
+    ).toBeOk();
+    expect(
+      await company.db
+        .selectFrom("companySettings")
+        .select(["language", "dateFormat", "numberFormat"])
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({
+      language: "en",
+      dateFormat: "dd.MM.yyyy",
+      numberFormat: "1,234.56"
+    });
+
+    // The columns' CHECKs list the same values as the app.
+    for (const dateFormat of DATE_FORMATS) {
+      expect(await settings.updateCompanyFormats(ctx, { dateFormat })).toBeOk();
+    }
+    for (const numberFormat of NUMBER_FORMATS) {
+      expect(
+        await settings.updateCompanyFormats(ctx, { numberFormat })
+      ).toBeOk();
+    }
+
+    expect(
+      await settings.updateCompanyFormats(ctx, {
+        // @ts-expect-error -- not one of the formats
+        dateFormat: "MM-dd"
+      })
+    ).toBeRefused({ category: "validation" });
+    expect(
+      await settings.updateCompanyFormats(
+        as.employee({ "settings.company": ["view"] }),
+        { language: "de" }
+      )
+    ).toBeRefused({ category: "forbidden" });
   });
 
   test("stores the daily MRP time with its seconds, and clears it for the 3-hourly default", async ({
@@ -805,14 +854,19 @@ describe("managing the companies of a group", () => {
 
 describe("an accounting integration", () => {
   const INTEGRATIONS = { "settings.integrations": "all" } as const;
-  const connect = (company: Company, stored: Record<string, unknown>) =>
+  const connect = (
+    company: Company,
+    stored: Record<string, unknown>,
+    id = "xero",
+    metadata: Record<string, unknown> = { tenantId: "t-1" }
+  ) =>
     seedBatch(company, (trx) =>
       trx
         .insertInto("companyIntegration")
         .values({
-          id: "xero",
+          id,
           active: true,
-          metadata: JSON.stringify({ tenantId: "t-1", settings: stored }),
+          metadata: JSON.stringify({ ...metadata, settings: stored }),
           companyId: company.companyId
         })
         .execute()
@@ -883,6 +937,7 @@ describe("an accounting integration", () => {
         creditMemo: "none",
         supplierCredit: "none"
       },
+      familyStartDates: {},
       sourceTypes: expect.objectContaining({
         "Sales Shipment": { enabled: true, granularity: "daily-summary" },
         "Transfer Receipt": { enabled: true, granularity: "individual" }
@@ -890,6 +945,269 @@ describe("an accounting integration", () => {
       periodLockPolicy: "park"
     });
     expect((await metadataOf(otherCompany)).settings).toEqual(stored);
+  });
+
+  const POSTING = {
+    integrationId: "xero",
+    sourceTypeConfigs: [] as string[],
+    familyAr: "documents",
+    familyAp: "documents",
+    familyCreditMemo: "none",
+    familySupplierCredit: "none",
+    periodLockPolicy: "park"
+  } as const;
+
+  test("keeps a QuickBooks option the save leaves out, and turns off one it clears", async ({
+    as,
+    company
+  }) => {
+    await connect(company, { syncEnabled: true }, "quickbooks");
+    const ctx = as.employee(INTEGRATIONS);
+    const save = async (options: Record<string, boolean>) => {
+      expect(
+        await settings.updatePostingSync(ctx, {
+          ...POSTING,
+          integrationId: "quickbooks",
+          ...options
+        })
+      ).toBeOk();
+      const { paymentDetail, keepPartyNames, debitMemos } = (
+        await metadataOf(company)
+      ).settings.postingSync;
+      return { paymentDetail, keepPartyNames, debitMemos };
+    };
+
+    expect(await save({})).toEqual({});
+    expect(await save({ paymentDetail: true, debitMemos: true })).toEqual({
+      paymentDetail: true,
+      debitMemos: true
+    });
+    expect(await save({ debitMemos: false })).toEqual({
+      paymentDetail: true,
+      debitMemos: false
+    });
+  });
+
+  // The app shows these fields only for QuickBooks Online; another provider
+  // never reads them, and its go-live date is the one journal backfill set.
+  test("refuses QuickBooks options and a go-live date for another integration, keeping what is stored", async ({
+    as,
+    company
+  }) => {
+    const postingSync = { syncFromDate: "2026-07-01" };
+    await connect(company, { syncEnabled: true, postingSync });
+    const ctx = as.employee(INTEGRATIONS);
+
+    expect(
+      await settings.updatePostingSync(ctx, {
+        ...POSTING,
+        paymentDetail: true,
+        debitMemos: false
+      })
+    ).toBeRefused({
+      category: "rule",
+      message: "paymentDetail, debitMemos are only for QuickBooks Online"
+    });
+    expect(
+      await settings.updatePostingSync(ctx, {
+        ...POSTING,
+        syncFromDate: "2026-08-01"
+      })
+    ).toBeRefused({
+      category: "rule",
+      message: "syncFromDate is only for QuickBooks Online"
+    });
+    expect((await metadataOf(company)).settings.postingSync).toEqual(
+      postingSync
+    );
+  });
+
+  test.for(["2026-7-1", "2026-13-01", "01/07/2026"])(
+    "refuses the date %s",
+    async (date, { as, company }) => {
+      const postingSync = {
+        lockDate: "2026-09-30",
+        syncFromDate: "2026-07-01"
+      };
+      await connect(company, { syncEnabled: true, postingSync }, "quickbooks");
+      const ctx = as.employee(INTEGRATIONS);
+      const posting = { ...POSTING, integrationId: "quickbooks" };
+
+      expect(
+        await settings.updatePostingSync(ctx, { ...posting, lockDate: date })
+      ).toBeRefused({ category: "validation" });
+      expect(
+        await settings.updatePostingSync(ctx, {
+          ...posting,
+          syncFromDate: date
+        })
+      ).toBeRefused({ category: "validation" });
+      expect((await metadataOf(company)).settings.postingSync).toEqual(
+        postingSync
+      );
+    }
+  );
+
+  test("turns a journal type on or off only when the save says so", async ({
+    as,
+    company
+  }) => {
+    await connect(company, { syncEnabled: true });
+    const ctx = as.employee(INTEGRATIONS);
+    const enabledAfter = async (sourceTypeConfigs: string[]) => {
+      expect(
+        await settings.updatePostingSync(ctx, { ...POSTING, sourceTypeConfigs })
+      ).toBeOk();
+      const { sourceTypes } = (await metadataOf(company)).settings.postingSync;
+      return {
+        revenue: sourceTypes["Revenue Recognition"].enabled,
+        lease: sourceTypes.Lease.enabled,
+        receipt: sourceTypes["Purchase Receipt"].enabled
+      };
+    };
+
+    expect(
+      await enabledAfter([
+        "Revenue Recognition|individual",
+        "Lease|individual|off"
+      ])
+    ).toEqual({ revenue: false, lease: false, receipt: true });
+    expect(
+      await enabledAfter(["Revenue Recognition|daily-summary|on"])
+    ).toEqual({ revenue: true, lease: false, receipt: true });
+    expect(await enabledAfter(["Revenue Recognition|individual"])).toEqual({
+      revenue: true,
+      lease: false,
+      receipt: true
+    });
+
+    expect(
+      await settings.updatePostingSync(ctx, {
+        ...POSTING,
+        sourceTypeConfigs: ["Purchase Receipt|individual|off"]
+      })
+    ).toBeRefused({ message: "Purchase Receipt cannot be turned on or off" });
+  });
+
+  test("clears the books lock date sent empty, and keeps the one left out", async ({
+    as,
+    company
+  }) => {
+    await connect(company, {
+      syncEnabled: true,
+      postingSync: { lockDate: "2026-09-30", syncFromDate: "2026-07-01" }
+    });
+    const ctx = as.employee(INTEGRATIONS);
+    const stored = async () =>
+      (await metadataOf(company)).settings.postingSync as Record<
+        string,
+        unknown
+      >;
+
+    expect(await settings.updatePostingSync(ctx, POSTING)).toBeOk();
+    expect((await stored()).lockDate).toBe("2026-09-30");
+
+    expect(
+      await settings.updatePostingSync(ctx, { ...POSTING, lockDate: null })
+    ).toBeOk();
+    expect(await stored()).not.toHaveProperty("lockDate");
+    expect((await stored()).syncFromDate).toBe("2026-07-01");
+  });
+
+  describe("starting fresh with the connected company", () => {
+    /** Connected to ledger company t-2, its links made in t-1. */
+    const reconnected = {
+      credentials: { type: "oauth2", providerMetadata: { tenantId: "t-2" } }
+    };
+    const stored = {
+      syncEnabled: true,
+      linkedOrganizationId: "t-1",
+      postingSync: { lockDate: "2026-09-30" }
+    };
+    const linkCustomer = (company: Company) =>
+      seedBatch(company, (trx) =>
+        trx
+          .insertInto("externalIntegrationMapping")
+          .values({
+            entityType: "customer",
+            entityId: company.customerId,
+            integration: "xero",
+            externalId: "58",
+            companyId: company.companyId
+          })
+          .execute()
+      );
+    const linkCount = async (company: Company) =>
+      (
+        await company.db
+          .selectFrom("externalIntegrationMapping")
+          .select("id")
+          .where("companyId", "=", company.companyId)
+          .where("integration", "=", "xero")
+          .execute()
+      ).length;
+    const reset = (ctx: ReturnType<TwoCompanies["as"]["employee"]>) =>
+      settings.resetIntegrationLinks(ctx, { integrationId: "xero" });
+    const ALREADY_LINKED = {
+      category: "rule",
+      message: "The integration's links already belong to the connected company"
+    } as const;
+
+    test("is refused while the links belong to the connected company", async ({
+      as,
+      company
+    }) => {
+      await connect(
+        company,
+        { ...stored, linkedOrganizationId: "t-2" },
+        "xero",
+        reconnected
+      );
+      await linkCustomer(company);
+
+      expect(await reset(as.employee(INTEGRATIONS))).toBeRefused(
+        ALREADY_LINKED
+      );
+      expect(await linkCount(company)).toBe(1);
+    });
+
+    // Two calls at once, on two connections: the one that takes the lock
+    // second finds no change left, before the lock or under it.
+    test("clears the links once, and sets only this company's link and sync switch", async ({
+      as,
+      company,
+      otherCompany,
+      connect: open
+    }) => {
+      await connect(company, stored, "xero", reconnected);
+      await connect(otherCompany, stored, "xero", reconnected);
+      await linkCustomer(company);
+      await linkCustomer(otherCompany);
+      const ctx = as.employee(INTEGRATIONS, {
+        pg: await open({ maxConnections: 2 })
+      });
+
+      const results = await Promise.all([reset(ctx), reset(ctx)]);
+
+      expect(results.find((result) => result.isOk())).toBeOk({
+        links: 1,
+        operations: 0,
+        tieOutCells: 0
+      });
+      expect(results.find((result) => result.isErr())).toBeRefused(
+        ALREADY_LINKED
+      );
+      expect(await metadataOf(company)).toEqual({
+        ...reconnected,
+        settings: { ...stored, syncEnabled: false, linkedOrganizationId: "t-2" }
+      });
+      expect(await linkCount(company)).toBe(0);
+      expect(await metadataOf(otherCompany)).toEqual({
+        ...reconnected,
+        settings: stored
+      });
+      expect(await linkCount(otherCompany)).toBe(1);
+    });
   });
 
   test("moves the sync operations that may move, and says why of the rest", async ({
@@ -960,6 +1278,164 @@ describe("an accounting integration", () => {
     expect(await statusOf(ours, completed)).toBe("Pending");
     expect(await statusOf(ours, inFlight)).toBe("In Flight");
     expect(await statusOf(otherCompany, foreign)).toBe("Failed");
+  });
+
+  test("starts the sync of each accounting integration a retry queues, and none for a skip", async ({
+    as,
+    company
+  }) => {
+    const failedOperation = async (integration: string, key: string) => {
+      const id = `${company.prefix}-op-${integration}-${key}`;
+      await seedBatch(company, (trx) =>
+        trx
+          .insertInto("accountingSyncOperation")
+          .values({
+            id,
+            companyId: company.companyId,
+            integration,
+            entityType: "invoice",
+            entityId: id,
+            direction: "push-to-accounting",
+            trigger: "event",
+            status: "Failed",
+            idempotencyKey: id,
+            createdBy: USER
+          })
+          .execute()
+      );
+      return id;
+    };
+    const drains = () =>
+      receivedEvents({ companyId: company.companyId })
+        .filter(({ name }) => name === "carbon/sync-external-accounting")
+        .map(({ data }) => data.provider)
+        .sort();
+    const xero = await failedOperation("xero", "retry");
+    const quickBooks = await failedOperation("quickbooks", "retry");
+    // Not an accounting provider: its operations wait for its own sweep.
+    const spend = await failedOperation("ramp", "retry");
+    const skipped = await failedOperation("xero", "skip");
+    const transition = (ids: string[], to: "Pending" | "Skipped") =>
+      settings.transitionSyncOperations(as.employee(INTEGRATIONS), {
+        ids,
+        to
+      });
+
+    expect(await transition([xero, quickBooks, spend], "Pending")).toBeOk({
+      count: 3,
+      to: "Pending"
+    });
+    expect(drains()).toEqual(["quickbooks", "xero"]);
+
+    expect(await transition([skipped], "Skipped")).toBeOk({
+      count: 1,
+      to: "Skipped"
+    });
+    expect(drains()).toEqual(["quickbooks", "xero"]);
+  });
+
+  describe("a history send", () => {
+    const QUICKBOOKS = {
+      credentials: { type: "oauth2", providerMetadata: { realmId: "r-1" } }
+    };
+    const preview = (ctx: ReturnType<TwoCompanies["as"]["employee"]>) =>
+      settings.previewHistorySend(ctx, { integrationId: "quickbooks" });
+
+    test("says what it sends from the go-live date", async ({
+      as,
+      company
+    }) => {
+      await connect(
+        company,
+        { syncEnabled: true, postingSync: { syncFromDate: "2026-09-01" } },
+        "quickbooks",
+        QUICKBOOKS
+      );
+
+      expect(await preview(as.employee(INTEGRATIONS))).toBeOk({
+        message: expect.stringContaining("2026-09-01")
+      });
+    });
+
+    test("is refused for an integration that sends no history", async ({
+      as,
+      company
+    }) => {
+      await connect(company, { syncEnabled: true });
+
+      expect(
+        await settings.previewHistorySend(as.employee(INTEGRATIONS), {
+          integrationId: "xero"
+        })
+      ).toBeRefused({
+        category: "validation",
+        message: "This integration cannot send history"
+      });
+    });
+
+    test("is refused until the integration is connected, with sync on and a go-live date", async ({
+      as,
+      company
+    }) => {
+      const ctx = as.employee(INTEGRATIONS);
+      expect(await preview(ctx)).toBeRefused({
+        category: "validation",
+        message: "quickbooks integration not found or inactive"
+      });
+
+      await connect(
+        company,
+        { syncEnabled: false, postingSync: { syncFromDate: "2026-09-01" } },
+        "quickbooks",
+        QUICKBOOKS
+      );
+      expect(await preview(ctx)).toBeRefused({
+        category: "validation",
+        message: "Turn on sync for this integration first"
+      });
+
+      await seedBatch(company, (trx) =>
+        trx
+          .updateTable("companyIntegration")
+          .set({
+            metadata: JSON.stringify({
+              ...QUICKBOOKS,
+              settings: { syncEnabled: true }
+            })
+          })
+          .where("companyId", "=", company.companyId)
+          .where("id", "=", "quickbooks")
+          .execute()
+      );
+      expect(await preview(ctx)).toBeRefused({
+        category: "validation",
+        message: "Set a go-live date in Posting settings first"
+      });
+    });
+
+    test("is refused while the links belong to another ledger company", async ({
+      as,
+      company
+    }) => {
+      await connect(
+        company,
+        {
+          syncEnabled: true,
+          linkedOrganizationId: "r-1",
+          postingSync: { syncFromDate: "2026-09-01" }
+        },
+        "quickbooks",
+        {
+          credentials: { type: "oauth2", providerMetadata: { realmId: "r-2" } }
+        }
+      );
+
+      expect(await preview(as.employee(INTEGRATIONS))).toBeRefused({
+        category: "validation",
+        message:
+          "Start fresh with the connected company first: Carbon's links belong to another company"
+      });
+    });
   });
 });
 

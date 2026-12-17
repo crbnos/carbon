@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { Badge, cn } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -107,8 +107,11 @@ const SyncTieOutTable = memo(
           header: t`Account`,
           cell: ({ row }) => (
             <div className="flex flex-col py-1">
-              <span className="text-sm">
+              <span className="flex items-center gap-2 text-sm">
                 {row.original.account?.number ?? "—"}
+                {row.original.sharedWith.length > 0 && (
+                  <Badge variant="outline">{t`Shared`}</Badge>
+                )}
               </span>
               <span className="text-xs text-muted-foreground line-clamp-1">
                 {row.original.account?.name ?? "—"}

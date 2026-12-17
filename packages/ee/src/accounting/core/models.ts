@@ -896,6 +896,19 @@ const PostingSyncStoredSchema = z.object({
       creditMemo: "none",
       supplierCredit: "none"
     }),
+  /**
+   * The day each family last changed mode (`withFamilyStartDates`). Automatic
+   * sync creates no unlinked document of a family dated before it: what came
+   * before was booked by hand, or sent the old way.
+   */
+  familyStartDates: z
+    .object({
+      ar: z.string().optional(),
+      ap: z.string().optional(),
+      creditMemo: z.string().optional(),
+      supplierCredit: z.string().optional()
+    })
+    .default({}),
   /** Partial per-source-type overrides; missing entries fill from POSTING_POLICY. */
   sourceTypes: z
     .record(z.string(), PostingSyncSourceTypeConfigSchema)
@@ -905,6 +918,27 @@ const PostingSyncStoredSchema = z.object({
   onUnmappedDimensionValue: z.enum(["warn", "drop"]).default("warn"),
   /** park = journals dated in a locked period land Warning; redate = push at lock date + 1 with the original date in the narration. */
   periodLockPolicy: z.enum(["park", "redate"]).default("park"),
+  /**
+   * Payments keep the detail the provider holds: a pulled one its deposit
+   * account and check number, a sent one its reference and all its documents
+   * in one payment.
+   */
+  paymentDetail: z.boolean().default(false),
+  /**
+   * A linked customer or vendor keeps the ledger's capital letters and spaces
+   * when its name differs from Carbon's in nothing else.
+   */
+  keepPartyNames: z.boolean().default(false),
+  /**
+   * An import links a customer or vendor no name matches to the only unlinked
+   * Carbon record with a contact of the same email, where it would create one.
+   */
+  matchPartiesByEmail: z.boolean().default(false),
+  /**
+   * A memo that raises what a customer owes, or what a supplier is owed, goes
+   * out as its journal: a provider's credit document only lowers a balance.
+   */
+  debitMemos: z.boolean().default(false),
   /** Manually captured provider lock date (YYYY-MM-DD) — required for providers whose API cannot report it (QBO); merged with the provider-reported lock date when both exist. */
   lockDate: z.string().optional()
 });
@@ -1103,36 +1137,25 @@ export function syncEnabledOnConnect(
 }
 
 /**
- * The integration metadata an OAuth (re)connection saves. A reconnect to the
- * SAME organization keeps every stored setting (posting families, pull cursor,
- * dimension slots, sync config) and only swaps the credentials; a new
- * organization starts from the defaults with sync off.
+ * Providers whose failed push of a record deleted there can create the record
+ * again (`recreateDeletedRemote`).
  */
-export function metadataOnConnect(
-  existingMetadata: unknown,
-  organizationId: string,
-  credentials: Record<string, unknown>
-): Record<string, unknown> {
-  const sameOrganization =
-    connectedOrganizationId(existingMetadata) === organizationId;
-  const previous =
-    sameOrganization && existingMetadata && typeof existingMetadata === "object"
-      ? (existingMetadata as Record<string, unknown>)
-      : {};
-  const previousSettings =
-    previous.settings && typeof previous.settings === "object"
-      ? (previous.settings as Record<string, unknown>)
-      : {};
-  return {
-    ...previous,
-    syncConfig: previous.syncConfig ?? DEFAULT_SYNC_CONFIG,
-    settings: {
-      ...previousSettings,
-      syncEnabled: syncEnabledOnConnect(existingMetadata, organizationId)
-    },
-    credentials
-  };
-}
+export const REMOTE_RECREATE_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/** Providers with the "Send history from go-live date" action. */
+export const HISTORY_SEND_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/**
+ * Providers whose sync switch first says how many customers and suppliers
+ * turning it on would create there (`countUnlinkedParties`).
+ */
+export const UNLINKED_PARTY_CHECK_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
 
 // /********************************************************\
 // *              Sync Operation Schemas                    *
@@ -1239,7 +1262,10 @@ export const SyncOperationTransitionSchema = z.object({
 export const ProviderChartAccountSchema = z.object({
   id: z.string(),
   code: z.string().nullish(),
-  name: z.string().nullish()
+  name: z.string().nullish(),
+  /** In Carbon's own words ("Accounts Receivable"); absent when the provider
+   *  gives no type that reads the same. */
+  accountType: z.string().nullish()
 });
 
 /**
@@ -1279,6 +1305,8 @@ export const ContactSchema = z.object({
   mobilePhone: withNullable(z.string()),
   fax: withNullable(z.string()),
   homePhone: withNullable(z.string()),
+  /** False when the record is inactive in Carbon; the provider record follows. */
+  active: z.boolean().optional(),
   isVendor: z.boolean(),
   isCustomer: z.boolean(),
   addresses: z.array(

@@ -16,7 +16,7 @@ import {
   getTaxCodeMappings,
   loadReverseChargeCodeIds
 } from "../../../core/tax-mapping";
-import { BaseEntitySyncer, type ShouldSyncContext } from "../../../core/types";
+import type { ShouldSyncContext } from "../../../core/types";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import {
   buildQboRequestId,
@@ -51,10 +51,11 @@ import {
   qboMemoNetAmount
 } from "./memo-source";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
-  loadQboAccountRefsById,
-  type QboWriteOmit
+  loadQboAccountRefsById
 } from "./shared";
+import { QboVoidingSyncer } from "./void";
 
 /**
  * QboVendorCreditSyncer — a posted Carbon SUPPLIER `memo` → a QuickBooks
@@ -89,7 +90,7 @@ export function qboVendorCreditSkipReason(memo: QboMemoSource): string | null {
   const statusReason = qboMemoStatusSkipReason(memo);
   if (statusReason) return statusReason;
   if (memo.direction !== "Debit") {
-    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a supplier + Credit memo, which INCREASES the payable and has no safe QuickBooks Online representation (TotalAmt is read-only)`;
+    return `${QBO_MEMO_INCREASER_SKIP_REASON}: memo ${memo.memoId} is a supplier + Credit memo, which INCREASES the payable. QuickBooks Online has no document for it; its journal is sent when debit memos are turned on in the posting settings`;
   }
   return qboMemoApplicationSkipReason(memo);
 }
@@ -238,11 +239,15 @@ export function buildQboVendorCreditApplicationPayload(args: {
   };
 }
 
-export class QboVendorCreditSyncer extends BaseEntitySyncer<
+export class QboVendorCreditSyncer extends QboVoidingSyncer<
   QboMemoSource,
-  Qbo.VendorCredit,
-  QboWriteOmit
+  Qbo.VendorCredit
 > {
+  protected readonly voidTarget = {
+    entityType: "supplierCredit",
+    resource: "vendorcredit"
+  } as const;
+
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
   private accountDefaultsPromise?: Promise<{
     payablesAccount: string;
@@ -453,6 +458,17 @@ export class QboVendorCreditSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: QboMemoSource
   ): Promise<QboCreatePayload<Qbo.VendorCredit>> {
+    await assertQboKeepsCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
+      {
+        currencyCode: local.currencyCode,
+        subject: `supplier credit ${local.memoId}`
+      }
+    );
     if (!local.supplierId) {
       throw new Error(
         `Cannot sync memo ${local.memoId}: no supplier linked to this vendor credit`

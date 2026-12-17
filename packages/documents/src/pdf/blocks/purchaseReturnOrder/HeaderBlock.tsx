@@ -13,7 +13,6 @@ export function HeaderBlock({ data }: { data: PurchaseReturnOrderData }) {
       documentId={data.documentNumber}
       documentSubId={data.supplierRmaLine}
       currencyCode={data.purchaseReturnOrder?.currencyCode}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

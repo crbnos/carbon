@@ -4,6 +4,7 @@
 
 export * from "./core/account-mapping";
 export * from "./core/account-mapping-ai";
+export * from "./core/bill-adjustment";
 export * from "./core/bill-tax-plan";
 export * from "./core/counterpart";
 export * from "./core/counterpart-types";
@@ -12,15 +13,19 @@ export * from "./core/credit-reason-item";
 export * from "./core/dimension-mapping";
 export * from "./core/document-costing";
 export * from "./core/external-mapping";
+export * from "./core/go-live-hold";
+export * from "./core/history";
 export * from "./core/memo-party";
 export * from "./core/memo-void";
 export * from "./core/models";
+export * from "./core/organization-change";
 export * from "./core/operations";
 export * from "./core/payment-application";
 export * from "./core/payment-syncer";
 export * from "./core/payment-tombstone";
 export * from "./core/posting";
 export * from "./core/provider-tax";
+export * from "./core/recreate-remote";
 export * from "./core/reimbursement-source";
 export * from "./core/remote-journal";
 export * from "./core/remote-trial-balance";

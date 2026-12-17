@@ -43,19 +43,48 @@ function offeredSettings(mode: keyof typeof RAMP_MODE_PROFILES): string[] {
     .map((setting) => setting.name);
 }
 
+const PUSH_ONLY_SETTINGS = [
+  "billPaymentBankAccountId",
+  "billPaymentCardAccountId",
+  "pullOrderBills",
+  "pushBillAdjustments",
+  "pullPaidBills",
+  "pullVendors"
+];
+
 describe("Ramp settings by install mode", () => {
-  it("offers every setting in provider mode", () => {
-    // Provider mode is today's behaviour and must be unchanged by the gate.
+  it("offers every setting but the push-only ones in provider mode", () => {
     expect(offeredSettings("provider")).toEqual(
-      (Ramp.settings as IntegrationSetting[]).map((s) => s.name)
+      (Ramp.settings as IntegrationSetting[])
+        .map((s) => s.name)
+        .filter((name) => !PUSH_ONLY_SETTINGS.includes(name))
     );
   });
 
-  it("offers only the entity scope and the outbound pushes in push-only mode", () => {
+  it("offers the entity scope, the outbound pushes and its own settings in push-only mode", () => {
     expect(offeredSettings("push-only")).toEqual([
       "entityId",
+      "billPaymentBankAccountId",
+      "billPaymentCardAccountId",
       "pushPurchaseOrders",
-      "pushInvoices"
+      "pushInvoices",
+      "pullOrderBills",
+      "pushBillAdjustments",
+      "pullPaidBills",
+      "pullVendors"
+    ]);
+  });
+
+  it("shows the push-only switches as off until someone turns them on", () => {
+    const switches = (Ramp.settings as IntegrationSetting[]).filter(
+      (setting) =>
+        setting.type === "switch" && PUSH_ONLY_SETTINGS.includes(setting.name)
+    );
+    expect(switches.map((setting) => setting.value)).toEqual([
+      "false",
+      "false",
+      "false",
+      "false"
     ]);
   });
 

@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# adım} other {# adım}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# aktif yöntemin çekme kaynağı olmayan malzemeleri var} other {# aktif yöntemlerin çekme kaynağı olmayan malzemeleri var}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} ay tutarları uyuşmazlığı"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr "{mismatchCount, plural, one {Toplamları uyuşmayan # ay} other {Toplamları uyuşmayan # ay}}"
 
 msgid "{missing} missing"
 msgstr "{missing} eksik"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "{missingCount} muhasebe fişi sağlayıcıda eksik"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr "{missingCount, plural, one {Sağlayıcıda # muhasebe fişi eksik} other {Sağlayıcıda # muhasebe fişi eksik}}"
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} eksik muhasebe fişi ve {mismatchCount} uyumsuz ay"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr "{missingCount, plural, one {# eksik muhasebe fişi} other {# eksik muhasebe fişi}} ve {mismatchCount, plural, one {# uyuşmayan ay} other {# uyuşmayan ay}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretini kaldırın.} other {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretlerini kaldırın.}}"
@@ -2199,6 +2199,9 @@ msgstr "Bir kiralama aktifleştirilmek için şirketin temel para biriminde olma
 msgid "A line settles more than its invoice's open balance"
 msgstr "Bir satır, faturasının açık bakiyesinden fazlasını kapatıyor"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr "Yalnızca büyük harf veya boşluk bakımından farklı olan bağlı müşteri veya satıcı adı QuickBooks'taki gibi kalır."
+
 msgid "A linked element changed. Review the link."
 msgstr "Bağlantılı bir element değişti. Bağlantıyı inceleyiniz."
 
@@ -2242,6 +2245,9 @@ msgstr "Bir malzeme talebinin durumu değiştiğinde"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Ölçüm aleti (kumpas, mikrometre, pin ölçüm aleti, CMM) bir kayıt olarak izlenen ve yinelenen bir kalibrasyon çizelgesine tabi tutulan."
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr "Bir müşterinin borcunu veya bir tedarikçiye olan borcunuzu artıran dekont, QuickBooks'a yevmiye kaydı olarak gider."
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "Bir yöntem sürümü, aktif hale gelmeden önce her çekilen malzeme için çekilecek bir depolama birimine ihtiyaç duyar."
@@ -2308,6 +2314,9 @@ msgstr "Bir parça, satın alınabilir veya üretilebilir belirli bir öğe hakk
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Bu adımda yerleştirildikten sonra bir parça devrilebilir — bir bağlama aparatı veya ikinci bir kişi göz önünde bulundurun."
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "QuickBooks'tan gelen ödeme, yatırma hesabını ve çek numarasını korur. Carbon'dan giden ödeme referansını korur ve tüm faturalarını tek bir QuickBooks ödemesi olarak kapatır."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."
@@ -3203,6 +3212,9 @@ msgstr "Aktivasyon ücreti · biz tavsiye ederiz"
 
 msgid "Active"
 msgstr "Aktif"
+
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr "Bağlantısı olmayan aktif müşteriler ve tedarikçiler sağlayıcıda oluşturulur. Sağlayıcıda zaten bulunanları bağlamak için önce içe aktarın."
 
 msgid "Active Jobs"
 msgstr "Aktif İş emirleri"
@@ -4193,6 +4205,9 @@ msgstr "Ayrıca bildir"
 msgid "Always"
 msgstr "Her zaman"
 
+msgid "Always on"
+msgstr "Her zaman açık"
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "Her zaman gönderilir — her bildirim çan menüsünde gösterilir."
 
@@ -4365,6 +4380,9 @@ msgstr "Şirketiniz için zaten bir dışa aktarma çalışıyor. Bittiğinde ye
 
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "Bir iş akışı bu adıma ulaştığında Carbon'un sisteminize gönderdiği bir https isteği, yapılandırdığınız başlıkları ve gövdeyi taşır."
+
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "Hiçbir adla eşleşmeyen içe aktarılmış müşteri veya satıcı, aynı iletişim e-postasına sahip tek Carbon kaydına bağlanır."
 
 msgid "An inactive group's members are planned on their own"
 msgstr "Pasif bir grubun üyeleri kendi başlarına planlanır"
@@ -5871,6 +5889,9 @@ msgstr "Otomatik Maliyet Güncellemeleri"
 msgid "Automatic Lead Time Updates"
 msgstr "Otomatik Tedarik Süresi Güncellemeleri"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "Otomatik Güncellemeler"
 
@@ -7115,6 +7136,9 @@ msgstr "Carbon + siz"
 
 msgid "Carbon account"
 msgstr "Carbon hesabı"
+
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr "Carbon, önceki şirketin müşterileri, tedarikçileri, stok kartları, belgeleri, hesapları, vergi kodları ve boyutlarıyla olan bağlantılarını temizler, o şirketin açık senkronizasyon işlemlerini atlar ve mutabakatını siler. Ardından hesapları ve vergi kodlarını yeniden eşleştirirsiniz. Bu işlem geri alınamaz."
 
 msgid "Carbon client is not available"
 msgstr "Carbon istemcisi kullanılamıyor"
@@ -8665,6 +8689,9 @@ msgstr "İş akışlarından önce bağlanan ek izinler gerekiyordu. Bunları ve
 msgid "Connected to"
 msgstr "Bağlı"
 
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr "Carbon'un bağlantılarının ait olduğu şirketten başka bir şirkete bağlı."
+
 msgid "Connection"
 msgstr "Bağlantı"
 
@@ -9570,6 +9597,9 @@ msgstr "Onshape Government bağlantısı kaydedilemedi"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government bağlantısı kaydedilemedi"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr "QuickBooks bağlantısı kaydedilemedi"
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp bağlantısı kaydedilemedi"
 
@@ -9691,6 +9721,9 @@ msgstr "Hesap Oluştur"
 
 msgid "Create adjusting entry"
 msgstr "Düzeltme girişi oluştur"
+
+msgid "Create again in QuickBooks"
+msgstr "QuickBooks'ta yeniden oluştur"
 
 msgid "Create an account"
 msgstr "Hesap oluştur"
@@ -10461,6 +10494,9 @@ msgstr "müşteriler"
 msgid "Customers"
 msgstr "Müşteriler"
 
+msgid "Customers to create"
+msgstr "Oluşturulacak müşteriler"
+
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Müşteriler, tedarikçiler, tedarikçi parçaları ve banka hesapları {fromCode} olarak ayarlıysa bu değerde kalır. Aksi halde {toCode} olarak taşınır."
 
@@ -10568,6 +10604,9 @@ msgstr "Son tarih"
 
 msgid "Date Due"
 msgstr "Vade Tarihi"
+
+msgid "Date format"
+msgstr "Tarih biçimi"
 
 msgid "Date from"
 msgstr "Başlangıç tarihi"
@@ -11967,6 +12006,9 @@ msgstr "Belge içeriği"
 
 msgid "Document Control"
 msgstr "Belge Yönetimi"
+
+msgid "Document Language and Formats"
+msgstr "Belge dili ve biçimleri"
 
 msgid "Document template"
 msgstr "Belge şablonu"
@@ -14985,6 +15027,12 @@ msgstr "FLSA Durumu"
 msgid "Focus on {label}"
 msgstr "Şuna odaklan: {label}"
 
+msgid "Follow company ({example})"
+msgstr "Şirketle aynı ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Şablonla aynı ({example})"
+
 msgid "Follows"
 msgstr "Takip eder"
 
@@ -15615,6 +15663,9 @@ msgstr "Canlı Yayına Geçiş ve Kabul"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "Canlı yayına geçiş ve kabul imzası"
+
+msgid "Go-live date"
+msgstr "Canlıya geçiş tarihi"
 
 msgid "Go-Live Date"
 msgstr "Başlangıç Tarihi"
@@ -17801,8 +17852,14 @@ msgstr "Yalnızca {entityName} sakla…"
 msgid "Keep Open"
 msgstr "Açık Tut"
 
+msgid "Keep payment detail"
+msgstr "Ödeme ayrıntısını koru"
+
 msgid "Keep picking"
 msgstr "Toplamaya devam et"
+
+msgid "Keep QuickBooks names"
+msgstr "QuickBooks adlarını koru"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "Plan güncellemelerinde numaralarınız korunsun mu?"
@@ -17980,6 +18037,9 @@ msgstr "İşçilik Garantisi Sona Eriyor"
 
 msgid "Language"
 msgstr "Dil"
+
+msgid "Language and formats"
+msgstr "Dil ve biçimler"
 
 msgid "Large"
 msgstr "Büyük"
@@ -19178,6 +19238,9 @@ msgstr "Hesapları Eşle"
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Her Carbon vergi kodunu bir sağlayıcı vergi oranıyla eşleştirin; biri satışlar, biri satın almalar için olmak üzere iki kez yapın. Aktarılan belgeler, Carbon'un vergi tutarını eşlenen oranla gönderir. Ters ücretlendirme kodu satışta vergi almaz; bu yüzden onu, sıfır oranlı AB teslimleri gibi %0 bir orana eşleştirin. Bu koddaki satın alma belgeleri vergisiz gider ve oran gerektirmez."
 
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr "Her Carbon vergi kodunu bir sağlayıcı vergi oranıyla eşleştirin. Aktarılan satış belgeleri, Carbon'un vergi tutarını eşlenen oranla gönderir."
+
 msgid "Map Extracted Invoice Lines"
 msgstr "Çıkarılan Fatura Satırlarını Eşle"
 
@@ -19199,8 +19262,8 @@ msgstr "Satışlar için “Vergi kodu yok (muaf veya vergiye tabi olmayan)” s
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Bu hesapları {providerName} entegrasyon ayarlarında eşleyin ve tekrar çekin, ya da aşağıda bakiyelerini girin."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Hesap planınızı sağlayıcının hesap planına eşleyin. Muhasebeleştirme varsayılanı ve Gider hesapları Gerekli olarak işaretlenmiştir; Muhasebeleştirildi Muhasebe fişleri eşlenen sağlayıcı hesap kodunu kullanarak gönderilir."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr "Hesap planınızı sağlayıcının hesap planıyla eşleştirin. Senkronize edilen belge ve muhasebe fişlerinizin kullandığı hesaplar Gerekli olarak işaretlenir. Diğer hesaplar, eşleştirilene kadar yalnızca kendilerini kullanan kayıtları durdurur."
 
 msgid "Map your current process, systems, and data"
 msgstr "Mevcut sürecinizi, sistemlerinizi ve verilerinizi eşleyin"
@@ -19339,11 +19402,17 @@ msgstr "Herhangi bir eşleşme (VEYA)"
 msgid "Match by code"
 msgstr "Koda göre eşleştir"
 
+msgid "Match by email on import"
+msgstr "İçe aktarmada e-postayla eşleştir"
+
 msgid "Match by name"
 msgstr "Ada göre eşleştir"
 
 msgid "Match by rate"
 msgstr "Orana Göre Eşleştir"
+
+msgid "Match by type"
+msgstr "Türe göre eşleştir"
 
 msgid "Match columns"
 msgstr "Sütunları eşleştir"
@@ -20040,6 +20109,9 @@ msgstr "Varlıkları taşı"
 msgid "Move entities…"
 msgstr "Varlıkları taşı..."
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "İçine Taşı"
 
@@ -20051,6 +20123,9 @@ msgstr "Alt Montajdan Taşı"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "Miktarın bir kısmını yeni bir karar satırına taşıyın, böylece MRB her bölümü ayrı ayrı karar verebilir (örneğin, bazılarını fire edin, bazılarını yeniden işleyin)."
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "Bunları devre dışı bırakmadan önce bu operasyonları başka bir iş merkezine taşıyın veya tamamlayın."
@@ -22020,6 +22095,9 @@ msgstr "Henüz adet yok. Anlaşmayı etkinleştirmeden önce Adet listesinden bi
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Henüz adet yok. Bu anlaşmanın kiraladığı filo adetlerini ekleyin."
 
+msgid "No unmapped accounts match a provider account type"
+msgstr "Sağlayıcı hesap türüyle eşleşen eşleştirilmemiş hesap yok"
+
 msgid "No unmapped accounts match a provider code"
 msgstr "Haritalanmamış hesaplar sağlayıcı kodundan herhangi biriyle uyuşmıyor"
 
@@ -22503,6 +22581,9 @@ msgstr "Numara"
 
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Satın alma siparişine karşı teslim alınan her partiyi, satın alma siparişi numarası ve teslim alındığı gün ile numaralandırın; örneğin PO000123-20261116. Aynı gün ikinci bir teslimat -2 alır."
+
+msgid "Number format"
+msgstr "Sayı biçimi"
 
 msgid "Number of inventory units per purchase unit"
 msgstr "Satın alma birimi başına envanter birimi sayısı"
@@ -24167,6 +24248,9 @@ msgstr "PDF Önizleme"
 msgid "PDF Watermark"
 msgstr "PDF Filigranı"
 
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF'ler ve bunları taşıyan e-postalar tarihleri ve sayıları bu şekilde yazar. Bir belge şablonu veya tek bir belge kendi biçimini belirleyebilir."
+
 msgid "Peg"
 msgstr "Talep Bağlaması"
 
@@ -24855,8 +24939,11 @@ msgstr "Gönderen"
 msgid "Posted hours"
 msgstr "Muhasebeleştirilmiş saatler"
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "Bu kaynak türlerine sahip Muhasebeleştirildi Muhasebe fişleri her zaman senkronize olur. Günlük özet, bir günün Muhasebe fişlerini hesap başına bir sağlayıcı giriş halinde gruplandırır."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
+msgstr "Açık olan türlerin muhasebeleştirilmiş muhasebe fişleri, her biri için bir kayıt olacak şekilde sağlayıcıyla senkronize edilir."
+
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr "Açık olan türlerin muhasebeleştirilmiş muhasebe fişleri sağlayıcıyla senkronize edilir. Günlük özet, bir günün fişlerini sağlayıcıda hesap başına tek bir kayıtta toplar."
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "Bir kez deftere kaydedildi, {corrections} kez düzeltildi."
@@ -25569,6 +25656,9 @@ msgstr "Sağlayıcı hesabı"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} için sağlayıcı hesabı"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "Sağlayıcı seçeneği"
 
@@ -26086,8 +26176,32 @@ msgstr "Kuyrukta {count} senkronizasyon işlemi senkronizasyon için"
 msgid "Queued finish"
 msgstr "Kuyrukta bitiş"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "Kuyrukta senkronizasyon işlemi senkronizasyon için"
+
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr "QuickBooks bağlantıyı yetkilendirdi ancak kaydetme başarısız oldu. Yeniden bağlanmayı deneyin."
+
+msgid "QuickBooks denied the connection"
+msgstr "QuickBooks bağlantıyı reddetti"
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr "QuickBooks bir yetkilendirme kodu döndürmedi"
+
+msgid "QuickBooks isn't configured"
+msgstr "QuickBooks yapılandırılmadı"
+
+msgid "QuickBooks options"
+msgstr "QuickBooks seçenekleri"
+
+msgid "QuickBooks rejected the authorization"
+msgstr "QuickBooks yetkilendirmeyi reddetti"
+
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Atölyede bu gece sessiz, {name}."
@@ -26716,6 +26830,9 @@ msgstr "Taşınan kayıtlar"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "Kayıtlar düz metin olacaktır. Bunları bağlantılara dönüştürmek için {siblingLabel} öğesini {0} olarak ayarlayın (Gelişmiş seçenekler altında)."
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "Maliyeti Yeniden Hesapla"
@@ -27669,6 +27786,9 @@ msgstr "İki faktörlü kimlik doğrulamayı gerektir"
 msgid "Required"
 msgstr "Gerekli"
 
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr "Sağlayıcıda türünden yalnızca bir hesap bulunan gerekli hesaplar. Siz onaylayana kadar hiçbir şey kaydedilmez."
+
 msgid "Required Action"
 msgstr "Gerekli Eylem"
 
@@ -28020,6 +28140,9 @@ msgstr "İade Ülkesi"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "Entegrasyonlara dön ve Onshape'i tekrar bağla."
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr "Entegrasyonlara geri dönün ve QuickBooks'u yeniden bağlayın."
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "Entegrasyonlara geri dönün ve Ramp'i yeniden bağlayın."
@@ -29779,6 +29902,9 @@ msgstr "Gönder"
 msgid "Send all to"
 msgstr "Tümünü şuraya gönder"
 
+msgid "Send debit memos"
+msgstr "Borç dekontlarını gönder"
+
 msgid "Send error"
 msgstr "Gönderme Hatası"
 
@@ -30297,6 +30423,9 @@ msgstr "Ortak bölüm (silindi)"
 
 msgid "Shared Sections"
 msgstr "Paylaşılan Bölümler"
+
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} ile paylaşılıyor"
 
 msgid "Shelf life"
 msgstr "Raf ömrü"
@@ -31220,6 +31349,12 @@ msgstr "Süre bitişinde son kullanma tarihi başlar"
 msgid "Start expiration on process start"
 msgstr "Süre bitişi süreç başlangıcında başlar"
 
+msgid "Start fresh"
+msgstr "Sıfırdan başla"
+
+msgid "Start fresh with this company"
+msgstr "Bu şirketle sıfırdan başla"
+
 msgid "Start from a copy"
 msgstr "Kopyadan Başla"
 
@@ -31249,6 +31384,9 @@ msgstr "Başla"
 
 msgid "Started"
 msgstr "Başlangıç"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "Başlıyor"
@@ -32159,6 +32297,9 @@ msgstr "Tedarikçiler"
 msgid "Suppliers"
 msgstr "Tedarikçiler"
 
+msgid "Suppliers to create"
+msgstr "Oluşturulacak tedarikçiler"
+
 msgid "Supply"
 msgstr "Arz"
 
@@ -32251,6 +32392,9 @@ msgstr "Türü değiştirmek, bu kişinin her modülde devraldığı düzeyleri 
 msgid "Sync"
 msgstr "Senkronize Et"
 
+msgid "Sync {sourceType} journals"
+msgstr "{sourceType} muhasebe fişlerini senkronize et"
+
 msgid "Sync Activity"
 msgstr "Senkronizasyon Etkinliği"
 
@@ -32262,6 +32406,9 @@ msgstr "Senkronizasyon işlemi"
 
 msgid "Sync Tie-Out"
 msgstr "Senkronizasyon Uyumu"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr "{integrationName} ile senkronizasyon durur ve bağlantısı sona erer. Gönderilmiş kayıtlar her iki sistemde de kalır."
 
 msgid "Synced"
 msgstr "Eşitlendi"
@@ -32865,6 +33012,9 @@ msgstr "Yetkilendirme Onshape'te reddedildi. Tekrar denemek için entegrasyon ay
 
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Yetkilendirme Onshape'te reddedildi. Yeniden bağlanmayı deneyin."
+
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr "Yetkilendirme QuickBooks'ta reddedildi. Yeniden bağlanmayı deneyin."
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Yetkilendirme Ramp'te reddedildi. Yeniden bağlanmayı deneyin."
@@ -33895,6 +34045,9 @@ msgstr "Sağlayıcı boyut hedefleri sunmaz. Önce sağlayıcıda özelliği etk
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "Sağlayıcı hiçbir vergi oranı döndürmedi — bağlantıyı kontrol edin ve yeniden yükleyin."
 
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr "Sağlayıcının yerel para birimi {ledgerCurrency}; bu şirketin temel para birimi {companyCurrency}."
+
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
 msgstr "Satın alma seçeneği zaten {0}'da faturalandırıldı. O fiyattan kullanın veya önce faturayı silin."
@@ -33928,6 +34081,9 @@ msgstr "Tarama tabanlı yenileme ile yeniden sipariş edilecek ürün miktarı."
 
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "Bu kuralın geçerli olduğu miktar aralığı; aralık dışındaki siparişler bir sonraki kurala iner."
+
+msgid "The QuickBooks connection expired"
+msgstr "QuickBooks bağlantısının süresi doldu"
 
 msgid "The quote has been created"
 msgstr "Teklif oluşturuldu"
@@ -34019,6 +34175,9 @@ msgstr "Onshape'ten gelen yanıt gerekli parametreleri içermiyordu. Özel uygul
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape'ten gelen yanıtta gerekli parametreler eksikti. Yeniden bağlanmayı deneyin."
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr "QuickBooks'tan gelen yanıtta gerekli parametreler eksikti. Yeniden bağlanmayı deneyin."
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp'ten gelen yanıtta gerekli parametreler eksikti. Yeniden bağlanmayı deneyin."
@@ -34304,6 +34463,9 @@ msgstr "Satın aldığınız, stokladığınız ve sattığınız ölçü biriml
 
 msgid "The units to deliver"
 msgstr "Teslim edilecek adetler"
+
+msgid "The unlinked records could not be counted."
+msgstr "Bağlantısız kayıtlar sayılamadı."
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "Yükleme <0>{name}</0> {stopped}%'de durdu. Devam etmek için aynı dosyayı tekrar bırakın."
@@ -34897,6 +35059,9 @@ msgstr "Bu numune kaldırıldı"
 
 msgid "This serial"
 msgstr "Bu seri numarası"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr "Bu sunucuda QuickBooks istemci kimliği ve gizli anahtarı yok. Yöneticinizden bunları ayarlamasını isteyin."
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Bu ortak bölüm artık mevcut değil. Bloğu kaldırın veya bölümü yeniden oluşturun."
@@ -35786,6 +35951,9 @@ msgstr "Açın <0>Ayarlar → Muhasebe'de Kısa Vadeli Kiralama Muafiyeti</0> ve
 msgid "Turn on government contracting"
 msgstr "Hükümet tarafından sağlanan hizmetleri aç"
 
+msgid "Turn on sync"
+msgstr "Senkronizasyonu aç"
+
 msgid "Turn on the built-in pieces"
 msgstr "Yerleşik parçaları açın"
 
@@ -36015,6 +36183,9 @@ msgstr "Önce {0} kaldırın"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Önce {conflictsWith} kaldırın"
+
+msgid "Uninstall {integrationName}"
+msgstr "{integrationName} entegrasyonunu kaldır"
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp'i kaldırın, ardından istediğiniz ortamda bağlayın."
@@ -36409,6 +36580,9 @@ msgstr "Boyut eşitleme ayarları güncellendi"
 
 msgid "Updated dispatch status"
 msgstr "Bakım emri durumu güncellendi"
+
+msgid "Updated document language and formats"
+msgstr "Belge dili ve biçimleri güncellendi"
 
 msgid "Updated job status"
 msgstr "İş emri durumu güncellendi"

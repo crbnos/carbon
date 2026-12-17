@@ -32,6 +32,7 @@ export * from "./entities/memo-source";
 // payment exports the composite entity-id helpers + buildQboPaymentSyncChange
 // the inbound QBO webhook route uses to enqueue operations
 export * from "./entities/payment";
+export * from "./entities/payment-settlement";
 export * from "./entities/purchase-order";
 export * from "./entities/reimbursement";
 export * from "./entities/shared";

@@ -15,6 +15,7 @@ import {
   QboTaxContext,
   qboNonTaxableCode,
   qboTaxDirections,
+  findQboNonTaxableCodes,
   qboTaxOptions,
   resolveQboInvoiceTax,
   resolveQboPurchaseTaxLines
@@ -342,6 +343,29 @@ describe("qboTaxOptions", () => {
       { id: "zero", name: "Zero", rate: 0, direction: "sales" }
     ]);
   });
+
+  it("offers nothing for a direction the codes have no rate list for", () => {
+    expect(qboTaxOptions(catalog("GB"), "purchase")).toEqual([]);
+  });
+
+  // Live: a UK company returned all 11 of its codes with TaxGroup true, and
+  // Carbon offered none, so a UK company could never turn sync on.
+  it("offers a UK company's one-rate codes although QuickBooks marks every code as a group", () => {
+    const grouped = gbCatalog();
+    grouped.taxCodes = grouped.taxCodes.map((code) => ({
+      ...code,
+      TaxGroup: true
+    }));
+    expect(qboTaxOptions(grouped, "purchase")).toEqual([
+      { id: "20S", name: "20.0% S", rate: 0.2, direction: "purchase" },
+      { id: "0Z", name: "0.0% Z", rate: 0, direction: "purchase" },
+      { id: "EX", name: "Exempt", rate: 0, direction: "purchase" },
+      { id: "NOVAT", name: "No VAT", rate: 0, direction: "purchase" }
+    ]);
+    expect(
+      findQboNonTaxableCodes(grouped, "purchase").map((code) => code.Id)
+    ).toEqual(["NOVAT"]);
+  });
 });
 
 /**
@@ -633,6 +657,39 @@ describe("QuickBooks US tax groups", () => {
       TotalTax: 5.8
     });
     expect(result.txnTaxDetail?.TaxLine).toHaveLength(2);
+  });
+});
+
+describe("QuickBooks ordinary rates", () => {
+  // QuickBooks returns SpecialTaxType "NONE" on every ordinary rate, seen on
+  // two US sandboxes; only another value marks a special one.
+  const ordinary = (remote: QboInvoiceTaxCatalog): QboInvoiceTaxCatalog => ({
+    ...remote,
+    taxRates: remote.taxRates.map((rate) => ({
+      ...rate,
+      SpecialTaxType: "NONE"
+    }))
+  });
+
+  it("match an uncoded US line by the sum of a group's rates", () => {
+    // 80.00 at 6% + 1.25% is 5.80.
+    const result = resolveQboInvoiceTax({
+      document: usGroupDocument(null),
+      catalog: ordinary(usGroupCatalog())
+    });
+    expect(result.txnTaxDetail).toMatchObject({
+      TxnTaxCodeRef: { value: "ca" },
+      TotalTax: 5.8
+    });
+  });
+
+  it("match an uncoded line outside the US by its one rate", () => {
+    // 80.00 + 16.00 + 8.00 at 10% is 10.40.
+    const result = resolveQboInvoiceTax({
+      document: document(),
+      catalog: ordinary(catalog("CA"))
+    });
+    expect(result.txnTaxDetail?.TotalTax).toBe(10.4);
   });
 });
 

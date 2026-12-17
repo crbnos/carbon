@@ -129,6 +129,8 @@ export type PostingContract = {
   };
   "post-purchase-invoice": {
     input: {
+      /** A void refuses an invoice that a posted payment settles. */
+      type?: "post" | "void";
       invoiceId: string;
       postingDate?: string;
       /** today: when the requested date cannot be used, post today instead of refusing. */

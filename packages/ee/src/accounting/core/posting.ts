@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { getLogger } from "@carbon/logger";
+import { parseDate } from "@internationalized/date";
 import type z from "zod";
 import {
   asCarbonOwnedSettings,
@@ -17,6 +18,7 @@ import {
   PostingSyncSettingsSchema
 } from "./models";
 import type { Accounting } from "./types";
+import { AccountingApiError, AccountingAuthError } from "./utils";
 
 const logger = getLogger("ee", "accounting");
 
@@ -162,6 +164,11 @@ export const CHARGE_CREDIT_PROVIDERS: ReadonlySet<string> = new Set([
   "rillet"
 ]);
 
+/** Providers whose journal syncer can send a bill adjustment. */
+export const BILL_ADJUSTMENT_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
 /** Native card-document deletion is implemented and checked by each adapter. */
 export const CHARGE_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
   "xero",
@@ -266,6 +273,14 @@ export function getJournalPostingPolicyDecision(args: {
    * treated as no charge backing, so the journal pushes.
    */
   charge?: ChargePolicyInput | null;
+  /**
+   * For "Purchase Invoice" journals: the journal goes out as the difference
+   * from a bill the owner of the `ap` family posted. The caller decides, the
+   * Bill adjustments switch included (`loadExternalBillJournalIds`): the void
+   * of a bill whose adjustment went out takes it back even after the switch
+   * is turned off.
+   */
+  externalBill?: boolean;
 }): JournalPostingPolicyDecision {
   const { settings } = args;
 
@@ -365,6 +380,16 @@ export function getJournalPostingPolicyDecision(args: {
       };
     }
 
+    const raisesBalance =
+      (memoFamily === "creditMemo") === (sourceType === "Debit Memo");
+    if (
+      raisesBalance &&
+      settings.debitMemos &&
+      settings.families[memoFamily] === "documents"
+    ) {
+      return { kind: "push", granularity: "individual" };
+    }
+
     return decideDocumentFamily({
       sourceType,
       policy,
@@ -394,6 +419,13 @@ export function getJournalPostingPolicyDecision(args: {
       code: "PAYMENT_FAMILY_UNRESOLVED",
       message: `Journal source type "Payment" could not be resolved to AR or AP from its control-account lines while the family modes diverge (ar: ${settings.families.ar}, ap: ${settings.families.ap}); resolve the payment's side or align the family modes, then retry.`
     };
+  }
+
+  // The owner's bill is in the ledger already; only what Carbon's posting
+  // differs by goes out, with no payables line. One journal per bill, so a
+  // void finds its own.
+  if (sourceType === "Purchase Invoice" && args.externalBill) {
+    return { kind: "push", granularity: "individual" };
   }
 
   return decideDocumentFamily({
@@ -686,7 +718,38 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // `POST /reimbursements/{id}/payments`, which the Rillet payment syncer now
   // calls, so nothing records this code any more. It stays in the union only
   // so historical operation rows that carry it still render.
-  "UNSUPPORTED_REIMBURSEMENT_PAYMENT"
+  "UNSUPPORTED_REIMBURSEMENT_PAYMENT",
+  // A setting in the provider stops it keeping the document faithfully (a
+  // foreign-currency document while the ledger's multicurrency is off). Fixed
+  // in the provider; the message names the setting.
+  "PROVIDER_SETTING",
+  // The provider refused to void or delete a document Carbon voided (a
+  // payment is applied to it there). Fixed in the provider, then retried.
+  "REMOTE_VOID_REFUSED",
+  // A customer, vendor or other record the document references did not
+  // sync; the message names it and carries its reason. Fix that record, then
+  // retry the document.
+  "DEPENDENCY_FAILED",
+  // The provider refused the connection itself (revoked or expired grant):
+  // reconnect the integration, then retry.
+  "AUTH_REVOKED",
+  // The provider refused this request (403): the connected user's role, the
+  // company it points at, or the environment.
+  "AUTH_FORBIDDEN",
+  // The record is inactive in the provider and active in Carbon: a push would
+  // reactivate it unasked. Reactivate it there, or mark it inactive here.
+  "REMOTE_INACTIVE",
+  // The provider already has a document with this number for another party
+  // or amount: creating one more would duplicate the number. A person links
+  // or renumbers it.
+  "DOCUMENT_NUMBER_CONFLICT",
+  // The provider changed a record after Carbon recorded it (a payment's
+  // amount edited there). Carbon does not rewrite a posted record: a person
+  // voids and records it again, or undoes the change in the provider.
+  "PROVIDER_CHANGED",
+  // The record Carbon is linked to could not be found in the provider. If it
+  // was deleted there, a person creates it again (`recreateDeletedRemote`).
+  "REMOTE_NOT_FOUND"
 ] as const;
 
 export type JournalEntrySyncErrorCode =
@@ -885,29 +948,43 @@ export function findControlAccountLineIds(
     .map((line) => line.id);
 }
 
-/** Add days to a YYYY-MM-DD date string (UTC), returning YYYY-MM-DD. */
+/** Add days to a YYYY-MM-DD date string, returning YYYY-MM-DD. */
 export function addDaysToIsoDate(isoDate: string, days: number): string {
-  const date = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+  return parseDate(isoDate.slice(0, 10)).add({ days }).toString();
 }
+
+/**
+ * Providers whose journals can go as a daily summary. Only Xero has the
+ * consolidation cron; elsewhere a journal held for it waited for ever.
+ */
+export const DAILY_SUMMARY_PROVIDERS: ReadonlySet<string> = new Set(["xero"]);
 
 export type PeriodLockEvaluation =
   | { locked: false }
-  | { locked: true; policy: "park"; lockDate: string }
+  | {
+      locked: true;
+      policy: "park";
+      lockDate: string;
+      /** Set when re-dating was asked for but would land after today. */
+      redateAfterToday?: string;
+    }
   | { locked: true; policy: "redate"; lockDate: string; pushDate: string };
 
 /**
  * Evaluate the period-lock rule: a journal dated on or before the provider
  * lock date is locked. Under `park` (default) the push is blocked
  * (PERIOD_LOCKED Warning); under `redate` it pushes at lock date + 1 with
- * the original date preserved in the narration. Dates are YYYY-MM-DD
- * strings (lexicographic comparison is date order).
+ * the original date preserved in the narration, unless that day is after
+ * `today`: a journal dated in the future would sit before its own reversal
+ * and outside every report up to today, so it parks instead. Dates are
+ * YYYY-MM-DD strings (lexicographic comparison is date order).
  */
 export function evaluatePeriodLock(args: {
   postingDate: string;
   lockDate: string | null;
   policy: PostingSyncSettings["periodLockPolicy"];
+  /** The company's business date (YYYY-MM-DD). */
+  today: string;
 }): PeriodLockEvaluation {
   if (!args.lockDate) return { locked: false };
 
@@ -916,12 +993,16 @@ export function evaluatePeriodLock(args: {
   if (postingDay > lockDay) return { locked: false };
 
   if (args.policy === "redate") {
-    return {
-      locked: true,
-      policy: "redate",
-      lockDate: lockDay,
-      pushDate: addDaysToIsoDate(lockDay, 1)
-    };
+    const pushDate = addDaysToIsoDate(lockDay, 1);
+    if (pushDate > args.today.slice(0, 10)) {
+      return {
+        locked: true,
+        policy: "park",
+        lockDate: lockDay,
+        redateAfterToday: pushDate
+      };
+    }
+    return { locked: true, policy: "redate", lockDate: lockDay, pushDate };
   }
 
   return { locked: true, policy: "park", lockDate: lockDay };
@@ -1209,6 +1290,8 @@ export function runJournalEntryPreflight(args: {
   lockDate: string | null;
   settings: PostingSyncSettings;
   dimensionValueMappings?: ReadonlyMap<string, string>;
+  /** The company's business date, so a re-date never lands after it. */
+  today: string;
 }): JournalEntryPreflightResult {
   const { journal } = args;
 
@@ -1296,14 +1379,17 @@ export function runJournalEntryPreflight(args: {
   const lock = evaluatePeriodLock({
     postingDate: journal.postingDate,
     lockDate: args.lockDate,
-    policy: args.settings.periodLockPolicy
+    policy: args.settings.periodLockPolicy,
+    today: args.today
   });
 
   if (lock.locked && lock.policy === "park") {
     return {
       failure: {
         errorCode: "PERIOD_LOCKED",
-        message: `Journal ${journal.journalEntryId} is dated ${journal.postingDate}, on or before the provider lock date ${lock.lockDate}. Unlock the period in the provider (or switch the period-lock policy to re-date), then retry.`,
+        message: lock.redateAfterToday
+          ? `Journal ${journal.journalEntryId} is dated ${journal.postingDate}, on or before the lock date ${lock.lockDate}. Re-dating it would date it ${lock.redateAfterToday}, after today: move the lock date back, or retry on ${lock.redateAfterToday}.`
+          : `Journal ${journal.journalEntryId} is dated ${journal.postingDate}, on or before the provider lock date ${lock.lockDate}. Unlock the period in the provider (or switch the period-lock policy to re-date), then retry.`,
         warning: true,
         metadata: {
           postingDate: journal.postingDate,
@@ -1327,4 +1413,44 @@ export function runJournalEntryPreflight(args: {
     pushDate: journal.postingDate.slice(0, 10),
     ...(droppedDimensionValues ? { droppedDimensionValues } : {})
   };
+}
+
+/**
+ * The failure an operation records when the provider refused the connection
+ * rather than the record. Without it a revoked grant read as whatever the push
+ * was doing when it hit the provider: a tax-code problem, a missing customer.
+ * Null for any other error.
+ */
+export function providerAuthFailure(
+  error: unknown
+): JournalEntrySyncFailure | null {
+  const status =
+    error instanceof AccountingAuthError
+      ? 401
+      : error instanceof AccountingApiError
+        ? error.details.statusCode
+        : null;
+  if (status === 401) {
+    return {
+      errorCode: "AUTH_REVOKED",
+      warning: false,
+      message:
+        "The accounting connection was refused: reconnect the integration, then retry.",
+      metadata: {
+        cause: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+  if (status === 403) {
+    return {
+      errorCode: "AUTH_FORBIDDEN",
+      warning: false,
+      message:
+        "The accounting provider refused access: check the connected user's role and the company the integration points at, or reconnect, then retry.",
+      metadata: {
+        cause: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+  return null;
 }

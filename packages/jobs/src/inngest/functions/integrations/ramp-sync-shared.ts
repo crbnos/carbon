@@ -249,6 +249,39 @@ export async function clearUnreportedPaymentRequestOperations(
   }
 }
 
+/**
+ * Clear the rows of records this run had nothing to say about. For a family
+ * that compares every record on every run: a row for one that raised nothing is
+ * about a problem that is gone. Never throws.
+ *
+ * @param failedIds - The records this run recorded, or will record, a row for.
+ */
+export async function clearSettledRampRows(
+  ctx: RampSyncContext,
+  entityType: string,
+  failedIds: string[]
+): Promise<void> {
+  try {
+    await ctx.db
+      .deleteFrom("accountingSyncOperation")
+      .where("companyId", "=", ctx.companyId)
+      .where("integration", "=", RAMP_INTEGRATION_ID)
+      .where("entityType", "=", entityType)
+      .where("direction", "=", "pull-from-accounting")
+      .where("status", "in", ["Warning", "Pending", "Failed"])
+      .$if(failedIds.length > 0, (query) =>
+        query.where("entityId", "not in", failedIds)
+      )
+      .execute();
+  } catch (error) {
+    logger.error("Clearing resolved Ramp rows threw", {
+      companyId: ctx.companyId,
+      entityType,
+      error
+    });
+  }
+}
+
 /** Sync Activity entity type for a family that could not run, keyed by family. */
 export const RAMP_FAMILY_ENTITY = "rampFamily";
 

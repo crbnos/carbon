@@ -69,7 +69,7 @@ The seeded checks, from `computePeriodReadiness`:
 | Compute burden for the period | Warning | Government Contracting is enabled, active indirect pools apply to projects, and burden has not been computed for the period. |
 | Close earned value for the period | Warning | Government Contracting is enabled and projects with work packages lack an earned value snapshot for the period. |
 | Match & eliminate intercompany transactions | Warning | Unmatched intercompany transactions involve this company. |
-| External GL sync complete | Blocker | A posted journal lacks a completed, excluded or skipped sync disposition for an enabled accounting integration. It passes when no integration has sync enabled. |
+| External GL sync complete | Blocker | A posted journal lacks a completed, excluded or skipped sync disposition for an enabled accounting integration, or an invoice, bill, credit or payment posted in the period has a Failed or Warning latest sync operation. It counts them as posted journal entries and documents not yet delivered to the external accounting system. It passes when no integration has sync enabled. |
 | Timesheets complete | Warning | In DCAA timekeeping mode, entries remain unposted or scheduled work days have no time entered. It passes in Standard mode. |
 | Invoice shipped sales orders | Warning | A sales order shipment posted in this period has net shipped quantity not covered by cumulative posted invoice quantity by period end. Partial invoicing leaves the task Open. Posted uninvoiced returns reduce the quantity to bill, except returns for service or warranty. Those returns do not reduce it, so the warning may remain Open after they post. Invoice coverage applies to the oldest shipments first. |
 

@@ -631,6 +631,32 @@ export const integrationErrors = {
       description: msg`Carbon couldn't read the client secret it stored. Connect Ramp again.`
     }
   },
+  quickbooks: {
+    denied: {
+      title: msg`QuickBooks denied the connection`,
+      description: msg`The authorization was refused in QuickBooks. Try connecting again.`
+    },
+    "invalid-response": {
+      title: msg`QuickBooks didn't return an authorization code`,
+      description: msg`The response from QuickBooks was missing required parameters. Try connecting again.`
+    },
+    "invalid-state": {
+      title: msg`The QuickBooks connection expired`,
+      description: msg`Return to Integrations and connect QuickBooks again.`
+    },
+    "not-configured": {
+      title: msg`QuickBooks isn't configured`,
+      description: msg`This server has no QuickBooks client ID and secret. Ask your administrator to set them.`
+    },
+    "token-exchange": {
+      title: msg`QuickBooks rejected the authorization`,
+      description: msg`Exchanging the authorization code for access failed. Try connecting again.`
+    },
+    "save-failed": {
+      title: msg`Couldn't save the QuickBooks connection`,
+      description: msg`QuickBooks authorized the connection but saving it failed. Try connecting again.`
+    }
+  },
   onshape: onshapeErrors,
   "onshape-v2": {
     ...onshapeErrors,

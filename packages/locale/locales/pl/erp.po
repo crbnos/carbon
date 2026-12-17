@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# krok} other {# kroki}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# aktywna metoda ma materiały bez Pull From} other {# aktywne metody mają materiały bez Pull From}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} miesięcy z niezgodnymi sumami"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr "{mismatchCount, plural, one {# miesiąc z niezgodnymi sumami} few {# miesiące z niezgodnymi sumami} many {# miesięcy z niezgodnymi sumami} other {# miesiąca z niezgodnymi sumami}}"
 
 msgid "{missing} missing"
 msgstr "{missing} brakuje"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "Brakuje {missingCount} dowodów księgowych u dostawcy"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr "{missingCount, plural, one {Brak # dowodu księgowego w usłudze księgowej} few {Brak # dowodów księgowych w usłudze księgowej} many {Brak # dowodów księgowych w usłudze księgowej} other {Brak # dowodu księgowego w usłudze księgowej}}"
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} brakujących dowodów księgowych i {mismatchCount} niedopasowanych miesięcy"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr "{missingCount, plural, one {# brakujący dowód księgowy} few {# brakujące dowody księgowe} many {# brakujących dowodów księgowych} other {# brakującego dowodu księgowego}} i {mismatchCount, plural, one {# niezgodny miesiąc} few {# niezgodne miesiące} many {# niezgodnych miesięcy} other {# niezgodnego miesiąca}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wybierz dostawcę albo odznacz ją.} few {# zaznaczone części wymagają dostawcy. Wybierz dostawcę albo odznacz je.} many {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.} other {# zaznaczonych części wymaga dostawcy. Wybierz dostawcę albo odznacz je.}}"
@@ -2199,6 +2199,9 @@ msgstr "Umowa leasingu musi być w walucie podstawowej firmy, aby została aktyw
 msgid "A line settles more than its invoice's open balance"
 msgstr "Pozycja rozlicza więcej niż otwarte saldo jej faktury"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr "Nazwa powiązanego klienta lub dostawcy, która różni się tylko wielkością liter lub spacjami, pozostaje taka jak w QuickBooks."
+
 msgid "A linked element changed. Review the link."
 msgstr "Połączony element się zmienił. Przejrzyj odnośnik."
 
@@ -2242,6 +2245,9 @@ msgstr "Zmienia się status zapotrzebowania materiałowego"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Przyrząd pomiarowy (suwmiarka, mikrometr, czop wzorcujący, CMM) śledzony jako rekord i poddawany cyklicznym okresom wzorcowania."
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr "Nota, która zwiększa należność od klienta lub zobowiązanie wobec dostawcy, trafia do QuickBooks jako zapis księgowy."
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "Wersja metody wymaga ustawienia jednostki magazynowej do poboru dla każdego materiału do pobrania, zanim będzie można ją ustawić jako Aktywną."
@@ -2308,6 +2314,9 @@ msgstr "Część zawiera informacje o konkretnym artykule, który można kupić 
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Część w tym kroku może przewrócić się po umieszczeniu — rozważ przyrząd obróbkowy lub drugą osobę."
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "Płatność z QuickBooks zachowuje konto wpłaty i numer czeku. Płatność z Carbon zachowuje swój numer referencyjny i rozlicza wszystkie swoje faktury jako jedną płatność QuickBooks."
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Rysunek PDF do oznaczenia pozycji lub model STEP. Kliknij, aby wybrać plik."
@@ -3203,6 +3212,9 @@ msgstr "Opłata aktywacyjna · doradzamy"
 
 msgid "Active"
 msgstr "Aktywny"
+
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr "Aktywni klienci i dostawcy bez powiązania są tworzeni w usłudze księgowej. Najpierw zaimportuj, aby powiązać tych, którzy już w niej są."
 
 msgid "Active Jobs"
 msgstr "Bieżące zlecenia produkcyjne"
@@ -4193,6 +4205,9 @@ msgstr "Poinformuj również"
 msgid "Always"
 msgstr "Zawsze"
 
+msgid "Always on"
+msgstr "Zawsze włączone"
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "Zawsze wysyłane — każde powiadomienie pojawia się w menu dzwonka."
 
@@ -4365,6 +4380,9 @@ msgstr "Eksport jest już uruchomiony dla twojej firmy. Spróbuj ponownie, gdy s
 
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "Żądanie https, które Carbon wysyła do Twojego systemu, gdy przepływ pracy osiągnie ten krok, zawierając nagłówki i treść, które skonfigurowałeś."
+
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "Zaimportowany klient lub dostawca, który nie pasuje do żadnej nazwy, zostaje powiązany z jedynym rekordem Carbon o tym samym adresie e-mail kontaktu."
 
 msgid "An inactive group's members are planned on their own"
 msgstr "Członkowie nieaktywnej grupy są planowani na własny rachunek"
@@ -5871,6 +5889,9 @@ msgstr "Automatyczne aktualizacje kosztów"
 msgid "Automatic Lead Time Updates"
 msgstr "Automatyczne aktualizacje czasu realizacji"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "Automatyczne aktualizacje"
 
@@ -7115,6 +7136,9 @@ msgstr "Carbon + ty"
 
 msgid "Carbon account"
 msgstr "Konto Carbon"
+
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr "Carbon usuwa powiązania z klientami, dostawcami, artykułami, dokumentami, kontami, kodami podatku i wymiarami poprzedniej firmy, pomija jej otwarte operacje synchronizacji i usuwa jej uzgodnienie. Następnie ponownie mapujesz konta i kody podatku. Tej operacji nie można cofnąć."
 
 msgid "Carbon client is not available"
 msgstr "Klient Carbon jest niedostępny"
@@ -8665,6 +8689,9 @@ msgstr "Połączone przed Przepływami pracy wymagały dodatkowych uprawnień. P
 msgid "Connected to"
 msgstr "Połączono z"
 
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr "Połączono z inną firmą niż ta, do której należą powiązania Carbon."
+
 msgid "Connection"
 msgstr "Połączenie"
 
@@ -9570,6 +9597,9 @@ msgstr "Nie udało się zapisać połączenia Onshape Government"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Nie udało się zapisać połączenia Onshape V2 Government"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr "Nie udało się zapisać połączenia z QuickBooks"
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Nie udało się zapisać połączenia z Ramp"
 
@@ -9691,6 +9721,9 @@ msgstr "Utwórz konto"
 
 msgid "Create adjusting entry"
 msgstr "Utwórz wpis korygujący"
+
+msgid "Create again in QuickBooks"
+msgstr "Utwórz ponownie w QuickBooks"
 
 msgid "Create an account"
 msgstr "Utwórz konto"
@@ -10461,6 +10494,9 @@ msgstr "klienci"
 msgid "Customers"
 msgstr "Klienci"
 
+msgid "Customers to create"
+msgstr "Klienci do utworzenia"
+
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Klienci, dostawcy, części dostawców i konta bankowe ustawione na {fromCode}. W pozostałych przypadkach przejdą na {toCode}."
 
@@ -10568,6 +10604,9 @@ msgstr "Data wymagalności"
 
 msgid "Date Due"
 msgstr "Data wymagalności"
+
+msgid "Date format"
+msgstr "Format daty"
 
 msgid "Date from"
 msgstr "Data od"
@@ -11967,6 +12006,9 @@ msgstr "Treść dokumentu"
 
 msgid "Document Control"
 msgstr "Kontrola dokumentów"
+
+msgid "Document Language and Formats"
+msgstr "Język i formaty dokumentów"
 
 msgid "Document template"
 msgstr "Szablon dokumentu"
@@ -14985,6 +15027,12 @@ msgstr "Status FLSA"
 msgid "Focus on {label}"
 msgstr "Skoncentruj się na {label}"
 
+msgid "Follow company ({example})"
+msgstr "Jak w firmie ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Jak w szablonie ({example})"
+
 msgid "Follows"
 msgstr "Następuje"
 
@@ -15615,6 +15663,9 @@ msgstr "Uruchomienie i akceptacja"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "Wdrożenie i zatwierdzenie"
+
+msgid "Go-live date"
+msgstr "Data uruchomienia"
 
 msgid "Go-Live Date"
 msgstr "Data wdrożenia"
@@ -17801,8 +17852,14 @@ msgstr "Zachowaj tylko {entityName} gdzie…"
 msgid "Keep Open"
 msgstr "Utrzymaj otwarte"
 
+msgid "Keep payment detail"
+msgstr "Zachowaj szczegóły płatności"
+
 msgid "Keep picking"
 msgstr "Zachowaj kompletację"
+
+msgid "Keep QuickBooks names"
+msgstr "Zachowaj nazwy z QuickBooks"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "Zachować wartości przy aktualizacjach planu?"
@@ -17980,6 +18037,9 @@ msgstr "Gwarancja robocizny wygasa"
 
 msgid "Language"
 msgstr "Język"
+
+msgid "Language and formats"
+msgstr "Język i formaty"
 
 msgid "Large"
 msgstr "Duży"
@@ -19178,6 +19238,9 @@ msgstr "Zmapuj konta"
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "Zmapuj każdy kod podatku Carbon na stawkę podatku usługi księgowej, osobno dla sprzedaży i osobno dla zakupów. Wysyłane dokumenty przekazują kwotę podatku Carbon według zmapowanej stawki. Kod odwrotnego obciążenia nie nalicza podatku przy sprzedaży, dlatego zmapuj go na stawkę 0%, np. na sprzedaż WDT. Jego dokumenty zakupowe wychodzą bez podatku i nie wymagają stawki."
 
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr "Zmapuj każdy kod podatku Carbon na stawkę podatku usługi księgowej. Wysyłane dokumenty sprzedaży przekazują kwotę podatku Carbon według zmapowanej stawki."
+
 msgid "Map Extracted Invoice Lines"
 msgstr "Mapuj wyekstrahowane pozycje faktury"
 
@@ -19199,8 +19262,8 @@ msgstr "Zmapuj wiersz „Brak kodu podatkowego (zwolnione lub nieopodatkowane)�
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "Zmapuj te konta w ustawieniach integracji {providerName} i pobierz ponownie lub wpisz ich salda poniżej."
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "Zmapuj swój plan kont na plan kont dostawcy. Konta domyślne dla księgowania i wydatkowe są oznaczone jako Wymagane; zaksięgowane dowody księgowe będą wysyłane przy użyciu zmapowanego kodu konta dostawcy."
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr "Zmapuj swój plan kont na plan kont usługi księgowej. Konta używane przez synchronizowane dokumenty i dowody księgowe są oznaczone jako Wymagane. Każde inne konto zatrzymuje tylko rekordy, które go używają, do czasu zmapowania."
 
 msgid "Map your current process, systems, and data"
 msgstr "Zmapuj swój obecny proces, systemy i dane"
@@ -19339,11 +19402,17 @@ msgstr "Dopasuj dowolny (LUB)"
 msgid "Match by code"
 msgstr "Dopasuj według kodu"
 
+msgid "Match by email on import"
+msgstr "Dopasuj po e-mailu przy imporcie"
+
 msgid "Match by name"
 msgstr "Dopasuj po nazwie"
 
 msgid "Match by rate"
 msgstr "Dopasuj po stawce"
+
+msgid "Match by type"
+msgstr "Dopasuj według typu"
 
 msgid "Match columns"
 msgstr "Dopasuj kolumny"
@@ -20040,6 +20109,9 @@ msgstr "Przenieś jednostki"
 msgid "Move entities…"
 msgstr "Przenieś jednostki…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "Przenieś do"
 
@@ -20051,6 +20123,9 @@ msgstr "Przenieś z Podzestawu"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "Przenieś część ilości do nowego wiersza dyspozycji, aby komisja oceny materiałów mogła podjąć decyzję dla każdej części osobno (np. części na braki, części na poprawę)."
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "Przenieś te operacje na inne stanowisko robocze lub je ukończ, zanim je dezaktywujesz."
@@ -22020,6 +22095,9 @@ msgstr "Brak sztuk. Dodaj sztukę floty z listy sztuk przed aktywacją umowy."
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "Brak sztuk. Dodaj sztuki floty wynajmowane w ramach tej umowy."
 
+msgid "No unmapped accounts match a provider account type"
+msgstr "Żadne niezmapowane konto nie pasuje do typu konta usługi księgowej"
+
 msgid "No unmapped accounts match a provider code"
 msgstr "Żadne niezamapowane konta nie pasują do kodu dostawcy"
 
@@ -22503,6 +22581,9 @@ msgstr "Liczba"
 
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Numeruj każdą partię produkcyjną przyjętą w ramach zamówienia zakupu, z numerem zamówienia i datą przyjęcia, np. PO000123-20261116. Druga dostawa tego samego dnia otrzymuje końcówkę -2."
+
+msgid "Number format"
+msgstr "Format liczb"
 
 msgid "Number of inventory units per purchase unit"
 msgstr "Liczba jednostek inwentarza na jednostkę zakupu"
@@ -24167,6 +24248,9 @@ msgstr "Podgląd PDF"
 msgid "PDF Watermark"
 msgstr "Znak wodny PDF"
 
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "Pliki PDF i e-maile, z którymi są wysyłane, zawierają daty i liczby w tym formacie. Szablon dokumentu lub pojedynczy dokument może mieć własne ustawienia."
+
 msgid "Peg"
 msgstr "Powiązanie"
 
@@ -24855,8 +24939,11 @@ msgstr "Opublikowano przez"
 msgid "Posted hours"
 msgstr "Godziny zaksięgowane"
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "Zaksięgowane dowody księgowe z tymi typami źródeł zawsze się synchronizują. Codzienne podsumowanie grupuje dowody księgowe jednego dnia w jeden wpis dostawcy na konto."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
+msgstr "Zaksięgowane dowody księgowe włączonych typów są synchronizowane z usługą księgową, po jednym wpisie na dowód."
+
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr "Zaksięgowane dowody księgowe włączonych typów są synchronizowane z usługą księgową. Codzienne podsumowanie grupuje dowody z jednego dnia w jeden wpis na konto w usłudze księgowej."
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "Opublikowane raz, poprawione {corrections} razy."
@@ -25569,6 +25656,9 @@ msgstr "Konto dostawcy"
 msgid "Provider account for {accountLabel}"
 msgstr "Konto dostawcy dla {accountLabel}"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "Opcja dostawcy"
 
@@ -26086,8 +26176,32 @@ msgstr "W kolejce {count} operacji synchronizacji do synchronizacji"
 msgid "Queued finish"
 msgstr "Ukończenie w kolejce"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "W kolejce operacja synchronizacji do synchronizacji"
+
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr "QuickBooks autoryzował połączenie, ale nie udało się go zapisać. Spróbuj połączyć się ponownie."
+
+msgid "QuickBooks denied the connection"
+msgstr "QuickBooks odrzucił połączenie"
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr "QuickBooks nie zwrócił kodu autoryzacyjnego"
+
+msgid "QuickBooks isn't configured"
+msgstr "QuickBooks nie jest skonfigurowany"
+
+msgid "QuickBooks options"
+msgstr "Opcje QuickBooks"
+
+msgid "QuickBooks rejected the authorization"
+msgstr "QuickBooks odrzucił autoryzację"
+
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Cicho na hali dzisiaj wieczorem, {name}."
@@ -26716,6 +26830,9 @@ msgstr "Rekordy przeniesione"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "Rekordy będą zwykłym tekstem. Ustaw {siblingLabel} na {0} (w Opcje zaawansowane), aby zmienić je na linki."
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "Przelicz koszt"
@@ -27669,6 +27786,9 @@ msgstr "Wymagaj uwierzytelniania dwuskładnikowego"
 msgid "Required"
 msgstr "Wymagane"
 
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr "Wymagane konta, których typ ma tylko jedno konto w usłudze księgowej. Nic nie zostanie zapisane, dopóki nie potwierdzisz."
+
 msgid "Required Action"
 msgstr "Wymagane działanie"
 
@@ -28020,6 +28140,9 @@ msgstr "Zwrot do – kraj"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "Wróć do Integracji i połącz Onshape ponownie."
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr "Wróć do sekcji Integracje i ponownie połącz się z QuickBooks."
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "Wróć do sekcji Integracje i ponownie połącz się z Ramp."
@@ -29779,6 +29902,9 @@ msgstr "Wyslij"
 msgid "Send all to"
 msgstr "Wyślij wszystkie do"
 
+msgid "Send debit memos"
+msgstr "Wysyłaj noty debetowe"
+
 msgid "Send error"
 msgstr "Błąd wysyłania"
 
@@ -30297,6 +30423,9 @@ msgstr "Sekcja współdzielona (usunięta)"
 
 msgid "Shared Sections"
 msgstr "Sekcje wspólne"
+
+msgid "Shared with {sharedLabel}"
+msgstr "Wspólne z {sharedLabel}"
 
 msgid "Shelf life"
 msgstr "Okres przydatności"
@@ -31220,6 +31349,12 @@ msgstr "Rozpocznij wygaśnięcie na koniec procesu"
 msgid "Start expiration on process start"
 msgstr "Rozpocznij wygaśnięcie na starcie procesu"
 
+msgid "Start fresh"
+msgstr "Zacznij od nowa"
+
+msgid "Start fresh with this company"
+msgstr "Zacznij od nowa z tą firmą"
+
 msgid "Start from a copy"
 msgstr "Zacznij od kopii"
 
@@ -31249,6 +31384,9 @@ msgstr "Zacznij od"
 
 msgid "Started"
 msgstr "Rozpoczęto"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "Rozpoczynanie"
@@ -32159,6 +32297,9 @@ msgstr "Dostawcy"
 msgid "Suppliers"
 msgstr "Dostawcy"
 
+msgid "Suppliers to create"
+msgstr "Dostawcy do utworzenia"
+
 msgid "Supply"
 msgstr "Pokrycie"
 
@@ -32251,6 +32392,9 @@ msgstr "Zmiana typu zmienia poziomy, które ta osoba dziedziczy we wszystkich mo
 msgid "Sync"
 msgstr "Synchronizuj"
 
+msgid "Sync {sourceType} journals"
+msgstr "Synchronizuj dowody księgowe {sourceType}"
+
 msgid "Sync Activity"
 msgstr "Działalność synchronizacji"
 
@@ -32262,6 +32406,9 @@ msgstr "Operacja synchronizacji"
 
 msgid "Sync Tie-Out"
 msgstr "Wyrównanie synchronizacji"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr "Synchronizacja z {integrationName} zostaje zatrzymana, a połączenie zakończone. Rekordy już wysłane pozostają w obu systemach."
 
 msgid "Synced"
 msgstr "Zsynchronizowano"
@@ -32865,6 +33012,9 @@ msgstr "Autoryzacja została odmówiona w Onshape. Zapisz ustawienia integracji 
 
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Autoryzacja została odrzucona w Onshape. Spróbuj połączyć się ponownie."
+
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr "Autoryzacja została odrzucona w QuickBooks. Spróbuj połączyć się ponownie."
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Autoryzacja została odrzucona w Ramp. Spróbuj połączyć się ponownie."
@@ -33895,6 +34045,9 @@ msgstr "Dostawca nie oferuje celów wymiarów. Najpierw włącz funkcję u dosta
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "Dostawca nie zwrócił stawek podatkowych — sprawdź połączenie i przeładuj."
 
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr "Waluta krajowa usługi księgowej to {ledgerCurrency}; waluta bazowa tej firmy to {companyCurrency}."
+
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
 msgstr "Opcja zakupu jest już zafakturowana w {0}. Wykonaj ją w tej cenie lub najpierw usuń fakturę."
@@ -33928,6 +34081,9 @@ msgstr "Ilość przedmiotu do ponownego zamówienia w ramach uzupełniania opart
 
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "Zakres ilości, w ramach którego obowiązuje ta reguła; zamówienia spoza zakresu przechodzą do następnej reguły."
+
+msgid "The QuickBooks connection expired"
+msgstr "Połączenie z QuickBooks wygasło"
 
 msgid "The quote has been created"
 msgstr "Oferta została utworzona"
@@ -34019,6 +34175,9 @@ msgstr "Odpowiedź z Onshape nie zawierała wymaganych parametrów. Sprawdź adr
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "W odpowiedzi z Onshape brakowało wymaganych parametrów. Spróbuj połączyć się ponownie."
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr "W odpowiedzi z QuickBooks brakowało wymaganych parametrów. Spróbuj połączyć się ponownie."
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "W odpowiedzi z Ramp brakowało wymaganych parametrów. Spróbuj połączyć się ponownie."
@@ -34304,6 +34463,9 @@ msgstr "Jednostki miary, w których kupujesz, magazynujesz i sprzedajesz"
 
 msgid "The units to deliver"
 msgstr "Sztuki do dostarczenia."
+
+msgid "The unlinked records could not be counted."
+msgstr "Nie udało się policzyć niepowiązanych rekordów."
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "Przesyłanie <0>{name}</0> zatrzymało się na {stopped}%. Upuść ten sam plik ponownie, aby kontynuować."
@@ -34897,6 +35059,9 @@ msgstr "Ta próbka została usunięta"
 
 msgid "This serial"
 msgstr "Ten numer seryjny"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr "Ten serwer nie ma identyfikatora klienta ani klucza tajnego QuickBooks. Poproś administratora o ich ustawienie."
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Ta sekcja współdzielona już nie istnieje. Usuń z listy blok lub utwórz sekcję ponownie."
@@ -35786,6 +35951,9 @@ msgstr "Włącz <0>Uproszczenie dla dzierżaw krótkoterminowych w Ustawienia �
 msgid "Turn on government contracting"
 msgstr "Włącz Government Contracting"
 
+msgid "Turn on sync"
+msgstr "Włącz synchronizację"
+
 msgid "Turn on the built-in pieces"
 msgstr "Włącz wbudowane komponenty"
 
@@ -36015,6 +36183,9 @@ msgstr "Najpierw odinstaluj {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Najpierw odinstaluj {conflictsWith}"
+
+msgid "Uninstall {integrationName}"
+msgstr "Odinstaluj {integrationName}"
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Odinstaluj Ramp, a następnie połącz go w wybranym środowisku."
@@ -36409,6 +36580,9 @@ msgstr "Ustawienia synchronizacji wymiarów zaktualizowane"
 
 msgid "Updated dispatch status"
 msgstr "Zaktualizowany status zlecenia utrzymania ruchu"
+
+msgid "Updated document language and formats"
+msgstr "Zaktualizowano język i formaty dokumentów"
 
 msgid "Updated job status"
 msgstr "Zaktualizowany status zlecenia produkcyjnego"

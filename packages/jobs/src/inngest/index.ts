@@ -57,6 +57,7 @@ import {
 import { extractDocumentFunction } from "./functions/extraction";
 import {
   accountingConsolidationFunction,
+  accountingHistorySyncFunction,
   accountingJournalBackfillFunction,
   accountingMasterSyncFunction,
   accountingOutboundSweepFunction,
@@ -233,6 +234,7 @@ export const functions = [
   jiraSyncFunction,
   linearSyncFunction,
   paperlessPartsFunction,
+  accountingHistorySyncFunction,
   accountingJournalBackfillFunction,
   accountingMasterSyncFunction,
   accountingConsolidationFunction,

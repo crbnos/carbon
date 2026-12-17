@@ -24,7 +24,7 @@
  * duplicates, and cooldown races unrepresentable rather than specially
  * handled.
  */
-import type { ChargePolicyInput } from "@carbon/ee/accounting";
+import { type ChargePolicyInput, isHeldForGoLive } from "@carbon/ee/accounting";
 import type { EffectivePostingSyncSettings } from "@carbon/ee/sync";
 import {
   MAX_REDRIVE_ATTEMPTS,
@@ -84,6 +84,8 @@ export type ReconcileEntityInput = {
     sourceType?: string | null;
     reversalOfId?: string | null;
     updatedAt?: string | null;
+    /** Documents: the day it posts in the ledger (YYYY-MM-DD). */
+    postingDate?: string | null;
   } | null;
   /** externalIntegrationMapping state for the entity (push identity). */
   hasMappingWithExternalId: boolean;
@@ -111,6 +113,16 @@ export type ReconcileEntityInput = {
    * everything else keeps pushing as a journal entry.
    */
   charge?: ChargePolicyInput | null;
+  /**
+   * journalEntry only, "Purchase Invoice" source: the invoice stands for a
+   * bill another system posted, and Carbon sends what its posting differs by.
+   */
+  externalBill?: boolean;
+  /**
+   * payment only: it settles a document of a family another system posts, and
+   * Carbon never sent that document. Sending the payment would create it.
+   */
+  settlesDocumentPostedElsewhere?: boolean;
   /**
    * bill only: a posted "Purchase Invoice" journal exists for this bill —
    * the input the account-costed replay needs (the re-drive condition).
@@ -156,6 +168,18 @@ export type ReconcileContext = {
   paymentFamily: "ar" | "ap" | null;
   /** Memo source types only: the backing memo's party (decides the family). */
   memoParty?: "customer" | "supplier" | null;
+  /**
+   * The go-live date, set only where turning sync on stamps one
+   * (`HISTORY_SEND_PROVIDERS`). Null elsewhere.
+   */
+  goLiveDate?: string | null;
+  /**
+   * The day the record's family last changed mode (`familyStartDates`). What
+   * came before it was booked by hand or sent the old way.
+   */
+  familyStartDate?: string | null;
+  /** The history send, which sends what the go-live date holds back. */
+  includeBeforeGoLive?: boolean;
 };
 
 export type ReconcileAction =
@@ -260,7 +284,8 @@ function reconcileJournal(input: ReconcileEntityInput): ReconcileDecision {
       memoParty: input.context.memoParty ?? null,
       inventoryAdjustmentEntitySyncEnabled:
         input.context.inventoryAdjustmentEnabled,
-      charge: input.charge ?? null
+      charge: input.charge ?? null,
+      externalBill: input.externalBill ?? false
     });
     if (planned.action === "push") {
       actions.push({ kind: "enqueue", request: planned.request });
@@ -269,6 +294,21 @@ function reconcileJournal(input: ReconcileEntityInput): ReconcileDecision {
     }
   };
 
+  // The adjustment of a bill the ledger already has goes whatever its date:
+  // the bill is there, so the opening balances do not cover the difference.
+  const held =
+    !coverage.normalCovered &&
+    !input.externalBill &&
+    isHeldForGoLive(snapshot.postingDate, input.context);
+  if (held) {
+    // The reversal goes at the original's date and takes back only what was
+    // sent, so it waits with the original: the history send sends both.
+    return nothing(
+      snapshot.status === "Reversed"
+        ? "dated before the go-live date: the ledger's opening balances hold it and its reversal"
+        : "dated before the go-live date: the ledger's opening balances hold it"
+    );
+  }
   if (!coverage.normalCovered) plan(false);
   if (snapshot.status === "Reversed" && !coverage.reversalCovered) plan(true);
 
@@ -411,6 +451,15 @@ function reconcileDocument(input: ReconcileEntityInput): ReconcileDecision {
   }
 
   if (
+    !input.hasMappingWithExternalId &&
+    isHeldForGoLive(snapshot.postingDate, input.context)
+  ) {
+    return nothing(
+      "dated before the go-live date: Send history from go-live date sends it"
+    );
+  }
+
+  if (
     shouldEnqueueMissingDocument({
       hasMapping: input.hasMappingWithExternalId,
       hasLiveOperation: input.hasLiveOperation,
@@ -462,7 +511,8 @@ function reconcileDocument(input: ReconcileEntityInput): ReconcileDecision {
 /**
  * Payments (Rillet only). Posted payments enqueue once. Voided payments with
  * active Carbon-originated mappings enqueue again, independently of the prior
- * posting operation, until native deletion is durably recorded.
+ * posting operation, until native deletion is durably recorded. A payment
+ * pulled from the provider is there already and records no push.
  */
 function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
   const snapshot = input.snapshot;
@@ -500,8 +550,40 @@ function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
     return { actions: [{ kind: "re-drive", operationId: latest.id }] };
   }
 
-  if (input.hasLiveOperation || input.latestOperation !== null) {
+  if (input.hasLiveOperation) {
     return nothing("payment already has a recorded push operation");
+  }
+  if (input.settlesDocumentPostedElsewhere) {
+    return nothing(
+      "settles a document another system posts in the ledger, with its payments"
+    );
+  }
+  if (
+    !input.hasMappingWithExternalId &&
+    isHeldForGoLive(snapshot.postingDate, input.context)
+  ) {
+    return nothing(
+      "dated before the go-live date: Send history from go-live date sends it"
+    );
+  }
+  // A Completed push with no link left (cleared by "Start fresh", or a
+  // phantom success) is unfinished: push again, and the provider's replay of
+  // the same request links it.
+  const phantom =
+    snapshot.status === "Posted" &&
+    latest?.status === "Completed" &&
+    !input.hasMappingWithExternalId &&
+    input.hasUnvoidedPushMapping !== true;
+  if (latest !== null && !phantom) {
+    return nothing("payment already has a recorded push operation");
+  }
+
+  if (
+    snapshot.status === "Posted" &&
+    input.hasMappingWithExternalId &&
+    input.hasUnvoidedPushMapping !== true
+  ) {
+    return nothing("payment was pulled from the provider");
   }
 
   return {

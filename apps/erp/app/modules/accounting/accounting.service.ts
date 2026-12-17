@@ -211,6 +211,7 @@ import {
   formatPeriodLabel,
   isAccountClass,
   MONTH_NUMBER,
+  postingYearRefusal,
   toDisplayCredit,
   toDisplayDebit,
   toStoredAmount
@@ -3349,6 +3350,9 @@ export async function getOrCreateAccountingPeriod(
     return { data: existing.data.id, error: null };
   }
 
+  const yearRefusal = postingYearRefusal(date);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
+
   // Create a new period for the month of the given date. Pure calendar math on
   // the date string — a JS Date round-trip shifts the month near midnight on
   // non-UTC processes.
@@ -4103,7 +4107,9 @@ const TERMINAL_SYNC_OPERATION_STATUSES = new Set([
  * The "External GL sync complete" close auto-check (autoCheckKey
  * "external-gl-sync"): every journal posted into the period must carry a
  * terminal disposition (Completed / Excluded / Skipped) in the
- * accountingSyncOperation ledger for EVERY active accounting integration.
+ * accountingSyncOperation ledger for EVERY active accounting integration,
+ * and no invoice, bill, credit or payment posted into the period may have a
+ * Failed or Warning latest operation (`getPeriodRefusedSyncDocuments`).
  * Posting sync is ALWAYS-ON when an integration is connected, so the check
  * gates on integration presence alone — it auto-passes (failing false,
  * count 0) only when NO active accounting integration exists. A reversal
@@ -4143,37 +4149,53 @@ export async function getPeriodExternalGlSyncReadiness(
     return { failing: false, count: 0, postingSyncEnabled: false };
   }
 
-  const journals = await fetchAllFromTable<{
-    id: string;
-    reversalOfId: string | null;
-  }>(client, "journal", "id, reversalOfId", (query: any) =>
-    query
-      .eq("companyId", companyId)
-      .in("status", ["Posted", "Reversed"])
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate)
-      .order("id", { ascending: true })
-  );
-
-  const journalRows = journals.data ?? [];
-  if (journalRows.length === 0) {
-    return { failing: false, count: 0, postingSyncEnabled: true };
-  }
-
-  // Distinct journals missing a terminal disposition for at least one
-  // enabled integration. Bounded loop: at most three integrations.
-  const undelivered = new Set<string>();
-  for (const integrationId of enabledIntegrationIds) {
-    const operations = await fetchAllFromTable<{
-      entityId: string;
-      status: string;
-    }>(client, "accountingSyncOperation", "entityId, status", (query: any) =>
+  const [journals, refusedDocuments] = await Promise.all([
+    fetchAllFromTable<{
+      id: string;
+      reversalOfId: string | null;
+    }>(client, "journal", "id, reversalOfId", (query: any) =>
       query
         .eq("companyId", companyId)
-        .eq("integration", integrationId)
-        .eq("entityType", "journalEntry")
-        .order("createdAt", { ascending: false })
-    );
+        .in("status", ["Posted", "Reversed"])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id", { ascending: true })
+    ),
+    getPeriodRefusedSyncDocuments(client, {
+      companyId,
+      startDate,
+      endDate,
+      integrationIds: enabledIntegrationIds
+    })
+  ]);
+
+  const journalRows = journals.data ?? [];
+
+  // Distinct journals missing a terminal disposition for at least one
+  // enabled integration.
+  const undelivered = new Set<string>(refusedDocuments);
+  if (journalRows.length === 0) {
+    return {
+      failing: undelivered.size > 0,
+      count: undelivered.size,
+      postingSyncEnabled: true
+    };
+  }
+  const journalOperations = await Promise.all(
+    enabledIntegrationIds.map((integrationId) =>
+      fetchAllFromTable<{
+        entityId: string;
+        status: string;
+      }>(client, "accountingSyncOperation", "entityId, status", (query: any) =>
+        query
+          .eq("companyId", companyId)
+          .eq("integration", integrationId)
+          .eq("entityType", "journalEntry")
+          .order("createdAt", { ascending: false })
+      )
+    )
+  );
+  for (const operations of journalOperations) {
     if (operations.error) {
       // Can't verify — fail closed: a Blocker check must not silently pass
       // because its evidence query failed.
@@ -4207,6 +4229,247 @@ export async function getPeriodExternalGlSyncReadiness(
     count: undelivered.size,
     postingSyncEnabled: true
   };
+}
+
+/**
+ * The documents a period-close sync check counts besides journals: the
+ * table each is read from, and the operation entity types it syncs as.
+ */
+const SYNCED_DOCUMENT_SOURCES = [
+  { table: "salesInvoice", entityTypes: ["invoice"] },
+  { table: "purchaseInvoice", entityTypes: ["bill"] },
+  { table: "memo", entityTypes: ["creditMemo", "supplierCredit"] },
+  { table: "payment", entityTypes: ["payment"] }
+] as const;
+
+/** A document whose latest operation is one of these is not in the ledger. */
+const REFUSED_SYNC_OPERATION_STATUSES = ["Failed", "Warning"] as const;
+
+const isRefusedSyncStatus = (status: string) =>
+  (REFUSED_SYNC_OPERATION_STATUSES as readonly string[]).includes(status);
+
+/** The latest status per key, from operations read newest first. */
+function latestSyncStatus<T extends { status: string }>(
+  operations: T[],
+  keyOf: (operation: T) => string | null
+): Map<string, string> {
+  const latest = new Map<string, string>();
+  for (const operation of operations) {
+    const key = keyOf(operation);
+    if (key !== null && !latest.has(key)) latest.set(key, operation.status);
+  }
+  return latest;
+}
+
+/**
+ * Invoices, bills, credits and payments posted in the period whose latest
+ * sync operation, for any of the integrations, is Failed or Warning. A
+ * refused document is as missing from the external ledger as an undelivered
+ * journal, and its journal is Excluded as document-backed, so the journal
+ * check alone passed the close with it missing. A pulled payment's refusal,
+ * keyed by the provider's id, counts against the Carbon payment it is linked
+ * to. A failed evidence read fails closed: every document it would have
+ * cleared counts.
+ */
+async function getPeriodRefusedSyncDocuments(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    startDate: string;
+    endDate: string;
+    integrationIds: string[];
+  }
+): Promise<Set<string>> {
+  const refused = new Set<string>();
+  const reads = await Promise.all(
+    SYNCED_DOCUMENT_SOURCES.map((source) =>
+      fetchAllFromTable<{ id: string }>(
+        client,
+        source.table,
+        "id",
+        (query: any) =>
+          query
+            .eq("companyId", args.companyId)
+            .gte("postingDate", args.startDate)
+            .lte("postingDate", args.endDate)
+            .order("id", { ascending: true })
+      )
+    )
+  );
+
+  const sourceByEntityType = new Map<string, string>();
+  const documentsBySource = new Map<string, Set<string>>();
+  SYNCED_DOCUMENT_SOURCES.forEach((source, index) => {
+    const documents = reads[index];
+    if (documents.error) {
+      // Unread, the source's documents are unknown: one stand-in holds the
+      // close rather than none passing it.
+      refused.add(`unreadable:${source.table}`);
+      return;
+    }
+    const ids = new Set((documents.data ?? []).map((row) => row.id));
+    if (ids.size === 0) return;
+    documentsBySource.set(source.table, ids);
+    for (const entityType of source.entityTypes) {
+      sourceByEntityType.set(entityType, source.table);
+    }
+  });
+  if (documentsBySource.size === 0) return refused;
+
+  const holds = await Promise.all(
+    args.integrationIds.map((integrationId) =>
+      getRefusedSyncDocumentsOf(client, {
+        companyId: args.companyId,
+        integrationId,
+        documentsBySource,
+        sourceByEntityType
+      })
+    )
+  );
+  for (const ids of holds) {
+    for (const id of ids) refused.add(id);
+  }
+  return refused;
+}
+
+/** `getPeriodRefusedSyncDocuments` for one integration. */
+async function getRefusedSyncDocumentsOf(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    integrationId: string;
+    /** The period's documents per source table, none empty. */
+    documentsBySource: Map<string, Set<string>>;
+    sourceByEntityType: Map<string, string>;
+  }
+): Promise<Set<string>> {
+  const { companyId, integrationId, documentsBySource, sourceByEntityType } =
+    args;
+  const documentIds = [
+    ...new Set([...documentsBySource.values()].flatMap((ids) => [...ids]))
+  ];
+  const payments = documentsBySource.get("payment");
+
+  const [operations, pulledPayments] = await Promise.all([
+    fetchAllByIds(documentIds, (batch) =>
+      client
+        .from("accountingSyncOperation")
+        .select("entityType, entityId, status")
+        .eq("companyId", companyId)
+        .eq("integration", integrationId)
+        .in("entityType", [...sourceByEntityType.keys()])
+        .in("entityId", batch)
+        .order("createdAt", { ascending: false })
+        .order("id", { ascending: false })
+    ),
+    payments
+      ? getRefusedPulledPayments(client, { companyId, integrationId, payments })
+      : Promise.resolve(new Set<string>())
+  ]);
+
+  const refused = new Set(pulledPayments);
+  if (operations.error) {
+    for (const id of documentIds) refused.add(id);
+    return refused;
+  }
+  // Keyed by source as well: a memo's credit and supplier-credit operations
+  // share one latest status, as each source's documents do.
+  const latest = latestSyncStatus(operations.data, (operation) => {
+    const table = sourceByEntityType.get(operation.entityType);
+    return table ? `${table}:${operation.entityId}` : null;
+  });
+  for (const [key, status] of latest) {
+    if (!isRefusedSyncStatus(status)) continue;
+    const separator = key.indexOf(":");
+    const table = key.slice(0, separator);
+    const entityId = key.slice(separator + 1);
+    if (documentsBySource.get(table)?.has(entityId)) refused.add(entityId);
+  }
+  return refused;
+}
+
+/**
+ * The period's payments a pulled payment's refusal holds. Such an operation is
+ * keyed by the provider's id: a refusal there (the provider changed a payment
+ * Carbon recorded) leaves the two ledgers disagreeing on the Carbon payment it
+ * maps to. A failed read holds every payment of the period.
+ */
+async function getRefusedPulledPayments(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; integrationId: string; payments: Set<string> }
+): Promise<Set<string>> {
+  const { companyId, integrationId, payments } = args;
+  const refusedOperations = await fetchAllFromTable<{ entityId: string }>(
+    client,
+    "accountingSyncOperation",
+    "entityId",
+    (query: any) =>
+      query
+        .eq("companyId", companyId)
+        .eq("integration", integrationId)
+        .eq("entityType", "payment")
+        .in("status", [...REFUSED_SYNC_OPERATION_STATUSES])
+        .order("id", { ascending: true })
+  );
+  if (refusedOperations.error) return new Set(payments);
+  const externalIds = [
+    ...new Set(
+      refusedOperations.data
+        .map((operation) => operation.entityId)
+        .filter((entityId) => !payments.has(entityId))
+    )
+  ];
+  if (externalIds.length === 0) return new Set();
+
+  const mapped = await fetchAllByIds(externalIds, (batch) =>
+    client
+      .from("externalIntegrationMapping")
+      .select("entityId, externalId")
+      .eq("companyId", companyId)
+      .eq("integration", integrationId)
+      .eq("entityType", "payment")
+      .in("externalId", batch)
+      .order("id", { ascending: true })
+  );
+  if (mapped.error) return new Set(payments);
+  const paymentsByExternalId = new Map<string, string[]>();
+  for (const row of mapped.data) {
+    const paymentId = row.entityId.split(":")[0] ?? row.entityId;
+    if (!row.externalId || !payments.has(paymentId)) continue;
+    paymentsByExternalId.set(row.externalId, [
+      ...(paymentsByExternalId.get(row.externalId) ?? []),
+      paymentId
+    ]);
+  }
+  if (paymentsByExternalId.size === 0) return new Set();
+
+  // Only a refusal that is still the operation's latest status holds.
+  const operations = await fetchAllByIds(
+    [...paymentsByExternalId.keys()],
+    (batch) =>
+      client
+        .from("accountingSyncOperation")
+        .select("entityId, status")
+        .eq("companyId", companyId)
+        .eq("integration", integrationId)
+        .eq("entityType", "payment")
+        .in("entityId", batch)
+        .order("createdAt", { ascending: false })
+        .order("id", { ascending: false })
+  );
+  if (operations.error) return new Set(payments);
+  const refused = new Set<string>();
+  const latest = latestSyncStatus(
+    operations.data,
+    (operation) => operation.entityId
+  );
+  for (const [externalId, status] of latest) {
+    if (!isRefusedSyncStatus(status)) continue;
+    for (const paymentId of paymentsByExternalId.get(externalId) ?? []) {
+      refused.add(paymentId);
+    }
+  }
+  return refused;
 }
 
 /** What a new run for the period would hold now, or why it is unknown. */
@@ -5162,7 +5425,7 @@ export async function computePeriodReadiness(
       autoCheckKey: "external-gl-sync",
       severity: "Blocker",
       label:
-        "Posted journal entries not yet delivered to the external accounting system",
+        "Posted journal entries and documents not yet delivered to the external accounting system",
       failing: externalGlSync.failing,
       count: externalGlSync.count
     },
@@ -7179,6 +7442,8 @@ export async function createIntercompanyTransaction(
     .today(await getCompanyTimeZone(client, input.sourceCompanyId))
     .toString();
   const postingDate = input.postingDate || today;
+  const yearRefusal = postingYearRefusal(postingDate);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
 
   const nextSequence = await getNextSequence(
     client,
@@ -8088,6 +8353,9 @@ export async function saveJournalEntryWithLines(
     companyGroupId: string;
   }
 ) {
+  const yearRefusal = postingYearRefusal(data.postingDate);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
+
   // Reads first: the account classes that sign each amount (scoped to the
   // company group — an id from the payload must not reach another group's
   // chart), and the stored lines with their dimensions to diff against.
@@ -8235,6 +8503,8 @@ export async function postJournalEntry(
     datetime
       .today(await getCompanyTimeZone(client, entry.data.companyId))
       .toString();
+  const yearRefusal = postingYearRefusal(postingDate);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
   const period = await getOrCreateAccountingPeriod(
     client,
     entry.data.companyId,
@@ -11029,6 +11299,8 @@ export async function getJournalSyncCompleteness(
  * carbonPostedAmount = syncedAmount + docBackedAmount + excludedAmount +
  * pendingAmount + blockedAmount (internalDelta) and syncedAmount =
  * providerAmount (externalDelta, null until the provider side is fetched).
+ * Accounts mapped to one provider account are compared as a group: each of
+ * their cells carries the group's providerAmount and externalDelta.
  * The table is not in the generated DB types yet, so the query builder is
  * cast and the row payload typed locally — same pattern as
  * @carbon/ee/accounting core/operations.ts.
@@ -11053,6 +11325,8 @@ export type AccountingSyncTieOutCell = {
 
 export type AccountingSyncTieOutListItem = AccountingSyncTieOutCell & {
   account: { number: string | null; name: string } | null;
+  /** The other accounts mapped to the same provider account. */
+  sharedWith: { number: string | null; name: string }[];
   accountingPeriod: {
     startDate: string;
     endDate: string;
@@ -11061,7 +11335,8 @@ export type AccountingSyncTieOutListItem = AccountingSyncTieOutCell & {
   } | null;
 };
 
-/** Attach account (number/name) + period identity to raw tie-out rows. */
+/** Attach account (number/name), the accounts sharing its provider account
+ *  and period identity to raw tie-out rows. */
 async function joinTieOutCells(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -11074,7 +11349,49 @@ async function joinTieOutCells(
     return { data: [], error: null };
   }
 
-  const accountIds = [...new Set(cells.map((cell) => cell.accountId))];
+  const mappings = await fetchAllFromTable<{
+    integration: string;
+    entityId: string;
+    externalId: string;
+  }>(
+    client,
+    "externalIntegrationMapping",
+    "integration, entityId, externalId",
+    (query: any) =>
+      query
+        .eq("companyId", companyId)
+        .eq("entityType", "account")
+        .in("integration", [...new Set(cells.map((cell) => cell.integration))])
+        .not("externalId", "is", null)
+        .order("id", { ascending: true })
+  );
+  if (mappings.error) return { data: null, error: mappings.error };
+  const mappingRows = mappings.data ?? [];
+  const remoteAccountByAccount = new Map<string, string>();
+  const accountsByRemoteAccount = new Map<string, string[]>();
+  for (const { integration, entityId, externalId } of mappingRows) {
+    const remoteAccount = `${integration}:${externalId}`;
+    remoteAccountByAccount.set(`${integration}:${entityId}`, remoteAccount);
+    accountsByRemoteAccount.set(remoteAccount, [
+      ...(accountsByRemoteAccount.get(remoteAccount) ?? []),
+      entityId
+    ]);
+  }
+  const sharedAccountIds = (cell: AccountingSyncTieOutCell) => {
+    const remoteAccount = remoteAccountByAccount.get(
+      `${cell.integration}:${cell.accountId}`
+    );
+    return (
+      (remoteAccount && accountsByRemoteAccount.get(remoteAccount)) ||
+      []
+    ).filter((id) => id !== cell.accountId);
+  };
+
+  const accountIds = [
+    ...new Set(
+      cells.flatMap((cell) => [cell.accountId, ...sharedAccountIds(cell)])
+    )
+  ];
   const periodIds = [...new Set(cells.map((cell) => cell.accountingPeriodId))];
 
   const [accounts, periods] = await Promise.all([
@@ -11104,6 +11421,10 @@ async function joinTieOutCells(
         account: account
           ? { number: account.number, name: account.name }
           : null,
+        sharedWith: sharedAccountIds(cell).flatMap((id) => {
+          const shared = accountById.get(id);
+          return shared ? [{ number: shared.number, name: shared.name }] : [];
+        }),
         accountingPeriod: period
           ? {
               startDate: period.startDate,

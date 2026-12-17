@@ -89,5 +89,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 ## Feature guides
 
 - `packages/ee/src/accounting/docs/accounting-sync-handlers.md`: Accounting sync
+- `packages/ee/src/accounting/docs/accounting-provider-wire-facts.md`: Accounting provider wire facts
 - `packages/ee/src/accounting/docs/xero-api-contact-structure.md`: Xero Contacts
 - `packages/ee/src/accounting/docs/xero-webhooks.md`: Xero Webhooks

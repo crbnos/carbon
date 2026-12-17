@@ -23,7 +23,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import { LuLock } from "react-icons/lu";
-import { Link, useFetcher } from "react-router";
+import { Link } from "react-router";
+import { Confirm } from "~/components/Modals";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import {
   connectEnvironmentBadge,
@@ -68,9 +69,12 @@ export function IntegrationCard({
   integration: Integration;
   installed: IntegrationHealth | null;
 }) {
-  const fetcher = useFetcher<{}>();
+  // Uninstall ends the connection and, where the provider supports it,
+  // revokes the grant: one click on the card did that unasked.
+  const uninstallDialog = useDisclosure();
   const revalidator = useRevalidator();
-  const { i18n } = useLingui();
+  const { i18n, t } = useLingui();
+  const integrationName = integration.name;
 
   // The declared mode this install is in, if any. Undefined for every
   // integration without modes, which then keeps its own description.
@@ -137,23 +141,28 @@ export function IntegrationCard({
     <Card data-whitelisted={isGated && isWhitelisted ? "true" : undefined}>
       <div className="pt-6 px-6 h-16 flex items-center justify-between gap-6">
         <integration.logo className="h-10 w-auto" />
-        {integration.active ? (
-          installed ? (
-            <div className="flex flex-shrink-0 items-center gap-2">
-              {connectedEnvironment && (
-                <Badge variant="orange">
-                  {connectEnvironmentLabel(i18n, connectedEnvironment)}
-                </Badge>
-              )}
-              <Badge variant="green">
-                <Trans>Installed</Trans>
+        {installed ? (
+          <div className="flex flex-shrink-0 items-center gap-2">
+            {!integration.active && (
+              <Badge variant="secondary">
+                <Trans>Not Configured</Trans>
               </Badge>
-            </div>
-          ) : comingSoon ? (
+            )}
+            {connectedEnvironment && (
+              <Badge variant="orange">
+                {connectEnvironmentLabel(i18n, connectedEnvironment)}
+              </Badge>
+            )}
+            <Badge variant="green">
+              <Trans>Installed</Trans>
+            </Badge>
+          </div>
+        ) : integration.active ? (
+          comingSoon && (
             <Badge className="flex-shrink-0" variant="secondary">
               <Trans>Coming soon</Trans>
             </Badge>
-          ) : null
+          )
         ) : (
           <Badge className="flex-shrink-0" variant="secondary">
             <Trans>Not Configured</Trans>
@@ -200,20 +209,9 @@ export function IntegrationCard({
               )}
             </Button>
             {installed ? (
-              <fetcher.Form
-                method="post"
-                action={path.to.integrationDeactivate(integration.id)}
-                onSubmit={handleUninstall}
-              >
-                <Button
-                  variant="destructive"
-                  type="submit"
-                  isDisabled={fetcher.state !== "idle"}
-                  isLoading={fetcher.state !== "idle"}
-                >
-                  <Trans>Uninstall</Trans>
-                </Button>
-              </fetcher.Form>
+              <Button variant="destructive" onClick={uninstallDialog.onOpen}>
+                <Trans>Uninstall</Trans>
+              </Button>
             ) : (
               <InstallButton
                 integration={integration}
@@ -228,13 +226,29 @@ export function IntegrationCard({
             <Trans>Uninstall {conflictsWith} first</Trans>
           </span>
         )}
-        {installed && integration.active && (
-          <StatusBadge
-            status={installed.health}
-            reason={installed.healthReason}
-          />
-        )}
+        {/* Without its credentials on this server nothing syncs, whatever the
+            last health check said. */}
+        {installed &&
+          (integration.active || installed.health !== "healthy") && (
+            <StatusBadge
+              status={installed.health}
+              reason={installed.healthReason}
+            />
+          )}
       </CardFooter>
+      <Confirm
+        isOpen={uninstallDialog.isOpen}
+        action={path.to.integrationDeactivate(integration.id)}
+        title={t`Uninstall ${integrationName}`}
+        text={t`Sync with ${integrationName} stops and its connection ends. Records already sent stay in both systems.`}
+        confirmText={t`Uninstall`}
+        confirmVariant="destructive"
+        onCancel={uninstallDialog.onClose}
+        onSubmit={() => {
+          uninstallDialog.onClose();
+          void handleUninstall();
+        }}
+      />
       <InstallModeDialog
         open={modeDialog.isOpen}
         integrationId={integration.id}

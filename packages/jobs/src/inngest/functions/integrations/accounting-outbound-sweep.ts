@@ -617,7 +617,8 @@ async function sweepCompanyProvider(args: {
     companyId,
     integration: providerId,
     provider,
-    integrationMetadata: integration.metadata
+    integrationMetadata: integration.metadata,
+    topology
   });
 
   // 5. Alert on failures left behind by the drain (v4 Pillar F). Recipient:

@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { getCompanyTimeZone } from "@carbon/database";
+import { datetime } from "@carbon/utils/datetime";
 import {
   buildDimensionValueMappingEntityId,
   loadJournalLineDimensions
@@ -211,6 +213,7 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
   private accountCodesByIdPromise?: Promise<Map<string, string>>;
   private controlAccountIdsPromise?: Promise<Set<string>>;
   private baseCurrencyPromise?: Promise<string>;
+  private timeZonePromise?: Promise<string>;
 
   protected get pushOnlyEntityLabel(): string {
     return "Journal entries";
@@ -436,6 +439,12 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
     return true;
   }
 
+  /** The company's business date, from its time zone read once per syncer. */
+  private async companyToday(): Promise<string> {
+    this.timeZonePromise ??= getCompanyTimeZone(this.database, this.companyId);
+    return datetime.today(await this.timeZonePromise).toString();
+  }
+
   /**
    * The backing memo's PARTY for a "Credit Memo" / "Debit Memo" journal —
    * the two `family: "per-party"` source types. Without it the backstop
@@ -490,7 +499,8 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
       controlAccountIds,
       lockDate,
       settings,
-      dimensionValueMappings: fieldValueIdsByValue
+      dimensionValueMappings: fieldValueIdsByValue,
+      today: await this.companyToday()
     });
 
     if (preflight.failure) {

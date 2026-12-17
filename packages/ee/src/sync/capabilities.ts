@@ -108,6 +108,11 @@ export type SpendCapabilities = SharedCapabilities & {
    * and `per-party` members are resolution strategies, not ownable families.
    */
   ownsLedgerFamilies: LedgerFamilyKey[];
+  /**
+   * Of the families it posts, those where Carbon still sends the accounting
+   * system what its own posting of a document differs by. Absent = none.
+   */
+  adjustedLedgerFamilies?: LedgerFamilyKey[];
 };
 
 /** The families a company can delegate: the keys of `postingSync.families`. */
@@ -135,6 +140,7 @@ export type ResolvedCapabilities = Required<
   maxJournalDimensionSlots?: number;
   ownsRemoteCodingSurface: boolean;
   ownsLedgerFamilies: LedgerFamilyKey[];
+  adjustedLedgerFamilies?: LedgerFamilyKey[];
   requiresPartyContactAndLocation: PartyContactKind[];
 };
 
@@ -181,7 +187,10 @@ export function resolveCapabilities(
       role: "spend",
       supportsJournalPush: false,
       ownsRemoteCodingSurface: declared.ownsRemoteCodingSurface,
-      ownsLedgerFamilies: declared.ownsLedgerFamilies
+      ownsLedgerFamilies: declared.ownsLedgerFamilies,
+      ...(declared.adjustedLedgerFamilies?.length
+        ? { adjustedLedgerFamilies: declared.adjustedLedgerFamilies }
+        : {})
     };
   }
 

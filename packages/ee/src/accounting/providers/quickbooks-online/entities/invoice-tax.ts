@@ -4,7 +4,10 @@
 
 import { EPSILON, round, SCALE } from "@carbon/database/precision";
 import type { BillTaxLine } from "../../../core/bill-tax-plan";
-import { JournalEntrySyncError } from "../../../core/posting";
+import {
+  JournalEntrySyncError,
+  providerAuthFailure
+} from "../../../core/posting";
 import { resolveProviderTaxRate } from "../../../core/provider-tax";
 import type {
   SalesDocumentComponent,
@@ -17,6 +20,7 @@ import {
   type TaxDirection,
   type TaxRateOption
 } from "../../../core/tax-mapping";
+import { RatelimitError } from "../../../core/utils";
 import type { Qbo } from "../models";
 import type { QboProvider } from "../provider";
 
@@ -116,7 +120,11 @@ function unavailable(
   documentId: string,
   reason: string,
   error: unknown
-): JournalEntrySyncError {
+): Error {
+  // Throttled is not a tax problem: the drain retries it later.
+  if (error instanceof RatelimitError) return error;
+  const auth = providerAuthFailure(error);
+  if (auth) return new JournalEntrySyncError(auth);
   return new JournalEntrySyncError({
     errorCode: "UNMAPPED_TAX_CODES",
     warning: true,
@@ -184,6 +192,14 @@ export function qboUsSalesRates(
  */
 export const QBO_US_NON_TAXABLE = "NON";
 
+/**
+ * A rate QuickBooks charges in its own way (zero-rated, adjustment). It marks
+ * every ordinary rate `NONE`, so only another value is special.
+ */
+function isSpecialQboRate(rate: Qbo.TaxRate): boolean {
+  return Boolean(rate.SpecialTaxType) && rate.SpecialTaxType !== "NONE";
+}
+
 /** A US code's charged percentage: the sum of its component rates. */
 function usSalesPercent(rates: readonly Qbo.TaxRate[]): number {
   return round(rates.reduce((sum, rate) => sum + rate.RateValue!, 0));
@@ -193,9 +209,10 @@ function usSalesPercent(rates: readonly Qbo.TaxRate[]): number {
  * The mapping tab's options from the QuickBooks catalog: a code with exactly
  * one rate in the direction's list (SalesTaxRateList for sales,
  * PurchaseTaxRateList for purchases). `RateValue` is in percent points; the
- * option rate is a 0..1 fraction. Outside the US tax groups are not offered.
- * A US company offers its sales codes, groups included, at the sum of their
- * rates (`qboUsSalesRates`), and no purchase codes (`qboTaxDirections`).
+ * option rate is a 0..1 fraction. Outside the US a code with several rates is
+ * not offered, whatever QuickBooks' tax-group flag says. A US company offers
+ * its sales codes, groups included, at the sum of their rates
+ * (`qboUsSalesRates`), and no purchase codes (`qboTaxDirections`).
  */
 export function qboTaxOptions(
   catalog: Pick<QboInvoiceTaxCatalog, "country" | "taxCodes" | "taxRates">,
@@ -232,7 +249,10 @@ export function qboTaxOptions(
   const rates = new Map(catalog.taxRates.map((rate) => [rate.Id, rate]));
   return catalog.taxCodes.flatMap((code) => {
     const details = directionRates(code, direction);
-    if (code.TaxGroup || details.length !== 1) return [];
+    // QuickBooks marks every code outside the US as a tax group too, one-rate
+    // codes included (a UK "20.0% S"): one rate in the direction's list is
+    // what makes a code single-rate, not that flag.
+    if (details.length !== 1) return [];
     const rate = rates.get(details[0]!.TaxRateRef.value);
     if (!rate) return [];
     return [
@@ -246,17 +266,17 @@ export function qboTaxOptions(
   });
 }
 
-/** An active single-rate code and its one rate in the direction's list. */
+/**
+ * An active single-rate code and its one rate in the direction's list. The
+ * `TaxGroup` flag says nothing here: QuickBooks sets it on every UK code.
+ */
 export function qboCodeRate(
   catalog: Pick<QboInvoiceTaxCatalog, "taxCodes" | "taxRates">,
   codeId: string,
   direction: TaxDirection
 ): { code: Qbo.TaxCode; rate: Qbo.TaxRate } | null {
   const code = catalog.taxCodes.find(
-    (candidate) =>
-      candidate.Id === codeId &&
-      candidate.Active !== false &&
-      !candidate.TaxGroup
+    (candidate) => candidate.Id === codeId && candidate.Active !== false
   );
   if (!code) return null;
   const details = directionRates(code, direction);
@@ -286,9 +306,7 @@ export function findQboNonTaxableCodes(
   catalog: Pick<QboInvoiceTaxCatalog, "taxCodes" | "taxRates">,
   direction: TaxDirection
 ): Qbo.TaxCode[] {
-  const codes = catalog.taxCodes.filter(
-    (code) => code.Active !== false && !code.TaxGroup
-  );
+  const codes = catalog.taxCodes.filter((code) => code.Active !== false);
   const rateless = codes.filter(
     (code) =>
       code.Taxable === false && directionRates(code, direction).length === 0
@@ -574,7 +592,8 @@ export function resolveQboInvoiceTax(args: {
           usRates &&
           usRates.every(
             (rate) =>
-              (rate.EffectiveTaxRate?.length ?? 0) === 0 && !rate.SpecialTaxType
+              (rate.EffectiveTaxRate?.length ?? 0) === 0 &&
+              !isSpecialQboRate(rate)
           ) &&
           Math.abs(usSalesPercent(usRates) - percentage) <= EPSILON
         )
@@ -600,7 +619,7 @@ export function resolveQboInvoiceTax(args: {
         !rate ||
         !Number.isFinite(rate.RateValue) ||
         (rate.EffectiveTaxRate?.length ?? 0) > 0 ||
-        rate.SpecialTaxType
+        isSpecialQboRate(rate)
       )
         continue;
       if (Math.abs(round(rate.RateValue!) - percentage) <= EPSILON)

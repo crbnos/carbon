@@ -43,7 +43,21 @@ export type MemoPartyLookup = {
   findMemoById(memoId: string): Promise<MemoPartyRow | null>;
   /** The memo's party columns, by the memo's OWN `journalId`. */
   findMemoByJournalId(journalId: string): Promise<MemoPartyRow | null>;
+  /** Which of the company's two control accounts the journal's lines use. */
+  findControlAccounts(
+    journalId: string
+  ): Promise<{ receivables: boolean; payables: boolean }>;
 };
+
+async function findMemoRow(
+  lookup: MemoPartyLookup,
+  journalId: string
+): Promise<MemoPartyRow | null> {
+  const memoId = await lookup.findMemoIdOnJournalLines(journalId);
+  return memoId
+    ? lookup.findMemoById(memoId)
+    : lookup.findMemoByJournalId(journalId);
+}
 
 /** A memo carries a customer XOR a supplier; neither means "unresolved". */
 export function memoPartyFromRow(row: MemoPartyRow | null): MemoParty {
@@ -67,16 +81,21 @@ export function memoPartyFromRow(row: MemoPartyRow | null): MemoParty {
  *
  * `memo.journalId` is kept only as a fallback, for a journal whose lines carry
  * no document link.
+ *
+ * A journal outlives its memo (demo data applied again deletes the memos and
+ * reverses their journals). Its control account then says whose it is, as for
+ * a payment journal: a customer's memo posts to receivables, a supplier's to
+ * payables.
  */
 export async function resolveMemoPartyFromLookup(
   lookup: MemoPartyLookup,
   journalId: string
 ): Promise<MemoParty> {
-  const memoId = await lookup.findMemoIdOnJournalLines(journalId);
-  const row = memoId
-    ? await lookup.findMemoById(memoId)
-    : await lookup.findMemoByJournalId(journalId);
-  return memoPartyFromRow(row);
+  const party = memoPartyFromRow(await findMemoRow(lookup, journalId));
+  if (party) return party;
+  const control = await lookup.findControlAccounts(journalId);
+  if (control.receivables === control.payables) return null;
+  return control.receivables ? "customer" : "supplier";
 }
 
 /** Kysely adapter — the provider syncers' `this.database`. */
@@ -116,6 +135,34 @@ export function memoPartyLookupFromDatabase(
           .where("journalId", "=", journalId)
           .executeTakeFirst()) ?? null
       );
+    },
+    async findControlAccounts(journalId) {
+      const lines = await database
+        .selectFrom("journalLine as line")
+        .innerJoin("accountDefault as account", (join) =>
+          join
+            .onRef("account.companyId", "=", "line.companyId")
+            .on((eb) =>
+              eb.or([
+                eb("line.accountId", "=", eb.ref("account.receivablesAccount")),
+                eb("line.accountId", "=", eb.ref("account.payablesAccount"))
+              ])
+            )
+        )
+        .select([
+          "line.accountId",
+          "account.receivablesAccount",
+          "account.payablesAccount"
+        ])
+        .where("line.companyId", "=", companyId)
+        .where("line.journalId", "=", journalId)
+        .execute();
+      return {
+        receivables: lines.some(
+          (line) => line.accountId === line.receivablesAccount
+        ),
+        payables: lines.some((line) => line.accountId === line.payablesAccount)
+      };
     }
   };
 }
@@ -157,8 +204,50 @@ export function memoPartyLookupFromClient(
         .eq("journalId", journalId)
         .maybeSingle();
       return memo.error ? null : (memo.data ?? null);
+    },
+    async findControlAccounts(journalId) {
+      const defaults = await client
+        .from("accountDefault")
+        .select("receivablesAccount, payablesAccount")
+        .eq("companyId", companyId)
+        .maybeSingle();
+      if (defaults.error) {
+        throw new Error(
+          `Failed to read the control accounts: ${defaults.error.message}`
+        );
+      }
+      if (!defaults.data) return { receivables: false, payables: false };
+      const { receivablesAccount, payablesAccount } = defaults.data;
+      const lines = await client
+        .from("journalLine")
+        .select("accountId")
+        .eq("companyId", companyId)
+        .eq("journalId", journalId)
+        .in("accountId", [receivablesAccount, payablesAccount]);
+      if (lines.error) {
+        throw new Error(
+          `Failed to read the journal's lines: ${lines.error.message}`
+        );
+      }
+      return {
+        receivables: lines.data.some(
+          (line) => line.accountId === receivablesAccount
+        ),
+        payables: lines.data.some((line) => line.accountId === payablesAccount)
+      };
     }
   };
+}
+
+/** The customer or supplier of a memo journal; null when its memo is gone. */
+export async function loadMemoJournalParty(
+  database: Kysely<KyselyDatabase>,
+  args: { companyId: string; journalId: string }
+): Promise<MemoPartyRow | null> {
+  return findMemoRow(
+    memoPartyLookupFromDatabase(database, args.companyId),
+    args.journalId
+  );
 }
 
 /** `resolveMemoPartyFromLookup` over a Kysely database (provider syncers). */

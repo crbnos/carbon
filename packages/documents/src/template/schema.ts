@@ -4,6 +4,7 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
+import { formatOverridesSchema, knownFormats } from "../utils/formats";
 
 /**
  * Tiptap document content. We keep validation loose (the editor owns the real
@@ -443,6 +444,8 @@ export const documentSettingsSchema = z.object({
   text: z.record(z.string(), z.string()).optional(),
   /** Hidden columns of tables outside any block (job traveler materials). */
   hidden: z.array(z.string()).optional(),
+  /** The language and formats set here; a missing one follows the company. */
+  formats: formatOverridesSchema.optional(),
   valueEdits: valueEditsSchema.optional(),
   /** One document's header parts; a company template never keeps them (toDocumentTemplate). */
   headerOptions: headerPartsSchema.optional()
@@ -560,8 +563,10 @@ export function toDocumentTemplate(
   const {
     valueEdits: _,
     headerOptions: __,
+    formats: storedFormats,
     ...settings
   } = (r.settings ?? {}) as DocumentSettings;
+  const formats = knownFormats(storedFormats);
   return {
     formatVersion: r.formatVersion ?? CURRENT_TEMPLATE_FORMAT_VERSION,
     documentType,
@@ -569,7 +574,9 @@ export function toDocumentTemplate(
       ? withoutDocumentValues(r.blocks as DocumentBlock[])
       : (r.blocks as DocumentTemplate["blocks"]),
     theme: r.theme as DocumentTemplate["theme"],
-    settings: settings as DocumentTemplate["settings"],
+    settings: (formats
+      ? { ...settings, formats }
+      : settings) as DocumentTemplate["settings"],
     headerSectionId: r.headerSectionId ?? null,
     footerSectionId: r.footerSectionId ?? null
   };

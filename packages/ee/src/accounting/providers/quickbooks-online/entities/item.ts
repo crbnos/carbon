@@ -11,6 +11,7 @@ import type { Qbo, QboCreatePayload } from "../models";
 import { isQboDuplicateNameError, qboCreateRetry } from "../provider";
 import {
   escapeQboQueryValue,
+  findCompanyAccount,
   loadQboAccountRefsById,
   QBO_NAME_MAX_LENGTH,
   QboEntitySyncer,
@@ -149,6 +150,40 @@ export function mapItemToQboItem(args: {
   };
 }
 
+/**
+ * The name of the QuickBooks item a Carbon revenue account posts through: the
+ * account's own, since customers read it on the invoices QuickBooks prints.
+ */
+export function qboHelperItemName(accountName: string, suffix = ""): string {
+  // QuickBooks reads a colon as a sub-item.
+  const name = accountName.replace(/[\s:]+/g, " ").trim();
+  return `${name.slice(0, QBO_NAME_MAX_LENGTH - suffix.length).trim()}${suffix}`;
+}
+
+/**
+ * Why the QuickBooks item a Carbon revenue account posts through cannot be
+ * used: the item by name, and each thing that differs. Null when it fits.
+ * Without `incomeAccountRef` the account is not compared.
+ */
+export function qboHelperItemMismatch(
+  item: Qbo.Item,
+  expected: { incomeAccountRef?: Qbo.Ref }
+): string | null {
+  const account = (ref: Qbo.Ref | undefined) =>
+    ref ? `"${ref.name ?? ref.value}"` : "not set";
+  const { incomeAccountRef } = expected;
+  const mismatches = [
+    item.Active === false && "it is inactive",
+    item.Type !== "Service" && `its type is ${item.Type}, not Service`,
+    incomeAccountRef &&
+      item.IncomeAccountRef?.value !== incomeAccountRef.value &&
+      `its income account is ${account(item.IncomeAccountRef)}, not ${account(incomeAccountRef)}`
+  ].filter((mismatch) => typeof mismatch === "string");
+  return mismatches.length > 0
+    ? `the QuickBooks item "${item.Name}" cannot be used: ${mismatches.join("; ")}. Correct it in QuickBooks Online, then retry`
+    : null;
+}
+
 export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
   private helperItems = new Map<string, Promise<string>>();
 
@@ -209,28 +244,19 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
       });
     };
     if (!incomeRef) fail(`the ${kind} account has no QuickBooks mapping`);
-    const name = `Carbon ${label} ${shippingAccountId}`;
-    if (name.length > QBO_NAME_MAX_LENGTH)
-      throw qboNameTooLongError({ entityLabel: `${kind} item`, name });
-    const payload: QboCreatePayload<Qbo.Item> = {
-      Name: name,
+    const payload = {
       Description: description,
       Type: "Service",
       Active: true,
       UnitPrice: 0,
       IncomeAccountRef: incomeRef
-    };
+    } satisfies Partial<QboCreatePayload<Qbo.Item>>;
     const compatible = (item: Qbo.Item, requireAccount = true) => {
-      if (
-        item.Name !== name ||
-        item.Type !== "Service" ||
-        item.Active === false ||
-        (requireAccount && item.IncomeAccountRef?.value !== incomeRef!.value)
-      ) {
-        fail(
-          "an existing helper has an incompatible name, type, active state or revenue account"
-        );
-      }
+      const mismatch = qboHelperItemMismatch(
+        item,
+        requireAccount ? { incomeAccountRef: incomeRef! } : {}
+      );
+      if (mismatch) fail(mismatch);
       return item;
     };
     const mappingEntityType = shipping ? "shippingItem" : "salesItem";
@@ -247,8 +273,8 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
         current!.IncomeAccountRef?.value !== incomeRef!.value ||
         current!.UnitPrice !== 0
       ) {
-        // Only an explicitly owned mapping may be reconverged. An unowned name
-        // match below is validated and never overwritten.
+        // Only an explicitly owned mapping may be reconverged, and it keeps its
+        // name. An unowned name match below is validated and never overwritten.
         const updated = await updateWithSyncTokenRetry({
           entityLabel: `${kind} item`,
           remoteId: mappedId,
@@ -256,6 +282,7 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
           update: (syncToken) =>
             this.qboProvider.updateItem({
               ...payload,
+              Name: current!.Name,
               Id: mappedId,
               SyncToken: syncToken
             })
@@ -264,7 +291,7 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
       }
       return current!.Id;
     }
-    const lookup = async () => {
+    const lookup = async (name: string) => {
       const matches = await this.qboProvider.query<Qbo.Item>(
         "Item",
         `Name = '${escapeQboQueryValue(name)}'`
@@ -272,19 +299,30 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
       if (matches.length > 1) fail("the exact remote helper name is ambiguous");
       return matches[0] ? compatible(matches[0]) : undefined;
     };
-    let remote = await lookup();
+    const create = async (name: string, createId: string) =>
+      compatible(
+        await this.qboProvider.createItem(
+          { ...payload, Name: name },
+          this.createKey(createId, mappingEntityType)
+        )
+      );
+    const accountName = await this.getAccountName(shippingAccountId);
+    // The name these items had before they were named after their account.
+    let remote = await lookup(`Carbon ${label} ${shippingAccountId}`);
     if (!remote) {
       try {
-        remote = compatible(
-          await this.qboProvider.createItem(
-            payload,
-            this.createKey(shippingAccountId, mappingEntityType)
-          )
+        remote = await create(
+          qboHelperItemName(accountName),
+          shippingAccountId
         );
       } catch (error) {
         if (!isQboDuplicateNameError(error)) throw error;
-        remote = await lookup();
-        if (!remote) throw error;
+        // Not adopted: it may be the company's own item, and Carbon rewrites
+        // an item it is linked to.
+        const name = qboHelperItemName(accountName, " (Carbon)");
+        remote =
+          (await lookup(name)) ??
+          (await create(name, `${shippingAccountId}:named`));
       }
     }
     await withTriggersDisabled(this.database, async (tx) => {
@@ -297,6 +335,15 @@ export class QboItemSyncer extends QboEntitySyncer<Accounting.Item, Qbo.Item> {
       );
     });
     return remote.Id;
+  }
+
+  private async getAccountName(accountId: string): Promise<string> {
+    const account = await findCompanyAccount(this.database, {
+      companyId: this.companyId,
+      accountId
+    });
+    if (!account) throw new Error(`Account ${accountId} was not found`);
+    return account.name;
   }
 
   // Cached per instance — a drain reuses one syncer across its claimed

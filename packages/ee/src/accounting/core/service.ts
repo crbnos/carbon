@@ -63,12 +63,17 @@ export function resolveSyncConfig(metadata: unknown): GlobalSyncConfig {
       : undefined;
 
   // Memo credits have no entity toggle on screen: the Posting tab's family
-  // decides them, so a family on "documents" turns its syncer on.
+  // decides them, so a family on "documents" turns its syncer on. Invoices
+  // and bills push as documents only in "documents" mode too: "journals"
+  // sends the journal instead, and "none" means another system keeps that
+  // ledger, so a pushed invoice would be a duplicate there.
   const { families } = resolvePostingSyncSettings(metadata);
   const withMemoFamilies = (config: GlobalSyncConfig): GlobalSyncConfig => {
     config.entities.creditMemo.enabled = families.creditMemo === "documents";
     config.entities.supplierCredit.enabled =
       families.supplierCredit === "documents";
+    config.entities.invoice.enabled &&= families.ar === "documents";
+    config.entities.bill.enabled &&= families.ap === "documents";
     return config;
   };
 

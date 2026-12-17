@@ -39,7 +39,9 @@ export const RAMP_FIELD_OPTIONS_BATCH_SIZE = 500;
 export const RAMP_PROJECT_FIELD_ID = "carbon-project";
 
 /**
- * The `field_external_id` of Ramp's NATIVE GL-account field. Ramp names its
+ * The `field_external_id` of Ramp's NATIVE GL-account field while Carbon holds
+ * the accounting connection (beside another system, ask
+ * `RampClient.readAccountFieldId`). Ramp names its
  * built-in GL account field `"Category"` (verified live 2026-09-11: a coded
  * transaction's `category_info` reads `{ type: "GL_ACCOUNT", external_id:
  * "Category" }`, and a draft-bill line written with this id read back correctly
@@ -92,7 +94,9 @@ export function buildLineCodingSelections(
     pushedAccountIds: ReadonlyMap<string, string>;
     pushedCostCenterIds: ReadonlyMap<string, string>;
     pushedProjectIds: ReadonlyMap<string, string>;
-  }
+  },
+  /** Ramp's account field, as `RampClient.readAccountFieldId` reports it. */
+  accountFieldId: string = RAMP_GL_ACCOUNT_FIELD_ID
 ): RampCodingWriteSelection[] {
   const selections: RampCodingWriteSelection[] = [];
 
@@ -101,7 +105,7 @@ export function buildLineCodingSelections(
     : undefined;
   if (accountOption) {
     selections.push({
-      field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
+      field_external_id: accountFieldId,
       field_option_external_id: accountOption
     });
   }

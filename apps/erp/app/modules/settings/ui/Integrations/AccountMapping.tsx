@@ -77,7 +77,7 @@ export type UnmappedAccountRow = {
 
 export type AccountMatchProposalRow = {
   accountId: string;
-  accountNumber: string;
+  accountNumber: string | null;
   accountName: string;
   externalId: string;
   externalCode: string;
@@ -97,10 +97,14 @@ type AccountMappingProps = {
   /** Shared tab bar, rendered at the top of this tab's body card. */
   tabs?: ReactNode;
   mappings: AccountMappingRow[];
+  /** Required accounts with no mapping. */
   unmapped: UnmappedAccountRow[];
   chart: AccountMappingChartAccount[];
+  /** Matches by account number. */
   proposals: AccountMatchProposalRow[];
-  /** accountDefault account ids — the "required" mapping baseline. */
+  /** Matches by account type, for the unmapped required accounts. */
+  typeProposals: AccountMatchProposalRow[];
+  /** What must be mapped before sync can be turned on. */
   requiredAccountIds: string[];
   /** Every postable leaf account, for the searchable "All accounts" view. */
   allAccounts: AllAccountRow[];
@@ -123,7 +127,7 @@ type MappingFilter = "all" | "unmapped" | "mapped";
 
 /**
  * Small status pill for an account row — a Vercel-style dot + label. Neutral
- * (monochrome) marks a required posting-default account; warning (amber) marks
+ * (monochrome) marks a required account; warning (amber) marks
  * an account currently blocking a sync.
  */
 function AccountRowBadge({
@@ -161,6 +165,7 @@ export function AccountMapping({
   unmapped,
   chart,
   proposals,
+  typeProposals,
   requiredAccountIds,
   allAccounts,
   blocking,
@@ -169,7 +174,8 @@ export function AccountMapping({
   const { t } = useLingui();
   const permissions = usePermissions();
   const canUpdate = permissions.has({ "settings.integrations": "Edit" });
-  const [showMatchDrawer, setShowMatchDrawer] = useState(false);
+  const matchByCode = useDisclosure();
+  const matchByType = useDisclosure();
   const aiModal = useDisclosure();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<MappingFilter>("all");
@@ -302,30 +308,6 @@ export function AccountMapping({
       .map((key) => ({ class: key, accounts: groups.get(key) ?? [] }));
   }, [displayAccounts, mappedById, filter, search]);
 
-  // Unmapped required accounts (posting defaults + expense) — the AI-suggest
-  // input and the gate for the Suggest button.
-  const unmappedRequired = useMemo(() => {
-    const infoById = new Map<string, { number: string | null; name: string }>();
-    for (const account of displayAccounts) {
-      infoById.set(account.id, { number: account.number, name: account.name });
-    }
-    for (const account of unmapped) {
-      if (!infoById.has(account.id)) {
-        infoById.set(account.id, {
-          number: account.number,
-          name: account.name
-        });
-      }
-    }
-    const rows: UnmappedAccountRow[] = [];
-    for (const id of requiredAccountIds) {
-      if (mappedById.has(id)) continue;
-      const info = infoById.get(id);
-      if (info) rows.push({ id, number: info.number, name: info.name });
-    }
-    return rows;
-  }, [displayAccounts, unmapped, requiredAccountIds, mappedById]);
-
   const setRowRef = (id: string) => (el: HTMLDivElement | null) => {
     if (el) rowRefs.current.set(id, el);
     else rowRefs.current.delete(id);
@@ -367,14 +349,14 @@ export function AccountMapping({
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
             <Trans>
-              Map your chart of accounts to the provider's. Posting-default and
-              expense accounts are marked Required; posted journals push using
-              the mapped provider account code.
+              Map your chart of accounts to the provider's. The accounts your
+              synced documents and journals use are marked Required. Any other
+              account stops only the records that use it until it is mapped.
             </Trans>
           </p>
           {chart.length > 0 && (
             <HStack spacing={2}>
-              {unmappedRequired.length > 0 && (
+              {unmapped.length > 0 && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -389,10 +371,20 @@ export function AccountMapping({
                 size="sm"
                 variant="secondary"
                 leftIcon={<LuLink />}
-                onClick={() => setShowMatchDrawer(true)}
+                onClick={matchByCode.onOpen}
               >
                 <Trans>Match by code</Trans>
               </Button>
+              {typeProposals.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<LuLink />}
+                  onClick={matchByType.onOpen}
+                >
+                  <Trans>Match by type</Trans>
+                </Button>
+              )}
             </HStack>
           )}
         </div>
@@ -507,16 +499,29 @@ export function AccountMapping({
         </HStack>
       </DrawerFooter>
 
-      <MatchByCodeDrawer
-        open={showMatchDrawer}
+      <MatchDrawer
+        open={matchByCode.isOpen}
+        title={t`Match by code`}
+        description={t`Proposed matches where the Carbon account number equals the provider account code exactly.`}
+        empty={t`No unmapped accounts match a provider code`}
         proposals={proposals}
         canUpdate={canUpdate}
-        onClose={() => setShowMatchDrawer(false)}
+        onClose={matchByCode.onClose}
+      />
+
+      <MatchDrawer
+        open={matchByType.isOpen}
+        title={t`Match by type`}
+        description={t`Required accounts whose type has only one account in the provider. Nothing is saved until you confirm.`}
+        empty={t`No unmapped accounts match a provider account type`}
+        proposals={typeProposals}
+        canUpdate={canUpdate}
+        onClose={matchByType.onClose}
       />
 
       <AiSuggestModal
         open={aiModal.isOpen}
-        unmapped={unmappedRequired}
+        unmapped={unmapped}
         chart={chart}
         canUpdate={canUpdate}
         onClose={aiModal.onClose}
@@ -624,11 +629,6 @@ function AccountMappingRow({
   );
 }
 
-/**
- * Preview of exact Carbon-number = provider-code matches with confirm-all.
- * Confirm submits one bulk POST with repeated JSON-encoded `mappings`
- * fields (per the sync-operation `ids` precedent).
- */
 /** The toast for saved account mappings. */
 function useAccountMappingsSavedToast() {
   const { t } = useLingui();
@@ -640,13 +640,24 @@ function useAccountMappingsSavedToast() {
     );
 }
 
-function MatchByCodeDrawer({
-  open = true,
+/**
+ * Preview of proposed matches with confirm-all. Confirm submits one bulk POST
+ * with repeated JSON-encoded `mappings` fields (per the sync-operation `ids`
+ * precedent).
+ */
+function MatchDrawer({
+  open,
+  title,
+  description,
+  empty,
   proposals,
   canUpdate,
   onClose
 }: {
-  open?: boolean;
+  open: boolean;
+  title: string;
+  description: string;
+  empty: string;
   proposals: AccountMatchProposalRow[];
   canUpdate: boolean;
   onClose: () => void;
@@ -695,20 +706,13 @@ function MatchByCodeDrawer({
     >
       <DrawerContent size="sm">
         <DrawerHeader>
-          <DrawerTitle>
-            <Trans>Match by code</Trans>
-          </DrawerTitle>
-          <DrawerDescription>
-            <Trans>
-              Proposed matches where the Carbon account number equals the
-              provider account code exactly.
-            </Trans>
-          </DrawerDescription>
+          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerDescription>{description}</DrawerDescription>
         </DrawerHeader>
         <DrawerBody>
           {proposals.length === 0 ? (
             <div className="flex w-full items-center justify-center py-16 text-sm text-muted-foreground">
-              <Trans>No unmapped accounts match a provider code</Trans>
+              {empty}
             </div>
           ) : (
             <div className="w-full rounded-lg border border-border max-md:border-0 max-md:p-0 max-md:rounded-none">

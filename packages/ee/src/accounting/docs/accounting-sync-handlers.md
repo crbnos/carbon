@@ -20,18 +20,17 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 ## Rules no test proves yet
 
-- Sync cannot be turned on while a required account or a used tax code is unmapped (`update-sync-enabled` in `apps/erp/app/modules/settings/settings.server.ts`). A US QuickBooks company maps sales only (`qboTaxDirections`).
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
-- After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
-- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration (`getPeriodExternalGlSyncReadiness`).
-- Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
+- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
+- A void reaches Rillet and Xero (`pushXeroVoids`), and a refused one parks REMOTE_VOID_REFUSED; Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). QuickBooks voids (`pushQboVoids`, `voidRemotePayment`) are proved in `tests/integration/integrations/accounting-sync/qbo-void.ee.test.ts`.
 
 ## Where to start reading
 
 - What should happen to one entity now: `computeReconcileDecision` (`reconcile.ts`), applied by `reconcileEntities`.
 - The ledger: `enqueueSyncOperations`, `drainSyncOperations`, `getSyncOperationCloseDecision` (`accounting-sync-operations.ts`).
 - Which journals push: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- What must be mapped before sync can be turned on: `loadRequiredMappingAccountIds`, `getUnmappedTaxCodes`. New code that posts a default account adds its use to `DEFAULT_ACCOUNT_USES`.
 - One entity's push or pull: `SyncFactory`, then `BaseEntitySyncer` (`core/types.ts`) and the provider's `entities/` folder.
 - Document lines: `loadBillCostingLines`, `buildSalesDocumentComponents`, `planBillTaxLines`.
 - The crons: the `accounting-*.ts` files beside the ledger.
@@ -40,14 +39,23 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 - Carbon owns everything — every provider forces masters and documents to push only; the provider is a mirror. Provider payments are the one inbound flow; a pull never overwrites a linked record.
 - Events are hints — `events/sync.ts` and the outbound sweep pass refs to the same `reconcileEntities`, which decides from current state, never from the event's change. Webhooks are latency; the pull sweep is inbound correctness; the outbound sweep (`SWEEP_LOOKBACK_DAYS`) is outbound correctness; the journal backfill covers older journals.
-- Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails.
+- Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails. A row that ends as the record's previous one did replaces it (`dropRepeatedOutcomes`).
+- Throttle — a rate limit stops the batch (`stopsBatch`); the drain releases its unfinished rows (`releaseOperations`) and retries after the provider's wait.
 - Create key — every document create takes a `RemoteCreateKey` (`core/create-key.ts`), so a retry finds the first document instead of making a second. `SyncContext.attempted` names the entities an earlier attempt may have created.
+- History send — `accounting-history-sync`, on `HISTORY_SEND_PROVIDERS` only (QuickBooks): from the go-live date (`postingSync.syncFromDate`, stamped there at first sync-on), what `collectHistoryCandidates` lists goes through the reconciler. Only there do unlinked documents, payments and journals dated before go-live wait for it.
+- Family start — `postingSync.familyStartDates`: the day a family last changed mode. On every provider, automatic sync and the history send hold back an unlinked document or payment of that family dated before it (`syncHoldDate`, `reconcileHoldDates`); a payment belongs to the family of the side it settles.
+- Daily summary — journals of one day consolidated into one, on `DAILY_SUMMARY_PROVIDERS` only (Xero); a summary is never dated past the company's today.
+- Pulled payment changed — a provider payment whose total no longer matches what Carbon recorded from it parks PROVIDER_CHANGED (`providerPaymentChange`).
+- Dependency — a record a document needs, pushed first (`ensureDependencySynced`); one that fails parks the document DEPENDENCY_FAILED (`dependencyFailure`).
 - Fenced write — an operation's outcome is written only while its `attemptCount` still matches the claim (`completeOperation`, `failOperation`). Pass the row the claim returned.
 - Versioned link — a push links its mapping with the `updatedAt` it sent (`getPushedVersion`), so an edit made during the push goes out next.
 - Sync switch — `syncEnabled` in the integration's metadata, read only through `isAccountingSyncEnabled`. Not `companyIntegration.active`. While off, only Import customers & vendors runs.
+- Linked organization — the ledger organization the integration's links were made in (`settings.linkedOrganizationId`, `linkedOrganizationId`). A connect to another one keeps it (`metadataOnConnect`), so `pendingOrganizationChange` locks the sync switch, Import and Push until `resetIntegrationLinks` clears the links, the open operations and the tie-out (`clearOrganizationLinks`). Ledgers reuse record ids across organizations, so an old link writes over an unrelated record.
+- Ledger profile — the provider's home currency, multicurrency switch, sales-tax mode and inventory tracking (`getLedgerProfile`, stored as `settings.ledgerProfile` at connect and when sync is turned on). A home currency other than the company's base currency blocks the switch (`syncSwitchBlockers`).
 - Disposition — a journal whose document syncs as a provider document is Excluded as `DOC_BACKED`. `Manual` and `Opening Balance` journals never sync (`syncable: false`). Source types with `defaultEnabled: false` in `POSTING_POLICY` push only when the company turns them on.
 - The accounting cutover — a Provisional or Superseded journal never syncs. Documents sync by their own status: a bill, a charge or an invoice's revenue read needs a Posted journal and parks `UNMAPPED_ACCOUNTS` without one; payments, memos and reimbursements read no journal. Journals the enable rebuilds are recorded Excluded (`keepOutOfProviderSync`).
 - Account-costed replay — a bill, a charge and an invoice's revenue account are replayed from the posted journal, never from today's defaults or the item. Provider items are non-tracked.
+- Bill adjustment — `packages/ee/src/ramp/docs/push-only.md`.
 - Service Revenue — a service job's invoice line takes its posted Service Revenue account (`serviceRevenueAccountId`), not the Sales account.
 - externalIntegrationMapping — the one store of external ids: one row per entity type, entity, integration and company; an external id is unique unless `allowDuplicateExternalId`. Besides the entity types it holds `employeeVendor`, `merchant`, `dimension`, `dimensionValue`, `taxCode`, `salesItem` and `shippingItem` rows.
 - Card charges as provider objects — a Charge with a supplier, or a Credit, syncs as the provider's native card charge (`isDocBackedCharge`) and its journal is `DOC_BACKED`. Payment, Cashback, Repayment and a Charge with no supplier push as journals. A charge's posting and VOID journals are found through journal lines with `documentType` Charge, never `charge.journalId`, so the void is never pushed twice.
@@ -55,29 +63,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 
 ### Provider wire facts
 
-Xero:
-
-- `Idempotency-Key` is forgotten after six minutes, sooner than a Retry. A document an earlier attempt may have created is first looked up by the reference Carbon writes (`recoverInvoice`, `recoverPayment`).
-- A payment's `Account` must be a BANK-type account; a mapped code that is not one parks a Warning (`providers/xero/entities/payment.ts`).
-- `Reference` is dropped on an ACCPAY invoice, so a reimbursement's create recovery keys on `InvoiceNumber` (`providers/xero/entities/reimbursement.ts`).
-
-Rillet:
-
-- A payment body takes `date`, not `payment_date`, which Rillet refuses (`providers/rillet/provider.ts`).
-- There is no org-wide `/bill-payments` feed. `listBillPaymentsUpdatedSince` reads the bills changed since the cursor, then each bill's payments.
-
-QuickBooks Online:
-
-- A repeated `requestid` replays the stored create, even of a record since deleted. A refused create is not stored (`QboCreateRetry`).
-- A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
-- It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
-- With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency. Nothing refuses such a document yet.
-- `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).
-
-Dimensions:
-
-- Rillet sends every dimension on every line and creates a missing Field or value by name (`resolveLineDimensions`, `providers/rillet/entities/shared.ts`).
-- Xero and QuickBooks Online take at most 2 dimension slots (`XERO_MAX_JOURNAL_DIMENSION_SLOTS`, and `maxJournalDimensionSlots` in the QuickBooks provider).
+What Xero, Rillet and QuickBooks Online accept and answer, by provider: `packages/ee/src/accounting/docs/accounting-provider-wire-facts.md`.
 
 ## Never
 

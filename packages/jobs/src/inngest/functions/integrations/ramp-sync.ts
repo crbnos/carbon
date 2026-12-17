@@ -20,8 +20,10 @@ import {
   getRampIntegration,
   pushChartOfAccounts,
   pushCostCenters,
-  pushProjects
+  pushProjects,
+  rampOwnsCodingSurface
 } from "@carbon/ee/ramp.server";
+import type { IntegrationTopology } from "@carbon/ee/sync";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
@@ -35,6 +37,7 @@ import {
   syncRampTransfers
 } from "./ramp-sync-card";
 import { countRampSyncFailures } from "./ramp-sync-observability";
+import { syncRampOrderBills } from "./ramp-sync-order-bills";
 import {
   loadRampOutboundCandidates,
   OUTBOUND_RECONCILE_BATCH_SIZE
@@ -43,6 +46,7 @@ import { pushRampPaymentRequests } from "./ramp-sync-payment-request";
 import { syncRampReimbursements } from "./ramp-sync-reimbursement-family";
 import { syncRampRepayments } from "./ramp-sync-repayment";
 import type { RampSyncContext } from "./ramp-sync-shared";
+import { syncRampVendors } from "./ramp-sync-vendors";
 import { reconcileEntities } from "./reconcile-executor";
 import { resolveSyncProvider } from "./sync-provider";
 import { loadIntegrationTopology } from "./topology";
@@ -104,6 +108,11 @@ export const rampSyncFunction = inngest.createFunction(
       trigger: event.data.reason === "webhook" ? "webhook" : "event"
     };
     const cardLiabilityAccountId = metadata.cardLiabilityAccountId;
+    // Not a step output: the topology holds a function. Steps that run in one
+    // invocation share one load.
+    let topologyLoad: Promise<IntegrationTopology> | undefined;
+    const topology = () =>
+      (topologyLoad ??= loadIntegrationTopology(client, companyId));
     const entityId = metadata.entityId;
 
     // Self-healing, mirroring the accounting outbound sweep: an install that
@@ -174,6 +183,12 @@ export const rampSyncFunction = inngest.createFunction(
       }
     });
 
+    // Before the outbound push, so an order for a supplier that is in Ramp
+    // already goes out on that vendor.
+    const vendorResult = await step.run("ramp-vendors", async () =>
+      syncRampVendors(ctx, ramp, (await topology()).accounting?.integrationId)
+    );
+
     // Outbound correctness, and the other half of `ramp-subscriptions` above.
     // Converging the subscriptions only fixes the NEXT event: a purchase order
     // released or an invoice posted while the rows were missing produced no SYNC
@@ -207,7 +222,6 @@ export const rampSyncFunction = inngest.createFunction(
             };
           }
 
-          const topology = await loadIntegrationTopology(client, companyId);
           const { refs, scanned, skippedReasons } =
             await loadRampOutboundCandidates({
               client,
@@ -227,7 +241,7 @@ export const rampSyncFunction = inngest.createFunction(
               companyId,
               providerId: SpendProviderID.RAMP,
               integrationMetadata: resolved.metadata,
-              topology,
+              topology: await topology(),
               provider: resolved.provider,
               createdBy: ctx.createdBy,
               scope: runId,
@@ -243,6 +257,7 @@ export const rampSyncFunction = inngest.createFunction(
             integration: SpendProviderID.RAMP,
             provider: resolved.provider,
             integrationMetadata: resolved.metadata,
+            topology: await topology(),
             only: resolved.drainOnly
           });
 
@@ -306,9 +321,17 @@ export const rampSyncFunction = inngest.createFunction(
 
     // Bill payments run before charges: a card-paid bill's payment claims its
     // card transactions, so the charge sync does not book them again.
-    const billResult = await step.run("ramp-bills", () =>
-      syncRampBills(ctx, ramp, entityId)
-    );
+    const billResult = await step.run("ramp-bills", async () => {
+      if (rampOwnsCodingSurface(metadata)) {
+        return syncRampBills(ctx, ramp, entityId);
+      }
+      return syncRampOrderBills(
+        ctx,
+        ramp,
+        entityId,
+        (await topology()).accounting?.integrationId
+      );
+    });
     const billPaymentResult = await step.run("ramp-bill-payments", () =>
       syncRampBillPayments(ctx, ramp, entityId)
     );
@@ -344,6 +367,7 @@ export const rampSyncFunction = inngest.createFunction(
       coaResult,
       costCenterResult,
       projectResult,
+      vendorResult,
       outboundResult,
       paymentRequestResult,
       cardResult,
@@ -386,6 +410,7 @@ export const rampSyncFunction = inngest.createFunction(
       chartOfAccounts: coaResult,
       costCenters: costCenterResult,
       projects: projectResult,
+      vendors: vendorResult,
       outbound: outboundResult,
       paymentRequests: paymentRequestResult,
       card: cardResult,

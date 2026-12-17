@@ -29,7 +29,7 @@ import {
   Tr,
   toast
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -37,6 +37,7 @@ import {
   LuArrowUpRight,
   LuCircleSlash,
   LuDownload,
+  LuFilePlus,
   LuRefreshCw,
   LuRotateCw,
   LuScale,
@@ -136,6 +137,8 @@ type SyncActivityProps = {
   tabs?: ReactNode;
   /** The integration whose activity this is — scopes the CSV export. */
   integrationId: string;
+  /** Whether a record deleted in the provider can be created again there. */
+  recreatesDeleted: boolean;
   operations: SyncActivityOperation[];
   count: number;
   status: SyncOperationStatus | null;
@@ -221,6 +224,8 @@ const ENTITY_LABELS: Record<string, string> = {
   syncConfirm: "Ramp Confirmation",
   // One row per Ramp inbound family (the entity id) that could not run.
   rampFamily: "Ramp Sync",
+  // A vendor of Ramp a person has to match, by its id there.
+  rampVendor: "Ramp Vendor",
   billPostingDate: "Bill Posting Date"
 };
 
@@ -251,7 +256,7 @@ type SyncOperationReference = { label: string; recordId: string };
 /**
  * What to show for an operation's record, and where it links: the document
  * number and the Carbon row when the loader resolved one, else the raw id
- * it stored.
+ * it stored, which is a link only when it is Carbon's own.
  */
 function getEntityReference(operation: SyncActivityOperation): {
   label: string;
@@ -259,18 +264,31 @@ function getEntityReference(operation: SyncActivityOperation): {
   path: string | null;
 } {
   const resolved = operation.reference;
-  const pathFn = ENTITY_PATHS[operation.entityType];
-  const recordId = resolved?.recordId ?? operation.entityId;
+  // A push names the Carbon row. A pull names the provider's record, which has
+  // no page in Carbon until it is brought in.
+  const recordId =
+    resolved?.recordId ??
+    (operation.direction === "push-to-accounting" ? operation.entityId : null);
 
   return {
     label: resolved?.label ?? operation.entityId,
     isReadable: resolved !== null,
-    path: pathFn ? pathFn(recordId) : null
+    path: recordId
+      ? (ENTITY_PATHS[operation.entityType]?.(recordId) ?? null)
+      : null
   };
 }
 
+/** The Trigger column in the CSV; `TriggerLabel` is the screen's. */
 export function formatTrigger(trigger: string): string {
+  // Stored for a webhook and for the poll that reads the provider's changes.
+  if (trigger === "webhook") return "Provider change";
   return trigger.charAt(0).toUpperCase() + trigger.slice(1);
+}
+
+function TriggerLabel({ trigger }: { trigger: string }) {
+  if (trigger === "webhook") return <Trans>Provider change</Trans>;
+  return <>{formatTrigger(trigger)}</>;
 }
 
 /**
@@ -293,6 +311,21 @@ function getAvailableTransitions(status: SyncOperationStatus): {
   };
 }
 
+/**
+ * The failure a person resolves by creating the record again, on an
+ * integration that can (`recreatesDeleted`).
+ */
+function canRecreate(
+  operation: SyncActivityOperation,
+  recreatesDeleted: boolean
+): boolean {
+  return (
+    recreatesDeleted &&
+    operation.status === "Failed" &&
+    operation.errorCode === "REMOTE_NOT_FOUND"
+  );
+}
+
 export function SyncActivity({
   tabs,
   integrationId,
@@ -301,7 +334,8 @@ export function SyncActivity({
   status,
   nextCursor,
   lastReconciliation,
-  tieOut
+  tieOut,
+  recreatesDeleted
 }: SyncActivityProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -329,7 +363,11 @@ export function SyncActivity({
       }
     }
   });
-  const isTransitioning = fetcher.state !== "idle";
+  const recreateFetcher = useAction({
+    onSuccess: () => toast.success(t`Queued record for creation in QuickBooks`)
+  });
+  const isTransitioning =
+    fetcher.state !== "idle" || recreateFetcher.state !== "idle";
 
   // The tab's data (operations, tie-out, reconciliation) lives in the
   // route loader, so a manual refresh re-runs the loader in place.
@@ -348,6 +386,16 @@ export function SyncActivity({
       fetcher.submit(formData, { method: "post" });
     },
     [fetcher]
+  );
+
+  const submitRecreate = useCallback(
+    (id: string) => {
+      recreateFetcher.submit(
+        { intent: "recreate-synced-record", id },
+        { method: "post" }
+      );
+    },
+    [recreateFetcher]
   );
 
   const setStatusFilter = useCallback(
@@ -569,7 +617,7 @@ export function SyncActivity({
                         </div>
                       </Td>
                       <Td className="px-4 whitespace-nowrap text-sm">
-                        {formatTrigger(operation.trigger)}
+                        <TriggerLabel trigger={operation.trigger} />
                       </Td>
                       <Td className="px-4 text-right text-sm tabular-nums">
                         {operation.attemptCount}
@@ -595,6 +643,23 @@ export function SyncActivity({
                       </Td>
                       <Td className="px-4" onClick={(e) => e.stopPropagation()}>
                         <HStack className="justify-end gap-0.5">
+                          {canRecreate(operation, recreatesDeleted) && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <IconButton
+                                  aria-label={t`Create again in QuickBooks`}
+                                  icon={<LuFilePlus />}
+                                  variant="ghost"
+                                  size="sm"
+                                  isDisabled={!canUpdate || isTransitioning}
+                                  onClick={() => submitRecreate(operation.id)}
+                                />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <Trans>Create again in QuickBooks</Trans>
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
                           {transitions.retry && (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -690,6 +755,8 @@ export function SyncActivity({
         canUpdate={canUpdate}
         isTransitioning={isTransitioning}
         onTransition={submitTransition}
+        onRecreate={submitRecreate}
+        recreatesDeleted={recreatesDeleted}
         onClose={() => setSelectedId(null)}
       />
     </>
@@ -788,13 +855,30 @@ function ReconciliationDrift({
           <span className="text-xs text-muted-foreground">
             {missingCount > 0 && mismatchCount > 0 ? (
               <Trans>
-                {missingCount} missing journals and {mismatchCount} mismatched
-                months
+                <Plural
+                  value={missingCount}
+                  one="# missing journal"
+                  other="# missing journals"
+                />{" "}
+                and{" "}
+                <Plural
+                  value={mismatchCount}
+                  one="# mismatched month"
+                  other="# mismatched months"
+                />
               </Trans>
             ) : missingCount > 0 ? (
-              <Trans>{missingCount} journals missing in the provider</Trans>
+              <Plural
+                value={missingCount}
+                one="# journal missing in the provider"
+                other="# journals missing in the provider"
+              />
             ) : (
-              <Trans>{mismatchCount} months with mismatched totals</Trans>
+              <Plural
+                value={mismatchCount}
+                one="# month with mismatched totals"
+                other="# months with mismatched totals"
+              />
             )}{" "}
             <Trans>
               — last checked {formatDateTime(lastReconciliation.runAt)}
@@ -898,12 +982,16 @@ function SyncOperationDetailDrawer({
   canUpdate,
   isTransitioning,
   onTransition,
+  onRecreate,
+  recreatesDeleted,
   onClose
 }: {
   operation: SyncActivityOperation | null;
   canUpdate: boolean;
   isTransitioning: boolean;
   onTransition: (ids: string[], to: "Pending" | "Skipped") => void;
+  onRecreate: (id: string) => void;
+  recreatesDeleted: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -956,7 +1044,7 @@ function SyncOperationDetailDrawer({
               )}
             </Detail>
             <Detail label={t`Trigger`}>
-              {formatTrigger(operation.trigger)}
+              <TriggerLabel trigger={operation.trigger} />
             </Detail>
             <Detail label={t`Attempts`}>
               <span className="tabular-nums">{operation.attemptCount}</span>
@@ -1068,6 +1156,16 @@ function SyncOperationDetailDrawer({
         </DrawerBody>
         <DrawerFooter>
           <HStack>
+            {canRecreate(operation, recreatesDeleted) && (
+              <Button
+                variant="secondary"
+                leftIcon={<LuFilePlus />}
+                isDisabled={!canUpdate || isTransitioning}
+                onClick={() => onRecreate(operation.id)}
+              >
+                <Trans>Create again in QuickBooks</Trans>
+              </Button>
+            )}
             {transitions.retry && (
               <Button
                 leftIcon={<LuRotateCw />}

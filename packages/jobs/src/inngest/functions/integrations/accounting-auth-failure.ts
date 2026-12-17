@@ -8,7 +8,9 @@
  * pure decision tests, and @carbon/kv boots @carbon/env on import.
  */
 import type { Database } from "@carbon/database";
+import { getIntegrationConfigById, type IntegrationID } from "@carbon/ee";
 import { AccountingAuthError } from "@carbon/ee/accounting";
+import { getIntegrationServerHooks } from "@carbon/ee/hooks.server";
 import { redis } from "@carbon/kv";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
@@ -64,9 +66,11 @@ async function notifyIntegration(args: {
 /**
  * Record one auth failure against the integration. Below the threshold the
  * configurer is told to reconnect (once a day — every cron hits the same dead
- * token every 30 minutes); at the threshold the integration is deactivated so
- * it stops being swept, and the configurer is told that instead. Reconnecting
- * through the OAuth callback upserts `active: true` again. Never throws.
+ * token every 30 minutes); at the threshold the integration is uninstalled, so
+ * neither a sweep nor a posted document calls the provider with the dead
+ * grant, and the configurer is told that instead. Reconnecting upserts
+ * `active: true` and runs the install hook, which subscribes it again. Never
+ * throws.
  */
 export async function recordIntegrationAuthFailure(
   client: SupabaseClient<Database>,
@@ -77,12 +81,17 @@ export async function recordIntegrationAuthFailure(
   }
 ): Promise<"notified" | "deactivated" | "muted"> {
   const { companyId, providerId, recipientId } = args;
+  const name =
+    getIntegrationConfigById(providerId as IntegrationID)?.name ?? providerId;
   try {
     const counterKey = authFailureCounterKey(companyId, providerId);
     const failures = await redis.incr(counterKey);
     await redis.expire(counterKey, AUTH_FAILURE_COUNTER_TTL_SECONDS);
 
     if (failures >= AUTH_FAILURE_DISABLE_THRESHOLD) {
+      // Before the deactivation: an inactive integration is no longer swept,
+      // so a clean-up that failed after it would never be tried again.
+      await getIntegrationServerHooks(providerId)?.onUninstall?.(companyId);
       const deactivated = await client
         .from("companyIntegration")
         .update({ active: false, updatedAt: new Date().toISOString() })
@@ -100,7 +109,7 @@ export async function recordIntegrationAuthFailure(
         providerId,
         recipientId,
         title: "Accounting integration disabled",
-        body: `${providerId} was disabled after ${failures} consecutive authentication failures — reconnect it in Settings → Integrations to resume sync`
+        body: `${name} was disabled after ${failures} consecutive authentication failures — reconnect it in Settings → Integrations to resume sync`
       });
       return "deactivated";
     }
@@ -118,7 +127,7 @@ export async function recordIntegrationAuthFailure(
       providerId,
       recipientId,
       title: "Accounting integration disconnected",
-      body: `Carbon can no longer authenticate with ${providerId} — reconnect it in Settings → Integrations to resume sync`
+      body: `Carbon can no longer authenticate with ${name} — reconnect it in Settings → Integrations to resume sync`
     });
     return "notified";
   } catch (error) {

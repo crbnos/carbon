@@ -761,6 +761,12 @@ export const syncOperationTransitionValidator = z.object({
   to: z.enum(["Pending", "Skipped"])
 });
 
+/** Create a record again in QuickBooks after it was deleted there. */
+export const recreateSyncedRecordValidator = z.object({
+  intent: z.literal("recreate-synced-record"),
+  id: z.string().min(1)
+});
+
 export const workCenterDeviceUpsertValidator = z.object({
   intent: z.literal("upsert-work-center-device"),
   externalDeviceId: z.string().min(1, { message: "Device is required" }),
@@ -865,10 +871,11 @@ export const accountMappingAiSuggestValidator = z.object({
  * Posting-sync settings persisted (deep-merged) at
  * companyIntegration.metadata.settings.postingSync in the v3 shape. Field
  * semantics mirror @carbon/ee/accounting's PostingSyncSettingsSchema:
- * posting sync is ALWAYS-ON (no master enable, no per-type enable — Manual
- * never syncs per POSTING_POLICY); `sourceTypeConfigs` is a repeated hidden
- * field of "<sourceType>|<granularity>" carrying each non-Manual
- * journal-represented type's granularity; `familyAr`/`familyAp` are the
+ * posting sync has no master enable; `sourceTypeConfigs` is a repeated hidden
+ * field of "<sourceType>|<granularity>" carrying each journal-represented
+ * type that can sync, with "|on" or "|off" after it for a type the company
+ * turns on itself (`defaultEnabled: false` in POSTING_POLICY);
+ * `familyAr`/`familyAp` are the
  * AR/AP representation modes ("journals" is schema-valid but UI-gated until
  * the spec's Phase 4 ships).
  */
@@ -879,7 +886,7 @@ export const postingSyncSettingsValidator = z.object({
       z
         .string()
         .regex(
-          /^[^|]+\|(individual|daily-summary)$/,
+          /^[^|]+\|(individual|daily-summary)(\|(on|off))?$/,
           "Malformed source-type config"
         )
     )
@@ -889,7 +896,20 @@ export const postingSyncSettingsValidator = z.object({
   familyCreditMemo: z.enum(["documents", "journals", "none"]),
   familySupplierCredit: z.enum(["documents", "journals", "none"]),
   periodLockPolicy: z.enum(["park", "redate"]),
-  lockDate: zfd.text(z.string().optional())
+  lockDate: zfd.text(z.iso.date().optional()),
+  syncFromDate: zfd.text(z.iso.date().optional()),
+  paymentDetail: zfd.checkbox(),
+  keepPartyNames: zfd.checkbox(),
+  matchPartiesByEmail: zfd.checkbox(),
+  debitMemos: zfd.checkbox()
+});
+
+/**
+ * Starts an accounting integration fresh with the ledger company it is now
+ * connected to (the banner in the integration drawer header).
+ */
+export const resetIntegrationLinksValidator = z.object({
+  intent: z.literal("reset-integration-links")
 });
 
 /**

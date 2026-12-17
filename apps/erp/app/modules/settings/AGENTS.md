@@ -13,6 +13,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 - Browser flows: `tests/e2e/settings/`; what a test can make and do: `tests/e2e/records/settings/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - The database guards of a base-currency change and of document edits: `tests/integration/sql/base-currency-change.test.sql`, `tests/integration/sql/document-edit-authz.test.sql`.
+- Creating again a record deleted in QuickBooks (`recreateSyncedRecord`): `tests/integration/integrations/accounting-sync/recreate-record.ee.test.ts`.
 - What a backup covers and what a purge removes: `tests/integration/platform/backup-scope.test.ts`, `tests/integration/platform/purge-company.test.ts`.
 
 ## Rules no test proves yet
@@ -23,6 +24,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A company has one template per document type (`upsertDocumentTemplate`).
 - Deactivating an integration runs its uninstall step and drops its cached health (`deactivateCompanyIntegration`).
 - Marking an integration installed never overwrites its stored settings (`markIntegrationInstalled`).
+- An accounting integration's sync switch stays off while it is connected to another ledger company than its links were made in, or to a ledger in another home currency (`setIntegrationSyncEnabled`, `syncSwitchBlockers`).
 - Clearing an item group's planning owner deletes the row (`upsertItemPostingGroupResponsibility`).
 - Writing the missing journals needs Edit on settings and on journal entries (`writeMissingJournals`).
 
@@ -33,8 +35,10 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
+- The language and formats documents print with: `updateCompanyFormats` (`settings.server.ts`), read by `getCompanyFormats` (`@carbon/lib/document-edit.server`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
 - Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
+- An accounting integration's sync switch: the drawer reads `getAccountingSyncState` (`settings.service.ts`); `setIntegrationSyncEnabled` (`settings.server.ts`) refuses on the same building blocks, plus a live read of the ledger profile.
 
 ## Domain terms
 

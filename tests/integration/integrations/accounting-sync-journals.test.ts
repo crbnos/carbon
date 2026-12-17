@@ -7,9 +7,11 @@
 // role. The decisions are tested by value beside the code.
 import type { KyselyDatabase } from "@carbon/database/client";
 import {
+  resolveMemoJournalPartyFromDatabase,
   resolvePostingSyncSettings,
   resolveSyncConfig
 } from "@carbon/ee/accounting";
+import { buildIntegrationTopology } from "@carbon/ee/sync";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
 import {
   drainSyncOperations,
@@ -220,6 +222,54 @@ test("a memo journal and its void name the same party, and no other company's me
   expect(await party(id("their-memo"))).toBeNull();
 });
 
+test("a memo journal whose memo is gone names the party its control account is for", async ({
+  client,
+  company: f,
+  otherCompany
+}) => {
+  await controlAccounts(f);
+  const parties = async (journalId: string) => [
+    await resolveMemoJournalParty(client, {
+      companyId: f.companyId,
+      journalId
+    }),
+    await resolveMemoJournalPartyFromDatabase(f.db, {
+      companyId: f.companyId,
+      journalId
+    })
+  ];
+  const orphan = async (of: Company, name: string, accounts: string[]) => {
+    const journalId = `${f.prefix}-${name}`;
+    for (const accountId of accounts) {
+      await line(of, journalId, {
+        accountId,
+        documentType: "Memo",
+        documentId: `${f.prefix}-deleted`
+      } as never);
+    }
+    return journalId;
+  };
+  const [ar, ap, bank] = [
+    f.account("receivables"),
+    f.account("payables"),
+    f.account("bank")
+  ];
+
+  expect(await parties(await orphan(f, "ar", [bank, ar]))).toEqual([
+    "customer",
+    "customer"
+  ]);
+  expect(await parties(await orphan(f, "ap", [ap, bank]))).toEqual([
+    "supplier",
+    "supplier"
+  ]);
+  expect(await parties(await orphan(f, "none", [bank]))).toEqual([null, null]);
+  expect(await parties(await orphan(otherCompany, "theirs", [ar]))).toEqual([
+    null,
+    null
+  ]);
+});
+
 // ---------------------------------------------------------------------------
 // Charges
 // ---------------------------------------------------------------------------
@@ -360,6 +410,7 @@ async function drainedWhileOff(
     // Nothing is sent: what is claimed fails at its first provider call.
     provider: {} as never,
     integrationMetadata: { settings: { syncEnabled: false } },
+    topology: buildIntegrationTopology([], []),
     only
   });
   const touched = async (company: Company) =>

@@ -52,8 +52,9 @@ export const RAMP_PROVIDER_SCOPES = [
  *
  * `accounting:read` IS kept: Carbon still needs to enumerate the ACTIVE provider's
  * coding surface, and to see which system holds the connection. Every inbound
- * family's scope is dropped except bills — push-only still pulls bill payments,
- * which is how a Carbon invoice learns it was paid.
+ * family's scope is dropped except bills and vendors: push-only pulls bill
+ * payments, which is how a Carbon invoice learns it was paid, and, when their
+ * switches are on, bills for Carbon's orders and vendors as suppliers.
  *
  * NOT requested: `item_receipts:write`. Pushing item receipts was designed and then
  * dropped (2026-09-25) — see `.ai/specs/implemented/2026-09-23-spend-management-push-only-mode.md`

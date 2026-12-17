@@ -26,6 +26,7 @@ import { pushRampPaymentRequests } from "@packages/jobs/src/inngest/functions/in
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { USER, seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
+import { paySupplierInvoice } from "@tests/helpers/documents";
 import { createRamp, rampApi } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
 import { afterEach, beforeEach, describe, vi } from "vitest";
@@ -152,12 +153,13 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
     ...f,
     ...ids,
     ctx,
-    push: () =>
+    push: (codingIdentityIntegrationId?: string) =>
       pushReadyPaymentRequests({
         db: f.db,
         ramp: f.ramp,
         companyId,
-        userId: USER
+        userId: USER,
+        codingIdentityIntegrationId
       }),
     async request(target: PaymentRequestTarget, amount: number) {
       const { request } = await createPaymentRequest(f.db, {
@@ -178,51 +180,8 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
         .where("id", "=", id)
         .executeTakeFirstOrThrow(),
     /** A payment a person entered against the invoice, posted. Returns its id. */
-    async pay(amount: number) {
-      const paymentId = await seedBatch(f, async (trx) => {
-        const payment = await trx
-          .insertInto("payment")
-          .values({
-            paymentId: `PAY-${f.prefix}-hand`,
-            paymentType: "Disbursement",
-            status: "Draft",
-            supplierId,
-            paymentDate: f.today,
-            postingDate: f.today,
-            currencyCode: "USD",
-            exchangeRate: 1,
-            totalAmount: amount,
-            bankAccount: f.account("bank"),
-            companyId,
-            createdBy: USER
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("invoiceSettlement")
-          .values({
-            paymentId: payment.id,
-            targetPurchaseInvoiceId: ids.invoiceId,
-            sourceAmount: amount,
-            appliedAmount: amount,
-            sourceExchangeRate: 1,
-            targetExchangeRate: 1,
-            appliedDate: f.today,
-            companyId,
-            createdBy: USER
-          })
-          .execute();
-        return payment.id;
-      });
-      await postPaymentTransaction(f.db, {
-        type: "post",
-        paymentId,
-        companyId,
-        userId: USER,
-        today: f.today
-      });
-      return paymentId;
-    },
+    pay: (amount: number) =>
+      paySupplierInvoice(f, { supplierId, invoiceId: ids.invoiceId, amount }),
     /** The Sync Activity rows of the company's payment requests. */
     requestWarnings: () =>
       f.db
@@ -311,6 +270,31 @@ describe("pushing Ready requests", () => {
 
     await f.push();
     expect(draftsCreated()).toHaveLength(1);
+  });
+
+  test("codes the draft in the accounts and the account field of the system that holds Ramp's connection", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    await f.mapping.link("account", f.account("payables"), "quickbooks", "33");
+    api.accountFieldId = "QuickbooksCategory";
+    await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+
+    expect(await f.push("quickbooks")).toMatchObject({ failed: [] });
+
+    expect(draftsCreated()[0]!.body).toMatchObject({
+      line_items: [
+        {
+          accounting_field_selections: [
+            {
+              field_external_id: "QuickbooksCategory",
+              field_option_external_id: "33"
+            }
+          ]
+        }
+      ]
+    });
   });
 
   test("adopts the draft Ramp already holds instead of creating another", async ({

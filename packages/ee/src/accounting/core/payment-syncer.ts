@@ -13,16 +13,13 @@ import {
   SETTLEMENT_KEY_SEPARATOR,
   upsertLocalPaymentDraft
 } from "./payment-application";
-import {
-  isPaymentSyncbackEnabled,
-  JournalEntrySyncError,
-  toPostingDateString
-} from "./posting";
+import { isPaymentSyncbackEnabled, toPostingDateString } from "./posting";
 import {
   BaseEntitySyncer,
   type BatchSyncResult,
   type SyncResult,
-  stopsBatch
+  stopsBatch,
+  toSyncResultError
 } from "./types";
 import { withTriggersDisabled } from "./utils";
 
@@ -72,6 +69,8 @@ type PendingPost = {
   paymentRowId: string;
   postAction: "post" | "void" | "none";
   actorId: string;
+  /** A payment Carbon made, linked again: the link carries origin "carbon". */
+  relinked?: boolean;
 };
 
 export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
@@ -109,6 +108,22 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     entityId: string
   ): NormalizedPayment;
 
+  /**
+   * What the provider's payment says beyond the normalized shape. The default
+   * says nothing: the company's bank account and the provider's id stand.
+   *
+   * @param _tx - The open transaction: a second connection taken inside it can
+   * wait for ever on a full pool.
+   */
+  protected async readPaymentDetail(
+    _tx: KyselyTx,
+    _remote: TRemote,
+    _normalized: NormalizedPayment,
+    _remoteId: string
+  ): Promise<{ bankAccount?: string; reference?: string }> {
+    return {};
+  }
+
   // fetchRemote / fetchRemoteBatch / getRemoteUpdatedAt / shouldSync are
   // implemented by concrete providers.
 
@@ -133,7 +148,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
   ): Promise<string> {
     const normalized = this.mapToNormalized(data as TRemote, remoteId);
     const actorId = await this.getDefaultUser(tx);
-    const bankAccount = await this.getBankCashAccount(tx);
+    const detail = await this.readPaymentDetail(
+      tx,
+      data as TRemote,
+      normalized,
+      remoteId
+    );
+    const bankAccount =
+      detail.bankAccount ?? (await this.getBankCashAccount(tx));
 
     const result = await upsertLocalPaymentDraft(tx, {
       providerId: this.provider.id,
@@ -142,16 +164,19 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       bankAccount,
       paymentMappingId: remoteId,
       getNextReadableId: () => this.getNextPaymentReadableId(tx, normalized),
-      normalized
+      normalized: detail.reference
+        ? { ...normalized, reference: detail.reference }
+        : normalized
     });
 
     this.pendingPosts.set(remoteId, {
       paymentRowId: result.paymentRowId,
       postAction: result.postAction,
-      actorId
+      actorId,
+      ...(result.relinkKey ? { relinked: true } : {})
     });
 
-    return result.paymentRowId;
+    return result.relinkKey ?? result.paymentRowId;
   }
 
   // =================================================================
@@ -190,6 +215,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         remoteUpdatedAt,
         lastSyncedAt
       );
+      return;
+    }
+    // Carbon made it: the link keeps origin "carbon", so a later void in
+    // Carbon still reaches the provider.
+    if (this.pendingPosts.get(remoteId)?.relinked) {
+      await txMapping.link("payment", localId, this.provider.id, remoteId, {
+        metadata: { origin: "carbon" }
+      });
       return;
     }
     await super.linkEntities(
@@ -298,7 +331,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
    * config, not the raw `settings.postingSync` fragment, so the gate reads the
    * metadata directly (same keying + caching as the journal-entry syncers).
    */
-  private getIntegrationMetadata(): Promise<unknown> {
+  protected getIntegrationMetadata(): Promise<unknown> {
     if (!this.integrationMetadataPromise) {
       this.integrationMetadataPromise = (async () => {
         const integration = await this.database
@@ -417,8 +450,24 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
   protected supportsPaymentVoidPush = false;
 
   /**
+   * Whether `pushRemotePayment` sends a settlement's discount and write-off
+   * (`PaymentPushContext.discount` / `writeOff`). Off: a payment carrying
+   * either parks Skipped, since a cash-only push leaves the document open in
+   * the provider for the adjusted amount.
+   */
+  protected supportsSettlementAdjustments = false;
+
+  /**
+   * Whether a payment over several documents is sent as one provider payment
+   * instead of one per document.
+   */
+  protected async sendsPaymentsWhole(): Promise<boolean> {
+    return false;
+  }
+
+  /**
    * Provider adapter: create ONE provider payment document for the settled
-   * Carbon document and return its remote id plus the composite entity id the
+   * Carbon document (and `others`, when `sendsPaymentsWhole`) and return its remote id plus the composite entity id the
    * `payment` mapping is stored under (`<invoiceRemoteId>:<paymentRemoteId>` for
    * AR, `bill:<billRemoteId>:<paymentRemoteId>` for AP). Resolves the settled
    * document's remote id and the bank account's provider code itself, throwing a
@@ -426,8 +475,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
    * reached when `supportsPaymentPush` is true.
    */
   protected pushRemotePayment(
-    _context: PaymentPushContext
-  ): Promise<{ remoteId: string; compositeEntityId: string }> {
+    _context: PaymentPushContext,
+    _others?: PaymentPushContext[]
+  ): Promise<{
+    remoteId: string;
+    compositeEntityId: string;
+    /** Kept on the payment mapping and handed back to `voidRemotePayment`. */
+    metadata?: Record<string, unknown>;
+  }> {
     throw new Error(PAYMENT_PULL_ONLY_MESSAGE);
   }
 
@@ -508,11 +563,19 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         };
       }
 
-      const plan = planPaymentPush(entityId, payment, family);
+      const plan = planPaymentPush(entityId, payment, family, {
+        adjustments: this.supportsSettlementAdjustments
+      });
       if ("skip" in plan) return skipped(entityId, plan.skip);
 
-      let firstRemoteId: string | null = null;
-      for (const { key, target, amount } of plan.settlements) {
+      const toSend: { key: string; contexts: PaymentPushContext[] }[] = [];
+      for (const {
+        key,
+        target,
+        amount,
+        discount,
+        writeOff
+      } of plan.settlements) {
         if (!target) {
           return skipped(
             entityId,
@@ -523,29 +586,53 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
             } target`
           );
         }
-        const targetDocumentId = target.id;
-
-        const covered = await this.mappingService.getByEntity(
-          "payment",
+        toSend.push({
           key,
-          this.provider.id
-        );
+          contexts: [
+            {
+              carbonPaymentId: entityId,
+              family,
+              targetEntityType: target.entityType,
+              targetDocumentId: target.id,
+              bankAccountId: payment.bankAccount,
+              amount,
+              discount,
+              writeOff,
+              currencyCode: payment.currencyCode,
+              paidDate: payment.paidDate,
+              reference: payment.reference
+            }
+          ]
+        });
+      }
+      if (
+        toSend.length > 1 &&
+        plan.settlements.every(
+          (settlement) => settlement.target?.entityType !== "reimbursement"
+        ) &&
+        (await this.sendsPaymentsWhole()) &&
+        // One that began as a payment per document is finished that way.
+        !(await this.hasSettlementLinks(toSend.map((item) => item.key)))
+      ) {
+        const contexts = toSend.flatMap((item) => item.contexts);
+        toSend.splice(0, toSend.length, { key: entityId, contexts });
+      }
+
+      let firstRemoteId: string | null = null;
+      const linked = await this.mappingService.getByEntities(
+        "payment",
+        toSend.map((item) => item.key),
+        this.provider.id
+      );
+      for (const { key, contexts } of toSend) {
+        const covered = linked.get(key);
         if (covered?.externalId) {
           firstRemoteId ??= covered.externalId;
           continue;
         }
 
-        const { remoteId, compositeEntityId } = await this.pushRemotePayment({
-          carbonPaymentId: entityId,
-          family,
-          targetEntityType: target.entityType,
-          targetDocumentId,
-          bankAccountId: payment.bankAccount,
-          amount,
-          currencyCode: payment.currencyCode,
-          paidDate: payment.paidDate,
-          reference: payment.reference
-        });
+        const { remoteId, compositeEntityId, metadata } =
+          await this.pushRemotePayment(contexts[0]!, contexts.slice(1));
         firstRemoteId ??= remoteId;
 
         // Stamp origin:"carbon" so a subsequent void of THIS payment echoes
@@ -560,7 +647,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
             key,
             this.provider.id,
             compositeEntityId,
-            { metadata: { origin: "carbon" } }
+            { metadata: { ...metadata, origin: "carbon" } }
           );
         });
       }
@@ -573,25 +660,38 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       };
     } catch (err) {
       if (stopsBatch(err)) throw err;
-      if (err instanceof JournalEntrySyncError) {
-        return {
-          status: "error",
-          action: "none",
-          localId: entityId,
-          error: err.failure
-        };
-      }
       return {
         status: "error",
         action: "none",
         localId: entityId,
-        error: err instanceof Error ? err.message : String(err)
+        error: toSyncResultError(err)
       };
     }
   }
 
+  /**
+   * Whether part of the payment was already sent, one document at a time:
+   * any of its settlement keys is linked. Exact keys, so the mapping's unique
+   * index serves the read.
+   */
+  private async hasSettlementLinks(keys: string[]): Promise<boolean> {
+    const link = await this.database
+      .selectFrom("externalIntegrationMapping")
+      .select("id")
+      .where("companyId", "=", this.companyId)
+      .where("integration", "=", this.provider.id)
+      .where("entityType", "=", "payment")
+      .where("entityId", "in", keys)
+      .limit(1)
+      .executeTakeFirst();
+    return link !== undefined;
+  }
+
   /** Provider-native delete; only adapters opting into void push implement it. */
-  protected async voidRemotePayment(_compositeId: string): Promise<void> {
+  protected async voidRemotePayment(
+    _compositeId: string,
+    _metadata: Record<string, unknown> | null
+  ): Promise<void> {
     throw new Error(
       `Payment void push is not supported by ${this.provider.id}`
     );
@@ -639,7 +739,10 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         (mapping.metadata as Record<string, unknown> | null)?.voided !== true
     );
     for (const mapping of pending) {
-      await this.voidRemotePayment(mapping.externalId);
+      await this.voidRemotePayment(
+        mapping.externalId,
+        mapping.metadata as Record<string, unknown> | null
+      );
     }
     if (pending.length > 0)
       await withTriggersDisabled(this.database, async (tx) => {
@@ -844,7 +947,12 @@ export interface PaymentPushContext {
   targetDocumentId: string;
   /** Carbon account id (payment.bankAccount) the payment clears through. */
   bankAccountId: string;
+  /** The cash applied to the document. */
   amount: number;
+  /** Settlement discount, in the document's currency; 0 unless the provider opts in. */
+  discount: number;
+  /** Amount written off, in the document's currency; 0 unless the provider opts in. */
+  writeOff: number;
   currencyCode: string;
   /** YYYY-MM-DD. */
   paidDate: string;
@@ -885,6 +993,8 @@ export type PaymentPushPlan =
         key: string;
         target: { id: string; entityType: PaymentTargetEntityType } | null;
         amount: number;
+        discount: number;
+        writeOff: number;
       }[];
     };
 
@@ -908,7 +1018,8 @@ export type PaymentPushPlan =
 export function planPaymentPush(
   paymentId: string,
   payment: LocalPaymentForPush,
-  family: "ar" | "ap"
+  family: "ar" | "ap",
+  options: { adjustments?: boolean } = {}
 ): PaymentPushPlan {
   const settlements = [...payment.settlements].sort((a, b) => {
     const aTarget = resolveSettlementTarget(a, family)?.id ?? "";
@@ -920,14 +1031,23 @@ export function planPaymentPush(
       skip: `Payment ${paymentId} has no settlements — nothing to push`
     };
   }
+  const adjusted = settlements.some(
+    (settlement) =>
+      settlement.discountAmount !== 0 || settlement.writeOffAmount !== 0
+  );
+  if (adjusted && !options.adjustments) {
+    return {
+      skip: `Payment ${paymentId} carries a discount or write-off — outbound push of adjusted payments is not supported in v1`
+    };
+  }
   if (
     settlements.some(
       (settlement) =>
-        settlement.discountAmount !== 0 || settlement.writeOffAmount !== 0
+        !(settlement.discountAmount >= 0) || !(settlement.writeOffAmount >= 0)
     )
   ) {
     return {
-      skip: `Payment ${paymentId} carries a discount or write-off — outbound push of adjusted payments is not supported in v1`
+      skip: `Payment ${paymentId} has a negative or unreadable discount or write-off`
     };
   }
   if (settlements.some((s) => s.sourcePaymentId !== null)) {
@@ -992,7 +1112,9 @@ export function planPaymentPush(
             ? paymentId
             : `${paymentId}${SETTLEMENT_KEY_SEPARATOR}${target?.id}`,
         target,
-        amount: settlement.sourceAmount
+        amount: settlement.sourceAmount,
+        discount: settlement.discountAmount,
+        writeOff: settlement.writeOffAmount
       };
     })
   };

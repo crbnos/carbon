@@ -43,6 +43,7 @@ import {
   getSyncOperationActor,
   type SyncOperationRequest
 } from "./accounting-sync-operations";
+import { loadIntegrationTopology } from "./topology";
 
 const log = getLogger("jobs", "sync-external-accounting");
 
@@ -241,7 +242,8 @@ export const syncExternalAccountingFunction = inngest.createFunction(
         companyId: payload.companyId,
         integration: payload.provider,
         provider,
-        integrationMetadata: integration.metadata
+        integrationMetadata: integration.metadata,
+        topology: await loadIntegrationTopology(client, payload.companyId)
       });
     })) as DrainSummary;
 

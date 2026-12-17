@@ -7,6 +7,9 @@ import type { Qbo } from "../../models";
 import {
   buildQboPaymentSyncChange,
   getQboPaymentLinkedDocuments,
+  carbonPaymentIdFromNote,
+  carbonPaymentNote,
+  goLiveHoldDate,
   normalizeQboPayment,
   parseQboPaymentSyncEntityId,
   type QboPayment,
@@ -233,5 +236,59 @@ describe("QboPaymentSyncer.fetchRemote tombstone (hard delete → void)", () => 
     expect(normalized.documentRemoteId).toBe("bill-9");
     expect(normalized.amount).toBe(0);
     expect(normalized.linkedDocuments).toBeUndefined();
+  });
+});
+
+// A settled document dated before the go-live date, or before its family
+// began syncing, is the ledger's already: pushed with its payment it would be
+// counted twice.
+describe("goLiveHoldDate", () => {
+  const settings = {
+    syncFromDate: "2026-11-01",
+    familyStartDates: { ap: "2026-11-15" }
+  };
+
+  it.each([
+    {
+      case: "a bill dated before its family began names that start",
+      family: "ap" as const,
+      postingDate: "2026-11-10",
+      held: "2026-11-15"
+    },
+    {
+      case: "an invoice dated before the go-live date names it",
+      family: "ar" as const,
+      postingDate: "2026-10-31",
+      held: "2026-11-01"
+    },
+    {
+      case: "an invoice dated on the go-live date goes",
+      family: "ar" as const,
+      postingDate: "2026-11-01",
+      held: null
+    },
+    {
+      case: "a document with no posting date goes",
+      family: "ap" as const,
+      postingDate: null,
+      held: null
+    }
+  ])("$case", ({ family, postingDate, held }) => {
+    expect(goLiveHoldDate({ settings, family, postingDate })).toBe(held);
+  });
+});
+
+describe("Carbon payment note", () => {
+  // A pull of a payment Carbon made, after its link was cleared, recorded
+  // the cash again: the note lets the pull link it instead.
+  it("names the Carbon payment and reads back from QuickBooks", () => {
+    expect(
+      carbonPaymentIdFromNote(carbonPaymentNote("dcb7kaci60h0l5nb3pr0"))
+    ).toBe("dcb7kaci60h0l5nb3pr0");
+  });
+
+  it("reads nothing from a note someone wrote in QuickBooks", () => {
+    expect(carbonPaymentIdFromNote("Paid by check 1042")).toBeNull();
+    expect(carbonPaymentIdFromNote(undefined)).toBeNull();
   });
 });

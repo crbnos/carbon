@@ -23,6 +23,7 @@ import {
   upsertAccountMappings,
   type XeroProvider
 } from "@carbon/ee/accounting";
+import { buildIntegrationTopology } from "@carbon/ee/sync";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -420,7 +421,8 @@ async function connectXero(
         companyId: f.companyId,
         integration: "xero",
         provider,
-        integrationMetadata: metadata
+        integrationMetadata: metadata,
+        topology: buildIntegrationTopology([], [])
       }),
     operation: async (id: string) => {
       const { data } = await getSyncOperationsByIds(client, {

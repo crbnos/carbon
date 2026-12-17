@@ -11,6 +11,7 @@ import {
   resolveTemplate,
   templateShowsThumbnails
 } from "@carbon/documents/template";
+import { withFormatOverrides } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -21,7 +22,11 @@ import {
   withEmailLogos,
   withPdfLogos
 } from "./document-data.server";
-import { getCompanyTemplate, getPrintedTemplate } from "./document-edit.server";
+import {
+  getCompanyFormats,
+  getCompanyTemplate,
+  getPrintedDocument
+} from "./document-edit.server";
 import { loadTaxSummary } from "./sales-invoice-tax-summary.server";
 
 export { loadTaxSummary };
@@ -39,7 +44,7 @@ type SalesInvoiceEmailProps = Parameters<typeof SalesInvoiceEmail>[0];
  */
 export type SalesInvoiceDocument = {
   pdfProps: SalesInvoicePDFProps;
-  email: Omit<SalesInvoiceEmailProps, "recipient" | "sender" | "locale">;
+  email: Omit<SalesInvoiceEmailProps, "recipient" | "sender">;
   invoiceReadableId: string;
   fileName: string;
 };
@@ -113,19 +118,11 @@ export async function loadSalesInvoiceDocument(args: {
   companyId: string;
   companyGroupId: string;
   invoiceId: string;
-  locale: string;
   /** Draft edits to preview; omitted, the saved ones are read. */
   edit?: DocumentEdit | null;
 }): Promise<SalesInvoiceDocument> {
-  const {
-    client,
-    taxClient,
-    companyId,
-    companyGroupId,
-    invoiceId,
-    locale,
-    edit
-  } = args;
+  const { client, taxClient, companyId, companyGroupId, invoiceId, edit } =
+    args;
 
   const [
     {
@@ -141,7 +138,7 @@ export async function loadSalesInvoiceDocument(args: {
     salesInvoiceLines,
     salesInvoiceLocations,
     salesInvoiceShipment,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     loadCompanyInvoiceData(client, companyId),
     client
@@ -170,7 +167,7 @@ export async function loadSalesInvoiceDocument(args: {
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .single(),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "salesInvoice", documentId: invoiceId },
       edit
@@ -324,7 +321,7 @@ export async function loadSalesInvoiceDocument(args: {
   const pdfProps: SalesInvoicePDFProps = {
     company: pdfCompany,
     companySettings: companySettings.data,
-    locale,
+    formats,
     currencyDecimals,
     meta: {
       author: "Carbon",
@@ -358,6 +355,7 @@ export async function loadSalesInvoiceDocument(args: {
     pdfProps,
     email: {
       company: emailCompany,
+      formats,
       currencyDecimals,
       salesInvoice: salesInvoice.data,
       salesInvoiceLines: lines,
@@ -409,11 +407,9 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
   taxClient: Client;
   companyId: string;
   companyGroupId: string;
-  locale: string;
   invoice: UnsavedSalesInvoice;
 }): Promise<{ pdfProps: SalesInvoicePDFProps; fileName: string }> {
-  const { client, taxClient, companyId, companyGroupId, locale, invoice } =
-    args;
+  const { client, taxClient, companyId, companyGroupId, invoice } = args;
 
   const [
     companyData,
@@ -422,6 +418,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
     location,
     contact,
     currency,
+    companyFormats,
     templateConfig
   ] = await Promise.all([
     loadCompanyInvoiceData(client, companyId),
@@ -460,8 +457,13 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
       .eq("code", invoice.currencyCode)
       .eq("companyGroupId", companyGroupId)
       .maybeSingle(),
+    getCompanyFormats(client, companyId),
     getCompanyTemplate(client, { companyId, documentType: "salesInvoice" })
   ]);
+  const formats = withFormatOverrides(
+    companyFormats,
+    templateConfig.settings.formats
+  );
 
   const { company, companySettings, arBillingAddress, terms } = companyData;
   // A failed address or contact read would print an invoice with no Bill To.
@@ -601,7 +603,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
   const pdfProps: SalesInvoicePDFProps = {
     company: pdfCompany,
     companySettings: companySettings.data,
-    locale,
+    formats,
     currencyDecimals: currency.data?.decimalPlaces ?? null,
     meta: {
       author: "Carbon",

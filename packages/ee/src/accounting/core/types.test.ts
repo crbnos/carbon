@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { JournalEntrySyncError } from "./posting";
 import {
   BaseEntitySyncer,
+  dependencyFailure,
   getPushedVersion,
   type RemoteUpsertOutcome,
   type SyncContext,
@@ -140,4 +141,72 @@ it("keeps a structured failure whole and flattens anything else to its message",
   );
   expect(toSyncResultError(new Error("boom"))).toBe("boom");
   expect(toSyncResultError("boom")).toBe("boom");
+});
+
+describe("dependencyFailure", () => {
+  // Live: "Dependency failed: Could not sync customer cust_…. Error:
+  // [object Object]", Failed, with the customer's own reason lost.
+  it("parks a document with the reason the record it needs did not sync", () => {
+    expect(
+      dependencyFailure({
+        type: "customer",
+        localId: "cust_1",
+        skipped: false,
+        cause: {
+          errorCode: "NAME_EXISTS",
+          message:
+            'QuickBooks Online already has an entity named "Books by Bessie"',
+          warning: true
+        }
+      })
+    ).toEqual({
+      errorCode: "DEPENDENCY_FAILED",
+      warning: true,
+      message:
+        'Cannot sync until customer cust_1 syncs: QuickBooks Online already has an entity named "Books by Bessie"',
+      metadata: {
+        dependencyType: "customer",
+        dependencyId: "cust_1",
+        causeErrorCode: "NAME_EXISTS"
+      }
+    });
+  });
+
+  it("fails, rather than parks, on a dependency's transient failure", () => {
+    expect(
+      dependencyFailure({
+        type: "customer",
+        localId: "cust_1",
+        skipped: false,
+        cause: "[quickbooks] create customer failed: 503"
+      })
+    ).toMatchObject({ errorCode: "DEPENDENCY_FAILED", warning: false });
+  });
+
+  it("passes a refused connection through as the document's own failure", () => {
+    const refused = {
+      errorCode: "AUTH_REVOKED" as const,
+      message: "The connection was revoked",
+      warning: true
+    };
+    expect(
+      dependencyFailure({
+        type: "customer",
+        localId: "cust_1",
+        skipped: false,
+        cause: refused
+      })
+    ).toBe(refused);
+  });
+
+  it("says when the record's sync is turned off", () => {
+    expect(
+      dependencyFailure({
+        type: "invoice",
+        localId: "inv_1",
+        skipped: true,
+        cause: undefined
+      }).message
+    ).toBe("Cannot sync until invoice inv_1 syncs: its sync is turned off");
+  });
 });

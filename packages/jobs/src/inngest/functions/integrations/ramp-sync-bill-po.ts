@@ -16,15 +16,18 @@ export async function buildRampBillPurchaseOrderLines(
 ) {
   const po = await tx
     .selectFrom("purchaseOrder")
-    .selectAll()
-    .where("id", "=", args.purchaseOrderId!)
-    .where("companyId", "=", args.companyId)
-    .forUpdate()
+    .innerJoin("company", "company.id", "purchaseOrder.companyId")
+    .selectAll("purchaseOrder")
+    .select("company.baseCurrencyCode")
+    .where("purchaseOrder.id", "=", args.purchaseOrderId!)
+    .where("purchaseOrder.companyId", "=", args.companyId)
+    .forUpdate("purchaseOrder")
     .executeTakeFirst();
   if (
     !po ||
     po.supplierId !== args.supplierId ||
-    po.currencyCode !== args.currencyCode
+    // An order with no currency is in the company's own.
+    (po.currencyCode ?? po.baseCurrencyCode) !== args.currencyCode
   ) {
     throw new Error(
       "Mapped purchase order supplier or currency does not match the Ramp bill"
@@ -129,7 +132,6 @@ export async function buildRampBillPurchaseOrderLines(
       locationId: delivery?.locationId,
       shippingMethodId: delivery?.shippingMethodId,
       shippingTermId: delivery?.shippingTermId,
-      deliveryDate: delivery?.deliveryDate,
       ...(delivery?.incoterm ? { incoterm: delivery.incoterm } : {}),
       ...(delivery?.incotermLocation
         ? { incotermLocation: delivery.incotermLocation }

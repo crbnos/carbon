@@ -12,7 +12,6 @@ export function HeaderBlock({ data }: { data: PackingSlipData }) {
       title={data.documentTitle}
       documentId={data.documentNumber}
       date={data.shipment?.postingDate}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

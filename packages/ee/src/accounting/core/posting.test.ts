@@ -12,6 +12,7 @@ import {
   getDailyConsolidationNarration,
   getDimensionTupleKey,
   getJournalEntrySyncEntityId,
+  getJournalPostingPolicyDecision,
   getPostingSyncSourceTypeSkipReason,
   getZeroJournalSkipReason,
   isJournalEntrySyncFailure,
@@ -19,13 +20,15 @@ import {
   isZeroJournal,
   JournalEntrySyncError,
   netJournalLinesPerAccount,
-  type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
+  type PostingSyncSettings,
+  providerAuthFailure,
   resolvePostingSyncSettings,
   runJournalEntryPreflight,
   toDebitSignedAmount
 } from "./posting";
 import type { Accounting } from "./types";
+import { AccountingApiError, AccountingAuthError } from "./utils";
 
 // ── Daily-consolidation aggregation ────────────────────────────────────────
 // One aggregated journal per posting date: signed amounts summed per account
@@ -336,7 +339,8 @@ describe("runJournalEntryPreflight — dimension rule", () => {
   const baseArgs = {
     accountCodesById,
     controlAccountIds: new Set<string>(),
-    lockDate: null
+    lockDate: null,
+    today: "2026-12-07"
   };
   const dimensionedJournal = journal("j1", "2026-07-08", [
     { accountId: "acct_a", amount: 100, dimensions: [ATLANTA] },
@@ -662,7 +666,8 @@ const passingPreflightArgs = () => ({
   accountCodesById: ACCOUNT_CODES,
   controlAccountIds: new Set<string>(),
   lockDate: null,
-  settings: makeSettings()
+  settings: makeSettings(),
+  today: "2026-12-07"
 });
 
 describe("runJournalEntryPreflight", () => {
@@ -813,7 +818,8 @@ describe("period-lock date helpers", () => {
       evaluatePeriodLock({
         postingDate: "2026-07-01",
         lockDate: "2026-07-01",
-        policy: "park"
+        policy: "park",
+        today: "2026-12-07"
       })
     ).toEqual({ locked: true, policy: "park", lockDate: "2026-07-01" });
 
@@ -821,7 +827,8 @@ describe("period-lock date helpers", () => {
       evaluatePeriodLock({
         postingDate: "2026-07-02",
         lockDate: "2026-07-01",
-        policy: "park"
+        policy: "park",
+        today: "2026-12-07"
       })
     ).toEqual({ locked: false });
 
@@ -829,8 +836,103 @@ describe("period-lock date helpers", () => {
       evaluatePeriodLock({
         postingDate: "2026-07-01",
         lockDate: null,
-        policy: "park"
+        policy: "park",
+        today: "2026-12-07"
       })
     ).toEqual({ locked: false });
+  });
+
+  // Lock date 2026-12-07, today 2026-12-07: re-dating to 2026-12-08 would
+  // date the journal tomorrow, after its own later reversal.
+  it.each([
+    [
+      "re-dates to the day after the lock",
+      "2026-12-08",
+      {
+        locked: true,
+        policy: "redate",
+        lockDate: "2026-12-07",
+        pushDate: "2026-12-08"
+      }
+    ],
+    [
+      "parks a re-date that would land after today",
+      "2026-12-07",
+      {
+        locked: true,
+        policy: "park",
+        lockDate: "2026-12-07",
+        redateAfterToday: "2026-12-08"
+      }
+    ]
+  ] as const)("%s", (_, today, expected) => {
+    expect(
+      evaluatePeriodLock({
+        postingDate: "2026-12-01",
+        lockDate: "2026-12-07",
+        policy: "redate",
+        today
+      })
+    ).toEqual(expected);
+  });
+});
+
+describe("providerAuthFailure", () => {
+  const apiError = (statusCode: number) =>
+    new AccountingApiError("quickbooks", "query TaxCode", {
+      statusCode,
+      statusText: "refused"
+    });
+
+  // A revoked grant read as "Cannot read QuickBooks tax configuration"
+  // (UNMAPPED_TAX_CODES), sending the user to the Tax Rates tab.
+  it.each([
+    [
+      "a rejected refresh",
+      new AccountingAuthError("quickbooks", 400, "invalid_grant"),
+      "AUTH_REVOKED"
+    ],
+    ["a 401", apiError(401), "AUTH_REVOKED"],
+    ["a 403", apiError(403), "AUTH_FORBIDDEN"]
+  ])("files %s as a refused connection", (_, error, errorCode) => {
+    expect(providerAuthFailure(error)?.errorCode).toBe(errorCode);
+  });
+
+  it("leaves any other failure to the record", () => {
+    expect(providerAuthFailure(apiError(400))).toBeNull();
+    expect(providerAuthFailure(new Error("boom"))).toBeNull();
+  });
+});
+
+// Another system posts the bills (ap is "none"). The caller marks the journals
+// that go out as a bill adjustment, the void of one already sent included
+// after Bill adjustments is turned off; the switch is not read again here.
+describe("a journal of a bill another system posted", () => {
+  const decide = (externalBill: boolean) =>
+    getJournalPostingPolicyDecision({
+      sourceType: "Purchase Invoice",
+      docSync: { invoiceEnabled: true, billEnabled: true },
+      settings: asCarbonOwnedSettings(
+        resolvePostingSyncSettings({
+          settings: {
+            postingSync: {
+              enabled: true,
+              families: { ar: "documents", ap: "none" }
+            }
+          }
+        })
+      ),
+      externalBill
+    });
+
+  it("goes out on its own when the caller marks it", () => {
+    expect(decide(true)).toEqual({ kind: "push", granularity: "individual" });
+  });
+
+  it("stays out with its family otherwise", () => {
+    expect(decide(false)).toMatchObject({
+      kind: "exclude",
+      reason: "FAMILY_OFF"
+    });
   });
 });

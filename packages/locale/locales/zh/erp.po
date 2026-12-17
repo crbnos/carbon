@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# 步骤} other {# 步骤}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# 个启用的方法有物料没有拉取来源} other {# 个启用的方法有物料没有拉取来源}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount}个月的总计不匹配"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr "{mismatchCount, plural, one {# 个月的合计不一致} other {# 个月的合计不一致}}"
 
 msgid "{missing} missing"
 msgstr "缺少 {missing}"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "提供商中缺少{missingCount}个凭证"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr "{missingCount, plural, one {服务商中缺少 # 张凭证} other {服务商中缺少 # 张凭证}}"
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "缺少{missingCount}个凭证，{mismatchCount}个月的总计不匹配"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr "{missingCount, plural, one {缺少 # 张凭证} other {缺少 # 张凭证}}，{mismatchCount, plural, one {# 个月不一致} other {# 个月不一致}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
@@ -2199,6 +2199,9 @@ msgstr "租赁必须采用公司基础货币才能激活。"
 msgid "A line settles more than its invoice's open balance"
 msgstr "某行结算金额超过其发票的未结余额"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr "已关联的客户或供应商名称如果仅大小写或空格不同，则保持 QuickBooks 中的名称。"
+
 msgid "A linked element changed. Review the link."
 msgstr "关联元素已更改。评审链接。"
 
@@ -2242,6 +2245,9 @@ msgstr "物料申请的状态变更"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "一个测量仪器（游标卡尺、千分尺、塞规、CMM）作为记录进行追踪，并按照周期性校准计划进行维护。"
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr "增加客户欠款或您欠供应商款项的备忘单，会作为日记账分录发送到 QuickBooks。"
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "方法版本需要在每个物料上设置取货存储单元，才能启用。"
@@ -2308,6 +2314,9 @@ msgstr "零件包含可以购买或制造的特定项目的信息。"
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "此步骤中的零件放置后可能会翻倒 — 考虑使用工装夹具或另一个人员。"
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "来自 QuickBooks 的付款保留其存入账户和支票号码。来自 Carbon 的付款保留其参考号，并将其所有发票作为一笔 QuickBooks 付款结清。"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "用于标注的 PDF 图纸或 STEP 模型。点击选择文件。"
@@ -3203,6 +3212,9 @@ msgstr "激活费 · 我们建议"
 
 msgid "Active"
 msgstr "启用"
+
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr "未关联的启用客户和供应商会在服务商中创建。请先导入，以关联服务商中已有的记录。"
 
 msgid "Active Jobs"
 msgstr "启用的工单"
@@ -4193,6 +4205,9 @@ msgstr "同时通知"
 msgid "Always"
 msgstr "始终"
 
+msgid "Always on"
+msgstr "始终开启"
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "始终发送 — 每个通知都显示在铃声菜单中。"
 
@@ -4365,6 +4380,9 @@ msgstr "您的公司已经有导出操作正在进行。请在操作结束后重
 
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "当工作流到达该步骤时，Carbon向您的系统发送的HTTPS请求，携带您配置的任何标头和请求体。"
+
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "导入的客户或供应商如果名称均不匹配，则关联到联系人电子邮件相同的唯一 Carbon 记录。"
 
 msgid "An inactive group's members are planned on their own"
 msgstr "已停用的小组成员被单独计划"
@@ -5871,6 +5889,9 @@ msgstr "自动成本更新"
 msgid "Automatic Lead Time Updates"
 msgstr "自动提前期更新"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "自动更新"
 
@@ -7115,6 +7136,9 @@ msgstr "Carbon + 你"
 
 msgid "Carbon account"
 msgstr "Carbon 账户"
+
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr "Carbon 会清除与上一家公司的客户、供应商、物料、单据、账户、税码和维度的关联，跳过该公司未完成的同步操作，并删除其对账结果。之后您需要重新映射账户和税码。此操作无法撤销。"
 
 msgid "Carbon client is not available"
 msgstr "Carbon 客户端不可用"
@@ -8665,6 +8689,9 @@ msgstr "工作流连接之前需要额外权限。重新连接以授予权限—
 msgid "Connected to"
 msgstr "连接到"
 
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr "所连接的公司与 Carbon 关联所属的公司不同。"
+
 msgid "Connection"
 msgstr "连接"
 
@@ -9570,6 +9597,9 @@ msgstr "无法保存 Onshape Government 连接"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "无法保存 Onshape V2 Government 连接"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr "无法保存 QuickBooks 连接"
+
 msgid "Couldn't save the Ramp connection"
 msgstr "无法保存 Ramp 连接"
 
@@ -9691,6 +9721,9 @@ msgstr "创建账户"
 
 msgid "Create adjusting entry"
 msgstr "创建调整分录"
+
+msgid "Create again in QuickBooks"
+msgstr "在 QuickBooks 中重新创建"
 
 msgid "Create an account"
 msgstr "创建账户"
@@ -10461,6 +10494,9 @@ msgstr "客户"
 msgid "Customers"
 msgstr "客户"
 
+msgid "Customers to create"
+msgstr "待创建的客户"
+
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "设为 {fromCode} 的客户、供应商、供应商零件和银行账户。其余则移动至 {toCode}。"
 
@@ -10568,6 +10604,9 @@ msgstr "到期日期"
 
 msgid "Date Due"
 msgstr "到期日期"
+
+msgid "Date format"
+msgstr "日期格式"
 
 msgid "Date from"
 msgstr "开始日期"
@@ -11967,6 +12006,9 @@ msgstr "文件内容"
 
 msgid "Document Control"
 msgstr "文件控制"
+
+msgid "Document Language and Formats"
+msgstr "文档语言和格式"
 
 msgid "Document template"
 msgstr "文档模板"
@@ -14985,6 +15027,12 @@ msgstr "FLSA 状态"
 msgid "Focus on {label}"
 msgstr "专注于 {label}"
 
+msgid "Follow company ({example})"
+msgstr "跟随公司设置（{example}）"
+
+msgid "Follow template ({example})"
+msgstr "跟随模板（{example}）"
+
 msgid "Follows"
 msgstr "跟随"
 
@@ -15615,6 +15663,9 @@ msgstr "上线和验收"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "上线和验收签字"
+
+msgid "Go-live date"
+msgstr "上线日期"
 
 msgid "Go-Live Date"
 msgstr "上线日期"
@@ -17801,8 +17852,14 @@ msgstr "仅保留符合以下条件的{entityName}…"
 msgid "Keep Open"
 msgstr "保持未结"
 
+msgid "Keep payment detail"
+msgstr "保留付款明细"
+
 msgid "Keep picking"
 msgstr "继续拣货"
+
+msgid "Keep QuickBooks names"
+msgstr "保留 QuickBooks 名称"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "更新计划时是否保留您的数量和日期？"
@@ -17980,6 +18037,9 @@ msgstr "人工保修结束"
 
 msgid "Language"
 msgstr "语言"
+
+msgid "Language and formats"
+msgstr "语言和格式"
 
 msgid "Large"
 msgstr "大"
@@ -19178,6 +19238,9 @@ msgstr "映射科目"
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "将每个 Carbon 税码分别映射到服务商税率，销售和采购各映射一次。推送的单据将使用 Carbon 的税额及映射后的税率。反向征税税码在销售时不收取税款，因此请将其映射到 0% 税率，例如零税率欧盟内销售；其采购单据不含税，无需税率。"
 
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr "将每个 Carbon 税码映射到服务商税率。推送的销售单据将使用 Carbon 的税额及映射后的税率。"
+
 msgid "Map Extracted Invoice Lines"
 msgstr "映射提取的发票行项目"
 
@@ -19199,8 +19262,8 @@ msgstr "请为销售映射“无税码（免税或不应税）”行。在此之
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "在 {providerName} 集成设置中映射这些账户并重新拉取，或在下方输入它们的余额。"
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "将您的会计科目表映射到提供商的。过账默认账户和费用账户标记为必需；已过账凭证使用映射的提供商账户代码进行推送。"
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr "将您的会计科目表映射到服务商的科目表。同步单据和凭证所用的账户标记为“必需”。其他账户在映射之前只会阻止使用它的记录。"
 
 msgid "Map your current process, systems, and data"
 msgstr "映射您当前的流程、系统和数据"
@@ -19339,11 +19402,17 @@ msgstr "匹配任意项 (OR)"
 msgid "Match by code"
 msgstr "按代码匹配"
 
+msgid "Match by email on import"
+msgstr "导入时按电子邮件匹配"
+
 msgid "Match by name"
 msgstr "按名称匹配"
 
 msgid "Match by rate"
 msgstr "按税率匹配"
+
+msgid "Match by type"
+msgstr "按类型匹配"
 
 msgid "Match columns"
 msgstr "匹配列"
@@ -20040,6 +20109,9 @@ msgstr "移动实体"
 msgid "Move entities…"
 msgstr "移动实体…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "移动到"
 
@@ -20051,6 +20123,9 @@ msgstr "从子装配移出"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "将部分数量移动到新的处置行，以便MRB可以分别决定每一部分（例如报废部分、返工部分）。"
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "在停用前，将这些工序移到另一个工作中心或完成它们。"
@@ -22020,6 +22095,9 @@ msgstr "还没有单位。在启用协议前，从单位列表中添加一个车
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "还没有设备。添加本协议租赁的设备。"
 
+msgid "No unmapped accounts match a provider account type"
+msgstr "没有未映射的账户与服务商的账户类型匹配"
+
 msgid "No unmapped accounts match a provider code"
 msgstr "没有未映射的账户与提供商代码匹配"
 
@@ -22503,6 +22581,9 @@ msgstr "数字"
 
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "按采购订单及收货日期为每个生产批次编号，例如 PO000123-20261116。同一天的第二次到货编号加 -2。"
+
+msgid "Number format"
+msgstr "数字格式"
 
 msgid "Number of inventory units per purchase unit"
 msgstr "每个采购件的库存件数"
@@ -24167,6 +24248,9 @@ msgstr "PDF 预览"
 msgid "PDF Watermark"
 msgstr "PDF 水印"
 
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF 和发送 PDF 的电子邮件按此格式显示日期和数字。文档模板或单个文档可以使用自己的设置。"
+
 msgid "Peg"
 msgstr "需求挂钩"
 
@@ -24855,8 +24939,11 @@ msgstr "过账人"
 msgid "Posted hours"
 msgstr "已过账工时"
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "具有这些来源类型的已过账凭证始终同步。每日汇总将一天的凭证按账户分组为一个供应商条目。"
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
+msgstr "已开启类型的已过账凭证会同步到服务商，每张凭证对应一条记录。"
+
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr "已开启类型的已过账凭证会同步到服务商。每日汇总将一天的凭证按账户合并为服务商中的一条记录。"
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "过账一次，已更正{corrections}次。"
@@ -25569,6 +25656,9 @@ msgstr "提供商账户"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} 的服务商账户"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "提供商选项"
 
@@ -26086,8 +26176,32 @@ msgstr "排队中 {count} 个同步操作用于同步"
 msgid "Queued finish"
 msgstr "排队完成日期"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "排队中同步操作用于同步"
+
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr "QuickBooks 已授权此连接，但保存失败。请重新连接。"
+
+msgid "QuickBooks denied the connection"
+msgstr "QuickBooks 拒绝了连接"
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr "QuickBooks 未返回授权代码"
+
+msgid "QuickBooks isn't configured"
+msgstr "QuickBooks 未配置"
+
+msgid "QuickBooks options"
+msgstr "QuickBooks 选项"
+
+msgid "QuickBooks rejected the authorization"
+msgstr "QuickBooks 拒绝了授权"
+
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "今晚车间很安静，{name}。"
@@ -26716,6 +26830,9 @@ msgstr "记录已移动"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "记录将显示为纯文本。在「高级」下设置 {siblingLabel} 为 {0} 以将其转换为链接。"
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "重新核算成本"
@@ -27669,6 +27786,9 @@ msgstr "需要双因素认证"
 msgid "Required"
 msgstr "必需"
 
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr "这些必需账户的类型在服务商中只有一个账户。在您确认之前不会保存任何内容。"
+
 msgid "Required Action"
 msgstr "必需操作"
 
@@ -28020,6 +28140,9 @@ msgstr "返回至国家"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "返回集成并重新连接Onshape。"
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr "返回集成页面并重新连接 QuickBooks。"
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "返回集成页面并重新连接 Ramp。"
@@ -29779,6 +29902,9 @@ msgstr "发送"
 msgid "Send all to"
 msgstr "全部发送至"
 
+msgid "Send debit memos"
+msgstr "发送借项通知单"
+
 msgid "Send error"
 msgstr "发送错误"
 
@@ -30297,6 +30423,9 @@ msgstr "共享章节（已删除）"
 
 msgid "Shared Sections"
 msgstr "共享部分"
+
+msgid "Shared with {sharedLabel}"
+msgstr "与 {sharedLabel} 共用"
 
 msgid "Shelf life"
 msgstr "保质期"
@@ -31220,6 +31349,12 @@ msgstr "在流程结束时开始过期"
 msgid "Start expiration on process start"
 msgstr "在流程开始时开始过期"
 
+msgid "Start fresh"
+msgstr "重新开始"
+
+msgid "Start fresh with this company"
+msgstr "以此公司重新开始"
+
 msgid "Start from a copy"
 msgstr "从副本开始"
 
@@ -31249,6 +31384,9 @@ msgstr "从以下开始"
 
 msgid "Started"
 msgstr "开始于"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "开始中"
@@ -32159,6 +32297,9 @@ msgstr "供应商"
 msgid "Suppliers"
 msgstr "供应商"
 
+msgid "Suppliers to create"
+msgstr "待创建的供应商"
+
 msgid "Supply"
 msgstr "供应"
 
@@ -32251,6 +32392,9 @@ msgstr "切换类型会改变此人在每个模块上继承的级别；其个人
 msgid "Sync"
 msgstr "同步"
 
+msgid "Sync {sourceType} journals"
+msgstr "同步 {sourceType} 凭证"
+
 msgid "Sync Activity"
 msgstr "同步活动"
 
@@ -32262,6 +32406,9 @@ msgstr "同步操作"
 
 msgid "Sync Tie-Out"
 msgstr "同步对账"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr "与 {integrationName} 的同步将停止，连接将结束。已发送的记录会保留在两个系统中。"
 
 msgid "Synced"
 msgstr "已同步"
@@ -32865,6 +33012,9 @@ msgstr "授权在 Onshape 中被拒绝。保存集成设置以重试。"
 
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "授权在 Onshape 中被拒绝。请重新连接。"
+
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr "授权在 QuickBooks 中被拒绝。请重新连接。"
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "授权在 Ramp 中被拒绝。请重新连接。"
@@ -33895,6 +34045,9 @@ msgstr "提供商不提供维度目标。首先在提供商中启用该功能（
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "提供商未返回税率 — 请检查连接并重新加载。"
 
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr "服务商的本位币为 {ledgerCurrency}；此公司的基准货币为 {companyCurrency}。"
+
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
 msgstr "购买选项已按 {0} 开票。按该价格行使它，或先删除发票。"
@@ -33928,6 +34081,9 @@ msgstr "扫描补货时要重新订购的物品数量。"
 
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "此规则适用的数量范围；范围外的订单跳至下一个规则。"
+
+msgid "The QuickBooks connection expired"
+msgstr "QuickBooks 连接已过期"
 
 msgid "The quote has been created"
 msgstr "报价已创建"
@@ -34019,6 +34175,9 @@ msgstr "来自 Onshape 的响应缺少必需的参数。检查私有应用程序
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape 的响应缺少必需的参数。请重新连接。"
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr "QuickBooks 的响应缺少必需的参数。请重新连接。"
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp 的响应缺少必需的参数。请重新连接。"
@@ -34304,6 +34463,9 @@ msgstr "您购买、库存和销售的计量单位"
 
 msgid "The units to deliver"
 msgstr "待交付的件"
+
+msgid "The unlinked records could not be counted."
+msgstr "无法统计未关联的记录。"
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0> 的上传在 {stopped}% 处停止。再次放下相同文件以继续。"
@@ -34897,6 +35059,9 @@ msgstr "此样本已被删除"
 
 msgid "This serial"
 msgstr "此序列号"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr "此服务器没有 QuickBooks 客户端 ID 和密钥。请联系管理员进行设置。"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "此共享章节已不存在。请移除该区块或重新创建该章节。"
@@ -35786,6 +35951,9 @@ msgstr "启用<0>设置 → 会计中的短期租赁豁免</0>，或"
 msgid "Turn on government contracting"
 msgstr "打开政府承包"
 
+msgid "Turn on sync"
+msgstr "开启同步"
+
 msgid "Turn on the built-in pieces"
 msgstr "启用内置功能"
 
@@ -36015,6 +36183,9 @@ msgstr "请先卸载 {0}"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "先卸载 {conflictsWith}"
+
+msgid "Uninstall {integrationName}"
+msgstr "卸载 {integrationName}"
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "卸载 Ramp，然后在所需环境中连接。"
@@ -36409,6 +36580,9 @@ msgstr "已更新维度同步设置"
 
 msgid "Updated dispatch status"
 msgstr "已更新维护工单状态"
+
+msgid "Updated document language and formats"
+msgstr "已更新文档语言和格式"
 
 msgid "Updated job status"
 msgstr "工单状态已更新"

@@ -176,7 +176,8 @@ export type RampTransaction = z.infer<typeof RampTransactionSchema>;
 
 export const RampBillPaymentSchema = z
   .object({
-    id: z.string().optional(),
+    // A deleted (archived) bill answers with a payment whose id is null.
+    id: z.string().nullish(),
     status: z.string().optional(),
     payment_method: z.string().nullish(),
     effective_date: z.string().nullish(),
@@ -192,6 +193,23 @@ export const RampBillPaymentSchema = z
   .passthrough();
 
 export type RampBillPayment = z.infer<typeof RampBillPaymentSchema>;
+
+/** A bill line, which may bill a line of a Ramp purchase order. */
+export const RampBillLineItemSchema = RampLineItemSchema.extend({
+  purchase_order_line_item_id: z.string().nullish(),
+  // Its form is not verified against a live bill, and a bill whose line fails
+  // to parse drops out of every listing: read it only where it is a number.
+  quantity: z.unknown().optional()
+});
+
+export type RampBillLineItem = z.infer<typeof RampBillLineItemSchema>;
+
+const RampBillVendorSchema = z
+  .object({
+    id: z.string().nullish(),
+    name: z.string().nullish()
+  })
+  .passthrough();
 
 export const RampBillSchema = z
   .object({
@@ -211,14 +229,32 @@ export const RampBillSchema = z
     currency_code: z.string().optional(),
     entity_id: z.string().nullish(),
     purchase_order_ids: z.array(z.string()).optional(),
+    purchase_order_id: z.string().nullish(),
+    archived_at: z.string().nullish(),
     invoice_urls: z.array(z.string()).optional(),
     payment: RampBillPaymentSchema.nullish(),
-    vendor: z.unknown().optional(),
-    line_items: z.array(RampLineItemSchema).optional()
+    vendor: RampBillVendorSchema.nullish(),
+    line_items: z.array(RampBillLineItemSchema).optional(),
+    inventory_line_items: z.array(RampBillLineItemSchema).nullish()
   })
   .passthrough();
 
 export type RampBill = z.infer<typeof RampBillSchema>;
+
+/**
+ * A bill as the provider-mode bill sync lists it, parsed as before the
+ * push-only reads were typed: that sync reads the vendor and inventory lines
+ * defensively, so a bill Ramp sends in another form still syncs. The push-only
+ * reads keep `RampBillSchema`, where an unreadable bill must not void and post
+ * again an invoice it already made.
+ */
+export const RampProviderBillSchema = RampBillSchema.extend({
+  purchase_order_id: z.unknown().optional(),
+  archived_at: z.unknown().optional(),
+  vendor: z.unknown().optional(),
+  line_items: z.array(RampLineItemSchema).optional(),
+  inventory_line_items: z.unknown().optional()
+});
 
 // /********************************************************\
 // *          Transfers / cashbacks / repayments            *
@@ -333,7 +369,14 @@ export const RampPurchaseOrderSchema = z
     billing_status: z.string().optional(),
     receipt_status: z.string().optional(),
     entity_id: z.string().nullish(),
-    line_items: z.array(z.unknown()).optional()
+    // `external_id` is the Carbon line a line was pushed from.
+    line_items: z
+      .array(
+        z
+          .object({ id: z.string(), external_id: z.string().nullish() })
+          .passthrough()
+      )
+      .optional()
   })
   .passthrough();
 
@@ -440,7 +483,13 @@ export const RampSyncFlagsSchema = z
     pullBills: z.boolean().default(true),
     pullReimbursements: z.boolean().default(true),
     pushPurchaseOrders: z.boolean().default(true),
-    pushInvoices: z.boolean().default(true)
+    pushInvoices: z.boolean().default(true),
+    // Push-only switches. Off unless stored as on, so an install that never
+    // saw them keeps syncing as it did.
+    pullOrderBills: z.boolean().default(false),
+    pushBillAdjustments: z.boolean().default(false),
+    pullPaidBills: z.boolean().default(false),
+    pullVendors: z.boolean().default(false)
   })
   .prefault({});
 
@@ -476,12 +525,25 @@ function flatSyncFlagEnabled(
   return value !== "false" && value !== false;
 }
 
+/** A switch that counts as off until someone turns it on. */
+function flatSyncFlagTurnedOn(
+  raw: Record<string, unknown>,
+  key: string
+): boolean {
+  const value = raw[key];
+  return value === "true" || value === true;
+}
+
 const flatSyncFlags = (raw: Record<string, unknown>) => ({
   pullTransactions: flatSyncFlagEnabled(raw, "pullTransactions"),
   pullBills: flatSyncFlagEnabled(raw, "pullBills"),
   pullReimbursements: flatSyncFlagEnabled(raw, "pullReimbursements"),
   pushPurchaseOrders: flatSyncFlagEnabled(raw, "pushPurchaseOrders"),
-  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices")
+  pushInvoices: flatSyncFlagEnabled(raw, "pushInvoices"),
+  pullOrderBills: flatSyncFlagTurnedOn(raw, "pullOrderBills"),
+  pushBillAdjustments: flatSyncFlagTurnedOn(raw, "pushBillAdjustments"),
+  pullPaidBills: flatSyncFlagTurnedOn(raw, "pullPaidBills"),
+  pullVendors: flatSyncFlagTurnedOn(raw, "pullVendors")
 });
 
 /**
@@ -508,6 +570,9 @@ export const RampIntegrationMetadataSchema = z
     statementBankAccountId: z.string().optional(),
     cashbackIncomeAccountId: z.string().optional(),
     reimbursementBankAccountId: z.string().optional(),
+    /** Push-only: the accounts a bill paid in Ramp is paid from in Carbon. */
+    billPaymentBankAccountId: z.string().optional(),
+    billPaymentCardAccountId: z.string().optional(),
     entityId: z.string().optional(),
     /**
      * The install mode, stamped from the signed OAuth state at connect time.

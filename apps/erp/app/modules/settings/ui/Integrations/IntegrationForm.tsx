@@ -80,7 +80,8 @@ export type IntegrationActionState = {
   detail?: ReactNode;
 };
 
-function IntegrationActionButton({
+/** One of an integration's actions, with a button that runs it. */
+export function IntegrationActionButton({
   action,
   isDisabled,
   state,
@@ -113,7 +114,11 @@ function IntegrationActionButton({
       }
 
       if (data?.success) {
-        toast.success(`${action.label} started`);
+        toast.success(
+          typeof data.message === "string"
+            ? data.message
+            : `${action.label} started`
+        );
         if (state) {
           setStatus("idle");
           onStarted?.(action.id, data);

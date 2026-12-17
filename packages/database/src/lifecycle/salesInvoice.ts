@@ -14,7 +14,7 @@ type SalesInvoiceStatus = Database["public"]["Enums"]["salesInvoiceStatus"];
  */
 export const salesInvoiceStatus = /* @__PURE__ */ defineMachine<
   SalesInvoiceStatus,
-  "locked" | "swept"
+  "locked" | "open" | "swept"
 >({
   table: "salesInvoice",
   column: "status",
@@ -53,6 +53,8 @@ export const salesInvoiceStatus = /* @__PURE__ */ defineMachine<
       "Overdue",
       "Voided"
     ],
+    // Posted with a balance left.
+    open: ["Submitted", "Partially Paid", "Overdue"],
     swept: ["Submitted", "Paid", "Partially Paid", "Overdue"]
   }
 });

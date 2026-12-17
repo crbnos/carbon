@@ -39,6 +39,7 @@ import {
 } from "../provider";
 import type { QboJournalDimensionArgs } from "./journal-entry";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   type QboWriteOmit,
@@ -488,6 +489,17 @@ export class QboChargeSyncer extends ChargeSyncerBase<
       companyId: this.companyId,
       chargeId: local.id
     });
+    await assertQboKeepsCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
+      {
+        currencyCode: costing.currencyCode,
+        subject: "card charge"
+      }
+    );
 
     // Dimension slots (ClassRef / DepartmentRef): resolve the value-mapping
     // lookup and auto-create missing Classes/Departments (opt-in per slot)

@@ -273,8 +273,12 @@ export class AccountingApiError extends Error {
       messages.push(details.providerMessage);
     }
 
-    if (details.validationErrors?.length) {
-      messages.push(details.validationErrors.map((e) => e.message).join("; "));
+    // A provider's first validation error is often its message too.
+    const validation = [
+      ...new Set(details.validationErrors?.map((e) => e.message))
+    ].filter((message) => message !== details.providerMessage);
+    if (validation.length > 0) {
+      messages.push(validation.join("; "));
     }
 
     super(`[${provider}] ${operation} failed: ${messages.join(" - ")}`);
@@ -486,7 +490,8 @@ export function createOAuthClient({
       return newCreds;
     },
     async refresh() {
-      logger.info("Refreshing OAuth tokens", { creds });
+      // Never the credentials: the dev log format prints fields unredacted.
+      logger.info("Refreshing OAuth tokens", { expiresAt: creds?.expiresAt });
       if (!creds?.refreshToken) {
         throw new Error("No refresh token available");
       }

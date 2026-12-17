@@ -39,6 +39,7 @@ import {
 } from "../provider";
 import type { QboJournalDimensionArgs } from "./journal-entry";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   escapeQboQueryValue,
   loadQboAccountRefsById,
@@ -413,6 +414,17 @@ export class QboReimbursementSyncer extends ChargeSyncerBase<
   protected async mapToRemote(
     local: QboReimbursement
   ): Promise<QboCreatePayload<Qbo.Bill>> {
+    await assertQboKeepsCurrency(
+      {
+        provider: this.qboProvider,
+        database: this.database,
+        companyId: this.companyId
+      },
+      {
+        currencyCode: local.currencyCode,
+        subject: "reimbursement"
+      }
+    );
     const vendorRemoteId = await this.resolveEmployeeVendor(local);
 
     const settings = await this.getPostingSyncSettings();

@@ -44,6 +44,13 @@ export const QuickBooks = defineIntegration({
         "Send every Carbon customer, vendor and item that has no QuickBooks Online counterpart yet",
       endpoint:
         "/api/integrations/master-sync?provider=quickbooks&direction=push-to-accounting"
+    },
+    {
+      id: "send-history",
+      label: "Send history from go-live date",
+      description:
+        "Send invoices, bills and journals posted from the go-live date in Posting settings, plus earlier invoices and bills still open with their payments and credits",
+      endpoint: "/api/integrations/history-sync?provider=quickbooks"
     }
   ]
 });

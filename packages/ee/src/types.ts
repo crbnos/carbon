@@ -7,6 +7,7 @@ import type {
   ResolvedCapabilities,
   SyncProviderCapabilities
 } from "./sync/capabilities";
+import type { InstallContext } from "./sync/topology";
 
 export type IntegrationAction = {
   id: string;
@@ -300,7 +301,8 @@ export type IntegrationConfig = {
     metadata: unknown
   ) => { id: string; detail?: string } | undefined;
   /**
-   * Resolve THIS install's sync capabilities from its stored metadata.
+   * Resolve THIS install's sync capabilities from its stored metadata and,
+   * where the caller knows them, the company's other installs (`context`).
    *
    * Declared alongside `modes`: when the mode decides what the integration owns,
    * a static declaration cannot answer, because the same integration installed
@@ -308,7 +310,8 @@ export type IntegrationConfig = {
    * which imports no provider.
    */
   resolveInstallCapabilities?: (
-    metadata: unknown
+    metadata: unknown,
+    context?: InstallContext
   ) => SyncProviderCapabilities | undefined;
   /**
    * A second pre-consent step: which of the provider's environments to connect

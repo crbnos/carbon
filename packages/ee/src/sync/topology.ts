@@ -40,17 +40,30 @@ export type ProviderDescriptor = {
   capabilities?: SyncProviderCapabilities;
   /**
    * Capabilities resolved from ONE install's stored metadata, for providers
-   * offering install modes. Returning undefined falls back to `capabilities`.
+   * offering install modes, given the company's other installs. Returning
+   * undefined falls back to `capabilities`.
    */
   resolveInstallCapabilities?: (
-    metadata: unknown
+    metadata: unknown,
+    context?: InstallContext
   ) => SyncProviderCapabilities | undefined;
+};
+
+/** What an install's capabilities may depend on beyond its own metadata. */
+export type InstallContext = {
+  /** The company's active accounting integration, if any. */
+  accountingIntegrationId?: string;
 };
 
 /** Who posts a GL family: Carbon, or an external system that owns it. */
 export type LedgerOwner =
   | { kind: "carbon" }
-  | { kind: "external"; integrationId: string };
+  | {
+      kind: "external";
+      integrationId: string;
+      /** Carbon still sends what its posting of a document differs by. */
+      adjusted?: true;
+    };
 
 /** Whose identifiers an outbound target expects on the wire. */
 export type IdentityScope =
@@ -98,7 +111,8 @@ const CARBON: LedgerOwner = { kind: "carbon" };
 function pickActive(
   rows: readonly CompanyIntegrationRow[],
   descriptors: readonly ProviderDescriptor[],
-  role: ProviderRole
+  role: ProviderRole,
+  context: InstallContext = {}
 ): InstalledProvider | null {
   const byId = new Map(
     descriptors.filter((d) => d.role === role).map((d) => [d.integrationId, d])
@@ -115,7 +129,7 @@ function pickActive(
   // way it was installed. The resolver is injected on the descriptor, so this
   // core still imports no provider.
   const declared =
-    descriptor?.resolveInstallCapabilities?.(row.metadata) ??
+    descriptor?.resolveInstallCapabilities?.(row.metadata, context) ??
     descriptor?.capabilities;
 
   return {
@@ -133,18 +147,25 @@ export function buildIntegrationTopology(
   descriptors: readonly ProviderDescriptor[]
 ): IntegrationTopology {
   const accounting = pickActive(rows, descriptors, "accounting");
-  const spend = pickActive(rows, descriptors, "spend");
+  const spend = pickActive(rows, descriptors, "spend", {
+    accountingIntegrationId: accounting?.integrationId
+  });
 
   // Ledger ownership. A family is external only when the installed spend
   // integration's MODE declares it — Ramp in push-only owns `ap`, the same
   // integration in provider mode owns nothing. An install with no stored mode
   // resolves to provider, so existing installs are untouched.
   const owned = new Set(spend?.capabilities.ownsLedgerFamilies ?? []);
+  const adjusted = new Set(spend?.capabilities.adjustedLedgerFamilies ?? []);
   const ledgerOwnership = Object.fromEntries(
     LEDGER_FAMILY_KEYS.map((family) => [
       family,
       owned.has(family) && spend
-        ? ({ kind: "external", integrationId: spend.integrationId } as const)
+        ? ({
+            kind: "external",
+            integrationId: spend.integrationId,
+            ...(adjusted.has(family) ? { adjusted: true as const } : {})
+          } as const)
         : CARBON
     ])
   ) as Record<LedgerFamilyKey, LedgerOwner>;

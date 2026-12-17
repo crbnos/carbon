@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { sql } from "kysely";
 
 export interface ExternalIntegrationMapping {
   id: string;
@@ -421,4 +422,42 @@ export function createMappingService(
   companyId: string
 ): ExternalIntegrationMappingService {
   return new ExternalIntegrationMappingService(db, companyId);
+}
+
+/**
+ * How many customers and suppliers sync would create in the provider: active
+ * here and linked to no record there.
+ */
+export async function countUnlinkedParties(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  args: { companyId: string; integration: string }
+): Promise<{ customers: number; suppliers: number }> {
+  const linked = (entityType: "customer" | "vendor", id: string) =>
+    sql<boolean>`EXISTS (SELECT 1 FROM "externalIntegrationMapping" m WHERE m."entityType" = ${entityType} AND m."entityId" = ${sql.ref(id)} AND m."integration" = ${args.integration} AND m."companyId" = ${args.companyId})`;
+
+  const [customers, suppliers] = await Promise.all([
+    db
+      .selectFrom("customer")
+      .leftJoin(
+        "customerStatus",
+        "customerStatus.id",
+        "customer.customerStatusId"
+      )
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("customer.companyId", "=", args.companyId)
+      // Statuses are the company's own rows, so the syncer reads the name.
+      .where(
+        sql<boolean>`lower(trim("customerStatus"."name")) IS DISTINCT FROM 'inactive'`
+      )
+      .where((eb) => eb.not(linked("customer", "customer.id")))
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom("supplier")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("companyId", "=", args.companyId)
+      .where("supplierStatus", "is distinct from", "Inactive")
+      .where((eb) => eb.not(linked("vendor", "supplier.id")))
+      .executeTakeFirstOrThrow()
+  ]);
+  return { customers: customers.count, suppliers: suppliers.count };
 }

@@ -3,12 +3,14 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { resolveSyncConfig } from "./service";
 import {
   buildTaxCodeMappingEntityId,
   computeUnmappedTaxCodes,
   matchTaxCodesByRate,
   NO_TAX_CODE_MAPPING_ID,
   parseTaxCodeMappingEntityId,
+  sentTaxDirections,
   type TaxCodeUsage,
   unmappedNoTaxCodeDirections
 } from "./tax-mapping";
@@ -131,6 +133,22 @@ describe("computeUnmappedTaxCodes", () => {
       { taxCodeId: "uk20", name: "UK Standard 20%", direction: "purchase" },
       { taxCodeId: "old", name: "Old 17.5%", direction: "sales" }
     ]);
+  });
+});
+
+describe("sentTaxDirections", () => {
+  it("keeps purchases while purchase orders go out, and drops what is off", () => {
+    const families = { ar: "none", ap: "none" };
+    const sent = (entities: Record<string, unknown>) =>
+      sentTaxDirections(
+        resolveSyncConfig({
+          settings: { postingSync: { families } },
+          syncConfig: { entities }
+        })
+      );
+
+    expect(sent({})).toEqual(["purchase"]);
+    expect(sent({ purchaseOrder: { enabled: false } })).toEqual([]);
   });
 });
 

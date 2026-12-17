@@ -1277,17 +1277,17 @@ msgstr "{memberCount, plural, one {# चरण} other {# चरण}}"
 msgid "{methodsMissingPullFrom, plural, one {# active method has materials with no Pull From} other {# active methods have materials with no Pull From}}"
 msgstr "{methodsMissingPullFrom, plural, one {# सक्रिय विधि में Pull From के बिना सामग्री है} other {# सक्रिय विधि में Pull From के बिना सामग्री हैं}}"
 
-msgid "{mismatchCount} months with mismatched totals"
-msgstr "{mismatchCount} महीने बेमेल कुल के साथ"
+msgid "{mismatchCount, plural, one {# month with mismatched totals} other {# months with mismatched totals}}"
+msgstr "{mismatchCount, plural, one {# महीने के योग मेल नहीं खाते} other {# महीनों के योग मेल नहीं खाते}}"
 
 msgid "{missing} missing"
 msgstr "{missing} लापता"
 
-msgid "{missingCount} journals missing in the provider"
-msgstr "प्रदाता में {missingCount} जर्नल गायब हैं"
+msgid "{missingCount, plural, one {# journal missing in the provider} other {# journals missing in the provider}}"
+msgstr "{missingCount, plural, one {प्रदाता में # जर्नल मौजूद नहीं है} other {प्रदाता में # जर्नल मौजूद नहीं हैं}}"
 
-msgid "{missingCount} missing journals and {mismatchCount} mismatched months"
-msgstr "{missingCount} गायब जर्नल और {mismatchCount} असमान महीने"
+msgid "{missingCount, plural, one {# missing journal} other {# missing journals}} and {mismatchCount, plural, one {# mismatched month} other {# mismatched months}}"
+msgstr "{missingCount, plural, one {# गुम जर्नल} other {# गुम जर्नल}} और {mismatchCount, plural, one {# बेमेल महीना} other {# बेमेल महीने}}"
 
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# चिह्नित पार्ट को आपूर्तिकर्ता चाहिए। एक चुनें या उसका चिह्न हटाएँ।} other {# चिह्नित पार्ट्स को आपूर्तिकर्ता चाहिए। उनमें से एक चुनें या उनके चिह्न हटाएँ।}}"
@@ -2199,6 +2199,9 @@ msgstr "एक पट्टा सक्रिय होने के लिए 
 msgid "A line settles more than its invoice's open balance"
 msgstr "एक पंक्ति अपने चालान के बकाया शेष से अधिक का निपटान करती है"
 
+msgid "A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks."
+msgstr "लिंक किए गए ग्राहक या विक्रेता का नाम, जो केवल बड़े अक्षरों या रिक्त स्थान में अलग है, QuickBooks में जैसा है वैसा ही रहता है।"
+
 msgid "A linked element changed. Review the link."
 msgstr "एक जुड़ा हुआ तत्व बदल गया। लिंक की समीक्षा करें।"
 
@@ -2242,6 +2245,9 @@ msgstr "सामग्री अनुरोध की स्थिति ब�
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "एक माप उपकरण (कैलिपर, माइक्रोमीटर, पिन गेज, CMM) जिसे एक रिकॉर्ड के रूप में ट्रैक किया जाता है और एक आवर्ती अंशांकन शेड्यूल का पालन किया जाता है।"
+
+msgid "A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry."
+msgstr "वह मेमो जो ग्राहक की देनदारी या आपूर्तिकर्ता को आपकी देनदारी बढ़ाता है, QuickBooks में जर्नल प्रविष्टि के रूप में जाता है।"
 
 msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
 msgstr "एक विधि संस्करण को सक्रिय बनाने से पहले प्रत्येक खींची गई सामग्री पर एक खींचने की भंडारण इकाई की आवश्यकता होती है।"
@@ -2308,6 +2314,9 @@ msgstr "एक पार्ट में एक विशिष्ट आइट�
 
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "इस चरण में एक पार्ट रखे जाने के बाद गिर सकता है — एक फिक्स्चर या किसी अन्य की सहायता पर विचार करें।"
+
+msgid "A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment."
+msgstr "QuickBooks का भुगतान अपना जमा खाता और चेक नंबर रखता है। Carbon का भुगतान अपना संदर्भ रखता है और अपने सभी इनवॉइस को एक QuickBooks भुगतान के रूप में निपटाता है।"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "बैलून करने के लिए एक PDF ड्रॉइंग, या एक STEP मॉडल। फ़ाइल चुनने के लिए क्लिक करें।"
@@ -3203,6 +3212,9 @@ msgstr "सक्रियण शुल्क · हम सलाह देत�
 
 msgid "Active"
 msgstr "सक्रिय"
+
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr "बिना लिंक वाले सक्रिय ग्राहक और आपूर्तिकर्ता प्रदाता में बनाए जाते हैं। जो वहाँ पहले से हैं, उन्हें लिंक करने के लिए पहले आयात करें।"
 
 msgid "Active Jobs"
 msgstr "सक्रिय जॉब"
@@ -4193,6 +4205,9 @@ msgstr "साथ ही सूचित करें"
 msgid "Always"
 msgstr "हमेशा"
 
+msgid "Always on"
+msgstr "हमेशा चालू"
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "हमेशा भेजा जाता है — हर सूचना घंटी मेनू में दिखाई देती है।"
 
@@ -4365,6 +4380,9 @@ msgstr "आपकी कंपनी के लिए एक निर्या�
 
 msgid "An https request Carbon sends to a system of yours when a workflow reaches that step, carrying whatever headers and body you configured."
 msgstr "एक HTTPS अनुरोध जो कार्बन आपके सिस्टम को भेजता है जब एक वर्कफ़्लो उस चरण तक पहुंचता है, आपके द्वारा कॉन्फ़िगर किए गए किसी भी हेडर और बॉडी को ले जाता है।"
+
+msgid "An imported customer or vendor that matches no name links to the only Carbon record with the same contact email."
+msgstr "आयात किया गया ग्राहक या विक्रेता, जिसका नाम किसी से मेल नहीं खाता, उसी संपर्क ईमेल वाले एकमात्र Carbon रिकॉर्ड से लिंक होता है।"
 
 msgid "An inactive group's members are planned on their own"
 msgstr "निष्क्रिय समूह के सदस्य अपने आप पर योजनाबद्ध हैं"
@@ -5871,6 +5889,9 @@ msgstr "स्वचालित लागत अपडेट"
 msgid "Automatic Lead Time Updates"
 msgstr "स्वचालित लीड टाइम अपडेट"
 
+msgid "Automatic sync sends nothing dated before this date."
+msgstr ""
+
 msgid "Automatic Updates"
 msgstr "स्वचालित अपडेट"
 
@@ -7115,6 +7136,9 @@ msgstr "Carbon + आप"
 
 msgid "Carbon account"
 msgstr "कार्बन खाता"
+
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr "Carbon पिछली कंपनी के ग्राहकों, आपूर्तिकर्ताओं, आइटम, दस्तावेज़ों, खातों, कर कोड और आयामों से अपने लिंक हटाता है, उस कंपनी के खुले सिंक कार्यों को छोड़ देता है और उसका मिलान हटा देता है। इसके बाद आप खातों और कर कोड को फिर से मैप करते हैं। इसे पूर्ववत नहीं किया जा सकता।"
 
 msgid "Carbon client is not available"
 msgstr "Carbon क्लाइंट उपलब्ध नहीं है"
@@ -8665,6 +8689,9 @@ msgstr "वर्कफ़्लो से पहले जुड़ने क�
 msgid "Connected to"
 msgstr "को जोड़ा गया"
 
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr "उस कंपनी से अलग कंपनी से जुड़ा है जिसके Carbon के लिंक हैं।"
+
 msgid "Connection"
 msgstr "कनेक्शन"
 
@@ -9570,6 +9597,9 @@ msgstr "Onshape Government कनेक्शन को सहेजा नह�
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government कनेक्शन को सहेजा नहीं जा सका"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr "QuickBooks कनेक्शन को सहेजा नहीं जा सका"
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp कनेक्शन को सहेजा नहीं जा सका"
 
@@ -9691,6 +9721,9 @@ msgstr "खाता बनाएं"
 
 msgid "Create adjusting entry"
 msgstr "समायोजन प्रविष्टि बनाएं"
+
+msgid "Create again in QuickBooks"
+msgstr "QuickBooks में फिर से बनाएँ"
 
 msgid "Create an account"
 msgstr "एक खाता बनाएं"
@@ -10461,6 +10494,9 @@ msgstr "ग्राहकों"
 msgid "Customers"
 msgstr "ग्राहक"
 
+msgid "Customers to create"
+msgstr "बनाए जाने वाले ग्राहक"
+
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "{fromCode} पर सेट ग्राहक, आपूर्तिकर्ता, आपूर्तिकर्ता पार्ट्स और बैंक खाते। अन्यथा ये {toCode} पर स्थानांतरित हो जाते हैं।"
 
@@ -10568,6 +10604,9 @@ msgstr "देय तारीख"
 
 msgid "Date Due"
 msgstr "देय तारीख"
+
+msgid "Date format"
+msgstr "तारीख प्रारूप"
 
 msgid "Date from"
 msgstr "तारीख से"
@@ -11967,6 +12006,9 @@ msgstr "दस्तावेज़ सामग्री"
 
 msgid "Document Control"
 msgstr "दस्तावेज़ नियंत्रण"
+
+msgid "Document Language and Formats"
+msgstr "दस्तावेज़ की भाषा और प्रारूप"
 
 msgid "Document template"
 msgstr "दस्तावेज़ टेम्पलेट"
@@ -14985,6 +15027,12 @@ msgstr "FLSA स्थिति"
 msgid "Focus on {label}"
 msgstr "{label} पर ध्यान केंद्रित करें"
 
+msgid "Follow company ({example})"
+msgstr "कंपनी के अनुसार ({example})"
+
+msgid "Follow template ({example})"
+msgstr "टेम्पलेट के अनुसार ({example})"
+
 msgid "Follows"
 msgstr "अनुसरण करता है"
 
@@ -15615,6 +15663,9 @@ msgstr "गो-लाइव और स्वीकृति"
 
 msgid "Go-live and acceptance sign-off"
 msgstr "Go-live और स्वीकृति sign-off"
+
+msgid "Go-live date"
+msgstr "गो-लाइव तिथि"
 
 msgid "Go-Live Date"
 msgstr "गो-लाइव तारीख"
@@ -17801,8 +17852,14 @@ msgstr "केवल {entityName} रखें जहां…"
 msgid "Keep Open"
 msgstr "खुला रखें"
 
+msgid "Keep payment detail"
+msgstr "भुगतान विवरण बनाए रखें"
+
 msgid "Keep picking"
 msgstr "पिकिंग जारी रखें"
+
+msgid "Keep QuickBooks names"
+msgstr "QuickBooks के नाम बनाए रखें"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "योजना अपडेट होने पर भी आपके आंकड़े रखे जाएँ?"
@@ -17980,6 +18037,9 @@ msgstr "श्रम वारंटी समाप्त"
 
 msgid "Language"
 msgstr "भाषा"
+
+msgid "Language and formats"
+msgstr "भाषा और प्रारूप"
 
 msgid "Large"
 msgstr "बड़ा"
@@ -19178,6 +19238,9 @@ msgstr "खातों को मैप करें"
 msgid "Map each Carbon tax code to a provider tax rate, once for sales and once for purchases. Pushed documents send Carbon's tax amount with the mapped rate. A Reverse Charge code charges no tax on sales, so map it to a 0% rate such as zero-rated EC sales; its purchase documents go out with no tax and need no rate."
 msgstr "हर Carbon कर कोड को प्रदाता की कर दर से मैप करें, एक बार बिक्री के लिए और एक बार खरीद के लिए। भेजे गए दस्तावेज़ Carbon की कर राशि को मैप की गई दर के साथ भेजते हैं। रिवर्स चार्ज कोड बिक्री पर कोई कर नहीं लगाता, इसलिए उसे 0% दर से मैप करें, जैसे शून्य-दर वाली EC बिक्री। उसके खरीद दस्तावेज़ बिना कर के जाते हैं और उनके लिए दर की ज़रूरत नहीं होती।"
 
+msgid "Map each Carbon tax code to a provider tax rate. Pushed sales documents send Carbon's tax amount with the mapped rate."
+msgstr "हर Carbon कर कोड को प्रदाता की कर दर से मैप करें। भेजे गए बिक्री दस्तावेज़ Carbon की कर राशि को मैप की गई दर के साथ भेजते हैं।"
+
 msgid "Map Extracted Invoice Lines"
 msgstr "निकाली गई चालान पंक्तियों को मैप करें"
 
@@ -19199,8 +19262,8 @@ msgstr "बिक्री के लिए “कोई कर-संबंध�
 msgid "Map these accounts in the {providerName} integration settings and pull again, or enter their balances below."
 msgstr "{providerName} एकीकरण सेटिंग्स में इन खातों को मैप करें और फिर से खींचें, या नीचे उनकी शेष राशि दर्ज करें।"
 
-msgid "Map your chart of accounts to the provider's. Posting-default and expense accounts are marked Required; posted journals push using the mapped provider account code."
-msgstr "अपने खातों का चार्ट को प्रदाता के साथ मैप करें। पोस्टिंग-डिफ़ॉल्ट और व्यय खाते आवश्यक के रूप में चिह्नित हैं; पोस्ट किए गए जर्नल मैप किए गए प्रदाता खाता कोड का उपयोग करके पुश किए जाते हैं।"
+msgid "Map your chart of accounts to the provider's. The accounts your synced documents and journals use are marked Required. Any other account stops only the records that use it until it is mapped."
+msgstr "अपने खातों का चार्ट प्रदाता के चार्ट से मैप करें। आपके सिंक किए गए दस्तावेज़ और जर्नल जिन खातों का उपयोग करते हैं, वे आवश्यक के रूप में चिह्नित हैं। कोई भी अन्य खाता मैप होने तक केवल उन्हीं रिकॉर्ड को रोकता है जो उसका उपयोग करते हैं।"
 
 msgid "Map your current process, systems, and data"
 msgstr "अपनी वर्तमान प्रक्रिया, सिस्टम और डेटा को मैप करें"
@@ -19339,11 +19402,17 @@ msgstr "किसी भी को मिलाएं (OR)"
 msgid "Match by code"
 msgstr "कोड से मेल खाएं"
 
+msgid "Match by email on import"
+msgstr "आयात पर ईमेल से मिलान करें"
+
 msgid "Match by name"
 msgstr "नाम से मेल खाएं"
 
 msgid "Match by rate"
 msgstr "दर से मेल खाएँ"
+
+msgid "Match by type"
+msgstr "प्रकार से मेल खाएं"
 
 msgid "Match columns"
 msgstr "कॉलम मिलाएँ"
@@ -20040,6 +20109,9 @@ msgstr "संस्थाओं को स्थानांतरित कर
 msgid "Move entities…"
 msgstr "संस्थाओं को स्थानांतरित करें…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "में स्थानांतरित करें"
 
@@ -20051,6 +20123,9 @@ msgstr "उप-असेंबली से बाहर स्थानां�
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "कुछ मात्रा को एक नई निपटान पंक्ति में स्थानांतरित करें ताकि MRB प्रत्येक भाग का अलग से निर्णय ले सके (जैसे कुछ स्क्रैप करें, कुछ पुनः कार्य करें)।"
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "इसे निष्क्रिय करने से पहले इन ऑपरेशन को किसी अन्य वर्क सेंटर में स्थानांतरित करें, या उन्हें पूर्ण करें।"
@@ -22020,6 +22095,9 @@ msgstr "अभी कोई इकाई नहीं। समझौते क�
 msgid "No units yet. Add the fleet units this agreement rents."
 msgstr "अभी कोई इकाई नहीं। उन फ्लीट इकाइयों को जोड़ें जो यह समझौता किराए पर देता है।"
 
+msgid "No unmapped accounts match a provider account type"
+msgstr "कोई भी अनमैप्ड खाता प्रदाता के खाता प्रकार से मेल नहीं खाता"
+
 msgid "No unmapped accounts match a provider code"
 msgstr "कोई भी अनमैप किया गया खाता प्रदाता कोड से मेल नहीं खाता"
 
@@ -22503,6 +22581,9 @@ msgstr "संख्या"
 
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "क्रय आदेश के विरुद्ध प्राप्त हर बैच को क्रय आदेश और प्राप्ति की तारीख के साथ नंबर दिया जाता है, जैसे PO000123-20261116। उसी दिन दूसरी डिलीवरी को -2 मिलता है।"
+
+msgid "Number format"
+msgstr "संख्या प्रारूप"
 
 msgid "Number of inventory units per purchase unit"
 msgstr "प्रति क्रय इकाई इन्वेंटरी इकाइयों की संख्या"
@@ -24167,6 +24248,9 @@ msgstr "PDF पूर्वावलोकन"
 msgid "PDF Watermark"
 msgstr "PDF वॉटरमार्क"
 
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF और उन्हें भेजने वाले ईमेल में दिनांक और संख्याएँ इसी तरह छपती हैं। कोई दस्तावेज़ टेम्पलेट या एक दस्तावेज़ अपने अलग प्रारूप तय कर सकता है।"
+
 msgid "Peg"
 msgstr "खूंटी"
 
@@ -24855,8 +24939,11 @@ msgstr "द्वारा पोस्ट किया गया"
 msgid "Posted hours"
 msgstr "पोस्ट किए गए घंटे"
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "पोस्ट किए गए जर्नल इन स्रोत प्रकारों के साथ हमेशा सिंक करते हैं। दैनिक सारांश एक दिन के जर्नल को प्रति खाते में एक प्रदाता प्रविष्टि में समूहित करता है।"
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
+msgstr "चालू प्रकारों के पोस्ट किए गए जर्नल प्रदाता से सिंक होते हैं, प्रत्येक के लिए प्रदाता में एक प्रविष्टि।"
+
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr "चालू प्रकारों के पोस्ट किए गए जर्नल प्रदाता से सिंक होते हैं। दैनिक सारांश एक दिन के जर्नल को प्रदाता में प्रति खाता एक प्रविष्टि में समूहित करता है।"
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "एक बार पोस्ट किया गया, {corrections} बार सही किया गया।"
@@ -25569,6 +25656,9 @@ msgstr "प्रदाता खाता"
 msgid "Provider account for {accountLabel}"
 msgstr "{accountLabel} के लिए प्रदाता खाता"
 
+msgid "Provider change"
+msgstr ""
+
 msgid "Provider option"
 msgstr "प्रदाता विकल्प"
 
@@ -26086,8 +26176,32 @@ msgstr "सिंक के लिए {count} सिंक ऑपरेशन �
 msgid "Queued finish"
 msgstr "कतार में समाप्ति"
 
+msgid "Queued record for creation in QuickBooks"
+msgstr ""
+
 msgid "Queued sync operation for sync"
 msgstr "सिंक के लिए सिंक ऑपरेशन कतार में रखा गया"
+
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr "QuickBooks ने कनेक्शन को अधिकृत किया, लेकिन उसे सहेजा नहीं जा सका। दोबारा कनेक्ट करने का प्रयास करें।"
+
+msgid "QuickBooks denied the connection"
+msgstr "QuickBooks ने कनेक्शन अस्वीकार कर दिया"
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr "QuickBooks ने प्राधिकरण कोड नहीं लौटाया"
+
+msgid "QuickBooks isn't configured"
+msgstr "QuickBooks कॉन्फ़िगर नहीं है"
+
+msgid "QuickBooks options"
+msgstr "QuickBooks विकल्प"
+
+msgid "QuickBooks rejected the authorization"
+msgstr "QuickBooks ने प्राधिकरण अस्वीकार कर दिया"
+
+msgid "QuickBooks tracks inventory quantity on hand. Turn off inventory tracking in QuickBooks."
+msgstr ""
 
 msgid "Quiet on the floor tonight, {name}."
 msgstr "आज रात फ्लोर पर शांत, {name}।"
@@ -26716,6 +26830,9 @@ msgstr "रिकॉर्ड स्थानांतरित किए गए
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "रिकॉर्ड सादे पाठ होंगे। उन्हें लिंक्स में बदलने के लिए {siblingLabel} को {0} पर सेट करें (Advanced के अंतर्गत)।"
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "लागत पुनः निर्धारित करें"
@@ -27669,6 +27786,9 @@ msgstr "दो-कारक प्रमाणीकरण की आवश्�
 msgid "Required"
 msgstr "आवश्यक"
 
+msgid "Required accounts whose type has only one account in the provider. Nothing is saved until you confirm."
+msgstr "आवश्यक खाते जिनके प्रकार का प्रदाता में केवल एक खाता है। आपके पुष्टि करने तक कुछ भी सहेजा नहीं जाता।"
+
 msgid "Required Action"
 msgstr "आवश्यक कार्रवाई"
 
@@ -28020,6 +28140,9 @@ msgstr "वापसी प्राप्तकर्ता का देश"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "एकीकरण पर वापस लौटें और Onshape को फिर से कनेक्ट करें।"
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr "एकीकरण पर वापस जाएँ और QuickBooks को फिर से कनेक्ट करें।"
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "एकीकरण पर वापस जाएँ और Ramp को फिर से कनेक्ट करें।"
@@ -29779,6 +29902,9 @@ msgstr "भेजें"
 msgid "Send all to"
 msgstr "सभी को भेजें"
 
+msgid "Send debit memos"
+msgstr "डेबिट मेमो भेजें"
+
 msgid "Send error"
 msgstr "त्रुटि भेजें"
 
@@ -30297,6 +30423,9 @@ msgstr "साझा अनुभाग (हटाया गया)"
 
 msgid "Shared Sections"
 msgstr "साझा अनुभाग"
+
+msgid "Shared with {sharedLabel}"
+msgstr "{sharedLabel} के साथ साझा"
 
 msgid "Shelf life"
 msgstr "शेल्फ लाइफ"
@@ -31220,6 +31349,12 @@ msgstr "प्रक्रिया समाप्त होने पर स�
 msgid "Start expiration on process start"
 msgstr "प्रक्रिया शुरुआत पर समाप्ति शुरू करें"
 
+msgid "Start fresh"
+msgstr "नए सिरे से शुरू करें"
+
+msgid "Start fresh with this company"
+msgstr "इस कंपनी के साथ नए सिरे से शुरू करें"
+
 msgid "Start from a copy"
 msgstr "एक प्रति से शुरू करें"
 
@@ -31249,6 +31384,9 @@ msgstr "शुरुआत करें"
 
 msgid "Started"
 msgstr "शुरू किया गया"
+
+msgid "Started fresh with the connected company"
+msgstr ""
 
 msgid "Starting"
 msgstr "शुरुआत"
@@ -32159,6 +32297,9 @@ msgstr "आपूर्तिकर्ता"
 msgid "Suppliers"
 msgstr "आपूर्तिकर्ता"
 
+msgid "Suppliers to create"
+msgstr "बनाए जाने वाले आपूर्तिकर्ता"
+
 msgid "Supply"
 msgstr "आपूर्ति"
 
@@ -32251,6 +32392,9 @@ msgstr "प्रकार बदलने से हर मॉड्यूल �
 msgid "Sync"
 msgstr "सिंक करें"
 
+msgid "Sync {sourceType} journals"
+msgstr "{sourceType} जर्नल सिंक करें"
+
 msgid "Sync Activity"
 msgstr "सिंक गतिविधि"
 
@@ -32262,6 +32406,9 @@ msgstr "सिंक संचालन"
 
 msgid "Sync Tie-Out"
 msgstr "सिंक समंजन"
+
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr "{integrationName} के साथ सिंक रुक जाता है और उसका कनेक्शन समाप्त हो जाता है। पहले से भेजे गए रिकॉर्ड दोनों सिस्टम में बने रहते हैं।"
 
 msgid "Synced"
 msgstr "सिंक किया गया"
@@ -32865,6 +33012,9 @@ msgstr "Onshape में प्राधिकरण को अस्वीक�
 
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Onshape में प्राधिकरण अस्वीकार कर दिया गया। दोबारा कनेक्ट करने का प्रयास करें।"
+
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr "QuickBooks में प्राधिकरण अस्वीकार कर दिया गया। दोबारा कनेक्ट करने का प्रयास करें।"
 
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Ramp में प्राधिकरण अस्वीकार कर दिया गया। दोबारा कनेक्ट करने का प्रयास करें।"
@@ -33895,6 +34045,9 @@ msgstr "प्रदाता कोई आयाम लक्ष्य प्�
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "प्रदाता ने कोई कर दरें नहीं लौटाई — कनेक्शन की जांच करें और पुनः लोड करें।"
 
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr "प्रदाता की घरेलू मुद्रा {ledgerCurrency} है; इस कंपनी की आधार मुद्रा {companyCurrency} है।"
+
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."
 msgstr "क्रय विकल्प पहले से ही {0} पर चालान किया गया है। उस मूल्य पर इसका प्रयोग करें, या पहले चालान को हटाएँ।"
@@ -33928,6 +34081,9 @@ msgstr "स्कैन-आधारित पुनःपूर्ति पर
 
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "मात्रा श्रृंखला जिस पर यह नियम लागू होता है; श्रृंखला के बाहर के आदेश अगले नियम में गिरते हैं।"
+
+msgid "The QuickBooks connection expired"
+msgstr "QuickBooks कनेक्शन समाप्त हो गया"
 
 msgid "The quote has been created"
 msgstr "उद्धरण बनाया जा चुका है"
@@ -34019,6 +34175,9 @@ msgstr "Onshape से प्रतिक्रिया में आवश्�
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape की प्रतिक्रिया में आवश्यक पैरामीटर नहीं थे। दोबारा कनेक्ट करने का प्रयास करें।"
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr "QuickBooks से मिले उत्तर में आवश्यक पैरामीटर मौजूद नहीं थे। दोबारा कनेक्ट करने का प्रयास करें।"
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp से मिले उत्तर में आवश्यक पैरामीटर मौजूद नहीं थे। दोबारा कनेक्ट करने का प्रयास करें।"
@@ -34304,6 +34463,9 @@ msgstr "आप जो इकाइयाँ खरीदते, स्टॉक 
 
 msgid "The units to deliver"
 msgstr "डिलीवर की जाने वाली इकाई"
+
+msgid "The unlinked records could not be counted."
+msgstr "लिंक न किए गए रिकॉर्ड गिने नहीं जा सके।"
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0> का अपलोड {stopped}% पर रुक गया। जारी रखने के लिए एक ही फाइल फिर से ड्रॉप करें।"
@@ -34897,6 +35059,9 @@ msgstr "यह नमूना हटा दिया गया था"
 
 msgid "This serial"
 msgstr "यह सीरियल"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr "इस सर्वर पर QuickBooks की क्लाइंट ID और सीक्रेट नहीं हैं। अपने व्यवस्थापक से उन्हें सेट करने के लिए कहें।"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "यह साझा अनुभाग अब मौजूद नहीं है। ब्लॉक निकालें या अनुभाग दोबारा बनाएँ।"
@@ -35786,6 +35951,9 @@ msgstr "सेटिंग्स → लेखांकन में <0>अल�
 msgid "Turn on government contracting"
 msgstr "सरकारी ठेकेदारी को चालू करें"
 
+msgid "Turn on sync"
+msgstr "सिंक चालू करें"
+
 msgid "Turn on the built-in pieces"
 msgstr "बिल्ट-इन पीसेस को चालू करें"
 
@@ -36015,6 +36183,9 @@ msgstr "पहले {0} को अनइंस्टॉल करें"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "पहले {conflictsWith} को अनइंस्टॉल करें"
+
+msgid "Uninstall {integrationName}"
+msgstr "{integrationName} अनइंस्टॉल करें"
 
 msgid "Uninstall Ramp, then connect it in the environment you want."
 msgstr "Ramp को अनइंस्टॉल करें, फिर उसे अपने चुने हुए परिवेश में कनेक्ट करें।"
@@ -36409,6 +36580,9 @@ msgstr "आयाम सिंक सेटिंग्स अपडेट क�
 
 msgid "Updated dispatch status"
 msgstr "डिस्पैच स्थिति अपडेट की गई"
+
+msgid "Updated document language and formats"
+msgstr "दस्तावेज़ की भाषा और प्रारूप अपडेट किए गए"
 
 msgid "Updated job status"
 msgstr "जॉब स्थिति अपडेट की गई"

@@ -41,6 +41,14 @@ export function isSensitiveKey(key: string): boolean {
 }
 
 /**
+ * Query params that carry a secret although their name matches no field
+ * pattern. An OAuth callback's `code` is exchangeable for tokens until it
+ * expires; `code` stays out of the field patterns because ordinary records
+ * have a `code` column.
+ */
+const SENSITIVE_QUERY_PARAMS = new Set(["code"]);
+
+/**
  * Mask sensitive query-param values (`?code=…`, `?token=…`, …) while keeping the
  * rest of the query string readable. Returns "" for a bodyless query.
  */
@@ -49,7 +57,7 @@ export function redactSearch(search: string): string {
   const params = new URLSearchParams(search);
   let changed = false;
   for (const key of params.keys()) {
-    if (isSensitiveKey(key)) {
+    if (SENSITIVE_QUERY_PARAMS.has(key.toLowerCase()) || isSensitiveKey(key)) {
       params.set(key, REDACTED);
       changed = true;
     }

@@ -4,28 +4,41 @@
 
 import type { PostingSourceFamily } from "@carbon/ee/accounting";
 import {
+  Boolean,
   ChoiceCardGroup,
   DatePicker,
   Select,
   Submit,
   useControlField,
+  useFormHelpers,
   ValidatedForm
 } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Badge,
+  Button,
   Checkbox,
+  cn,
   DrawerBody,
   DrawerFooter,
   HStack,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   Subheading,
-  toast
+  Switch,
+  toast,
+  useDisclosure
 } from "@carbon/react";
+import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LuLock } from "react-icons/lu";
-import { usePermissions } from "~/hooks";
+import { useDateFormatter, usePermissions } from "~/hooks";
 import { postingSyncSettingsValidator } from "~/modules/settings/settings.models";
 
 /**
@@ -53,6 +66,7 @@ export type PostingSyncSettingsValues = {
   >;
   periodLockPolicy: "park" | "redate";
   lockDate?: string;
+  syncFromDate?: string;
 };
 
 export type PostingSyncPolicyRow = {
@@ -61,6 +75,8 @@ export type PostingSyncPolicyRow = {
   /** Derived from the engine's union so a new family can never silently drift
    * out of sync with this page (it did: "per-party" was added for memos). */
   family: PostingSourceFamily | null;
+  /** The company turns this journal type on itself; every other one always syncs. */
+  optIn: boolean;
 };
 
 /** Local mirror of `LedgerFamilyKey` — same reason as the types above. */
@@ -83,9 +99,21 @@ type PostingSyncSettingsProps = {
    * to `"none"`), so leaving the control live offered a setting with no effect.
    */
   delegatedFamilies?: Partial<Record<LedgerFamily, string>>;
+  /** Whether this provider can take a day's journals as one summary entry. */
+  dailySummary?: boolean;
+  /** Whether this provider sends history from a go-live date. */
+  historySend?: boolean;
+  /** The options only QuickBooks Online has; null for another provider. */
+  quickBooksOptions?: {
+    paymentDetail: boolean;
+    keepPartyNames: boolean;
+    matchPartiesByEmail: boolean;
+    debitMemos: boolean;
+  } | null;
 };
 
 type SourceTypeRowState = {
+  enabled: boolean;
   dailySummary: boolean;
 };
 
@@ -184,7 +212,10 @@ export function PostingSyncSettings({
   settings,
   policy,
   mappingReadiness,
-  delegatedFamilies = {}
+  delegatedFamilies = {},
+  dailySummary = true,
+  historySend = false,
+  quickBooksOptions = null
 }: PostingSyncSettingsProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -193,11 +224,7 @@ export function PostingSyncSettings({
     onSuccess: () => toast.success(t`Updated posting sync settings`)
   });
 
-  // Always-on: every automated (non-Manual) journal type syncs; Manual never
-  // does and is never rendered. The only per-type control is granularity.
-  const journalRows = policy.filter(
-    (row) => row.representation === "journal" && row.sourceType !== "Manual"
-  );
+  const journalRows = policy.filter((row) => row.representation === "journal");
   // Split by which SECTION's controls govern the row. A "per-party" row (Credit
   // Memo / Debit Memo) is gated by the Credit Memos / Supplier Credits selects, NOT
   // by Receivables/Payables — listing it under AR/AP reads as if those selects
@@ -213,30 +240,38 @@ export function PostingSyncSettings({
   const memoRowGovernedBy = (sourceType: string) =>
     sourceType === "Debit Memo" ? t`Supplier Credits` : t`Credit Memos`;
 
-  const [rowState, setRowState] = useState<Record<string, SourceTypeRowState>>(
-    () =>
-      Object.fromEntries(
-        journalRows.map((row) => {
-          const config = settings.sourceTypes[row.sourceType];
-          return [
-            row.sourceType,
-            { dailySummary: config?.granularity === "daily-summary" }
-          ];
-        })
-      )
-  );
+  const [edits, setEdits] = useState<
+    Record<string, Partial<SourceTypeRowState>>
+  >({});
+
+  /** What is stored for a type, under what was changed and not saved yet. */
+  const rowState = (row: PostingSyncPolicyRow): SourceTypeRowState => {
+    const stored = settings.sourceTypes[row.sourceType];
+    return {
+      enabled: !row.optIn || stored?.enabled === true,
+      dailySummary: stored?.granularity === "daily-summary",
+      ...edits[row.sourceType]
+    };
+  };
 
   const setRow = (
     sourceType: string,
     patch: Partial<SourceTypeRowState>
   ): void => {
-    setRowState((current) => ({
+    setEdits((current) => ({
       ...current,
-      [sourceType]: {
-        dailySummary: current[sourceType]?.dailySummary ?? false,
-        ...patch
-      }
+      [sourceType]: { ...current[sourceType], ...patch }
     }));
+  };
+
+  /** "<type>|<granularity>", with the on/off state of a type that has one. */
+  const sourceTypeConfig = (row: PostingSyncPolicyRow): string => {
+    const state = rowState(row);
+    const granularity =
+      dailySummary && state.dailySummary ? "daily-summary" : "individual";
+    const config = `${row.sourceType}|${granularity}`;
+    if (!row.optIn) return config;
+    return `${config}|${state.enabled ? "on" : "off"}`;
   };
 
   // The AR/AP "journals" representation ships with Phase 4 of the v3 spec;
@@ -255,11 +290,29 @@ export function PostingSyncSettings({
     return null;
   };
 
+  const goLiveConfirm = useDisclosure();
+  const [earlierGoLive, setEarlierGoLive] = useState<string | null>(null);
+  const confirmedGoLive = useRef<string | null>(null);
+
   return (
     <ValidatedForm
       validator={postingSyncSettingsValidator}
       method="post"
       fetcher={fetcher}
+      onSubmit={(data, event) => {
+        const next = data.syncFromDate;
+        const stored = settings.syncFromDate;
+        if (!historySend || !next || !stored) return;
+        if (parseDate(next).compare(parseDate(stored)) >= 0) return;
+        if (confirmedGoLive.current === next) {
+          confirmedGoLive.current = null;
+          return;
+        }
+        // An earlier go-live date lets sync send records the ledger may hold.
+        event.preventDefault();
+        setEarlierGoLive(next);
+        goLiveConfirm.onOpen();
+      }}
       defaultValues={{
         intent: "update-posting-settings",
         familyAr:
@@ -275,7 +328,9 @@ export function PostingSyncSettings({
         familyCreditMemo: settings.families.creditMemo,
         familySupplierCredit: settings.families.supplierCredit,
         periodLockPolicy: settings.periodLockPolicy,
-        lockDate: settings.lockDate
+        lockDate: settings.lockDate,
+        syncFromDate: settings.syncFromDate,
+        ...quickBooksOptions
       }}
       className="flex h-full min-h-0 flex-1 flex-col"
     >
@@ -285,11 +340,7 @@ export function PostingSyncSettings({
           key={row.sourceType}
           type="hidden"
           name="sourceTypeConfigs"
-          value={`${row.sourceType}|${
-            rowState[row.sourceType]?.dailySummary
-              ? "daily-summary"
-              : "individual"
-          }`}
+          value={sourceTypeConfig(row)}
         />
       ))}
       <DrawerBody className="gap-6">
@@ -323,26 +374,39 @@ export function PostingSyncSettings({
               <Trans>Source types</Trans>
             </Subheading>
             <p className="text-xs text-muted-foreground">
-              <Trans>
-                Posted journals with these source types always sync. Daily
-                summary groups a day's journals into one provider entry per
-                account.
-              </Trans>
+              {dailySummary ? (
+                <Trans>
+                  Posted journals of the types that are on sync to the provider.
+                  Daily summary groups a day's journals into one provider entry
+                  per account.
+                </Trans>
+              ) : (
+                <Trans>
+                  Posted journals of the types that are on sync to the provider,
+                  one provider entry each.
+                </Trans>
+              )}
             </p>
           </div>
           <div className="flex w-full flex-col divide-y divide-border rounded-lg border border-border">
             {journalRows.map((row) => {
-              const state = rowState[row.sourceType];
+              const state = rowState(row);
+              const { sourceType } = row;
               return (
                 <div
                   key={row.sourceType}
                   className="flex items-center gap-3 px-3 py-2.5"
                 >
                   <span className="flex-1 text-sm">{row.sourceType}</span>
-                  <div className="flex items-center gap-2">
+                  <div
+                    className={cn(
+                      "flex items-center gap-2",
+                      !(dailySummary && state.enabled) && "hidden"
+                    )}
+                  >
                     <Checkbox
                       id={`postingGranularity:${row.sourceType}`}
-                      checked={state?.dailySummary ?? false}
+                      checked={state.dailySummary}
                       disabled={!canUpdate}
                       onCheckedChange={(next) =>
                         setRow(row.sourceType, {
@@ -357,6 +421,20 @@ export function PostingSyncSettings({
                       <Trans>Daily summary</Trans>
                     </label>
                   </div>
+                  {row.optIn ? (
+                    <Switch
+                      aria-label={t`Sync ${sourceType} journals`}
+                      checked={state.enabled}
+                      disabled={!canUpdate}
+                      onCheckedChange={(enabled) =>
+                        setRow(sourceType, { enabled })
+                      }
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      <Trans>Always on</Trans>
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -466,6 +544,38 @@ export function PostingSyncSettings({
           </div>
         </section>
 
+        {quickBooksOptions && (
+          <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
+            <Subheading variant="light">
+              <Trans>QuickBooks options</Trans>
+            </Subheading>
+            <Boolean
+              name="paymentDetail"
+              label={t`Keep payment detail`}
+              description={t`A payment from QuickBooks keeps its deposit account and check number. A payment from Carbon keeps its reference and settles all its invoices as one QuickBooks payment.`}
+              bordered
+            />
+            <Boolean
+              name="keepPartyNames"
+              label={t`Keep QuickBooks names`}
+              description={t`A linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks.`}
+              bordered
+            />
+            <Boolean
+              name="matchPartiesByEmail"
+              label={t`Match by email on import`}
+              description={t`An imported customer or vendor that matches no name links to the only Carbon record with the same contact email.`}
+              bordered
+            />
+            <Boolean
+              name="debitMemos"
+              label={t`Send debit memos`}
+              description={t`A memo that raises what a customer owes, or what you owe a supplier, goes to QuickBooks as a journal entry.`}
+              bordered
+            />
+          </section>
+        )}
+
         <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
           <PeriodLockPolicyChoice />
         </section>
@@ -479,6 +589,17 @@ export function PostingSyncSettings({
             </Trans>
           </p>
         </section>
+
+        {historySend && (
+          <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
+            <DatePicker name="syncFromDate" label={t`Go-live date`} />
+            <p className="text-xs text-muted-foreground">
+              <Trans>
+                Automatic sync sends nothing dated before this date.
+              </Trans>
+            </p>
+          </section>
+        )}
       </DrawerBody>
       <DrawerFooter>
         <HStack>
@@ -487,6 +608,76 @@ export function PostingSyncSettings({
           </Submit>
         </HStack>
       </DrawerFooter>
+      <EarlierGoLiveConfirm
+        open={goLiveConfirm.isOpen}
+        from={earlierGoLive}
+        to={settings.syncFromDate ?? null}
+        onCancel={goLiveConfirm.onClose}
+        onConfirm={() => {
+          confirmedGoLive.current = earlierGoLive;
+          goLiveConfirm.onClose();
+        }}
+      />
     </ValidatedForm>
+  );
+}
+
+/** The save's confirmation when the go-live date moves earlier: records with no
+ *  link from the new date can now be sent, and the ledger may hold them. */
+function EarlierGoLiveConfirm({
+  open,
+  from,
+  to,
+  onCancel,
+  onConfirm
+}: {
+  open: boolean;
+  from: string | null;
+  to: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { formatDate } = useDateFormatter();
+  const { submit } = useFormHelpers();
+  const fromDate = formatDate(from);
+  const toDate = formatDate(to);
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onCancel();
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Move the go-live date earlier</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>
+              Records with no link to the ledger dated from {fromDate} to before{" "}
+              {toDate} can now be sent: automatic sync sends the recent ones at
+              its next run, and Send history from go-live date sends all of
+              them. A record already entered in the ledger by hand is entered
+              twice.
+            </Trans>
+          </ModalDescription>
+        </ModalHeader>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onCancel}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button
+            onClick={() => {
+              onConfirm();
+              submit();
+            }}
+          >
+            <Trans>Move go-live date</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }

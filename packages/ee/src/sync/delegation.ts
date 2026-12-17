@@ -38,6 +38,11 @@ import type { IntegrationTopology } from "./topology";
  */
 export type EffectivePostingSyncSettings = PostingSyncSettings & {
   readonly ledgerDelegationApplied: true;
+  /**
+   * Delegated families whose documents still send the accounting system the
+   * difference from the owner's booking (`accounting/core/bill-adjustment.ts`).
+   */
+  readonly adjustedFamilies?: readonly LedgerFamilyKey[];
 };
 
 /**
@@ -77,6 +82,25 @@ export function backingEntitiesOfFamily(
   return [...entities];
 }
 
+/**
+ * The document types another system posts in this company's ledger. Carbon
+ * must not create one there, not even to send a record that depends on it.
+ *
+ * @param integrationId - Whose push this is: the families it owns are its own.
+ */
+export function documentsPostedElsewhere(
+  topology: IntegrationTopology,
+  integrationId: string
+): ReadonlySet<keyof GlobalSyncConfig["entities"]> {
+  return new Set(
+    Object.entries(topology.ledgerOwnership).flatMap(([family, owner]) =>
+      owner.kind === "external" && owner.integrationId !== integrationId
+        ? backingEntitiesOfFamily(family as LedgerFamilyKey)
+        : []
+    )
+  );
+}
+
 export type DelegationResult = {
   settings: EffectivePostingSyncSettings;
   syncConfig: GlobalSyncConfig;
@@ -107,6 +131,7 @@ export function applyLedgerDelegation(args: {
   const families = { ...args.settings.families };
   const entities = { ...args.syncConfig.entities };
   const delegated: DelegationResult["delegated"] = [];
+  const adjustedFamilies: LedgerFamilyKey[] = [];
 
   for (const [family, owner] of Object.entries(args.topology.ledgerOwnership)) {
     if (owner.kind !== "external") continue;
@@ -117,6 +142,7 @@ export function applyLedgerDelegation(args: {
     }
     const key = family as LedgerFamilyKey;
     delegated.push({ family: key, integrationId: owner.integrationId });
+    if (owner.adjusted) adjustedFamilies.push(key);
 
     families[key] = "none";
 
@@ -130,6 +156,7 @@ export function applyLedgerDelegation(args: {
     settings: {
       ...args.settings,
       families,
+      ...(adjustedFamilies.length > 0 ? { adjustedFamilies } : {}),
       ledgerDelegationApplied: true
     } as EffectivePostingSyncSettings,
     syncConfig: { entities },

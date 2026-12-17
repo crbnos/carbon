@@ -297,16 +297,17 @@ export async function pushReadyPaymentRequests(args: {
         ...new Set(unsent.map((r) => r.supplierId))
       ])
     : new Map();
-  const [resolution, pushed] = unsent.length
+  const [resolution, pushed, accountFieldId] = unsent.length
     ? await Promise.all([
         prepareRampVendorResolution(mapping, ramp, [...parties.values()], {
           accountingIntegration: delegatedTo
         }),
         loadPushedCoding(mapping, delegatedTo ?? "ramp", {
           useExternalIds: Boolean(delegatedTo)
-        })
+        }),
+        delegatedTo ? ramp.readAccountFieldId() : undefined
       ])
-    : [null, null];
+    : [null, null, undefined];
 
   for (const request of requests) {
     try {
@@ -403,7 +404,8 @@ export async function pushReadyPaymentRequests(args: {
                 costCenterId: null,
                 projectId: null
               },
-              pushed
+              pushed,
+              accountFieldId
             )
           }
         ]

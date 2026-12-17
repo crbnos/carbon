@@ -23,7 +23,8 @@ const settlement: Settlement = {
 function plan(
   settlements: Partial<Settlement>[] = [{}],
   payment: Partial<LocalPaymentForPush> = {},
-  family: "ar" | "ap" = "ap"
+  family: "ar" | "ap" = "ap",
+  options?: { adjustments?: boolean }
 ) {
   return planPaymentPush(
     "pay_1",
@@ -40,9 +41,13 @@ function plan(
       settlements: settlements.map((row) => ({ ...settlement, ...row })),
       ...payment
     },
-    family
+    family,
+    options
   );
 }
+
+/** What a settlement with no discount or write-off plans. */
+const cashOnly = { discount: 0, writeOff: 0 };
 
 describe("planPaymentPush", () => {
   it.each<
@@ -63,7 +68,7 @@ describe("planPaymentPush", () => {
     "keys a single %s settlement by the payment itself",
     (family, row, target) => {
       expect(plan([row], {}, family)).toEqual({
-        settlements: [{ key: "pay_1", target, amount: 100 }]
+        settlements: [{ key: "pay_1", target, amount: 100, ...cashOnly }]
       });
     }
   );
@@ -83,6 +88,36 @@ describe("planPaymentPush", () => {
     ["is in a foreign currency", [{}], { exchangeRate: 2 }]
   ])("parks a payment that %s", (_, settlements, payment) => {
     expect(plan(settlements, payment)).toEqual({ skip: expect.any(String) });
+  });
+
+  // A provider that sends adjustments closes the document in full: cash 95
+  // plus a 3 discount and a 2 write-off settle a 100 bill.
+  it("carries a settlement's discount and write-off to a provider that sends them", () => {
+    expect(
+      plan(
+        [
+          {
+            appliedAmount: 95,
+            sourceAmount: 95,
+            discountAmount: 3,
+            writeOffAmount: 2
+          }
+        ],
+        { totalAmount: 95 },
+        "ap",
+        { adjustments: true }
+      )
+    ).toEqual({
+      settlements: [
+        {
+          key: "pay_1",
+          target: { id: "pinv-1", entityType: "bill" },
+          amount: 95,
+          discount: 3,
+          writeOff: 2
+        }
+      ]
+    });
   });
 
   // A full payment closes its document at the base balance, which rounds to
@@ -173,7 +208,7 @@ describe("planPaymentPush", () => {
     "pushes a same-currency payment for its cash amount when %s",
     (_, row, payment, family, target, amount) => {
       expect(plan([row], payment, family)).toEqual({
-        settlements: [{ key: "pay_1", target, amount }]
+        settlements: [{ key: "pay_1", target, amount, ...cashOnly }]
       });
     }
   );
@@ -194,11 +229,12 @@ describe("planPaymentPush", () => {
       )
     ).toEqual({
       settlements: [
-        { key: "pay_1:pinv-1", target: bill, amount: 50.83 },
+        { key: "pay_1:pinv-1", target: bill, amount: 50.83, ...cashOnly },
         {
           key: "pay_1:pinv-2",
           target: { id: "pinv-2", entityType: "bill" },
-          amount: 20.83
+          amount: 20.83,
+          ...cashOnly
         }
       ]
     });

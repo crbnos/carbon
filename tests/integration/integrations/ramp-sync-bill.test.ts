@@ -14,6 +14,7 @@ import {
   type RampBill,
   unlinkRampBillFromInvoice
 } from "@carbon/ee/ramp.server";
+import { buildIntegrationTopology } from "@carbon/ee/sync";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import {
   syncRampBillPayments,
@@ -167,6 +168,11 @@ async function orderBilled(t: BillFixture) {
     })
     .returning("id")
     .executeTakeFirstOrThrow();
+  // Every order made in the app has its delivery row.
+  await db
+    .insertInto("purchaseOrderDelivery")
+    .values({ id: po.id, companyId, deliveryDate: "2026-09-12" })
+    .execute();
   const poLines = await db
     .insertInto("purchaseOrderLine")
     .values(
@@ -608,7 +614,7 @@ describe("Ramp bill staging (Postgres)", () => {
       .execute();
     await bill.setStatus(staged.invoiceRowId, "Open");
     await expect(stageOrResumeRampBill(db, args)).rejects.toThrow(
-      "not a valid legacy"
+      "already has this bill's number"
     );
     expect(await bill.mappedInvoice()).toBeNull();
   });
@@ -713,6 +719,7 @@ describe("Ramp bills in Sync Activity", () => {
       integration: "ramp",
       provider: resolved.provider,
       integrationMetadata: resolved.metadata,
+      topology: buildIntegrationTopology([], []),
       only: resolved.drainOnly
     });
 

@@ -10,10 +10,15 @@ import {
   buildQboInvoice,
   buildQboInvoiceLines,
   deriveCarbonInvoiceStatus,
-  planQboInvoicePush
+  planQboInvoicePush,
+  qboInvoiceTotal
 } from "../invoice";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
-import { buildQboDocNumberFields, QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
+import {
+  buildQboDocNumberFields,
+  pickDocumentCounterpart,
+  QBO_DOC_NUMBER_MAX_LENGTH
+} from "../shared";
 
 const makeLine = (
   overrides?: Partial<Accounting.SalesInvoiceLine>
@@ -370,3 +375,95 @@ function lineArguments(
     )
   };
 }
+
+describe("pickDocumentCounterpart", () => {
+  const pick = (
+    candidates: Array<{
+      Id: string;
+      TotalAmt?: number;
+      CustomerRef?: { value: string };
+    }>
+  ) =>
+    pickDocumentCounterpart({
+      label: "invoice",
+      docNumber: "AR000026",
+      partyRemoteId: "61",
+      total: 353.98,
+      decimalPlaces: 2,
+      candidates
+    });
+
+  // Booked by hand before go-live, or made by a push whose response was
+  // lost: one more create would book it twice.
+  it("writes to the one QuickBooks has for this customer and total", () => {
+    expect(
+      pick([{ Id: "203", TotalAmt: 353.98, CustomerRef: { value: "61" } }])
+    ).toEqual({ link: "203" });
+  });
+
+  // Live: an older company's invoices in the same QuickBooks company used
+  // the same numbers; refusing them blocked every new invoice.
+  it.each([
+    ["has no document with the number", []],
+    [
+      "has the number only for another customer",
+      [{ Id: "203", TotalAmt: 353.98, CustomerRef: { value: "59" } }]
+    ]
+  ])("creates when QuickBooks %s", (_, candidates) => {
+    expect(pick(candidates)).toBeNull();
+  });
+
+  it.each([
+    [
+      "for this customer at another total",
+      [{ Id: "203", TotalAmt: 900, CustomerRef: { value: "61" } }]
+    ],
+    [
+      "twice for this customer",
+      [
+        { Id: "203", TotalAmt: 353.98, CustomerRef: { value: "61" } },
+        { Id: "204", TotalAmt: 353.98, CustomerRef: { value: "61" } }
+      ]
+    ]
+  ])("refuses a number QuickBooks already has %s", (_, candidates) => {
+    expect(pick(candidates)).toMatchObject({
+      conflict: { failure: { errorCode: "DOCUMENT_NUMBER_CONFLICT" } }
+    });
+  });
+
+  // QuickBooks' TotalAmt is in the invoice's currency; Carbon's totalAmount
+  // is in base currency, which never matches a foreign invoice.
+  it("matches a foreign invoice by its total in the invoice's currency", () => {
+    const total = qboInvoiceTotal(buildSalesDocumentComponents(fullInvoice()));
+    expect(total).toEqual({ amount: 120.8, decimalPlaces: 2 });
+    expect(
+      pickDocumentCounterpart({
+        label: "invoice",
+        docNumber: "INV-1",
+        partyRemoteId: "61",
+        total: total.amount,
+        decimalPlaces: total.decimalPlaces,
+        candidates: [
+          { Id: "203", TotalAmt: 120.8, CustomerRef: { value: "61" } }
+        ]
+      })
+    ).toEqual({ link: "203" });
+  });
+
+  it("compares totals at the currency's decimal places, not at cents", () => {
+    expect(
+      pickDocumentCounterpart({
+        label: "invoice",
+        docNumber: "INV-1",
+        partyRemoteId: "61",
+        total: 10.004,
+        decimalPlaces: 3,
+        candidates: [
+          { Id: "203", TotalAmt: 10.001, CustomerRef: { value: "61" } }
+        ]
+      })
+    ).toMatchObject({
+      conflict: { failure: { errorCode: "DOCUMENT_NUMBER_CONFLICT" } }
+    });
+  });
+});

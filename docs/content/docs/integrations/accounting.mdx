@@ -39,9 +39,13 @@ Xero and QuickBooks Online use **OAuth**. Rillet uses a per-company **API key**.
   ### Turn on sync
 
   Turn on the **Sync** switch at the top of the integration. It stays locked until every account marked
-  **Required** on the Account Mapping tab is mapped. For Xero and QuickBooks Online, every tax code in use
-  must also have a provider rate on the **Tax Rates** tab. Turning it off later pauses the sync again; a reconnect
-  to the same organization keeps it where it was.
+  **Required** on the Account Mapping tab is mapped. For Xero and QuickBooks Online, every tax code used on
+  documents the integration sends must also have a provider rate on the **Tax Rates** tab. Turning it off later
+  pauses the sync again; a reconnect to the same organization keeps it where it was.
+
+  On QuickBooks Online, turning the switch on first shows how many active customers and suppliers are not linked
+  and would be created in QuickBooks. Run **Import customers & vendors** from there to link the ones QuickBooks
+  already has, then confirm.
   </Step>
   <Step>
   ### Run the initial sync
@@ -59,28 +63,41 @@ Rillet's connection fields:
   <Field name="Webhook token">Optional secret. Inbound payment write-back stays off until this is set.</Field>
 </FieldTable>
 
-<Callout type="warn" title="QuickBooks Online is not available yet">
-The QuickBooks Online card reads **Not Configured** and cannot be installed. On a self-hosted deployment, Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; without them the connection fails with *Xero OAuth not configured*. See [Environment variables](/docs/platform/self-hosting/environment-variables). Rillet is always available because it authenticates with a per-company API key.
+<Callout type="info" title="Self-hosted deployments">
+Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; QuickBooks Online needs `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET`, plus `QUICKBOOKS_WEBHOOK_SECRET` for inbound changes. Without them the card reads **Not Configured**. See [Environment variables](/docs/platform/self-hosting/environment-variables). Rillet is always available because it authenticates with a per-company API key.
 </Callout>
+
+### QuickBooks Online
+
+- One QuickBooks company per integration. Reconnecting to another company holds sync off until you choose **Start fresh with this company**, which clears the links to the previous company's records.
+- The QuickBooks home currency must be the company's base currency, or sync cannot be turned on.
+- With QuickBooks multicurrency off, a document in another currency waits in **Sync Activity** instead of being booked in the home currency.
+- With **Track inventory quantity on hand** on in QuickBooks, the integration shows a warning: QuickBooks posts cost of goods for its inventory items, a second time beside Carbon's journals. Turn it off in QuickBooks.
+- **Uninstall** revokes the Intuit grant, so the next install asks for consent again.
+- When Carbon creates missing dimension values and QuickBooks already has an active Class or Location of that name, Carbon uses it.
+- A payment discount or write-off goes as a journal entry the QuickBooks payment applies, so the invoice or bill closes in full.
 
 ## Configure the sync
 
 An accounting integration has these tabs beyond the basic connection settings. **Tax Rates** shows for Xero and QuickBooks Online only.
 
 <FieldTable>
-  <Field name="Account Mapping">Map each Carbon posting account to a code in the provider's chart of accounts. Posted journals push using the mapped provider account. Use **Suggest with AI** or **Match by code** to fill the map, then resolve anything left unmapped.</Field>
+  <Field name="Account Mapping">Map each Carbon posting account to a code in the provider's chart of accounts. Posted journals push using the mapped provider account. **Required** marks the default accounts that the representations and source types you turned on use, and the expense accounts already on your purchase orders, bills, reimbursements and card charges. With receivables off, for example, no receivables account is required. Any other account stops only the records that use it, with a warning that names it, until it is mapped. Use **Suggest with AI**, **Match by code** or, on QuickBooks Online, **Match by type** to fill the map. Match by type proposes the QuickBooks account when it is the only one of its type. Nothing is saved until you confirm.</Field>
   <Field name="Dimensions">Map Carbon dimensions to the provider's tracking slots. Xero and QuickBooks expose two slots. Rillet sends every dimension on each line and provisions the matching fields automatically, so the slot editor does not apply to it.</Field>
   <Field name="Tax Rates">Map each <Term>tax code</Term> to a provider tax rate, once for sales and once for purchases (see below).</Field>
   <Field name="Posting Sync">Choose how posted journals reach the ledger (see below).</Field>
   <Field name="Sync Activity">Watch every sync operation and retry the ones that failed (see below).</Field>
 </FieldTable>
 
-The **Posting Sync** tab controls three things:
+The **Posting Sync** tab controls these things:
 
 <FieldTable>
-  <Field name="Source types">Posted journals with these source types always sync. A per-type **Daily summary** toggle groups a day's journals of that type into one provider entry instead of sending each individually.</Field>
+  <Field name="Source types">Posted journals of the types that are on sync. Most types are **Always on**. Returns, projects, service, leases and revenue recognition each have a switch and start off. Manual journals and opening balances never sync. On Xero, a per-type **Daily summary** toggle groups a day's journals of that type into one provider entry instead of sending each individually.</Field>
   <Field name="AR / AP representation">How receivables and payables reach the ledger. Each is either **Documents** (push the invoice or bill itself) or **Off — handled outside the sync**.</Field>
-  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed.</Field>
+  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed. Under the re-date policy an entry moves to the day after it, but never past today. Clear the date and save to remove it.</Field>
+  <Field name="Go-live date">QuickBooks Online only. The day the ledger starts taking Carbon's records, set to the day sync is first turned on. Automatic sync sends no journal or document dated before it, and a payment of one waits: your ledger's opening balances hold them. **Send history from go-live date** sends what was posted from it, documents posted before it that are still open, and the payments and credits applied to them. A credit also applied to an older closed document is left out: enter it in the ledger by hand. Saving an earlier go-live date asks first: records with no link dated from the new date can then be sent, and one already entered in the ledger by hand is entered twice.</Field>
+  <Field name="Family start">A representation changed after go-live (credit memos turned on, receivables moved from journals to documents) starts on the day it changed: automatic sync creates no document of it dated before that day, which the ledger already holds.</Field>
+  <Field name="QuickBooks options">Four switches, each off until you turn it on (QuickBooks Online). **Keep payment detail**: a payment from QuickBooks keeps its deposit account and check number, and a payment from Carbon settles all its invoices as one QuickBooks payment, with its reference as the number when that has 21 characters or fewer. **Keep QuickBooks names**: a linked customer or vendor name that differs only in capital letters or spaces stays as it is in QuickBooks. **Match by email on import**: an imported customer or vendor that matches no name links to the only unlinked Carbon record with a contact of the same email. Leave it off when several of your customers or vendors share one billing address. **Send debit memos**: a memo that raises what a customer owes, or what you owe a supplier, goes as a journal entry.</Field>
 </FieldTable>
 
 ### Tax rates
@@ -103,9 +120,11 @@ A purchase order goes to Xero in the order's currency: the supplier's unit price
 
 ## Watch it run
 
-The **Sync Activity** tab lists each operation's **Status**, **Entity**, **Direction**, **Trigger**, **Attempts**, **Last Attempt**, and **Error**. Filter by status, **Retry** or **Skip** a failed operation, **Re-send** a completed operation, or **Retry all**. **Export CSV** downloads every operation under the current status filter, with the document number, provider ID, and full error. Carbon creates an in-app notification when failures remain after an outbound run.
+The **Sync Activity** tab lists each operation's **Status**, **Entity**, **Direction**, **Trigger**, **Attempts**, **Last Attempt**, and **Error**. A record pulled because it changed in the provider has the trigger **Provider change**. Filter by status, **Retry** or **Skip** a failed operation, **Re-send** a completed operation, or **Retry all**. A record that fails again for the same reason keeps one row, the latest. When someone deleted a record in QuickBooks, its next push fails and shows **Create again in QuickBooks**, which checks that the record is gone and then sends it as a new one. **Export CSV** downloads every operation under the current status filter, with the document number, provider ID, and full error. Carbon creates an in-app notification when failures remain after an outbound run.
 
-Weekly reconciliation writes the **Sync Tie-Out** report under **Accounting → Reports → Sync Tie-Out**. Each row compares **Posted**, **Synced**, and **Provider** balances for one accounting period, account, and integration. The report flags **Internal** and **External Delta** values.
+After repeated failed sign-ins, Carbon disconnects the integration and notifies the person who configured it. Nothing reaches the ledger until it is connected again.
+
+Weekly reconciliation writes the **Sync Tie-Out** report under **Accounting → Reports → Sync Tie-Out**. Each row compares **Posted**, **Synced**, and **Provider** balances for one accounting period, account, and integration. The report flags **Internal** and **External Delta** values. **Provider** counts only the journal entries Carbon sent, so other activity in the accounting system never shows as a difference. Accounts mapped to the same provider account are marked **Shared** and compared as one group: each shows the group's **Provider** and **External Delta**.
 
 <Callout type="tip" title="Sync Activity is for operators, Tie-Out is for the books">
 Use Sync Activity to inspect individual operations. Use Tie-Out to compare ledgers by account and period. Sync Activity links to the integration's tie-out summary.

@@ -90,6 +90,27 @@ export function resolveConnectedProviderName(
 }
 
 /**
+ * Carbon's accounting integration, when it is the system that holds Ramp's
+ * accounting connection, else undefined. Ramp's records then carry that
+ * system's account and vendor ids, which Carbon reads through its own mappings
+ * for the integration. Ramp names the holder (`accountingConnectionProvider`),
+ * so it is that integration when the name contains the integration's id in any
+ * case: "QuickBooks Online" for `quickbooks`.
+ *
+ * An install that has not read the holder keeps using the integration, as every
+ * install did before the holder was checked.
+ */
+export function rampAccountingIntegration(
+  holder: string | undefined,
+  accountingIntegrationId: string | undefined
+): string | undefined {
+  if (!accountingIntegrationId || !holder) return accountingIntegrationId;
+  return holder.toLowerCase().includes(accountingIntegrationId.toLowerCase())
+    ? accountingIntegrationId
+    : undefined;
+}
+
+/**
  * Ramp's single accounting seat is held by a system that is not Carbon.
  *
  * A distinct code because this is the ONE install failure with a specific,
