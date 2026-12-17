@@ -30696,6 +30696,9 @@ msgstr "显示一个楼层和办公室都信任的库存数字"
 msgid "Show parent items"
 msgstr "显示父物料"
 
+msgid "Show QR codes"
+msgstr "显示 QR 码"
+
 msgid "Show raw"
 msgstr "显示原始"
 
@@ -30719,6 +30722,9 @@ msgstr "显示 {label} 上的物料"
 
 msgid "Show Trailing Zeros"
 msgstr "显示尾随零"
+
+msgid "Show work instructions"
+msgstr "显示作业指导书"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

@@ -30696,6 +30696,9 @@ msgstr "Show one inventory number the floor and office both trust"
 msgid "Show parent items"
 msgstr "Show parent items"
 
+msgid "Show QR codes"
+msgstr "Show QR codes"
+
 msgid "Show raw"
 msgstr "Show raw"
 
@@ -30719,6 +30722,9 @@ msgstr "Show the items on {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Show Trailing Zeros"
+
+msgid "Show work instructions"
+msgstr "Show work instructions"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

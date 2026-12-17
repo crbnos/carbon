@@ -30696,6 +30696,9 @@ msgstr "Mostrar un único número de inventario en el que confíen tanto el piso
 msgid "Show parent items"
 msgstr "Mostrar elementos principales"
 
+msgid "Show QR codes"
+msgstr "Mostrar códigos QR"
+
 msgid "Show raw"
 msgstr "Mostrar sin formato"
 
@@ -30719,6 +30722,9 @@ msgstr "Mostrar los artículos en {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Mostrar Ceros Finales"
+
+msgid "Show work instructions"
+msgstr "Mostrar instrucciones de trabajo"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length

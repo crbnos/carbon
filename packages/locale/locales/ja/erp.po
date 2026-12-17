@@ -30696,6 +30696,9 @@ msgstr "床と事務所の両方が信頼できる1つの在庫番号を表示�
 msgid "Show parent items"
 msgstr "親アイテムを表示"
 
+msgid "Show QR codes"
+msgstr "QRコードを表示"
+
 msgid "Show raw"
 msgstr "生データを表示"
 
@@ -30719,6 +30722,9 @@ msgstr "{label}の品目を表示"
 
 msgid "Show Trailing Zeros"
 msgstr "末尾のゼロを表示"
+
+msgid "Show work instructions"
+msgstr "作業手順書を表示"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
