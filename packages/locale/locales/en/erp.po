@@ -2187,6 +2187,9 @@ msgstr "A job's status changes"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 
+msgid "A kanban creates a stock transfer"
+msgstr "A kanban creates a stock transfer"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "A labor category sets the cost and bill rates of the people in it."
 

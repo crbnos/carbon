@@ -80,6 +80,14 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "salesContactId" }
   },
+  "inventory.kanbanReplenished": {
+    outputs: {
+      stockTransfer: { kind: "entity", of: "stockTransfer" },
+      kanban: { kind: "entity", of: "kanban" }
+    },
+    permission: "inventory.stockTransfers",
+    match: { moment: "inventory.kanbanReplenished" }
+  },
   "inventory.receiptPosted": {
     outputs: {
       receipt: { kind: "entity", of: "receipt" },

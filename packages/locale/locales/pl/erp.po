@@ -2187,6 +2187,9 @@ msgstr "Status zadania zmienia się"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Dowód księgowy z datą księgowania faktury przenosi zaksięgowaną kwotę pozycji na nowe konto. Okres musi być otwarty."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Kanban tworzy przesunięcie zapasu"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Kategoria pracy ustawia stawki kosztów i rozliczeniowe osób w niej zawartych."
 

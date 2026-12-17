@@ -2187,6 +2187,9 @@ msgstr "Lo stato del lavoro cambia"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Una prima nota datata alla data di registrazione della fattura sposta l'importo registrato della riga sul nuovo conto. Il periodo deve essere aperto."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Un kanban crea un trasferimento di giacenza"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Una categoria di manodopera imposta il costo e i tassi di fatturazione delle persone in essa."
 

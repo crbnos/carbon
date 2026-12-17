@@ -2187,6 +2187,9 @@ msgstr "Статус работы изменяется"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Операция, датированная датой проведения счета-фактуры, переносит проведенную сумму строки на новый счет. Период должен быть открыт."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Канбан создаёт перемещение запаса"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Категория труда устанавливает стоимость и ставки выставления счетов для людей в ней."
 

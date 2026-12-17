@@ -159,6 +159,7 @@ import {
 } from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
@@ -15661,6 +15662,16 @@ export async function replenishKanban(
       kanbanId: outcome.kanbanId,
       stockTransferId: outcome.stockTransferId,
       mode: input.mode
+    });
+    // Keyed by the transfer, so a retried level signal raises it once.
+    await raiseMoment("inventory.kanbanReplenished", {
+      outputs: {
+        stockTransfer: { id: outcome.id },
+        kanban: { id: outcome.kanbanId }
+      },
+      companyId,
+      actorId: input.mode === "scan" ? userId : null,
+      momentId: `kanban-replenished:${outcome.id}`
     });
   }
 

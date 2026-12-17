@@ -96,6 +96,17 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
     }
   });
 
+  it("answers for the kanban moment with the transfer and its kanban", () => {
+    expect(catalog.getEvent("inventory.kanbanReplenished")).toMatchObject({
+      match: { moment: "inventory.kanbanReplenished" },
+      outputs: {
+        stockTransfer: { kind: "entity", of: "stockTransfer" },
+        kanban: { kind: "entity", of: "kanban" }
+      },
+      permission: "inventory.stockTransfers"
+    });
+  });
+
   it("answers with a hand-written action and its route", () => {
     expect(need(catalog.getAction("notify"), "notify").requireOneOf).toEqual([
       ["user", "role"]

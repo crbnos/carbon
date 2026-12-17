@@ -2187,6 +2187,9 @@ msgstr "작업의 상태가 변경됨"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "송장 전기일과 같은 날짜로 작성된 전표는 해당 라인의 전기된 금액을 새 계정과목으로 옮깁니다. 회계 기간이 열려 있어야 합니다."
 
+msgid "A kanban creates a stock transfer"
+msgstr "칸반이 재고 이송을 생성함"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "노무 범주는 그 안의 사람들의 비용과 청구 요금을 설정합니다."
 

@@ -2187,6 +2187,9 @@ msgstr "Der Status eines Auftrags ändert sich"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Ein Buchungssatz mit dem Buchungsdatum der Rechnung verschiebt den gebuchten Betrag der Position auf das neue Konto. Die Periode muss offen sein."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Ein Kanban erstellt eine Bestandsumlagerung"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Eine Personalkategorie legt die Kosten- und Abrechnungssätze des Personals darin fest."
 

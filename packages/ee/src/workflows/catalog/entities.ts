@@ -240,8 +240,8 @@ export const WORKFLOW_ENTITY_REGISTRY = {
       createdBy: "The person who asked for it"
     }
   }),
-  // A Transfer kanban below its replenishment level creates one with `kanbanId` set,
-  // so "a kanban fired" is a created event filtered on kanbanId not empty.
+  // A kanban creates one with `kanbanId` set; "a kanban fired" is the
+  // `inventory.kanbanReplenished` moment, since a condition cannot test for an empty kanban.
   stockTransfer: entity({
     table: "stockTransfer",
     label: "Stock transfer",

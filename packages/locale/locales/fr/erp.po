@@ -2187,6 +2187,9 @@ msgstr "Le statut d'un travail change"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Une écriture datée de la date de comptabilisation de la facture transfère le montant comptabilisé de la ligne vers le nouveau compte. La période doit être ouverte."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Un kanban crée un transfert de stock"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Une catégorie de main-d'œuvre définit le coût et les taux de facturation des personnes qu'elle contient."
 

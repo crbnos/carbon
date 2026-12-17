@@ -650,6 +650,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "integration.slack.send_direct_message": msg`Slack: Send Message To A User`,
   "integration.slack.slack-create-channel": msg`Slack: Create Channel`,
   "integration.slack.slack-find-user-by-email": msg`Slack: Find User by Email`,
+  "inventory.kanbanReplenished": msg`A kanban creates a stock transfer`,
   "inventory.receiptPosted": msg`A receipt is posted`,
   "inventory.shipmentPosted": msg`A shipment is posted`,
   "invoicing.purchaseInvoicePosted": msg`A purchase invoice is posted`,

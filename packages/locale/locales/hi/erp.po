@@ -2187,6 +2187,9 @@ msgstr "किसी नौकरी की स्थिति में पर�
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "चालान की पोस्टिंग तिथि वाला जर्नल पंक्ति की पोस्ट की गई राशि को नए खाते में स्थानांतरित करता है। अवधि खुली होनी चाहिए।"
 
+msgid "A kanban creates a stock transfer"
+msgstr "कानबान एक स्टॉक स्थानांतरण बनाता है"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "एक श्रम श्रेणी इसमें लोगों की लागत और बिलिंग दरें निर्धारित करती है।"
 

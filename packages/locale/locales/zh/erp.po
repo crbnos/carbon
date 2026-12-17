@@ -2187,6 +2187,9 @@ msgstr "任务的状态已变更"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "以发票过账日期入账的凭证会将该行的已过账金额转入新科目。会计期间必须为开放状态。"
 
+msgid "A kanban creates a stock transfer"
+msgstr "看板创建了库存调拨单"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "人工类别为其中的员工设置成本费率和计费费率。"
 

@@ -2187,6 +2187,9 @@ msgstr "ジョブのステータスが変更されました"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "請求書の転記日を日付とする仕訳は、明細の転記済金額を新しい勘定科目に移動します。会計期間が開いている必要があります。"
 
+msgid "A kanban creates a stock transfer"
+msgstr "かんばんが在庫転送を作成したとき"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "労務カテゴリは、その中にいる人々の原価および請求率を設定します。"
 
