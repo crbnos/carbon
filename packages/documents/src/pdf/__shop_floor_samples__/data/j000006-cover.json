@@ -1,0 +1,3764 @@
+{
+  "source": "Tallgrass Aerosystems (app.carbon.ms), job J000006, read 2026-12-17 with MCP read tools. Assembly instruction from the Reaper asset package (Tallgrass has none).",
+  "company": {
+    "id": "Ux39cRUAyn34Wy7gH8JHKN",
+    "name": "Tallgrass Aerosystems",
+    "addressLine1": "4500 Tallgrass Way",
+    "city": "Wichita",
+    "stateProvince": "KS",
+    "postalCode": "67219",
+    "countryCode": "US",
+    "baseCurrencyCode": "USD"
+  },
+  "customer": {
+    "id": "cust_FCpxyqpwMPYDHbd6A4tVnz",
+    "name": "Alderquay Integration Group"
+  },
+  "job": {
+    "id": "job_3gYDSUvuS7ETUfaEfLx3t",
+    "jobId": "J000006",
+    "status": "In Progress",
+    "dueDate": "2027-01-11",
+    "deadlineType": "Hard Deadline",
+    "quantity": 1,
+    "scrapQuantity": 0,
+    "quantityComplete": 0,
+    "startDate": "2026-12-28",
+    "salesOrderId": "so_PoHNtbhy3R7kTLixwm8t6v",
+    "salesOrderLineId": "9LT2VuxLPiFGLyCtudBc56",
+    "salesOrderReadableId": "SO000002",
+    "unitOfMeasureCode": "EA",
+    "configuration": {
+      "finish": "customer_colour",
+      "spares": "three_kits",
+      "packaging": "reusable",
+      "paint_colour": "#244B63",
+      "documentation": "traceability",
+      "service_access": "quick_access",
+      "equipment_package": "standard"
+    },
+    "itemReadableIdWithRevision": "MQ9-AIRCRAFT.A",
+    "name": "Tallgrass Asterwing 20 Standard Quick-Access Configurable",
+    "customFields": null,
+    "locationId": "loc_B4SCzUggsPkZU19fiLQPxV",
+    "priority": 0,
+    "notes": null
+  },
+  "companySettings": {
+    "operationsDispatchNotificationGroup": [],
+    "includeMaterialsOnTraveler": false,
+    "includeOperationsOnTraveler": true,
+    "travelerLabels": false,
+    "requireTrackedMaterialsIssued": false
+  },
+  "methods": [
+    {
+      "key": "cover",
+      "makeMethod": {
+        "id": "eu5njIdqPuyNpJZ6pv4nY",
+        "version": 1,
+        "requiresSerialTracking": true,
+        "status": "Active"
+      },
+      "serials": [
+        {
+          "id": "cTWbasuB8XgCNc85WjaXa",
+          "readableId": "TGA-MOD-COVER-QUICK-ACCESS-04001",
+          "status": "Available"
+        }
+      ],
+      "item": {
+        "id": "item_FqLQnsSjLnioMdSTtSgaxA",
+        "readableId": "MQ9-ASM-COVER-QUICK-ACCESS",
+        "readableIdWithRevision": "MQ9-ASM-COVER-QUICK-ACCESS.B",
+        "revision": "B",
+        "name": "Quick-Access Cover",
+        "description": "Quick-Access Cover",
+        "type": "Part",
+        "itemTrackingType": "Serial",
+        "unitOfMeasureCode": "EA"
+      },
+      "operations": [
+        {
+          "id": "jo_RyQhVujC3ZcPXoXPFPG7jD",
+          "description": "Kitting",
+          "operationType": "Process",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "pro_CNJeJXyxxNbURohPdVN2FV",
+          "inspectionDocumentId": "",
+          "processId": "pr_WtC3ZRFEh9wy91UzLZk44c",
+          "workCenterId": "wc_NwMCoRoH6qYALLt71oXzgc",
+          "dueDate": "2026-12-29",
+          "startDate": "2026-12-16",
+          "priority": "13",
+          "tags": [],
+          "order": 10.0,
+          "setupTime": 0.05,
+          "laborTime": 0.24,
+          "machineTime": 0.0,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 1.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Kitting record"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Reference: PRO-KIT, version 1."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Process: PROC-KIT."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Recorded steps"
+                  }
+                ]
+              },
+              {
+                "type": "orderedList",
+                "attrs": {
+                  "start": 1
+                },
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Open pick list"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Verify required quantities against available stock."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Confirm serials and lots"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Match picked identities to the traveler."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Attach kit image"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Attach the kit-tray image."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "JZDGmRuFwsx7EipTJ5WyZX",
+              "name": "Open pick list",
+              "type": "Task",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Verify required quantities against available stock.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_RyQhVujC3ZcPXoXPFPG7jD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_MzQXse7cyHL2WkLMQVmDro",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T01:46:10.496+00:00",
+                  "createdBy": "b189f4cb-0ea2-49b7-a5f8-702f1799a34e",
+                  "booleanValue": true,
+                  "jobOperationStepId": "JZDGmRuFwsx7EipTJ5WyZX",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Nora Fieldmere"
+                }
+              ]
+            },
+            {
+              "id": "LnKrY2V2fMNEJNGCPDVciB",
+              "name": "Confirm serials and lots",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Match picked identities to the traveler.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_RyQhVujC3ZcPXoXPFPG7jD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_QLoS1AHQ4eMT6zSiaCSxCy",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T01:46:11.247+00:00",
+                  "createdBy": "b189f4cb-0ea2-49b7-a5f8-702f1799a34e",
+                  "booleanValue": true,
+                  "jobOperationStepId": "LnKrY2V2fMNEJNGCPDVciB",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Nora Fieldmere"
+                }
+              ]
+            },
+            {
+              "id": "8zDYU7SxCGBp4tcom153Ba",
+              "name": "Attach kit image",
+              "type": "File",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Attach the kit-tray image.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_RyQhVujC3ZcPXoXPFPG7jD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            }
+          ],
+          "jobOperationTool": [],
+          "jobOperationParameter": [
+            {
+              "id": "7TmJcCYHYvmK5ZhApt7ich",
+              "key": "recipe_reference",
+              "value": "SIM-KIT-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_RyQhVujC3ZcPXoXPFPG7jD"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Kitting cell",
+          "processName": "Kitting",
+          "procedure": {
+            "name": "Kitting record",
+            "version": 1,
+            "steps": 3
+          }
+        },
+        {
+          "id": "jo_AtAn6FEUr514CMejw4ETvD",
+          "description": "Module assembly",
+          "operationType": "Assembly",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "",
+          "inspectionDocumentId": "",
+          "processId": "pr_JZVJJq66LjmPxPGpR5stTC",
+          "workCenterId": "wc_WveJKuHS6odv9rzuXiC3ee",
+          "dueDate": "2026-12-30",
+          "startDate": "2026-12-18",
+          "priority": "2",
+          "tags": [],
+          "order": 20.0,
+          "setupTime": 0.11,
+          "laborTime": 0.48,
+          "machineTime": 0.0,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 0.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "text": "Module assembly",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Work center: WC-MODULE.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Procedure: PRO-MODULE, version 1.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Confirm the traveler, required ability and material identities.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Record the recipe reference and completion evidence.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Hold exceptions for the quality reviewer.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Illustration reference: ",
+                            "type": "text"
+                          },
+                          {
+                            "text": "images/work_instructions/WI-MODULE.png",
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "code"
+                              }
+                            ]
+                          },
+                          {
+                            "text": ".",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "Xv5MbMvFeq1a5Ayg5FTvAg",
+              "name": "Confirm assembly kit",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:19:42.569+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Match picked components to the material list.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "KdZ9auZffh5oLLDRSYgTLx",
+              "name": "Confirm component fit",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:19:45.63+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Check locating surfaces and component seating against the traveler.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "Spw8uxx5R9dfaD6ryvBb5S",
+              "name": "Attach assembly image",
+              "type": "File",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:19:48.754+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Attach the completed assembly image.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "7vpZ8o24QeZ3YSKGwsUAsp",
+              "name": "Confirm latch engagement",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:19:51.849+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 4,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Check latch base and handle engagement and cover retention.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "FSSKchqg3Cij4uH2LCjWhg",
+              "name": "Attach latch engagement image",
+              "type": "File",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:19:54.926+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 5,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Attach the closed-latch image.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            }
+          ],
+          "jobOperationTool": [
+            {
+              "id": "jot_XZ5Q1UEnKZ2WSChkLzt5Dc",
+              "toolId": "item_EitwA9Hd6tN4gU4dvgWzCS",
+              "quantity": 1,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "updatedAt": "2026-12-15T13:27:42.913+00:00",
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD",
+              "jobOperationToolStep": [],
+              "item": {
+                "readableId": "TGA-TOOL-ASSEMBLY",
+                "name": "Assembly fixture",
+                "type": "Tool",
+                "tracking": "Serial"
+              }
+            }
+          ],
+          "jobOperationParameter": [
+            {
+              "id": "QkZ1xd9kEP8YzBn3nU6Zn4",
+              "key": "recipe_reference",
+              "value": "SIM-MODULE-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_AtAn6FEUr514CMejw4ETvD"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Module assembly cell",
+          "processName": "Module assembly"
+        },
+        {
+          "id": "jo_BuzDM7izpRr1ibBcWr8qm3",
+          "description": "FOD walk",
+          "operationType": "Process",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "In Progress",
+          "procedureId": "pro_CkKZ5iyzyQMXjxeUNprzXR",
+          "inspectionDocumentId": "",
+          "processId": "pr_CG7PiezCmyWYvTfuCb8nP4",
+          "workCenterId": "wc_89YCkL4md9MNTXJUfZNYRm",
+          "dueDate": "2026-12-31",
+          "startDate": "2026-12-17",
+          "priority": "4",
+          "tags": [],
+          "order": 28.0,
+          "setupTime": 0.0,
+          "laborTime": 0.1,
+          "machineTime": 0.0,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 0.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "FOD walk record"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Reference: PRO-FOD, version 1."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Process: PROC-FOD."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Recorded steps"
+                  }
+                ]
+              },
+              {
+                "type": "orderedList",
+                "attrs": {
+                  "start": 1
+                },
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Review work area"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Complete the housekeeping check."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record findings"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record findings or None."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record area handoff"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record the handoff time."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "PQ11xGS94mdBXo6FeUpEgL",
+              "name": "Review work area",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Complete the housekeeping check.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_BuzDM7izpRr1ibBcWr8qm3",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "FysA9tWSvYW41ST4nW8bSr",
+              "name": "Record findings",
+              "type": "Value",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record findings or None.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_BuzDM7izpRr1ibBcWr8qm3",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "87yVnxA6Nu4PttteDHeQqJ",
+              "name": "Record area handoff",
+              "type": "Timestamp",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record the handoff time.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_BuzDM7izpRr1ibBcWr8qm3",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            }
+          ],
+          "jobOperationTool": [],
+          "jobOperationParameter": [
+            {
+              "id": "JRWYMUYchgj178xwosPNWT",
+              "key": "recipe_reference",
+              "value": "SIM-FOD-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_BuzDM7izpRr1ibBcWr8qm3"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "FOD walk cell",
+          "processName": "FOD walk",
+          "procedure": {
+            "name": "FOD walk record",
+            "version": 1,
+            "steps": 3
+          }
+        },
+        {
+          "id": "jo_NpMQeJeqJUAeVuEtRX4HZd",
+          "description": "Final inspection",
+          "operationType": "Inspection",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Waiting",
+          "procedureId": "",
+          "inspectionDocumentId": "idc_Qj1TKsT1gHKzBoyrorabFj",
+          "processId": "pr_4Syhqw8zxitMTwpTXSfe4t",
+          "workCenterId": "wc_QYKZW8nFzAvpMghSE6GzVP",
+          "dueDate": "2027-01-01",
+          "startDate": "2026-12-17",
+          "priority": "15",
+          "tags": [],
+          "order": 30.0,
+          "setupTime": 0.05,
+          "laborTime": 0.27,
+          "machineTime": 0.0,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 0.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "text": "Final inspection",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Work center: WC-INSPECT.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Procedure: PRO-INSPECT, version 1.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Confirm the traveler, required ability and material identities.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Record the recipe reference and completion evidence.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Hold exceptions for the quality reviewer.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Illustration reference: ",
+                            "type": "text"
+                          },
+                          {
+                            "text": "images/work_instructions/WI-INSPECT.png",
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "code"
+                              }
+                            ]
+                          },
+                          {
+                            "text": ".",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "HPhvqoqCMz2WYketHRGXhJ",
+              "name": "Confirm inspection scope",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:20:31.841+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Match the assigned plan and revision.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_NpMQeJeqJUAeVuEtRX4HZd",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "HLDaMyv1ZhnzVbayzZoewM",
+              "name": "Record inspection reference",
+              "type": "Inspection",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:20:35.028+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Open the assigned inspection plan.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_NpMQeJeqJUAeVuEtRX4HZd",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "PhMkq7hbiXZ5RXo77H59bQ",
+              "name": "Record disposition",
+              "type": "List",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:21:00.585+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "listValues": ["Accept", "Hold"],
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record Accept or Hold.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_NpMQeJeqJUAeVuEtRX4HZd",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            }
+          ],
+          "jobOperationTool": [],
+          "jobOperationParameter": [
+            {
+              "id": "CLiYnstX5Sx8qMiDNYnoeq",
+              "key": "recipe_reference",
+              "value": "SIM-INSPECT-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_NpMQeJeqJUAeVuEtRX4HZd"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Final inspection cell",
+          "processName": "Final inspection"
+        }
+      ],
+      "materials": [
+        {
+          "id": "ZOVKljXya9ZOTbFuULEXA",
+          "itemId": "item_FktBTMmYJkPTkZ2i3c4htZ",
+          "itemType": "Part",
+          "methodType": "Make to Order",
+          "order": "1",
+          "description": "Quick-Access Bay Cover",
+          "unitOfMeasureCode": "EA",
+          "jobOperationId": "jo_AtAn6FEUr514CMejw4ETvD",
+          "requiresSerialTracking": "true",
+          "requiresBatchTracking": "false",
+          "kit": "false",
+          "storageUnitName": null,
+          "quantity": 1.0,
+          "estimatedQuantity": 1.0,
+          "quantityIssued": 0.0,
+          "quantityToIssue": 1.0,
+          "itemReadableId": "MQ9-9020.B"
+        },
+        {
+          "id": "UxQZiZTYTy8-QGBNudc63",
+          "itemId": "item_QYvJ1nGMz3caBmRZCDgLFD",
+          "itemType": "Part",
+          "methodType": "Pull from Inventory",
+          "order": "2",
+          "description": "Quick-Access Latch Base",
+          "unitOfMeasureCode": "EA",
+          "jobOperationId": "jo_AtAn6FEUr514CMejw4ETvD",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "true",
+          "kit": "false",
+          "storageUnitName": "Raw stores",
+          "quantity": 4.0,
+          "estimatedQuantity": 4.0,
+          "quantityIssued": 4.0,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "MQ9-HW-005.B"
+        },
+        {
+          "id": "wSV3QY5kJxd2akW9fMfC3",
+          "itemId": "item_UWW9M29xpsVLckFaVNqQk6",
+          "itemType": "Part",
+          "methodType": "Pull from Inventory",
+          "order": "3",
+          "description": "Quick-Access Latch Handle",
+          "unitOfMeasureCode": "EA",
+          "jobOperationId": "jo_AtAn6FEUr514CMejw4ETvD",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "true",
+          "kit": "false",
+          "storageUnitName": "Raw stores",
+          "quantity": 4.0,
+          "estimatedQuantity": 4.0,
+          "quantityIssued": 4.0,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "MQ9-HW-006.B"
+        }
+      ]
+    },
+    {
+      "key": "bay",
+      "makeMethod": {
+        "id": "WEfF_8du00I66G6brR5h6",
+        "version": 1,
+        "requiresSerialTracking": true,
+        "status": "Active"
+      },
+      "serials": [
+        {
+          "id": "KQ2iMSIHKqAZxQKesJSRq",
+          "readableId": "TGA-MOD-9020-04001",
+          "status": "Available"
+        }
+      ],
+      "item": {
+        "id": "item_FktBTMmYJkPTkZ2i3c4htZ",
+        "readableId": "MQ9-9020",
+        "readableIdWithRevision": "MQ9-9020.B",
+        "revision": "B",
+        "name": "Quick-Access Bay Cover",
+        "description": "Quick-access bay cover",
+        "type": "Part",
+        "itemTrackingType": "Serial",
+        "unitOfMeasureCode": "EA"
+      },
+      "operations": [
+        {
+          "id": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "description": "Composite layup",
+          "operationType": "Process",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "pro_NuPGaPnU6569LjCpwkdKTG",
+          "inspectionDocumentId": "",
+          "processId": "pr_61ceJ9ZBC5MKqvX6ZZaP1w",
+          "workCenterId": "wc_NsEW3SqdcAibLjYBhJRd49",
+          "dueDate": "2026-12-23",
+          "startDate": "2026-12-22",
+          "priority": "25",
+          "tags": [],
+          "order": 10.0,
+          "setupTime": 0.15,
+          "laborTime": 1.12,
+          "machineTime": 0.0,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 1.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Composite layup record"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Reference: PRO-LAYUP, version 1."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Process: PROC-LAYUP."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Recorded steps"
+                  }
+                ]
+              },
+              {
+                "type": "orderedList",
+                "attrs": {
+                  "start": 1
+                },
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Verify material allocation"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Match the material lot and quantity to the traveler."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record pattern ID"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record the pattern reference."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record operator"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Identify the qualified operator."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "WWZ1FVrAzTtYwK2hQHuBvB",
+              "name": "Verify material allocation",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Match the material lot and quantity to the traveler.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_XRCYoGvZxieFryLE4dTEkD",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T02:03:30.238+00:00",
+                  "createdBy": "9055acf8-feaf-4f60-adf3-ff09f4c4a517",
+                  "booleanValue": true,
+                  "jobOperationStepId": "WWZ1FVrAzTtYwK2hQHuBvB",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Seed loader"
+                }
+              ]
+            },
+            {
+              "id": "XQxHQWv5mXfni1rZoREvV9",
+              "name": "Record pattern ID",
+              "type": "Value",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record the pattern reference.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_Mtp9KU8gKo9a9t6Dk5UEtr",
+                  "index": 0,
+                  "value": "SIM-RECORDED",
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T02:03:31.017+00:00",
+                  "createdBy": "9055acf8-feaf-4f60-adf3-ff09f4c4a517",
+                  "jobOperationStepId": "XQxHQWv5mXfni1rZoREvV9",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Seed loader"
+                }
+              ]
+            },
+            {
+              "id": "3cWvR6WmUbXtYJE8p3xvZA",
+              "name": "Record operator",
+              "type": "Person",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Identify the qualified operator.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_AcZdM3h9guagSj9RDWs6b1",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T02:03:31.677+00:00",
+                  "createdBy": "9055acf8-feaf-4f60-adf3-ff09f4c4a517",
+                  "userValue": "6fb79acf-0fb3-4d45-9a7f-f66e551fc09a",
+                  "jobOperationStepId": "3cWvR6WmUbXtYJE8p3xvZA",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Seed loader",
+                  "userValueName": "Operator not in the employee list"
+                }
+              ]
+            }
+          ],
+          "jobOperationTool": [
+            {
+              "id": "jot_B9SKs25PQ6qrMcTEoJQeF6",
+              "toolId": "item_LmYiMz3B1Lkgt4APXkLzVF",
+              "quantity": 1,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "updatedAt": "2026-12-15T13:27:42.913+00:00",
+              "operationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+              "jobOperationToolStep": [],
+              "item": {
+                "readableId": "TGA-TOOL-MOULD",
+                "name": "Layup mould",
+                "type": "Tool",
+                "tracking": "Serial"
+              }
+            }
+          ],
+          "jobOperationParameter": [
+            {
+              "id": "7i3dS2rnrv7Eo1hVGz1RrF",
+              "key": "recipe_reference",
+              "value": "SIM-LAYUP-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_8zgqm7xRTziDcwo5rZuzT3"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Composite layup cell",
+          "processName": "Composite layup",
+          "procedure": {
+            "name": "Composite layup record",
+            "version": 1,
+            "steps": 3
+          }
+        },
+        {
+          "id": "jo_S8tzdKtAtFWiWgsWwrUMNW",
+          "description": "Autoclave cure",
+          "operationType": "Process",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "pro_J4mh9Mq4tYWGbuFGf3uDWe",
+          "inspectionDocumentId": "",
+          "processId": "pr_4RQo1xAk5S9nRZSsa3d4jf",
+          "workCenterId": "wc_DjaKUHWXU85vrWX2KLixKh",
+          "dueDate": "2026-12-24",
+          "startDate": "2026-12-24",
+          "priority": "32",
+          "tags": [],
+          "order": 20.0,
+          "setupTime": 0.15,
+          "laborTime": 0.25,
+          "machineTime": 1.5,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 1.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Autoclave cure record"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Reference: PRO-CURE, version 2."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Process: PROC-CURE."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Recorded steps"
+                  }
+                ]
+              },
+              {
+                "type": "orderedList",
+                "attrs": {
+                  "start": 1
+                },
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Verify batch membership"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Match the job list to the batch register."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Confirm vacuum bag leak check recorded"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Verify the leak-check record is attached before the batch starts."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record autoclave cycle ID"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record the cycle reference."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Attach cure chart"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Attach the batch cure chart."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record vacuum verification index"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record the cycle verification index against the recipe limits."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Change reason: NCR-1 adds a recorded vacuum bag precheck."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "Fh7JN4SkEuMm6wpdFZbpMq",
+              "name": "Verify batch membership",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Match the job list to the batch register.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S8tzdKtAtFWiWgsWwrUMNW",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_TKAB27KNyoMvmAJocjo98z",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T02:55:41.866+00:00",
+                  "createdBy": "6fb79acf-0fb3-4d45-9a7f-f66e551fc09a",
+                  "booleanValue": true,
+                  "jobOperationStepId": "Fh7JN4SkEuMm6wpdFZbpMq",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Seed loader"
+                }
+              ]
+            },
+            {
+              "id": "46551mmYCkQbPtgAvbQDAc",
+              "name": "Confirm vacuum bag leak check recorded",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Verify the leak-check record is attached before the batch starts.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S8tzdKtAtFWiWgsWwrUMNW",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "WtkFwe1G5EpMxpC1NusC68",
+              "name": "Record autoclave cycle ID",
+              "type": "Value",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record the cycle reference.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S8tzdKtAtFWiWgsWwrUMNW",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_83K3jNSurnBNKGebbwEdwn",
+                  "index": 0,
+                  "value": "SIM-RECORDED",
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T02:55:42.523+00:00",
+                  "createdBy": "6fb79acf-0fb3-4d45-9a7f-f66e551fc09a",
+                  "jobOperationStepId": "WtkFwe1G5EpMxpC1NusC68",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Seed loader"
+                }
+              ]
+            },
+            {
+              "id": "SKuogDBG1rDmFSA9do2UPY",
+              "name": "Attach cure chart",
+              "type": "File",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 4,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Attach the batch cure chart.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S8tzdKtAtFWiWgsWwrUMNW",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "AvCK4Y2RfZuPmsBehniRhP",
+              "name": "Record vacuum verification index",
+              "type": "Measurement",
+              "maxValue": 1.05,
+              "minValue": 0.95,
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 5,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record the cycle verification index against the recipe limits.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S8tzdKtAtFWiWgsWwrUMNW",
+              "unitOfMeasureCode": "EA",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_29TcUMM4VHcxvkWuG18ZpC",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T02:55:43.22+00:00",
+                  "createdBy": "6fb79acf-0fb3-4d45-9a7f-f66e551fc09a",
+                  "numericValue": 1,
+                  "jobOperationStepId": "AvCK4Y2RfZuPmsBehniRhP",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Seed loader"
+                }
+              ]
+            }
+          ],
+          "jobOperationTool": [],
+          "jobOperationParameter": [
+            {
+              "id": "3woGfC6YbXRRXN1kAUPybT",
+              "key": "recipe_reference",
+              "value": "SIM-CURE-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_S8tzdKtAtFWiWgsWwrUMNW"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Autoclave cure cell",
+          "processName": "Autoclave cure",
+          "procedure": {
+            "name": "Autoclave cure record",
+            "version": 2,
+            "steps": 5
+          }
+        },
+        {
+          "id": "jo_S6LCNTKiVCaL6qGW1gLoSs",
+          "description": "Trim and drill",
+          "operationType": "Process",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "pro_VjZTY8QVJbNVyTPYBsegSM",
+          "inspectionDocumentId": "",
+          "processId": "pr_9XutFGYMuG6xqjmyU7CbmA",
+          "workCenterId": "wc_LkN6BfMV3bb3T3NN5ndAh1",
+          "dueDate": "2026-12-25",
+          "startDate": "2026-12-16",
+          "priority": "17",
+          "tags": [],
+          "order": 30.0,
+          "setupTime": 0.15,
+          "laborTime": 0.6,
+          "machineTime": 0.5,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 1.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Trim and drill record"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Reference: PRO-TRIM, version 1."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Process: PROC-TRIM."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Recorded steps"
+                  }
+                ]
+              },
+              {
+                "type": "orderedList",
+                "attrs": {
+                  "start": 1
+                },
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Match job identity"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Confirm item and revision."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record fixture ID"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record the fixture identifier."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "bold"
+                              }
+                            ],
+                            "text": "Record completion"
+                          },
+                          {
+                            "type": "text",
+                            "text": " \u2014 Record completion time."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "TSgydLP8WyN6RSuzgdKWqy",
+              "name": "Match job identity",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Confirm item and revision.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S6LCNTKiVCaL6qGW1gLoSs",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_8Vy368MmYUE5K4A5pPJp8f",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:27:37.594+00:00",
+                  "createdBy": "67726473-cf04-46da-b71d-1417919f3fc8",
+                  "booleanValue": true,
+                  "jobOperationStepId": "TSgydLP8WyN6RSuzgdKWqy",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Theo Bellmere"
+                }
+              ]
+            },
+            {
+              "id": "3RLvcGmjMHe5DdHPDJF8hS",
+              "name": "Record fixture ID",
+              "type": "Value",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record the fixture identifier.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S6LCNTKiVCaL6qGW1gLoSs",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_JurekaAyLuBrFh9nG2pobz",
+                  "index": 0,
+                  "value": "SIM-RECORDED",
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:27:38.497+00:00",
+                  "createdBy": "67726473-cf04-46da-b71d-1417919f3fc8",
+                  "jobOperationStepId": "3RLvcGmjMHe5DdHPDJF8hS",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Theo Bellmere"
+                }
+              ]
+            },
+            {
+              "id": "WUGpjArTzVdDMTHea2g3oL",
+              "name": "Record completion",
+              "type": "Timestamp",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record completion time.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_S6LCNTKiVCaL6qGW1gLoSs",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_WsMyk9RxsbLC4TebCvGWdC",
+                  "index": 0,
+                  "value": "2026-11-09T20:00:00.000Z",
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:27:39.201+00:00",
+                  "createdBy": "67726473-cf04-46da-b71d-1417919f3fc8",
+                  "jobOperationStepId": "WUGpjArTzVdDMTHea2g3oL",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Theo Bellmere"
+                }
+              ]
+            }
+          ],
+          "jobOperationTool": [
+            {
+              "id": "jot_8CbxLYQgc8SbxLNxSfmWct",
+              "toolId": "item_KPgjYGjNnSvkxXFr2qkbkV",
+              "quantity": 1,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "updatedAt": "2026-12-15T13:27:42.913+00:00",
+              "operationId": "jo_S6LCNTKiVCaL6qGW1gLoSs",
+              "jobOperationToolStep": [],
+              "item": {
+                "readableId": "TGA-TOOL-DRILL",
+                "name": "Drill fixture",
+                "type": "Tool",
+                "tracking": "Serial"
+              }
+            }
+          ],
+          "jobOperationParameter": [
+            {
+              "id": "BJtbTTNLRFtyD2FYE3AnT8",
+              "key": "recipe_reference",
+              "value": "SIM-TRIM-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_S6LCNTKiVCaL6qGW1gLoSs"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Trim and drill cell",
+          "processName": "Trim and drill",
+          "procedure": {
+            "name": "Trim and drill record",
+            "version": 1,
+            "steps": 3
+          }
+        },
+        {
+          "id": "jo_JGGoccuV9fwkj8Pm8ScKLG",
+          "description": "Ultrasonic NDI",
+          "operationType": "Inspection",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "",
+          "inspectionDocumentId": "idc_GkNZ5UH7QgmbY9hvA9FBzW",
+          "processId": "pr_QoaaNwLHvaxp86s8wpbMmL",
+          "workCenterId": "wc_Qn2fg2hjb4QTejgGJshuoE",
+          "dueDate": "2026-12-28",
+          "startDate": "2026-12-18",
+          "priority": "18",
+          "tags": [],
+          "order": 40.0,
+          "setupTime": 0.15,
+          "laborTime": 0.5,
+          "machineTime": 0.3,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 1.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "text": "Ultrasonic NDI",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Work center: WC-NDI.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Procedure: PRO-NDI, version 1.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Confirm the traveler, required ability and material identities.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Record the recipe reference and completion evidence.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Hold exceptions for the quality reviewer.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Illustration reference: ",
+                            "type": "text"
+                          },
+                          {
+                            "text": "images/work_instructions/WI-NDI.png",
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "code"
+                              }
+                            ]
+                          },
+                          {
+                            "text": ".",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "G1ccJEptziDiSposGKZoG6",
+              "name": "Verify authorization",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:00:41.279+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Confirm current NDI qualification.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_JGGoccuV9fwkj8Pm8ScKLG",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_SoN8yJkY27J2ofVjHJv7w7",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:35:00.47+00:00",
+                  "createdBy": "d86265f1-7c4a-4121-b762-7c04bf72098b",
+                  "booleanValue": true,
+                  "jobOperationStepId": "G1ccJEptziDiSposGKZoG6",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Arlo Brookwyn"
+                }
+              ]
+            },
+            {
+              "id": "FnYBXMj8YqRsN9eCjGBGQT",
+              "name": "Attach scan record",
+              "type": "File",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:00:44.318+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Attach the scan and inspection reference.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_JGGoccuV9fwkj8Pm8ScKLG",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": []
+            },
+            {
+              "id": "MEdLrdwMiCoTtU6JWiXxPm",
+              "name": "Record disposition",
+              "type": "List",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:00:47.402+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "listValues": ["Accept", "Hold"],
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record Accept or Hold and link any exception.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_JGGoccuV9fwkj8Pm8ScKLG",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_5Sbyv9iyANo69784bh4YPj",
+                  "index": 0,
+                  "value": "Accept",
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:35:01.148+00:00",
+                  "createdBy": "d86265f1-7c4a-4121-b762-7c04bf72098b",
+                  "jobOperationStepId": "MEdLrdwMiCoTtU6JWiXxPm",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Arlo Brookwyn"
+                }
+              ]
+            }
+          ],
+          "jobOperationTool": [],
+          "jobOperationParameter": [
+            {
+              "id": "SwJgbth8NCuAHpQwY5y4C6",
+              "key": "recipe_reference",
+              "value": "SIM-NDI-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_JGGoccuV9fwkj8Pm8ScKLG"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Ultrasonic NDI cell",
+          "processName": "Ultrasonic NDI"
+        },
+        {
+          "id": "jo_TeBdi2bD5XXaDnVC36CSXc",
+          "description": "Final inspection",
+          "operationType": "Inspection",
+          "operationOrder": "After Previous",
+          "setupUnit": "Total Hours",
+          "laborUnit": "Hours/Piece",
+          "machineUnit": "Hours/Piece",
+          "status": "Done",
+          "procedureId": "",
+          "inspectionDocumentId": "idc_DYdnbS3BqiHTokFF2YGK5t",
+          "processId": "pr_4Syhqw8zxitMTwpTXSfe4t",
+          "workCenterId": "wc_QYKZW8nFzAvpMghSE6GzVP",
+          "dueDate": "2026-12-29",
+          "startDate": "2026-12-29",
+          "priority": "124",
+          "tags": [],
+          "order": 50.0,
+          "setupTime": 0.15,
+          "laborTime": 0.3,
+          "machineTime": 0.0,
+          "targetQuantity": 1.0,
+          "operationQuantity": 1.0,
+          "quantityComplete": 1.0,
+          "quantityScrapped": 0.0,
+          "quantityReworked": 0.0,
+          "workInstruction": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "text": "Final inspection",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Product: Tallgrass Asterwing 20 Standard Quick-Access.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Work center: WC-INSPECT.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Procedure: PRO-INSPECT, version 1.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Confirm the traveler, required ability and material identities.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Record the recipe reference and completion evidence.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Hold exceptions for the quality reviewer.",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "text": "Illustration reference: ",
+                            "type": "text"
+                          },
+                          {
+                            "text": "images/work_instructions/WI-INSPECT.png",
+                            "type": "text",
+                            "marks": [
+                              {
+                                "type": "code"
+                              }
+                            ]
+                          },
+                          {
+                            "text": ".",
+                            "type": "text"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "jobOperationStep": [
+            {
+              "id": "QcRV19a2oDWTkrT4apweYV",
+              "name": "Confirm inspection scope",
+              "type": "Checkbox",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:00:59.822+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 1,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Match the assigned plan and revision.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_TeBdi2bD5XXaDnVC36CSXc",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_EU7FF7zqsTiEdPij6p4ZA7",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:54:26.545+00:00",
+                  "createdBy": "adf1accc-bcde-404f-b3a2-ddbae8326a3b",
+                  "booleanValue": true,
+                  "jobOperationStepId": "QcRV19a2oDWTkrT4apweYV",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Alma Mosswick"
+                }
+              ]
+            },
+            {
+              "id": "TLFRcbTXHToUmahAF96Kcr",
+              "name": "Record inspection reference",
+              "type": "Inspection",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:01:02.945+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 2,
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Open the assigned inspection plan.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_TeBdi2bD5XXaDnVC36CSXc",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_7mgPNU4VvyEzhR5nmRB1eM",
+                  "index": 0,
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:54:27.266+00:00",
+                  "createdBy": "adf1accc-bcde-404f-b3a2-ddbae8326a3b",
+                  "booleanValue": true,
+                  "jobOperationStepId": "TLFRcbTXHToUmahAF96Kcr",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Alma Mosswick"
+                }
+              ]
+            },
+            {
+              "id": "subjfXoey3rYnKS1xN7MF",
+              "name": "Record disposition",
+              "type": "List",
+              "required": false,
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-13T00:01:06.055+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "sortOrder": 3,
+              "listValues": ["Accept", "Hold"],
+              "description": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "text": "Record Accept or Hold.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "operationId": "jo_TeBdi2bD5XXaDnVC36CSXc",
+              "jobOperationStepSlide": [],
+              "jobOperationStepRecord": [
+                {
+                  "id": "step_3B4vNDiC7HS1TiFZCkD3Me",
+                  "index": 0,
+                  "value": "Accept",
+                  "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+                  "createdAt": "2026-12-16T03:54:27.975+00:00",
+                  "createdBy": "adf1accc-bcde-404f-b3a2-ddbae8326a3b",
+                  "jobOperationStepId": "subjfXoey3rYnKS1xN7MF",
+                  "jobOperationStepRecordFile": [],
+                  "createdByName": "Alma Mosswick"
+                }
+              ]
+            }
+          ],
+          "jobOperationTool": [],
+          "jobOperationParameter": [
+            {
+              "id": "4TYrNojczfLH78r89csSup",
+              "key": "recipe_reference",
+              "value": "SIM-INSPECT-01",
+              "companyId": "Ux39cRUAyn34Wy7gH8JHKN",
+              "createdAt": "2026-12-15T13:27:42.913+00:00",
+              "createdBy": "1c8c6ed2-6b5e-4599-bc0c-77fc6ce697ef",
+              "operationId": "jo_TeBdi2bD5XXaDnVC36CSXc"
+            }
+          ],
+          "jobOperationBatch": null,
+          "workCenterName": "Final inspection cell",
+          "processName": "Final inspection"
+        }
+      ],
+      "materials": [
+        {
+          "id": "mFhtJrkj70D4iorqMI6pz",
+          "itemId": "item_Pgm7hPhn2gHQ7dmRDdweie",
+          "itemType": "Material",
+          "methodType": "Pull from Inventory",
+          "order": "1",
+          "description": "Composite prepreg stock",
+          "unitOfMeasureCode": "m2",
+          "jobOperationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "true",
+          "kit": "false",
+          "storageUnitName": "Prepreg freezer",
+          "quantity": 5.260253,
+          "estimatedQuantity": 5.260253,
+          "quantityIssued": 5.26025,
+          "quantityToIssue": 3e-6,
+          "itemReadableId": "TGA-MAT-PREPREG.A"
+        },
+        {
+          "id": "nbRFMGfBHAqqqbfrjLkEF",
+          "itemId": "item_RBYD4kv6X3DSQFooGaezhS",
+          "itemType": "Consumable",
+          "methodType": "Pull from Inventory",
+          "order": "2",
+          "description": "Film adhesive",
+          "unitOfMeasureCode": "m2",
+          "jobOperationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "true",
+          "kit": "false",
+          "storageUnitName": "Prepreg freezer",
+          "quantity": 0.25,
+          "estimatedQuantity": 0.25,
+          "quantityIssued": 0.25,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "TGA-CON-ADHESIVE"
+        },
+        {
+          "id": "29KLinmiO1Ye3OLhbikZo",
+          "itemId": "item_HHVw5krMdtdviJ4zjcctar",
+          "itemType": "Consumable",
+          "methodType": "Pull from Inventory",
+          "order": "3",
+          "description": "Release film",
+          "unitOfMeasureCode": "m2",
+          "jobOperationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "false",
+          "kit": "false",
+          "storageUnitName": "Raw stores",
+          "quantity": 0.5,
+          "estimatedQuantity": 0.5,
+          "quantityIssued": 0.5,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "TGA-CON-RELEASE"
+        },
+        {
+          "id": "1naJVsdF0zoKzfELuiLb5",
+          "itemId": "item_J6gbfC87fzjpz7DGYLEoea",
+          "itemType": "Consumable",
+          "methodType": "Pull from Inventory",
+          "order": "4",
+          "description": "Breather",
+          "unitOfMeasureCode": "m2",
+          "jobOperationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "false",
+          "kit": "false",
+          "storageUnitName": "Raw stores",
+          "quantity": 0.5,
+          "estimatedQuantity": 0.5,
+          "quantityIssued": 0.5,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "TGA-CON-BREATHER"
+        },
+        {
+          "id": "obhH5nPmY4FiMtsgX5gd8",
+          "itemId": "item_TReg8fkCRmT8aqci6sUsDz",
+          "itemType": "Consumable",
+          "methodType": "Pull from Inventory",
+          "order": "5",
+          "description": "Vacuum bag",
+          "unitOfMeasureCode": "m2",
+          "jobOperationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "false",
+          "kit": "false",
+          "storageUnitName": "Raw stores",
+          "quantity": 0.6,
+          "estimatedQuantity": 0.6,
+          "quantityIssued": 0.6,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "TGA-CON-BAG"
+        },
+        {
+          "id": "qzFkCmgv36VcRg1_o8QIV",
+          "itemId": "item_AzQ2nKaPGqFELaDQQUJpB",
+          "itemType": "Consumable",
+          "methodType": "Pull from Inventory",
+          "order": "6",
+          "description": "Sealant tape",
+          "unitOfMeasureCode": "MT",
+          "jobOperationId": "jo_8zgqm7xRTziDcwo5rZuzT3",
+          "requiresSerialTracking": "false",
+          "requiresBatchTracking": "false",
+          "kit": "false",
+          "storageUnitName": "Raw stores",
+          "quantity": 1.5,
+          "estimatedQuantity": 1.5,
+          "quantityIssued": 1.5,
+          "quantityToIssue": 0.0,
+          "itemReadableId": "TGA-CON-TAPE"
+        }
+      ]
+    }
+  ],
+  "inspections": {
+    "idc_DYdnbS3BqiHTokFF2YGK5t": {
+      "name": "MQ9-9020 / Quick-Access Bay Cover / Drawing inspection MQ9-9020",
+      "version": 0,
+      "sampling": {
+        "samplingPlanType": "All",
+        "samplingInspectionLevel": "II",
+        "samplingSeverity": "Normal"
+      },
+      "features": [
+        {
+          "id": "ift_7umMmLeK4kRr6v1herhF9b",
+          "pageNumber": "1",
+          "label": "Overall projected X width",
+          "type": "Measurement",
+          "nominalValue": "654.0",
+          "tolerancePlus": "0.5",
+          "toleranceMinus": "0.5",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_LFuJ4K6touSSQahb6bvAqa",
+          "pageNumber": "1",
+          "label": "Overall projected Y length",
+          "type": "Measurement",
+          "nominalValue": "914.0",
+          "tolerancePlus": "0.5",
+          "toleranceMinus": "0.5",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_6VTjS2aUy7ALdxSyJx8Lnv",
+          "pageNumber": "1",
+          "label": "Overall Z envelope height (not wall thickness)",
+          "type": "Measurement",
+          "nominalValue": "235.613",
+          "tolerancePlus": "0.5",
+          "toleranceMinus": "0.5",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_PMCirQB8jrMTAi5RrSJoGY",
+          "pageNumber": "1",
+          "label": "4X projected corner radius",
+          "type": "Measurement",
+          "nominalValue": "22.0",
+          "tolerancePlus": "0.25",
+          "toleranceMinus": "0.25",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_5c7Ugxmkt9BtzG4Dwk86pg",
+          "pageNumber": "1",
+          "label": "Vertical section thickness at source X=0, Y=0",
+          "type": "Measurement",
+          "nominalValue": "50.0",
+          "tolerancePlus": "0.5",
+          "toleranceMinus": "0.5",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_FBiFiDBsfxorXjd8hcU3Qk",
+          "pageNumber": "1",
+          "label": "Vertical section thickness at source X=250, Y=0",
+          "type": "Measurement",
+          "nominalValue": "63.936",
+          "tolerancePlus": "0.5",
+          "toleranceMinus": "0.5",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_TPzRNdSVCzdRCtc6ZGdEEQ",
+          "pageNumber": "1",
+          "label": "Vertical section thickness at source X=-250, Y=0",
+          "type": "Measurement",
+          "nominalValue": "63.946",
+          "tolerancePlus": "0.5",
+          "toleranceMinus": "0.5",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_DSAPLDrk6i9fTUCeSaZpNt",
+          "pageNumber": "1",
+          "label": "Outer surface profile 1.0 | A | B | C",
+          "type": "Measurement",
+          "nominalValue": "0",
+          "tolerancePlus": "1",
+          "toleranceMinus": "0",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        },
+        {
+          "id": "ift_2Gy6pnovNPwACNEsvnYk6L",
+          "pageNumber": "1",
+          "label": "Inner surface profile 1.0 | A | B | C",
+          "type": "Measurement",
+          "nominalValue": "0",
+          "tolerancePlus": "1",
+          "toleranceMinus": "0",
+          "unit": "mm",
+          "gaugeTypeId": "gt_34N31ufhP72bDEGB3nofFK",
+          "gaugeTypeName": "Coordinate Measuring Machine (CMM)"
+        }
+      ]
+    },
+    "idc_GkNZ5UH7QgmbY9hvA9FBzW": {
+      "name": "MQ9-9020 / Quick-Access Bay Cover / Composite skin in-process NDI",
+      "version": 0,
+      "sampling": {
+        "samplingPlanType": "All",
+        "samplingInspectionLevel": "II",
+        "samplingSeverity": "Normal"
+      },
+      "features": [
+        {
+          "id": "ift_DY6eaFRhQb2hLGmB6EK953",
+          "pageNumber": "1",
+          "label": "Qualification and gauge check",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_9KfGZeF3RnXhgtXKMLjm8w",
+          "pageNumber": "1",
+          "label": "SIM-NDI-01 reference recorded",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_XxgTuwCwWM7s4NmSn1e7Rq",
+          "pageNumber": "1",
+          "label": "Attach scan evidence",
+          "type": "File",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_WCfnDLAy57LooavTLPT9P3",
+          "pageNumber": "1",
+          "label": "Record indication review and disposition",
+          "type": "Value",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        }
+      ]
+    },
+    "idc_Qj1TKsT1gHKzBoyrorabFj": {
+      "name": "MQ9-ASM-COVER-QUICK-ACCESS / Quick-Access Cover / General first article and final part check",
+      "version": 0,
+      "sampling": {
+        "samplingPlanType": "All",
+        "samplingInspectionLevel": "II",
+        "samplingSeverity": "Normal"
+      },
+      "features": [
+        {
+          "id": "ift_B7mcVXF1oszt536siq1Foo",
+          "pageNumber": "1",
+          "label": "Item and revision match traveler",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_TTsjEpuGUPvF5go3DjMVQK",
+          "pageNumber": "1",
+          "label": "Configuration and quantity verified",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_45J3Nc5VTPXpL2y5swj3Yq",
+          "pageNumber": "1",
+          "label": "Material and supplier trace links verified",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_9SCighVGMSD7BFbDyowntH",
+          "pageNumber": "1",
+          "label": "Surface condition and fit accepted",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_AagLzxxuUDaoEVJQpfjxaj",
+          "pageNumber": "1",
+          "label": "Attach first-article evidence",
+          "type": "File",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        },
+        {
+          "id": "ift_9BBaVKjBAgoXXieVb8oZRm",
+          "pageNumber": "1",
+          "label": "Independent quality release",
+          "type": "Checkbox",
+          "nominalValue": null,
+          "tolerancePlus": null,
+          "toleranceMinus": null,
+          "unit": null,
+          "gaugeTypeId": null,
+          "gaugeTypeName": null
+        }
+      ]
+    }
+  },
+  "gaugeType": "Coordinate Measuring Machine (CMM)",
+  "lots": {
+    "jo_TeBdi2bD5XXaDnVC36CSXc": {
+      "inspectionId": "INS000321",
+      "status": "Passed",
+      "lotSize": 1,
+      "sampleSize": 1,
+      "acceptanceNumber": 0,
+      "rejectionNumber": 1,
+      "samplingPlanType": "All",
+      "samplingStandard": "ISO_2859_1",
+      "inspectionLevel": "II",
+      "severity": "Normal",
+      "codeLetter": null,
+      "aql": null,
+      "dispositionedAt": "2026-12-16T03:54:32.867+00:00",
+      "dispositionedByName": "Lena Asterwell",
+      "sampleSerial": "TGA-MOD-9020-04001",
+      "measurements": {
+        "ift_7umMmLeK4kRr6v1herhF9b": {
+          "value": 654.0,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:29.367+00:00"
+        },
+        "ift_LFuJ4K6touSSQahb6bvAqa": {
+          "value": 914.0,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:29.764+00:00"
+        },
+        "ift_6VTjS2aUy7ALdxSyJx8Lnv": {
+          "value": 235.613,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:30.179+00:00"
+        },
+        "ift_PMCirQB8jrMTAi5RrSJoGY": {
+          "value": 22.0,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:30.584+00:00"
+        },
+        "ift_5c7Ugxmkt9BtzG4Dwk86pg": {
+          "value": 50.0,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:30.918+00:00"
+        },
+        "ift_FBiFiDBsfxorXjd8hcU3Qk": {
+          "value": 63.936,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:31.267+00:00"
+        },
+        "ift_TPzRNdSVCzdRCtc6ZGdEEQ": {
+          "value": 63.946,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:31.632+00:00"
+        },
+        "ift_DSAPLDrk6i9fTUCeSaZpNt": {
+          "value": 0.0,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:31.977+00:00"
+        },
+        "ift_2Gy6pnovNPwACNEsvnYk6L": {
+          "value": 0.0,
+          "status": "Passed",
+          "by": "Lena Asterwell",
+          "at": "2026-12-16T03:54:32.345+00:00"
+        }
+      }
+    },
+    "jo_JGGoccuV9fwkj8Pm8ScKLG": {
+      "inspectionId": "INS000299",
+      "status": "Passed",
+      "lotSize": 1,
+      "sampleSize": 1,
+      "acceptanceNumber": 0,
+      "rejectionNumber": 1,
+      "samplingPlanType": "All",
+      "samplingStandard": "ISO_2859_1",
+      "inspectionLevel": "II",
+      "severity": "Normal",
+      "codeLetter": null,
+      "aql": null,
+      "dispositionedAt": "2026-12-16T03:35:04.662+00:00",
+      "dispositionedByName": "Arlo Brookwyn",
+      "sampleSerial": "TGA-MOD-9020-04001",
+      "measurements": {
+        "ift_DY6eaFRhQb2hLGmB6EK953": {
+          "value": null,
+          "status": "Passed",
+          "by": "Arlo Brookwyn",
+          "at": "2026-12-16T03:35:02.609+00:00"
+        },
+        "ift_9KfGZeF3RnXhgtXKMLjm8w": {
+          "value": null,
+          "status": "Passed",
+          "by": "Arlo Brookwyn",
+          "at": "2026-12-16T03:35:03.117+00:00"
+        },
+        "ift_XxgTuwCwWM7s4NmSn1e7Rq": {
+          "value": null,
+          "status": "Passed",
+          "by": "Arlo Brookwyn",
+          "at": "2026-12-16T03:35:03.58+00:00"
+        },
+        "ift_WCfnDLAy57LooavTLPT9P3": {
+          "value": null,
+          "status": "Passed",
+          "by": "Arlo Brookwyn",
+          "at": "2026-12-16T03:35:03.937+00:00"
+        }
+      }
+    }
+  },
+  "jobFiles": [
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-003-OP-40-TGA-MOD-1108-04001-S1-F3.png",
+      "size": 63957,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-004-OP-40-TGA-MOD-REF-006-04001-S1-F3.png",
+      "size": 64073,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-005-OP-40-TGA-MOD-REF-011-04001-S1-F3.png",
+      "size": 63985,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-006-OP-40-TGA-MOD-REF-012-04001-S1-F3.png",
+      "size": 64068,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-007-OP-40-TGA-MOD-REF-015-04001-S1-F3.png",
+      "size": 64306,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-008-OP-40-TGA-MOD-REF-017-04001-S1-F3.png",
+      "size": 64097,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-009-OP-40-TGA-MOD-REF-020-04001-S1-F3.png",
+      "size": 63999,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-010-OP-40-TGA-MOD-REF-021-04001-S1-F3.png",
+      "size": 64050,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-011-OP-40-TGA-MOD-REF-022-04001-S1-F3.png",
+      "size": 64133,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-012-OP-40-TGA-MOD-REF-027-04001-S1-F3.png",
+      "size": 64263,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-013-OP-40-TGA-MOD-REF-038-04001-S1-F3.png",
+      "size": 64996,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-014-OP-40-TGA-MOD-REF-041-04001-S1-F3.png",
+      "size": 63982,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-015-OP-40-TGA-MOD-REF-042-04001-S1-F3.png",
+      "size": 64227,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-016-OP-40-TGA-MOD-REF-049-04001-S1-F3.png",
+      "size": 64285,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-017-OP-40-TGA-MOD-REF-052-04001-S1-F3.png",
+      "size": 64559,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-018-OP-40-TGA-MOD-REF-056-04001-S1-F3.png",
+      "size": 64603,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-019-OP-40-TGA-MOD-REF-057-04001-S1-F3.png",
+      "size": 64591,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-020-OP-40-TGA-MOD-REF-059-04001-S1-F3.png",
+      "size": 64599,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-021-OP-40-TGA-MOD-REF-060-04001-S1-F3.png",
+      "size": 64168,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "INSP-JOB-MQ9-0004-MM-024-OP-40-TGA-MOD-9020-04001-S1-F3.png",
+      "size": 63692,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "JOB-MQ9-0004-MM-002-OP-10-STEP-3.png",
+      "size": 392309,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "JOB-MQ9-0004-MM-003-OP-20-STEP-3.png",
+      "size": 79346,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "JOB-MQ9-0004-MM-003-OP-40-STEP-2.png",
+      "size": 63957,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "JOB-MQ9-0004-MM-004-OP-20-STEP-3.png",
+      "size": 79346,
+      "mimetype": "image/png"
+    },
+    {
+      "name": "JOB-MQ9-0004-MM-004-OP-40-STEP-2.png",
+      "size": 64073,
+      "mimetype": "image/png"
+    }
+  ],
+  "itemFiles": {
+    "cover": ["WI-FOD.pdf", "WI-INSPECT.pdf", "WI-KIT.pdf", "WI-MODULE.pdf"],
+    "bay": [
+      "MQ9-9020-DWG-A.pdf",
+      "WI-CURE.pdf",
+      "WI-INSPECT.pdf",
+      "WI-LAYUP.pdf",
+      "WI-NDI.pdf",
+      "WI-TRIM.pdf"
+    ]
+  },
+  "assemblyInstruction": {
+    "name": "AI-MQ9-ASM-COVER-QUICK-ACCESS",
+    "version": 1,
+    "operationOrder": 20,
+    "steps": [
+      {
+        "order": 1,
+        "stage": "Primary structure",
+        "instruction": "Position and identify Quick-Access Bay Cover; confirm quantity 1 and traveler revision.",
+        "materials": [
+          {
+            "readableId": "MQ9-9020.B",
+            "name": "Quick-Access Bay Cover",
+            "quantity": 1
+          }
+        ],
+        "tools": [
+          {
+            "readableId": "TGA-TOOL-ASSEMBLY",
+            "name": "Assembly fixture",
+            "quantity": 1
+          }
+        ],
+        "slides": [
+          {
+            "image": "ai-step-001.jpg",
+            "caption": "Bay cover panel in the assembly fixture"
+          }
+        ]
+      },
+      {
+        "order": 2,
+        "stage": "Closures",
+        "instruction": "Fit and check latch engagement Quick-Access Latch Base; confirm quantity 4 and traveler revision.",
+        "materials": [
+          {
+            "readableId": "MQ9-HW-005.B",
+            "name": "Quick-Access Latch Base",
+            "quantity": 4
+          }
+        ],
+        "tools": [
+          {
+            "readableId": "TGA-TOOL-ASSEMBLY",
+            "name": "Assembly fixture",
+            "quantity": 1
+          }
+        ],
+        "slides": [
+          {
+            "image": "ai-step-002.jpg",
+            "caption": "Latch bases, 4 places (highlighted)"
+          }
+        ]
+      },
+      {
+        "order": 3,
+        "stage": "Closures",
+        "instruction": "Fit and check latch engagement Quick-Access Latch Handle; confirm quantity 4 and traveler revision.",
+        "materials": [
+          {
+            "readableId": "MQ9-HW-006.B",
+            "name": "Quick-Access Latch Handle",
+            "quantity": 4
+          }
+        ],
+        "tools": [
+          {
+            "readableId": "TGA-TOOL-ASSEMBLY",
+            "name": "Assembly fixture",
+            "quantity": 1
+          }
+        ],
+        "slides": [
+          {
+            "image": "ai-step-003.jpg",
+            "caption": "Latch handles, 4 places (highlighted)"
+          }
+        ]
+      }
+    ]
+  }
+}
