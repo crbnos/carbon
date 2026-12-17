@@ -368,7 +368,7 @@ function IssuedInvoiceRow({
         <Money value={invoice.totalAmount ?? 0} currency={currency} />
       </Td>
       <Td>
-        <SalesInvoiceStateBadge state={invoice.state} invoice={invoice} />
+        <SalesInvoiceStateBadge invoice={invoice} />
       </Td>
     </PreviewRow>
   );

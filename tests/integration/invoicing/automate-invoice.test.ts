@@ -15,12 +15,11 @@ import {
   getPostgresClient,
   type KyselyDatabase
 } from "@carbon/database/client";
-import { clearSendQueue } from "@carbon/database/document-send";
 import {
   resolveInvoiceAutomation,
-  salesInvoiceDocument,
   salesInvoiceSendsViaStripe
 } from "@carbon/database/invoice-automation";
+import { endSalesInvoiceSendQueue } from "@carbon/database/sales-invoice-send";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -1541,12 +1540,9 @@ test("a person's Send that sent nothing ends its own queue, not a newer Send's",
     sendQueuedAt: "2026-12-10T09:00:00Z"
   });
   const end = (queuedAt: string) =>
-    clearSendQueue(
+    endSalesInvoiceSendQueue(
       jobClient().client,
-      salesInvoiceDocument({
-        companyId: company.companyId,
-        invoiceId: invoiceId(company)
-      }),
+      { companyId: company.companyId, invoiceId: invoiceId(company) },
       queuedAt
     );
 

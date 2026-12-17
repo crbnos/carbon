@@ -102,17 +102,16 @@ function useStateText(
 }
 
 /**
- * An invoice's state (`salesInvoiceState`) as one colored badge, with what
+ * An invoice's state (the view's `state`) as one colored badge, with what
  * the state needs said on hover. Beside the status badge, show it only for a
  * state the status does not say (`STATUS_SHOWN`).
  */
 export default function SalesInvoiceStateBadge({
-  state,
   invoice
 }: {
-  state: SalesInvoiceState;
   invoice: SalesInvoiceStateFields;
 }) {
+  const state = (invoice.state ?? "Draft") as SalesInvoiceState;
   const { label, tooltip } = useStateText(state, invoice);
   const badge = (
     <Status color={STATE_COLORS[state]} tooltip={tooltip}>

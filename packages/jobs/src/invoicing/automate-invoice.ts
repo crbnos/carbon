@@ -13,20 +13,19 @@ import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
-  clearSendQueue,
-  type SendOwner,
-  stampSendFailed,
-  stampSent,
-  waitForSendLock
-} from "@carbon/database/document-send";
-import {
   getInvoiceContractId,
   getInvoiceRentalAgreementId,
   resolveInvoiceAutomation,
-  type SalesInvoiceSendVia,
-  salesInvoiceDocument
+  type SalesInvoiceSendVia
 } from "@carbon/database/invoice-automation";
 import { salesInvoiceStatus } from "@carbon/database/lifecycle";
+import {
+  endSalesInvoiceSendQueue,
+  type SalesInvoiceSendOwner,
+  stampSalesInvoiceSendFailed,
+  stampSalesInvoiceSent,
+  waitForSalesInvoiceSendLock
+} from "@carbon/database/sales-invoice-send";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
 import {
@@ -112,8 +111,8 @@ export type InvoiceToAutomate = {
  * and never before it, whoever drafted it. An API key's draft is its
  * creator's, but a system context (a share link, a job) can create one as
  * `system`: a draft a person keeps to post themselves carries a hold
- * (HAND_POSTED_HOLDS) so it never joins. Read from the database rather than from the drafting step's result,
- * so drafts from an earlier attempt — a retried step drafts nothing new, a
+ * (RENTAL_HOLD_UNSCHEDULED) so it never joins. Read from the database rather
+ * than from the drafting step's result, so drafts from an earlier attempt — a retried step drafts nothing new, a
  * failed one returns nothing — are still automated. A posted or held invoice
  * leaves the set, so each is automated once.
  */
@@ -389,16 +388,12 @@ async function stampSendError(
   client: Client,
   invoice: InvoiceRef,
   sendError: string,
-  owner: SendOwner
+  owner: SalesInvoiceSendOwner
 ): Promise<EmailOutcome> {
-  const { error } = await stampSendFailed(
-    client,
-    salesInvoiceDocument(invoice),
-    {
-      sendError,
-      owner
-    }
-  );
+  const { error } = await stampSalesInvoiceSendFailed(client, invoice, {
+    sendError,
+    owner
+  });
   if (error) {
     logger.error("Failed to record an invoice send error", {
       ...invoice,
@@ -408,22 +403,6 @@ async function stampSendError(
   return { emailed: false, sendError };
 }
 
-/**
- * Ends a person's queued send that failed on every retry with why, rather
- * than read "Sending…" until it times out. Only its own queue: a newer Send's
- * stays. For a send job's `onFailure`.
- */
-export async function failQueuedSend(
-  client: Client,
-  request: InvoiceRef & { queuedAt: string },
-  sendError: string
-): Promise<void> {
-  const { companyId, invoiceId, queuedAt } = request;
-  await stampSendError(client, { companyId, invoiceId }, sendError, {
-    queuedAt
-  });
-}
-
 /** Records a send that went out. A failed stamp is a send error, not a clean
  *  send: without `sentAt` the invoice reads as unsent and a Send would send it
  *  again, so it must show in Needs Review. */
@@ -431,9 +410,9 @@ async function recordSent(
   client: Client,
   invoice: InvoiceRef,
   sent: { sentTo: string; sendVia: SalesInvoiceSendVia },
-  owner: SendOwner
+  owner: SalesInvoiceSendOwner
 ): Promise<EmailOutcome> {
-  const { error } = await stampSent(client, salesInvoiceDocument(invoice), {
+  const { error } = await stampSalesInvoiceSent(client, invoice, {
     ...sent,
     sentAt: datetime.timestamp()
   });
@@ -760,7 +739,7 @@ export async function attachPostedInvoicePdf(args: {
  * failed send shows in Needs Review; either way it clears `sendQueuedAt`, so
  * the invoice stops reading "Sending…".
  * Idempotent: an invoice with `sentAt` is never sent twice, and the send
- * runs under the invoice's send lock (`waitForSendLock`), so of
+ * runs under the invoice's send lock (`waitForSalesInvoiceSendLock`), so of
  * two callers at once the second waits, then finds the invoice sent.
  *
  * @param args.recipient - The contact, CC and BCC a person chose. The CC
@@ -773,7 +752,7 @@ export async function attachPostedInvoicePdf(args: {
 export async function emailPostedInvoice(
   args: EmailPostedInvoiceArgs
 ): Promise<EmailOutcome> {
-  return waitForSendLock(args.db, salesInvoiceDocument(args), () =>
+  return waitForSalesInvoiceSendLock(args.db, args, () =>
     emailLockedInvoice(args)
   );
 }
@@ -795,7 +774,7 @@ type EmailPostedInvoiceArgs = {
 };
 
 /** Whose send a run ends: a person's queued Send, else none (the daily run). */
-const sendOwner = (queuedAt: string | undefined): SendOwner =>
+const sendOwner = (queuedAt: string | undefined): SalesInvoiceSendOwner =>
   queuedAt ? { queuedAt } : "automatic";
 
 /** `emailPostedInvoice` under the send lock: reads `sentAt` under it. */
@@ -978,7 +957,7 @@ async function emailLockedInvoice(
  * `sendError` on any failure, so a failed send shows in Needs Review.
  * Idempotent: an invoice with `sentAt`, or already linked to a Stripe
  * invoice, is never sent twice. The send runs under the invoice's send lock
- * (`waitForSendLock`), so of two callers at once only one creates
+ * (`waitForSalesInvoiceSendLock`), so of two callers at once only one creates
  * a Stripe invoice; the Stripe create also carries an idempotency key per
  * invoice, so a retried step replays the first create. An invoice totalling
  * zero or less has nothing to collect: it is left unsent with no send error.
@@ -986,7 +965,7 @@ async function emailLockedInvoice(
 export async function sendPostedInvoiceViaStripe(
   args: StripeSendArgs
 ): Promise<EmailOutcome> {
-  return waitForSendLock(args.db, salesInvoiceDocument(args), () =>
+  return waitForSalesInvoiceSendLock(args.db, args, () =>
     sendLockedInvoiceViaStripe(args)
   );
 }
@@ -1033,9 +1012,9 @@ async function sendLockedInvoiceViaStripe(
   // it ends its queue, or it would read "Sending…" until it timed out.
   if ((invoice.data.totalAmount ?? 0) <= 0) {
     if (queuedAt) {
-      const { error } = await clearSendQueue(
+      const { error } = await endSalesInvoiceSendQueue(
         client,
-        salesInvoiceDocument({ companyId, invoiceId }),
+        { companyId, invoiceId },
         queuedAt
       );
       if (error) {

@@ -28,7 +28,6 @@ import {
 import { createReimbursement } from "@tests/helpers/reimbursement";
 import { getTestServiceRoleClient, localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
   payReimbursement,
@@ -44,10 +43,6 @@ import {
   SALES_INVOICE_SETTLED_VOID_ERROR,
   sendPostedSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
-import {
-  SALES_INVOICE_SEND_TIMEOUT_MINUTES,
-  salesInvoiceSendState
-} from "~/modules/invoicing/invoicing.utils";
 
 const client = getTestServiceRoleClient();
 
@@ -401,7 +396,8 @@ async function emailableContact(company: Company) {
 
 const emailEvents = (company: Company, invoiceId: string) =>
   receivedEvents({ invoiceId, companyId: company.companyId }).filter(
-    (event) => event.name === "carbon/sales-invoice.email"
+    (event) =>
+      event.name === "carbon/sales-invoice.send" && event.data.via === "Email"
   );
 
 // "Emailed" means the mail server took it: the post only hands the send on.
@@ -429,6 +425,7 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
   });
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     {
+      via: "Email",
       companyId: company.companyId,
       invoiceId,
       customerContactId: customerContact,
@@ -492,6 +489,7 @@ test("a posted invoice never sent is sent to the chosen contact and CC", async (
   });
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     {
+      via: "Email",
       companyId: company.companyId,
       invoiceId,
       customerContactId: customerContact,
@@ -563,6 +561,7 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
   expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(emailEvents(company, invoiceId).map(({ data }) => data)).toEqual([
     {
+      via: "Email",
       companyId: company.companyId,
       invoiceId,
       customerContactId,
@@ -635,10 +634,11 @@ test("a send with no contact after a person's failed Stripe send retries through
   expect(sent.isErr() ? sent.error : null).toBeNull();
   expect(
     receivedEvents({ invoiceId, companyId: company.companyId })
-      .filter((event) => event.name === "carbon/sales-invoice.stripe-send")
+      .filter((event) => event.name === "carbon/sales-invoice.send")
       .map(({ data }) => data)
   ).toEqual([
     {
+      via: "Stripe",
       companyId: company.companyId,
       invoiceId,
       senderUserId: USER,
@@ -668,7 +668,8 @@ async function failedStripeInvoice(company: Company) {
 
 const stripeSendEvents = (company: Company, invoiceId: string) =>
   receivedEvents({ invoiceId, companyId: company.companyId }).filter(
-    (event) => event.name === "carbon/sales-invoice.stripe-send"
+    (event) =>
+      event.name === "carbon/sales-invoice.send" && event.data.via === "Stripe"
   );
 
 // A contact would quietly switch a customer who pays through Stripe to an
@@ -846,61 +847,6 @@ test("an invoice is neither posted nor sent to another customer's contact", asyn
     "rule"
   );
   expect(emailEvents(company, invoiceId)).toEqual([]);
-});
-
-// The invoice page and the list read a send nothing ended within 15 minutes
-// as failed: the view's Needs Review counts it at the same minute as the code.
-test("a send queued more than 15 minutes ago needs review, as its badge reads Not sent; a newer one does not", async ({
-  client,
-  company
-}) => {
-  const invoiceId = await salesInvoice(company, "1");
-  const posted = await postSalesInvoice(contextOf(company, filingClient), {
-    invoiceId,
-    notification: "None"
-  });
-  expect(posted.isErr() ? posted.error : null).toBeNull();
-  const queuedAgo = (minutes: number) =>
-    seed(company, (trx) =>
-      trx
-        .updateTable("salesInvoice")
-        .set({
-          sendQueuedAt: sql<string>`now() - make_interval(mins => ${minutes})`
-        })
-        .where("id", "=", invoiceId)
-        .where("companyId", "=", company.companyId)
-        .execute()
-    );
-  const read = async () => {
-    const row = await company.db
-      .selectFrom("salesInvoices")
-      .select([
-        "needsReview",
-        "status",
-        "postingDate",
-        "automationHoldReason",
-        "automateOn",
-        "agreementInvoiceAutomation",
-        "sentAt",
-        "sentTo",
-        "sendError",
-        "sendVia",
-        // ISO text, as the app reads them; pg hands timestamptz back as Date.
-        sql<string>`to_json("sendQueuedAt")#>>'{}'`.as("sendQueuedAt"),
-        sql<string>`to_json(now())#>>'{}'`.as("asOf")
-      ])
-      .where("id", "=", invoiceId)
-      .executeTakeFirstOrThrow();
-    return {
-      needsReview: row.needsReview,
-      sendState: salesInvoiceSendState(row, row.asOf)
-    };
-  };
-
-  await queuedAgo(SALES_INVOICE_SEND_TIMEOUT_MINUTES - 1);
-  expect(await read()).toEqual({ needsReview: false, sendState: "Sending" });
-  await queuedAgo(SALES_INVOICE_SEND_TIMEOUT_MINUTES + 1);
-  expect(await read()).toEqual({ needsReview: true, sendState: "Not sent" });
 });
 
 test("a purchase invoice whose post fails goes back to Draft with the posting's refusal", async ({

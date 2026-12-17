@@ -108919,9 +108919,6 @@ export type Database = {
       };
       salesInvoices: {
         Row: {
-          agreementInvoiceAutomation:
-            | Database["public"]["Enums"]["invoiceAutomation"]
-            | null;
           assignee: string | null;
           automateOn: string | null;
           automationHoldReason: string | null;
@@ -108964,6 +108961,7 @@ export type Database = {
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -116949,6 +116947,20 @@ export type Database = {
         Args: { p_company_id: string; p_invoice_id: string };
         Returns: Database["public"]["Enums"]["invoiceAutomation"];
       };
+      sales_invoice_send_in_flight: {
+        Args: { p_queued_at: string };
+        Returns: boolean;
+      };
+      sales_invoice_state: {
+        Args: {
+          p_agreement_automation: Database["public"]["Enums"]["invoiceAutomation"];
+          si: Omit<
+            Database["public"]["Tables"]["salesInvoice"]["Row"],
+            Database["public"]["Tables"]["salesInvoice"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       save_connection: {
         Args: {
           p_account_label?: string;
@@ -117261,9 +117273,6 @@ export type Database = {
       searchSalesInvoices: {
         Args: { company_id: string; terms: string[] };
         Returns: {
-          agreementInvoiceAutomation:
-            | Database["public"]["Enums"]["invoiceAutomation"]
-            | null;
           assignee: string | null;
           automateOn: string | null;
           automationHoldReason: string | null;
@@ -117306,6 +117315,7 @@ export type Database = {
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;

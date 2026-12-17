@@ -171,10 +171,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
                 status={salesInvoiceShownStatus(invoice.status, invoice.state)}
               />
               {!STATUS_SHOWN.has(invoice.state) && (
-                <SalesInvoiceStateBadge
-                  state={invoice.state}
-                  invoice={invoice}
-                />
+                <SalesInvoiceStateBadge invoice={invoice} />
               )}
             </span>
           );

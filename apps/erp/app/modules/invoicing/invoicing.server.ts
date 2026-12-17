@@ -132,7 +132,6 @@ import {
 } from "./invoicing.models";
 import type { SalesRuleCheck, StripeSendContext } from "./invoicing.service";
 import * as service from "./invoicing.service";
-import { isSalesInvoiceSendInFlight } from "./invoicing.utils";
 
 const logger = getLogger("erp", "invoicing");
 
@@ -672,7 +671,7 @@ export const sendSalesInvoice = defineServiceFn({
     const read = await ctx.asCaller.supabase
       .from("salesInvoice")
       .select(
-        "id, status, postingDate, sentAt, sendQueuedAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
+        "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
       )
       .eq("id", invoiceId)
       .eq("companyId", companyId)
@@ -694,11 +693,6 @@ export const sendSalesInvoice = defineServiceFn({
     }
     if (invoice.sentAt) {
       return new RuleRefusal({ message: service.SALES_INVOICE_ALREADY_SENT });
-    }
-    if (
-      isSalesInvoiceSendInFlight(invoice.sendQueuedAt, datetime.timestamp())
-    ) {
-      return new RuleRefusal({ message: service.SALES_INVOICE_BEING_SENT });
     }
 
     let viaStripe = via === "Stripe";
@@ -744,10 +738,10 @@ export const sendSalesInvoice = defineServiceFn({
       senderUserId: ctx.auditUserId
     };
     if (viaStripe) {
-      const refused = await service.queueSalesInvoiceStripeSend(
-        ctx.asSystem.supabase,
-        queueArgs
-      );
+      const refused = await service.queueSalesInvoiceSend(ctx, {
+        ...queueArgs,
+        via: "Stripe"
+      });
       return refused ?? { invoiceId };
     }
 
@@ -767,15 +761,13 @@ export const sendSalesInvoice = defineServiceFn({
       }
     );
     if (unemailable) return unemailable;
-    const refused = await service.queueSalesInvoiceEmail(
-      ctx.asSystem.supabase,
-      {
-        ...queueArgs,
-        customerContactId,
-        cc: cc ?? null,
-        bcc: bcc ?? null
-      }
-    );
+    const refused = await service.queueSalesInvoiceSend(ctx, {
+      ...queueArgs,
+      via: "Email",
+      customerContactId,
+      cc: cc ?? null,
+      bcc: bcc ?? null
+    });
     return refused ?? { invoiceId };
   }
 });

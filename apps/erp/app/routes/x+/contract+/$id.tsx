@@ -33,10 +33,7 @@ import type {
 } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
-import {
-  SALES_INVOICE_STATE_COLUMNS,
-  salesInvoiceState
-} from "~/modules/invoicing/invoicing.utils";
+import { SALES_INVOICE_STATE_COLUMNS } from "~/modules/invoicing/invoicing.utils";
 import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import { previewContractInvoiceTotals } from "~/modules/sales/sales.service";
 import type {
@@ -288,14 +285,9 @@ export async function loader({
       )
     );
   }
-  // Each invoice's state at the server's time, as its own page decides it.
-  const asOf = datetime.timestamp();
   const invoiceLinks: ContractInvoiceLinks = {};
   for (const invoice of salesInvoices.data ?? []) {
-    invoiceLinks[invoice.id] = {
-      ...invoice,
-      state: salesInvoiceState(invoice, asOf)
-    };
+    invoiceLinks[invoice.id] = invoice;
   }
   const creditMemoLinks: ContractCreditMemoLinks = {};
   for (const memo of memos.data ?? []) {

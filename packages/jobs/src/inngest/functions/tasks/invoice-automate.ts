@@ -17,9 +17,9 @@ import { inngest } from "../../client";
 /**
  * Posts (and emails, or sends via Stripe) one drafted recurring invoice per
  * its source's invoice automation. Fired by Invoice / Sell to Customer for the
- * invoices they drafted; a person's Send is the sales-invoice-email and
- * sales-invoice-stripe-send jobs'. The daily recurring-billing job runs the
- * same steps inline. One run per invoice at a time; every step is idempotent.
+ * invoices they drafted; a person's Send is the sales-invoice-send job's. The
+ * daily recurring-billing job runs the same steps inline. One run per invoice
+ * at a time; every step is idempotent.
  */
 export const invoiceAutomateFunction = inngest.createFunction(
   {

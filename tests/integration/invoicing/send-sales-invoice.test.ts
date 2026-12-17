@@ -7,8 +7,7 @@
 // out, the person is told. The Stripe route and a chosen contact are in
 // invoice-post-operations.test.ts.
 
-import { queueSend } from "@carbon/database/document-send";
-import { salesInvoiceDocument } from "@carbon/database/invoice-automation";
+import { queueSalesInvoiceSend } from "@carbon/database/sales-invoice-send";
 import { datetime } from "@carbon/utils/datetime";
 import { type Company, seedBatch, withEmail } from "@tests/helpers/company";
 import { postServiceInvoice } from "@tests/helpers/documents";
@@ -19,17 +18,14 @@ import {
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { sendSalesInvoice } from "~/modules/invoicing/invoicing.server";
-import {
-  SALES_INVOICE_SEND_TIMEOUT_MINUTES,
-  salesInvoiceSendInFlightSince
-} from "~/modules/invoicing/invoicing.utils";
 
 const INVOICING = { invoicing: "all" } as const;
 
 /** The invoice emails queued for the invoice. */
 const emailsOf = (company: Company, invoiceId: string) =>
   receivedEvents({ companyId: company.companyId, invoiceId }).filter(
-    (event) => event.name === "carbon/sales-invoice.email"
+    (event) =>
+      event.name === "carbon/sales-invoice.send" && event.data.via === "Email"
   );
 
 /** Gives the invoice a contact of its customer, with an email. */
@@ -120,7 +116,6 @@ test("a send the queue refuses is refused", async ({ as, company }) => {
 // Past the timeout the first send counts as failed, and Send works again.
 test("a send while another may still be running is refused, and one after it timed out is queued", async ({
   as,
-  client,
   company
 }) => {
   await withEmail(company);
@@ -146,18 +141,14 @@ test("a send while another may still be running is refused, and one after it tim
     category: "rule",
     message: "This invoice is already being sent"
   });
-  // The queue refuses it too, so two callers cannot both get past the read.
-  const queuedAt = datetime.timestamp();
-  const queued = await queueSend(
-    client,
-    salesInvoiceDocument({ companyId: company.companyId, invoiceId }),
-    {
-      queuedAt,
-      sendVia: "Email",
-      inFlightSince: salesInvoiceSendInFlightSince(queuedAt)
-    }
-  );
-  expect(queued).toMatchObject({ error: null, count: 0 });
+  // The queue refuses it in one write, so two callers cannot both claim it.
+  expect(
+    await queueSalesInvoiceSend(
+      company.db,
+      { companyId: company.companyId, invoiceId },
+      { queuedAt: datetime.timestamp(), sendVia: "Email" }
+    )
+  ).toEqual({ claimed: false, reason: "sending" });
   expect(emailsOf(company, invoiceId)).toEqual([]);
 
   await queuedMinutesAgo(16);
@@ -165,40 +156,4 @@ test("a send while another may still be running is refused, and one after it tim
     invoiceId
   });
   expect(emailsOf(company, invoiceId)).toHaveLength(1);
-});
-
-// The salesInvoices view states the timeout in SQL: it must agree with the
-// constant the badge and Send read, or the list and the invoice disagree.
-test("the invoice list counts a send for review once the badge reads Not sent", async ({
-  client,
-  company
-}) => {
-  const invoiceId = await postServiceInvoice(company);
-  const needsReviewAfter = async (minutes: number) => {
-    await seedBatch(company, (trx) =>
-      trx
-        .updateTable("salesInvoice")
-        .set({
-          sendQueuedAt: sql`now() - make_interval(mins => ${minutes})`,
-          sendVia: "Email"
-        })
-        .where("id", "=", invoiceId)
-        .where("companyId", "=", company.companyId)
-        .execute()
-    );
-    const row = await client
-      .from("salesInvoices")
-      .select("needsReview")
-      .eq("id", invoiceId)
-      .eq("companyId", company.companyId)
-      .single();
-    return row.data?.needsReview;
-  };
-
-  expect(await needsReviewAfter(SALES_INVOICE_SEND_TIMEOUT_MINUTES - 1)).toBe(
-    false
-  );
-  expect(await needsReviewAfter(SALES_INVOICE_SEND_TIMEOUT_MINUTES + 1)).toBe(
-    true
-  );
 });

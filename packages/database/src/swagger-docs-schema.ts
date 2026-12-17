@@ -91581,10 +91581,10 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoices.automateOn"
           },
           {
-            $ref: "#/parameters/rowFilter.salesInvoices.agreementInvoiceAutomation"
+            $ref: "#/parameters/rowFilter.salesInvoices.scheduled"
           },
           {
-            $ref: "#/parameters/rowFilter.salesInvoices.scheduled"
+            $ref: "#/parameters/rowFilter.salesInvoices.state"
           },
           {
             $ref: "#/parameters/select"
@@ -141039,6 +141039,74 @@ export default {
         tags: ["(rpc) increment_webhook_error"]
       }
     },
+    "/rpc/sales_invoice_state": {
+      get: {
+        parameters: [
+          {
+            format: '"salesInvoice"',
+            in: "query",
+            name: "si",
+            required: true,
+            type: "string"
+          },
+          {
+            format: '"invoiceAutomation"',
+            in: "query",
+            name: "p_agreement_automation",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_state"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_agreement_automation: {
+                  format: '"invoiceAutomation"',
+                  type: "string"
+                },
+                si: {
+                  format: '"salesInvoice"',
+                  type: "string"
+                }
+              },
+              required: ["si", "p_agreement_automation"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_state"]
+      }
+    },
     "/rpc/get_audit_logs_for_archive": {
       post: {
         parameters: [
@@ -144347,6 +144415,63 @@ export default {
           }
         },
         tags: ["(rpc) sync_update_customer_type_group_name"]
+      }
+    },
+    "/rpc/sales_invoice_send_in_flight": {
+      get: {
+        parameters: [
+          {
+            format: "timestamp with time zone",
+            in: "query",
+            name: "p_queued_at",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_send_in_flight"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_queued_at: {
+                  format: "timestamp with time zone",
+                  type: "string"
+                }
+              },
+              required: ["p_queued_at"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_send_in_flight"]
       }
     },
     "/rpc/get_item_type": {
@@ -190889,20 +191014,13 @@ export default {
           format: "date",
           type: "string"
         },
-        agreementInvoiceAutomation: {
-          enum: [
-            "Manual",
-            "Draft Only",
-            "Post",
-            "Post and Email",
-            "Post and Send via Stripe"
-          ],
-          format: 'public."invoiceAutomation"',
-          type: "string"
-        },
         scheduled: {
           format: "boolean",
           type: "boolean"
+        },
+        state: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -256643,14 +256761,14 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.salesInvoices.agreementInvoiceAutomation": {
-      name: "agreementInvoiceAutomation",
+    "rowFilter.salesInvoices.scheduled": {
+      name: "scheduled",
       required: false,
       in: "query",
       type: "string"
     },
-    "rowFilter.salesInvoices.scheduled": {
-      name: "scheduled",
+    "rowFilter.salesInvoices.state": {
+      name: "state",
       required: false,
       in: "query",
       type: "string"

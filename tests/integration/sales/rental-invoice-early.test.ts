@@ -19,7 +19,6 @@ import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { salesInvoiceState } from "~/modules/invoicing/invoicing.utils";
 import * as sales from "~/modules/sales/sales.server";
 import {
   createRentalInvoices,
@@ -468,34 +467,15 @@ test("an early invoice drafted without scheduling under Draft Only carries no ho
   );
 });
 
-/** How the invoice list shows an invoice. The view's "scheduled" and
- *  "needsReview" restate salesInvoiceState in SQL: each read checks they
- *  agree with it. */
+/** How the invoice list shows an invoice: the view's state. */
 async function listed(f: RentalFixture, invoiceId: string) {
   const row = await f.db
     .selectFrom("salesInvoices")
-    .select([
-      "status",
-      "postingDate",
-      "automationHoldReason",
-      sql<string | null>`"automateOn"::text`.as("automateOn"),
-      "agreementInvoiceAutomation",
-      "sentAt",
-      "sentTo",
-      "sendError",
-      sql<string | null>`"sendQueuedAt"::text`.as("sendQueuedAt"),
-      "sendVia",
-      "scheduled",
-      "needsReview"
-    ])
+    .select("state")
     .where("companyId", "=", f.companyId)
     .where("id", "=", invoiceId)
     .executeTakeFirstOrThrow();
-  // A draft's state reads no clock.
-  const state = salesInvoiceState(row, "2026-10-01T00:00:00Z");
-  expect(row.scheduled).toBe(state === "Scheduled");
-  expect(row.needsReview).toBe(state === "Needs Review");
-  return state;
+  return row.state;
 }
 
 // The invoice reads Scheduled only while the daily run would still post it.
@@ -572,7 +552,7 @@ async function asUser<T>(
 
 // Reading invoices is enough to see one is Scheduled; the agreement's mode is
 // read past the rental rules, so the read answers only to invoice readers.
-test("an invoicing-only reader sees an early invoice's agreement mode, and an employee who cannot read invoices gets none", async ({
+test("an invoicing-only reader sees an early invoice is Scheduled, and an employee who cannot read invoices gets no agreement mode", async ({
   db
 }) => {
   const f = await createRental(db, { invoiceAutomation: "Post and Email" });
@@ -610,12 +590,12 @@ test("an invoicing-only reader sees an early invoice's agreement mode, and an em
     await asUser(f, invoicing, (trx) =>
       trx
         .selectFrom("salesInvoices")
-        .select("agreementInvoiceAutomation")
+        .select("state")
         .where("companyId", "=", f.companyId)
         .where("id", "=", invoiceId!)
         .executeTakeFirst()
     )
-  ).toEqual({ agreementInvoiceAutomation: "Post and Email" });
+  ).toEqual({ state: "Scheduled" });
   expect(
     await asUser(f, noInvoicing, (trx) =>
       sql<{

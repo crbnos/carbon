@@ -33,36 +33,93 @@ END $$;
 
 -- The Invoicing a scheduled invoice's rental agreement has now, picked as
 -- findInvoicesToAutomate picks it. SECURITY DEFINER, so a reader of sales
--- invoices sees Scheduled without reading rental agreements; it answers only
--- for a company whose invoices the caller may read, as the API can call it.
+-- invoices sees Scheduled without reading rental agreements. It takes the
+-- company id from its caller, so it refuses a company the caller is not an
+-- employee of; the invoicing module check stays a filter, so a reader without
+-- it gets null rather than an error that fails their whole invoice list.
 CREATE OR REPLACE FUNCTION public.sales_invoice_agreement_automation(p_invoice_id text, p_company_id text)
 RETURNS "invoiceAutomation"
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT COALESCE(ra."invoiceAutomation", cs."invoiceAutomation")
-  FROM "salesInvoiceLine" l
-  JOIN "rentalAgreement" ra ON ra."id" = l."rentalAgreementId"
-    AND ra."companyId" = l."companyId"
-  JOIN "companySettings" cs ON cs."id" = ra."companyId"
-  WHERE l."invoiceId" = p_invoice_id
-    AND l."companyId" = p_company_id
-    -- service_role and direct connections (jobs, Kysely) are already trusted.
-    AND (
-      current_setting('role', true) NOT IN ('anon', 'authenticated')
-      OR p_company_id = ANY (get_companies_with_module_view(ARRAY['invoicing']::text[], '{}'::text[]))
-    )
-  ORDER BY l."rentalAgreementId"
-  LIMIT 1
+BEGIN
+  PERFORM assert_company_access(p_company_id);
+
+  RETURN (
+    SELECT COALESCE(ra."invoiceAutomation", cs."invoiceAutomation")
+    FROM "salesInvoiceLine" l
+    JOIN "rentalAgreement" ra ON ra."id" = l."rentalAgreementId"
+      AND ra."companyId" = l."companyId"
+    JOIN "companySettings" cs ON cs."id" = ra."companyId"
+    WHERE l."invoiceId" = p_invoice_id
+      AND l."companyId" = p_company_id
+      -- service_role and direct connections (jobs, Kysely) are already trusted.
+      AND (
+        current_setting('role', true) NOT IN ('anon', 'authenticated')
+        OR p_company_id = ANY (get_companies_with_module_view(ARRAY['invoicing']::text[], '{}'::text[]))
+      )
+    ORDER BY l."rentalAgreementId"
+    LIMIT 1
+  );
+END;
+$$;
+
+-- Whether a send queued at p_queued_at may still be running. A send nothing
+-- ended within 15 minutes failed: the send job's two retries end well inside
+-- it. The only place that holds the timeout: the state below and a person's
+-- Send (queueSalesInvoiceSend) both ask this.
+CREATE OR REPLACE FUNCTION public.sales_invoice_send_in_flight(p_queued_at timestamptz)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT COALESCE(p_queued_at >= now() - interval '15 minutes', false)
+$$;
+
+-- The one label an invoice reads as. A posted invoice reads how its send
+-- stands; a draft held only because a person chose to post it
+-- (RENTAL_HOLD_UNSCHEDULED, RENTAL_HOLD_EARLY_INVOICE in
+-- @carbon/utils/rental-invoice-plan) is a plain Draft, any other hold Needs
+-- Review; a draft the daily run posts on its "automateOn" reads Scheduled
+-- while its agreement's Invoicing still posts.
+CREATE OR REPLACE FUNCTION public.sales_invoice_state(
+  si "salesInvoice",
+  p_agreement_automation "invoiceAutomation"
+)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT CASE
+    WHEN si."status" = 'Voided' THEN 'Voided'
+    -- Posted, as the header reads it: the post stamps a posting date.
+    WHEN si."postingDate" IS NOT NULL THEN CASE
+      WHEN si."sentAt" IS NOT NULL THEN
+        CASE WHEN si."sendVia" = 'Stripe' THEN 'Sent via Stripe' ELSE 'Emailed' END
+      -- A queued send clears the last error, so an error beside a queue is older.
+      WHEN si."sendQueuedAt" IS NOT NULL THEN
+        CASE WHEN sales_invoice_send_in_flight(si."sendQueuedAt") THEN 'Sending' ELSE 'Not sent' END
+      WHEN si."sendError" IS NOT NULL THEN 'Not sent'
+      ELSE 'Posted'
+    END
+    -- A post that crashed can leave its claim Pending until automation puts it back.
+    WHEN si."status" = 'Pending' THEN 'Pending'
+    WHEN si."status" = 'Draft' AND si."automationHoldReason" IS NOT NULL THEN
+      CASE WHEN si."automationHoldReason" IN (
+        'Drafted to post by hand',
+        'Created early: review and post it yourself'
+      ) THEN 'Draft' ELSE 'Needs Review' END
+    WHEN si."status" = 'Draft' AND si."automateOn" IS NOT NULL
+      AND p_agreement_automation NOT IN ('Draft Only', 'Manual') THEN 'Scheduled'
+    ELSE 'Draft'
+  END
 $$;
 
 -- Forked from 20261202123103_invoice-overdue-on-the-company-day.sql, the newest
--- definition of "salesInvoices". The changes: the last columns, "sendQueuedAt",
--- "sendVia", "automateOn" and "agreementInvoiceAutomation" (the Invoicing a
--- scheduled invoice's rental agreement has now: it reads Scheduled only while
--- that still posts), and "needsReview" also counts a send nothing finished
--- within 15 minutes (SALES_INVOICE_SEND_TIMEOUT_MINUTES in invoicing.utils.ts).
+-- definition of "salesInvoices". The changes: "needsReview" reads the state
+-- (Needs Review or Not sent), and the last columns: "sendQueuedAt", "sendVia",
+-- "automateOn", "scheduled" (so the list can filter by it) and "state".
 -- CREATE OR REPLACE, not DROP: columns added at the end keep the row type that
 -- searchSalesInvoices (20261102105641_deep-list-search.sql) returns.
 CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
@@ -149,20 +206,14 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   , si."sentAt"
   , si."sentTo"
   , si."sendError"
-  , (
-      (si."status" = 'Draft' AND si."automationHoldReason" IS NOT NULL)
-      OR (si."status" NOT IN ('Draft', 'Pending', 'Voided') AND si."sendError" IS NOT NULL AND si."sentAt" IS NULL)
-      OR (si."status" NOT IN ('Draft', 'Pending', 'Voided') AND si."sentAt" IS NULL
-        AND si."sendQueuedAt" < now() - interval '15 minutes')
-    ) AS "needsReview"
+  , st.state IN ('Needs Review', 'Not sent') AS "needsReview"
   , c."name" AS "customerName"
   , ic."name" AS "invoiceCustomerName"
   , si."sendQueuedAt"
   , si."sendVia"
   , si."automateOn"
-  , CASE WHEN si."automateOn" IS NOT NULL
-      THEN sales_invoice_agreement_automation(si."id", si."companyId")
-    END AS "agreementInvoiceAutomation"
+  , st.state = 'Scheduled' AS "scheduled"
+  , st.state
   FROM "salesInvoice" si
   LEFT JOIN (
     SELECT
@@ -240,7 +291,15 @@ CREATE OR REPLACE VIEW "salesInvoices" WITH(SECURITY_INVOKER=true) AS
   ) amounts
   CROSS JOIN LATERAL (
     SELECT amounts.total_document - COALESCE(s.amount_document, 0) AS amount_document
-  ) remaining;
+  ) remaining
+  CROSS JOIN LATERAL (
+    SELECT sales_invoice_state(
+      si,
+      CASE WHEN si."automateOn" IS NOT NULL
+        THEN sales_invoice_agreement_automation(si."id", si."companyId")
+      END
+    ) AS state
+  ) st;
 
 -- A rental agreement can carry one edit of how the invoices it drafts print.
 -- documentEdit has no foreign key, so this CHECK names every document type.

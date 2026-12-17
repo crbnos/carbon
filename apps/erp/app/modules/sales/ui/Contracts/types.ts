@@ -9,10 +9,7 @@ import type {
   ContractRevenueRow,
   RevenueMonth
 } from "@carbon/utils/contract-revenue";
-import type {
-  SalesInvoiceState,
-  SalesInvoiceStateFields
-} from "~/modules/invoicing/invoicing.utils";
+import type { SalesInvoiceStateFields } from "~/modules/invoicing/invoicing.utils";
 import type {
   getContractAmendments,
   getContractInvoiceSchedule,
@@ -66,7 +63,6 @@ export type ContractInvoiceLinks = Record<
   {
     id: string;
     invoiceId: string;
-    state: SalesInvoiceState;
   } & SalesInvoiceStateFields
 >;
 

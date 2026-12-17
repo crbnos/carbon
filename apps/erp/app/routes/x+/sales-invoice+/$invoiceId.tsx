@@ -14,7 +14,6 @@ import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
 import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
-import { datetime } from "@carbon/utils/datetime";
 import { invoiceEmailCc } from "@carbon/utils/invoice-send";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -168,13 +167,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
-  // The send state is judged at the server's time, so the browser's clock
-  // cannot offer Send early or hide it late.
-  const asOf = datetime.timestamp();
   // Send goes through Stripe the way this invoice is sent; anything else
   // opens the email dialog.
   let sendsViaStripe = false;
-  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data, asOf)) {
+  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data.state)) {
     try {
       sendsViaStripe = await salesInvoiceSendsViaStripe(
         serviceRole,
@@ -236,7 +232,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     orgHasCredits,
     stripeInvoiceUrl,
     sendsViaStripe,
-    asOf,
     // The tax a new line opens with (customer, ship-to, no item).
     resolvedTax: tax.data
       ? {

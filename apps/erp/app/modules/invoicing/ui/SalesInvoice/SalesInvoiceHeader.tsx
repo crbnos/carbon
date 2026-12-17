@@ -62,8 +62,7 @@ import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
 import {
   canSendSalesInvoice,
   STATUS_SHOWN,
-  salesInvoiceShownStatus,
-  salesInvoiceState
+  salesInvoiceShownStatus
 } from "~/modules/invoicing/invoicing.utils";
 import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { getPayInvoiceHref } from "~/modules/invoicing/ui/Payment/PaymentForm";
@@ -153,8 +152,6 @@ const SalesInvoiceHeader = () => {
       orgHasCredits: boolean;
       stripeInvoiceUrl: string | null;
       sendsViaStripe: boolean;
-      /** The server's time the page loaded at: the send state's clock. */
-      asOf: string;
     } & DocumentForceDeleteData
   >(path.to.salesInvoice(invoiceId));
 
@@ -172,13 +169,11 @@ const SalesInvoiceHeader = () => {
   // Invoice automation outcome: a held draft waits for review; a posted
   // invoice was either sent (emailed or via Stripe), is sending, failed to
   // send, or was never sent (the last two can be sent from here).
-  const state = salesInvoiceState(salesInvoice, routeData.asOf);
+  const { state } = salesInvoice;
   // A Stripe source's Send retries through Stripe, with no dialog; anything
   // else is emailed to the contact the dialog picks.
   const sendsViaStripe = routeData.sendsViaStripe;
-  const canSend =
-    canSendSalesInvoice(salesInvoice, routeData.asOf) &&
-    (sendsViaStripe || canEmail);
+  const canSend = canSendSalesInvoice(state) && (sendsViaStripe || canEmail);
   const sendFetcher = useAction<typeof sendAction>({
     onSuccess: () => toast.success(t`Sending invoice`)
   });
@@ -362,7 +357,7 @@ const SalesInvoiceHeader = () => {
         status={salesInvoiceShownStatus(salesInvoice.status, state)}
       />
       {!STATUS_SHOWN.has(state) && (
-        <SalesInvoiceStateBadge state={state} invoice={salesInvoice} />
+        <SalesInvoiceStateBadge invoice={salesInvoice} />
       )}
       {routeData?.stripeInvoiceUrl && isPosted && (
         <a

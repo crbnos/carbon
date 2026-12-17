@@ -10,12 +10,7 @@ import {
   equals
 } from "@carbon/database/precision";
 import { memoAmounts } from "@carbon/database/tax-components";
-import {
-  HAND_POSTED_HOLDS,
-  type InvoiceAutomation,
-  invoiceAutomationPosts
-} from "@carbon/utils/rental-invoice-plan";
-import { parseAbsolute, parseDate } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { flatChargeShare } from "../shared/shared.utils";
 
@@ -631,91 +626,10 @@ export function daysPastDue(asOfDate: string, dateDue: string | null) {
   return Math.max(0, parseDate(asOfDate).compare(parseDate(dateDue)));
 }
 
-/** The `salesInvoices` view's columns an invoice's state is read from:
- *  select them with this. */
+/** The `salesInvoices` view's columns an invoice's state badge reads: select
+ *  them with this. The view works the state out (`sales_invoice_state`). */
 export const SALES_INVOICE_STATE_COLUMNS =
-  "status,postingDate,automationHoldReason,automateOn,agreementInvoiceAutomation,sentAt,sentTo,sendError,sendQueuedAt,sendVia" as const;
-
-/** What an invoice's state is decided from (`SALES_INVOICE_STATE_COLUMNS`). */
-export type SalesInvoiceStateFields = {
-  status: string | null;
-  postingDate: string | null;
-  automationHoldReason: string | null;
-  /** The day the daily run posts and sends a draft made early. */
-  automateOn: string | null;
-  /** Its rental agreement's Invoicing now: the draft posts on `automateOn`
-   *  only while that posts. */
-  agreementInvoiceAutomation: InvoiceAutomation | null;
-  sentAt: string | null;
-  sentTo: string | null;
-  sendError: string | null;
-  sendQueuedAt: string | null;
-  sendVia: string | null;
-};
-
-export type SalesInvoiceSendState =
-  | "Emailed"
-  | "Sent via Stripe"
-  | "Sending"
-  | "Not sent"
-  | "Never sent";
-
-/**
- * How long a queued invoice send may take before it counts as failed. The
- * send jobs' two retries end well inside it. Past it the invoice reads
- * "Not sent" and offers Send again; a late job cannot send twice, as it
- * re-reads `sentAt` under the invoice's send lock.
- */
-export const SALES_INVOICE_SEND_TIMEOUT_MINUTES = 15;
-
-/** Whether a send queued at `sendQueuedAt` may still be running at `asOf`
- *  (an ISO instant): it is inside SALES_INVOICE_SEND_TIMEOUT_MINUTES. */
-export function isSalesInvoiceSendInFlight(
-  sendQueuedAt: string | null,
-  asOf: string
-): boolean {
-  if (!sendQueuedAt) return false;
-  const deadline = parseAbsolute(sendQueuedAt, "UTC").add({
-    minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES
-  });
-  return deadline.compare(parseAbsolute(asOf, "UTC")) >= 0;
-}
-
-/** The earliest queue time of a send still in flight at `asOf`, as an ISO
- *  instant: a queue stamped before it timed out. */
-export function salesInvoiceSendInFlightSince(asOf: string): string {
-  return parseAbsolute(asOf, "UTC")
-    .subtract({ minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES })
-    .toAbsoluteString();
-}
-
-/**
- * How a posted invoice's send stands at `asOf` (an ISO instant); null before
- * the post and once voided.
- */
-export function salesInvoiceSendState(
-  invoice: SalesInvoiceStateFields,
-  asOf: string
-): SalesInvoiceSendState | null {
-  if (invoice.status === "Voided") return null;
-  // Posted, as the header reads it: the post stamps a posting date.
-  if (invoice.postingDate === null) return null;
-  if (invoice.sentAt) {
-    return invoice.sendVia === "Stripe" ? "Sent via Stripe" : "Emailed";
-  }
-  // A queued send clears the last error, so an error beside a queue is older.
-  // A queue nothing ended in time (the job never ran, or its failure write
-  // failed) is a failed send. The salesInvoices view's needsReview counts it
-  // too, with the same timeout (pinned by send-sales-invoice.test.ts).
-  if (invoice.sendQueuedAt) {
-    return isSalesInvoiceSendInFlight(invoice.sendQueuedAt, asOf)
-      ? "Sending"
-      : "Not sent";
-  }
-  // As the view's needsReview reads it: an empty error is still an error.
-  if (invoice.sendError !== null) return "Not sent";
-  return "Never sent";
-}
+  "state,status,automationHoldReason,automateOn,sentAt,sentTo,sendError" as const;
 
 export type SalesInvoiceState =
   | "Draft"
@@ -724,63 +638,41 @@ export type SalesInvoiceState =
   | "Scheduled"
   | "Posted"
   | "Voided"
-  | Exclude<SalesInvoiceSendState, "Never sent">;
+  | "Sending"
+  | "Not sent"
+  | "Emailed"
+  | "Sent via Stripe";
 
-/** The one label an invoice's state reads as at `asOf` (an ISO instant). */
-export function salesInvoiceState(
-  invoice: SalesInvoiceStateFields,
-  asOf: string
-): SalesInvoiceState {
-  const sendState = salesInvoiceSendState(invoice, asOf);
-  if (invoice.status === "Voided") return "Voided";
-  if (sendState === "Never sent") return "Posted";
-  if (sendState) return sendState;
-  // A post that crashed can leave its claim Pending until automation puts it back.
-  if (invoice.status === "Pending") return "Pending";
-  // Not posted: a Draft may be held or scheduled; any other unposted status
-  // reads as a draft. A hold a person chose keeps it a plain draft.
-  if (invoice.status === "Draft") {
-    if (invoice.automationHoldReason) {
-      return HAND_POSTED_HOLDS.has(invoice.automationHoldReason)
-        ? "Draft"
-        : "Needs Review";
-    }
-    if (
-      invoice.automateOn &&
-      invoiceAutomationPosts(invoice.agreementInvoiceAutomation)
-    ) {
-      return "Scheduled";
-    }
-  }
-  return "Draft";
-}
+/** What an invoice's state badge reads (`SALES_INVOICE_STATE_COLUMNS`):
+ *  `state` is one of SalesInvoiceState. */
+export type SalesInvoiceStateFields = {
+  state: string | null;
+  status: string | null;
+  automationHoldReason: string | null;
+  /** The day the daily run posts and sends a draft made early. */
+  automateOn: string | null;
+  sentAt: string | null;
+  sentTo: string | null;
+  sendError: string | null;
+};
 
 /** The status an invoice's status pill shows: a scheduled draft reads
  *  Scheduled, not Draft. */
 export function salesInvoiceShownStatus(
   status: string | null,
-  state: SalesInvoiceState
+  state: string | null
 ): string | null {
   return state === "Scheduled" ? "Scheduled" : status;
 }
 
 /** The states an invoice's status badge already says: a badge beside it
  *  shows the others. */
-export const STATUS_SHOWN: ReadonlySet<SalesInvoiceState> = new Set([
-  "Draft",
-  "Pending",
-  "Posted",
-  "Voided"
-]);
+export const STATUS_SHOWN: ReadonlySet<string | null> =
+  new Set<SalesInvoiceState | null>(["Draft", "Pending", "Posted", "Voided"]);
 
 /** A posted invoice not yet sent and not sending can be sent. */
-export function canSendSalesInvoice(
-  invoice: SalesInvoiceStateFields,
-  asOf: string
-): boolean {
-  const sendState = salesInvoiceSendState(invoice, asOf);
-  return sendState === "Never sent" || sendState === "Not sent";
-}
+export const canSendSalesInvoice = (state: string | null) =>
+  state === "Posted" || state === "Not sent";
 
 /** Whether a draft's `automateOn` day has come on the company's `today` (an
  *  ISO date): the next daily run posts it. */

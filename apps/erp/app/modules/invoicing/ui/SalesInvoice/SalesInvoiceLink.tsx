@@ -5,26 +5,18 @@
 import { HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { Link } from "react-router";
-import type {
-  SalesInvoiceState,
-  SalesInvoiceStateFields
-} from "~/modules/invoicing/invoicing.utils";
+import type { SalesInvoiceStateFields } from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
 import SalesInvoiceStateBadge from "./SalesInvoiceStateBadge";
 
 /**
  * A link to the invoice a recurring source drafted (a rental period or
- * charge, a contract's planned invoice), with where it stands: `state`, which
- * the loader decides at the server's time.
+ * charge, a contract's planned invoice), with where it stands.
  */
 export default function SalesInvoiceLink({
   invoice
 }: {
-  invoice: SalesInvoiceStateFields & {
-    id: string;
-    invoiceId: string | null;
-    state: SalesInvoiceState;
-  };
+  invoice: SalesInvoiceStateFields & { id: string; invoiceId: string | null };
 }) {
   const { t } = useLingui();
   return (
@@ -37,7 +29,7 @@ export default function SalesInvoiceLink({
       >
         {invoice.invoiceId ?? t`Invoice`}
       </Link>
-      <SalesInvoiceStateBadge state={invoice.state} invoice={invoice} />
+      <SalesInvoiceStateBadge invoice={invoice} />
     </HStack>
   );
 }

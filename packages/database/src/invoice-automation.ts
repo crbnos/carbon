@@ -10,21 +10,11 @@ export const SALES_INVOICE_SEND_VIAS = ["Email", "Stripe"] as const;
 
 export type SalesInvoiceSendVia = (typeof SALES_INVOICE_SEND_VIAS)[number];
 
-/** A sales invoice as a send-tracked document (`./document-send`). */
-export const salesInvoiceDocument = (invoice: {
-  companyId: string;
-  invoiceId: string;
-}) => ({
-  table: "salesInvoice" as const,
-  companyId: invoice.companyId,
-  id: invoice.invoiceId
-});
-
-/** A person's email send that failed on every retry, or never started. */
-export const SALES_INVOICE_EMAIL_FAILED = "Failed to send email";
-
-/** A person's Stripe send that failed on every retry, or never started. */
-export const SALES_INVOICE_STRIPE_SEND_FAILED = "Failed to send invoice";
+/** Why a person's send failed on every retry, or never started. */
+export const SALES_INVOICE_SEND_FAILED: Record<SalesInvoiceSendVia, string> = {
+  Email: "Failed to send email",
+  Stripe: "Failed to send invoice"
+};
 
 /**
  * The contract an invoice was drafted from, or null.

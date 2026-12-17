@@ -13,14 +13,6 @@ import type { RunTrigger } from "@carbon/workflows-core";
 
 type ApprovalDocumentType = Database["public"]["Enums"]["approvalDocumentType"];
 
-/** A person's Send of a posted invoice, which its job ends. */
-export type InvoiceSendRequest = {
-  /** The person sending it: the reply address of last resort, and a copy. */
-  senderUserId: string;
-  /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
-  queuedAt: string;
-};
-
 type OnshapeElementSyncData = {
   companyId: string;
   userId: string;
@@ -58,6 +50,25 @@ type OnshapeDrawingSyncData = {
  * Event definitions for the Carbon inngest functions.
  * Each event has a name and a typed data payload.
  */
+export type SalesInvoiceSendRequest = {
+  companyId: string;
+  invoiceId: string;
+  /** The person sending it: the reply address of last resort, and a copy. */
+  senderUserId: string;
+} & (
+  | { via: "Stripe" }
+  | {
+      via: "Email";
+      /** The contact the person chose, not the invoice's stored contact. */
+      customerContactId: string;
+      /** Exactly the CC the person chose; null: the default CC and receivables. */
+      cc: string[] | null;
+      /** Exactly the BCC the person chose, beside the sender's own copy;
+       *  null: the company's default BCC. */
+      bcc: string[] | null;
+    }
+);
+
 export type Events = {
   // Notification events
   "carbon/notify": {
@@ -1212,23 +1223,11 @@ export type Events = {
     };
   };
 
-  // Email one posted invoice to the contact and CC a person chose.
-  "carbon/sales-invoice.email": {
-    data: {
-      companyId: string;
-      invoiceId: string;
-      /** The contact the person chose, not the invoice's stored contact. */
-      customerContactId: string;
-      /** Exactly the CC the person chose; null: the default CC and receivables. */
-      cc: string[] | null;
-      /** Exactly the BCC the person chose, beside the sender's own copy;
-       *  null: the company's default BCC. */
-      bcc: string[] | null;
-    } & InvoiceSendRequest;
-  };
-
-  // Send one posted invoice through Stripe, as a person's Send asked.
-  "carbon/sales-invoice.stripe-send": {
-    data: { companyId: string; invoiceId: string } & InvoiceSendRequest;
+  // Send one posted invoice as a person asked (Send, or Post with Email).
+  "carbon/sales-invoice.send": {
+    data: SalesInvoiceSendRequest & {
+      /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
+      queuedAt: string;
+    };
   };
 };

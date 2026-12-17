@@ -2,10 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  SEND_TRACKED_DOCUMENTS,
-  sendFailureReason
-} from "@carbon/database/document-send";
+import { sendFailureReason } from "@carbon/database/sales-invoice-send";
 import { describe, expect, it } from "vitest";
 import { isPostedSalesInvoice, sendErrorText } from "./automate-invoice";
 
@@ -42,8 +39,8 @@ describe("sendErrorText", () => {
     ["nothing", undefined]
   ])("is never empty: %s reads as the email not going out", (_, error) => {
     // The invoice's writer records this reason.
-    expect(sendFailureReason("salesInvoice", sendErrorText(error))).toBe(
-      SEND_TRACKED_DOCUMENTS.salesInvoice.failed
+    expect(sendFailureReason(sendErrorText(error))).toBe(
+      "The invoice did not go out"
     );
   });
 });
