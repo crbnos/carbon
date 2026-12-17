@@ -157,6 +157,11 @@ msgstr "{0} scrapped"
 msgid "{0} Scrapped"
 msgstr "{0} Scrapped"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} short"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} Active"
 
@@ -504,6 +509,9 @@ msgstr "Allocate failed units"
 
 msgid "Allocate units"
 msgstr "Allocate units"
+
+msgid "Already picked"
+msgstr "Already picked"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
@@ -1029,6 +1037,9 @@ msgstr "Could not load the part's details."
 msgid "Could not look up this label. Try again."
 msgstr "Could not look up this label. Try again."
 
+msgid "Could not look up this scan"
+msgstr "Could not look up this scan"
+
 msgid "Could not take the photo"
 msgstr "Could not take the photo"
 
@@ -1415,6 +1426,9 @@ msgstr "Failed to load material requests"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Failed to load the bins. Close this and try again."
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Failed to load the step records. Close this and try again."
+
 msgid "Failed to process image"
 msgstr "Failed to process image"
 
@@ -1564,6 +1578,9 @@ msgstr "Go to step {0}: {1} (done)"
 
 msgid "goes to {feeds}"
 msgstr "goes to {feeds}"
+
+msgid "Grab"
+msgstr "Grab"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Grab from {source} · {free} of {onHand} left for this station"
@@ -1793,6 +1810,9 @@ msgstr "Kit {kit}"
 
 msgid "Kit rack"
 msgstr "Kit rack"
+
+msgid "Kits"
+msgstr "Kits"
 
 msgid "kits to build"
 msgstr "kits to build"
@@ -2385,6 +2405,9 @@ msgstr "No stations at this location"
 msgid "No stations match"
 msgstr "No stations match"
 
+msgid "No steps recorded for this serial number"
+msgstr "No steps recorded for this serial number"
+
 msgid "No stock"
 msgstr "No stock"
 
@@ -2402,6 +2425,9 @@ msgstr "No unit"
 
 msgid "No unit selected"
 msgstr "No unit selected"
+
+msgid "No value recorded"
+msgstr "No value recorded"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
@@ -2453,6 +2479,12 @@ msgstr "Not in this operation"
 
 msgid "Not on the list: describe it below"
 msgstr "Not on the list: describe it below"
+
+msgid "Not on this list"
+msgstr "Not on this list"
+
+msgid "Not picked"
+msgstr "Not picked"
 
 msgid "Not scheduled"
 msgstr "Not scheduled"
@@ -2534,8 +2566,14 @@ msgstr "On its way"
 msgid "one combined lot · planned"
 msgstr "one combined lot · planned"
 
+msgid "One less"
+msgstr "One less"
+
 msgid "One less {label}"
 msgstr "One less {label}"
+
+msgid "One more"
+msgstr "One more"
 
 msgid "One more {label}"
 msgstr "One more {label}"
@@ -2765,6 +2803,7 @@ msgstr "Photos of the unit, shared with the ERP job."
 msgid "Pick"
 msgstr "Pick"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Pick {0}"
@@ -2801,6 +2840,11 @@ msgstr "Picked"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "Picked {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -3273,6 +3317,9 @@ msgstr "Scan a bin label to choose it"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scan a tracked entity to add the first sample column."
 
+msgid "Scan any item on the list to pick it."
+msgstr "Scan any item on the list to pick it."
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Scan each one you take. It goes into {job}: the station has nothing to scan."
 
@@ -3281,6 +3328,9 @@ msgstr "Scan each one you take. It goes into {unit} on {job}: the station has no
 
 msgid "Scan in these parts first"
 msgstr "Scan in these parts first"
+
+msgid "Scan it again."
+msgstr "Scan it again."
 
 msgid "Scan or enter a serial"
 msgstr "Scan or enter a serial"
@@ -3311,6 +3361,9 @@ msgstr "Scan the bin you take it from, or choose it below."
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "Scan the bin you take it from, or choose it below. It is issued to {job}."
+
+msgid "Scan the next item to continue."
+msgstr "Scan the next item to continue."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scan the replacement serials and batches in."
@@ -3786,6 +3839,9 @@ msgstr "Stay on this page"
 msgid "step {stepNumber}: {name}"
 msgstr "step {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Step Records"
+
 msgid "Steps"
 msgstr "Steps"
 
@@ -3896,6 +3952,9 @@ msgstr "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar t
 
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "Tap a part to add it. Tap again for one more."
+
+msgid "Tap or scan to continue"
+msgstr "Tap or scan to continue"
 
 msgid "Tap the ruined parts"
 msgstr "Tap the ruined parts"
@@ -4082,6 +4141,9 @@ msgstr "This job is paused"
 
 msgid "This label does not belong to a unit in this company"
 msgstr "This label does not belong to a unit in this company"
+
+msgid "This list is closed"
+msgstr "This list is closed"
 
 msgid "This lot is expired and can't be picked."
 msgstr "This lot is expired and can't be picked."
@@ -4416,6 +4478,9 @@ msgstr "Verify"
 
 msgid "View"
 msgstr "View"
+
+msgid "View file"
+msgstr "View file"
 
 msgid "View maintenance dispatch"
 msgstr "View maintenance dispatch"

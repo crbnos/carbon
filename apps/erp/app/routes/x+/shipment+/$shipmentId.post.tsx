@@ -5,7 +5,6 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -28,8 +27,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.inventory.postShipment({
     shipmentId,
-    ...input.data,
-    locale: getPreferenceHeaders(args.request).locale
+    ...input.data
   });
   // An error, toasted by the modal.
   if (!result.data) return result;

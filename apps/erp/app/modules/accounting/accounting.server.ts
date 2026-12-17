@@ -1487,7 +1487,8 @@ export const copyJournalEntry = defineServiceFn({
  * one is updated in place, any other is inserted, and stored lines not sent
  * are deleted. Only a Draft entry of the company can be saved. With `post`
  * the entry is then posted, which refuses an entry whose debits and credits
- * differ, and refuses before the company's accounting cutover.
+ * differ, and refuses before the company's accounting cutover. A posting date
+ * before 1900 is refused.
  *
  * @mcp destructive
  */
@@ -1915,10 +1916,10 @@ export const disposeFixedAsset = defineServiceFn({
       "accounting"
     );
     if (period.error || !period.data) {
-      return new InternalFailure({
-        message: "Failed to get accounting period",
-        cause: period.error
-      });
+      return withFailureMessage(
+        refusal(period.error),
+        "Failed to get accounting period"
+      );
     }
 
     const dimensionId = (entityType: string) =>
@@ -4508,7 +4509,7 @@ export const getIntercompanyTransactions = defineServiceFn({
  *
  * @param sourceCompanyId - The company that books the journal.
  * @param targetCompanyId - The partner company.
- * @param postingDate - The journal date, YYYY-MM-DD. Left out, today in the source company's time zone.
+ * @param postingDate - The journal date, YYYY-MM-DD, from 1900 on. Left out, today in the source company's time zone.
  *
  * @mcp
  */
@@ -4694,7 +4695,8 @@ export const deleteJournalEntry = defineServiceFn({
  * Sets the entry Posted in the period of its posting date (today in the
  * company's time zone when it has none). Refused before the accounting
  * cutover, for an entry that is not Draft, one with no lines, one whose
- * debits differ from its credits, and a Closed period.
+ * debits differ from its credits, a posting date before 1900, and a Closed
+ * period.
  *
  * @param id - The journal's `id`, not its journal entry number.
  *

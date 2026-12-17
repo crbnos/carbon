@@ -211,6 +211,7 @@ import {
   formatPeriodLabel,
   isAccountClass,
   MONTH_NUMBER,
+  postingYearRefusal,
   toDisplayCredit,
   toDisplayDebit,
   toStoredAmount
@@ -3348,6 +3349,9 @@ export async function getOrCreateAccountingPeriod(
     }
     return { data: existing.data.id, error: null };
   }
+
+  const yearRefusal = postingYearRefusal(date);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
 
   // Create a new period for the month of the given date. Pure calendar math on
   // the date string — a JS Date round-trip shifts the month near midnight on
@@ -7301,6 +7305,8 @@ export async function createIntercompanyTransaction(
     .today(await getCompanyTimeZone(client, input.sourceCompanyId))
     .toString();
   const postingDate = input.postingDate || today;
+  const yearRefusal = postingYearRefusal(postingDate);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
 
   const nextSequence = await getNextSequence(
     client,
@@ -8210,6 +8216,9 @@ export async function saveJournalEntryWithLines(
     companyGroupId: string;
   }
 ) {
+  const yearRefusal = postingYearRefusal(data.postingDate);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
+
   // Reads first: the account classes that sign each amount (scoped to the
   // company group — an id from the payload must not reach another group's
   // chart), and the stored lines with their dimensions to diff against.
@@ -8357,6 +8366,8 @@ export async function postJournalEntry(
     datetime
       .today(await getCompanyTimeZone(client, entry.data.companyId))
       .toString();
+  const yearRefusal = postingYearRefusal(postingDate);
+  if (yearRefusal) return { data: null, error: ruleError(yearRefusal) };
   const period = await getOrCreateAccountingPeriod(
     client,
     entry.data.companyId,

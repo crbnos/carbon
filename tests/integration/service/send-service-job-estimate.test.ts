@@ -33,10 +33,14 @@ test("changes nothing when the estimate PDF cannot be made", async ({
     })
     .execute();
 
-  // "en_US" is not a language tag: the PDF's number formats cannot be made.
+  // Without its settings the company has no formats to print with.
+  await f.db
+    .deleteFrom("companySettings")
+    .where("id", "=", f.companyId)
+    .execute();
   const result = await sendServiceJobEstimate(
     operationContext(f, client, USER),
-    { jobId: job.id, notification: "None", locale: "en_US" }
+    { jobId: job.id, notification: "None" }
   );
 
   expect(result).toBeRefused({

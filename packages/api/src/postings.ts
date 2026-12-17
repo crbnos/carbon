@@ -314,6 +314,24 @@ export const postPickingInput = z.discriminatedUnion("type", [
     quantity: z.number().positive(),
     locationId: z.string()
   }),
+  // One scan's split across the kits that need the item, posted together.
+  // `expectedPicked` is what each line had picked when the split was planned:
+  // a line that moved since refuses the whole split.
+  z.object({
+    type: z.literal("inventoryLines"),
+    pickingListId: z.string(),
+    locationId: z.string(),
+    picks: z
+      .array(
+        z.object({
+          pickingListLineId: z.string(),
+          quantity: z.number().positive(),
+          expectedPicked: z.number().nonnegative()
+        })
+      )
+      .min(1)
+      .max(100)
+  }),
   z.object({
     type: z.literal("unpickInventory"),
     pickingListId: z.string(),
@@ -872,6 +890,7 @@ export const MES_POSTINGS = {
   ],
   "post-picking": [
     "inventory",
+    "inventoryLines",
     "unpickInventory",
     "serial",
     "batch",

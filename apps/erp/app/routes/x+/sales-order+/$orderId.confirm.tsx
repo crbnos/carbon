@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { salesConfirmValidator } from "~/modules/sales/sales.models";
 
@@ -17,8 +16,7 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.sales.confirmSalesOrder({
     ...input.data,
     salesOrderId: input.params.orderId,
-    acknowledged: input.formData?.get("acknowledged") === "true",
-    locale: getPreferenceHeaders(args.request).locale
+    acknowledged: input.formData?.get("acknowledged") === "true"
   });
   // The violation modal reads `violations` off the response.
   if (result.data && "violations" in result.data) return result.data;

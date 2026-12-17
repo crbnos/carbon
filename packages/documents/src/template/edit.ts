@@ -4,6 +4,7 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
+import { formatOverridesSchema, mergeFormatOverrides } from "../utils/formats";
 import type { PartNumberDisplay } from "../utils/part-number";
 import { BLOCK_META } from "./blockMeta";
 import { extensionSupport, withFixedPlaces } from "./defaults";
@@ -11,8 +12,7 @@ import { lockedTokens } from "./mergeFields";
 import type {
   DocumentBlock,
   DocumentTemplate,
-  DocumentTemplateType,
-  HeaderParts
+  DocumentTemplateType
 } from "./schema";
 import { blockSchema, headerPartsSchema, valueEditsSchema } from "./schema";
 import { getTextEntries } from "./texts";
@@ -81,7 +81,8 @@ export const documentEditSchema = z.object({
       added: z.array(blockSchema).optional(),
       /** Every block id in print order; set only when it differs from the template's. */
       order: z.array(z.string()).optional(),
-      headerOptions: headerPartsSchema.optional()
+      headerOptions: headerPartsSchema.optional(),
+      formats: formatOverridesSchema.optional()
     })
     .default({})
 });
@@ -231,7 +232,11 @@ export function applyDocumentEdit<
       text: { ...template.settings.text, ...edit.settings.text },
       hidden: hiddenWith(template.settings.hidden, edit.settings),
       valueEdits: edit.settings.valueEdits,
-      headerOptions: edit.settings.headerOptions
+      headerOptions: edit.settings.headerOptions,
+      formats: mergeFormatOverrides(
+        template.settings.formats,
+        edit.settings.formats
+      )
     }
   };
 }
@@ -276,6 +281,19 @@ function changedText(
     [...after].filter(([key, value]) => before.get(key) !== value)
   );
   return Object.keys(text).length > 0 ? text : undefined;
+}
+
+/** The keys `edited` sets to another value than `base`, if any. */
+function changedKeys<T extends object>(
+  base: T | undefined,
+  edited: T | undefined
+): Partial<T> | undefined {
+  const changed = Object.entries(edited ?? {}).filter(
+    ([key, value]) => value !== undefined && value !== base?.[key as keyof T]
+  );
+  return changed.length > 0
+    ? (Object.fromEntries(changed) as Partial<T>)
+    : undefined;
 }
 
 /**
@@ -342,16 +360,13 @@ export function diffDocumentEdit(
   ) {
     settings.order = draftIds;
   }
-  const headerOptions = Object.fromEntries(
-    Object.entries(edited.settings.headerOptions ?? {}).filter(
-      ([key, value]) =>
-        value !== undefined &&
-        value !== base.settings.headerOptions?.[key as keyof HeaderParts]
-    )
+  const headerOptions = changedKeys(
+    base.settings.headerOptions,
+    edited.settings.headerOptions
   );
-  if (Object.keys(headerOptions).length > 0) {
-    settings.headerOptions = headerOptions;
-  }
+  if (headerOptions) settings.headerOptions = headerOptions;
+  const formats = changedKeys(base.settings.formats, edited.settings.formats);
+  if (formats) settings.formats = formats;
 
   return { blocks, settings };
 }

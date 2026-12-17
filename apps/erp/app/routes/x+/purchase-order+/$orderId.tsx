@@ -19,7 +19,6 @@ import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { msg } from "@lingui/core/macro";
@@ -92,8 +91,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.purchasing.decidePurchaseOrderApproval({
     ...input.data,
-    purchaseOrderId: orderId,
-    locale: getPreferenceHeaders(args.request).locale
+    purchaseOrderId: orderId
   });
   // A rejection whose approved version could not be put back still stands;
   // it is flashed as a failure so the approver sees the order needs fixing.

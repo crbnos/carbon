@@ -6,7 +6,6 @@ import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { quoteFinalizeValidator } from "~/modules/sales/sales.models";
@@ -22,8 +21,7 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.sales.finalizeAndSendQuote({
     ...input.data,
     quoteId,
-    acknowledged: input.formData?.get("acknowledged") === "true",
-    locale: getPreferenceHeaders(args.request).locale
+    acknowledged: input.formData?.get("acknowledged") === "true"
   });
   // An error is toasted; the violation modal reads `violations`.
   if (!result.data) return result;

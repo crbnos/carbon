@@ -124554,6 +124554,15 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.language"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dateFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -124946,6 +124955,15 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.language"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dateFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -125290,6 +125308,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.language"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dateFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.numberFormat"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -206558,7 +206585,10 @@ export default {
         "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob"
+        "requireNextJob",
+        "language",
+        "dateFormat",
+        "numberFormat"
       ],
       properties: {
         id: {
@@ -207150,6 +207180,21 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        language: {
+          default: "en",
+          format: "text",
+          type: "string"
+        },
+        dateFormat: {
+          default: "MMM d, yyyy",
+          format: "text",
+          type: "string"
+        },
+        numberFormat: {
+          default: "1,234.56",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -274669,6 +274714,24 @@ export default {
     },
     "rowFilter.companySettings.requireNextJob": {
       name: "requireNextJob",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.language": {
+      name: "language",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.dateFormat": {
+      name: "dateFormat",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.numberFormat": {
+      name: "numberFormat",
       required: false,
       in: "query",
       type: "string"
