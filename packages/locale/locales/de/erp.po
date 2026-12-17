@@ -23351,6 +23351,9 @@ msgstr "Werker muss diesen Schritt aufzeichnen"
 msgid "Operator or device"
 msgstr "Werker oder Gerät"
 
+msgid "Operator picks scrap replacement"
+msgstr "Werker kommissioniert Ersatz für Ausschuss"
+
 msgid "Operator Pool"
 msgstr "Werker-Pool"
 

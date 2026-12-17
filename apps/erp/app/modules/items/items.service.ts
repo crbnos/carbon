@@ -584,7 +584,7 @@ export async function createRevision(
       | "thumbnailPath"
       | "mpn"
       | "modelUploadId"
-    > & { looseKit?: boolean };
+    > & { looseKit?: boolean; operatorPicksScrapReplacement?: boolean };
     revision: string;
     createdBy: string;
     // Change-order draft revisions are created inactive so they don't surface
@@ -658,6 +658,8 @@ export async function createRevision(
           thumbnailPath: item.thumbnailPath,
           mpn: item.mpn,
           looseKit: item.looseKit ?? false,
+          operatorPicksScrapReplacement:
+            item.operatorPicksScrapReplacement ?? false,
           active,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -8153,6 +8155,7 @@ export async function createChangeNoticeDraftMethod(
       thumbnailPath: source.data.thumbnailPath,
       mpn: source.data.mpn,
       looseKit: source.data.looseKit,
+      operatorPicksScrapReplacement: source.data.operatorPicksScrapReplacement,
       active: false,
       revisionStatus: "Design",
       changeOrderId: changeNoticeId,

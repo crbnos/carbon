@@ -23351,6 +23351,9 @@ msgstr "ऑपरेटर को इस चरण को रिकॉर्ड 
 msgid "Operator or device"
 msgstr "ऑपरेटर या डिवाइस"
 
+msgid "Operator picks scrap replacement"
+msgstr "ऑपरेटर द्वारा स्क्रैप प्रतिस्थापन की पिकिंग"
+
 msgid "Operator Pool"
 msgstr "ऑपरेटर पूल"
 

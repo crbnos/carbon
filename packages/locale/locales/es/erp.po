@@ -23351,6 +23351,9 @@ msgstr "El operario debe registrar este paso"
 msgid "Operator or device"
 msgstr "Operario o dispositivo"
 
+msgid "Operator picks scrap replacement"
+msgstr "El operario hace picking del reemplazo por desperdicio"
+
 msgid "Operator Pool"
 msgstr "Grupo de operadores"
 

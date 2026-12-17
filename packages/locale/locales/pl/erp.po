@@ -23351,6 +23351,9 @@ msgstr "Operator musi zarejestrować ten krok"
 msgid "Operator or device"
 msgstr "Operator lub urządzenie"
 
+msgid "Operator picks scrap replacement"
+msgstr "Pobranie zamiennika za braki przez operatora"
+
 msgid "Operator Pool"
 msgstr "Pula Operatorów"
 

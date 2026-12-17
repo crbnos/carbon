@@ -23351,6 +23351,9 @@ msgstr "L'opérateur doit enregistrer cette étape"
 msgid "Operator or device"
 msgstr "Opérateur ou appareil"
 
+msgid "Operator picks scrap replacement"
+msgstr "L'opérateur prélève le remplacement du rebut"
+
 msgid "Operator Pool"
 msgstr "Pool d'opérateurs"
 

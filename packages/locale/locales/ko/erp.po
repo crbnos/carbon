@@ -23351,6 +23351,9 @@ msgstr "작업자가 이 단계를 기록해야 합니다"
 msgid "Operator or device"
 msgstr "작업자 또는 장비"
 
+msgid "Operator picks scrap replacement"
+msgstr "작업자의 스크랩 대체품 피킹"
+
 msgid "Operator Pool"
 msgstr "작업자 풀"
 

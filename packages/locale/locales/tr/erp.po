@@ -23351,6 +23351,9 @@ msgstr "Operatör bu adımı kaydetmelidir"
 msgid "Operator or device"
 msgstr "Operatör veya cihaz"
 
+msgid "Operator picks scrap replacement"
+msgstr "Operatörün fire yedeğini toplaması"
+
 msgid "Operator Pool"
 msgstr "Operatör Havuzu"
 

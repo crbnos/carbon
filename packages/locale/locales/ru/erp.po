@@ -23351,6 +23351,9 @@ msgstr "Оператор должен зафиксировать этот шаг
 msgid "Operator or device"
 msgstr "Оператор или устройство"
 
+msgid "Operator picks scrap replacement"
+msgstr "Отбор замены брака оператором"
+
 msgid "Operator Pool"
 msgstr "Пул операторов"
 

@@ -23351,6 +23351,9 @@ msgstr "Operator must record this step"
 msgid "Operator or device"
 msgstr "Operator or device"
 
+msgid "Operator picks scrap replacement"
+msgstr "Operator picks scrap replacement"
+
 msgid "Operator Pool"
 msgstr "Operator Pool"
 

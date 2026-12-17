@@ -23351,6 +23351,9 @@ msgstr "Operador deve registrar esta etapa"
 msgid "Operator or device"
 msgstr "Operador ou dispositivo"
 
+msgid "Operator picks scrap replacement"
+msgstr "Operador separa a reposição do refugo"
+
 msgid "Operator Pool"
 msgstr "Pool de Operadores"
 

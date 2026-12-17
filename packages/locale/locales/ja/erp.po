@@ -23351,6 +23351,9 @@ msgstr "作業者がこのステップを記録する必要があります"
 msgid "Operator or device"
 msgstr "作業者または装置"
 
+msgid "Operator picks scrap replacement"
+msgstr "作業者によるスクラップ代替品のピッキング"
+
 msgid "Operator Pool"
 msgstr "作業者プール"
 

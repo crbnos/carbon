@@ -2056,7 +2056,8 @@ export const createRevision = defineServiceFn({
       replenishmentSystem: z.enum(["Buy", "Make", "Buy and Make"]),
       sourcingType: z.enum(["Specified", "Drop Ship", "Ship from Inventory"]),
       thumbnailPath: z.string().nullable(),
-      looseKit: z.boolean().optional()
+      looseKit: z.boolean().optional(),
+      operatorPicksScrapReplacement: z.boolean().optional()
     }),
     revision: z.string(),
     active: z.boolean().optional()
