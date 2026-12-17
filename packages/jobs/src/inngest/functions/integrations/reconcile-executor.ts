@@ -20,6 +20,7 @@ import {
   type ChargePolicyInput,
   DOCUMENT_SYNC_FAMILY,
   type GlobalSyncConfig,
+  HISTORY_SEND_PROVIDERS,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
   type ProviderID,
@@ -67,7 +68,7 @@ const SNAPSHOT_TABLES: Record<
 > = {
   journalEntry: {
     table: "journal",
-    columns: "id, status, sourceType, reversalOfId"
+    columns: "id, status, sourceType, reversalOfId, postingDate"
   },
   bill: {
     table: "purchaseInvoice",
@@ -552,7 +553,14 @@ export async function reconcileEntities(args: {
           ),
           journalEntryPushEnabled,
           entityPushEnabled,
-          goLiveDate: syncHoldDate(settings, DOCUMENT_SYNC_FAMILY[entityType]),
+          // A journal waits only where turning sync on sets a go-live date.
+          // Elsewhere the date bounds the sweep, and an earlier journal goes
+          // when it posts.
+          goLiveDate:
+            entityType === "journalEntry" &&
+            !HISTORY_SEND_PROVIDERS.has(args.providerId)
+              ? null
+              : syncHoldDate(settings, DOCUMENT_SYNC_FAMILY[entityType]),
           includeBeforeGoLive: args.includeBeforeGoLive === true,
           providerSupportsPaymentPush: PAYMENT_PUSH_PROVIDERS.has(
             args.providerId as ProviderID

@@ -301,11 +301,21 @@ function reconcileJournal(input: ReconcileEntityInput): ReconcileDecision {
     }
   };
 
-  if (!coverage.normalCovered) plan(false);
+  // The adjustment of a bill the ledger already has goes whatever its date:
+  // the bill is there, so the opening balances do not cover the difference.
+  const held =
+    !coverage.normalCovered &&
+    !input.externalBill &&
+    isHeldForGoLive(snapshot.postingDate, input.context);
+  if (!coverage.normalCovered && !held) plan(false);
   if (snapshot.status === "Reversed" && !coverage.reversalCovered) plan(true);
 
   if (actions.length === 0) {
-    return nothing("journal disposition already recorded");
+    return nothing(
+      held
+        ? "dated before the go-live date: the ledger's opening balances hold it"
+        : "journal disposition already recorded"
+    );
   }
   return { actions };
 }

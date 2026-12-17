@@ -404,6 +404,45 @@ describe("go-live date", () => {
     ).toEqual(["enqueue"]);
   });
 
+  const journal = (
+    postingDate: string,
+    overrides: Partial<ReconcileEntityInput> = {}
+  ) =>
+    computeReconcileDecision(
+      input({
+        entityType: "journalEntry",
+        snapshot: {
+          status: "Posted",
+          sourceType: "Inventory Adjustment",
+          postingDate
+        },
+        context: goLive,
+        ...overrides
+      })
+    ).actions.map((action) => action.kind);
+
+  it("holds back a journal dated before it, and sends one dated on it", () => {
+    expect(journal("2026-10-31")).toEqual(["nothing"]);
+    expect(journal("2026-11-01")).toEqual(["enqueue"]);
+  });
+
+  it("sends the adjustment of a bill the ledger already has, whatever its date", () => {
+    expect(
+      journal("2026-10-31", {
+        snapshot: {
+          status: "Posted",
+          sourceType: "Purchase Invoice",
+          postingDate: "2026-10-31"
+        },
+        context: {
+          ...goLive,
+          settings: { ...goLive.settings, adjustedFamilies: ["ap"] }
+        },
+        externalBill: true
+      })
+    ).toEqual(["enqueue"]);
+  });
+
   it("holds nothing when no go-live date is set", () => {
     expect(invoice("2026-10-31", { context: baseContext })).toEqual([
       "enqueue"
