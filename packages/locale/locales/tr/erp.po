@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "Küçük harfli stok kartı ID'lerine izin ver"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "Gerekçeyle izin ver"
 
 msgid "Allowability"
 msgstr "İzin verilebilirlik"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "Açıklama"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "Malzeme çıkışı ID"
 
 msgid "Issue material"
 msgstr "Malzeme çıkışı"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "Paylaşılan bölümleri yönet"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "Depolama türlerini yönet"
 
 msgid "Manage Subscription"
 msgstr "Aboneliği Yönet"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "Satın alma siparişini zorla sil"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "Satın alma siparişi ID"
 
 msgid "Purchase Order ID"
 msgstr "Satın Alma Siparişi Numarası"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "Satış Siparişi"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "Satış siparişi ID"
 
 msgid "Sales Order ID"
 msgstr "Satış Siparişi Numarası"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "Kaynak Belge"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "Kaynak belge ID"
 
 msgid "Source Document ID"
 msgstr "Kaynak Belge Kimliği"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "Bu Kuralın uygulandığı Düzeltmenin türü — İskonto, ek ücret veya sabit Geçersiz kılma; her Satırda gerçek değişimi hesaplamak için Miktar Türüyle birleştirilir."
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "Bu stok kartının ihtiyaç duyduğu depolama türü; örneğin soğuk veya tehlikeli. Depolama kuralları, hangi depolama birimlerinin bu stok kartını tutabileceğine karar vermek için bunu kullanır."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Bu özniteliğin kabul ettiği değer türü (metin, sayı, tarih, boole, liste); öznitelik kaydedilmiş değerlere sahip olduktan sonra kilitlenir."

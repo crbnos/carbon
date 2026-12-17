@@ -34,6 +34,7 @@ type TestRunResponse =
       status: "Succeeded" | "Failed";
       error: string | null;
       steps: TestRunResult["steps"];
+      recordNames: TestRunResult["recordNames"];
       truncated: boolean;
     }
   | { ok: false; error: string; issues: WorkflowIssue[] };
@@ -73,6 +74,7 @@ export function TestRunDialog({
         ? {
             status: fetcher.data.status,
             steps: fetcher.data.steps,
+            recordNames: fetcher.data.recordNames,
             truncated: fetcher.data.truncated,
             error: fetcher.data.error,
             issues: []
@@ -80,6 +82,7 @@ export function TestRunDialog({
         : {
             status: "Failed",
             steps: [],
+            recordNames: {},
             truncated: false,
             error: fetcher.data.error,
             issues: fetcher.data.issues

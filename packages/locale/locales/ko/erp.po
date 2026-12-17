@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "소문자 품목 ID 허용"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "사유를 입력하고 허용"
 
 msgid "Allowability"
 msgstr "허용가능성"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "이슈 설명"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "불출 ID"
 
 msgid "Issue material"
 msgstr "불출 자재"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "공유 섹션 관리"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "보관 유형 관리"
 
 msgid "Manage Subscription"
 msgstr "구독 관리"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "발주서 강제 삭제"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "발주서 ID"
 
 msgid "Purchase Order ID"
 msgstr "발주서 ID"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "수주"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "수주 ID"
 
 msgid "Sales Order ID"
 msgstr "수주 ID"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "원본 문서"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "원본 문서 ID"
 
 msgid "Source Document ID"
 msgstr "원본 문서 ID"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "이 규칙이 적용하는 조정 유형입니다 — 할인, 추가요금, 또는 고정 재정의 — 금액 유형과 결합되어 각 라인의 실제 증감액을 계산합니다."
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "이 품목에 필요한 보관 종류입니다(예: 냉장, 위험물). 보관 규칙은 이 값을 기준으로 품목을 담을 수 있는 보관 단위를 정합니다."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "이 속성이 수락하는 값의 종류(텍스트, 숫자, 날짜, 부울, 목록)이며, 속성에 기록된 값이 있으면 잠김입니다."

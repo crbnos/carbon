@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "Kleinbuchstaben in Artikel-IDs zulassen"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "Mit Begründung erlauben"
 
 msgid "Allowability"
 msgstr "Zulässigkeit"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "Problembeschreibung"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "Problem-ID"
 
 msgid "Issue material"
 msgstr "Material entnehmen"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "Gemeinsame Abschnitte verwalten"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "Lagertypen verwalten"
 
 msgid "Manage Subscription"
 msgstr "Abonnement verwalten"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "Bestellung zwangsweise löschen"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "Bestell-ID"
 
 msgid "Purchase Order ID"
 msgstr "Bestellnummer"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "Kundenauftrag"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "Kundenauftrags-ID"
 
 msgid "Sales Order ID"
 msgstr "Kundenauftrag-ID"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "Ursprungsbeleg"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "Ursprungsbeleg-ID"
 
 msgid "Source Document ID"
 msgstr "Ursprungsbeleg-ID"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "Die Art der Korrektur, die diese Regel anwendet – Rabatt, Zuschlag oder feste Übersteuerung; kombiniert mit dem Betragtyp zur Berechnung des tatsächlichen Unterschieds auf jeder Position."
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "Die Lagerart, die dieser Artikel benötigt, z. B. kühl oder gefährlich. Lagerregeln nutzen sie, um zu bestimmen, welche Lagereinheiten den Artikel aufnehmen können."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Die Art des Werts, den dieses Attribut akzeptiert (Text, Zahl, Datum, Boolesch, Liste); gesperrt, nachdem das Attribut aufgezeichnete Werte hat."

@@ -4161,7 +4161,7 @@ msgid "Allow lowercase item IDs"
 msgstr "Разрешить ID номенклатуры в нижнем регистре"
 
 msgid "Allow with a reason"
-msgstr ""
+msgstr "Разрешить с указанием причины"
 
 msgid "Allowability"
 msgstr "Допустимость"
@@ -17303,7 +17303,7 @@ msgid "Issue description"
 msgstr "Описание проблемы"
 
 msgid "Issue ID"
-msgstr ""
+msgstr "ID списания в производство"
 
 msgid "Issue material"
 msgstr "Списание в производство материала"
@@ -19168,7 +19168,7 @@ msgid "Manage shared sections"
 msgstr "Управление общими разделами"
 
 msgid "Manage storage types"
-msgstr ""
+msgstr "Управление типами хранения"
 
 msgid "Manage Subscription"
 msgstr "Управление подпиской"
@@ -25725,7 +25725,7 @@ msgid "Purchase Order Force Delete"
 msgstr "Принудительное удаление заказа поставщику"
 
 msgid "Purchase order ID"
-msgstr ""
+msgstr "ID заказа поставщику"
 
 msgid "Purchase Order ID"
 msgstr "ID Заказа поставщику"
@@ -28735,7 +28735,7 @@ msgid "Sales Order"
 msgstr "Заказ покупателя"
 
 msgid "Sales order ID"
-msgstr ""
+msgstr "ID заказа покупателя"
 
 msgid "Sales Order ID"
 msgstr "ID заказа покупателя"
@@ -31074,7 +31074,7 @@ msgid "Source Document"
 msgstr "Документ-основание"
 
 msgid "Source document ID"
-msgstr ""
+msgstr "ID документа-основания"
 
 msgid "Source Document ID"
 msgstr "ID документа-основания"
@@ -33531,7 +33531,7 @@ msgid "The kind of adjustment this rule applies — discount, surcharge, or fixe
 msgstr "Тип корректировки, которую применяет это правило — скидка, доплата или фиксированное переопределение; в сочетании с типом суммы для расчета фактической дельты в каждой строке."
 
 msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
-msgstr ""
+msgstr "Тип хранения, который нужен номенклатуре, например холодное или опасное. По нему правила хранения определяют, какие единицы хранения могут вмещать номенклатуру."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Тип значения, который принимает этот атрибут (текст, число, дата, логическое значение, список); заблокировано после того, как атрибут имеет какие-либо записанные значения."
