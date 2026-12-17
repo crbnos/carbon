@@ -4193,6 +4193,9 @@ msgstr "साथ ही सूचित करें"
 msgid "Always"
 msgstr "हमेशा"
 
+msgid "Always on"
+msgstr ""
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "हमेशा भेजा जाता है — हर सूचना घंटी मेनू में दिखाई देती है।"
 
@@ -24864,11 +24867,11 @@ msgstr "द्वारा पोस्ट किया गया"
 msgid "Posted hours"
 msgstr "पोस्ट किए गए घंटे"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
 msgstr ""
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "पोस्ट किए गए जर्नल इन स्रोत प्रकारों के साथ हमेशा सिंक करते हैं। दैनिक सारांश एक दिन के जर्नल को प्रति खाते में एक प्रदाता प्रविष्टि में समूहित करता है।"
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr ""
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "एक बार पोस्ट किया गया, {corrections} बार सही किया गया।"
@@ -32271,6 +32274,9 @@ msgstr "प्रकार बदलने से हर मॉड्यूल �
 
 msgid "Sync"
 msgstr "सिंक करें"
+
+msgid "Sync {sourceType} journals"
+msgstr ""
 
 msgid "Sync Activity"
 msgstr "सिंक गतिविधि"

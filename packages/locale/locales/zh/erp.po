@@ -4193,6 +4193,9 @@ msgstr "同时通知"
 msgid "Always"
 msgstr "始终"
 
+msgid "Always on"
+msgstr ""
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "始终发送 — 每个通知都显示在铃声菜单中。"
 
@@ -24864,11 +24867,11 @@ msgstr "过账人"
 msgid "Posted hours"
 msgstr "已过账工时"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
 msgstr ""
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "具有这些来源类型的已过账凭证始终同步。每日汇总将一天的凭证按账户分组为一个供应商条目。"
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr ""
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "过账一次，已更正{corrections}次。"
@@ -32271,6 +32274,9 @@ msgstr "切换类型会改变此人在每个模块上继承的级别；其个人
 
 msgid "Sync"
 msgstr "同步"
+
+msgid "Sync {sourceType} journals"
+msgstr ""
 
 msgid "Sync Activity"
 msgstr "同步活动"

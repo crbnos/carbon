@@ -20,6 +20,7 @@ import {
   DrawerFooter,
   HStack,
   Subheading,
+  Switch,
   toast
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -63,6 +64,8 @@ export type PostingSyncPolicyRow = {
   /** Derived from the engine's union so a new family can never silently drift
    * out of sync with this page (it did: "per-party" was added for memos). */
   family: PostingSourceFamily | null;
+  /** The company turns this journal type on itself; every other one always syncs. */
+  optIn: boolean;
 };
 
 /** Local mirror of `LedgerFamilyKey` — same reason as the types above. */
@@ -90,6 +93,7 @@ type PostingSyncSettingsProps = {
 };
 
 type SourceTypeRowState = {
+  enabled: boolean;
   dailySummary: boolean;
 };
 
@@ -198,11 +202,7 @@ export function PostingSyncSettings({
     onSuccess: () => toast.success(t`Updated posting sync settings`)
   });
 
-  // Always-on: every automated (non-Manual) journal type syncs; Manual never
-  // does and is never rendered. The only per-type control is granularity.
-  const journalRows = policy.filter(
-    (row) => row.representation === "journal" && row.sourceType !== "Manual"
-  );
+  const journalRows = policy.filter((row) => row.representation === "journal");
   // Split by which SECTION's controls govern the row. A "per-party" row (Credit
   // Memo / Debit Memo) is gated by the Credit Memos / Supplier Credits selects, NOT
   // by Receivables/Payables — listing it under AR/AP reads as if those selects
@@ -218,30 +218,38 @@ export function PostingSyncSettings({
   const memoRowGovernedBy = (sourceType: string) =>
     sourceType === "Debit Memo" ? t`Supplier Credits` : t`Credit Memos`;
 
-  const [rowState, setRowState] = useState<Record<string, SourceTypeRowState>>(
-    () =>
-      Object.fromEntries(
-        journalRows.map((row) => {
-          const config = settings.sourceTypes[row.sourceType];
-          return [
-            row.sourceType,
-            { dailySummary: config?.granularity === "daily-summary" }
-          ];
-        })
-      )
-  );
+  const [edits, setEdits] = useState<
+    Record<string, Partial<SourceTypeRowState>>
+  >({});
+
+  /** What is stored for a type, under what was changed and not saved yet. */
+  const rowState = (row: PostingSyncPolicyRow): SourceTypeRowState => {
+    const stored = settings.sourceTypes[row.sourceType];
+    return {
+      enabled: !row.optIn || stored?.enabled === true,
+      dailySummary: stored?.granularity === "daily-summary",
+      ...edits[row.sourceType]
+    };
+  };
 
   const setRow = (
     sourceType: string,
     patch: Partial<SourceTypeRowState>
   ): void => {
-    setRowState((current) => ({
+    setEdits((current) => ({
       ...current,
-      [sourceType]: {
-        dailySummary: current[sourceType]?.dailySummary ?? false,
-        ...patch
-      }
+      [sourceType]: { ...current[sourceType], ...patch }
     }));
+  };
+
+  /** "<type>|<granularity>", with the on/off state of a type that has one. */
+  const sourceTypeConfig = (row: PostingSyncPolicyRow): string => {
+    const state = rowState(row);
+    const granularity =
+      dailySummary && state.dailySummary ? "daily-summary" : "individual";
+    const config = `${row.sourceType}|${granularity}`;
+    if (!row.optIn) return config;
+    return `${config}|${state.enabled ? "on" : "off"}`;
   };
 
   // The AR/AP "journals" representation ships with Phase 4 of the v3 spec;
@@ -291,11 +299,7 @@ export function PostingSyncSettings({
           key={row.sourceType}
           type="hidden"
           name="sourceTypeConfigs"
-          value={`${row.sourceType}|${
-            dailySummary && rowState[row.sourceType]?.dailySummary
-              ? "daily-summary"
-              : "individual"
-          }`}
+          value={sourceTypeConfig(row)}
         />
       ))}
       <DrawerBody className="gap-6">
@@ -331,21 +335,22 @@ export function PostingSyncSettings({
             <p className="text-xs text-muted-foreground">
               {dailySummary ? (
                 <Trans>
-                  Posted journals with these source types always sync. Daily
-                  summary groups a day's journals into one provider entry per
-                  account.
+                  Posted journals of the types that are on sync to the provider.
+                  Daily summary groups a day's journals into one provider entry
+                  per account.
                 </Trans>
               ) : (
                 <Trans>
-                  Posted journals with these source types always sync, one
-                  provider entry each.
+                  Posted journals of the types that are on sync to the provider,
+                  one provider entry each.
                 </Trans>
               )}
             </p>
           </div>
           <div className="flex w-full flex-col divide-y divide-border rounded-lg border border-border">
             {journalRows.map((row) => {
-              const state = rowState[row.sourceType];
+              const state = rowState(row);
+              const { sourceType } = row;
               return (
                 <div
                   key={row.sourceType}
@@ -355,12 +360,12 @@ export function PostingSyncSettings({
                   <div
                     className={cn(
                       "flex items-center gap-2",
-                      !dailySummary && "hidden"
+                      !(dailySummary && state.enabled) && "hidden"
                     )}
                   >
                     <Checkbox
                       id={`postingGranularity:${row.sourceType}`}
-                      checked={state?.dailySummary ?? false}
+                      checked={state.dailySummary}
                       disabled={!canUpdate}
                       onCheckedChange={(next) =>
                         setRow(row.sourceType, {
@@ -375,6 +380,20 @@ export function PostingSyncSettings({
                       <Trans>Daily summary</Trans>
                     </label>
                   </div>
+                  {row.optIn ? (
+                    <Switch
+                      aria-label={t`Sync ${sourceType} journals`}
+                      checked={state.enabled}
+                      disabled={!canUpdate}
+                      onCheckedChange={(enabled) =>
+                        setRow(sourceType, { enabled })
+                      }
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      <Trans>Always on</Trans>
+                    </span>
+                  )}
                 </div>
               );
             })}

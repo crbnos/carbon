@@ -4193,6 +4193,9 @@ msgstr "Также уведомить"
 msgid "Always"
 msgstr "Всегда"
 
+msgid "Always on"
+msgstr ""
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "Всегда отправляется — каждое уведомление отображается в меню уведомлений."
 
@@ -24864,11 +24867,11 @@ msgstr "Опубликовано"
 msgid "Posted hours"
 msgstr "Проведенные часы"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
 msgstr ""
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "Проведенные операции с этими типами источников всегда синхронизируются. Ежедневное резюме группирует операции одного дня в одну запись поставщика по счету."
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr ""
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "Опубликовано один раз, исправлено {corrections} раз(а)."
@@ -32271,6 +32274,9 @@ msgstr "Смена типа меняет уровни, которые этот �
 
 msgid "Sync"
 msgstr "Синхронизация"
+
+msgid "Sync {sourceType} journals"
+msgstr ""
 
 msgid "Sync Activity"
 msgstr "Активность синхронизации"

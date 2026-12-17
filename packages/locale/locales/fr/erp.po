@@ -4193,6 +4193,9 @@ msgstr "Notifier aussi"
 msgid "Always"
 msgstr "Toujours"
 
+msgid "Always on"
+msgstr ""
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "Toujours envoyé — chaque notification apparaît dans le menu de notifications."
 
@@ -24864,11 +24867,11 @@ msgstr "Publié par"
 msgid "Posted hours"
 msgstr "Heures comptabilisées"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
 msgstr ""
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "Les écritures comptabilisées avec ces types de source se synchronisent toujours. La synthèse quotidienne regroupe les écritures d'une journée en une entrée de fournisseur par compte."
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr ""
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "Posté une fois, corrigé {corrections} fois."
@@ -32271,6 +32274,9 @@ msgstr "Changer le type modifie les niveaux hérités par cette personne sur cha
 
 msgid "Sync"
 msgstr "Synchroniser"
+
+msgid "Sync {sourceType} journals"
+msgstr ""
 
 msgid "Sync Activity"
 msgstr "Activité de synchronisation"

@@ -4193,6 +4193,9 @@ msgstr "또한 알림"
 msgid "Always"
 msgstr "항상"
 
+msgid "Always on"
+msgstr ""
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "항상 전송됨 — 모든 알림이 벨 메뉴에 표시됩니다."
 
@@ -24864,11 +24867,11 @@ msgstr "전기자"
 msgid "Posted hours"
 msgstr "전기된 시간"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
 msgstr ""
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "이러한 원본 유형을 가진 전기된 전표는 항상 동기화됩니다. 매일 요약은 하루의 전표를 계정당 하나의 공급자 항목으로 그룹화합니다."
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr ""
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "한 번 게시되었으며 {corrections}번 수정되었습니다."
@@ -32271,6 +32274,9 @@ msgstr "유형을 전환하면 이 사용자가 모든 모듈에서 상속받는
 
 msgid "Sync"
 msgstr "동기화"
+
+msgid "Sync {sourceType} journals"
+msgstr ""
 
 msgid "Sync Activity"
 msgstr "동기화 활동"

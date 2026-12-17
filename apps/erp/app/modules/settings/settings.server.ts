@@ -3786,14 +3786,18 @@ export const resetIntegrationLinks = defineServiceFn({
  * Set how an accounting integration receives postings.
  *
  * @remarks
- * Posting sync is always on. Each journal-represented source type except
- * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
- * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
- * default). Receivables, payables, credit memos and supplier credits each go
- * as documents, as journals or not at all; a family that changes mode sends
+ * Journal-represented source types are sent individually or as a daily
+ * summary (`sourceTypeConfigs`: "<source type>|individual" or
+ * "|daily-summary"; an unlisted type takes its default). Most of them always
+ * sync. The ones a company turns on itself (returns, projects, services,
+ * leases, revenue recognition) take "|on" or "|off" after that, and keep
+ * their state when it is left out. Manual and Opening Balance never sync.
+ * Receivables, payables, credit memos and supplier credits each go as
+ * documents, as journals or not at all; a family that changes mode sends
  * nothing dated before the day it changed. A posting into a locked provider
- * period is parked or redated, and `lockDate` is the provider's lock date.
- * Keys this form does not own (the weekly reconciliation's) are kept.
+ * period is parked or redated, and `lockDate` is the provider's lock date:
+ * null clears it, left out it is kept. Keys this form does not own (the
+ * weekly reconciliation's) are kept.
  *
  * @mcp
  */
@@ -3804,7 +3808,7 @@ export const updatePostingSync = defineServiceFn({
       z
         .string()
         .regex(
-          /^[^|]+\|(individual|daily-summary)$/,
+          /^[^|]+\|(individual|daily-summary)(\|(on|off))?$/,
           "Malformed source-type config"
         )
     ),
@@ -3813,35 +3817,24 @@ export const updatePostingSync = defineServiceFn({
     familyCreditMemo: z.enum(["documents", "journals", "none"]),
     familySupplierCredit: z.enum(["documents", "journals", "none"]),
     periodLockPolicy: z.enum(["park", "redate"]),
-    lockDate: z.string().optional(),
+    lockDate: z.string().nullable().optional(),
     /** Go-live date: history from it is what "Send history" sends. */
     syncFromDate: z.string().optional()
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
-    const granularityBySourceType = new Map(
+    const sent = new Map(
       input.sourceTypeConfigs.map((config) => {
-        const separator = config.lastIndexOf("|");
+        const [sourceType, granularity, state] = config.split("|");
         return [
-          config.slice(0, separator),
-          config.slice(separator + 1) as "individual" | "daily-summary"
+          sourceType,
+          {
+            granularity: granularity as "individual" | "daily-summary",
+            state
+          }
         ] as const;
       })
     );
-    const sourceTypes: Record<
-      string,
-      { enabled: boolean; granularity: "individual" | "daily-summary" }
-    > = {};
-    for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
-      if (POSTING_POLICY[sourceType].representation !== "journal") continue;
-      if (sourceType === "Manual") continue;
-      sourceTypes[sourceType] = {
-        enabled: true,
-        granularity:
-          granularityBySourceType.get(sourceType) ??
-          POSTING_POLICY[sourceType].defaultGranularity
-      };
-    }
 
     const existing = await service.integrationSettings(
       ctx,
@@ -3874,6 +3867,37 @@ export const updatePostingSync = defineServiceFn({
     const current = resolvePostingSyncSettings({
       settings: existing.settings
     });
+
+    const sourceTypes: Record<
+      string,
+      { enabled: boolean; granularity: "individual" | "daily-summary" }
+    > = {};
+    for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
+      const policy = POSTING_POLICY[sourceType];
+      if (policy.representation !== "journal") continue;
+      const config = sent.get(sourceType);
+      const optIn = policy.syncable !== false && !policy.defaultEnabled;
+      if (config?.state && !optIn) {
+        return new RuleRefusal({
+          message: `${sourceType} cannot be turned on or off`
+        });
+      }
+      if (policy.syncable === false) continue;
+      sourceTypes[sourceType] = {
+        // A type nobody turned on must stay off: storing it as on starts
+        // sending its journals.
+        enabled:
+          !optIn ||
+          (config?.state
+            ? config.state === "on"
+            : current.sourceTypes[sourceType].enabled),
+        granularity: config?.granularity ?? policy.defaultGranularity
+      };
+    }
+    const { lockDate: storedLockDate, ...rest } = postingSync;
+    const lockDate =
+      input.lockDate === undefined ? storedLockDate : input.lockDate;
+
     const familyStartDates = withFamilyStartDates({
       previous: current.families,
       next: families,
@@ -3892,12 +3916,14 @@ export const updatePostingSync = defineServiceFn({
         settings: {
           ...existing.settings,
           postingSync: {
-            ...postingSync,
+            ...rest,
             families,
             familyStartDates,
             sourceTypes,
             periodLockPolicy: input.periodLockPolicy,
-            ...(input.lockDate ? { lockDate: input.lockDate } : {}),
+            // No key when cleared: a stored null fails the settings' schema,
+            // which resets every posting setting to its default.
+            ...(lockDate ? { lockDate } : {}),
             ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {})
           }
         }

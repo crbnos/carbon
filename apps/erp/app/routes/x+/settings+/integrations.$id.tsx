@@ -1093,14 +1093,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           lockDate: resolvedPostingSettings.lockDate,
           syncFromDate: resolvedPostingSettings.syncFromDate?.slice(0, 10)
         },
-        // Manual never syncs (POSTING_POLICY syncable: false) and is never
-        // rendered as a configurable row.
+        // A type that never syncs (Manual, Opening Balance) has no setting.
         policy: JOURNAL_ENTRY_SOURCE_TYPES.filter(
-          (sourceType) => sourceType !== "Manual"
+          (sourceType) => POSTING_POLICY[sourceType].syncable !== false
         ).map((sourceType) => ({
           sourceType,
           representation: POSTING_POLICY[sourceType].representation,
-          family: POSTING_POLICY[sourceType].family ?? null
+          family: POSTING_POLICY[sourceType].family ?? null,
+          optIn: !POSTING_POLICY[sourceType].defaultEnabled
         })),
         mappingReadiness: accountMapping
           ? {
@@ -1383,6 +1383,8 @@ export async function action(args: ActionFunctionArgs) {
       const { api } = await authorize(args.request);
       return api.settings.updatePostingSync({
         ...input.data,
+        // The form posts the field every time: empty means cleared.
+        lockDate: input.data.lockDate ?? null,
         integrationId: input.params.id
       });
     }

@@ -4193,6 +4193,9 @@ msgstr "また通知する"
 msgid "Always"
 msgstr "常に"
 
+msgid "Always on"
+msgstr ""
+
 msgid "Always sent — every notification shows in the bell menu."
 msgstr "常に送信 — すべての通知がベルメニューに表示されます。"
 
@@ -24864,11 +24867,11 @@ msgstr "投稿者"
 msgid "Posted hours"
 msgstr "転記済時間"
 
-msgid "Posted journals with these source types always sync, one provider entry each."
+msgid "Posted journals of the types that are on sync to the provider, one provider entry each."
 msgstr ""
 
-msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
-msgstr "これらのソースタイプの転記済仕訳は常に同期されます。毎日サマリーは1日の仕訳を勘定科目ごとに1つのプロバイダーエントリにグループ化します。"
+msgid "Posted journals of the types that are on sync to the provider. Daily summary groups a day's journals into one provider entry per account."
+msgstr ""
 
 msgid "Posted once, corrected {corrections} times."
 msgstr "1回投稿され、{corrections}回訂正されました。"
@@ -32271,6 +32274,9 @@ msgstr "タイプを切り替えると、この人が全モジュールで継承
 
 msgid "Sync"
 msgstr "同期"
+
+msgid "Sync {sourceType} journals"
+msgstr ""
 
 msgid "Sync Activity"
 msgstr "同期アクティビティ"
