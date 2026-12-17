@@ -14,6 +14,12 @@ import type {
 } from "@carbon/documents/template";
 import { isDocumentEditType } from "@carbon/documents/template";
 import {
+  type FormatOverrides,
+  knownFormats,
+  withFormatOverrides
+} from "@carbon/documents/utils";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
+import {
   loadSalesInvoiceDocument,
   renderSalesInvoicePdf
 } from "@carbon/lib/sales-invoice-document.server";
@@ -79,6 +85,14 @@ export async function requireDocumentEditRecord(
 }
 
 /**
+ * The formats of the draft on screen, as the editor sends them to a values
+ * route (`useLoadPrintedValues`).
+ */
+export function draftFormats(request: Request): FormatOverrides | undefined {
+  return knownFormats(Object.fromEntries(new URL(request.url).searchParams));
+}
+
+/**
  * What a template preview prints on: the picked record, else the sample with the
  * real company branding. A draft can reword or hide anything, so printing it on a
  * real record is editing, not viewing.
@@ -90,24 +104,25 @@ export async function templatePreviewProps(
     companyId: string;
     documentType: DocumentTemplateType;
     previewId: string | null;
-    locale: string;
+    /** The draft's own formats; a missing one follows the company. */
+    formats: FormatOverrides | undefined;
   }
 ): Promise<Record<string, unknown>> {
-  const { companyId, documentType, previewId, locale } = args;
+  const { companyId, documentType, previewId } = args;
   if (previewId) {
     await authorize(request, { "settings.documentTemplates": "Edit" });
-    const real = await buildPreviewProps(
-      client,
-      companyId,
-      documentType,
-      previewId,
-      locale
-    );
-    if (real) return real;
   }
+  const [companyFormats, real] = await Promise.all([
+    getCompanyFormats(client, companyId),
+    previewId
+      ? buildPreviewProps(client, companyId, documentType, previewId)
+      : null
+  ]);
+  const formats = withFormatOverrides(companyFormats, args.formats);
+  if (real) return { ...real, formats };
   const { sample } = DOCUMENT_PDFS[documentType];
   const company = await getCompany(client, companyId);
-  return { ...sample, company: company.data ?? sample.company, locale };
+  return { ...sample, company: company.data ?? sample.company, formats };
 }
 
 function pdfResponse({ body, fileName }: { body: Buffer; fileName: string }) {
@@ -132,13 +147,12 @@ export async function renderDocumentWithEdit(
     documentId: string;
     companyId: string;
     companyGroupId: string;
-    locale: string;
     edit: DocumentEdit | null;
     valueCollector?: ValueCollector;
   }
 ): Promise<Response> {
   const { documentType, documentId: id, companyId, companyGroupId } = args;
-  const { locale, edit, valueCollector } = args;
+  const { edit, valueCollector } = args;
 
   switch (documentType) {
     case "purchaseOrder":
@@ -147,7 +161,6 @@ export async function renderDocumentWithEdit(
           companyId,
           companyGroupId,
           purchaseOrderId: id,
-          locale,
           edit,
           valueCollector
         })
@@ -158,7 +171,6 @@ export async function renderDocumentWithEdit(
           companyId,
           companyGroupId,
           purchaseReturnOrderId: id,
-          locale,
           edit,
           valueCollector
         })
@@ -168,7 +180,6 @@ export async function renderDocumentWithEdit(
         await renderPurchasingRfqPdf(client, {
           companyId,
           purchasingRfqId: id,
-          locale,
           edit,
           valueCollector
         })
@@ -178,7 +189,6 @@ export async function renderDocumentWithEdit(
         id,
         companyId,
         companyGroupId,
-        locale,
         edit,
         valueCollector
       });
@@ -187,7 +197,6 @@ export async function renderDocumentWithEdit(
         id,
         companyId,
         companyGroupId,
-        locale,
         edit,
         valueCollector
       });
@@ -196,7 +205,6 @@ export async function renderDocumentWithEdit(
         id,
         companyId,
         companyGroupId,
-        locale,
         edit,
         valueCollector
       });
@@ -207,7 +215,6 @@ export async function renderDocumentWithEdit(
         companyId,
         companyGroupId,
         invoiceId: id,
-        locale,
         edit
       });
       return pdfResponse({
@@ -221,7 +228,6 @@ export async function renderDocumentWithEdit(
         serviceRole: getCarbonServiceRole(),
         companyId,
         shipmentId: id,
-        locale,
         edit,
         valueCollector
       });
@@ -229,7 +235,6 @@ export async function renderDocumentWithEdit(
       return renderStockTransferPdf(client, {
         companyId,
         stockTransferId: id,
-        locale,
         edit,
         valueCollector
       });
@@ -239,7 +244,6 @@ export async function renderDocumentWithEdit(
         await renderJobTravelerPdf(getCarbonServiceRole(), {
           companyId,
           jobId: id,
-          locale,
           edit,
           valueCollector
         })
@@ -248,7 +252,6 @@ export async function renderDocumentWithEdit(
       return renderIssuePdf(client, {
         companyId,
         issueId: id,
-        locale,
         edit,
         valueCollector
       });
@@ -264,7 +267,6 @@ export async function renderDocumentWithEdit(
         await renderProductionRecordPdf(client, {
           companyId,
           source,
-          locale,
           edit,
           valueCollector
         })

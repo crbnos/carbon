@@ -91,7 +91,7 @@ export function LineItemsBlock({
           const row = data.values.row(
             "unit",
             unit.id,
-            buildPackingSlipRentalUnitVars(unit)
+            buildPackingSlipRentalUnitVars(unit, data)
           );
           return (
             <View

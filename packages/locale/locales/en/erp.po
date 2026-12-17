@@ -2187,6 +2187,9 @@ msgstr "A job's status changes"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 
+msgid "A kanban creates a stock transfer"
+msgstr "A kanban creates a stock transfer"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "A labor category sets the cost and bill rates of the people in it."
 
@@ -2713,6 +2716,21 @@ msgstr "A step can start only when the steps it depends on are done or canceled.
 
 msgid "A step needs a name."
 msgstr "A step needs a name."
+
+msgid "A stock transfer is created"
+msgstr "A stock transfer is created"
+
+msgid "A stock transfer is deleted"
+msgstr "A stock transfer is deleted"
+
+msgid "A stock transfer's assignee changes"
+msgstr "A stock transfer's assignee changes"
+
+msgid "A stock transfer's location changes"
+msgstr "A stock transfer's location changes"
+
+msgid "A stock transfer's status changes"
+msgstr "A stock transfer's status changes"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
@@ -5820,11 +5838,17 @@ msgstr "Auto apply"
 msgid "Auto arrange"
 msgstr "Auto arrange"
 
+msgid "Auto release"
+msgstr "Auto release"
+
 msgid "Auto Release"
 msgstr "Auto Release"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Auto release must be enabled to start a job automatically"
+
+msgid "Auto start job"
+msgstr "Auto start job"
 
 msgid "Auto Start Job"
 msgstr "Auto Start Job"
@@ -8323,8 +8347,14 @@ msgstr "Completed"
 msgid "Completed <0/>"
 msgstr "Completed <0/>"
 
+msgid "Completed at"
+msgstr "Completed at"
+
 msgid "Completed At"
 msgstr "Completed At"
+
+msgid "Completed barcode override"
+msgstr "Completed barcode override"
 
 msgid "Completed date"
 msgstr "Completed date"
@@ -10569,6 +10599,9 @@ msgstr "Date due"
 msgid "Date Due"
 msgstr "Date Due"
 
+msgid "Date format"
+msgstr "Date format"
+
 msgid "Date from"
 msgstr "Date from"
 
@@ -11967,6 +12000,9 @@ msgstr "Document content"
 
 msgid "Document Control"
 msgstr "Document Control"
+
+msgid "Document Language and Formats"
+msgstr "Document Language and Formats"
 
 msgid "Document template"
 msgstr "Document template"
@@ -14985,6 +15021,12 @@ msgstr "FLSA Status"
 msgid "Focus on {label}"
 msgstr "Focus on {label}"
 
+msgid "Follow company ({example})"
+msgstr "Follow company ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Follow template ({example})"
+
 msgid "Follows"
 msgstr "Follows"
 
@@ -15186,6 +15228,9 @@ msgstr "From stock no job or order has claimed"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "From stock no job or order has claimed. {0} if committed stock were used"
+
+msgid "From storage unit"
+msgstr "From storage unit"
 
 msgid "From Storage Unit"
 msgstr "From Storage Unit"
@@ -17980,6 +18025,9 @@ msgstr "Labor Warranty Ends"
 
 msgid "Language"
 msgstr "Language"
+
+msgid "Language and formats"
+msgstr "Language and formats"
 
 msgid "Large"
 msgstr "Large"
@@ -22504,6 +22552,9 @@ msgstr "Number"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 
+msgid "Number format"
+msgstr "Number format"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Number of inventory units per purchase unit"
 
@@ -22677,6 +22728,9 @@ msgstr "On Rent"
 
 msgid "On Sales Order"
 msgstr "On Sales Order"
+
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "On scrap, the operator may take the replacement from the shelf"
 
 msgid "On Storage Unit"
 msgstr "On Storage Unit"
@@ -23318,6 +23372,9 @@ msgstr "Operator"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Operator gets a warning. Stock still goes through."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operator Gets Scrap Replacement"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "Operator must pick a different batch/serial."
 
@@ -23326,6 +23383,9 @@ msgstr "Operator must record this step"
 
 msgid "Operator or device"
 msgstr "Operator or device"
+
+msgid "Operator picks scrap replacement"
+msgstr "Operator picks scrap replacement"
 
 msgid "Operator Pool"
 msgstr "Operator Pool"
@@ -24166,6 +24226,9 @@ msgstr "PDF Preview"
 
 msgid "PDF Watermark"
 msgstr "PDF Watermark"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
 
 msgid "Peg"
 msgstr "Peg"
@@ -25764,6 +25827,9 @@ msgstr "Purchase to Order"
 
 msgid "Purchase Unit of Measure"
 msgstr "Purchase Unit of Measure"
+
+msgid "Purchase unit of measure code"
+msgstr "Purchase unit of measure code"
 
 msgid "Purchase Unit:"
 msgstr "Purchase Unit:"
@@ -27485,6 +27551,9 @@ msgstr "Replacing the PDF removes all balloon placements on this document. Chara
 
 msgid "Replenishment"
 msgstr "Replenishment"
+
+msgid "Replenishment level"
+msgstr "Replenishment level"
 
 msgid "Replenishment Level"
 msgstr "Replenishment Level"
@@ -30675,6 +30744,9 @@ msgstr "Show one inventory number the floor and office both trust"
 msgid "Show parent items"
 msgstr "Show parent items"
 
+msgid "Show QR codes"
+msgstr "Show QR codes"
+
 msgid "Show raw"
 msgstr "Show raw"
 
@@ -30698,6 +30770,9 @@ msgstr "Show the items on {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Show Trailing Zeros"
+
+msgid "Show work instructions"
+msgstr "Show work instructions"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31443,6 +31518,9 @@ msgstr "Stock size — e.g. sheet thickness or bar diameter"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
+
+msgid "Stock transfer"
+msgstr "Stock transfer"
 
 msgid "Stock Transfer"
 msgstr "Stock Transfer"
@@ -36409,6 +36487,9 @@ msgstr "Updated dimension sync settings"
 
 msgid "Updated dispatch status"
 msgstr "Updated dispatch status"
+
+msgid "Updated document language and formats"
+msgstr "Updated document language and formats"
 
 msgid "Updated job status"
 msgstr "Updated job status"

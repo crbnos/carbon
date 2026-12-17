@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { makeText, salesInvoiceTexts } from "../../template";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../utils/formats";
 import { getMoneyFormatter } from "../../utils/shared";
 import type { TaxSummaryEntry } from "../../utils/tax-summary";
 import { summaryTaxRows } from "./DocumentSummary";
@@ -16,8 +17,8 @@ function rows(
     taxSummary,
     taxLabel: "Taxes",
     currencyCode: "CAD",
-    locale: "en-US",
-    numberFormatter: getMoneyFormatter("en-US", 2),
+    formats: DEFAULT_DOCUMENT_FORMATS,
+    numberFormatter: getMoneyFormatter(DEFAULT_DOCUMENT_FORMATS, 2),
     componentText: (_key, rowVars) =>
       makeText(salesInvoiceTexts.summary, undefined, {
         "invoice.currency": "CAD"

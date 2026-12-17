@@ -11,7 +11,6 @@ export function HeaderBlock({ data }: { data: PurchaseOrderData }) {
       company={data.company}
       title={data.documentTitle}
       documentId={data.documentNumber}
-      locale={data.locale}
       options={data.headerOptions}
       fixed
     />

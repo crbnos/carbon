@@ -160,7 +160,7 @@ test("a previewed document shows its own company's tax, clauses and seller tax I
       .execute();
   });
   const preview = (type: string, id: string) =>
-    buildPreviewProps(client, company.companyId, type, id, "en-US");
+    buildPreviewProps(client, company.companyId, type, id);
 
   const invoice = await preview("salesInvoice", company.invoiceId);
   // 100 of base at 1.1 is 110 EUR.
