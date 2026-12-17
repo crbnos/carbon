@@ -28,6 +28,8 @@ export type InstructionStep = {
   unitOfMeasureCode: string | null;
   sortOrder: number | null;
   slides?: StepSlide[];
+  /** An Inspection step's result spec: with one, devices and operators record its results. */
+  inspectionSpec?: Json | null;
 };
 
 /** What a step row reads of a step's record in the shown record set. */

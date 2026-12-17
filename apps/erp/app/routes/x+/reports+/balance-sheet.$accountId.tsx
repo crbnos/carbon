@@ -11,6 +11,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
+import { ledgerDrawerDates } from "~/modules/accounting/accounting.utils";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
@@ -31,12 +32,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const report = parsed.success ? parsed.data : null;
   const companiesParam = report?.companies ?? null;
-  // The balance sheet is an as-of statement: the window is inception → endDate,
-  // and endDate defaults to the company's today, as the report's does.
-  const startDate = null;
-  const endDate =
-    report?.endDate ??
-    datetime.today(await getCompanyTimeZone(client, companyId)).toString();
+  const { startDate, endDate } = await ledgerDrawerDates(
+    "balanceSheet",
+    report,
+    async () =>
+      datetime.today(await getCompanyTimeZone(client, companyId)).toString()
+  );
   const isConsolidated = companiesParam === "all";
   const selectedCompanyId = isConsolidated
     ? null

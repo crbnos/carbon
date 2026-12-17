@@ -9,7 +9,6 @@ import {
   lockWorkCenterDevice
 } from "@carbon/database/machine-time";
 import { datetime } from "@carbon/utils/datetime";
-import { PostgresDriver } from "kysely";
 import { WEBHOOK_SIGNING_SECRET_KEY } from "../integrations/secrets";
 import { postEndedMachineEvents } from "../oee/service.server";
 import type { IntegrationHealthcheckResult } from "../types";
@@ -74,10 +73,7 @@ export async function senseHealthcheck(
  * device left off.
  */
 export async function senseOnUninstall(companyId: string) {
-  const db = getPostgresClient<KyselyDatabase>(
-    getProcessPool(),
-    PostgresDriver
-  );
+  const db = getPostgresClient<KyselyDatabase>(getProcessPool());
   const devices = await db
     .selectFrom("workCenterDevice")
     .select("workCenterId")

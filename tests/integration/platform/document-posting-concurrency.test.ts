@@ -12,7 +12,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
   draftReceiptFromPurchaseOrder,
@@ -228,7 +228,7 @@ const succeeded = (outcomes: Outcome[]) =>
 /** A Draft receipt of two parts, at the fixture's location, of a transfer whose line has shipped. */
 async function draftTransferReceipt(company: Company, key: string) {
   const warehouseTransferId = `${company.prefix}-transfer-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
@@ -267,7 +267,7 @@ async function draftTransferReceipt(company: Company, key: string) {
 /** A Draft shipment of four parts on a new sales order. */
 async function draftSalesOrderShipment(company: Company, key: string) {
   const salesOrderId = `${company.prefix}-so-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -314,7 +314,7 @@ async function draftSalesOrderShipment(company: Company, key: string) {
 /** A Draft shipment of three parts back to the supplier on a new purchase order. */
 async function draftPurchaseOrderShipment(company: Company, key: string) {
   const purchaseOrderId = `${company.prefix}-po-ship-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -372,7 +372,7 @@ async function draftPurchaseOrderShipment(company: Company, key: string) {
 /** A Draft shipment of two parts from the fixture's location to the other one. */
 async function draftTransferShipment(company: Company, key: string) {
   const warehouseTransferId = `${company.prefix}-transfer-out-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
@@ -410,7 +410,7 @@ async function draftTransferShipment(company: Company, key: string) {
 /** A Draft shipment of two parts back to the customer, on a return received and dispositioned Return to Customer. */
 async function draftSalesReturnShipment(company: Company, key: string) {
   const salesReturnOrderId = `${company.prefix}-rma-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
@@ -463,7 +463,7 @@ async function draftSalesReturnShipment(company: Company, key: string) {
 /** A Draft shipment of two parts back to the supplier on a purchase return order. */
 async function draftPurchaseReturnShipment(company: Company, key: string) {
   const purchaseReturnOrderId = `${company.prefix}-pro-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({
@@ -502,7 +502,7 @@ async function draftPurchaseReturnShipment(company: Company, key: string) {
 /** A Draft purchase invoice with one G/L Account line of 60 on supplies. */
 async function draftPurchaseInvoice(company: Company, key: string) {
   const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -672,7 +672,7 @@ test("a post of a purchase invoice another post has claimed is refused and leave
   });
 
   expect({
-    refused: result.error?.category,
+    refused: result.isErr() ? result.error.category : undefined,
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     refused: "conflict",
@@ -694,7 +694,7 @@ test("a purchase invoice whose operation fails after the post has committed stay
   );
 
   expect({
-    failed: Boolean(result.error),
+    failed: result.isErr(),
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     failed: true,

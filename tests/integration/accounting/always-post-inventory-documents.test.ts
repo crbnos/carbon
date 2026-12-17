@@ -15,10 +15,10 @@ import {
   type Company,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { expect, test } from "@tests/helpers/test";
@@ -35,7 +35,7 @@ import {
 /** A nonconformance at the fixture's location. */
 async function nonConformance(company: Company, key: string): Promise<string> {
   const id = `${company.prefix}-ncr-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const type = await trx
       .insertInto("nonConformanceType")
       .values({
@@ -90,7 +90,7 @@ async function scrapOnNonConformance(company: Company, documentId: string) {
 /** A Pending count of the part with a snapshot of 0 and 3 counted. */
 async function pendingCount(company: Company, key: string): Promise<string> {
   const id = `${company.prefix}-count-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inventoryCount")
       .values({

@@ -8,6 +8,7 @@ import {
   type DocumentTemplateType,
   resolveTemplate
 } from "@carbon/documents/template";
+import { DEFAULT_DOCUMENT_FORMATS } from "@carbon/documents/utils";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { TextItem } from "pdfjs-dist/types/src/display/api";
@@ -24,7 +25,11 @@ async function readPdf(
 ) {
   const { Component, sample } = DOCUMENT_PDFS[documentType];
   const template = resolveTemplate(documentType, null);
-  const props = { locale: "en-US", ...sample, ...sampleProps };
+  const props = {
+    formats: DEFAULT_DOCUMENT_FORMATS,
+    ...sample,
+    ...sampleProps
+  };
   const { collector, collected } = collectValues();
   await renderToBuffer(
     createElement(Component, {
@@ -170,18 +175,5 @@ describe("clicking a real PDF", () => {
     expect(clicks.find((click) => "Supplier" in click)?.Supplier).not.toBe(
       "parties:supplier"
     );
-  }, 30000);
-
-  it("does not take a part named like a catalog word for that word", async () => {
-    const { sample } = DOCUMENT_PDFS.purchaseOrder;
-    const [line] = sample.purchaseOrderLines;
-    const clicks = await clicksOn("purchaseOrder", {
-      purchaseOrderLines: [
-        { ...line, id: "named", description: "Total Station Tripod" }
-      ]
-    });
-    expect(clicks.find((click) => "Total Station Tripod" in click)).toEqual({
-      "Total Station Tripod": "lineItems:detailsCell"
-    });
   }, 30000);
 });

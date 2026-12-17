@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { AvatarProps } from "@carbon/react";
-import { HStack } from "@carbon/react";
+import { cn, HStack } from "@carbon/react";
 import { getFaviconUrl, isUrl } from "@carbon/utils/url";
 import { useCustomers } from "~/stores";
 import Avatar from "./Avatar";
@@ -35,7 +35,7 @@ const CustomerAvatar = ({
       : undefined;
 
   return (
-    <HStack className="truncate no-underline hover:no-underline text-sm text-foreground ">
+    <HStack className="min-w-0 no-underline hover:no-underline text-sm text-foreground ">
       <Avatar
         size={size ?? "xs"}
         {...props}
@@ -43,7 +43,7 @@ const CustomerAvatar = ({
         imageUrl={imageUrl}
         decorative
       />
-      <span className={className}>{customer.name}</span>
+      <span className={cn("min-w-0 truncate", className)}>{customer.name}</span>
     </HStack>
   );
 };

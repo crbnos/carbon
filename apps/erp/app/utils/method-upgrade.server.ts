@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { inngest } from "@carbon/jobs/inngest";
+import type { Events } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
+import { staticSchema } from "inngest";
 import { upgradeJobMethod } from "~/modules/items/items.service";
 import { getDatabaseClient } from "~/services/database.server";
 
@@ -19,9 +21,12 @@ export const methodUpgradeFunction = inngest.createFunction(
   {
     id: "method-upgrade",
     retries: 3,
-    concurrency: { limit: 1, key: "event.data.jobId" }
+    concurrency: { limit: 1, key: "event.data.jobId" },
+    triggers: {
+      event: "carbon/method-upgrade",
+      schema: staticSchema<Events["carbon/method-upgrade"]["data"]>()
+    }
   },
-  { event: "carbon/method-upgrade" },
   async ({ event, step }) =>
     step.run("upgrade", async () => {
       const result = await upgradeJobMethod(getDatabaseClient(), event.data);

@@ -128,8 +128,9 @@ const InventoryDetails = ({
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+            {/* Kept on one line: a narrow card wraps the select below instead. */}
+            <CardTitle className="whitespace-nowrap">
               <Trans>Daily Usage</Trans>
             </CardTitle>
             {/* Quantities page, phones: the select sits above the tiles. */}

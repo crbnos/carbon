@@ -36,6 +36,8 @@ export type InstructionsConfig<
   renderMentions?: (itemIds: string[]) => ReactNode;
   /** The card a hovered or pressed `@`-mention opens. Mentions are plain text without it. */
   renderMention?: RenderMention;
+  /** The results beside an Inspection step that records results (`inspectionSpec`). */
+  renderResults?: (step: TStep) => ReactNode;
 };
 
 type InstructionsContextValue = {
@@ -46,7 +48,7 @@ type InstructionsContextValue = {
   actions: Pick<InstructionsConfig, "onRecord" | "onComplete" | "onDelete">;
   meta: Pick<
     InstructionsConfig,
-    "resolveImageUrl" | "renderMentions" | "renderMention"
+    "resolveImageUrl" | "renderMentions" | "renderMention" | "renderResults"
   >;
 };
 
@@ -66,7 +68,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
   onDelete,
   resolveImageUrl,
   renderMentions,
-  renderMention
+  renderMention,
+  renderResults
 }: InstructionsConfig<TStep> & { children: ReactNode }) {
   const value = useMemo<InstructionsContextValue>(
     () => ({
@@ -77,7 +80,14 @@ export function InstructionsProvider<TStep extends InstructionStep>({
         onComplete,
         onDelete
       } as InstructionsContextValue["actions"],
-      meta: { resolveImageUrl, renderMentions, renderMention }
+      // The rows call it only with steps the host passed in (`TStep`).
+      meta: {
+        resolveImageUrl,
+        renderMentions,
+        renderMention,
+        renderResults:
+          renderResults as InstructionsContextValue["meta"]["renderResults"]
+      }
     }),
     [
       records,
@@ -90,7 +100,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
       onDelete,
       resolveImageUrl,
       renderMentions,
-      renderMention
+      renderMention,
+      renderResults
     ]
   );
   return (

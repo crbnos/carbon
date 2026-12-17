@@ -46,14 +46,14 @@ msgstr "「{column}」は必須です。"
 msgid "(Inactive)"
 msgstr "(無効)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {さらに# 件のビンを表示} other {さらに# 件のビンを表示}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
 msgstr "{0} · セット {1}"
-
-#. placeholder {0}: employeeIds.length
-msgid "{0} Active"
-msgstr "{0} アクティブ"
 
 #. placeholder {0}: precise?.text
 msgid "{0} ago"
@@ -89,6 +89,10 @@ msgstr "{0}は{1}です"
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}はクローズ済です。時間は変更できません。"
+
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} は想定されたファイルの種類ではありません"
 
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
@@ -147,6 +151,17 @@ msgstr "{0} 廃棄"
 #. placeholder {0}: item.quantityScrapped
 msgid "{0} Scrapped"
 msgstr "{0} スクラップ"
+
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} 不足"
+
+msgid "{activeCount} Active"
+msgstr "{activeCount} アクティブ"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} 回の試行"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}、サンプル {sample}"
@@ -211,6 +226,12 @@ msgstr "{hours} 時間"
 msgid "{issued} of {required}"
 msgstr "{required}のうち{issued}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job} には {what} が記載されていません。納品すると、計画外の品目として製造指図に追加されます。"
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "この部品は{job}で製造されます。製造場所から持ってきてから、依頼を解決してください。"
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} 準備完了"
 
@@ -226,6 +247,9 @@ msgstr "スキャンした {lost} 個は出庫されていません。もう一�
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB の制限"
 
+msgid "{name} is already taken"
+msgstr "{name} は既に使用されています"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}、{0}、{percent}% 完了"
@@ -235,6 +259,9 @@ msgstr "{name}: {value}"
 
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ほか {moreParts} 件"
+
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{workCenterName}の次は{nextJob}です。先にその製造指図を開始するか、管理者に順番の変更を依頼してください。"
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} / {denominator}"
@@ -250,6 +277,9 @@ msgstr "{open} 件オープン"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "部品 {parts} 件 · スクラップ合計 {total}"
+
+msgid "{passed} of {total} passed"
+msgstr "{total} 件中 {passed} 件が合格"
 
 msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
 msgstr "{pendingScans, plural, one {このステップを完了するには部品を#個スキャンしてください} other {このステップを完了するには部品を#個スキャンしてください}}"
@@ -270,15 +300,18 @@ msgstr "{scrapped} 件廃棄"
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} は保留中です"
 
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} がこれを依頼しました。納品は行われず、依頼はボードから削除されます。"
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "在庫 {unbinned}、ビンなし"
-
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel}タイマーを開始しました"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
+
+msgid "+{hidden} more"
+msgstr "+{hidden} 件"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} その他"
@@ -415,6 +448,15 @@ msgstr "サンプルを追加"
 msgid "Add Spare Part"
 msgstr "予備品を追加"
 
+msgid "Add stock to a bin"
+msgstr "ビンに在庫を追加"
+
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "手持ちの在庫をビンに追加してから、そこから出庫してください。在庫がない場合は、購買に依頼してください。"
+
+msgid "Add to bin"
+msgstr "ビンに追加"
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "今週の作業を追加し、日付をタップして時間を記録してください。"
 
@@ -423,6 +465,10 @@ msgstr "作業を追加して時間記録を開始してください。"
 
 msgid "Add your signature"
 msgstr "署名を追加"
+
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "追加: {0}"
 
 msgid "Added"
 msgstr "追加完了"
@@ -477,6 +523,9 @@ msgstr "不合格ユニットを割り当てる"
 msgid "Allocate units"
 msgstr "ユニットを割り当てる"
 
+msgid "Already picked"
+msgstr "ピッキング済み"
+
 msgid "Animated assembly step"
 msgstr "アニメーション付きの組立ステップ"
 
@@ -486,8 +535,20 @@ msgstr "注釈 {number}"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
+msgid "Another change was saved at the same time. Try again."
+msgstr "同時に別の変更が保存されました。もう一度お試しください。"
+
+msgid "another job"
+msgstr "別の製造指図"
+
+msgid "another operator"
+msgstr "別の作業者"
+
 msgid "Any part"
 msgstr "任意の部品"
+
+msgid "Anything the feeder should know"
+msgstr "投入担当者への連絡事項"
 
 msgid "Appearance"
 msgstr "外観"
@@ -554,6 +615,10 @@ msgstr "担当者"
 
 msgid "Attach file"
 msgstr "ファイルを添付"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "試行 {0}"
 
 msgid "Attempt limit reached"
 msgstr "試行回数の上限に到達しました"
@@ -647,6 +712,15 @@ msgstr "請求可能"
 msgid "Bin"
 msgstr "ビン"
 
+msgid "Bin to deliver from"
+msgstr "払出元のビン"
+
+msgid "Bins"
+msgstr "ビン"
+
+msgid "Bins holding it"
+msgstr "これを保管しているビン"
+
 msgid "Blend the background into the selected items color."
 msgstr "背景を選択項目の色になじませます。"
 
@@ -673,11 +747,20 @@ msgstr "{0} を運ぶ"
 msgid "Bring {quantity}"
 msgstr "{quantity}を持参"
 
+msgid "Bring {what}"
+msgstr "{what} を持ってくる"
+
 msgid "Bring kit"
 msgstr "キットを運ぶ"
 
+msgid "Bring only"
+msgstr "持参のみ"
+
 msgid "Build kit"
 msgstr "キットを組み立てる"
+
+msgid "Busy"
+msgstr "使用中"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "ご心配なく。パスワード忘却フローを使用して新しいマジックリンクをリクエストできます。"
@@ -702,8 +785,17 @@ msgstr "誰が?"
 msgid "Cancel"
 msgstr "キャンセル"
 
+msgid "Cancel request"
+msgstr "依頼をキャンセル"
+
+msgid "Cancel the request for {what}"
+msgstr "{what}の依頼をキャンセル"
+
 msgid "Cancelled"
 msgstr "キャンセル済み"
+
+msgid "Cancelled by the requester"
+msgstr "依頼者によりキャンセル済"
 
 msgid "Carbon Logo"
 msgstr "Carbonロゴ"
@@ -755,6 +847,9 @@ msgstr "製造指図を選択"
 
 msgid "Choose a PNG or JPG image"
 msgstr "PNGまたはJPG画像を選択"
+
+msgid "Choose a position"
+msgstr "位置を選択"
 
 msgid "Choose an option"
 msgstr "オプションを選択"
@@ -825,6 +920,12 @@ msgstr "タイムカードに記録済み"
 
 msgid "Close"
 msgstr "閉じる"
+
+msgid "Close without delivering"
+msgstr "払出しせずにクローズ"
+
+msgid "Closed without delivering"
+msgstr "払出しをせずクローズ済"
 
 msgid "Code"
 msgstr "コード"
@@ -964,6 +1065,9 @@ msgstr "部品の詳細を読み込めませんでした。"
 msgid "Could not look up this label. Try again."
 msgstr "このラベルを検索できませんでした。再試行してください。"
 
+msgid "Could not look up this scan"
+msgstr "このスキャンを照会できませんでした"
+
 msgid "Could not take the photo"
 msgstr "写真を撮影できませんでした"
 
@@ -1019,6 +1123,9 @@ msgstr "日付"
 msgid "Date range"
 msgstr "期間"
 
+msgid "Dates"
+msgstr "日付"
+
 msgid "Deadline"
 msgstr "期限"
 
@@ -1052,6 +1159,18 @@ msgstr "タイムカードを削除 (<0/>)"
 msgid "Deliver"
 msgstr "届ける"
 
+msgid "Deliver {what}"
+msgstr "{what} を納品"
+
+msgid "Delivered"
+msgstr "払出済"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "{delivered} {unit} 払出済"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "{bin} から {delivered} {unit} 払出済"
+
 msgid "Density"
 msgstr "密度"
 
@@ -1082,6 +1201,12 @@ msgstr "閉じる"
 msgid "Dismiss annotation"
 msgstr "注釈を閉じる"
 
+msgid "Dismiss the request for {what}"
+msgstr "{what} の依頼を却下"
+
+msgid "Dismissed"
+msgstr "却下済"
+
 msgid "Dispatch not found"
 msgstr "保全指示が見つかりません"
 
@@ -1093,6 +1218,9 @@ msgstr "表示"
 
 msgid "Displays (opens in new tab)"
 msgstr "ディスプレイ（新しいタブで開きます）"
+
+msgid "Don't add"
+msgstr "追加しない"
 
 msgid "Done"
 msgstr "完了"
@@ -1182,6 +1310,9 @@ msgstr "各製造指図の出力はそれぞれのロット — 各製造指図�
 msgid "Earlier photos"
 msgstr "以前の写真"
 
+msgid "Earlier steps are not finished"
+msgstr "前のステップが完了していません"
+
 msgid "Edit"
 msgstr "編集"
 
@@ -1243,6 +1374,9 @@ msgstr "バッチ内のすべての製造指図がこれらのステップに従
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "すべてのユニットに判定があります: {passes}件が合格し、{fails}件が不合格です。ロットは各ユニットが独自の結果にルーティングされて終了します。"
 
+msgid "Exit console mode"
+msgstr "コンソールモードを終了"
+
 msgid "Expand characteristics table"
 msgstr "特性テーブルを展開"
 
@@ -1261,6 +1395,9 @@ msgstr "有効期限：<0/>"
 
 msgid "Expiring first"
 msgstr "最初に期限切れ"
+
+msgid "Extra part"
+msgstr "追加の部品"
 
 msgid "Face"
 msgstr "面"
@@ -1281,11 +1418,26 @@ msgstr "失敗"
 msgid "Failed characteristics"
 msgstr "不合格特性"
 
+msgid "Failed to add the stock"
+msgstr "在庫の追加に失敗しました"
+
+msgid "Failed to cancel the request"
+msgstr "依頼のキャンセルに失敗しました"
+
+msgid "Failed to close the request"
+msgstr "依頼のクローズに失敗しました"
+
 msgid "Failed to complete inventory adjustment"
 msgstr "在庫調整の完了に失敗しました"
 
 msgid "Failed to convert image"
 msgstr "画像の変換に失敗しました"
+
+msgid "Failed to deliver"
+msgstr "払出に失敗しました"
+
+msgid "Failed to dismiss the request"
+msgstr "依頼の却下に失敗しました"
 
 msgid "Failed to end operations"
 msgstr "工程の終了に失敗しました"
@@ -1302,6 +1454,12 @@ msgstr "オプションの取得に失敗しました"
 msgid "Failed to load material requests"
 msgstr "材料要求の読み込みに失敗しました"
 
+msgid "Failed to load the bins. Close this and try again."
+msgstr "ビンの読み込みに失敗しました。閉じてから再試行してください。"
+
+msgid "Failed to load the step records. Close this and try again."
+msgstr "ステップレコードの読み込みに失敗しました。閉じてから再試行してください。"
+
 msgid "Failed to process image"
 msgstr "画像の処理に失敗"
 
@@ -1311,9 +1469,6 @@ msgstr "測定器の記録に失敗しました"
 msgid "Failed to register passkey"
 msgstr "パスキーの登録に失敗しました"
 
-msgid "Failed to resolve request"
-msgstr "リクエストを処理できませんでした"
-
 msgid "Failed to save measurement"
 msgstr "測定の保存に失敗しました"
 
@@ -1322,6 +1477,9 @@ msgstr "結果の保存に失敗しました"
 
 msgid "Failed to save the hours"
 msgstr "時間の保存に失敗しました"
+
+msgid "Failed to send to purchasing"
+msgstr "購買への送信に失敗しました"
 
 msgid "Failed to submit the week"
 msgstr "週の提出に失敗しました"
@@ -1384,6 +1542,9 @@ msgstr "キットを完了"
 msgid "Finish setting up your account"
 msgstr "アカウントのセットアップを完了する"
 
+msgid "Finish these first: {steps}"
+msgstr "先に完了させてください: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "材料がピッキングされていない状態で終了しますか?"
 
@@ -1411,6 +1572,9 @@ msgstr "フローチャート表示"
 
 msgid "Forgot to Clock Out?"
 msgstr "作業終了を忘れていませんか？"
+
+msgid "Free"
+msgstr "空き"
 
 msgid "Gauge"
 msgstr "測定器"
@@ -1441,6 +1605,9 @@ msgstr "ステップ{number}へ移動: {name}（完了）"
 
 msgid "goes to {feeds}"
 msgstr "{feeds} へ供給"
+
+msgid "Grab"
+msgstr "取得"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "{source} から取る · この工程向けの残り {free} / {onHand}"
@@ -1480,9 +1647,6 @@ msgstr "このブラウザでのCarbonの表示方法。"
 
 msgid "How many were actually picked?"
 msgstr "実際にはいくつ選ばれましたか？"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "数量、場所、供給担当者に伝えておくべきことを入力してください"
 
 msgid "How many?"
 msgstr "いくつ?"
@@ -1623,6 +1787,9 @@ msgstr "出庫中。さらに {waiting} 件スキャン済み。"
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "まだ「{table}」レコードで使用されています。最初にそれを除去してください。"
 
+msgid "It is still used by another record; remove that first."
+msgstr "別のレコードで引き続き使用されています。先にそれを除去してください。"
+
 msgid "Italic"
 msgstr "斜体"
 
@@ -1653,6 +1820,9 @@ msgstr "製造指図現品票"
 msgid "Jobs"
 msgstr "製造指図"
 
+msgid "Judged against the limits"
+msgstr "上下限値に基づいて判定"
+
 msgid "Keep navigation open"
 msgstr "ナビゲーションを開いたままにする"
 
@@ -1670,6 +1840,9 @@ msgstr "キット {kit}"
 
 msgid "Kit rack"
 msgstr "キットラック"
+
+msgid "Kits"
+msgstr "キット"
 
 msgid "kits to build"
 msgstr "組み立てるキット"
@@ -1839,8 +2012,17 @@ msgstr "低 · {kitsReady} 準備完了"
 msgid "Machine"
 msgstr "機械"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "機械は{job}を使用中です（機械センサーから稼働を検知）"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "機械は{job}を使用中です（開始者: {name}）"
+
 msgid "Machine down for maintenance now?"
 msgstr "機械が今保全中ですか？"
+
+msgid "Machine sensor"
+msgstr "機械センサー"
 
 msgid "Machine, timer running"
 msgstr "機械、タイマー実行中"
@@ -2029,11 +2211,18 @@ msgstr "次のステップ"
 msgid "Next unit"
 msgstr "次の個"
 
+msgid "Next up"
+msgstr "次の作業"
+
 msgid "Next up at your station"
 msgstr "この工程で次に行うこと"
 
 msgid "Next week"
 msgstr "来週"
+
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "次へ: {0}"
 
 msgid "No"
 msgstr "いいえ"
@@ -2063,10 +2252,16 @@ msgid "No available tracked entities found"
 msgstr "利用可能な追跡対象エンティティが見つかりません"
 
 msgid "No bin"
-msgstr "ビン未設定"
+msgstr "ビンなし"
+
+msgid "No bin at this location holds this part."
+msgstr "この拠点のどのビンにもこの部品はありません。"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "カメラが見つかりません。代わりにファイルを選択してください。"
+
+msgid "No cancelled material requests"
+msgstr "キャンセル済の材料依頼はありません"
 
 msgid "No cell could take the pasted values"
 msgstr "貼り付けた値を受け取れるセルがありません"
@@ -2092,6 +2287,9 @@ msgstr "シリアル{0}を持つ得意先資産がありません。得意先を
 
 msgid "No default bin"
 msgstr "既定のビンがありません"
+
+msgid "No dismissed material requests"
+msgstr "却下済の材料依頼はありません"
 
 msgid "No dispatches assigned to you"
 msgstr "あなたに割り当てられた保全指示はありません。"
@@ -2204,6 +2402,12 @@ msgstr "検査するエンティティが残っていません。"
 msgid "No resolution"
 msgstr "解決策なし"
 
+msgid "No resolved material requests"
+msgstr "解決済の材料依頼はありません"
+
+msgid "No result yet"
+msgstr "まだ結果がありません"
+
 msgid "No results"
 msgstr "結果なし"
 
@@ -2228,6 +2432,9 @@ msgstr "シリアル番号なし"
 msgid "No serial numbers found"
 msgstr "シリアル番号が見つかりません"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "この部品のシリアルもバッチも、ここの倉庫ビンにはありません。"
+
 msgid "No service jobs assigned to you today"
 msgstr "今日割り当てられたサービス仕事がありません"
 
@@ -2249,8 +2456,17 @@ msgstr "一致するステーションはありません"
 msgid "No steps defined for this operation."
 msgstr "この工程にはステップが定義されていません。"
 
+msgid "No steps recorded for this serial number"
+msgstr "このシリアル番号にはステップが記録されていません"
+
 msgid "No stock"
 msgstr "在庫なし"
+
+msgid "No stock at this location"
+msgstr "この拠点に在庫はありません"
+
+msgid "No time can be logged on it until it's resumed."
+msgstr "再開するまで、この製造指図に作業時間を記録することはできません。"
 
 msgid "No time entries for this week"
 msgstr "今週のタイムエントリーはありません"
@@ -2260,6 +2476,9 @@ msgstr "ユニットなし"
 
 msgid "No unit selected"
 msgstr "個が選択されていません"
+
+msgid "No value recorded"
+msgstr "値が記録されていません"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "このアイテムの倉庫在庫は記録されていません。それでも選択できます。在庫数が負になるまで、実在庫は負のままになります。"
@@ -2292,7 +2511,7 @@ msgid "None in stock · On order"
 msgstr "在庫なし · 発注済"
 
 msgid "None on hand"
-msgstr "手持ち在庫なし"
+msgstr "手持在庫なし"
 
 msgid "None on the shelf"
 msgstr "棚にありません"
@@ -2303,6 +2522,9 @@ msgstr "通常検査"
 msgid "Not a material on this job."
 msgstr "この製造指図の材料ではありません。"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "未完了: {steps}。確認のうえ、このまま開始することもできます。"
+
 msgid "Not in this operation"
 msgstr "この工程にはありません"
 
@@ -2312,6 +2534,12 @@ msgstr "未出庫"
 msgid "Not on the list: describe it below"
 msgstr "リストにない場合は、下に内容を記入してください"
 
+msgid "Not on this list"
+msgstr "このリストにありません"
+
+msgid "Not picked"
+msgstr "未ピッキング"
+
 msgid "Not scheduled"
 msgstr "スケジュール未設定"
 
@@ -2320,6 +2548,9 @@ msgstr "未設定"
 
 msgid "Not started yet"
 msgstr "まだ開始されていません"
+
+msgid "Not the next job. Start is blocked."
+msgstr "次の製造指図ではありません。開始はできません。"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "使用可能な在庫ではありません。MRPと計画には含まれず、ピッキングでも引き当てられません。"
@@ -2333,6 +2564,9 @@ msgstr "メモ"
 #. placeholder {0}: inspection.lotSize
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "まだ不合格はありません。個体を却下する理由を入力してください。全{0}個が却下済になります。"
+
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "納品は行われず、依頼はボードから削除されます。"
 
 msgid "Nothing matches your search."
 msgstr "検索に該当するものがありません。"
@@ -2389,8 +2623,14 @@ msgstr "移動中"
 msgid "one combined lot · planned"
 msgstr "1つの統合ロット · 計画済"
 
+msgid "One less"
+msgstr "1つ減らす"
+
 msgid "One less {label}"
 msgstr "{label} を1つ減らす"
+
+msgid "One more"
+msgstr "1つ追加"
 
 msgid "One more {label}"
 msgstr "{label} を1つ追加"
@@ -2433,7 +2673,7 @@ msgid "Open ERP"
 msgstr "ERP を開く"
 
 msgid "Open item"
-msgstr "オープン品目"
+msgstr "未完了の品目"
 
 msgid "Open item image"
 msgstr "品目の画像を開く"
@@ -2523,8 +2763,14 @@ msgstr "在庫切れ"
 msgid "Output lot"
 msgstr "出力ロット"
 
+msgid "Outside limits"
+msgstr "上下限外"
+
 msgid "Overall result"
 msgstr "全体的な結果"
+
+msgid "Overdue"
+msgstr "期限超過"
 
 msgid "Overdue PMs?"
 msgstr "期限超過のPM?"
@@ -2588,6 +2834,9 @@ msgstr "{workTypeLabel} タイマーを一時停止"
 msgid "Pause maintenance"
 msgstr "保全を一時停止"
 
+msgid "Pause reason"
+msgstr "一時停止の理由"
+
 msgid "Pending"
 msgstr "待機中"
 
@@ -2621,6 +2870,7 @@ msgstr "個の写真、製造指図と共有"
 msgid "Pick"
 msgstr "ピック"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "ピッキング {0}"
@@ -2657,6 +2907,11 @@ msgstr "ピック済み"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "ピッキング済（不足）: {quantityToPick}{unitSuffix} 中 {quantityPicked}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "{0}{1} ピッキング済"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -2716,11 +2971,17 @@ msgstr "PM スケジュール失効"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG または JPG、平らな背景に濃いインク"
 
+msgid "Position"
+msgstr "位置"
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "任意のページで「?」を押すとこのリストが表示されます。フィールドへの入力中はショートカットが無視されます。"
 
 msgid "Press '/' for commands"
 msgstr "「/」を押してコマンドを表示"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "'/' でコマンドを表示、または {mentionChar} で部品を指定"
 
 msgid "Prev"
 msgstr "前へ"
@@ -2793,6 +3054,9 @@ msgstr "有給"
 
 msgid "Purchasing"
 msgstr "購買"
+
+msgid "Purchasing has been asked for this part."
+msgstr "この部品について購買に依頼済みです。"
 
 msgid "Quality"
 msgstr "品質"
@@ -2952,6 +3216,9 @@ msgstr "{0} を削除"
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} を削除"
 
+msgid "Remove {name}"
+msgstr "{name} を除去"
+
 msgid "Remove authenticator app"
 msgstr "認証器アプリを除去"
 
@@ -2976,6 +3243,9 @@ msgstr "署名を除去"
 msgid "Rename"
 msgstr "名前変更"
 
+msgid "Rental"
+msgstr "レンタル"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "サブアセンブリを再オープンし、代替品を作成"
 
@@ -2985,8 +3255,23 @@ msgstr "修理可能"
 msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
+msgid "Request"
+msgstr "依頼"
+
+msgid "Request cancelled"
+msgstr "依頼がキャンセルされました"
+
+msgid "Request closed"
+msgstr "依頼をクローズしました"
+
+msgid "Request dismissed"
+msgstr "依頼を却下しました"
+
 msgid "Request material"
 msgstr "資材を依頼"
+
+msgid "Request purchase"
+msgstr "購買を依頼"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリからの6桁コードが必要です。"
@@ -3012,8 +3297,20 @@ msgstr "解決策"
 msgid "Resolve"
 msgstr "解決"
 
+msgid "Resolved"
+msgstr "解決済"
+
 msgid "Result"
 msgstr "結果"
+
+msgid "Results"
+msgstr "結果"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} の結果"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "このステップの結果はデバイスから取得されます。位置をやり直すには、再度ネジを締めてください。最新の試行が有効になります。"
 
 msgid "Results recorded: {done}"
 msgstr "記録した結果: {done}"
@@ -3090,11 +3387,26 @@ msgstr "{itemName} をスキャン"
 msgid "Scan {partName}"
 msgstr "{partName}をスキャン"
 
+msgid "Scan a bin label to choose it"
+msgstr "ビンのラベルをスキャンして選択"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "追跡対象をスキャンして、最初のサンプル列を追加します。"
 
+msgid "Scan any item on the list to pick it."
+msgstr "リスト内のいずれかの品目をスキャンしてピッキングしてください。"
+
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "取り出す品ごとにスキャンしてください。{job} に投入されます。ステーションにスキャンするものはありません。"
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "取り出す品ごとにスキャンしてください。{job} の {unit} に投入されます。ステーションにスキャンするものはありません。"
+
 msgid "Scan in these parts first"
 msgstr "まずこれらの部品をスキャンしてください"
+
+msgid "Scan it again."
+msgstr "もう一度スキャンしてください。"
 
 msgid "Scan or enter a serial"
 msgstr "シリアルをスキャンするか入力してください"
@@ -3117,8 +3429,23 @@ msgstr "このロットから追跡対象をスキャンまたは選択してサ
 msgid "Scan received"
 msgstr "スキャンを受け付けました"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "取り出すロットごとに、バッチラベルをスキャンしてください"
+
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "取り出すビンをスキャンするか、下から選択してください。"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "取り出すビンをスキャンするか、下から選択してください。{job} に払い出されます。"
+
+msgid "Scan the next item to continue."
+msgstr "続行するには次の品目をスキャンしてください。"
+
 msgid "Scan the replacement serials and batches in."
 msgstr "代替品のシリアルとバッチをスキャンしてください。"
+
+msgid "Scan the serial label of each one you take"
+msgstr "取り出す品ごとに、シリアルラベルをスキャンしてください"
 
 msgid "Scan this label to start a unit for it"
 msgstr "このラベルをスキャンして、この1個の作業を開始"
@@ -3317,6 +3644,9 @@ msgstr "送信"
 msgid "Send to Carbon"
 msgstr "Carbonに送信"
 
+msgid "Sent to purchasing"
+msgstr "購買に送信済み"
+
 msgid "Separate lots"
 msgstr "個別のロット"
 
@@ -3352,6 +3682,9 @@ msgstr "シリアル番号"
 
 msgid "Serialized"
 msgstr "シリアル化済"
+
+msgid "Serials and batches in {binName}"
+msgstr "{binName}内のシリアル番号およびバッチ"
 
 msgid "Service"
 msgstr "外注サービス"
@@ -3542,6 +3875,12 @@ msgstr "{workTypeLabel} タイマーを開始"
 msgid "Start a correction?"
 msgstr "修正を開始しますか？"
 
+msgid "Start anyway"
+msgstr "それでも開始"
+
+msgid "Start before earlier steps are finished?"
+msgstr "前のステップが完了する前に開始しますか？"
+
 msgid "Start clock"
 msgstr "クロック開始"
 
@@ -3597,17 +3936,26 @@ msgstr "ステップ {number}"
 msgid "step {stepNumber}: {name}"
 msgstr "ステップ {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "ステップレコード"
+
 msgid "Steps"
 msgstr "ステップ"
 
 msgid "Steps are missing"
 msgstr "ステップが未記録です"
 
+msgid "Stock added"
+msgstr "在庫を追加しました"
+
 msgid "Stock at this location"
 msgstr "この拠点の在庫"
 
 msgid "Stock at:"
 msgstr "在庫場所："
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr "転送で入荷した在庫、または棚卸で不足していた在庫です。ビンに追加され、そこから払い出されます。"
 
 msgid "Storage Unit"
 msgstr "保管ユニット"
@@ -3686,11 +4034,20 @@ msgstr "撮影済み"
 msgid "Takes the work center offline"
 msgstr "作業区をオフラインにする"
 
+msgid "Taking {total} {unit}"
+msgstr "{total} {unit} を取り出し中"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "{requested} {unit} のうち {total} {unit} を取り出し中"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "日をタップして{selectedLabel}に時間を追加してください。バーの下部をドラッグして時間を変更してください。"
 
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "部品をタップして追加します。もう一度タップすると1つ追加されます。"
+
+msgid "Tap or scan to continue"
+msgstr "タップまたはスキャンして続行"
 
 msgid "Tap the ruined parts"
 msgstr "不良になった部品をタップ"
@@ -3704,11 +4061,26 @@ msgstr "文字色"
 msgid "Text size"
 msgstr "テキストサイズ"
 
+msgid "That bin does not hold this part"
+msgstr "そのビンにはこの部品はありません"
+
+msgid "That is all that was asked for"
+msgstr "依頼された数量はすべて揃いました"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "このラベルは、ここの倉庫ビンにあるこの部品のシリアルでもバッチでもありません"
+
+msgid "That lot"
+msgstr "そのロット"
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon全体で使用されるアクセントカラー。"
 
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "ブラウザーがカメラをブロックしました。アドレスバーでカメラへのアクセスを許可してもう一度お試しいただくか、代わりにファイルを選択してください。"
+
+msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
+msgstr "カメラから映像が届いていません。カメラを抜き差ししてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "変更とその理由はタイムシートの履歴に保持されます。"
@@ -3716,12 +4088,21 @@ msgstr "変更とその理由はタイムシートの履歴に保持されます
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "この工程の完了数量が必要数量 {targetQuantity} を下回っています。"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "データベースは現在利用可能ではありません。しばらくしてからもう一度お試しください。"
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "日付がエントリー期間前です。理由はエントリーと共に保持されます。"
 
 #. placeholder {0}: inspection.lotSize
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "ロット全体{0}は不適合として却下されます—{passes}サンプル合格と{fails}不合格があります。以下のユニットをスクラップまたは手直しにルーティングするか、判決のみを記録してください。"
+
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "フィーダーが供給するため、ビンからの払い出しはありません。"
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "フィーダーが供給するため、ビンからの払い出しはありません。到着時にスキャンしてください。"
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3732,6 +4113,9 @@ msgstr "検査は合格とされ、個体は利用可能に振り替えられま
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "検査は合格とされます。個体は、サンプルで不合格となった{fails}個を除き利用可能に振り替えられます。その{fails}個は却下済のまま残ります。"
+
+msgid "the job"
+msgstr "製造指図"
 
 msgid "The job is closed"
 msgstr "製造指図はクローズ済です"
@@ -3756,6 +4140,12 @@ msgstr "ロットは「合格」とマークされ、{remaining}個の残りユ�
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
+
+msgid "The result shows here as soon as it is recorded."
+msgstr "結果は記録され次第、ここに表示されます。"
+
+msgid "The serial lookup failed. Try again."
+msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -3800,6 +4190,9 @@ msgstr "部品表にシリアルまたはバッチ追跡対象の材料が完全
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "これらの品目にはまだピッキングする材料があります。今、完了するとリストが一部としてマークされます。"
 
+msgid "These steps are not finished yet:"
+msgstr "次のステップはまだ完了していません:"
+
 msgid "This batch has no work instructions."
 msgstr "このバッチには作業手順書がありません。"
 
@@ -3818,8 +4211,14 @@ msgstr "この検査計画には作業手順書がありません。"
 msgid "This is a pass / fail check. Press P or F."
 msgstr "これは合否判定の項目です。P または F を押してください。"
 
+msgid "This isn't the next job"
+msgstr "次の製造指図ではありません"
+
 msgid "This job"
 msgstr "この製造指図"
+
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "この製造指図には記載されていません。納品されると、追加の部品として製造指図に追加されます。"
 
 msgid "This job does not use that part"
 msgstr "この製造指図では、その部品は使用されません"
@@ -3830,8 +4229,14 @@ msgstr "この製造指図には請求レートがありません。時間が請
 msgid "This job has no operations"
 msgstr "この製造指図には工程がありません"
 
+msgid "This job is paused"
+msgstr "この製造指図は一時停止中です"
+
 msgid "This label does not belong to a unit in this company"
 msgstr "このラベルは、この会社のユニットに属していません"
+
+msgid "This list is closed"
+msgstr "このリストはクローズ済です"
 
 msgid "This lot is expired and can't be picked."
 msgstr "このロットは期限切れであり、ピックできません。"
@@ -3842,6 +4247,9 @@ msgstr "この操作により保全指示が完了とマークされます。"
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "このページではカメラを使用できません。HTTPS で提供する必要があります。代わりにファイルを選択してください。"
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "この部品は在庫として保管していません。持ってきてから、依頼を解決してください。"
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "この部品は受注生産で製造されました。スクラップすると、その工順を再オープンして交換部品を製造できます。"
 
@@ -3850,6 +4258,15 @@ msgstr "この部品は在庫からスクラップされます。その要求事
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "これは製造指図の時間を転記します。製造指図は変更できなくなります。"
+
+msgid "This request is no longer on the board."
+msgstr "この依頼はもうボード上にありません。"
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "この依頼は単位を指定していないため、ステーションでスキャンします。いずれかのビンから取り出してから、依頼を解決してください。"
+
+msgid "This request was closed while you had it open."
+msgstr "開いていた間に、この依頼はクローズされました。"
 
 msgid "This sample was removed"
 msgstr "このサンプルは削除されました"
@@ -3929,6 +4346,12 @@ msgstr "サイドバーの表示/非表示を切り替える"
 
 msgid "Tools"
 msgstr "工具"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "工具と治具は貸出品であり、消費されません。これらのビンのいずれかから持ってきてから、依頼を解決してください。製造指図への払出は行われません。"
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "工具と治具は貸出品です。フィーダーが持ってくるため、製造指図への払出は行われません。"
 
 msgid "Top to Bottom"
 msgstr "上から下へ"
@@ -4043,6 +4466,9 @@ msgstr "不明な測定器"
 
 msgid "Unknown part"
 msgstr "不明な部品"
+
+msgid "Unknown requester"
+msgstr "依頼者不明"
 
 msgid "Unknown tool"
 msgstr "不明な工具"
@@ -4164,6 +4590,9 @@ msgstr "キット {kit} 経由（工程 {op} で払出）"
 msgid "View"
 msgstr "表示"
 
+msgid "View file"
+msgstr "ファイルを表示"
+
 msgid "View image full screen"
 msgstr "画像を全画面で表示"
 
@@ -4176,11 +4605,23 @@ msgstr "表示または開く"
 msgid "View Traceability"
 msgstr "トレーサビリティを表示"
 
+msgid "Wait for the files to upload"
+msgstr "ファイルのアップロードが完了するまでお待ちください"
+
 msgid "Wait for the photo to upload"
 msgstr "写真のアップロードが完了するまでお待ちください"
 
 msgid "Waiting"
 msgstr "待機中"
+
+msgid "Waiting for a result"
+msgstr "結果を待機中"
+
+msgid "Waiting for the device"
+msgstr "装置の応答を待機中"
+
+msgid "Waiting on"
+msgstr "応答待ち"
 
 msgid "Warranty"
 msgstr "保証"
@@ -4194,6 +4635,9 @@ msgstr "サインインリンクと6桁コードをメールで送信しまし�
 msgid "What do you need?"
 msgstr "何をお探しですか？"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "不合格の内容 (例: ねじ山の食い違い)"
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}とは何ですか?"
 
@@ -4205,6 +4649,12 @@ msgstr "バッチ全体"
 
 msgid "Why"
 msgstr "理由"
+
+msgid "Why are you pausing?"
+msgstr "一時停止する理由は何ですか？"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr "なぜ不要ですか？もう必要ない、重複している…"
 
 msgid "Winding"
 msgstr "蛇行"
@@ -4271,6 +4721,9 @@ msgstr "撮影した写真"
 
 msgid "Your profile could not be loaded."
 msgstr "プロフィールを読み込めませんでした。"
+
+msgid "Your session has ended. Sign in again."
+msgstr "セッションが終了しました。もう一度サインインしてください。"
 
 msgid "Your session was locked after inactivity."
 msgstr "非アクティビティ後、セッションはロック中になりました。"

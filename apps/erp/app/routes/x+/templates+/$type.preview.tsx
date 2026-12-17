@@ -10,6 +10,7 @@ import {
   collectSectionIds,
   DEFAULT_DOCUMENT_SETTINGS,
   documentSettingsSchema,
+  type DocumentSettings,
   documentTemplateTypeSchema,
   isFigureProblem,
   sectionConfigSchema,
@@ -17,7 +18,6 @@ import {
   validateTemplateText,
   withoutDocumentValues
 } from "@carbon/documents/template";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { labelSizes } from "@carbon/utils/labels";
 import { renderToStream } from "@react-pdf/renderer";
 import type { ActionFunctionArgs } from "react-router";
@@ -48,7 +48,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     JSON.parse(String(formData.get("settings") ?? "{}"))
   );
   // A template has no values of its own: they belong to one record's edits.
-  const settings = settingsParsed.success
+  const settings: DocumentSettings = settingsParsed.success
     ? { ...settingsParsed.data, valueEdits: undefined }
     : { ...DEFAULT_DOCUMENT_SETTINGS };
 
@@ -99,7 +99,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     companyId,
     documentType,
     previewId: String(formData.get("previewId") ?? "") || null,
-    locale: getPreferenceHeaders(request).locale
+    formats: settings.formats
   });
 
   // Tracking-label preview: render against the picked stock (the layout scales

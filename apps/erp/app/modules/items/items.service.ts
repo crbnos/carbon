@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
-import { NotFoundError, ServerFnError } from "@carbon/api/errors";
 import {
   type GateLevel,
   type PermissionRule,
@@ -11,10 +10,18 @@ import {
   rowRule
 } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  refusalOf,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  Refusal,
+  RuleRefusal,
+  refusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import { error } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -39,6 +46,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify, DatabaseError } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { toJson } from "@carbon/database/json";
 import {
@@ -56,6 +64,7 @@ import {
   stampMakeMethods,
   stampMethodRevision
 } from "@carbon/database/method-revision";
+import { type DatabaseClient, Result } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import {
   insertRows,
@@ -86,7 +95,6 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import {
   getReadableIdWithRevision,
   getMaterialId,
@@ -376,7 +384,7 @@ async function requireCompanyPermission(
   client: SupabaseClient<Database>,
   companyId: string,
   permission: string
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const gate = await client.rpc("assert_company_access", {
     p_company_id: companyId,
     p_permission: permission
@@ -395,7 +403,7 @@ async function requireItemPagePermission(
   companyId: string,
   itemIds: string[],
   action: Action
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   if (itemIds.length === 0) return { error: null };
   const items = await client
     .from("item")
@@ -419,11 +427,13 @@ async function requireItemPagePermission(
 
 /** A refusal thrown inside a transaction, which rolls it back. Its message is
  *  written for the person. */
-class RuleRefusal extends Error {}
+class ThrownRefusal extends Error {}
 
 // A thrown Kysely/Postgres error in the { message, code } shape services
 // return. The code is the SQLSTATE (23505 for a taken revision label).
-function writeError(error: unknown): ServiceError {
+function writeError(error: unknown): WriteFailure {
+  // Whole: what `classify` reads (the constraint, the detail) is in its cause.
+  if (DatabaseError.is(error)) return error;
   const code =
     error && typeof error === "object" && "code" in error
       ? String((error as { code: unknown }).code)
@@ -434,15 +444,15 @@ function writeError(error: unknown): ServiceError {
 
 /**
  * The service error of a failed transaction, logged as `failure`: a
- * {@link RuleRefusal} is a rule refusal (a warning), anything else a write
+ * {@link ThrownRefusal} is a rule refusal (a warning), anything else a write
  * failure.
  */
 function transactionError(
   error: unknown,
   failure: string,
   context: Record<string, unknown>
-): ServiceError {
-  if (error instanceof RuleRefusal) {
+): WriteFailure {
+  if (error instanceof ThrownRefusal) {
     logger.warning(failure, { ...context, error });
     return ruleError(error.message);
   }
@@ -656,7 +666,7 @@ export async function createRevision(
     active?: boolean;
   }
 ): Promise<
-  { data: { id: string }; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }; error: null } | { data: null; error: WriteFailure }
 > {
   const { item, revision, createdBy, active = true } = args;
   const companyId = item.companyId;
@@ -697,7 +707,7 @@ export async function createRevision(
           .where("companyId", "=", companyId)
           .executeTakeFirst();
         if (source?.readableId !== item.readableId) {
-          throw new RuleRefusal(
+          throw new ThrownRefusal(
             `Material ${item.readableId} was renamed. Send the call again`
           );
         }
@@ -839,7 +849,7 @@ export async function deleteConfigurationParameterGroup(
   db: Kysely<KyselyDatabase>,
   args: { id: string; companyId: string }
 ): Promise<
-  { data: { id: string }[]; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }[]; error: null } | { data: null; error: WriteFailure }
 > {
   const { id, companyId } = args;
   // Kysely bypasses RLS: the group's DELETE policy asks for delete on the page
@@ -877,10 +887,10 @@ export async function deleteConfigurationParameterGroup(
         .forUpdate()
         .executeTakeFirst();
       if (!group) {
-        throw new RuleRefusal("Configuration parameter group not found");
+        throw new ThrownRefusal("Configuration parameter group not found");
       }
       if (group.isUngrouped) {
-        throw new RuleRefusal("The Ungrouped group cannot be deleted");
+        throw new ThrownRefusal("The Ungrouped group cannot be deleted");
       }
 
       const parameters = await trx
@@ -899,7 +909,7 @@ export async function deleteConfigurationParameterGroup(
           .where("isUngrouped", "=", true)
           .executeTakeFirst();
         if (!ungrouped) {
-          throw new RuleRefusal(
+          throw new ThrownRefusal(
             "The item has no Ungrouped group to move this group's parameters to"
           );
         }
@@ -960,7 +970,7 @@ export async function deleteItem(
   db: Kysely<KyselyDatabase>,
   id: string,
   companyId: string
-): Promise<{ data: null; error: ServiceError | null }> {
+): Promise<{ data: null; error: WriteFailure | null }> {
   // The item DELETE policy asks for delete on the page of the item's type.
   const permitted = await requireItemPagePermission(
     client,
@@ -1057,13 +1067,13 @@ export async function assertMethodOperationIsDraft(
   }
 }
 
-export async function deleteUnitOfMeasure(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("unitOfMeasure").delete().eq("id", id).select("id")
-  );
+export function deleteUnitOfMeasure(client: DatabaseClient, id: string) {
+  return client
+    .from("unitOfMeasure")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 export async function getConfigurationRules(
@@ -1103,8 +1113,8 @@ export async function getConsumables(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -1415,7 +1425,7 @@ export const ITEM_POSTING_GROUPS_PAGING: Paging = {
 export async function getItemPostingGroups(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("itemPostingGroup")
@@ -1743,8 +1753,8 @@ export async function getMaterials(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -1792,7 +1802,7 @@ export const MATERIAL_DIMENSIONS_PAGING: Paging = {
 export async function getMaterialDimensions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; isMetric: boolean }
+  args?: GenericQueryFilters & { search?: string | null; isMetric: boolean }
 ) {
   let query = client
     .from("materialDimensions")
@@ -1846,7 +1856,7 @@ export const MATERIAL_FINISHES_PAGING: Paging = {
 export async function getMaterialFinishes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialFinishes")
@@ -1894,7 +1904,7 @@ export const MATERIAL_FORMS_PAGING: Paging = {
 export async function getMaterialForms(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialForm")
@@ -1935,7 +1945,7 @@ export const MATERIAL_GRADES_PAGING: Paging = {
 export async function getMaterialGrades(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialGrades")
@@ -1990,7 +2000,7 @@ export const MATERIAL_SUBSTANCES_PAGING: Paging = {
 export async function getMaterialSubstances(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialSubstance")
@@ -2037,7 +2047,7 @@ export const METHOD_MATERIALS_PAGING: Paging = { defaultSorts: [] };
 export async function getMethodMaterials(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("methodMaterial")
@@ -2071,7 +2081,8 @@ export async function getMethodMaterials(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getMethodMaterialsByMakeMethod(
@@ -2106,7 +2117,7 @@ export const METHOD_OPERATIONS_PAGING: Paging = {
 export async function getMethodOperations(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("methodOperation")
@@ -2465,8 +2476,8 @@ export async function getParts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2714,9 +2725,9 @@ export async function getServices(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    group: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    group?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2830,8 +2841,8 @@ export async function getTools(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2857,8 +2868,8 @@ export async function getTools(
   return query;
 }
 
-export async function getUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasure(
+  client: DatabaseClient,
   id: string,
   companyId: string
 ) {
@@ -2875,10 +2886,7 @@ export async function getUnitOfMeasure(
  * empty means safe to delete (or id not visible to the caller). RPC-backed so
  * the answer doesn't depend on the caller's module permissions.
  */
-export async function getUnitOfMeasureUsage(
-  client: SupabaseClient<Database>,
-  id: string
-) {
+export function getUnitOfMeasureUsage(client: DatabaseClient, id: string) {
   return client.rpc("get_unit_of_measure_usage", { p_id: id });
 }
 
@@ -2886,10 +2894,10 @@ export const UNIT_OF_MEASURES_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }]
 };
 
-export async function getUnitOfMeasures(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasures(
+  client: DatabaseClient,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("unitOfMeasure")
@@ -2902,16 +2910,15 @@ export async function getUnitOfMeasures(
     query = query.or(searchFilter(["name", "code"], args.search));
   }
 
-  query = setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
-  return query;
+  return setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
 }
 
 /**
  * Every unit of the company, inactive ones too: records that use an inactive
  * unit still show its name. The unit pickers offer active units only.
  */
-export async function getUnitOfMeasuresList(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasuresList(
+  client: DatabaseClient,
   companyId: string
 ) {
   return client
@@ -3008,7 +3015,7 @@ export async function requireItemConfigurationGroup(
     itemId: string;
     companyId: string;
   }
-): Promise<{ data: null; error: ServiceError | null }> {
+): Promise<{ data: null; error: WriteFailure | null }> {
   if (args.groupId == null) return { data: null, error: null };
   const group = await client
     .from("configurationParameterGroup")
@@ -3575,7 +3582,7 @@ function shelfLifeSetupOf(item: {
  * Writes the items' shelf-life policy (one setup for all of them) inside the
  * caller's transaction, with the rules of {@link upsertItemShelfLife}. The
  * setup is checked for every item before the one write. Throws
- * {@link RuleRefusal} for a trigger process that is not on an item's recipe.
+ * {@link ThrownRefusal} for a trigger process that is not on an item's recipe.
  */
 async function writeItemShelfLife(
   trx: KyselyTx,
@@ -3620,7 +3627,7 @@ async function writeItemShelfLife(
       .execute();
     const allowed = new Set(pluckUnique(onRecipe, (row) => row.itemId));
     if (itemIds.some((itemId) => !allowed.has(itemId))) {
-      throw new RuleRefusal(
+      throw new ThrownRefusal(
         "Shelf-life trigger process must be one of the operations on this item's recipe"
       );
     }
@@ -3653,7 +3660,7 @@ async function writeItemShelfLife(
 /**
  * Sets the items' default storage unit at its location inside the caller's
  * transaction, as {@link upsertItemDefaultPickMethod} does: no storage unit
- * leaves the pick methods alone. Throws {@link RuleRefusal} for a storage unit
+ * leaves the pick methods alone. Throws {@link ThrownRefusal} for a storage unit
  * that is not the company's.
  */
 async function writeItemDefaultPickMethod(
@@ -3676,7 +3683,7 @@ async function writeItemDefaultPickMethod(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (!storageUnit) {
-    throw new RuleRefusal(`Storage unit ${storageUnitId} not found`);
+    throw new ThrownRefusal(`Storage unit ${storageUnitId} not found`);
   }
 
   await trx
@@ -3709,7 +3716,7 @@ async function writeItemDefaultPickMethod(
  * Writes the items' group (posting group) and unit cost inside the caller's
  * transaction; a field left out of `cost` is left alone. The item insert
  * trigger creates each item's itemCost row, so this updates it. Throws
- * {@link RuleRefusal} for a group that is not the company's (its foreign key
+ * {@link ThrownRefusal} for a group that is not the company's (its foreign key
  * checks only that it exists, and Kysely bypasses RLS) and for an item whose
  * cost row is missing, naming it `label`.
  */
@@ -3735,7 +3742,9 @@ async function writeItemCost(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!group) {
-      throw new RuleRefusal(`Item group ${cost.itemPostingGroupId} not found`);
+      throw new ThrownRefusal(
+        `Item group ${cost.itemPostingGroupId} not found`
+      );
     }
   }
 
@@ -3746,7 +3755,7 @@ async function writeItemCost(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (Number(updated.numUpdatedRows) !== itemIds.length) {
-    throw new RuleRefusal(`Item cost for ${args.label} not found`);
+    throw new ThrownRefusal(`Item cost for ${args.label} not found`);
   }
 }
 
@@ -3971,7 +3980,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
     .execute();
 }
 
-type ServiceError = PostgrestError | { message: string; code?: string };
+type WriteFailure = PostgrestError | { message: string; code?: string };
 
 /**
  * Resolves the typed item (part, material, tool, consumable, service) an
@@ -3990,7 +3999,7 @@ async function resolveTypedItem(
   }
 ): Promise<
   | { data: { readableId: string; itemIds: string[] }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const byId = await client
     .from("item")
@@ -4039,7 +4048,7 @@ async function resolveTypedItemRevision(
   }
 ): Promise<
   | { data: { id: string; readableId: string }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const item = await resolveTypedItem(client, args);
   if (item.error) return item;
@@ -4077,7 +4086,7 @@ async function updateTypedItem(
   }
 ): Promise<
   | { data: { id: string; readableId: string }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const resolved = await resolveTypedItemRevision(client, args);
   if (resolved.error) return resolved;
@@ -4114,6 +4123,11 @@ const typedItemTables = {
 } as const;
 
 /** The fields a part, tool or consumable is created with. */
+/** An API call may leave out the shelf-life checkbox a form always posts. */
+type ItemWrite<T> = Omit<T, "shelfLifeCalculateFromBom"> & {
+  shelfLifeCalculateFromBom?: boolean;
+};
+
 type NewTypedItem = Pick<
   z.infer<typeof itemValidator>,
   | "id"
@@ -4130,8 +4144,8 @@ type NewTypedItem = Pick<
   | "shelfLifeDays"
   | "shelfLifeTriggerProcessId"
   | "shelfLifeTriggerTiming"
-  | "shelfLifeCalculateFromBom"
 > & {
+  shelfLifeCalculateFromBom?: boolean;
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
@@ -4156,7 +4170,7 @@ export async function insertTypedItem(
   type: "Part" | "Tool" | "Consumable",
   item: NewTypedItem
 ): Promise<
-  { data: { id: string }; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }; error: null } | { data: null; error: WriteFailure }
 > {
   const { companyId, createdBy } = item;
   // Kysely bypasses RLS: the item INSERT policy asks for create on the page
@@ -4260,7 +4274,7 @@ export async function insertTypedItem(
  */
 export async function upsertConsumable(
   client: SupabaseClient<Database>,
-  consumable: z.infer<typeof consumableValidator> & {
+  consumable: ItemWrite<z.infer<typeof consumableValidator>> & {
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -4415,8 +4429,8 @@ export async function resolveItemIdFromExtractedText(
   client: SupabaseClient<Database>,
   companyId: string,
   party:
-    | { type: "customer"; id: string | null | undefined }
-    | { type: "supplier"; id: string | null | undefined },
+    | { type: "customer"; id?: string | null }
+    | { type: "supplier"; id?: string | null },
   candidates: Array<string | null | undefined>
 ): Promise<string | null> {
   if (party.id) {
@@ -4614,7 +4628,7 @@ export async function upsertPart(
  */
 export async function updateItem(
   client: SupabaseClient<Database>,
-  item: z.infer<typeof itemValidator> & {
+  item: ItemWrite<z.infer<typeof itemValidator>> & {
     companyId: string;
     type: Database["public"]["Enums"]["itemType"];
   }
@@ -5026,7 +5040,12 @@ export async function upsertItemCustomerPart(
 
 export async function upsertItemUnitSalePrice(
   client: SupabaseClient<Database>,
-  itemUnitSalePrice: z.infer<typeof itemUnitSalePriceValidator> & {
+  itemUnitSalePrice: Omit<
+    z.infer<typeof itemUnitSalePriceValidator>,
+    "laborWarrantyMonths" | "partsWarrantyMonths"
+  > & {
+    laborWarrantyMonths?: number | null;
+    partsWarrantyMonths?: number | null;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -5081,7 +5100,7 @@ export async function createMakeMethodVersion(
       };
       error: null;
     }
-  | { data: null; error: ServiceError | ServerFnError }
+  | { data: null; error: WriteFailure | ServiceError }
 > {
   const { copyFromId, version, companyId, createdBy } = args;
 
@@ -5113,74 +5132,73 @@ export async function createMakeMethodVersion(
     if (canActivate.error) return { data: null, error: canActivate.error };
   }
 
-  try {
-    const draftId = await withTransaction(db, async (trx) => {
-      // Read under the lock an activation takes: the source goes Active only
-      // while no other version of the item is.
-      const setActive =
-        activate &&
-        !(
-          await sharedPostings.lockItemMakeMethods(trx, {
-            itemIds: [source.data.itemId],
-            companyId
+  const created = await Result.tryPromise({
+    try: () =>
+      withTransaction(db, async (trx) => {
+        // Read under the lock an activation takes: the source goes Active only
+        // while no other version of the item is.
+        const setActive =
+          activate &&
+          !(
+            await sharedPostings.lockItemMakeMethods(trx, {
+              itemIds: [source.data.itemId],
+              companyId
+            })
+          ).some(
+            (method) => method.id !== copyFromId && method.status === "Active"
+          );
+
+        const draft = await trx
+          .insertInto("makeMethod")
+          .values({
+            itemId: source.data.itemId,
+            customFields: toJson(source.data.customFields),
+            tags: source.data.tags,
+            changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
+            status: "Draft",
+            version,
+            companyId,
+            createdBy
           })
-        ).some(
-          (method) => method.id !== copyFromId && method.status === "Active"
-        );
+          .returning("id")
+          .executeTakeFirstOrThrow();
 
-      const draft = await trx
-        .insertInto("makeMethod")
-        .values({
-          itemId: source.data.itemId,
-          customFields: toJson(source.data.customFields),
-          tags: source.data.tags,
-          changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
-          status: "Draft",
-          version,
+        if (setActive) {
+          // A source set Active meanwhile, or archived behind a newer Active, is
+          // not outranked by the new Draft either: nothing to refuse.
+          await trx
+            .updateTable("makeMethod")
+            .set({ status: "Active" })
+            .where("id", "=", copyFromId)
+            .where("companyId", "=", companyId)
+            .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
+            .execute();
+        }
+
+        const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
+          sourceId: copyFromId,
+          targetId: draft.id,
+          billOfMaterial: true,
+          billOfProcess: true,
+          parameters: true,
+          tools: true,
+          steps: true,
+          workInstructions: true,
           companyId,
-          createdBy
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+          userId: createdBy
+        });
+        if (copy.error) throw copy.error;
 
-      if (setActive) {
-        // A source set Active meanwhile, or archived behind a newer Active, is
-        // not outranked by the new Draft either: nothing to refuse.
-        await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
-          .where("id", "=", copyFromId)
-          .where("companyId", "=", companyId)
-          .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
-          .execute();
-      }
-
-      const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
-        sourceId: copyFromId,
-        targetId: draft.id,
-        billOfMaterial: true,
-        billOfProcess: true,
-        parameters: true,
-        tools: true,
-        steps: true,
-        workInstructions: true,
-        companyId,
-        userId: createdBy
-      });
-      if (copy.error) throw copy.error;
-
-      return draft.id;
-    });
-
-    return {
-      data: { id: draftId, itemId: source.data.itemId, type: source.data.type },
-      error: null
-    };
-  } catch (error) {
+        return draft.id;
+      }),
+    catch: (error) => error
+  });
+  if (created.isErr()) {
+    const { error } = created;
     // The copy's refusal, with the status its category is read from.
-    if (error instanceof ServerFnError) return { data: null, error };
+    if (isServiceError(error)) return { data: null, error };
     // A taken version number is the caller's to retry.
-    if (!isUniqueViolation(error)) {
+    if (classify(error)?.kind !== "duplicate") {
       logger.error("Failed to create make method version", {
         companyId,
         copyFromId,
@@ -5190,6 +5208,15 @@ export async function createMakeMethodVersion(
     }
     return { data: null, error: writeError(error) };
   }
+
+  return {
+    data: {
+      id: created.value,
+      itemId: source.data.itemId,
+      type: source.data.type
+    },
+    error: null
+  };
 }
 
 /**
@@ -5542,7 +5569,7 @@ async function materialIdsAreGenerated(
   client: SupabaseClient<Database>,
   companyId: string
 ): Promise<
-  { data: boolean; error: null } | { data: null; error: ServiceError }
+  { data: boolean; error: null } | { data: null; error: WriteFailure }
 > {
   const settings = await client
     .from("companySettings")
@@ -5559,7 +5586,7 @@ async function getMaterialPropertyValues(
   companyId: string
 ): Promise<
   | { data: MaterialPropertyValues; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const material = await client
     .from("material")
@@ -5582,7 +5609,7 @@ async function getMaterialPropertyLookups(
   values: MaterialPropertyValues
 ): Promise<
   | { data: MaterialPropertyLookups; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const visible = `companyId.eq.${companyId},companyId.is.null`;
   const none = { data: null, error: null };
@@ -5665,7 +5692,7 @@ async function planMaterialPropertyChanges(
   }
 ): Promise<
   | { data: MaterialPropertyPlan; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const { next, changed } = resolveMaterialProperties(
     args.current,
@@ -5719,7 +5746,7 @@ export async function planNewMaterial(
     Record<MaterialPropertyField, string | null>
   >
 ): Promise<
-  { data: NewMaterialPlan; error: null } | { data: null; error: ServiceError }
+  { data: NewMaterialPlan; error: null } | { data: null; error: WriteFailure }
 > {
   const generatedIds = await materialIdsAreGenerated(
     client,
@@ -5781,7 +5808,7 @@ export async function lockMaterialReadableIds(
 async function requireMaterialUpdatable(
   client: SupabaseClient<Database>,
   args: { readableId: string; companyId: string; updatedBy: string }
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const probe = await client
     .from("material")
     .update({ updatedBy: args.updatedBy, updatedAt: datetime.timestamp() })
@@ -5807,7 +5834,7 @@ async function writeMaterialIdentity(
   const newReadableId = args.newReadableId ?? readableId;
   const renamed = newReadableId !== readableId;
   if (!newReadableId) {
-    throw new RuleRefusal("Material ID cannot be empty");
+    throw new ThrownRefusal("Material ID cannot be empty");
   }
   if (!renamed && args.name === undefined && !Object.keys(changes).length) {
     return readableId;
@@ -5826,7 +5853,7 @@ async function writeMaterialIdentity(
       .where("type", "=", "Material")
       .executeTakeFirst();
     if (taken) {
-      throw new RuleRefusal(`Material ${newReadableId} already exists`);
+      throw new ThrownRefusal(`Material ${newReadableId} already exists`);
     }
   }
 
@@ -5837,7 +5864,7 @@ async function writeMaterialIdentity(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (Number(material.numUpdatedRows) !== 1) {
-    throw new RuleRefusal(`Material ${readableId} not found`);
+    throw new ThrownRefusal(`Material ${readableId} not found`);
   }
 
   if (renamed || args.name !== undefined) {
@@ -5867,7 +5894,7 @@ async function getNewMaterialSizes(
     sizes: string[];
   }
 ): Promise<
-  { data: string[]; error: null } | { data: null; error: ServiceError }
+  { data: string[]; error: null } | { data: null; error: WriteFailure }
 > {
   const existing = await client
     .from("item")
@@ -5924,7 +5951,8 @@ async function getNewMaterialSizes(
 export async function updateMaterial(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  material: z.infer<typeof materialValidator> & {
+  material: Omit<ItemWrite<z.infer<typeof materialValidator>>, "name"> & {
+    name?: string;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -6017,7 +6045,12 @@ export async function updateMaterial(
 
       await trx
         .updateTable("item")
-        .set({ ...itemUpdate, updatedBy, updatedAt })
+        .set({
+          ...itemUpdate,
+          name: itemUpdate.name ?? undefined,
+          updatedBy,
+          updatedAt
+        })
         .where("id", "=", itemId)
         .where("companyId", "=", companyId)
         .execute();
@@ -6085,7 +6118,12 @@ export async function updateMaterial(
 export async function insertMaterial(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  material: z.infer<typeof materialValidator> & {
+  material: Omit<
+    ItemWrite<z.infer<typeof materialValidator>>,
+    "id" | "name"
+  > & {
+    id?: string;
+    name?: string;
     companyId: string;
     createdBy: string;
     customFields?: NonNullable<Json>;
@@ -6098,7 +6136,7 @@ export async function insertMaterial(
   }
 ): Promise<{
   data: { id: string } | null;
-  error: ServiceError | null;
+  error: WriteFailure | null;
 }> {
   const { companyId, createdBy } = material;
   const { readableId, name } = plan;
@@ -6125,7 +6163,7 @@ export async function insertMaterial(
         .where("type", "=", "Material")
         .executeTakeFirst();
       if (taken) {
-        throw new RuleRefusal(`Material ${readableId} already exists`);
+        throw new ThrownRefusal(`Material ${readableId} already exists`);
       }
 
       const items = await trx
@@ -6444,7 +6482,7 @@ export const MATERIAL_TYPES_PAGING: Paging = { defaultSorts: [] };
 export async function getMaterialTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialTypes")
@@ -6560,12 +6598,12 @@ export async function upsertService(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   service:
-    | (z.infer<typeof serviceValidator> & {
+    | (ItemWrite<z.infer<typeof serviceValidator>> & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof serviceValidator> & {
+    | (ItemWrite<z.infer<typeof serviceValidator>> & {
         companyId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -6774,15 +6812,17 @@ export async function updateUnitsOfMeasureActive(
     .select("id");
 }
 
-export async function upsertUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function upsertUnitOfMeasure(
+  client: DatabaseClient,
   unitOfMeasure:
-    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
+    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id" | "active"> & {
+        active?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
+    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id" | "active"> & {
+        active?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -6884,7 +6924,7 @@ export const CHANGE_NOTICES_PAGING: Paging = {
 export async function getChangeNotices(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrders")
@@ -7156,7 +7196,7 @@ export const CHANGE_NOTICE_TYPES_PAGING: Paging = {
 export async function getChangeNoticeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrderType")
@@ -7438,9 +7478,9 @@ export async function createChangeNoticeDraftMethod(
         draftId = res.data.id;
         break;
       }
-      // 23505 = unique_violation (makeMethod_unique_itemId_version); a parallel
-      // CO grabbed this number first — recompute the next free version + retry.
-      if (isUniqueViolation(res.error)) {
+      // A duplicate on makeMethod_unique_itemId_version: a parallel CO grabbed
+      // this number first — recompute the next free version + retry.
+      if (classify(res.error)?.kind === "duplicate") {
         const latest = await getActiveMakeMethodId(client, itemId, companyId);
         nextVersion = (latest?.maxVersion ?? nextVersion) + 1;
         continue;
@@ -7734,7 +7774,7 @@ async function discardChangeNoticeDrafts(
   db: Kysely<KyselyDatabase>,
   drafts: ChangeNoticeDraft[],
   companyId: string
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const { itemIds, makeMethodIds } = changeNoticeDraftIds(drafts);
   if (itemIds.length === 0 && makeMethodIds.length === 0) {
     return { error: null };
@@ -8037,7 +8077,7 @@ export async function updateChangeNoticeAffectedItemChangeType(
         .returning("id")
         .execute();
       if (swapped.length === 0) {
-        throw new RuleRefusal(changeNoticeUpdatedElsewhere);
+        throw new ThrownRefusal(changeNoticeUpdatedElsewhere);
       }
       await deleteChangeNoticeDrafts(trx, [previous], companyId);
     });
@@ -8586,7 +8626,7 @@ export const CHANGE_NOTICE_REQUIRED_ACTIONS_PAGING: Paging = {
 export async function getChangeNoticeRequiredActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrderRequiredAction")
@@ -10768,7 +10808,7 @@ export function itemRule<const L extends GateLevel, const K extends string>(
 /**
  * `itemRule` for an input field that holds an item id or a make method id
  * (`copyMethod`'s source and target), which no single row rule can name:
- * `run` checks it with `refusalOf`.
+ * `run` checks it with `ctx.check`.
  */
 export function itemOrMethodRule<
   const L extends GateLevel,
@@ -11044,7 +11084,7 @@ export async function syncMakeMethod(
 
       // Service-role client: a make method outside companyId is a 404.
       if (!topLevelMakeMethod.data) {
-        throw new NotFoundError("Make method not found");
+        throw new NotFoundRefusal({ message: "Make method not found" });
       }
       const topLevelItemId = topLevelMakeMethod.data.itemId;
 
@@ -11080,7 +11120,7 @@ export async function syncMakeMethod(
       // anything is written (the Draft make method below).
       for (const itemId of existingItemIds) {
         if (!existingItemsByItemId.has(itemId as string)) {
-          throw new NotFoundError("Item not found");
+          throw new NotFoundRefusal({ message: "Item not found" });
         }
       }
 
@@ -11164,10 +11204,9 @@ export async function syncMakeMethod(
       );
       if (topLevel.action === "skip") {
         // The sync writes nothing when the method it was given is refused.
-        throw new ServerFnError(
-          `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`,
-          422
-        );
+        throw new RuleRefusal({
+          message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`
+        });
       }
 
       let activeMakeMethodId = makeMethodId;
@@ -11315,10 +11354,9 @@ export async function syncMakeMethod(
               ).map((method) => [method.id, method.status])
             );
             if (lockedStatus.get(activeMakeMethodId) !== "Draft") {
-              throw new ServerFnError(
-                `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`,
-                409
-              );
+              throw new ConflictRefusal({
+                message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`
+              });
             }
             for (const method of existingMakeMethodsByItemId.values()) {
               method.status = lockedStatus.get(method.id) ?? method.status;
@@ -11760,8 +11798,8 @@ export async function syncMakeMethod(
 // ── Service function helpers ────────────────────────────────────────────────
 
 /** The write's result, with the release lock's warning when release control only warns. */
-export function withLockNotice<T>(lock: LockCheck, result: T | CarbonError) {
-  if (result instanceof CarbonError || !lock.warn) return result;
+export function withLockNotice<T>(lock: LockCheck, result: T | ServiceError) {
+  if (isServiceError(result) || !lock.warn) return result;
   return Object.assign({}, result, { notice: lock.message });
 }
 
@@ -11772,12 +11810,12 @@ export function changeNoticeRefusal(
   fallback: string
 ) {
   if (error?.message === changeNoticeUpdatedElsewhere) {
-    return ctx.error("conflict", error.message);
+    return new ConflictRefusal({ message: error.message });
   }
   if (error?.code === SERVICE_RULE_ERROR_CODE) {
-    return ctx.error("rule", error.message);
+    return new RuleRefusal({ message: error.message });
   }
-  return ctx.error("internal", fallback, error);
+  return new InternalFailure({ message: fallback, cause: error });
 }
 
 /**
@@ -11804,7 +11842,7 @@ export async function jobCreationRefusal(
     quoteId?: string | null;
     quoteLineId?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const owned = await productionPostings.requireOwnRecords(ctx, [
     ["item", job.itemId, "item"],
     ["location", job.locationId, "location"],
@@ -11825,7 +11863,9 @@ export async function jobCreationRefusal(
     { itemId: job.itemId, companyId: ctx.company.id }
   );
   if (unreleasedIssue) {
-    return ctx.error("rule", `${unreleasedIssue} A job cannot be made for it.`);
+    return new RuleRefusal({
+      message: `${unreleasedIssue} A job cannot be made for it.`
+    });
   }
 
   if (job.fixedAssetClassId || job.fixedAssetId) {
@@ -11839,7 +11879,7 @@ export async function jobCreationRefusal(
       ...job,
       itemTrackingType: item.data?.itemTrackingType
     });
-    if (itemError) return ctx.error("rule", itemError);
+    if (itemError) return new RuleRefusal({ message: itemError });
   }
   return null;
 }
@@ -11855,7 +11895,7 @@ export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
     id: targetId,
     companyId: ctx.company.id
   });
-  return lock.ok ? null : ctx.error("rule", lock.message);
+  return lock.ok ? null : new RuleRefusal({ message: lock.message });
 }
 
 // Demand projection
@@ -12263,7 +12303,7 @@ export function hashMethodSnapshot(snapshot: MethodSnapshot): string {
  * Records a make method's content as its version snapshot, the base a job or
  * quote copied from it upgrades from. Run it in the activation's transaction:
  * an Active version no longer changes. A second call keeps the first snapshot.
- * @throws NotFoundError when the method is not in the company.
+ * @throws NotFoundRefusal when the method is not in the company.
  */
 export async function snapshotMakeMethod(
   db: Kysely<KyselyDatabase>,
@@ -12275,7 +12315,7 @@ export async function snapshotMakeMethod(
     { type: "make", id: makeMethodId },
     companyId
   );
-  if (!doc) throw new NotFoundError("Make method not found");
+  if (!doc) throw new NotFoundRefusal({ message: "Make method not found" });
   const snapshot = buildMethodSnapshot(doc);
   await sql`
     INSERT INTO "methodVersionSnapshot"
@@ -12374,7 +12414,9 @@ const STEP_COLUMNS = [
   "maxValue",
   "listValues",
   "fileTypes",
-  "photoCaptures"
+  "photoCaptures",
+  "inspectionSpec",
+  "key"
 ] as const;
 const SLIDE_COLUMNS = [
   "id",
@@ -14259,7 +14301,7 @@ export async function commitMethodChange(
   } catch (error) {
     if (!(error instanceof MethodCommitRefused)) {
       // A retry that lost the race to its own first attempt: the key holds its commit.
-      if (isUniqueViolation(error)) {
+      if (classify(error)?.kind === "duplicate") {
         const again = await replay();
         if (again) return again;
       }
@@ -14390,6 +14432,12 @@ export async function previewMethodChangeRequest(
     .execute(read);
 }
 
+/** A direct commit to a method an approval rule covers; `error` tells the client to submit a request. */
+export class MethodApprovalRequired extends Refusal(
+  "MethodApprovalRequired",
+  "rule"
+)<{ error: "approval_required" }> {}
+
 /**
  * The refusal of a direct commit to a method an approval rule covers: every
  * path that commits on a caller's behalf asks this first, so no change skips
@@ -14398,7 +14446,7 @@ export async function previewMethodChangeRequest(
 async function approvalRequiredRefusal(
   ctx: ServiceContext,
   root: MethodRoot
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const covered = await methodApprovalRule(
     ctx.asSystem.supabase,
     ctx.asSystem.pg,
@@ -14406,12 +14454,10 @@ async function approvalRequiredRefusal(
     ctx.company.id
   );
   return covered
-    ? new CarbonError(
-        "rule",
-        "This method needs approval. Submit the change for approval.",
-        undefined,
-        { details: { error: "approval_required" } }
-      )
+    ? new MethodApprovalRequired({
+        message: "This method needs approval. Submit the change for approval.",
+        error: "approval_required"
+      })
     : null;
 }
 
@@ -14493,11 +14539,11 @@ export function methodRequestKeyGate(
 export async function inMethodRequestTransaction<R>(
   ctx: ServiceContext,
   fn: (tx: Kysely<KyselyDatabase>) => Promise<R>
-): Promise<R | CarbonError> {
+): Promise<R | ServiceError> {
   try {
     return await withTransaction(ctx.asSystem.pg, fn);
   } catch (error) {
-    if (error instanceof CarbonError) return error;
+    if (isServiceError(error)) return error;
     throw error;
   }
 }
@@ -14561,10 +14607,10 @@ export function methodRequestViewRefusal(
   request: { jobMakeMethodId: string | null; itemId: string }
 ) {
   return request.jobMakeMethodId
-    ? refusalOf(ctx, methodRootRule("View", "job"), {
+    ? ctx.check(methodRootRule("View", "job"), {
         id: request.jobMakeMethodId
       })
-    : refusalOf(ctx, itemRule("View", { id: "itemId" }), {
+    : ctx.check(itemRule("View", { id: "itemId" }), {
         itemId: request.itemId
       });
 }
@@ -14629,7 +14675,9 @@ export async function methodApprovalRule(
   );
   if (!scope) return null;
   const rule = await getMethodChangeRule(client, companyId, scope.itemId);
-  if (rule.error) throw new CarbonError("internal", rule.error.message, rule);
+  if (rule.error) {
+    throw new InternalFailure({ message: rule.error.message, cause: rule });
+  }
   return rule.data ? { scope, rule: rule.data } : null;
 }
 
@@ -14740,17 +14788,16 @@ async function lockMethodChangeRequest(
     .forUpdate()
     .executeTakeFirst();
   if (!request) {
-    throw new CarbonError("notFound", "The change request is not found");
+    throw new NotFoundRefusal({ message: "The change request is not found" });
   }
   // `can` allows a move to the state a row is in; a request never moves in place.
   if (
     request.status === to ||
     !methodChangeRequestStatus.can(request.status, to)
   ) {
-    throw new CarbonError(
-      "rule",
-      methodChangeRequestStatus.refusal(request.status, to)
-    );
+    throw new RuleRefusal({
+      message: methodChangeRequestStatus.refusal(request.status, to)
+    });
   }
   return {
     ...request,
@@ -14776,7 +14823,9 @@ async function lockPendingApproval(
     .forUpdate()
     .executeTakeFirst();
   if (!pending) {
-    throw new CarbonError("rule", "The change request has no pending approval");
+    throw new RuleRefusal({
+      message: "The change request has no pending approval"
+    });
   }
   return pending.id;
 }
@@ -14803,14 +14852,13 @@ async function decideMethodChangeApproval(
     notes: input.notes
   });
   if (decided.error) {
-    throw new CarbonError(
+    throw refusal(
       decided.error.code === "forbidden"
         ? "forbidden"
         : decided.error.code === "not-found"
           ? "notFound"
           : "internal",
-      decided.error.message,
-      decided.error
+      { message: decided.error.message, cause: decided.error }
     );
   }
 }
@@ -14864,19 +14912,18 @@ export async function approveMethodChangeRequest(
     target = { type: "job", id: request.jobMakeMethodId };
   } else if (input.newVersion) {
     if (!request.makeMethodId) {
-      throw new CarbonError(
-        "rule",
-        "The version this request names was deleted. Merge it into a Draft version."
-      );
+      throw new RuleRefusal({
+        message:
+          "The version this request names was deleted. Merge it into a Draft version."
+      });
     }
     // Checked against the version the author edited; the copy is made below.
     target = { type: "make", id: request.makeMethodId };
   } else {
     if (!input.targetMakeMethodId) {
-      throw new CarbonError(
-        "validation",
-        "Pick the version to merge the change into"
-      );
+      throw new ValidationRefusal({
+        message: "Pick the version to merge the change into"
+      });
     }
     const version = await tx
       .selectFrom("makeMethod")
@@ -14885,26 +14932,29 @@ export async function approveMethodChangeRequest(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!version || version.itemId !== request.itemId) {
-      throw new CarbonError(
-        "validation",
-        "The version is not a version of this item"
-      );
+      throw new ValidationRefusal({
+        message: "The version is not a version of this item"
+      });
     }
     if (version.status !== "Draft") {
-      throw new CarbonError("rule", "Merge the change into a Draft version");
+      throw new RuleRefusal({
+        message: "Merge the change into a Draft version"
+      });
     }
     target = { type: "make", id: input.targetMakeMethodId };
   }
 
   const doc = await readMethodDocument(tx, target, companyId);
-  if (!doc) throw new CarbonError("notFound", "The method is not found");
+  if (!doc) throw new NotFoundRefusal({ message: "The method is not found" });
 
   const { changes, baseValues } = request.changes;
   const { approved, remaining } = input.rows
     ? selectRequestRows(doc, changes, new Set(input.rows))
     : { approved: changes, remaining: [] };
   if (approved.length === 0) {
-    throw new CarbonError("validation", "Tick at least one row to approve");
+    throw new ValidationRefusal({
+      message: "Tick at least one row to approve"
+    });
   }
 
   const conflicts = requestConflicts(doc, approved, baseValues);
@@ -14945,7 +14995,7 @@ export async function approveMethodChangeRequest(
     });
     const copy = await readMethodDocument(tx, target, companyId);
     if (!copy)
-      throw new CarbonError("internal", "The new version is not found");
+      throw new InternalFailure({ message: "The new version is not found" });
     mergeDoc = copy;
   }
 
@@ -14962,21 +15012,20 @@ export async function approveMethodChangeRequest(
   });
   if (!result.ok) {
     if (result.error === "revision_conflict") {
-      throw new CarbonError(
-        "conflict",
-        "The method changed while you approved. Try again.",
-        result
-      );
+      throw new ConflictRefusal({
+        message: "The method changed while you approved. Try again.",
+        cause: result
+      });
     }
-    throw new CarbonError(
-      result.error === "not_found" ? "notFound" : "rule",
-      result.error === "change_refused"
-        ? result.refusals.map((r) => r.message).join("; ")
-        : result.error === "method_not_editable"
-          ? result.message
-          : "The change cannot be merged",
-      result
-    );
+    throw refusal(result.error === "not_found" ? "notFound" : "rule", {
+      message:
+        result.error === "change_refused"
+          ? result.refusals.map((r) => r.message).join("; ")
+          : result.error === "method_not_editable"
+            ? result.message
+            : "The change cannot be merged",
+      cause: result
+    });
   }
 
   const to = remaining.length > 0 ? "Returned" : "Approved";
@@ -15009,7 +15058,10 @@ export async function approveMethodChangeRequest(
       input.approverId
     );
     if (decided.error) {
-      throw new CarbonError("internal", decided.error.message, decided.error);
+      throw new InternalFailure({
+        message: decided.error.message,
+        cause: decided.error
+      });
     }
   } else {
     await decideMethodChangeApproval(tx, {
@@ -15051,11 +15103,10 @@ async function copyMethodVersionForMerge(
   });
   // The operation checked Create on the item first; this is a failed write.
   if (made.error) {
-    throw new CarbonError(
-      "internal",
-      "The new version could not be made",
-      made.error
-    );
+    throw new InternalFailure({
+      message: "The new version could not be made",
+      cause: made.error
+    });
   }
   return { type: "make", id: made.data.id };
 }
@@ -15116,7 +15167,7 @@ export async function withdrawMethodChangeRequest(
     "Withdrawn"
   );
   if (request.createdBy !== userId) {
-    throw new CarbonError("forbidden", "Only the author can withdraw it");
+    throw new ForbiddenRefusal({ message: "Only the author can withdraw it" });
   }
   await tx
     .updateTable("methodChangeRequest")
@@ -15155,7 +15206,7 @@ export async function resubmitMethodChangeRequest(
     "Open"
   );
   if (request.createdBy !== userId) {
-    throw new CarbonError("forbidden", "Only the author can resubmit it");
+    throw new ForbiddenRefusal({ message: "Only the author can resubmit it" });
   }
   await tx
     .updateTable("methodChangeRequest")
@@ -15572,6 +15623,23 @@ export async function getMethodSummary(
   return rows[0] ?? null;
 }
 
+type RevisionConflictResult = Extract<
+  MethodCommitResult,
+  { error: "revision_conflict" }
+>;
+
+/** A commit made against an older revision; its fields are the later commits to review. */
+export class MethodRevisionConflict extends Refusal(
+  "MethodRevisionConflict",
+  "conflict"
+)<Pick<RevisionConflictResult, "head" | "commits" | "conflicts">> {}
+
+/** A commit whose changes the planner refused, each with its reason. */
+export class MethodChangesRefused extends Refusal(
+  "MethodChangesRefused",
+  "rule"
+)<{ refusals: MethodRefusal[] }> {}
+
 /** A commit's result as a service function returns it: the revision, or a refusal whose cause holds the details. */
 export function methodCommitOutcome(
   ctx: ServiceContext,
@@ -15581,30 +15649,33 @@ export function methodCommitOutcome(
   switch (result.error) {
     case "revision_conflict": {
       const { head, commits, conflicts } = result;
-      return new CarbonError(
-        "conflict",
-        `The method changed since revision ${head - commits.length}: review the later commits`,
-        result,
-        { details: { head, commits, conflicts } }
-      );
+      return new MethodRevisionConflict({
+        message: `The method changed since revision ${head - commits.length}: review the later commits`,
+        cause: result,
+        head,
+        commits,
+        conflicts
+      });
     }
     case "change_refused":
-      return new CarbonError(
-        "rule",
-        result.refusals.map((r) => r.message).join("; "),
-        result,
-        { details: { refusals: result.refusals } }
-      );
+      return new MethodChangesRefused({
+        message: result.refusals.map((r) => r.message).join("; "),
+        cause: result,
+        refusals: result.refusals
+      });
     case "method_not_editable":
-      return ctx.error("rule", result.message, result);
+      return new RuleRefusal({ message: result.message, cause: result });
     case "idempotency_key_reused":
-      return ctx.error(
-        "validation",
-        "This idempotency key was used for another method or user: send a new key",
-        result
-      );
+      return new ValidationRefusal({
+        message:
+          "This idempotency key was used for another method or user: send a new key",
+        cause: result
+      });
     case "not_found":
-      return ctx.error("notFound", "The method is not found", result);
+      return new NotFoundRefusal({
+        message: "The method is not found",
+        cause: result
+      });
   }
 }
 
@@ -15769,7 +15840,8 @@ export async function commitMethodRows(
           input.on.id,
           companyId
         );
-  if (!level) return ctx.error("notFound", "The method is not found");
+  if (!level)
+    return new NotFoundRefusal({ message: "The method is not found" });
 
   const ids = [...rowIdsOf(input.changes)];
   const lineageOf = new Map<string, string>();
@@ -15796,8 +15868,11 @@ export async function commitMethodRows(
     (c) =>
       c.op !== "create" && !LINK_ENTITIES.has(c.entity) && !lineageOf.has(c.id)
   );
-  if (missing)
-    return ctx.error("notFound", `The ${missing.entity} is not found`);
+  if (missing) {
+    return new NotFoundRefusal({
+      message: `The ${missing.entity} is not found`
+    });
+  }
 
   const root: MethodRoot = {
     type: input.type,
@@ -15975,7 +16050,7 @@ export async function commitItemMethodRows<T>(
   value: (commit: Extract<MethodCommitResult, { ok: true }>) => T
 ) {
   const result = await commitMethodRows(ctx, { type: "make", ...input });
-  if (result instanceof CarbonError) return result;
+  if (isServiceError(result)) return result;
   const lock: LockCheck = result.warning
     ? { ok: true, warn: true, message: result.warning }
     : { ok: true, warn: false };
@@ -15996,7 +16071,7 @@ export async function methodStepCopy(
     client
       .from("methodOperationStep")
       .select(
-        "name, operationId, description, type, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures"
+        "name, operationId, description, type, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, inspectionSpec"
       )
       .eq("id", stepId)
       .eq("companyId", companyId)

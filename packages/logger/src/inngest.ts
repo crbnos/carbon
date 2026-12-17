@@ -28,11 +28,25 @@ function isProperties(value: unknown): value is Record<string, unknown> {
  * or alone) — so a line reads the same whichever logger wrote it, and error
  * spans group it by its template.
  * Inngest's own lines are not templates: any other call, and a lone string
- * holding a brace, is logged as a value.
+ * holding a brace, is logged as a value. The SDK writes them object-first,
+ * `({ err, ...fields }, text)`; its `err` is logged as `error`.
  */
 function emit(logger: Logger, level: "debug" | "info" | "warning" | "error") {
   return (...args: unknown[]): void => {
     const [message, properties] = args;
+    if (
+      isProperties(message) &&
+      typeof properties === "string" &&
+      args.length === 2
+    ) {
+      const { err, ...fields } = message;
+      logger[level]("{message}", {
+        ...fields,
+        ...(err === undefined ? {} : { error: err }),
+        message: properties
+      });
+      return;
+    }
     if (message instanceof Error && args.length === 1) {
       logger[level]("Job error", { error: message });
       return;

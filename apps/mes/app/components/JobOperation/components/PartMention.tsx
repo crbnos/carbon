@@ -18,8 +18,9 @@ import { Await } from "react-router";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
+import { canScrapParts, issueOf } from "#/utils/jobMaterial";
 import { getPrivateUrl } from "#/utils/path";
-import { canScrapParts, issueOf } from "./Materials";
+import type { PresetItem } from "./NeedMaterialModal";
 
 type PartMentionProps = {
   target: MentionTarget;
@@ -27,6 +28,8 @@ type PartMentionProps = {
   materials: Promise<{ materials: JobMaterial[] }>;
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
+  /** Ask the floor for the part, whether or not the job lists it. */
+  onRequest: (item: PresetItem) => void;
   /** The operator may not issue or scrap here. */
   disabled?: boolean;
 };
@@ -62,6 +65,7 @@ function PartCard({
   material,
   onIssue,
   onScrap,
+  onRequest,
   disabled
 }: PartMentionProps & {
   /** Undefined while the job's materials load; null when not one of them. */
@@ -110,20 +114,25 @@ function PartCard({
           bin={material.storageUnitName}
         />
       )}
-      {material &&
-        (target.mode === "peek" ? (
+      {target.mode === "peek" ? (
+        material && (
           <MentionCardHint>
             <Trans>Click to issue or scrap</Trans>
           </MentionCardHint>
-        ) : (
-          <MentionCardActions
-            issue={issueOf(material)}
-            canScrap={canScrapParts(material)}
-            disabled={disabled}
-            onIssue={run(onIssue)}
-            onScrap={run(onScrap)}
-          />
-        ))}
+        )
+      ) : (
+        <MentionCardActions
+          issue={material ? issueOf(material) : null}
+          canScrap={material ? canScrapParts(material) : false}
+          disabled={disabled}
+          onIssue={run(onIssue)}
+          onScrap={run(onScrap)}
+          onRequest={() => {
+            target.close();
+            onRequest({ id: target.itemId, name });
+          }}
+        />
+      )}
     </MentionCard>
   );
 }

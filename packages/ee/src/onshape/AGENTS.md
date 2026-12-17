@@ -77,7 +77,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/2026-08-28-onshape-app.md`
+- `.ai/specs/implemented/2026-08-28-onshape-app.md`
 - User docs: `docs/content/docs/integrations/cad.mdx`
 
 ## Code outside this folder

@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { isConsoleOperatorEmail } from "@carbon/utils/const";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
@@ -65,6 +66,94 @@ export function adminApprovalApproverIds(
         : [];
   if (!designatedApproverId) return eligible;
   return eligible.includes(designatedApproverId) ? [designatedApproverId] : [];
+}
+
+export type RuleApprover = {
+  name: string;
+  /** Active as a user and as an employee of the rule's company. */
+  active: boolean;
+  isConsoleOperator: boolean;
+};
+
+/**
+ * Whether an approval rule may name this person as an approver. A pending
+ * invitee or a deactivated person cannot sign in to approve, and a Console
+ * Operator account signs in to the MES only, so a request waiting on any of
+ * them waits on nobody.
+ */
+export function canApproveByRule(
+  person: Pick<RuleApprover, "active" | "isConsoleOperator">
+): boolean {
+  return person.active && !person.isConsoleOperator;
+}
+
+/**
+ * `canApproveByRule` for a person from the ERP's people list, which carries
+ * `employee.active` and knows a Console Operator account only by its email.
+ */
+export function listedPersonCanApprove(person: {
+  active?: boolean;
+  email?: string | null;
+}): boolean {
+  return canApproveByRule({
+    active: person.active !== false,
+    isConsoleOperator: isConsoleOperatorEmail(person.email)
+  });
+}
+
+export type RuleApproverField = "approverGroupIds" | "defaultApproverId";
+
+/**
+ * Field errors for the approvers a rule names, empty when every one may
+ * approve. `approverGroupIds` mixes groups and people: an id that is neither
+ * one of `groupIds` nor a key of `people` (the company's employees) is not
+ * found.
+ */
+export function ruleApproverFieldErrors(
+  rule: {
+    approverGroupIds?: string[] | null;
+    defaultApproverId?: string | null;
+  },
+  groupIds: ReadonlySet<string>,
+  people: ReadonlyMap<string, RuleApprover>
+): Partial<Record<RuleApproverField, string>> {
+  const errors: Partial<Record<RuleApproverField, string>> = {};
+  const approvers = [...new Set(rule.approverGroupIds ?? [])].filter(
+    (id) => !groupIds.has(id)
+  );
+  const approversError = approverError(approvers, people);
+  if (approversError) errors.approverGroupIds = approversError;
+  if (rule.defaultApproverId) {
+    const defaultError = approverError([rule.defaultApproverId], people);
+    if (defaultError) errors.defaultApproverId = defaultError;
+  }
+  return errors;
+}
+
+function approverError(
+  ids: string[],
+  people: ReadonlyMap<string, RuleApprover>
+): string | null {
+  const named: RuleApprover[] = [];
+  for (const id of ids) {
+    const person = people.get(id);
+    if (!person) return "Approver not found";
+    named.push(person);
+  }
+  const inactive = named.filter((p) => !p.active).map((p) => p.name);
+  const consoleOperators = named
+    .filter((p) => p.active && p.isConsoleOperator)
+    .map((p) => p.name);
+  const messages: string[] = [];
+  if (inactive.length > 0) {
+    messages.push(`Not an active employee: ${inactive.join(", ")}`);
+  }
+  if (consoleOperators.length > 0) {
+    messages.push(
+      `Console Operator accounts cannot approve: ${consoleOperators.join(", ")}`
+    );
+  }
+  return messages.length > 0 ? messages.join(". ") : null;
 }
 
 export const approvalDocumentTypesWithAmounts: ApprovalDocumentType[] = [

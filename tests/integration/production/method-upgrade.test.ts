@@ -15,6 +15,7 @@ import {
   createCompany,
   createJob,
   seed,
+  unwrap,
   USER
 } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
@@ -445,18 +446,17 @@ test("the upgrade operation queues each job of the version's item, and names the
   );
 
   expect(
-    await production.upgradeJobMethods(ctx, {
-      makeMethodId: v2,
-      jobs: [
-        { jobId, expectedRevision: 1 },
-        { jobId: "job_elsewhere", expectedRevision: 0 }
-      ],
-      keepJobOnConflict: false
-    })
-  ).toEqual({
-    data: { queued: [jobId], notFound: ["job_elsewhere"] },
-    error: null
-  });
+    unwrap(
+      await production.upgradeJobMethods(ctx, {
+        makeMethodId: v2,
+        jobs: [
+          { jobId, expectedRevision: 1 },
+          { jobId: "job_elsewhere", expectedRevision: 0 }
+        ],
+        keepJobOnConflict: false
+      })
+    )
+  ).toEqual({ queued: [jobId], notFound: ["job_elsewhere"] });
   expect(
     receivedEvents({ companyId: f.companyId, jobId }).map(({ name, data }) => [
       name,

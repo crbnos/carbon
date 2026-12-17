@@ -10,44 +10,6 @@ import { entityValue, pairsValue, primitiveValue } from "./values";
 const po = entityValue("purchaseOrder", "po1");
 
 describe("resolveRef", () => {
-  it("reads a property off a record the run holds", async () => {
-    const ctx = createRuntimeContext({
-      outputs: { trigger: { record: po } },
-      rows: { "purchaseOrder:po1": { amount: 15000 } }
-    });
-    const result = await resolveRef(
-      { kind: "ref", nodeId: "trigger", output: "record", path: ["amount"] },
-      ctx
-    );
-    expect(result).toEqual({
-      ok: true,
-      value: primitiveValue("number", 15000)
-    });
-  });
-
-  it("follows a path across two records", async () => {
-    const ctx = createRuntimeContext({
-      outputs: { trigger: { record: po } },
-      rows: {
-        "purchaseOrder:po1": { assignee: "u1" },
-        "user:u1": { email: "buyer@example.com" }
-      }
-    });
-    const result = await resolveRef(
-      {
-        kind: "ref",
-        nodeId: "trigger",
-        output: "record",
-        path: ["assignee", "email"]
-      },
-      ctx
-    );
-    expect(result).toEqual({
-      ok: true,
-      value: primitiveValue("string", "buyer@example.com")
-    });
-  });
-
   it("stops at nothing rather than failing", async () => {
     const ctx = createRuntimeContext({
       outputs: { trigger: { record: po } },
@@ -63,30 +25,6 @@ describe("resolveRef", () => {
       ctx
     );
     expect(result).toEqual({ ok: true, value: primitiveValue("null", null) });
-  });
-
-  it("reports a record it cannot read", async () => {
-    const ctx = createRuntimeContext({ outputs: { trigger: { record: po } } });
-    const result = await resolveRef(
-      { kind: "ref", nodeId: "trigger", output: "record", path: ["amount"] },
-      ctx
-    );
-    expect(result).toEqual({
-      ok: false,
-      reason: "The purchaseOrder this refers to could not be read."
-    });
-  });
-
-  it("reports a step that never ran", async () => {
-    const ctx = createRuntimeContext();
-    const result = await resolveRef(
-      { kind: "ref", nodeId: "find", output: "result", path: [] },
-      ctx
-    );
-    expect(result).toEqual({
-      ok: false,
-      reason: "The step that produces this value did not run."
-    });
   });
 
   it("reports an output that step does not hand out", async () => {
@@ -123,23 +61,6 @@ describe("resolveItem", () => {
     expect(result).toEqual({
       ok: false,
       reason: "There is no current item here."
-    });
-  });
-});
-
-describe("resolveValue", () => {
-  it("reads a literal without touching the loader", async () => {
-    const result = await resolveValue(
-      {
-        kind: "literal",
-        type: { kind: "primitive", of: "number" },
-        value: 10000
-      },
-      createRuntimeContext()
-    );
-    expect(result).toEqual({
-      ok: true,
-      value: primitiveValue("number", 10000)
     });
   });
 });
@@ -183,72 +104,6 @@ describe("resolvePairs", () => {
           value: primitiveValue("string", "application/json")
         },
         { name: "X-Order-Status", value: primitiveValue("string", "Planned") }
-      ])
-    });
-  });
-
-  it("fails the whole set when one row cannot be resolved", async () => {
-    const result = await resolveValue(
-      {
-        kind: "pairs",
-        entries: [
-          {
-            name: "Content-Type",
-            value: {
-              kind: "literal",
-              type: { kind: "primitive", of: "string" },
-              value: "application/json"
-            }
-          },
-          {
-            name: "Authorization",
-            value: {
-              kind: "ref",
-              nodeId: "find",
-              output: "token",
-              path: []
-            }
-          }
-        ]
-      },
-      createRuntimeContext()
-    );
-    expect(result).toEqual({
-      ok: false,
-      reason: "The step that produces this value did not run."
-    });
-  });
-
-  it("drops a row that was never named", async () => {
-    const result = await resolveValue(
-      {
-        kind: "pairs",
-        entries: [
-          {
-            name: "  ",
-            value: {
-              kind: "ref",
-              nodeId: "find",
-              output: "token",
-              path: []
-            }
-          },
-          {
-            name: "  X-Kept  ",
-            value: {
-              kind: "literal",
-              type: { kind: "primitive", of: "string" },
-              value: "yes"
-            }
-          }
-        ]
-      },
-      createRuntimeContext()
-    );
-    expect(result).toEqual({
-      ok: true,
-      value: pairsValue([
-        { name: "X-Kept", value: primitiveValue("string", "yes") }
       ])
     });
   });

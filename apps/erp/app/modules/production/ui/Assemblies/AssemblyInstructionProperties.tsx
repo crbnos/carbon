@@ -64,9 +64,11 @@ import {
 } from "react-icons/lu";
 import { useFetcher, useParams, useSearchParams } from "react-router";
 import { UnitOfMeasure } from "~/components/Form";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { useImageUpload, usePermissions, useUser } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { procedureStepType } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import {
@@ -200,17 +202,8 @@ const AssemblyInstructionProperties = ({
 
   // BOM parts the author can @-mention in a step's instruction, scoped to the
   // item's BOM.
-  const itemMentions = useMemo(
-    () =>
-      bomMaterials.map((material) => ({
-        id: material.itemId,
-        label:
-          material.name ?? material.readableIdWithRevision ?? material.itemId,
-        helper: material.name
-          ? (material.readableIdWithRevision ?? undefined)
-          : undefined
-      })),
-    [bomMaterials]
+  const itemMentions = useItemMentions(
+    bomMaterials.map((material) => material.itemId)
   );
 
   return (
@@ -626,12 +619,19 @@ function StepForm({
           <ArrayInput name="listValues" label={t`List Options`} isRequired />
         )}
         {stepType === "Inspection" && (
-          <PhotoCaptures
-            name="photoCaptures"
-            defaultValue={step.photoCaptures}
-            companyId={company.id}
-            isDisabled={cannotSave}
-          />
+          <>
+            <PhotoCaptures
+              name="photoCaptures"
+              defaultValue={step.photoCaptures}
+              companyId={company.id}
+              isDisabled={cannotSave}
+            />
+            <InspectionResultSpec
+              defaultSpec={step.inspectionSpec}
+              defaultKey={step.key}
+              isDisabled={cannotSave}
+            />
+          </>
         )}
         <BooleanInput
           name="required"

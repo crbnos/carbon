@@ -5,12 +5,12 @@
 // A company with Ramp installed, and Ramp's HTTP API: the one thing the Ramp
 // sync tests fake. Their documents post through the app's real postings.
 
-import { ServerFnError } from "@carbon/api/errors";
 import {
   type PostingName,
   type PostingOutcome,
   registerPostings
 } from "@carbon/api/postings.server";
+import { InternalFailure } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createMappingService } from "@carbon/ee/accounting";
@@ -24,7 +24,7 @@ import {
 import type { RampSyncContext } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { postings } from "~/modules/postings.server";
-import { createCompany, seed, USER } from "./company";
+import { createCompany, seedBatch, USER } from "./company";
 import type { Db } from "./database";
 
 /** The postings whose next outcome is lost after they ran: the caller cannot
@@ -41,7 +41,10 @@ const heard = <T>(
   outcome: PostingOutcome<T>
 ): PostingOutcome<T> =>
   lostOutcomes.delete(name)
-    ? { data: null, error: new ServerFnError("outcome lost after commit") }
+    ? {
+        data: null,
+        error: new InternalFailure({ message: "outcome lost after commit" })
+      }
     : outcome;
 
 const ambiguousPostings: typeof postings = {
@@ -139,7 +142,7 @@ const CREDENTIALS = {
 export async function createRampCompany(db: Db) {
   const f = await createCompany(db);
   const { companyId, groupId } = f;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("sequence")
       .values(
@@ -178,7 +181,7 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
   registerPostings(ambiguousPostings);
   const f = await createRampCompany(db);
   const { companyId, groupId } = f;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("companyIntegration")
       .values({

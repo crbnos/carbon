@@ -7,7 +7,12 @@ import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { LuGitBranchPlus, LuPackageX, LuQrCode } from "react-icons/lu";
+import {
+  LuGitBranchPlus,
+  LuPackageSearch,
+  LuPackageX,
+  LuQrCode
+} from "react-icons/lu";
 
 /** A floating label over the picture. */
 function Pill({ children }: { children: ReactNode }) {
@@ -212,23 +217,27 @@ export function MentionCardHint({ children }: { children: ReactNode }) {
 }
 
 /**
- * The menu's footer: Issue (by scan for tracked stock, else direct) and
- * Scrap. Nothing when neither applies. Hints only: the server decides.
+ * The menu's footer: Issue (by scan for tracked stock, else direct), Scrap
+ * and Request. Nothing when none applies. Hints only: the server decides.
+ * Request asks the floor for the part, whether or not the job lists it; like
+ * the station's own "Need material", `disabled` does not stop it.
  */
 export function MentionCardActions({
   issue,
   canScrap,
   disabled,
   onIssue,
-  onScrap
+  onScrap,
+  onRequest
 }: {
   issue: "scan" | "direct" | null;
   canScrap: boolean;
   disabled?: boolean;
   onIssue: () => void;
   onScrap: () => void;
+  onRequest?: () => void;
 }) {
-  if (!issue && !canScrap) return null;
+  if (!issue && !canScrap && !onRequest) return null;
   return (
     <div className="grid auto-cols-fr grid-flow-col gap-2 border-t bg-muted/40 p-3">
       {issue && (
@@ -251,6 +260,16 @@ export function MentionCardActions({
           onClick={onScrap}
         >
           <Trans>Scrap</Trans>
+        </Button>
+      )}
+      {onRequest && (
+        <Button
+          variant="secondary"
+          size="lg"
+          leftIcon={<LuPackageSearch />}
+          onClick={onRequest}
+        >
+          <Trans>Request</Trans>
         </Button>
       )}
     </div>

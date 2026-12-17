@@ -10,7 +10,13 @@
 
 import { withTransaction } from "@carbon/database/client";
 import type { TwoCompanies } from "@tests/helpers/callers";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -204,8 +210,7 @@ async function base(company: Company, as: As) {
         message,
         ...change
       });
-      if (result.error) throw new Error(result.error.message);
-      return result.data.id;
+      return result.unwrap().id;
     },
     approve: (
       requestIds: string[],
@@ -266,9 +271,9 @@ test("with a rule on the item, a direct save is refused as approval required", a
     changes: f.describe("Cut fast").changes
   });
 
-  expect(result.error).toMatchObject({
+  expect(result.isErr() && result.error).toMatchObject({
     category: "rule",
-    details: { error: "approval_required" }
+    error: "approval_required"
   });
   expect(await f.revisions("makeMethodId", f.draft)).toEqual([]);
 });
@@ -289,9 +294,9 @@ test("with a rule on the item, a per-row change is refused as approval required"
 
   const result = await items.deleteMethodOperation(as.system(), { id });
 
-  expect(result.error).toMatchObject({
+  expect(result.isErr() && result.error).toMatchObject({
     category: "rule",
-    details: { error: "approval_required" }
+    error: "approval_required"
   });
   expect(await f.operations(f.draft)).toEqual([{ description: "Cut" }]);
 });
@@ -317,8 +322,11 @@ test("an item with no rule and no fallback saves directly", async ({
     ]
   });
 
-  expect(result.error).toBeNull();
-  expect(result.data).toMatchObject({ ok: true, revision: 1 });
+  unwrap(result);
+  expect(result.isOk() && result.value).toMatchObject({
+    ok: true,
+    revision: 1
+  });
 });
 
 // The author reviews a request before sending it; the version it was made on
@@ -337,10 +345,13 @@ test("a proposal's dry run plans a change to an Active version a rule covers", a
     });
 
   const proposed = await preview(true);
-  expect(proposed.error).toBeNull();
-  expect(proposed.data).toMatchObject({ refusals: [], conflicts: [] });
-  expect(proposed.data?.diff).toHaveLength(1);
-  expect((await preview(false)).error?.category).toBe("rule");
+  unwrap(proposed);
+  expect(proposed.isOk() && proposed.value).toMatchObject({
+    refusals: [],
+    conflicts: []
+  });
+  expect(proposed.isOk() && proposed.value.diff).toHaveLength(1);
+  expect(await preview(false)).toMatchObject({ error: { category: "rule" } });
 });
 
 test("a proposal's dry run is refused on a method no rule covers", async ({
@@ -363,7 +374,7 @@ test("a proposal's dry run is refused on a method no rule covers", async ({
     ]
   });
 
-  expect(result.error).toMatchObject({
+  expect(result.isErr() && result.error).toMatchObject({
     category: "rule",
     message: "This method needs no approval. Save the change instead."
   });
@@ -378,7 +389,7 @@ test("a request approved into a Draft version writes one revision with the reque
 
   const result = await f.approve([requestId]);
 
-  expect(result.data).toEqual({
+  expect(result.isOk() && result.value).toEqual({
     approved: [{ requestId, revision: f.head + 1 }],
     targetMakeMethodId: f.draft
   });
@@ -412,7 +423,7 @@ test("the history of an approved revision names its approver and its request", a
     .select("readableId")
     .eq("id", requestId)
     .single();
-  expect(history.data?.commits[0]).toMatchObject({
+  expect(history.isOk() && history.value.commits[0]).toMatchObject({
     revision: f.head + 1,
     createdBy: f.author,
     approvedBy: f.approver,
@@ -448,7 +459,7 @@ test("an approver's own save is approved at once and leaves no open request", as
     approve: { targetMakeMethodId: f.draft }
   });
 
-  expect(result.data?.approval).toEqual({
+  expect(result.isOk() && result.value.approval).toEqual({
     outcome: "approved",
     revision: f.head + 1,
     makeMethodId: f.draft
@@ -457,7 +468,7 @@ test("an approver's own save is approved at once and leaves no open request", as
     {
       revision: f.head + 1,
       source: "Approval",
-      changeRequestId: result.data?.id,
+      changeRequestId: result.unwrap().id,
       approvedBy: f.approver,
       createdBy: f.approver
     }
@@ -465,7 +476,7 @@ test("an approver's own save is approved at once and leaves no open request", as
   const open = await items.getMethodChangeRequests(as.system(), {
     root: { type: "make", id: f.draft }
   });
-  expect(open.data).toEqual([]);
+  expect(open.isOk() && open.value).toEqual([]);
 });
 
 test("approve all writes one revision per request, oldest first", async ({
@@ -478,7 +489,7 @@ test("approve all writes one revision per request, oldest first", async ({
 
   const result = await f.approve([second, first]);
 
-  expect(result.data).toEqual({
+  expect(result.isOk() && result.value).toEqual({
     approved: [
       { requestId: first, revision: f.head + 1 },
       { requestId: second, revision: f.head + 2 }
@@ -521,7 +532,7 @@ test("approve all stops at a conflict and returns that request with base, theirs
       yours: "Cut slow"
     }
   ];
-  expect(result.data).toEqual({
+  expect(result.isOk() && result.value).toEqual({
     approved: [{ requestId: first, revision: f.head + 1 }],
     targetMakeMethodId: f.draft,
     returned: { requestId: second, conflicts }
@@ -574,7 +585,7 @@ test("approving some rows returns the rest pointing at the rows it made, so they
 
   const result = await f.approve([requestId], { rows: ["step:tack"] });
 
-  expect(result.data).toEqual({
+  expect(result.isOk() && result.value).toEqual({
     approved: [{ requestId, revision: f.head + 1 }],
     targetMakeMethodId: f.draft
   });
@@ -622,8 +633,8 @@ test("approving some rows returns the rest pointing at the rows it made, so they
     baseValues: {},
     message: "The rest"
   });
-  expect(resubmitted.error).toBeNull();
-  expect((await f.approve([requestId])).error).toBeNull();
+  unwrap(resubmitted);
+  unwrap(await f.approve([requestId]));
   expect(await steps()).toEqual([
     { description: "Cut", name: "Saw" },
     { description: "Weld", name: "Seam" },
@@ -696,12 +707,12 @@ test("requests on two revisions of a part take the next number of that part", as
     baseValues: {}
   });
 
-  expect(second.error).toBeNull();
+  unwrap(second);
   expect(
     await db
       .selectFrom("methodChangeRequest")
       .select("readableId")
-      .where("id", "in", [first, second.data?.id ?? ""])
+      .where("id", "in", [first, second.unwrap().id])
       .where("companyId", "=", companyId)
       .orderBy("readableId")
       .execute()
@@ -732,7 +743,7 @@ test("an approver of the fallback rule cannot approve a request on an item with 
 
   const result = await f.approve([requestId], { by: f.fallbackApprover });
 
-  expect(result.error?.category).toBe("forbidden");
+  expect(result.isErr() && result.error.category).toBe("forbidden");
   expect(await f.status(requestId)).toBe("Open");
   expect(await f.revisions("makeMethodId", f.draft)).toEqual([]);
 });
@@ -769,9 +780,9 @@ test("a job method takes the rule of the job's item", async ({
     source: "API",
     changes: change.changes
   });
-  expect(direct.error).toMatchObject({
+  expect(direct.isErr() && direct.error).toMatchObject({
     category: "rule",
-    details: { error: "approval_required" }
+    error: "approval_required"
   });
 
   const submitted = await items.submitMethodChange(f.employee(f.author), {
@@ -780,12 +791,12 @@ test("a job method takes the rule of the job's item", async ({
     message: "Faster",
     ...change
   });
-  const requestId = submitted.data!.id;
+  const requestId = submitted.unwrap().id;
   const approved = await items.approveMethodChanges(f.employee(f.approver), {
     requestIds: [requestId]
   });
 
-  expect(approved.data).toEqual({
+  expect(approved.isOk() && approved.value).toEqual({
     approved: [{ requestId, revision: 1 }],
     targetMakeMethodId: null
   });
@@ -807,11 +818,11 @@ test("a retried approval commits once", async ({ as, company }) => {
   const first = await f.approve([requestId]);
   const retry = await f.approve([requestId]);
 
-  expect(first.data).toEqual({
+  expect(first.isOk() && first.value).toEqual({
     approved: [{ requestId, revision: f.head + 1 }],
     targetMakeMethodId: f.draft
   });
-  expect(retry.error).toMatchObject({
+  expect(retry.isErr() && retry.error).toMatchObject({
     category: "rule",
     message: "An Approved change request is final: it cannot move to Approved."
   });
@@ -888,7 +899,7 @@ test("a caller idempotency key cannot replay a server key", async ({
     changes: f.rename("Saw slow").changes
   });
 
-  expect(result.data).toMatchObject({
+  expect(result.isOk() && result.value).toMatchObject({
     ok: true,
     revision: f.head + 2,
     replayed: false
@@ -915,14 +926,18 @@ test("only the author withdraws or resubmits a request", async ({
   const withdraw = (by: string) =>
     items.withdrawMethodChange(f.employee(by), { requestId: returned });
 
-  expect((await resubmit(f.approver)).error?.category).toBe("forbidden");
+  expect(await resubmit(f.approver)).toMatchObject({
+    error: { category: "forbidden" }
+  });
   expect(await f.status(returned)).toBe("Returned");
-  expect((await resubmit(f.author)).data).toEqual({ requestId: returned });
+  expect(unwrap(await resubmit(f.author))).toEqual({ requestId: returned });
   expect(await f.status(returned)).toBe("Open");
 
-  expect((await withdraw(f.approver)).error?.category).toBe("forbidden");
+  expect(await withdraw(f.approver)).toMatchObject({
+    error: { category: "forbidden" }
+  });
   expect(await f.status(returned)).toBe("Open");
-  expect((await withdraw(f.author)).data).toEqual({ requestId: returned });
+  expect(unwrap(await withdraw(f.author))).toEqual({ requestId: returned });
   expect(await f.status(returned)).toBe("Withdrawn");
 });
 
@@ -954,8 +969,8 @@ test("a request approved into a new version lands in a Draft copy of the Active 
     newVersion: true
   });
 
-  expect(result.error).toBeNull();
-  const target = result.data!.targetMakeMethodId!;
+  unwrap(result);
+  const target = result.unwrap().targetMakeMethodId!;
   expect(await versionsOf(company)).toEqual([
     [1, "Active"],
     [2, "Draft"],
@@ -996,7 +1011,7 @@ test("activating a version leaves open requests open, and they still merge", asy
   const activated = await items.activateMethodVersion(f.employee(f.approver), {
     id: f.draft
   });
-  expect(activated.error).toBeNull();
+  unwrap(activated);
   expect(await versionsOf(company)).toEqual([
     [1, "Archived"],
     [2, "Active"]
@@ -1007,14 +1022,14 @@ test("activating a version leaves open requests open, and they still merge", asy
     copyFromId: f.draft,
     version: 3
   });
-  expect(made.error).toBeNull();
+  unwrap(made);
   const result = await items.approveMethodChanges(f.employee(f.approver), {
     requestIds: [requestId],
-    targetMakeMethodId: made.data!.id
+    targetMakeMethodId: made.unwrap().id
   });
 
-  expect(result.error).toBeNull();
-  expect(await f.operations(made.data!.id)).toEqual([
+  unwrap(result);
+  expect(await f.operations(made.unwrap().id)).toEqual([
     { description: "Cut fast" }
   ]);
   expect(await f.status(requestId)).toBe("Approved");

@@ -381,6 +381,36 @@ test("another company's backup comes in under the company's own scope, with its 
   ]);
 });
 
+// A sandbox holds a copy of live data. If a restore turned it live again, the
+// daily billing job would email the copied invoices to real customers.
+test("a live company's backup restored into a sandbox leaves it a sandbox, with its allowlist", async ({
+  company: source,
+  otherCompany: target,
+  client
+}) => {
+  const setSandbox = (isSandbox: boolean, sandboxRecipients: string[]) =>
+    target.db
+      .updateTable("company")
+      .set({ isSandbox, sandboxRecipients })
+      .where("id", "=", target.companyId)
+      .execute();
+  await setSandbox(true, ["@example.com"]);
+  try {
+    await restoreForeign(source, target, client);
+    const sandbox = await target.db
+      .selectFrom("company")
+      .select(["isSandbox", "sandboxRecipients"])
+      .where("id", "=", target.companyId)
+      .executeTakeFirstOrThrow();
+    expect(sandbox).toEqual({
+      isSandbox: true,
+      sandboxRecipients: ["@example.com"]
+    });
+  } finally {
+    await setSandbox(false, []);
+  }
+});
+
 // A reference kept in JSON or in text has no foreign key to carry it over.
 test("no column of another company's backup, once in, still holds the id of one of its rows", async ({
   company: source,

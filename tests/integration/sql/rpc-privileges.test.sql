@@ -369,5 +369,51 @@ BEGIN
 END;
 $$;
 
+-- Sandbox companies (20261214181627_sandbox-companies). Only Carbon staff,
+-- through the server, change company."isSandbox": a company admin who could
+-- clear it would let a copy of live data email live customers again. The
+-- allowlist stays writable by a settings_update holder under the UPDATE policy.
+UPDATE "company" SET "isSandbox" = true WHERE id = current_setting('test.company_a');
+
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('test.user_a'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+  updated integer;
+BEGIN
+  BEGIN
+    UPDATE "company" SET "isSandbox" = false WHERE id = current_setting('test.company_a');
+    RAISE EXCEPTION 'FAIL: a settings_update holder turned a sandbox live over the API';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- The allowlist, and sending the flag unchanged, are fine.
+  UPDATE "company"
+  SET "sandboxRecipients" = ARRAY['@example.com'], "isSandbox" = "isSandbox"
+  WHERE id = current_setting('test.company_a');
+  GET DIAGNOSTICS updated = ROW_COUNT;
+  IF updated <> 1 THEN
+    RAISE EXCEPTION 'FAIL: a settings_update holder could not change the sandbox allowlist (% rows)', updated;
+  END IF;
+END;
+$$;
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{}', true);
+
+DO $$
+DECLARE
+  company_a text := current_setting('test.company_a');
+BEGIN
+  IF NOT (SELECT "isSandbox" FROM "company" WHERE id = company_a) THEN
+    RAISE EXCEPTION 'FAIL: an API role turned a sandbox live';
+  END IF;
+
+  UPDATE "company" SET "isSandbox" = false WHERE id = company_a;
+  IF (SELECT "isSandbox" FROM "company" WHERE id = company_a) THEN
+    RAISE EXCEPTION 'FAIL: the server cannot turn a sandbox live';
+  END IF;
+END;
+$$;
+
 SELECT 'rpc-privileges: all checks passed' AS result;
 ROLLBACK;

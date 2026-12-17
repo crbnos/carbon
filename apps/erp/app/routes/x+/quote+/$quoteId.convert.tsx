@@ -7,7 +7,6 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -36,8 +35,7 @@ export async function action(args: ActionFunctionArgs) {
     ...form,
     quoteId,
     purchaseOrderNumber: poNumber,
-    acknowledged: input.formData?.get("acknowledged") === "true",
-    locale: getPreferenceHeaders(args.request).locale
+    acknowledged: input.formData?.get("acknowledged") === "true"
   });
   if (result.data && "violations" in result.data) return result.data;
   // A failed email does not undo the conversion.

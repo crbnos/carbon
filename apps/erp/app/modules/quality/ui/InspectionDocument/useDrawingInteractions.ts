@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type Konva from "konva";
 import type {
   Dispatch,
   MutableRefObject,
@@ -96,7 +97,7 @@ export function useDrawingInteractions({
   const [placingFeatureId, setPlacingFeatureId] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState>(null);
   const [dragKind, setDragKind] = useState<DragKind>(null);
-  const stageRef = useRef<unknown>(null);
+  const stageRef = useRef<Konva.Stage>(null);
   const balloonDragRef = useRef<{
     balloonId: string;
     startX: number;
@@ -166,12 +167,8 @@ export function useDrawingInteractions({
   }, [pdfViewPage, anchorRects, featureRows, annotations]);
 
   const getRelativePosFromStage = useCallback(() => {
-    const stage = stageRef.current as {
-      getPointerPosition: () => { x: number; y: number } | null;
-      width: () => number;
-      height: () => number;
-    } | null;
-    const pos = stage?.getPointerPosition?.() ?? null;
+    const stage = stageRef.current;
+    const pos = stage?.getPointerPosition() ?? null;
     if (!pos || !stage) return { x: 0, y: 0 };
     const w = stage.width();
     const h = stage.height();

@@ -21,12 +21,11 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 ## Rules no test proves yet
 
 - Under an ability Block every production write refuses, and pausing a running timer still works (`abilityBlockRefusal`, called by each write route).
-- The server refuses a completion while a tracked material is not scanned in (`getRequiredScanShortfall`, `getBatchRequiredScanShortfall`); only the pure rule is tested.
 - A batch timer's End posts no cost; the batch completion posts it (`postEndedProductionEvents`).
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
-- Only the requester or an inventory editor resolves a material request (`resolveMaterialRequest`).
+- Who may close or cancel a material request: `apps/mes/app/components/JobOperation/docs/material-requests.md`.
 
 ## Where to start reading
 
@@ -34,11 +33,13 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - The assembly screen (`apps/mes/app/components/AssemblyView.tsx`) is drawn by the `@carbon/shop-floor/ui` assembly parts too. The view keeps its data, unit axis, shortcuts, fetchers, dialogs, the 3D viewer and the timer and record forms, and passes them in; change the look in `packages/shop-floor/src/ui/assembly/`.
 - The inspection screens (`apps/mes/app/components/Inspection/InspectionView.tsx` and `ManualInspectionView.tsx`) are drawn by the `@carbon/shop-floor/ui` inspection parts: the lot header, its actions, meta bar, body, measurement matrix and lot state. Each view keeps its data, fetchers, timers, dialogs, the app bar and the drawing (`InspectionDrawing`), and wraps itself in `MesInspectionScreen`, which posts the matrix's saves to the lot routes. Change the look in `packages/shop-floor/src/ui/inspection/`.
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
-- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`).
-- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`apps/mes/app/components/JobOperation/hooks/useWorkUnit.ts`) on the screen.
+- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`). Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
+- What delivering a material request does: `materialRequestDelivery`; see `apps/mes/app/components/JobOperation/docs/material-requests.md`.
+- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
+- One serial unit's records from every operation: `getUnitStepRecords` (`operations.service.ts`), shown by `UnitStepRecordsModal`.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
-- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard` (`apps/mes/app/services/line-feed.ts`), `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
+- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard`, `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
 
 ## Domain terms
 
@@ -78,11 +79,11 @@ pnpm exec turbo run typecheck --filter=mes
 ## Design records
 
 - Unit quality hold: `.ai/specs/implemented/2026-11-23-unit-quality-hold.md`
-- Scrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
-- Picked material return: `.ai/specs/2026-08-04-picked-material-return-timing.md`
-- Line feed lanes: `.ai/specs/2026-11-16-line-feed-lanes.md`
-- The production module: `apps/erp/app/modules/production/AGENTS.md`
+- Scrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
+- Picked material return: `.ai/specs/implemented/2026-08-04-picked-material-return-timing.md`
+- Line feed lanes: `.ai/specs/implemented/2026-11-16-line-feed-lanes.md`
+- Production module: `apps/erp/app/modules/production/AGENTS.md`
 
 ## Code outside this folder
 
-Listed in the `paths:` of `.claude/rules/feature-guides/mes-job-operation-ui.md`, which loads for those files and points here.
+Listed in the `paths:` of `.claude/rules/feature-guides/mes-job-operation-ui.md`, which loads for them and points here.

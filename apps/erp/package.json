@@ -97,7 +97,7 @@
     "cookie": "catalog:",
     "d3": "7.9.0",
     "emoji-mart": "5.6.0",
-    "inngest": "^3.54.2",
+    "inngest": "^4.27.0",
     "intl-parse-accept-language": "catalog:",
     "isbot": "catalog:",
     "konva": "^9.3.22",

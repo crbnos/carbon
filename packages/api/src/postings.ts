@@ -110,6 +110,27 @@ export const issueInput = z.discriminatedUnion("type", [
     // planned `quantity` is not issued again.
     maxQuantityIssued: z.number().optional()
   }),
+  // A line feeder delivers a material request, and the request resolves, in
+  // one transaction: an untracked part is issued from `storageUnitId`; the
+  // serials or batches in `trackedEntities` are consumed into the unit the
+  // request names, as a station scan consumes them. A request already
+  // resolved posts nothing, so a retry is safe; one dismissed or cancelled is
+  // refused. With neither, the request closes and no stock moves.
+  z.object({
+    type: z.literal("resolveMaterialRequest"),
+    materialRequestId: z.string(),
+    storageUnitId: z.string().optional(),
+    quantity: z.number().positive().optional(),
+    trackedEntities: z
+      .array(
+        z.object({
+          trackedEntityId: z.string(),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1)
+      .optional()
+  }),
   z.object({
     type: z.literal("scrapTrackedEntity"),
     trackedEntityId: z.string(),
@@ -292,6 +313,24 @@ export const postPickingInput = z.discriminatedUnion("type", [
     pickingListLineId: z.string(),
     quantity: z.number().positive(),
     locationId: z.string()
+  }),
+  // One scan's split across the kits that need the item, posted together.
+  // `expectedPicked` is what each line had picked when the split was planned:
+  // a line that moved since refuses the whole split.
+  z.object({
+    type: z.literal("inventoryLines"),
+    pickingListId: z.string(),
+    locationId: z.string(),
+    picks: z
+      .array(
+        z.object({
+          pickingListLineId: z.string(),
+          quantity: z.number().positive(),
+          expectedPicked: z.number().nonnegative()
+        })
+      )
+      .min(1)
+      .max(100)
   }),
   z.object({
     type: z.literal("unpickInventory"),
@@ -838,6 +877,7 @@ export const MES_POSTINGS = {
     "maintenanceDispatchUnissue",
     "mergeTrackedEntities",
     "partToOperation",
+    "resolveMaterialRequest",
     "scrapJobPart",
     "scrapTrackedEntity",
     "serviceJobInventory",
@@ -850,6 +890,7 @@ export const MES_POSTINGS = {
   ],
   "post-picking": [
     "inventory",
+    "inventoryLines",
     "unpickInventory",
     "serial",
     "batch",
@@ -873,6 +914,35 @@ export const MES_POSTINGS = {
 } as const satisfies Record<string, readonly string[] | null>;
 
 export type MesPostingName = keyof typeof MES_POSTINGS;
+
+const MES_POSTING_INPUTS = {
+  issue: issueInput,
+  "post-picking": postPickingInput,
+  "post-production-event": postProductionEventInput,
+  "post-maintenance-event": postMaintenanceEventInput,
+  "post-service-job": postServiceJobInput,
+  "post-inventory-adjustment": postInventoryAdjustmentInput,
+  create: createInput,
+  "batch-operations": batchOperationsInput,
+  recalculate: recalculateInput,
+  "trigger-rework": triggerReworkInput,
+  "trigger-correction": triggerCorrectionInput,
+  "reject-inspection": rejectInspectionInput,
+  "save-timesheet-entry": saveTimesheetEntryInput,
+  "submit-timesheet-week": submitTimesheetWeekInput,
+  "post-timesheet": postTimesheetInput
+} satisfies Record<MesPostingName, z.ZodType>;
+
+/**
+ * Whether `input` is what the posting `name` takes, by its schema. The posting
+ * gets `input` itself, not the parse: it parses again only for a caller.
+ */
+export function isMesPostingInput<K extends MesPostingName>(
+  name: K,
+  input: unknown
+): input is z.input<(typeof MES_POSTING_INPUTS)[K]> {
+  return MES_POSTING_INPUTS[name].safeParse(input).success;
+}
 
 /** Whether MES may call `name` with this input. */
 export function isMesPosting(

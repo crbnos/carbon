@@ -35,7 +35,7 @@ type StorageRuleRowView = {
   updatedAt?: string | null;
   customFields: Json;
   assignmentCount?: number;
-  surfaces?: TransactionSurface[];
+  surfaces?: readonly TransactionSurface[];
 };
 
 const TARGET_TYPE_LABELS = {

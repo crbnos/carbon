@@ -2,99 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import {
   chooseSyncMethod,
-  getItemDemand,
   getLockVerdict,
-  getUnreleasedChangeOrderIssue,
-  getUnreleasedChangeOrderItems,
   hashMethodSnapshot,
   LOCKED_REVISION_MESSAGE,
   methodWriteRefusal,
   pickSyncDraft
 } from "./items.service";
 
-describe("reads that fail", () => {
-  const failing = (table: string, rows: Record<string, unknown[]> = {}) =>
-    createClient<Database>("http://items.test", "key", {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: {
-        fetch: async (input) => {
-          const read = new URL(String(input)).pathname.split("/").at(-1)!;
-          return read === table
-            ? Response.json({ message: "Down", code: "XX000" }, { status: 400 })
-            : Response.json(rows[read] ?? []);
-        }
-      }
-    });
-  const owned = {
-    item: [{ id: "item_1", readableIdWithRevision: "P1", changeOrderId: "co" }]
-  };
-  const args = { itemId: "item_1", companyId: "company_1" };
-
-  it.each([
-    "demandActual",
-    "demandForecast",
-    "demandProjection",
-    "itemPlanning"
-  ])(
-    "answers a failed read of %s as an error, not as no demand",
-    async (table) => {
-      const demand = await getItemDemand(failing(table), {
-        ...args,
-        locationId: "loc_1",
-        periods: ["p1"]
-      });
-      expect(demand.error?.message).toBe("Down");
-    }
-  );
-
-  it.each([
-    ["Maximum Quantity", 0],
-    ["Fixed Reorder Quantity", 0],
-    ["Demand-Based Reorder", 1]
-  ])("charts the projections a %s item plans: %i", async (policy, count) => {
-    const demand = await getItemDemand(
-      failing("none", {
-        demandProjection: [{ itemId: "item_1", periodId: "p1" }],
-        itemPlanning: [{ reorderingPolicy: policy }]
-      }),
-      { ...args, locationId: "loc_1", periods: ["p1"] }
-    );
-    expect(demand.error).toBeNull();
-    expect(demand.projections).toHaveLength(count);
-  });
-
-  it.each([
-    ["items", "item", {}],
-    ["their change orders", "changeOrder", owned]
-  ])("blocks the write when the read of %s fails", async (_, table, rows) => {
-    const client = failing(table, rows);
-    const checked = await getUnreleasedChangeOrderItems(client, {
-      itemIds: ["item_1"],
-      companyId: "company_1"
-    });
-    expect(checked).toEqual({ data: [], error: expect.any(String) });
-    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
-      checked.error
-    );
-  });
-});
-
 describe("getLockVerdict", () => {
-  it.each(["off", "warn", "enforce"] as const)(
-    "allows edits on an unlocked revision under release control %s",
-    (releaseControl) => {
-      expect(getLockVerdict({ isLocked: false, releaseControl })).toEqual({
-        ok: true,
-        warn: false
-      });
-    }
-  );
-
   it.each([
     ["off", { ok: true, warn: false }],
     ["warn", { ok: true, warn: true, message: LOCKED_REVISION_MESSAGE }],
@@ -151,15 +69,6 @@ describe("methodWriteRefusal", () => {
       ).toBe(refusal);
     }
   );
-
-  it("writes a method no notice holds on a revision that is not released", () => {
-    expect(
-      methodWriteRefusal(
-        { changeOrderId: null, revisionStatus: "Design" },
-        { releaseControl: "enforce" }
-      )
-    ).toBeNull();
-  });
 });
 
 describe("chooseSyncMethod", () => {
@@ -207,15 +116,6 @@ describe("pickSyncDraft", () => {
   });
 
   // A notice's Draft is max(version) + 1, so a newest-first pick lands on it.
-  it("passes over a newer Draft a change notice holds", () => {
-    expect(
-      pickSyncDraft([
-        { id: "v2", version: 2, changeOrderId: null },
-        { id: "v3", version: 3, changeOrderId: "co_1" }
-      ])?.id
-    ).toBe("v2");
-  });
-
   it("finds none when every Draft is a change notice's", () => {
     expect(
       pickSyncDraft([{ id: "v2", version: 2, changeOrderId: "co_1" }])

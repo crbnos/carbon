@@ -17,8 +17,7 @@ import type { CalendarDateTime } from "@internationalized/date";
 import {
   getLocalTimeZone,
   parseAbsolute,
-  toCalendarDateTime,
-  toZoned
+  toCalendarDateTime
 } from "@internationalized/date";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
@@ -26,6 +25,7 @@ import { flushSync } from "react-dom";
 import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
+import { submittedInstant } from "../internal/submittedInstant";
 
 type DateTimePickerProps = {
   name: string;
@@ -99,8 +99,7 @@ const DateTimePicker = ({
     }
   };
 
-  // Convert the wall-clock time in `timeZone` to a UTC instant for storage
-  const utcValue = date ? toZoned(date, timeZone).toAbsoluteString() : "";
+  const utcValue = submittedInstant(defaultValue, date, timeZone);
   const inlineField = useInlineField({
     inline,
     label,

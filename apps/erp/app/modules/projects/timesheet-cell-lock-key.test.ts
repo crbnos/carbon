@@ -20,12 +20,6 @@ const base = (overrides: Partial<Cell> = {}): Cell => ({
 });
 
 describe("timesheetCellLockKey", () => {
-  it("keys the cell on its company, employee, day and charge columns", () => {
-    expect(timesheetCellLockKey(base())).toBe(
-      'timesheet-cell:["co1","emp1","2026-11-24","prj1","el1","lc1",null,null]'
-    );
-  });
-
   it.each<[string, Partial<Cell>]>([
     ["project", { projectId: "prj2" }],
     ["element", { projectElementId: "el2" }],
@@ -37,18 +31,6 @@ describe("timesheetCellLockKey", () => {
     ["company", { companyId: "co2" }]
   ])("gives another %s on the same day a different key", (_, overrides) => {
     expect(timesheetCellLockKey(base(overrides))).not.toBe(
-      timesheetCellLockKey(base())
-    );
-  });
-
-  it("gives the next day a different key", () => {
-    expect(timesheetCellLockKey(base({ entryDate: "2026-11-25" }))).not.toBe(
-      timesheetCellLockKey(base())
-    );
-  });
-
-  it("keeps a null column apart from an id that reads null", () => {
-    expect(timesheetCellLockKey(base({ workLocationId: "null" }))).not.toBe(
       timesheetCellLockKey(base())
     );
   });

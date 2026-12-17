@@ -213,7 +213,7 @@ export const unitOfMeasuresList = searchList({
   key: "units-of-measure",
   gate: { "parts.units": "View" },
   paging: UNIT_OF_MEASURES_PAGING,
-  service: getUnitOfMeasures
+  read: getUnitOfMeasures
 });
 
 export const methodMaterialsList = searchList({

@@ -34,9 +34,7 @@ const allFunctions = [
 const handler = serve({
   client: inngest,
   functions: allFunctions,
-  // Enable streaming for long-running functions on Vercel
-  streaming: "allow",
-  serveHost: process.env.INNGEST_SERVE_HOST || process.env.ERP_URL
+  serveOrigin: process.env.INNGEST_SERVE_HOST || process.env.ERP_URL
 });
 
 // As Inngest addresses them: `<app>-<function>`, plus the failure handler's.

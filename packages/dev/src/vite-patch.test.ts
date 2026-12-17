@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// What patches/vite@8.3.3.patch changes. These fail when the patch stops
+// What patches/vite@8.3.7.patch changes. These fail when the patch stops
 // applying (a regenerated patch that lost a hunk, a Vite upgrade without it).
 describe("patched Vite", () => {
   const base = mkdtempSync(join(tmpdir(), "vite-patch-"));

@@ -239,9 +239,7 @@ export const SelectBase = forwardRef<HTMLButtonElement, SelectBaseProps>(
             size={size}
             {...props}
             className={cn(
-              isInlinePreview
-                ? inlineTriggerClassName
-                : "min-w-[160px] relative"
+              isInlinePreview ? inlineTriggerClassName : "min-w-0 relative"
             )}
             inline={isInlinePreview}
             disabled={isNonInteractive}

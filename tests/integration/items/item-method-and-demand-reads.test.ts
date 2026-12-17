@@ -5,7 +5,14 @@
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { clientRefusing } from "@tests/helpers/callers";
+import {
+  type Company,
+  seed,
+  seedBatch,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
 import { sql, type Transaction } from "kysely";
@@ -43,7 +50,7 @@ async function changeOrder(
   status: "Draft" | "Implementation" | "Done"
 ) {
   const id = `${company.prefix}-${status}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("changeOrder")
       .values({
@@ -65,7 +72,7 @@ const ownItem = (
   itemId: string,
   changeOrderId: string | null
 ) =>
-  seed(company, async (trx) => {
+  seedBatch(company, async (trx) => {
     // The order may be another company's, which no write would save.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
@@ -115,7 +122,7 @@ twoCompanies(
     expect(await issue(f.partId)).toContain(open);
     expect(await issue(f.assemblyId)).toBeNull();
     // `active` is not this guard's to judge.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("item")
         .set({ active: false })
@@ -131,7 +138,7 @@ twoCompanies(
   async (client, f) => {
     const open = await changeOrder(f, "Draft");
     const ids = Array.from({ length: 1200 }, (_, n) => `${f.prefix}-many-${n}`);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await sql`INSERT INTO "item" ("id", "readableId", "name", "type", "itemTrackingType", "replenishmentSystem", "companyId", "createdBy")
         SELECT id, id, id, 'Part', 'Inventory', 'Buy', ${f.companyId}, ${USER} FROM unnest(${ids}::text[]) AS id`.execute(
@@ -166,7 +173,7 @@ twoCompanies(
       { ...at, itemId: f.assemblyId },
       { ...at, companyId: other.companyId }
     ];
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       const by = { createdBy: USER, updatedBy: USER };
       for (const [index, place] of places.entries()) {
@@ -222,6 +229,54 @@ twoCompanies(
         periods: [weeks[0]!.id]
       })
     ).toEqual({ actuals: [], forecasts: [], projections: [], error: null });
+  }
+);
+
+// A read that did not answer says nothing about the item.
+test.for([
+  "demandActual",
+  "demandForecast",
+  "demandProjection",
+  "itemPlanning"
+])(
+  "a failed read of %s is an error, not an item with no demand",
+  async (table, { company }) => {
+    const demand = await getItemDemand(
+      clientRefusing(({ path }) => path === table),
+      {
+        itemId: company.partId,
+        locationId: company.locationId,
+        companyId: company.companyId,
+        periods: [`${company.prefix}-period`]
+      }
+    );
+
+    expect(demand.error).toMatchObject({ message: "refused" });
+  }
+);
+
+test.for([
+  ["items", "item"],
+  ["their change orders", "changeOrder"]
+])(
+  "the change order check blocks the write when the read of %s fails",
+  async ([, table], { company }) => {
+    await ownItem(company, company.partId, await changeOrder(company, "Draft"));
+    const client = clientRefusing(({ path }) => path === table);
+    const args = { itemId: company.partId, companyId: company.companyId };
+
+    const checked = await getUnreleasedChangeOrderItems(client, {
+      itemIds: [args.itemId],
+      companyId: args.companyId
+    });
+
+    expect(checked).toEqual({
+      data: [],
+      error: "These items could not be checked against their change orders."
+    });
+    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
+      checked.error
+    );
   }
 );
 
@@ -336,8 +391,7 @@ test("a duplicated step goes last and keeps its slides, tools and materials", as
   const result = await items.duplicateMethodOperationStep(as.system(), {
     id: stepId
   });
-  expect(result.error).toBeNull();
-  const copyId = result.data!.id;
+  const copyId = unwrap(result).id;
   expect(
     await db
       .selectFrom("methodOperationStep")
@@ -387,6 +441,30 @@ test("a method material keeps its storage units when an edit leaves them out, an
   db
 }) => {
   const { makeMethodId } = await method(company);
+  // Real ids: a method change refuses a location or storage unit it cannot find.
+  const loc1 = company.locationId;
+  const loc2 = company.otherLocationId;
+  const su1 = `${company.prefix}-su1`;
+  const su2 = `${company.prefix}-su2`;
+  await db
+    .insertInto("storageUnit")
+    .values([
+      {
+        id: su1,
+        name: "A1",
+        locationId: loc1,
+        companyId: company.companyId,
+        createdBy: USER
+      },
+      {
+        id: su2,
+        name: "B1",
+        locationId: loc2,
+        companyId: company.companyId,
+        createdBy: USER
+      }
+    ])
+    .execute();
   const base = {
     id: `${company.prefix}-material`,
     makeMethodId,
@@ -414,22 +492,22 @@ test("a method material keeps its storage units when an edit leaves them out, an
   for (const [suffix, storageUnitIds, expected] of [
     ["omitted", undefined, {}],
     ["null", null, {}],
-    ["map", { loc1: "su1" }, { loc1: "su1" }]
+    ["map", { [loc1]: su1 }, { [loc1]: su1 }]
   ] as const) {
     const id = `${base.id}-${suffix}`;
-    expect((await create({ id, storageUnitIds })).error).toBeNull();
+    unwrap(await create({ id, storageUnitIds }));
     expect(await stored(id)).toEqual(expected);
   }
 
-  await create({ storageUnitIds: { loc1: "su1" } });
+  await create({ storageUnitIds: { [loc1]: su1 } });
   for (const [storageUnitIds, expected] of [
-    [undefined, { loc1: "su1" }],
-    [{ loc2: "su2" }, { loc2: "su2" }],
+    [undefined, { [loc1]: su1 }],
+    [{ [loc2]: su2 }, { [loc2]: su2 }],
     [null, {}],
-    [{ loc1: "su1" }, { loc1: "su1" }],
+    [{ [loc1]: su1 }, { [loc1]: su1 }],
     [{}, {}]
   ] as const) {
-    expect((await update({ storageUnitIds })).error).toBeNull();
+    unwrap(await update({ storageUnitIds }));
     expect(await stored()).toEqual(expected);
   }
 
@@ -442,8 +520,8 @@ test("a method material keeps its storage units when an edit leaves them out, an
       .where("id", "in", ["", "   "])
       .execute();
   for (const id of ["", "   "]) {
-    expect((await create({ id })).error).toMatchObject({
-      category: "validation"
+    expect(await create({ id })).toMatchObject({
+      error: { category: "validation" }
     });
   }
   expect(await blank()).toEqual([]);

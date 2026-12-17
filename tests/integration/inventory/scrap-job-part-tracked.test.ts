@@ -12,8 +12,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -32,7 +32,7 @@ describe("scrap tracked job parts", () => {
     f = await createCompany(db);
     serialItemId = `${f.prefix}-tube`;
     batchItemId = `${f.prefix}-wire`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values([
@@ -108,7 +108,7 @@ describe("scrap tracked job parts", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
     const unitId = `${f.prefix}-unit-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values([
@@ -402,7 +402,7 @@ describe("scrap tracked job parts", () => {
       .select("id")
       .where("jobId", "=", job.jobId)
       .executeTakeFirstOrThrow();
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -455,6 +455,30 @@ describe("scrap tracked job parts", () => {
         )
         .execute();
     });
+    // The kit's method lists the tube it holds.
+    const kitMethod =
+      (await f.db
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("itemId", "=", kitItemId)
+        .executeTakeFirst()) ??
+      (await f.db
+        .insertInto("makeMethod")
+        .values({ itemId: kitItemId, companyId: f.companyId, createdBy: USER })
+        .returning("id")
+        .executeTakeFirstOrThrow());
+    await f.db
+      .insertInto("methodMaterial")
+      .values({
+        makeMethodId: kitMethod.id,
+        itemId: serialItemId,
+        methodType: "Pull from Inventory",
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
     const kitMaterial = await f.db
       .insertInto("jobMaterial")
       .values({
@@ -549,6 +573,8 @@ describe("scrap tracked job parts", () => {
       expect(
         kit?.tracked.map((e) => [e.trackedEntityId, e.kitReadableId])
       ).toEqual([[job.tube, job.kitSerial]]);
+      // The kit recorded its tube, so the tube is not also offered by count.
+      expect(kit?.parts).toEqual([]);
       expect(
         listed?.materials.flatMap((m) =>
           m.tracked.map((e) => e.trackedEntityId)
@@ -586,6 +612,15 @@ describe("scrap tracked job parts", () => {
         .execute();
       expect(tubes.map((t) => Number(t.estimatedQuantity))).toEqual([6]);
       expect(await scrapToAccount(job.jobId)).toBe(10);
+
+      // The scrapped tube leaves the kit: it is not offered again by count.
+      const after = await getScrappableParts(f.db, {
+        companyId: f.companyId,
+        jobOperationId: job.operationId
+      });
+      expect(
+        after?.materials.find((m) => m.id === job.kitMaterialId)?.parts ?? []
+      ).toEqual([]);
     }
   );
 });

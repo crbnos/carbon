@@ -129,7 +129,10 @@ export function OperationContext({
       )}
     >
       {leading}
-      <HStack className="flex w-full op-lg:w-auto min-w-0 op-lg:flex-1 justify-start op-lg:justify-end items-center gap-3 overflow-x-auto op-lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 op-lg:[&>*]:shrink op-max-md:flex-wrap op-max-md:overflow-visible op-max-md:gap-y-1 op-max-md:mask-none op-max-md:[&>*]:shrink">
+      <HStack
+        spacing={0}
+        className="flex w-full op-lg:w-auto min-w-0 op-lg:flex-1 justify-start op-lg:justify-end items-center gap-3 overflow-x-auto op-lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 op-lg:[&>*:not(.shrink-0)]:shrink op-max-md:flex-wrap op-max-md:overflow-visible op-max-md:gap-y-1 op-max-md:mask-none op-max-md:[&>*]:shrink"
+      >
         {children}
       </HStack>
     </div>

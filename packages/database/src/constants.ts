@@ -395,6 +395,7 @@ export const Constants = {
       inspectionDocumentStatus: ["Draft", "Active", "Archived"],
       inspectionDocumentUsage: ["Receipt"],
       inspectionLevel: ["I", "II", "III", "S1", "S2", "S3", "S4"],
+      inspectionResultVerdictSource: ["Caller", "Limits"],
       inspectionSampleStatusType: ["Pending", "Passed", "Failed"],
       inspectionSeverity: ["Normal", "Tightened", "Reduced"],
       inspectionSourceDocument: ["Receipt", "Job Operation", "Manual"],
@@ -655,7 +656,7 @@ export const Constants = {
       ],
       maintenanceSource: ["Scheduled", "Reactive", "Non-Conformance"],
       makeMethodStatus: ["Draft", "Active", "Archived"],
-      materialRequestStatus: ["Open", "Resolved"],
+      materialRequestStatus: ["Open", "Resolved", "Dismissed", "Cancelled"],
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
       methodChangeRequestStatus: [
@@ -1240,7 +1241,8 @@ export const Constants = {
         "To Receive",
         "Completed",
         "Cancelled"
-      ]
+      ],
+      weekStartDay: ["Sunday", "Monday"]
     }
   },
   storage: {

@@ -6,7 +6,13 @@
 // change across make-method levels is all or nothing, a re-link keeps its
 // split, and an operation added from a procedure commits with its steps.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -97,7 +103,7 @@ describe("deleting operations across make-method levels", () => {
       ids: [job.top, job.sub]
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result.isErr() && result.error.category).toBe("rule");
     expect(await operationsOf(company, job.jobId)).toEqual(
       [job.first, job.top, job.sub].sort()
     );
@@ -114,7 +120,7 @@ describe("deleting operations across make-method levels", () => {
       ids: [job.top, job.sub]
     });
 
-    expect(result.error).toBeNull();
+    unwrap(result);
     expect(await operationsOf(company, job.jobId)).toEqual([job.first]);
   });
 });
@@ -151,12 +157,10 @@ describe("linking a part to a step", () => {
       linked: true
     };
 
-    expect(
+    unwrap(
       await production.setJobMaterialStepLink(ctx, { ...link, quantity: 1 })
-    ).toMatchObject({ error: null });
-    expect(
-      await production.setJobMaterialStepLink(ctx, { ...link })
-    ).toMatchObject({ error: null });
+    );
+    unwrap(await production.setJobMaterialStepLink(ctx, { ...link }));
 
     expect(
       Number((await linkOf(company, job.materialId, step.id))?.quantity)
@@ -182,13 +186,13 @@ describe("linking a part to a step", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
 
-    expect(
+    unwrap(
       await production.setJobMaterialStepLink(as.employee(JOBS), {
         jobMaterialId: job.materialId,
         jobOperationStepId: step.id,
         linked: true
       })
-    ).toMatchObject({ error: null });
+    );
 
     expect(await linkOf(company, job.materialId, step.id)).toEqual({
       quantity: null
@@ -269,7 +273,7 @@ describe("adding an operation from a procedure", () => {
       procedureId
     });
 
-    expect(result.error).toBeNull();
+    unwrap(result);
     expect(await stepsOf(company, job.jobId)).toEqual([
       { name: "Torque bolts" }
     ]);
@@ -304,7 +308,7 @@ describe("adding an operation from a procedure", () => {
         })
     );
 
-    expect(result.error?.category).toBe("internal");
+    expect(result.isErr() && result.error.category).toBe("internal");
     expect(await operationsOf(company, job.jobId)).toEqual([job.operationId]);
   });
 
@@ -317,7 +321,7 @@ describe("adding an operation from a procedure", () => {
       { ...input, procedureId }
     );
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(result.isErr() && result.error.category).toBe("forbidden");
     expect(await operationsOf(company, job.jobId)).toEqual([job.operationId]);
   });
 });

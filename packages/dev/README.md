@@ -76,6 +76,8 @@ When Docker is not running, `crbn up` (and `migrate`, `reset`, `prune`, and `tes
 
 In a terminal it asks first; in scripts and with `CARBON_DEV_YES=1` it starts without asking. `CARBON_DOCKER_AUTOSTART=0` turns this off. A system `dockerd` (needs sudo) or a remote `DOCKER_HOST` is never started. Docker keeps running after `crbn down`: other worktrees share it.
 
+`crbn test` starts its stack on the same engine, the docker CLI's current context (`docker context use kiri`, say), and its suites get it as `DOCKER_HOST`.
+
 ## Portless vs Localhost
 
 By default, `crbn up` uses [portless](https://github.com/nicholasgasior/portless) for `.dev` TLS URLs (e.g. `https://erp.dev.dev`). Pass `--no-portless` (or set `CARBON_PORTLESS=0`) for localhost mode with fixed ports:

@@ -21,8 +21,12 @@ vi.mock("@carbon/logger/span", async (original) => ({
   startSpan
 }));
 
-const { getCarbonAPIKeyClient, getCarbonClient, storageReadFetch } =
-  await import("./client");
+const {
+  getCarbonAPIKeyClient,
+  getCarbonClient,
+  headersWithin,
+  storageReadFetch
+} = await import("./client");
 const { getCarbonAsUserForRequest, requestFetch } =
   await import("./client.server");
 const { requestContextMiddleware } =
@@ -321,6 +325,68 @@ describe("storage reads are retried, everything else passes through", () => {
   });
 });
 
+describe("a deadline for the response headers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** A server that never answers, and the signal each call came with. */
+  const silent = () => {
+    const signals: AbortSignal[] = [];
+    const fetch: typeof globalThis.fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        if (init?.signal) signals.push(init.signal);
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("This operation was aborted", "AbortError"))
+        );
+      });
+    return { fetch, signals };
+  };
+
+  it("gives up with an AbortError when no headers come in time", async () => {
+    await expect(
+      headersWithin(20, silent().fetch, "http://supabase.test/rest/v1/item")
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("never cuts off a body once the headers have come", async () => {
+    let signal: AbortSignal | null | undefined;
+    const answering: typeof globalThis.fetch = async (_input, init) => {
+      signal = init?.signal;
+      return new Response("{}");
+    };
+    await headersWithin(20, answering, "http://supabase.test/rest/v1/item");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(signal?.aborted).toBe(false);
+  });
+
+  // A test skips waits on a fake clock; it must never time a request out.
+  it("is not brought closer by a fake clock", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { fetch, signals } = silent();
+    void headersWithin(60_000, fetch, "http://supabase.test/rest/v1/item");
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+  });
+
+  it("bounds a server client's database calls, not its uploads", async () => {
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response("[]")
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = getCarbonClient("sb_publishable_anon", "user-jwt");
+    await client.from("item").select("id");
+    await client.storage.from("private").upload("co_1/a.pdf", "bytes");
+    const signalOf = (path: string) =>
+      fetchMock.mock.calls.find(([input]) => String(input).includes(path))?.[1]
+        ?.signal;
+    expect(signalOf("/rest/v1/item")).toBeInstanceOf(AbortSignal);
+    expect(signalOf("/storage/v1/object/private")).toBeFalsy();
+  });
+});
+
 // On a console terminal the session token is the terminal account's; the
 // pinned operator's writes must reach RLS as the operator.
 describe("a client that acts as another user", () => {
@@ -371,5 +437,22 @@ describe("a client that acts as another user", () => {
         return new Response();
       }
     );
+  });
+});
+
+// auth-js's default auto-refresh starts an interval outside a browser and
+// never clears it, so a client built per request would never be collected.
+describe("a server client starts no timer", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["an API key", () => getCarbonAPIKeyClient("crbn_key")],
+    ["a user", () => getCarbonClient("sb_publishable_anon", "user-jwt")]
+  ])("for %s", async (_caller, build) => {
+    const setInterval = vi.spyOn(globalThis, "setInterval");
+    const client = build();
+    // Settles once auth-js has finished initializing.
+    await client.auth.getSession();
+    expect(setInterval).not.toHaveBeenCalled();
   });
 });

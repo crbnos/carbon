@@ -206,15 +206,18 @@ export const QUICKBOOKS_CLIENT_SECRET = getEnv("QUICKBOOKS_CLIENT_SECRET");
 export const QUICKBOOKS_ENVIRONMENT =
   getEnv("QUICKBOOKS_ENVIRONMENT") ?? "production";
 
-/**
- * Carbon's own Ramp OAuth application (the "Connect to Ramp" authorization-code
- * flow). Distinct from any single customer's client-credentials pair — this is
- * the one app Carbon registers with Ramp. The client id is public (it appears in
- * the authorize URL); the secret is server-only (code exchange + token refresh).
- */
-export const RAMP_CLIENT_ID = getEnv("RAMP_CLIENT_ID");
-
 export const RAMP_CLIENT_SECRET = getEnv("RAMP_CLIENT_SECRET");
+
+/**
+ * The deployment's own Ramp OAuth app (the "Connect to Ramp" authorization-code
+ * flow), which a company may use instead of its own. The client id is public
+ * (it appears in the authorize URL); the secret is server-only (code exchange
+ * and token refresh). Empty on the server unless both are set: a client id
+ * alone sends a customer through consent to an exchange that cannot succeed.
+ * The browser reads what the server sent.
+ */
+export const RAMP_CLIENT_ID =
+  isBrowser || RAMP_CLIENT_SECRET ? getEnv("RAMP_CLIENT_ID") : "";
 
 export const QUICKBOOKS_WEBHOOK_SECRET = getEnv("QUICKBOOKS_WEBHOOK_SECRET");
 
@@ -424,6 +427,7 @@ export const DEFAULT_LANGUAGE = getEnv("DEFAULT_LANGUAGE") ?? "en";
  * browser prod: warning), so an invalid/absent value never throws.
  */
 export const LOG_LEVEL = getEnv("LOG_LEVEL");
+export const QUERY_DEVTOOLS = getEnv("QUERY_DEVTOOLS");
 
 export const RATE_LIMIT = parseInt(getEnv("RATE_LIMIT") || "10", 10);
 
@@ -491,6 +495,7 @@ export function getBrowserEnv() {
     ONSHAPE_V2_CLIENT_ID,
     POSTHOG_API_HOST,
     POSTHOG_PROJECT_PUBLIC_KEY,
+    QUERY_DEVTOOLS,
     QUICKBOOKS_CLIENT_ID,
     RAMP_CLIENT_ID,
     SUPABASE_ANON_KEY,

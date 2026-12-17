@@ -24,9 +24,12 @@ import type {
 /** Planning periods are weeks. */
 export const DAYS_PER_PERIOD = 7;
 
-/** Signed day difference a − b for two ISO calendar dates. */
+/**
+ * Signed day difference a − b for two ISO calendar dates. To ask only which is
+ * earlier, compare the strings: ISO dates sort by date, and need no parsing.
+ */
 export function daysBetween(a: string, b: string): number {
-  return parseDate(a).compare(parseDate(b));
+  return a === b ? 0 : parseDate(a).compare(parseDate(b));
 }
 
 /** An ISO calendar date moved by `days` (negative: earlier). */
@@ -46,7 +49,7 @@ export function weekIndexOn(
 ): number {
   let index = 0;
   for (const [i, period] of periods.entries()) {
-    if (daysBetween(period.startDate, dateIso) <= 0) index = i;
+    if (period.startDate <= dateIso) index = i;
     else break;
   }
   return index;
@@ -72,12 +75,12 @@ export function weekIndexInHorizon(
 
 /** The earlier of two ISO calendar dates. */
 export function earlierDate(a: string, b: string): string {
-  return daysBetween(a, b) <= 0 ? a : b;
+  return a <= b ? a : b;
 }
 
 /** The later of two ISO calendar dates. */
 export function laterDate(a: string, b: string): string {
-  return daysBetween(a, b) >= 0 ? a : b;
+  return a >= b ? a : b;
 }
 
 /**

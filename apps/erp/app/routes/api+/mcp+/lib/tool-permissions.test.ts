@@ -485,6 +485,12 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   // comments route needs View on Projects, and the delete runs as the caller,
   // so RLS limits it to the author.
   projects_deleteProjectElementComment: read("projects.projects"),
+  // Anyone who can view an element may comment on it, so the gate is View;
+  // the insert is still a write (`@mcp write`).
+  projects_insertProjectElementComment: read("projects.projects"),
+  // Anyone who can view a job operation may post in its chat, as with an
+  // element's comments: the gate is View; the insert is still a write.
+  production_createJobOperationNote: read("production.jobs"),
   // An employee corrects their own posted time (the My Time route requires
   // the employee role); the function refuses an entry that is not the
   // caller's.

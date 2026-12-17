@@ -10,7 +10,7 @@ pnpm --filter @carbon/shop-floor exec vitest list
 
 ## Rules no test proves yet
 
-- A step row's Update and Delete are enabled only for the user who recorded it (`StepRow`, `userId`).
+- A step row's Update and Delete are enabled only for the user who recorded it (`StepRow`, `userId`). A result step (an Inspection step whose spec records results) is the exception: any operator may delete it, and the row shows the host's `renderResults` and a Results button.
 - When the operator records a step, the next unrecorded row scrolls into view and its action takes focus; a change of record set moves nothing (`useAdvanceOnRecord`).
 - An empty description (`{}`, an empty doc, or the text "{}") renders nothing (`hasStepDescription`).
 - The screen lays out with the `op-sm`, `op-md`, `op-lg`, `op-xl`, `op-max-md` and `op-max-lg` variants (`packages/config/tailwind/theme.css`), never `md:` or `lg:`. Each reads the viewport, or inside an `OPERATOR_SCREEN_CONTAINER` (the ERP preview's device frame) that frame's width, so one class set lays out both.

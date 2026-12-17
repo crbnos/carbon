@@ -88,6 +88,13 @@ async function readNames(
   return names;
 }
 
+/** A column the export writes names under: `from` holds the id or ids. */
+export type ExportNameColumn = {
+  key: string;
+  source: NameSource;
+  from: string;
+};
+
 /**
  * One page's rows with a name written under each `exportNames` key (and each
  * default id column the rows hold). An id with no name keeps the id, as the
@@ -103,21 +110,7 @@ export async function withExportNames(
 ): Promise<Record<string, unknown>[]> {
   const first = rows[0];
   if (!first) return rows;
-  const requestedKeys = requested ? new Set(requested) : null;
-  const columns = Object.entries({
-    ...Object.fromEntries(
-      Object.entries(DEFAULT_EXPORT_NAMES).filter(
-        ([key]) => key in first && (!requestedKeys || requestedKeys.has(key))
-      )
-    ),
-    ...exportNames
-  })
-    .filter(([key]) => !skip.has(key))
-    .map(([key, spec]) =>
-      typeof spec === "string"
-        ? { key, source: spec, from: key }
-        : { key, ...spec }
-    );
+  const columns = exportNameColumns(first, exportNames, skip, requested);
   if (columns.length === 0) return rows;
 
   const idsBySource = new Map<NameSource, Set<string>>();
@@ -140,7 +133,46 @@ export async function withExportNames(
       )
     )
   );
+  return writeExportNames(rows, columns, namesBySource);
+}
 
+/**
+ * The columns a page's names go under: the list's `exportNames`, and each
+ * default id column the rows hold (and the file asks for, when it names its
+ * columns), less the ones `skip` computes.
+ */
+export function exportNameColumns(
+  first: Record<string, unknown>,
+  exportNames: ExportNames | undefined,
+  skip: ReadonlySet<string>,
+  requested?: readonly string[]
+): ExportNameColumn[] {
+  const requestedKeys = requested ? new Set(requested) : null;
+  return Object.entries({
+    ...Object.fromEntries(
+      Object.entries(DEFAULT_EXPORT_NAMES).filter(
+        ([key]) => key in first && (!requestedKeys || requestedKeys.has(key))
+      )
+    ),
+    ...exportNames
+  })
+    .filter(([key]) => !skip.has(key))
+    .map(([key, spec]) =>
+      typeof spec === "string"
+        ? { key, source: spec, from: key }
+        : { key, ...spec }
+    );
+}
+
+/**
+ * The rows with each column's ids swapped for their names: an array joins as
+ * "a, b", and an id with no name, or a value that holds no id, stays.
+ */
+export function writeExportNames(
+  rows: Record<string, unknown>[],
+  columns: ExportNameColumn[],
+  namesBySource: ReadonlyMap<NameSource, ReadonlyMap<string, string>>
+): Record<string, unknown>[] {
   return rows.map((row) => {
     const out = { ...row };
     for (const { key, source, from } of columns) {
@@ -154,7 +186,7 @@ export async function withExportNames(
         out[key] = value;
         continue;
       }
-      const names = namesBySource.get(source)!;
+      const names = namesBySource.get(source) ?? new Map<string, string>();
       const named = ids.map((id) => names.get(id) ?? id);
       out[key] = Array.isArray(value) ? named.join(", ") : named[0];
     }

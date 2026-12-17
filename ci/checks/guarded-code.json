@@ -13,6 +13,11 @@
       "tests": ["tests/integration/accounting/period-close-concurrency.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/accounting/accounting.service.ts",
+      "functions": ["placeFixedAssetInService"],
+      "tests": ["tests/integration/accounting/depreciation-run.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["issueJobOperationMaterials"],
       "tests": [
@@ -238,6 +243,11 @@
       "file": "apps/erp/app/modules/items/items.service.ts",
       "functions": ["approveMethodChangeRequest"],
       "tests": ["tests/integration/items/method-change-requests.test.ts"]
+    },
+    {
+      "file": "packages/lib/src/production/event-writes.ts",
+      "functions": ["startMachineProductionEvent", "readMachineOccupancy"],
+      "tests": ["tests/integration/production/machine-occupancy.test.ts"]
     }
   ]
 }

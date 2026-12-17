@@ -892,7 +892,9 @@ export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
     "listValues",
     "fileTypes",
     "description",
-    "photoCaptures"
+    "photoCaptures",
+    "inspectionSpec",
+    "key"
   ],
   slide: ["imagePath", "caption", "size", "annotations", "modelUploadId"],
   parameter: ["key", "value"],

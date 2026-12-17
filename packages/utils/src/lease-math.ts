@@ -29,7 +29,7 @@ import {
 
 // Lessee lease math (ASC 842) shared by the post-lease server function and the
 // app's Draft preview. Pure: numbers and `YYYY-MM-DD` strings in, numbers out —
-// no database, no JS `Date`. Spec: `.ai/specs/2026-10-11-lessee-leases.md` §1–§3.
+// no database, no JS `Date`. Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md` §1–§3.
 //
 // A lease month runs from the commencement day: month `m` covers
 // `addMonths(commencement, m)` to the day before `addMonths(commencement, m + 1)`.

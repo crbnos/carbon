@@ -10,6 +10,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef } from "react";
@@ -84,7 +85,7 @@ export function StepRow({
   const {
     state: { records, recordIndex, userId, disabled, pendingStepIds },
     actions: { onRecord, onComplete, onDelete },
-    meta: { resolveImageUrl, renderMentions, renderMention }
+    meta: { resolveImageUrl, renderMentions, renderMention, renderResults }
   } = useInstructions();
   const { name, description, type } = step;
   const limits = useMeasurementLimits(step);
@@ -93,6 +94,7 @@ export function StepRow({
     stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
 
   const hasDescription = hasStepDescription(description);
+  const resultStep = recordsResults(step.inspectionSpec);
   const disclosure = useDisclosure({ defaultIsOpen: hasDescription });
 
   const record = records.get(step.id);
@@ -178,11 +180,37 @@ export function StepRow({
                 <span className="text-xs text-muted-foreground">{limits}</span>
               )}
             </VStack>
-            {children}
+            {resultStep ? renderResults?.(step) : children}
           </HStack>
         </HStack>
         <div className="flex items-center justify-end gap-2">
-          {record ? (
+          {resultStep ? (
+            <>
+              <Button
+                variant="secondary"
+                size="lg"
+                rightIcon={<LuCircleCheck />}
+                isDisabled={disabled}
+                onClick={() => onRecord(step)}
+                data-step-action={record ? undefined : true}
+                aria-label={t`Results for ${stepLabel}`}
+              >
+                <Trans>Results</Trans>
+              </Button>
+              {record && (
+                <IconButton
+                  aria-label={t`Delete ${stepLabel}`}
+                  variant="secondary"
+                  size="lg"
+                  icon={<LuTrash />}
+                  // The results wrote this record, not one operator: any
+                  // operator here may clear it to fire the unit again.
+                  isDisabled={disabled}
+                  onClick={() => onDelete(step)}
+                />
+              )}
+            </>
+          ) : record ? (
             <div className="flex items-center gap-2">
               {type !== "Task" &&
                 (compact ? (

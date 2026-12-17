@@ -122,7 +122,10 @@ test("the database refuses a second Draft shipment for one agreement", async ({
         createdBy: "system"
       })
       .execute()
-  ).rejects.toThrow("shipment_oneOpenDraftPerRentalAgreement_idx");
+  ).rejects.toMatchObject({
+    code: "23505",
+    cause: { constraint: "shipment_oneOpenDraftPerRentalAgreement_idx" }
+  });
 });
 
 test("a receipt with every unit Returned is refused", async ({ db }) => {

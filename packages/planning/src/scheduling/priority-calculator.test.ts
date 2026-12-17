@@ -15,9 +15,7 @@ const op = (
   projectedCompletionAt: string | null
 ): OperationWithJobInfo => ({
   id,
-  dueDate: null,
   startDate: "2026-10-06",
-  priority: null,
   deadlineType: "No Deadline",
   jobPriority: 1,
   workCenterId: "wc1",

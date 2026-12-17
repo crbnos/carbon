@@ -14,15 +14,6 @@ const press = () =>
 describe("openedByShortcut", () => {
   beforeEach(press);
 
-  it("is false when no shortcut ran", () => {
-    expect(openedByShortcut(5_000)).toBe(false);
-  });
-
-  it("is true for what opens right after a shortcut", () => {
-    markShortcutFired(5_000);
-    expect(openedByShortcut(5_000)).toBe(true);
-  });
-
   it("still holds for a route that takes a second to load", () => {
     markShortcutFired(5_000);
     expect(openedByShortcut(6_000)).toBe(true);

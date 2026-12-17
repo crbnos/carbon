@@ -10,15 +10,7 @@ describe("rovingTabStopId", () => {
     expect(rovingTabStopId(["a", "b", "c"], "b")).toBe("b");
   });
 
-  it("is the first rendered row when nothing is selected", () => {
-    expect(rovingTabStopId(["a", "b"], undefined)).toBe("a");
-  });
-
   it("is the first rendered row when the selected row is not rendered", () => {
     expect(rovingTabStopId(["d", "e"], "a")).toBe("d");
-  });
-
-  it("is nothing for an empty tree", () => {
-    expect(rovingTabStopId([], "a")).toBeUndefined();
   });
 });

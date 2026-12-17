@@ -8,8 +8,8 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { claimsFor } from "@carbon/database/access";
-import { type Company, seed, USER } from "@tests/helpers/company";
 import "~/modules/carbon.server";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
 import {
@@ -49,7 +49,7 @@ async function sourceMethod(company: Company, status: "Draft" | "Active") {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const processId = `${company.prefix}-process`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status })
@@ -343,7 +343,7 @@ test("refuses to set Active a version other than the one copied", async ({
     version: 2
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
@@ -358,7 +358,7 @@ test("reports a failed copy as internal", async ({ company, client }) => {
       activeVersionId: source,
       version: 2
     });
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "internal",
       message: "Failed to create new version"
     });
@@ -634,7 +634,7 @@ test("is activated only by someone with Edit on the item type's page", async ({
     }),
     { id: draftId }
   );
-  expect(activated.error).toBeNull();
+  expect(activated).toBeOk();
   expect(await versions(company)).toMatchObject([
     { id: source, status: "Archived" },
     { id: draftId, status: "Active" }

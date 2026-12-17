@@ -110,6 +110,9 @@ export type InfiniteOptions = {
    * `{ [dataKey]: rows, nextCursor }`, and `listError` on a failed page.
    */
   pageUrl?: string;
+  /** Set when the loader counts every row itself, so a count of 1,000 or more
+   *  is not shown as an estimate. */
+  isCountExact?: boolean;
 };
 
 /**

@@ -166,6 +166,9 @@ test("a method document holds the level's rows and links, without its correction
     revision: 0,
     status: "Draft",
     itemId: m.itemId("ASSY"),
+    itemType: "Part",
+    readableId: "ASSY",
+    version: 1,
     scope: {}
   });
   expect(doc?.rows.operation.map((row) => row.id)).toEqual([

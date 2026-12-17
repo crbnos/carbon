@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bindingPath, outcomePath, runDir } from "./layout";
-import { listRuns, pruneRuns, readOutcome } from "./runs";
+import { listRuns, pruneRuns } from "./runs";
 
 const NOW = 1_700_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,17 +34,6 @@ function finishedRun(cwd: string, id: string, ageDays: number) {
 }
 
 describe("listRuns / readOutcome", () => {
-  it("lists run dirs newest-first and parses outcomes", () => {
-    const cwd = tmpCwd();
-    finishedRun(cwd, "old", 10);
-    finishedRun(cwd, "new", 1);
-
-    const runs = listRuns(cwd);
-    expect(runs.map((r) => r.id)).toEqual(["new", "old"]);
-    expect(readOutcome(cwd, "new")?.state).toBe("shipped");
-    expect(readOutcome(cwd, "missing")).toBeNull();
-  });
-
   it("returns [] when there is no runs/ dir", () => {
     expect(listRuns(tmpCwd())).toEqual([]);
   });

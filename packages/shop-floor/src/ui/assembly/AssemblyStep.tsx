@@ -12,7 +12,8 @@ import {
 import { documentHasImages } from "@carbon/utils/tiptap";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { forwardRef, type ReactNode } from "react";
-import { LuCheck, LuCircleDot, LuUndo2 } from "react-icons/lu";
+import { LuCheck, LuCircleDot, LuListChecks, LuUndo2 } from "react-icons/lu";
+import { MentionLinks, type RenderMention } from "../MentionLinks";
 
 /** A TipTap document's text, mention labels included, on one line. */
 function richTextToPlainText(doc: unknown): string {
@@ -43,14 +44,17 @@ function descriptionHtml(description: unknown): string {
 
 /**
  * The step on screen: its number, its state and type, the value recorded for
- * this unit, its name and its description. With no step, says so.
+ * this unit, its name and its description, then what the host adds
+ * (`children`). With no step, says so.
  */
 export function AssemblyCurrentStep({
   step,
   number,
   done,
   bad,
-  value
+  value,
+  renderMention,
+  children
 }: {
   step: {
     name?: string | null;
@@ -64,6 +68,10 @@ export function AssemblyCurrentStep({
   bad: boolean;
   /** The value recorded for this unit, as the operator reads it. */
   value?: string | null;
+  /** The card a part mention in the description opens. Mentions are plain text without it. */
+  renderMention?: RenderMention;
+  /** Below the description: a result step's results. */
+  children?: ReactNode;
 }) {
   const { t } = useLingui();
   return (
@@ -93,7 +101,7 @@ export function AssemblyCurrentStep({
             {value ? (
               <Badge
                 variant={bad ? "red" : "green"}
-                className="min-w-0 max-w-full whitespace-normal break-words normal-case tabular-nums"
+                className="min-w-0 max-w-full whitespace-normal break-words rounded-[0.75rem] normal-case tabular-nums"
               >
                 {value}
               </Badge>
@@ -107,13 +115,15 @@ export function AssemblyCurrentStep({
             {() => {
               const html = descriptionHtml(step.description);
               return html ? (
-                <div
+                <MentionLinks
+                  html={html}
+                  renderMention={renderMention}
                   className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[calc(var(--op-vh,1vh)*65)] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
-                  dangerouslySetInnerHTML={{ __html: html }}
                 />
               ) : null;
             }}
           </ClientOnly>
+          {children}
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
@@ -187,13 +197,19 @@ export function AssemblyStepDone({
   recordedValue,
   canUndo,
   busy,
-  onUndo
+  onUndo,
+  onResults
 }: {
   /** The step recorded a value, not only done. */
   recordedValue: boolean;
   canUndo: boolean;
   busy?: boolean;
   onUndo: () => void;
+  /**
+   * A result step: opens its results, so a decided unit's stay readable
+   * (which position failed, and why) before it is fired again.
+   */
+  onResults?: () => void;
 }) {
   const { t } = useLingui();
   return (
@@ -202,6 +218,18 @@ export function AssemblyStepDone({
       <span className="min-w-0 flex-1 truncate text-sm text-emerald-600 dark:text-emerald-400">
         {recordedValue ? t`Recorded` : t`Completed`}
       </span>
+      {onResults && (
+        <Button
+          variant="ghost"
+          size="sm"
+          isIcon
+          aria-label={t`Results`}
+          title={t`Results`}
+          onClick={onResults}
+        >
+          <LuListChecks className="size-3.5 text-muted-foreground" />
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="sm"

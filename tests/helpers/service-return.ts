@@ -13,7 +13,7 @@ import {
   postShipment
 } from "~/modules/inventory/inventory.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "./company";
+import { seedBatch } from "./company";
 import { type Db } from "./database";
 import { handlesOf } from "./handles";
 import { PROJECT_TEST_USER } from "./project";
@@ -32,7 +32,7 @@ export async function createReturnsCompany(db: Db) {
   let rmaCount = 0;
   let serialCount = 0;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("sequence")
       .values(

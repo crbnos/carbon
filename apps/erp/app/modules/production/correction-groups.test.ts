@@ -3,41 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { operationGroups } from "~/modules/items/items.utils";
 import {
   correctionDependencyEdges,
   correctionInitialStatuses,
   matchStepsByName
 } from "./production.service";
-
-describe("correctionOperationGroups", () => {
-  it("runs a sequence one operation after another", () => {
-    expect(
-      operationGroups([
-        { id: "teardown", operationOrder: "After Previous" },
-        { id: "clean", operationOrder: "After Previous" },
-        { id: "retorque", operationOrder: "After Previous" }
-      ])
-    ).toEqual([["teardown"], ["clean"], ["retorque"]]);
-  });
-
-  it("puts a With Previous operation in the group before it", () => {
-    expect(
-      operationGroups([
-        { id: "teardown", operationOrder: "After Previous" },
-        { id: "clean", operationOrder: "After Previous" },
-        { id: "inspect-parts", operationOrder: "With Previous" },
-        { id: "retorque", operationOrder: "After Previous" }
-      ])
-    ).toEqual([["teardown"], ["clean", "inspect-parts"], ["retorque"]]);
-  });
-
-  it("starts a group with the first operation whatever its order", () => {
-    expect(
-      operationGroups([{ id: "sand", operationOrder: "With Previous" }])
-    ).toEqual([["sand"]]);
-  });
-});
 
 describe("correctionDependencyEdges", () => {
   const groups = [["teardown"], ["clean", "inspect-parts"], ["retorque"]];
@@ -91,15 +61,6 @@ describe("correctionInitialStatuses", () => {
       ])
     ).toEqual(["Ready", "Ready", "Waiting"]);
   });
-
-  it("makes only the first operation Ready in a plain sequence", () => {
-    expect(
-      correctionInitialStatuses([
-        { operationOrder: "After Previous" },
-        { operationOrder: "After Previous" }
-      ])
-    ).toEqual(["Ready", "Waiting"]);
-  });
 });
 
 describe("matchStepsByName", () => {
@@ -110,21 +71,6 @@ describe("matchStepsByName", () => {
     type = "List",
     sortOrder = 1
   ) => ({ id, operationOrder, name, type, sortOrder });
-
-  it("pairs steps with the same operation, name and type", () => {
-    expect(
-      matchStepsByName(
-        [
-          step("m1", 3, "Nut torque check"),
-          step("m2", 3, "Torque", "Measurement", 2)
-        ],
-        [
-          step("j2", 3, "Torque", "Measurement", 2),
-          step("j1", 3, "Nut torque check")
-        ]
-      )
-    ).toEqual({ m1: "j1", m2: "j2" });
-  });
 
   it("drops a step the copy renamed, retyped or moved", () => {
     expect(

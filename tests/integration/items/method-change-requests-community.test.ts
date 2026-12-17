@@ -8,7 +8,7 @@
 // in the database matches nothing, so saves stay direct
 // (.ai/specs/implemented/2026-12-10-method-change-requests.md).
 
-import { seed, USER } from "@tests/helpers/company";
+import { seed, unwrap, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import * as items from "~/modules/items/items.server";
 
@@ -84,12 +84,12 @@ test("without the approval rules feature, a rule on the item matches nothing and
     changes
   });
 
-  expect(submitted.error).toMatchObject({
+  expect(submitted.isErr() && submitted.error).toMatchObject({
     category: "rule",
     message: "This method needs no approval. Save the change instead."
   });
-  expect(saved.error).toBeNull();
-  expect(saved.data).toMatchObject({ ok: true, revision: 1 });
+  unwrap(saved);
+  expect(saved.isOk() && saved.value).toMatchObject({ ok: true, revision: 1 });
   expect(
     await db
       .selectFrom("methodOperation")

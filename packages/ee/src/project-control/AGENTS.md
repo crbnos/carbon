@@ -17,7 +17,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects/projects.stop-work \
 ```
 
 - On Hold takes no new hours: `tests/integration/people/save-timesheet-entry.test.ts`.
-- Browser flows: none. They are run by hand, so a rule proven only there can break unseen.
+- Browser flows: none. Browser tests run in CI only on demand (a `/e2e` comment), so a rule proven only there can break unseen.
 
 ## Rules no test proves yet
 

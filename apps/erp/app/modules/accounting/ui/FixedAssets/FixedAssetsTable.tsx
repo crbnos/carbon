@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  Badge,
+  HStack,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
@@ -36,6 +38,7 @@ import {
   type fixedAssetStatuses,
   visibleFixedAssetStatuses
 } from "../../accounting.models";
+import { fixedAssetInServiceDate } from "../../accounting.utils";
 import type { FixedAssetListItem } from "../../types";
 import FixedAssetStatus from "./FixedAssetStatus";
 
@@ -98,11 +101,19 @@ const FixedAssetsTable = memo(
           accessorKey: "status",
           header: t`Status`,
           cell: ({ row }) => (
-            <FixedAssetStatus
-              status={
-                row.original.status as (typeof fixedAssetStatuses)[number]
-              }
-            />
+            <HStack spacing={2}>
+              <FixedAssetStatus
+                status={
+                  row.original.status as (typeof fixedAssetStatuses)[number]
+                }
+              />
+              {row.original.status === "Active" &&
+                !fixedAssetInServiceDate(row.original) && (
+                  <Badge variant="outline">
+                    <Trans>Not in service</Trans>
+                  </Badge>
+                )}
+            </HStack>
           ),
           meta: {
             mobile: "P2",

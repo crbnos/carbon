@@ -32,8 +32,12 @@ jobs:
         env:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # GitHub can open a pull request without writing its refs/pull/N/head
+        # (seen when PR creation errored); the head commit is then fetched by
+        # its SHA, which its branch still holds.
         run: |
-          git fetch --no-tags origin "refs/pull/$PR/head"
+          git fetch --no-tags origin "refs/pull/$PR/head" ||
+            git fetch --no-tags origin "$HEAD_SHA"
           git -c user.name=react-doctor -c user.email=react-doctor@localhost \
             merge --no-ff --no-edit "$HEAD_SHA"
       - uses: millionco/react-doctor@v2

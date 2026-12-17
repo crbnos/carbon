@@ -6,7 +6,7 @@
 // server functions and the ERP (quality-disposition). Quantities round at THIS
 // persist boundary, so every caller inherits it.
 //
-// Convention (spec .ai/specs/2026-08-04-batch-split-identity-flip.md): on a
+// Convention (spec .ai/specs/implemented/2026-08-04-batch-split-identity-flip.md): on a
 // partial draw of quantity q from a parent batch, the PARENT KEEPS its id and
 // is decremented; a NEW child entity departs with q, tagged
 // "Split From Entity ID": parent.id. The Split activity records input

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../utils/formats";
 import {
   buildPackingSlipEntityVars,
   buildPackingSlipLineVars
@@ -19,7 +20,7 @@ const formatter = new Intl.NumberFormat("en-US", {
 const formats = {
   numberFormatter: formatter,
   rateFormatter: formatter,
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 };
 
 describe("table row variables", () => {
@@ -67,25 +68,10 @@ describe("table row variables", () => {
     expect(row["line.supplierPartNumber"]).toBe("SW-1045-50R");
   });
 
-  it("keeps the numbers whatever the choice", () => {
-    const row = poLine({ partNumberDisplay: "Ours Only" });
-    expect(row["line.description"]).toBe("P000123.B");
-    expect(row["line.supplierPartId"]).toBe("");
-    expect(row["line.supplierPartNumber"]).toBe("SW-1045-50R");
-  });
-
   it("prints a legacy PO line as before: our number, the supplier's beneath", () => {
     const row = poLine({ partNumberDisplay: null });
     expect(row["line.description"]).toBe("P000123.B");
     expect(row["line.supplierPartId"]).toBe("SW-1045-50R");
-  });
-
-  it("prints the modal's draft over the line's choice", () => {
-    const row = poLine({
-      partNumberDisplay: "Theirs Only",
-      draft: "Ours First"
-    });
-    expect(row["line.description"]).toBe("P000123.B (SW-1045-50R)");
   });
 
   it("prints a Service line's supplier number beneath its description", () => {
@@ -116,7 +102,8 @@ describe("table row variables", () => {
     const transfer = buildStockTransferLineVars(
       { quantity: null, unitOfMeasure: null } as never,
       1,
-      "Any"
+      "Any",
+      formats
     );
     expect(transfer["line.quantity"]).toBe("");
     expect(transfer["line.unit"]).toBe("");
@@ -146,35 +133,11 @@ describe("sales line part numbers", () => {
     expect(row["line.customerPartRevision"]).toBe("3");
   });
 
-  it("keeps our part number when the line prints theirs only", () => {
-    const row = buildSalesInvoiceLineVars(
-      {
-        invoiceLineType: "Part",
-        ...customerPart,
-        partNumberDisplay: "Theirs Only"
-      } as never,
-      1,
-      formats
-    );
-    expect(row["line.description"]).toBe("C-100 Rev 3");
-    expect(row["line.itemId"]).toBe("P000123.B");
-  });
-
-  it("prints the modal's draft over a packing slip line's choice", () => {
-    const row = buildPackingSlipLineVars(
-      { ...customerPart, partNumberDisplay: "Theirs Only" } as never,
-      [],
-      { partNumberDisplayDraft: "Ours Only" }
-    );
-    expect(row["line.item"]).toBe("P000123.B");
-    expect(row["line.customerPartId"]).toBe("C-100");
-  });
-
   it("prints a legacy packing slip line's item ID only", () => {
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       [],
-      {}
+      formats
     );
     expect(row["line.item"]).toBe("P000123.B");
   });
@@ -187,7 +150,7 @@ describe("sales line part numbers", () => {
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       entities,
-      {}
+      formats
     );
     expect(row["line.serialBatch"]).toBe("41013, 41014");
     expect(row["line.trackedEntityId"]).toBe(

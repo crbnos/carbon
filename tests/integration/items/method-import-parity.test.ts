@@ -9,6 +9,7 @@
 // match. Runs against the local stack (database and PostgREST); skips without.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { unwrap } from "@tests/helpers/company";
 import { createMethodImport } from "@tests/helpers/method-import";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
@@ -132,7 +133,7 @@ describe("method import parity with the editors", () => {
         ...form,
         customFields: {}
       });
-      expect(result.error).toBeNull();
+      unwrap(result);
     }
 
     // What BillOfProcess posts after the process is picked (onProcessChange
@@ -181,8 +182,8 @@ describe("method import parity with the editors", () => {
         ...operation,
         customFields: {}
       });
-      expect(result.error).toBeNull();
-      operationIds.push(result.data!.id);
+      unwrap(result);
+      operationIds.push(result.unwrap().id);
     }
     const [machining, assembly] = operationIds as [string, string];
 
@@ -209,7 +210,7 @@ describe("method import parity with the editors", () => {
       const { id: _id, ...step } =
         await operationStepValidator.parseAsync(values);
       const result = await items.createMethodOperationStep(ctx, step);
-      expect(result.error).toBeNull();
+      unwrap(result);
     }
     {
       const { id: _id, ...tool } = await operationToolValidator.parseAsync({
@@ -218,7 +219,7 @@ describe("method import parity with the editors", () => {
         quantity: "1"
       });
       const result = await items.createMethodOperationTool(ctx, tool);
-      expect(result.error).toBeNull();
+      unwrap(result);
     }
     {
       const { id: _id, ...parameter } =
@@ -228,7 +229,7 @@ describe("method import parity with the editors", () => {
           value: "0.2"
         });
       const result = await items.createMethodOperationParameter(ctx, parameter);
-      expect(result.error).toBeNull();
+      unwrap(result);
     }
 
     // --- the import, the same content as a CSV ----------------------------

@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { inngest } from "@carbon/jobs/inngest";
+import type { Events } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
+import { staticSchema } from "inngest";
 import { snapshotMakeMethod } from "~/modules/items/items.service";
 import { getDatabaseClient } from "~/services/database.server";
 
@@ -21,9 +23,12 @@ export const methodSnapshotBackfillFunction = inngest.createFunction(
   {
     id: "method-snapshot-backfill",
     retries: 3,
-    concurrency: { limit: 1, key: "event.data.companyId" }
+    concurrency: { limit: 1, key: "event.data.companyId" },
+    triggers: {
+      event: "carbon/method-snapshot-backfill",
+      schema: staticSchema<Events["carbon/method-snapshot-backfill"]["data"]>()
+    }
   },
-  { event: "carbon/method-snapshot-backfill" },
   async ({ event, step }) => {
     const { companyId, userId } = event.data;
 

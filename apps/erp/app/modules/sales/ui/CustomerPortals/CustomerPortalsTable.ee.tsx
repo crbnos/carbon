@@ -79,12 +79,12 @@ const CustomerPortalsTable = memo(
           cell: ({ row }) => {
             const portalUrl = `${appUrl}/share/customer/${row.original.id}`;
             return (
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <a
                   href={portalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono underline"
+                  className="min-w-0 truncate font-mono underline"
                 >
                   {portalUrl}
                 </a>

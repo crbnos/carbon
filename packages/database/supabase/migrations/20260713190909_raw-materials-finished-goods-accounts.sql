@@ -11,7 +11,7 @@
 -- reader (TypeScript and PL/pgSQL) fails loudly instead of silently posting to
 -- a legacy account.
 --
--- Spec: .ai/specs/2026-07-13-raw-materials-finished-goods-accounts.md
+-- Spec: .ai/specs/implemented/2026-07-13-raw-materials-finished-goods-accounts.md
 
 -- ============================================================
 -- Step 1: Insert "Finished Goods" (1220) for every companyGroup

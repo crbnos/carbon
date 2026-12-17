@@ -112,6 +112,11 @@ const toUnits = (parts: ScrappableGroup[]): Unit[] =>
     ];
   });
 
+/** Whether a tile is the material's: its own stock, or a serial or batch used for it. */
+const isOf = (unit: Unit, materialId: string) =>
+  unit.part.materialIds.includes(materialId) ||
+  unit.entity?.materialId === materialId;
+
 /**
  * Opens the Scrap parts dialog for an operation, from any MES view: `open()`
  * from a menu, `open(materialId)` from a part's row to start on that part.
@@ -159,19 +164,18 @@ function useScrapTicket(
     const all = toUnits(parts ?? []);
     if (!focusMaterialId) return all;
     // The part it was opened from comes first.
-    const focused = (u: Unit) =>
-      u.part.materialIds.includes(focusMaterialId) ||
-      u.entity?.materialId === focusMaterialId;
+    const focused = (u: Unit) => isOf(u, focusMaterialId);
     return [...all.filter(focused), ...all.filter((u) => !focused(u))];
   }, [parts, focusMaterialId]);
-  // Opened from an untracked part's row, that part starts at 1.
-  const startKey =
-    focusMaterialId &&
-    units[0]?.kind === "count" &&
-    units[0].part.materialIds.includes(focusMaterialId)
-      ? units[0].key
-      : null;
-  const countOf = (key: string) => counts[key] ?? (key === startKey ? 1 : 0);
+  // Opened from a part's row, that part starts at 1: its untracked stock, or
+  // its only serial or batch. With several, the operator picks the ruined one.
+  const own = focusMaterialId
+    ? units.filter((u) => isOf(u, focusMaterialId))
+    : [];
+  const start =
+    own.find((u) => u.kind === "count") ?? (own.length === 1 ? own[0] : null);
+  const countOf = (key: string) =>
+    counts[key] ?? (key === start?.key ? Math.min(1, start.max ?? 1) : 0);
   const setCount = (unit: Unit, value: number) =>
     setCounts((prev) => ({
       ...prev,
@@ -206,7 +210,8 @@ function useScrapTicket(
           quantity: countOf(u.key)
         }
   );
-  const anyTracked = counted.some((u) => u.entity);
+  // A tracked part scrapped by count also needs its replacement scanned in.
+  const anyTracked = counted.some((u) => u.entity || u.part.isTracked);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
 
   return { units, countOf, setCount, tap, counted, lines, anyTracked, total };
@@ -728,10 +733,14 @@ function PartTile({
       <span className="mt-1 truncate text-lg font-semibold">
         {part.readableId}
       </span>
-      <span className="truncate text-sm text-muted-foreground">
+      {/* The description tells similar part numbers apart: two lines before it clips. */}
+      <span
+        title={part.name}
+        className="line-clamp-2 break-words text-sm leading-snug text-muted-foreground"
+      >
         {part.name}
       </span>
-      <span className="truncate text-sm tabular-nums text-muted-foreground">
+      <span className="break-words text-sm tabular-nums text-muted-foreground">
         <UnitMeta unit={unit} />
       </span>
       {kit && (
@@ -778,9 +787,14 @@ function TicketLine({
     <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-card p-2 pl-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-semibold">{unit.part.readableId}</span>
-        <span className="truncate text-sm text-muted-foreground">
-          {unit.entity ? <UnitMeta unit={unit} /> : unit.part.name}
+        <span className="break-words text-sm text-muted-foreground">
+          {unit.part.name}
         </span>
+        {unit.entity && (
+          <span className="break-words text-sm tabular-nums text-muted-foreground">
+            <UnitMeta unit={unit} />
+          </span>
+        )}
       </div>
       {unit.kind === "serial" ? (
         <IconButton

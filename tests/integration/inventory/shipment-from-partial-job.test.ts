@@ -16,9 +16,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -121,7 +121,7 @@ describe("shipment from a partly built job", () => {
     const jobId = `${f.prefix}-${key}-job`;
     const salesOrderId = `${f.prefix}-${key}-so`;
     let salesOrderLineId = "";
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -206,7 +206,7 @@ describe("shipment from a partly built job", () => {
         `${f.prefix}-${key}-te-${index}`
       ])
     );
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values(
@@ -253,7 +253,7 @@ describe("shipment from a partly built job", () => {
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     projectId = `${f.prefix}-project`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("project")
         .values({
@@ -287,7 +287,7 @@ describe("shipment from a partly built job", () => {
     );
     batch = await seedScenario("batch", batchLots, 3, "Batch");
     // The mixed order also ships an untracked part from stock.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const itemId = `${f.prefix}-untracked-item`;
       await trx
         .insertInto("item")
@@ -592,13 +592,13 @@ describe("shipment from a partly built job", () => {
       field: "shippedQuantity",
       value: "3"
     });
-    expect(raised.error).toBeNull();
+    expect(raised).toBeOk();
 
     const result = await inventory.postShipment(ctx, {
       shipmentId: shipment.id,
       acknowledged: true
     });
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     const header = await f.db
       .selectFrom("shipment")
       .select(["status", "updatedAt"])
@@ -632,7 +632,7 @@ describe("shipment from a partly built job", () => {
       operationContext(client),
       { shipmentLineId: line.id }
     );
-    expect(deleted.error).toBeNull();
+    expect(deleted).toBeOk();
     expect(await unit(lineDelete, "SN-G1")).toMatchObject({ tagged: false });
   });
 
@@ -651,7 +651,7 @@ describe("shipment from a partly built job", () => {
     const deleted = await inventory.deleteShipment(operationContext(client), {
       shipmentId: shipment.id
     });
-    expect(deleted.error).toBeNull();
+    expect(deleted).toBeOk();
     expect(await unit(shipmentDelete, "SN-H1")).toMatchObject({
       tagged: false
     });

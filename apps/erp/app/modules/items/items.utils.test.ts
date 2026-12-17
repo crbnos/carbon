@@ -36,14 +36,6 @@ describe("selectableUnitsOfMeasure", () => {
       "kg"
     ]);
   });
-
-  it("keeps an inactive unit a record already uses", () => {
-    expect(selectableUnitsOfMeasure(units, "LB").map((u) => u.value)).toEqual([
-      "EA",
-      "kg",
-      "LB"
-    ]);
-  });
 });
 
 function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {

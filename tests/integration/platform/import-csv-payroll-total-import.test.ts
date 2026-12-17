@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { insertCompany, seed } from "@tests/helpers/company";
+import { insertCompany, seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -33,7 +33,7 @@ test("a re-import of the same period updates the row and does not add a second",
   const prefix = testId();
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await insertCompany(trx, {
       prefix,

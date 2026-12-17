@@ -12,7 +12,10 @@ import {
   SESSION_HEARTBEAT_MS,
   SESSION_IDLE_LOCK_MS
 } from "@carbon/auth";
-import { getCarbonForRequest } from "@carbon/auth/client.server";
+import {
+  getCarbonForRequest,
+  getCarbonServiceRole
+} from "@carbon/auth/client.server";
 import { getCompanyId, setCompanyId } from "@carbon/auth/company.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import {
@@ -97,6 +100,7 @@ import {
   employeeCompaniesOf,
   getEmployeeCompanies
 } from "~/modules/settings/settings.service";
+import { integrationsForShell } from "~/modules/settings/settings.utils";
 import {
   getAppShell,
   getCustomFieldsSchemas,
@@ -222,16 +226,39 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return null;
   });
 
+  // Which integrations are set up, past RLS: see `integrationsForShell`.
+  const installedIntegrations = getCarbonServiceRole()
+    .from("companyIntegration")
+    .select("*")
+    .eq("companyId", companyId)
+    .then(({ data, error }) => {
+      if (error) {
+        log.error("Failed to read the company's integrations", {
+          companyId,
+          error
+        });
+      }
+      return data;
+    });
+
   // Parallelize all requests
-  const [shell, stripeCustomer, plan, customFields, claims, itarCertification] =
-    await Promise.all([
-      shellPromise,
-      getStripeCustomerByCompanyId(companyId, userId),
-      getPlan(client, companyId),
-      getCustomFieldsSchemas(client, { companyId }),
-      getUserClaims(userId, companyId),
-      itarCertificationPromise
-    ]);
+  const [
+    shell,
+    stripeCustomer,
+    plan,
+    customFields,
+    claims,
+    itarCertification,
+    installed
+  ] = await Promise.all([
+    shellPromise,
+    getStripeCustomerByCompanyId(companyId, userId),
+    getPlan(client, companyId),
+    getCustomFieldsSchemas(client, { companyId }),
+    getUserClaims(userId, companyId),
+    itarCertificationPromise,
+    installedIntegrations
+  ]);
 
   // The same shapes the nine separate reads returned, so what follows reads as
   // it did. A failed shell read fails each of them, as each could before.
@@ -243,10 +270,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const integrations = read(shell.data?.companyIntegrations);
   // Whether documents can be emailed, settled once for every
   // `integrations.has("email")` (withEmailDelivery).
-  const companyIntegrations = withEmailDelivery(
-    integrations.data ?? [],
-    companyId,
-    SERVER_MAIL_CONFIGURED
+  // Email's state comes from the full row (its provider and account), so it
+  // is settled before a row the user can't read loses its settings. Without
+  // the system read, the user's own rows are all there is, as before.
+  const readableIntegrationIds = new Set(
+    (integrations.data ?? []).map((integration) => integration.id)
+  );
+  const companyIntegrations = integrationsForShell(
+    withEmailDelivery(
+      installed ?? integrations.data ?? [],
+      companyId,
+      SERVER_MAIL_CONFIGURED
+    ),
+    readableIntegrationIds
   );
   const companySettings = read(shell.data?.companySettings ?? undefined);
   const savedViews = read(shell.data?.savedViews);

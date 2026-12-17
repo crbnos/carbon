@@ -9,6 +9,7 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   approvalRequestStatus,
   changeOrderStatus,
@@ -21,7 +22,6 @@ import {
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import { isInternalEmail } from "@carbon/utils/const";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { getPurchaseOrderStatus } from "@carbon/utils/status";
 import { sanitize } from "@carbon/utils/supabase";
@@ -31,7 +31,10 @@ import { companyHasFeature } from "../plan.server";
 import {
   adminApprovalApproverIds,
   adminApprovedDocumentTypes,
-  type approvalDocumentType
+  type approvalDocumentType,
+  type RuleApprover,
+  type RuleApproverField,
+  ruleApproverFieldErrors
 } from "./models";
 import type {
   ApprovalFilters,
@@ -1455,18 +1458,24 @@ export async function rejectRequest(
   }
 }
 
+type RuleApproverRefusal = {
+  message: string;
+  fieldErrors: Partial<Record<RuleApproverField, string>>;
+};
+
 // Approvers are user or group ids from the form, and the callers write with the
-// service role: prove each one is a member / group of the rule's company, or a
-// rule could name another tenant's users as approvers of this company's
-// documents. `approverGroupIds` mixes groups and individuals.
-async function approversBelongToCompany(
+// service role: prove each group is the rule's company's, and each person one
+// of its employees who can approve today (`canApproveByRule`). Otherwise a rule
+// could name another tenant's users, or a request could wait on someone who
+// cannot sign in. `approverGroupIds` mixes groups and individuals.
+async function refuseRuleApprovers(
   client: SupabaseClient<Database>,
   companyId: string,
   rule: {
     approverGroupIds?: string[] | null;
     defaultApproverId?: string | null;
   }
-): Promise<boolean> {
+): Promise<RuleApproverRefusal | null> {
   const approverIds = [...new Set(rule.approverGroupIds ?? [])];
   const userIds = [
     ...new Set(
@@ -1475,9 +1484,9 @@ async function approversBelongToCompany(
       )
     )
   ];
-  if (userIds.length === 0) return true;
+  if (userIds.length === 0) return null;
 
-  const [groups, employees] = await Promise.all([
+  const [groups, employees, users] = await Promise.all([
     approverIds.length > 0
       ? client
           .from("group")
@@ -1487,20 +1496,55 @@ async function approversBelongToCompany(
       : Promise.resolve({ data: [] as { id: string }[], error: null }),
     client
       .from("employee")
-      .select("id")
+      .select("id, active")
       .in("id", userIds)
-      .eq("companyId", companyId)
+      .eq("companyId", companyId),
+    client
+      .from("user")
+      .select("id, fullName, email, active, isConsoleOperator")
+      .in("id", userIds)
   ]);
-  if (groups.error || employees.error) return false;
+  const readError = groups.error ?? employees.error ?? users.error;
+  if (readError) {
+    logger.error("Failed to read an approval rule's approvers", {
+      companyId,
+      error: readError
+    });
+    return { message: "Failed to check the approvers", fieldErrors: {} };
+  }
 
-  const groupIds = new Set((groups.data ?? []).map((g) => g.id));
-  const employeeIds = new Set((employees.data ?? []).map((e) => e.id));
-  return (
-    approverIds.every((id) => groupIds.has(id) || employeeIds.has(id)) &&
-    (!rule.defaultApproverId || employeeIds.has(rule.defaultApproverId))
+  const usersById = new Map((users.data ?? []).map((u) => [u.id, u]));
+  const people = new Map<string, RuleApprover>();
+  for (const employee of employees.data ?? []) {
+    const user = usersById.get(employee.id);
+    people.set(employee.id, {
+      name: user?.fullName || user?.email || employee.id,
+      active: employee.active && user?.active === true,
+      isConsoleOperator: user?.isConsoleOperator ?? false
+    });
+  }
+
+  const fieldErrors = ruleApproverFieldErrors(
+    rule,
+    new Set((groups.data ?? []).map((g) => g.id)),
+    people
   );
+  if (Object.keys(fieldErrors).length === 0) return null;
+  logger.warning("Approval rule names approvers who cannot approve", {
+    companyId,
+    fieldErrors
+  });
+  return { message: Object.values(fieldErrors).join(". "), fieldErrors };
 }
 
+/**
+ * Creates or updates an approval rule.
+ *
+ * @returns The saved rule's id, or an error. A `RuleApproverRefusal` error
+ * names the approver fields to correct: someone outside the company, a
+ * pending invitee, a deactivated person or a Console Operator account.
+ * @throws EntitlementError when the company's plan has no approval rules.
+ */
 export async function upsertApprovalRule(
   client: SupabaseClient<Database>,
   rule: UpsertApprovalRuleInput
@@ -1521,15 +1565,12 @@ export async function upsertApprovalRule(
 
     await requireEntitlement(client, existing.data.companyId, "APPROVAL_RULES");
 
-    if (
-      !(await approversBelongToCompany(client, existing.data.companyId, rule))
-    ) {
-      logger.error("Approval rule names approvers outside the company", {
-        companyId: existing.data.companyId,
-        ruleId: rule.id
-      });
-      return { data: null, error: { message: "Approver not found" } };
-    }
+    const refusal = await refuseRuleApprovers(
+      client,
+      existing.data.companyId,
+      rule
+    );
+    if (refusal) return { data: null, error: refusal };
     if (!(await ruleItemInCompany(client, existing.data.companyId, rule))) {
       return { data: null, error: { message: "Item not found" } };
     }
@@ -1546,12 +1587,8 @@ export async function upsertApprovalRule(
 
   await requireEntitlement(client, rule.companyId, "APPROVAL_RULES");
 
-  if (!(await approversBelongToCompany(client, rule.companyId, rule))) {
-    logger.error("Approval rule names approvers outside the company", {
-      companyId: rule.companyId
-    });
-    return { data: null, error: { message: "Approver not found" } };
-  }
+  const refusal = await refuseRuleApprovers(client, rule.companyId, rule);
+  if (refusal) return { data: null, error: refusal };
   if (!(await ruleItemInCompany(client, rule.companyId, rule))) {
     return { data: null, error: { message: "Item not found" } };
   }
@@ -1607,7 +1644,7 @@ function withRuleItemScope<T extends UpsertApprovalRuleInput>(
 function withMethodChangeRuleConflict<
   R extends { data: unknown; error: unknown }
 >(result: R): R | { data: null; error: { message: string } } {
-  if (isUniqueViolation(result.error)) {
+  if (classify(result.error)?.kind === "duplicate") {
     return {
       data: null,
       error: { message: "This item already has a method change rule" }
