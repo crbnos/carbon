@@ -1418,9 +1418,6 @@ msgstr "{percent} kommissioniert"
 msgid "{percentage}%"
 msgstr "{percentage}%"
 
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {Periode} other {Perioden}}"
-
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# Personentag} other {# Personentage}}"
 
@@ -4010,6 +4007,9 @@ msgstr "Alle"
 msgid "All {0} cells tie out"
 msgstr "Alle {0} Zellen gleichen sich ab"
 
+msgid "All {remainingPeriods}"
+msgstr "Alle {remainingPeriods}"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "Alle {total} Phasen sind erledigt. Gute Arbeit – Ihr Team ist einsatzbereit."
 
@@ -4094,12 +4094,6 @@ msgstr "Alle offenen Fertigungsaufträge"
 
 msgid "All Others"
 msgstr "Alle anderen"
-
-msgid "All remaining"
-msgstr "Alle übrigen"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "Alle verbleibenden Beträge aus jeder Periode werden in einer Rechnung zusammengefasst."
 
 msgid "All returnable lines"
 msgstr "Alle rückgabefähigen Positionen"
@@ -7536,9 +7530,6 @@ msgstr "Auf WIP belastet"
 msgid "Charges"
 msgstr "Belastungen"
 
-msgid "Charges invoice"
-msgstr "Entgeltrechnung"
-
 msgid "Charging"
 msgstr "Belastung"
 
@@ -9634,6 +9625,9 @@ msgstr "Besetzung"
 msgid "Coverage changed"
 msgstr "Abdeckung geändert"
 
+msgid "Covers"
+msgstr "Abdeckung"
+
 msgid "CPI"
 msgstr "KPI"
 
@@ -9729,8 +9723,8 @@ msgstr "Änderungsmitteilung erstellen"
 msgid "Create Contract"
 msgstr "Vertrag erstellen"
 
-msgid "Create Draft Invoice"
-msgstr "Rechnungsentwurf erstellen"
+msgid "Create Draft"
+msgstr "Entwurf erstellen"
 
 msgid "Create element"
 msgstr "Element erstellen"
@@ -12129,8 +12123,8 @@ msgstr "Täglich werden Entwürfe von Eingangsrechnungen für fällige Zahlungen
 msgid "Draft Request"
 msgstr "Anfrage im Entwurf"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "Als Entwurf angelegt am <0/>. Bis dahin wird nichts gespeichert."
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "Als Entwurf erstellt durch den täglichen Lauf am <0/>. Bis dahin wird nichts gespeichert."
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "Entwirft eine Gutschrift für die bereits fakturierte Zeit nach dem Enddatum."
@@ -12760,6 +12754,9 @@ msgstr "Prüfplan bearbeiten"
 msgid "Edit invoice document"
 msgstr "Rechnungsdokument bearbeiten"
 
+msgid "Edit invoice template"
+msgstr "Rechnungsvorlage bearbeiten"
+
 msgid "Edit Item Group"
 msgstr "Artikelgruppe bearbeiten"
 
@@ -12982,6 +12979,12 @@ msgstr "Steuerkode bearbeiten"
 
 msgid "Edit Tax Registration"
 msgstr "Steuerregistrierung bearbeiten"
+
+msgid "Edit template"
+msgstr "Vorlage bearbeiten"
+
+msgid "Edit Template"
+msgstr "Vorlage bearbeiten"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Bearbeiten Sie die Regel, um das Flag \"Applies to all\" zu entfernen"
@@ -13752,6 +13755,9 @@ msgstr "Jeder Test im Umfang wird in Ihrem konfigurierten System mit Ihren Daten
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "Jede in einer Periode gebuchte Rechnungs- und Gutschriftsposition, mit Hauptbuchabstimmung"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "Jede Rechnung, die dieser Vertrag als Entwurf erstellt, verwendet diese Vorlage."
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Alle Fertigungsaufträge von {name} sind fertiggestellt. Ist es erledigt?"
@@ -17125,6 +17131,9 @@ msgstr "Rechnung gebucht und über Stripe versendet"
 msgid "Invoice posted to the GL"
 msgstr "Rechnung im Hauptbuch gebucht"
 
+msgid "Invoice preview"
+msgstr "Rechnungsvorschau"
+
 msgid "Invoice Rate"
 msgstr "Wechselkurs der Rechnung"
 
@@ -17154,9 +17163,6 @@ msgstr "Rechnungslieferant-Standort"
 
 msgid "Invoice Supplier Location"
 msgstr "Rechnungslieferant-Standort"
-
-msgid "Invoice the next"
-msgstr "Nächste abrechnen"
 
 msgid "Invoice Total"
 msgstr "Rechnungssumme"
@@ -17208,6 +17214,9 @@ msgstr "Rechnungen werden automatisch an ihrem Rechnungsdatum entworfen. Verwend
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "Rechnungen werden zur Überprüfung entworfen und manuell gebucht."
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "Rechnungen werden als Entwurf erstellt, sobald der Vertrag aktiv ist."
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "Rechnungen werden automatisch entworfen, gebucht und per E-Mail versendet."
@@ -17434,8 +17443,14 @@ msgstr "Dies löscht diese Bestellung samt allen Positionen dauerhaft, unabhäng
 msgid "It shows with no hours until you add some."
 msgstr "Es wird ohne Stunden angezeigt, bis Sie einige hinzufügen."
 
-msgid "It stays a draft for you to post."
-msgstr "Sie bleibt als Entwurf bestehen, damit Sie sie buchen können."
+msgid "It stays a draft until you post it."
+msgstr "Sie bleibt ein Entwurf, bis Sie sie buchen."
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "Sie bleibt ein Entwurf, bis Sie sie buchen. Sie benötigt eine Überprüfung:"
+
+msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
+msgstr "Sie bleibt ein Entwurf, bis Sie sie buchen. Um Rechnungen einzuplanen, stellen Sie bei der Fakturierung des Vertrags ein, dass sie gebucht werden."
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Es wurde entfernt, nachdem diese Seite geladen wurde. Laden Sie die Seite neu und versuchen Sie es erneut."
@@ -20862,6 +20877,9 @@ msgstr "Nächste Kalibrierung"
 msgid "Next Calibration Date"
 msgstr "Nächstes Kalibrierungsdatum"
 
+msgid "Next charges invoice"
+msgstr "Nächste Gebührenrechnung"
+
 msgid "Next column"
 msgstr "Nächste Spalte"
 
@@ -20912,6 +20930,9 @@ msgstr "Nächste Seite"
 
 msgid "Next Payment:"
 msgstr "Nächste Zahlung:"
+
+msgid "Next rent invoice"
+msgstr "Nächste Mietrechnung"
 
 msgid "Next Sequence"
 msgstr "Nächster Nummernkreis"
@@ -21440,6 +21461,9 @@ msgstr "Keine Rechnungen geplant."
 
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "Keine Rechnungen geplant. Fügen Sie eine hinzu, um diese Positionen zu fakturieren."
+
+msgid "No invoices yet."
+msgstr "Noch keine Rechnungen."
 
 msgid "No issue types configured"
 msgstr "Keine Problemtypen konfiguriert"
@@ -22053,9 +22077,6 @@ msgstr "Keine nicht gebuchten Dokumente mit Datum vor dem Übergangsdatum"
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "Keine nicht gestarteten, nicht gechargten Arbeitsgänge auf diesem Verfahren an diesem Standort."
-
-msgid "No upcoming invoice."
-msgstr "Keine anstehende Rechnung."
 
 msgid "No value"
 msgstr "Kein Wert"
@@ -22762,6 +22783,9 @@ msgstr "Eine CSV pro angefallene Kostenvorgabe. Die Zeitpläne D, F, J, M, N und
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "Ein Workflow-Durchlauf, aufgezeichnet Schritt für Schritt mit den Werten, die jeder Schritt verwendet und erzeugt, ausgeführt mit den Berechtigungen des Verantwortlichen des Workflows."
 
+msgid "One invoice for the next periods of every unit."
+msgstr "Eine Rechnung für die nächsten Zeiträume jeder Einheit."
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Ein Element einer Projektstruktur, typisiert als System, Anforderung, Funktion, Aufgabe, Testfall oder Parameter, mit einer lesbaren ID wie ST-12: der Projektidentifikator und eine Sequenznummer."
 
@@ -23070,6 +23094,9 @@ msgstr "Im MES öffnen"
 
 msgid "Open in Onshape"
 msgstr "In Onshape öffnen"
+
+msgid "Open Invoice"
+msgstr "Rechnung öffnen"
 
 msgid "Open Issues"
 msgstr "Offene Probleme"
@@ -24304,6 +24331,9 @@ msgstr "Periode entsperrt"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "Periodischer Abschreibungsaufwand für Anlagegüter"
 
+msgid "Periods"
+msgstr "Zeiträume"
+
 msgid "Periods to invoice"
 msgstr "Abzurechnende Perioden"
 
@@ -24919,6 +24949,9 @@ msgstr "Bucht eine neue Buchung mit umgekehrtem Vorzeichen für alle Beträge zu
 msgid "Posts next run"
 msgstr "Wird beim nächsten Lauf gebucht"
 
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "Wird am {postDate} gebucht und gemäß der Fakturierung des Vertrags versendet."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Bucht die Rechnung und versendet sie über Ihr verbundenes Stripe-Konto mit einem Zahlungslink. Eine Rechnung für einen Kunden ohne verbundenen Stripe-Kunden wird gebucht und als nicht versendet markiert."
 
@@ -25024,14 +25057,16 @@ msgstr "Vorbeugende Instandhaltungspläne für Ihre Anlagen"
 msgid "Preview"
 msgstr "Vorschau"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "Vorschau {0}"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "„Vorschau“ und „Abbrechen“ lassen den Entwurf unverändert."
 
 msgid "Preview failed: {error}"
 msgstr "Vorschau fehlgeschlagen: {error}"
-
-msgid "Preview PDF"
-msgstr "PDF-Vorschau"
 
 msgid "Preview Quantity"
 msgstr "Vorschaumenge"
@@ -27306,9 +27341,6 @@ msgstr "Erneuerungsaufschlag (%)"
 msgid "Rent"
 msgstr "Miete"
 
-msgid "Rent invoice"
-msgstr "Mietrechnung"
-
 msgid "Rental"
 msgstr "Vermietung"
 
@@ -29064,6 +29096,9 @@ msgstr "Zeitplan"
 
 msgid "Schedule {schedule}"
 msgstr "Terminplan {schedule}"
+
+msgid "Schedule Invoice"
+msgstr "Rechnung einplanen"
 
 msgid "Schedule jobs against work-center capacity"
 msgstr "Fertigungsaufträge gegen Arbeitszellenkapazität terminieren"
@@ -33481,9 +33516,6 @@ msgstr "Die Rechnung für diese Zahlung wird an diesem Datum entworfen."
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "Die Rechnung ist gebucht, daher wird die Änderung zum Buchungsdatum der Rechnung auch auf dem Rundungskonto und den Verbindlichkeiten gebucht."
 
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "Die Rechnung bleibt ein Entwurf. Nichts wird gebucht oder per E-Mail versendet."
-
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "Die IRS-Wiederherstellungsperiode-Klasse für diesen Gegenstand nach MACRS (3, 5, 7, 10, 15, 20, 27,5, 39 Jahre)."
 
@@ -33748,6 +33780,9 @@ msgstr "Die neue Versionsnummer der Verfahrensanweisung"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Die nächste {departmentName} Arbeit an diesem Standort beginnt {nextWorkDate}."
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "Der nächste tägliche Lauf bucht sie und versendet sie gemäß der Fakturierung des Vertrags."
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Die nächste geplante Arbeit an diesem Standort beginnt {nextWorkDate}."
 
@@ -33898,6 +33933,9 @@ msgstr "Die Vorschau konnte nicht erstellt werden. Angezeigt wird die zuletzt er
 
 msgid "The preview could not be loaded."
 msgstr "Die Vorschau konnte nicht geladen werden."
+
+msgid "The preview could not be shown."
+msgstr "Die Vorschau konnte nicht angezeigt werden."
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Der Preis einer Stunde auf einer Zeit & Material-Position: der Satz der Position für den Mitarbeiter, andernfalls für die Personal-Kategorie, andernfalls der standardmäßige Abrechnungssatz der Personal-Kategorie, der am Tag gültig ist."
@@ -37516,9 +37554,6 @@ msgstr "Was tatsächlich je Teil für diesen Werkstoff zum Linienlager kommissio
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} ist was?"
 
-msgid "What is a period?"
-msgstr "Was ist eine Periode?"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "Was geleased wird, zum Beispiel Gabelstapler FL-12"
 
@@ -37662,6 +37697,9 @@ msgstr "Wenn diese Einstellung aktiviert ist, bleiben Einheiten mit der Entschei
 
 msgid "When expired stock is used"
 msgstr "Wenn abgelaufene Bestände verwendet werden"
+
+msgid "When it posts"
+msgstr "Buchungszeitpunkt"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "Wenn MRP dieses Teil für die Nachfrage des alten Teils nutzt"

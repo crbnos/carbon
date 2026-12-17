@@ -1682,7 +1682,7 @@
     {"name":"sales_insertQuote","classification":"WRITE","schema":"c6bdb7968d52","response":"9e29b49e1dc8","permission":"sales.quotes:create+view","paginates":false},
     {"name":"sales_insertSalesOrder","classification":"WRITE","schema":"996ea8448ecd","response":"dbfc22813350","permission":"sales.salesOrders:create+view","paginates":false},
     {"name":"sales_insertSalesReturnOrder","classification":"WRITE","schema":"926b528a8c24","response":"c32485518acd","permission":"sales.returns:create+view","paginates":false},
-    {"name":"sales_invoiceRentalAgreementPeriods","classification":"WRITE","schema":"6b4a4f1bb151","response":"none","permission":"all of invoicing.salesInvoices:Create+sales.rentalAgreements:Edit","paginates":false},
+    {"name":"sales_invoiceRentalAgreementPeriods","classification":"WRITE","schema":"d9d44bff7db6","response":"none","permission":"all of invoicing.salesInvoices:Create+sales.rentalAgreements:Edit","paginates":false},
     {"name":"sales_mapSalesRfqLines","classification":"WRITE","schema":"4ae629bfa52b","response":"2132422b3a2d","permission":"sales.rfqs:create+update+view","paginates":false},
     {"name":"sales_previewContractAmendment","classification":"WRITE","schema":"36d5cfe1f6e8","response":"351679e8ebb2","permission":"sales.serviceContracts:create+update+view","paginates":false},
     {"name":"sales_previewContractCancellation","classification":"WRITE","schema":"12250e803bc9","response":"3ce9eb1c5d28","permission":"sales.serviceContracts:create+update+view","paginates":false},

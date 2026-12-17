@@ -1418,9 +1418,6 @@ msgstr "{percent} picked"
 msgid "{percentage}%"
 msgstr "{percentage}%"
 
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {period} other {periods}}"
-
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# person-day} other {# person-days}}"
 
@@ -4010,6 +4007,9 @@ msgstr "All"
 msgid "All {0} cells tie out"
 msgstr "All {0} cells tie out"
 
+msgid "All {remainingPeriods}"
+msgstr "All {remainingPeriods}"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "All {total} phases are done. Nice work — your team is up and running."
 
@@ -4094,12 +4094,6 @@ msgstr "All open jobs"
 
 msgid "All Others"
 msgstr "All Others"
-
-msgid "All remaining"
-msgstr "All remaining"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "All remaining bills every period left in one invoice."
 
 msgid "All returnable lines"
 msgstr "All returnable lines"
@@ -7536,9 +7530,6 @@ msgstr "Charged to WIP"
 msgid "Charges"
 msgstr "Charges"
 
-msgid "Charges invoice"
-msgstr "Charges invoice"
-
 msgid "Charging"
 msgstr "Charging"
 
@@ -9634,6 +9625,9 @@ msgstr "Coverage"
 msgid "Coverage changed"
 msgstr "Coverage changed"
 
+msgid "Covers"
+msgstr "Covers"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -9729,8 +9723,8 @@ msgstr "Create Change Notice"
 msgid "Create Contract"
 msgstr "Create Contract"
 
-msgid "Create Draft Invoice"
-msgstr "Create Draft Invoice"
+msgid "Create Draft"
+msgstr "Create Draft"
 
 msgid "Create element"
 msgstr "Create element"
@@ -12129,8 +12123,8 @@ msgstr "Draft purchase invoices are created every day for the payments that are 
 msgid "Draft Request"
 msgstr "Draft Request"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "Drafted on <0/>. Nothing is saved until then."
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "Drafted by the daily run on <0/>. Nothing is saved until then."
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "Drafts a credit memo for the time already invoiced after the end date."
@@ -12760,6 +12754,9 @@ msgstr "Edit Inspection Plan"
 msgid "Edit invoice document"
 msgstr "Edit invoice document"
 
+msgid "Edit invoice template"
+msgstr "Edit invoice template"
+
 msgid "Edit Item Group"
 msgstr "Edit Item Group"
 
@@ -12982,6 +12979,12 @@ msgstr "Edit Tax Code"
 
 msgid "Edit Tax Registration"
 msgstr "Edit Tax Registration"
+
+msgid "Edit template"
+msgstr "Edit template"
+
+msgid "Edit Template"
+msgstr "Edit Template"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Edit the rule to remove the \"Applies to all\" flag"
@@ -13752,6 +13755,9 @@ msgstr "Every in-scope test passes in your configured system, with your data."
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "Every invoice and memo line posted in a period, with GL tie-out"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "Every invoice this agreement drafts uses it."
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Every job of {name} is complete. Is it done?"
@@ -17125,6 +17131,9 @@ msgstr "Invoice posted and sent via Stripe"
 msgid "Invoice posted to the GL"
 msgstr "Invoice posted to the GL"
 
+msgid "Invoice preview"
+msgstr "Invoice preview"
+
 msgid "Invoice Rate"
 msgstr "Invoice Rate"
 
@@ -17154,9 +17163,6 @@ msgstr "Invoice supplier location"
 
 msgid "Invoice Supplier Location"
 msgstr "Invoice Supplier Location"
-
-msgid "Invoice the next"
-msgstr "Invoice the next"
 
 msgid "Invoice Total"
 msgstr "Invoice Total"
@@ -17208,6 +17214,9 @@ msgstr "Invoices are drafted automatically on their invoice dates. Use this to d
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "Invoices are drafted for review and posted by hand."
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "Invoices are drafted once the agreement is active."
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "Invoices are drafted, posted and emailed automatically."
@@ -17434,8 +17443,14 @@ msgstr "It permanently deletes this purchase order and all of its lines, whateve
 msgid "It shows with no hours until you add some."
 msgstr "It shows with no hours until you add some."
 
-msgid "It stays a draft for you to post."
-msgstr "It stays a draft for you to post."
+msgid "It stays a draft until you post it."
+msgstr "It stays a draft until you post it."
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "It stays a draft until you post it. It needs review:"
+
+msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
+msgstr "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "It was removed after this page loaded. Reload the page and try again."
@@ -20862,6 +20877,9 @@ msgstr "Next Calibration"
 msgid "Next Calibration Date"
 msgstr "Next Calibration Date"
 
+msgid "Next charges invoice"
+msgstr "Next charges invoice"
+
 msgid "Next column"
 msgstr "Next column"
 
@@ -20912,6 +20930,9 @@ msgstr "Next page"
 
 msgid "Next Payment:"
 msgstr "Next Payment:"
+
+msgid "Next rent invoice"
+msgstr "Next rent invoice"
 
 msgid "Next Sequence"
 msgstr "Next Sequence"
@@ -21440,6 +21461,9 @@ msgstr "No invoices planned."
 
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "No invoices planned. Add one to bill these lines."
+
+msgid "No invoices yet."
+msgstr "No invoices yet."
 
 msgid "No issue types configured"
 msgstr "No issue types configured"
@@ -22053,9 +22077,6 @@ msgstr "No unposted documents dated before the cutover"
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "No unstarted, unbatched operations on this process at this location."
-
-msgid "No upcoming invoice."
-msgstr "No upcoming invoice."
 
 msgid "No value"
 msgstr "No value"
@@ -22762,6 +22783,9 @@ msgstr "One CSV per incurred cost schedule. Schedules D, F, J, M, N and O need d
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 
+msgid "One invoice for the next periods of every unit."
+msgstr "One invoice for the next periods of every unit."
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 
@@ -23070,6 +23094,9 @@ msgstr "Open in MES"
 
 msgid "Open in Onshape"
 msgstr "Open in Onshape"
+
+msgid "Open Invoice"
+msgstr "Open Invoice"
 
 msgid "Open Issues"
 msgstr "Open Issues"
@@ -24304,6 +24331,9 @@ msgstr "Period unlocked"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "Periodic depreciation expense for fixed assets"
 
+msgid "Periods"
+msgstr "Periods"
+
 msgid "Periods to invoice"
 msgstr "Periods to invoice"
 
@@ -24919,6 +24949,9 @@ msgstr "Posts a new entry with every amount negated, on the date you choose, and
 msgid "Posts next run"
 msgstr "Posts next run"
 
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "Posts on {postDate} and is sent as the agreement's Invoicing says."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 
@@ -25024,14 +25057,16 @@ msgstr "Preventive maintenance schedules for your equipment"
 msgid "Preview"
 msgstr "Preview"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "Preview {0}"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "Preview and Cancel leave your draft unchanged."
 
 msgid "Preview failed: {error}"
 msgstr "Preview failed: {error}"
-
-msgid "Preview PDF"
-msgstr "Preview PDF"
 
 msgid "Preview Quantity"
 msgstr "Preview Quantity"
@@ -27306,9 +27341,6 @@ msgstr "Renewal Uplift (%)"
 msgid "Rent"
 msgstr "Rent"
 
-msgid "Rent invoice"
-msgstr "Rent invoice"
-
 msgid "Rental"
 msgstr "Rental"
 
@@ -29064,6 +29096,9 @@ msgstr "Schedule"
 
 msgid "Schedule {schedule}"
 msgstr "Schedule {schedule}"
+
+msgid "Schedule Invoice"
+msgstr "Schedule Invoice"
 
 msgid "Schedule jobs against work-center capacity"
 msgstr "Schedule jobs against work-center capacity"
@@ -33481,9 +33516,6 @@ msgstr "The invoice for this payment is drafted on this date"
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "The invoice stays a draft. Nothing is posted or emailed."
-
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 
@@ -33748,6 +33780,9 @@ msgstr "The new version number of the procedure"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "The next {departmentName} work at this location starts {nextWorkDate}."
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "The next daily run posts it and sends it as the agreement's Invoicing says."
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "The next scheduled work at this location starts {nextWorkDate}."
 
@@ -33898,6 +33933,9 @@ msgstr "The preview could not be drawn. It shows the last one that was."
 
 msgid "The preview could not be loaded."
 msgstr "The preview could not be loaded."
+
+msgid "The preview could not be shown."
+msgstr "The preview could not be shown."
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
@@ -37516,9 +37554,6 @@ msgstr "What has actually been picked to lineside for this material, per part. A
 msgid "What is {translatedTerm}?"
 msgstr "What is {translatedTerm}?"
 
-msgid "What is a period?"
-msgstr "What is a period?"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "What is leased, for example Forklift FL-12"
 
@@ -37662,6 +37697,9 @@ msgstr "When enabled, units marked Scrap or Return to Supplier stay blocked afte
 
 msgid "When expired stock is used"
 msgstr "When expired stock is used"
+
+msgid "When it posts"
+msgstr "When it posts"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "When MRP starts using this part for the old part's demand"

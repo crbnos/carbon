@@ -1425,6 +1425,10 @@ export const path = {
 
         return generatePath(url);
       },
+      rentalInvoicePreview: (id: string, periods: number) =>
+        generatePath(
+          `${file}/rental-agreement/${id}/invoice-preview.pdf?periods=${periods}`
+        ),
       rentalNextInvoice: (id: string, invoice?: "rent" | "charges") =>
         generatePath(
           `${file}/rental-agreement/${id}/next-invoice.pdf${invoice ? `?invoice=${invoice}` : ""}`

@@ -9,28 +9,27 @@ import {
   AlertDescription,
   Button,
   cn,
-  HStack,
   Modal,
-  ModalBody,
   ModalContent,
   ModalDescription,
   ModalFooter,
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  VStack
+  useDebounce
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
+import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { parseDate } from "@internationalized/date";
-import { Plural, SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
-import { LuInfo, LuTriangleAlert } from "react-icons/lu";
+import { SelectOrdinal, Trans, useLingui } from "@lingui/react/macro";
+import { type ReactNode, useState } from "react";
+import { LuFilePen, LuTriangleAlert } from "react-icons/lu";
 import { useSpinDelay } from "spin-delay";
+import { useDocumentEditModal } from "~/components/DocumentEditModal";
 import { Hidden, NumberControlled, Submit } from "~/components/Form";
 import Money from "~/components/Money";
+import PdfPreview from "~/components/PdfPreview";
+import SegmentedControl from "~/components/SegmentedControl";
 import { useBaseCurrency, useCompanyToday } from "~/hooks";
 import { isAutomateDayHere } from "~/modules/invoicing/invoicing.utils";
 import {
@@ -39,12 +38,40 @@ import {
 } from "~/modules/sales/sales.models";
 import type { loader } from "~/routes/api+/rental-agreement.$id.invoice-preview";
 import { path } from "~/utils/path";
-import RentalInvoiceLinesTable from "./RentalInvoiceLinesTable";
-import type { RentalAgreement } from "./types";
+import type {
+  RentalAgreement,
+  RentalAgreementLine,
+  RentalBillingPeriod
+} from "./types";
 
-// The table dims only for a preview still loading after this long, as the
-// delivery date check does, so a fast answer never flickers.
+// A preview still loading after this long dims, as the delivery date check
+// does, so a fast answer never flickers.
 const SPINNER_DELAY_MS = 300;
+// Stepping through N renders one PDF, for where the stepping stops.
+const PDF_DEBOUNCE_MS = 400;
+
+type Outcome = "Draft" | "Schedule";
+
+/** Where the dialog starts: 1 while a Pending period is left, else 0 (the
+ *  due charges alone). A unit treated as a sale is never invoiced early, so
+ *  its periods do not count. */
+export function initialInvoicePeriods(
+  lines: RentalAgreementLine[],
+  periods: RentalBillingPeriod[]
+): number {
+  const saleLineIds = new Set(
+    lines
+      .filter((line) => line.lessorClassification === "Sale")
+      .map((line) => line.id)
+  );
+  const hasPendingPeriod = periods.some(
+    (period) =>
+      period.status === "Pending" &&
+      !period.isAdjustment &&
+      !saleLineIds.has(period.rentalAgreementLineId)
+  );
+  return hasPendingPeriod ? 1 : 0;
+}
 
 type RentalInvoiceModalProps = {
   open: boolean;
@@ -54,8 +81,9 @@ type RentalInvoiceModalProps = {
   initialPeriods: number;
 };
 
-/** Invoice the next N periods of an Active agreement as one Draft invoice.
- *  The body sits inside `ModalContent`, so N starts over on each open. */
+/** Invoice the next N periods of an Active agreement as one invoice: a draft
+ *  a person posts, or scheduled for the daily run to post on its due date.
+ *  The body sits inside `ModalContent`, so it starts over on each open. */
 export default function RentalInvoiceModal({
   open,
   onClose,
@@ -64,7 +92,10 @@ export default function RentalInvoiceModal({
   return (
     <Modal open={open} onOpenChange={(o) => !o && onClose()}>
       <ModalOverlay />
-      <ModalContent size="xxlarge" className="max-w-5xl">
+      <ModalContent
+        size="xxlarge"
+        className="flex h-[min(88dvh,860px)] max-w-6xl flex-col gap-0 overflow-hidden p-0"
+      >
         <RentalInvoiceBody {...props} onClose={onClose} />
       </ModalContent>
     </Modal>
@@ -77,10 +108,23 @@ function RentalInvoiceBody({
   onClose
 }: Omit<RentalInvoiceModalProps, "open">) {
   const baseCurrency = useBaseCurrency();
+  const today = useCompanyToday();
   const { t } = useLingui();
   const id = rentalAgreement.id!;
   const readableId = rentalAgreement.rentalAgreementId ?? "";
+  const currency = rentalAgreement.currencyCode ?? baseCurrency;
   const [periods, setPeriods] = useState(initialPeriods);
+  const [pdfPeriods, setPdfPeriods] = useState(initialPeriods);
+  const showPdfFor = useDebounce(setPdfPeriods, PDF_DEBOUNCE_MS);
+  const choosePeriods = (n: number) => {
+    setPeriods(n);
+    showPdfFor(n);
+  };
+  // Bumped when the template editor closes: the PDF reloads with its edits.
+  const [templateVersion, setTemplateVersion] = useState(0);
+  const template = useDocumentEditModal("rentalAgreementInvoice", id, () =>
+    setTemplateVersion((v) => v + 1)
+  );
 
   // A read keyed by its URL: a new N loads a new preview, and the last one
   // stays on screen while it loads.
@@ -91,153 +135,247 @@ function RentalInvoiceBody({
   // The shown preview may be for an earlier N; Create waits until it is for
   // this N, so the posted N and fromPeriodStart are the ones on screen.
   const isUpdating = preview.isFetching || preview.isPlaceholderData;
-  const showSpinner = useSpinDelay(isUpdating, {
-    delay: SPINNER_DELAY_MS
-  });
+  const showSpinner = useSpinDelay(isUpdating, { delay: SPINNER_DELAY_MS });
   const invoice = preview.data?.data ?? null;
   const errorMessage = preview.data?.error?.message;
   // Null on an open-ended agreement, which bills at most 12 periods ahead.
   const remainingPeriods = invoice?.remainingPeriods;
 
+  // The run posts it only under a mode that posts, and only without a hold.
+  const canSchedule = !!invoice?.postsOn;
+  const [chosen, setChosen] = useState<Outcome>("Schedule");
+  const outcome: Outcome = canSchedule ? chosen : "Draft";
+
+  const pdfSrc = `${path.to.file.rentalInvoicePreview(id, pdfPeriods)}&v=${templateVersion}`;
+
   return (
-    <ValidatedForm
-      validator={rentalEarlyInvoiceValidator}
-      method="post"
-      action={path.to.rentalAgreementInvoice(id)}
-      defaultValues={{ periods: initialPeriods }}
-    >
-      <ModalHeader>
-        <ModalTitle>
-          <Trans>Invoice {readableId}</Trans>
-        </ModalTitle>
-        <ModalDescription>
-          <EarlyInvoiceOutcome
-            postsOn={invoice?.postsOn ?? null}
-            holdReason={invoice?.holdReason ?? null}
-          />
-        </ModalDescription>
-      </ModalHeader>
-      <ModalBody>
+    <>
+      <ValidatedForm
+        validator={rentalEarlyInvoiceValidator}
+        method="post"
+        action={path.to.rentalAgreementInvoice(id)}
+        defaultValues={{ periods: initialPeriods, schedule: true }}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <ModalHeader className="border-b border-border px-6 py-4">
+          <ModalTitle>
+            <Trans>Invoice {readableId}</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>One invoice for the next periods of every unit.</Trans>
+          </ModalDescription>
+        </ModalHeader>
         <Hidden
           name="fromPeriodStart"
           value={invoice?.firstPeriodStart ?? ""}
         />
-        <VStack spacing={4}>
-          <HStack className="w-full flex-wrap">
-            <span className="text-sm">
-              <Trans>Invoice the next</Trans>
-            </span>
-            <div className="w-28">
-              <NumberControlled
-                name="periods"
-                aria-label={t`Periods to invoice`}
-                value={periods}
-                onChange={setPeriods}
-                minValue={initialPeriods === 0 ? 0 : 1}
-                maxValue={remainingPeriods ?? RENTAL_EARLY_INVOICE_MAX_PERIODS}
-              />
-            </div>
-            <span className="text-sm">
-              <Plural value={periods} one="period" other="periods" />
-            </span>
-            <BillingPeriodHelp
-              billingCycle={rentalAgreement.billingCycle}
-              startDate={rentalAgreement.startDate}
-              isFixedTerm={typeof remainingPeriods === "number"}
-            />
-            {typeof remainingPeriods === "number" && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setPeriods(remainingPeriods)}
-              >
-                <Trans>All remaining</Trans>
-              </Button>
-            )}
-          </HStack>
-          {periods === 0 && (
-            <p className="text-sm text-muted-foreground">
-              <Trans>
-                No billing periods are left. Only what is due is drafted.
-              </Trans>
-            </p>
-          )}
-          {invoice && invoice.earlyReturnCredit > 0 && (
-            <p className="text-sm text-muted-foreground">
-              <Trans>
-                A credit memo of{" "}
-                <Money
-                  value={invoice.earlyReturnCredit}
-                  currency={rentalAgreement.currencyCode ?? baseCurrency}
-                />{" "}
-                for the early return is drafted too.
-              </Trans>
-            </p>
-          )}
-          {errorMessage ? (
-            <Alert variant="destructive">
-              <LuTriangleAlert />
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          ) : (
-            invoice &&
-            invoice.lines.length > 0 && (
-              <div
-                aria-busy={isUpdating}
-                className={cn(
-                  "w-full transition-opacity",
-                  showSpinner && "opacity-50"
-                )}
-              >
-                <RentalInvoiceLinesTable
-                  lines={invoice.lines}
-                  subtotal={invoice.subtotal}
-                  totalTax={invoice.totalTax}
-                  totalAmount={invoice.totalAmount}
-                  currencyCode={rentalAgreement.currencyCode}
-                />
+        <Hidden name="schedule" value={String(outcome === "Schedule")} />
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[320px_1fr]">
+          <aside className="flex min-h-0 flex-col gap-6 overflow-y-auto border-border p-6 md:border-r">
+            <Field label={t`Periods`}>
+              <div className="flex items-center gap-2">
+                <div className="w-28">
+                  <NumberControlled
+                    name="periods"
+                    aria-label={t`Periods to invoice`}
+                    value={periods}
+                    onChange={choosePeriods}
+                    minValue={initialPeriods === 0 ? 0 : 1}
+                    maxValue={
+                      remainingPeriods ?? RENTAL_EARLY_INVOICE_MAX_PERIODS
+                    }
+                  />
+                </div>
+                {typeof remainingPeriods === "number" &&
+                  periods !== remainingPeriods && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => choosePeriods(remainingPeriods)}
+                    >
+                      <Trans>All {remainingPeriods}</Trans>
+                    </Button>
+                  )}
               </div>
-            )
+              <Hint>
+                {periods === 0 ? (
+                  <Trans>
+                    No billing periods are left. Only what is due is drafted.
+                  </Trans>
+                ) : (
+                  <PeriodLength
+                    billingCycle={rentalAgreement.billingCycle}
+                    startDate={rentalAgreement.startDate}
+                  />
+                )}
+              </Hint>
+            </Field>
+
+            <Field label={t`When`}>
+              <SegmentedControl<Outcome>
+                aria-label={t`When it posts`}
+                value={outcome}
+                onChange={setChosen}
+                options={[
+                  { value: "Draft", label: t`Draft` },
+                  {
+                    value: "Schedule",
+                    label: t`Schedule`,
+                    disabled: !canSchedule
+                  }
+                ]}
+              />
+              <Hint>
+                <OutcomeText
+                  outcome={outcome}
+                  postsOn={invoice?.postsOn ?? null}
+                  holdReason={invoice?.holdReason ?? null}
+                  modePosts={invoiceAutomationPosts(
+                    rentalAgreement.effectiveInvoiceAutomation
+                  )}
+                  today={today}
+                />
+              </Hint>
+            </Field>
+
+            {errorMessage ? (
+              <Alert variant="destructive">
+                <LuTriangleAlert />
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            ) : (
+              invoice && (
+                <dl
+                  aria-busy={isUpdating}
+                  className={cn(
+                    "grid grid-cols-[1fr_auto] gap-y-1.5 border-t border-border pt-4 text-sm tabular-nums transition-opacity duration-150",
+                    showSpinner && "opacity-50"
+                  )}
+                >
+                  <dt className="text-muted-foreground">
+                    <Trans>Subtotal</Trans>
+                  </dt>
+                  <dd className="text-right">
+                    <Money value={invoice.subtotal} currency={currency} />
+                  </dd>
+                  <dt className="text-muted-foreground">
+                    <Trans>Tax</Trans>
+                  </dt>
+                  <dd className="text-right">
+                    <Money value={invoice.totalTax} currency={currency} />
+                  </dd>
+                  <dt className="font-medium">
+                    <Trans>Total</Trans>
+                  </dt>
+                  <dd className="text-right font-medium">
+                    <Money value={invoice.totalAmount} currency={currency} />
+                  </dd>
+                  {invoice.earlyReturnCredit > 0 && (
+                    <dd className="col-span-2 pt-2 text-xs text-muted-foreground">
+                      <Trans>
+                        A credit memo of{" "}
+                        <Money
+                          value={invoice.earlyReturnCredit}
+                          currency={currency}
+                        />{" "}
+                        for the early return is drafted too.
+                      </Trans>
+                    </dd>
+                  )}
+                </dl>
+              )
+            )}
+
+            {template.canEdit && (
+              <div className="mt-auto">
+                <Button
+                  variant="secondary"
+                  leftIcon={<LuFilePen />}
+                  onClick={template.openEditor}
+                  className="w-full"
+                >
+                  <Trans>Edit template</Trans>
+                </Button>
+                <Hint>
+                  <Trans>Every invoice this agreement drafts uses it.</Trans>
+                </Hint>
+              </div>
+            )}
+          </aside>
+
+          {errorMessage ? (
+            <div className="hidden bg-muted/50 md:block" />
+          ) : (
+            <PdfPreview
+              file={pdfSrc}
+              label={t`Invoice preview`}
+              className="hidden md:block"
+            />
           )}
-        </VStack>
-      </ModalBody>
-      <ModalFooter>
-        <Button variant="secondary" onClick={onClose}>
-          <Trans>Cancel</Trans>
-        </Button>
-        <Submit isDisabled={!invoice || isUpdating} withBlocker={false}>
-          <Trans>Create Draft Invoice</Trans>
-        </Submit>
-      </ModalFooter>
-    </ValidatedForm>
+        </div>
+        <ModalFooter className="border-t border-border px-6 py-4">
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Submit isDisabled={!invoice || isUpdating} withBlocker={false}>
+            {outcome === "Schedule" ? (
+              <Trans>Schedule Invoice</Trans>
+            ) : (
+              <Trans>Create Draft</Trans>
+            )}
+          </Submit>
+        </ModalFooter>
+      </ValidatedForm>
+      {template.modal}
+    </>
   );
 }
 
-/** What happens to the draft: the daily run posts it on its first period's
- *  due date, or a person posts it (held, or a mode that never posts). */
-function EarlyInvoiceOutcome({
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function Hint({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+/** What the chosen outcome does, or why it cannot be scheduled. */
+function OutcomeText({
+  outcome,
   postsOn,
-  holdReason
+  holdReason,
+  modePosts,
+  today
 }: {
+  outcome: Outcome;
   postsOn: string | null;
   holdReason: string | null;
+  modePosts: boolean;
+  today: string;
 }) {
-  const today = useCompanyToday();
-  if (postsOn) {
+  if (outcome === "Schedule" && postsOn) {
     // Its day has come: today's run may already be past, so name the next.
     if (isAutomateDayHere(postsOn, today)) {
       return (
         <Trans>
-          Posted automatically by the next daily run, then sent as the
-          agreement's Invoicing says. Post it yourself to send it sooner.
+          The next daily run posts it and sends it as the agreement's Invoicing
+          says.
         </Trans>
       );
     }
-    const automateOn = formatDate(postsOn);
+    const postDate = formatDate(postsOn);
     return (
       <Trans>
-        Posted automatically on {automateOn}, then sent as the agreement's
-        Invoicing says. Post it yourself to send it sooner.
+        Posts on {postDate} and is sent as the agreement's Invoicing says.
       </Trans>
     );
   }
@@ -246,68 +384,40 @@ function EarlyInvoiceOutcome({
     // translated sentence.
     return (
       <>
-        <Trans>It stays a draft for you to post.</Trans>
+        <Trans>It stays a draft until you post it. It needs review:</Trans>
         <span className="block">{holdReason}</span>
       </>
     );
   }
-  return (
-    <Trans>The invoice stays a draft. Nothing is posted or emailed.</Trans>
-  );
+  if (!modePosts) {
+    return (
+      <Trans>
+        It stays a draft until you post it. To schedule invoices, set the
+        agreement's Invoicing to post them.
+      </Trans>
+    );
+  }
+  return <Trans>It stays a draft until you post it.</Trans>;
 }
 
 /** What one period is on this agreement's billing cycle. */
-function BillingPeriodHelp({
+function PeriodLength({
   billingCycle,
-  startDate,
-  isFixedTerm
+  startDate
 }: {
   billingCycle: RentalAgreement["billingCycle"];
   startDate: RentalAgreement["startDate"];
-  isFixedTerm: boolean;
 }) {
-  const { t } = useLingui();
   if (!billingCycle) return null;
+  if (billingCycle === "Calendar Month") {
+    return (
+      <Trans>
+        One period is a calendar month; the first and last can be part months.
+      </Trans>
+    );
+  }
+  if (billingCycle !== "Monthly") return <Trans>One period is 28 days.</Trans>;
 
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={t`What is a period?`}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <LuInfo className="size-4" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-72">
-        <VStack spacing={1}>
-          <p>
-            {billingCycle === "Monthly" ? (
-              <MonthlyPeriod startDate={startDate} />
-            ) : billingCycle === "Calendar Month" ? (
-              <Trans>
-                One period is a calendar month; the first and last can be part
-                months.
-              </Trans>
-            ) : (
-              <Trans>One period is 28 days.</Trans>
-            )}
-          </p>
-          {isFixedTerm && (
-            <p>
-              <Trans>
-                All remaining bills every period left in one invoice.
-              </Trans>
-            </p>
-          )}
-        </VStack>
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function MonthlyPeriod({ startDate }: { startDate: string | null }) {
   const startDay = startDate ? parseDate(startDate).day : null;
   // Past the 28th a short month moves the day, so no example is given.
   if (startDay === null || startDay > 28) {

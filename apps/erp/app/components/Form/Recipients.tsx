@@ -3,13 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Hidden, useField } from "@carbon/form";
-import {
-  cn,
-  FormControl,
-  FormErrorMessage,
-  ToggleGroup,
-  ToggleGroupItem
-} from "@carbon/react";
+import { cn, FormControl, FormErrorMessage } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -22,6 +16,7 @@ import {
   useRef,
   useState
 } from "react";
+import SegmentedControl from "../SegmentedControl";
 import { RecipientsInput } from "./EmailRecipients";
 
 /**
@@ -323,25 +318,12 @@ function Send<V extends string>({
       >
         <Row label={t`Send`}>
           <div className="flex h-10 items-center max-md:h-11">
-            <ToggleGroup
-              type="single"
+            <SegmentedControl
               aria-label={ariaLabel}
               value={value}
-              onValueChange={(next) => {
-                if (next) onChange(next as V);
-              }}
-              className="w-full gap-0 rounded-lg border border-border bg-muted p-0.5"
-            >
-              {options.map((option) => (
-                <ToggleGroupItem
-                  key={option.value}
-                  value={option.value}
-                  className="h-6 flex-1 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 ease-out hover:bg-transparent hover:text-foreground active:scale-[0.97] data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-button-base hover:data-[state=on]:bg-background"
-                >
-                  {option.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+              onChange={onChange}
+              options={options}
+            />
           </div>
         </Row>
         {shownNote && (

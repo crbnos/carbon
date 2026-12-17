@@ -6502,6 +6502,7 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  * refused and writes nothing. Periods and charges alone do not need it.
  *
  * @param fromPeriodStart - Required when periods > 0: the first period you expect to bill (YYYY-MM-DD), the earliest periodStart of a Pending, non-adjustment billing period (sales_getRentalBillingPeriods) of a unit not treated as a sale. Omit it or send null for charges alone (periods = 0). When another period would be billed first (an earlier call billed it), the call is refused, so a retry never bills later periods.
+ * @param schedule - Default true: under an Invoicing mode that posts, the daily run posts and sends it on its first period's due date. False leaves it a draft a person posts, held so the run never takes it; under Draft Only or Manual it is a draft either way.
  *
  * @mcp
  */
@@ -6509,7 +6510,8 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
   input: z.object({
     rentalAgreementId: z.string(),
     periods: z.number().int().min(0),
-    fromPeriodStart: z.string().nullable().optional()
+    fromPeriodStart: z.string().nullable().optional(),
+    schedule: z.boolean().optional()
   }),
   permission: {
     "sales.rentalAgreements": "Edit",

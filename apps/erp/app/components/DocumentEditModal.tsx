@@ -24,7 +24,9 @@ const DocumentEditModal = lazy(() => import("./DocumentEditModalContent"));
  */
 export function useDocumentEditModal(
   documentType: DocumentEditType,
-  documentId: string | undefined
+  documentId: string | undefined,
+  /** After the editor closes, e.g. to reload a preview of the document. */
+  onClosed?: () => void
 ): { canEdit: boolean; openEditor: () => void; modal: ReactNode } {
   const permissions = usePermissions();
   const editor = useDisclosure();
@@ -43,7 +45,10 @@ export function useDocumentEditModal(
             documentType={documentType}
             documentId={documentId}
             open={editor.isOpen}
-            onClose={editor.onClose}
+            onClose={() => {
+              editor.onClose();
+              onClosed?.();
+            }}
           />
         </Suspense>
       ) : null

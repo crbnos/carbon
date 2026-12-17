@@ -1646,7 +1646,9 @@ export const rentalEarlyInvoiceValidator = z.object({
   periods: zfd.numeric(z.number().int().min(0)),
   /** The preview's first period, so a resubmit cannot bill later periods.
    *  Drafting refuses periods > 0 without it; the preview reads none. */
-  fromPeriodStart: zfd.text(z.string().optional())
+  fromPeriodStart: zfd.text(z.string().optional()),
+  /** "false" leaves it a draft a person posts; the dialog always sends it. */
+  schedule: zfd.checkbox({ trueValue: "true" })
 });
 
 /** A rental unit's rate frequency: what one unit of its `rate` buys. */

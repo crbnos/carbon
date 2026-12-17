@@ -1418,9 +1418,6 @@ msgstr "{percent} separado"
 msgid "{percentage}%"
 msgstr "{percentage}%"
 
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {período} other {períodos}}"
-
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# pessoa-dia} other {# pessoas-dia}}"
 
@@ -4010,6 +4007,9 @@ msgstr "Todos"
 msgid "All {0} cells tie out"
 msgstr "Todas as {0} células correspondem"
 
+msgid "All {remainingPeriods}"
+msgstr "Todos os {remainingPeriods}"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "Todas as {total} fases estão concluídas. Bom trabalho — sua equipe está funcionando normalmente."
 
@@ -4094,12 +4094,6 @@ msgstr "Todas as Ordens de produção abertas"
 
 msgid "All Others"
 msgstr "Todos os Outros"
-
-msgid "All remaining"
-msgstr "Todos os restantes"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "Todas as cobranças restantes de cada período são agrupadas em uma única fatura."
 
 msgid "All returnable lines"
 msgstr "Todas as linhas devolvíveis"
@@ -7536,9 +7530,6 @@ msgstr "Apropriado ao produto em processo"
 msgid "Charges"
 msgstr "Cobranças"
 
-msgid "Charges invoice"
-msgstr "Fatura de cobranças"
-
 msgid "Charging"
 msgstr "Cobrança"
 
@@ -9634,6 +9625,9 @@ msgstr "Cobertura"
 msgid "Coverage changed"
 msgstr "Cobertura alterada"
 
+msgid "Covers"
+msgstr "Cobre"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -9729,8 +9723,8 @@ msgstr "Criar Aviso de alteração"
 msgid "Create Contract"
 msgstr "Criar Contrato"
 
-msgid "Create Draft Invoice"
-msgstr "Criar fatura em rascunho"
+msgid "Create Draft"
+msgstr "Criar Rascunho"
 
 msgid "Create element"
 msgstr "Criar elemento"
@@ -12129,8 +12123,8 @@ msgstr "Faturas de compra em rascunho são criadas todos os dias para os pagamen
 msgid "Draft Request"
 msgstr "Solicitação em Rascunho"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "Rascunho criado em <0/>. Nada é salvo até então."
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "Gerado como rascunho pela execução diária em <0/>. Nada é salvo até lá."
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "Redige uma nota de crédito para o tempo já faturado após a data de término."
@@ -12760,6 +12754,9 @@ msgstr "Editar Plano de Inspeção"
 msgid "Edit invoice document"
 msgstr "Editar documento da fatura"
 
+msgid "Edit invoice template"
+msgstr "Editar modelo de fatura"
+
 msgid "Edit Item Group"
 msgstr "Editar Grupo de Itens"
 
@@ -12982,6 +12979,12 @@ msgstr "Editar Código de Imposto"
 
 msgid "Edit Tax Registration"
 msgstr "Editar Registro de Imposto"
+
+msgid "Edit template"
+msgstr "Editar modelo"
+
+msgid "Edit Template"
+msgstr "Editar Modelo"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Editar a regra para remover a flag \"Aplica-se a todos\""
@@ -13752,6 +13755,9 @@ msgstr "Todos os testes no escopo passam no seu sistema configurado, com seus da
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "Todas as linhas de faturas e notas contabilizadas no período, com conferência com o Razão"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "Todas as faturas em rascunho geradas por este contrato usam este modelo."
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Todas as ordens de produção de {name} estão concluídas. Estão feitas?"
@@ -17125,6 +17131,9 @@ msgstr "Fatura contabilizada e enviada via Stripe"
 msgid "Invoice posted to the GL"
 msgstr "Fatura contabilizada no razão"
 
+msgid "Invoice preview"
+msgstr "Pré-visualização da fatura"
+
 msgid "Invoice Rate"
 msgstr "Taxa de câmbio da fatura"
 
@@ -17154,9 +17163,6 @@ msgstr "Localização do fornecedor da fatura"
 
 msgid "Invoice Supplier Location"
 msgstr "Localização do Fornecedor da Fatura"
-
-msgid "Invoice the next"
-msgstr "Faturar o próximo"
 
 msgid "Invoice Total"
 msgstr "Total da Fatura"
@@ -17208,6 +17214,9 @@ msgstr "Faturas são rascunhadas automaticamente em suas datas de faturamento. U
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "Faturas são rascunhadas para revisão e contabilizadas manualmente."
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "As faturas são geradas como rascunho quando o contrato estiver ativo."
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "Faturas são rascunhadas, contabilizadas e enviadas por e-mail automaticamente."
@@ -17434,8 +17443,14 @@ msgstr "Exclui permanentemente este pedido de compra e todas as suas linhas, ind
 msgid "It shows with no hours until you add some."
 msgstr "Aparece sem horas até você adicionar algumas."
 
-msgid "It stays a draft for you to post."
-msgstr "Continua como rascunho para você contabilizar."
+msgid "It stays a draft until you post it."
+msgstr "Continua como rascunho até você contabilizá-la."
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "Continua como rascunho até você contabilizá-la. Precisa de revisão:"
+
+msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
+msgstr "Continua como rascunho até você contabilizá-la. Para agendar as faturas, defina o Faturamento do contrato para contabilizá-las."
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Ele foi removido depois que esta página foi carregada. Recarregue a página e tente novamente."
@@ -20862,6 +20877,9 @@ msgstr "Próxima Calibração"
 msgid "Next Calibration Date"
 msgstr "Data da Próxima Calibração"
 
+msgid "Next charges invoice"
+msgstr "Próxima fatura de cobranças"
+
 msgid "Next column"
 msgstr "Próxima coluna"
 
@@ -20912,6 +20930,9 @@ msgstr "Próxima página"
 
 msgid "Next Payment:"
 msgstr "Próximo Pagamento:"
+
+msgid "Next rent invoice"
+msgstr "Próxima fatura de aluguel"
 
 msgid "Next Sequence"
 msgstr "Próxima Sequência"
@@ -21440,6 +21461,9 @@ msgstr "Nenhuma fatura planejada."
 
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "Nenhuma fatura planejada. Adicione uma para faturar essas linhas."
+
+msgid "No invoices yet."
+msgstr "Nenhuma fatura ainda."
 
 msgid "No issue types configured"
 msgstr "Nenhum tipo de problema configurado"
@@ -22053,9 +22077,6 @@ msgstr "Nenhum documento não contabilizado datado antes da transição"
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "Nenhuma operação não iniciada e não em lote neste processo neste local."
-
-msgid "No upcoming invoice."
-msgstr "Nenhuma fatura prevista."
 
 msgid "No value"
 msgstr "Sem valor"
@@ -22762,6 +22783,9 @@ msgstr "Um CSV por cronograma de custo incorrido. Cronogramas D, F, J, M, N e O 
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "Uma execução de um fluxo de trabalho, registrada passo a passo com os valores que cada etapa usou e produziu, agindo sempre com as permissões do proprietário do fluxo de trabalho."
 
+msgid "One invoice for the next periods of every unit."
+msgstr "Uma fatura para os próximos períodos de cada unidade."
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Um item da árvore de um projeto, digitado Sistema, Requisito, Função, Tarefa, Caso de Teste ou Parâmetro, com um ID legível como ST-12: o identificador do projeto e um número de sequência."
 
@@ -23070,6 +23094,9 @@ msgstr "Abrir no MES"
 
 msgid "Open in Onshape"
 msgstr "Abrir no Onshape"
+
+msgid "Open Invoice"
+msgstr "Abrir Fatura"
 
 msgid "Open Issues"
 msgstr "Problemas Abertos"
@@ -24304,6 +24331,9 @@ msgstr "Período desbloqueado"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "Despesa de depreciação periódica para ativos fixos"
 
+msgid "Periods"
+msgstr "Períodos"
+
 msgid "Periods to invoice"
 msgstr "Períodos a faturar"
 
@@ -24919,6 +24949,9 @@ msgstr "Contabiliza um novo lançamento com todos os valores invertidos, na data
 msgid "Posts next run"
 msgstr "Contabiliza na próxima execução"
 
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "Será contabilizada em {postDate} e enviada conforme o Faturamento do contrato."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Contabiliza a fatura e a envia através de sua conta Stripe conectada com um link de pagamento. Uma fatura para um cliente sem cliente Stripe vinculado é contabilizada e marcada como não enviada."
 
@@ -25024,14 +25057,16 @@ msgstr "Cronogramas de manutenção preventiva para seu equipamento"
 msgid "Preview"
 msgstr "Visualizar"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "Pré-visualizar {0}"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "As opções Visualizar e Cancelar mantêm o rascunho inalterado."
 
 msgid "Preview failed: {error}"
 msgstr "Falha na visualização: {error}"
-
-msgid "Preview PDF"
-msgstr "Pré-visualizar PDF"
 
 msgid "Preview Quantity"
 msgstr "Quantidade de Visualização"
@@ -27306,9 +27341,6 @@ msgstr "Aumento de Renovação (%)"
 msgid "Rent"
 msgstr "Aluguel"
 
-msgid "Rent invoice"
-msgstr "Fatura de aluguel"
-
 msgid "Rental"
 msgstr "Aluguel"
 
@@ -29064,6 +29096,9 @@ msgstr "Cronograma"
 
 msgid "Schedule {schedule}"
 msgstr "Programação {schedule}"
+
+msgid "Schedule Invoice"
+msgstr "Agendar Fatura"
 
 msgid "Schedule jobs against work-center capacity"
 msgstr "Programar ordens de produção em relação à capacidade do centro de trabalho"
@@ -33481,9 +33516,6 @@ msgstr "A fatura para este pagamento é emitida nesta data"
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "A fatura está contabilizada, então a alteração também é contabilizada na Conta de Arredondamento e em Contas a pagar na data de contabilização da fatura."
 
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "A fatura continua como rascunho. Nada é contabilizado nem enviado por e-mail."
-
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "A classe de período de recuperação IRS para este ativo sob MACRS (3, 5, 7, 10, 15, 20, 27,5, 39 anos)."
 
@@ -33748,6 +33780,9 @@ msgstr "O novo número de versão do procedimento"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "O próximo trabalho do {departmentName} neste local começa em {nextWorkDate}."
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "A próxima execução diária a contabiliza e a envia conforme o Faturamento do contrato."
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "O próximo trabalho programado neste local começa em {nextWorkDate}."
 
@@ -33898,6 +33933,9 @@ msgstr "A pré-visualização não pôde ser gerada. Exibindo a última que foi 
 
 msgid "The preview could not be loaded."
 msgstr "Não foi possível carregar a pré-visualização."
+
+msgid "The preview could not be shown."
+msgstr "Não foi possível exibir a pré-visualização."
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "O preço de uma hora em uma linha de Tempo & Materiais: a taxa da linha para o funcionário, senão para a categoria de mão de obra, senão a Taxa de Faturamento padrão da categoria de mão de obra, em vigor no dia."
@@ -37516,9 +37554,6 @@ msgstr "O que foi realmente separado para a borda de linha para este material, p
 msgid "What is {translatedTerm}?"
 msgstr "O que é {translatedTerm}?"
 
-msgid "What is a period?"
-msgstr "O que é um período?"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "O que é alugado, por exemplo Empilhadeira FL-12"
 
@@ -37662,6 +37697,9 @@ msgstr "Quando a opção está ativada, as unidades destinadas a sucata ou devol
 
 msgid "When expired stock is used"
 msgstr "Quando o estoque vencido é usado"
+
+msgid "When it posts"
+msgstr "Quando for contabilizada"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "Quando MRP começa a usar esta peça para a demanda da peça antiga"

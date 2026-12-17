@@ -8,7 +8,10 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
-import { RENTAL_HOLD_CHARGES } from "@carbon/utils/rental-invoice-plan";
+import {
+  RENTAL_HOLD_CHARGES,
+  RENTAL_HOLD_UNSCHEDULED
+} from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { seedBatch } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
@@ -422,6 +425,45 @@ test("an early invoice under a mode that posts is automated on its first period'
   expect(await automated("2026-10-31")).toEqual([october.invoiceId]);
   expect(await automated("2026-11-01")).toEqual(
     [october.invoiceId!, november.invoiceId!].sort()
+  );
+});
+
+// A person who picks Draft posts it: the agreement's Invoicing must not post
+// and email it on its due date.
+test("an early invoice drafted without scheduling, under a mode that posts, is held and never automated", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Post and Email" });
+  const preview = await previewEarlyRentalInvoice(f.db, earlyArgs(f, 1));
+  const drafted = await draftEarlyRentalInvoice(f.db, {
+    ...earlyArgs(f, 1, preview.firstPeriodStart),
+    schedule: false
+  });
+
+  expect(drafted.postsOn).toBeNull();
+  expect(await automation(f, drafted.invoiceId)).toEqual({
+    status: "Draft",
+    automationHoldReason: RENTAL_HOLD_UNSCHEDULED,
+    automateOn: null
+  });
+  expect(await findInvoicesToAutomate(f.db, f.companyId, "2027-01-01")).toEqual(
+    []
+  );
+});
+
+// Draft Only already leaves it a draft: no hold, so it does not read Needs Review.
+test("an early invoice drafted without scheduling under Draft Only carries no hold", async ({
+  db
+}) => {
+  const f = await createRental(db, { invoiceAutomation: "Draft Only" });
+  const preview = await previewEarlyRentalInvoice(f.db, earlyArgs(f, 1));
+  const drafted = await draftEarlyRentalInvoice(f.db, {
+    ...earlyArgs(f, 1, preview.firstPeriodStart),
+    schedule: false
+  });
+
+  expect((await automation(f, drafted.invoiceId)).automationHoldReason).toBe(
+    null
   );
 });
 

@@ -1418,9 +1418,6 @@ msgstr "{percent} отобрано"
 msgid "{percentage}%"
 msgstr "{percentage}%"
 
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {период} few {периода} many {периодов} other {периода}}"
-
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# человеко-день} few {# человеко-дня} other {# человеко-дней}}"
 
@@ -4010,6 +4007,9 @@ msgstr "Все"
 msgid "All {0} cells tie out"
 msgstr "Все {0} ячеек согласованы"
 
+msgid "All {remainingPeriods}"
+msgstr "Все {remainingPeriods}"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "Все {total} этапов завершены. Отличная работа — ваша команда готова к работе."
 
@@ -4094,12 +4094,6 @@ msgstr "Все открытые производственные заказы"
 
 msgid "All Others"
 msgstr "Все остальные"
-
-msgid "All remaining"
-msgstr "Все остальные"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "Все оставшиеся начисления за каждый период объединяются в один счет-фактуру."
 
 msgid "All returnable lines"
 msgstr "Все возвратные строки"
@@ -7536,9 +7530,6 @@ msgstr "Отнесено на незавершенное производств�
 msgid "Charges"
 msgstr "Списания"
 
-msgid "Charges invoice"
-msgstr "Счет-фактура по начислениям"
-
 msgid "Charging"
 msgstr "Расчет"
 
@@ -9634,6 +9625,9 @@ msgstr "Покрытие"
 msgid "Coverage changed"
 msgstr "Охват изменился"
 
+msgid "Covers"
+msgstr "Охват"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -9729,8 +9723,8 @@ msgstr "Создать извещение об изменении"
 msgid "Create Contract"
 msgstr "Создать контракт"
 
-msgid "Create Draft Invoice"
-msgstr "Создать черновик счета-фактуры"
+msgid "Create Draft"
+msgstr "Создать черновик"
 
 msgid "Create element"
 msgstr "Создать элемент"
@@ -12129,8 +12123,8 @@ msgstr "Ежедневно создаются черновики счетов-ф
 msgid "Draft Request"
 msgstr "Черновик запроса"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "Черновик создан <0/>. Пока ничего не сохранено."
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "Черновик создаётся ежедневным запуском <0/>. До этого ничего не сохраняется."
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "Создает черновик кредит-ноты за время, уже выставленное счетом после даты окончания."
@@ -12760,6 +12754,9 @@ msgstr "Изменить план контроля"
 msgid "Edit invoice document"
 msgstr "Изменить документ счета-фактуры"
 
+msgid "Edit invoice template"
+msgstr "Изменить шаблон счета-фактуры"
+
 msgid "Edit Item Group"
 msgstr "Изменить группу номенклатуры"
 
@@ -12982,6 +12979,12 @@ msgstr "Изменить код налога"
 
 msgid "Edit Tax Registration"
 msgstr "Изменить налоговую регистрацию"
+
+msgid "Edit template"
+msgstr "Изменить шаблон"
+
+msgid "Edit Template"
+msgstr "Изменить шаблон"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Измените правило, чтобы удалить флаг «Применяется ко всем»"
@@ -13752,6 +13755,9 @@ msgstr "Все тесты в области действия проходят в
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "Все строки счетов-фактур и корректировок, проведенных за период, со сверкой с главной книгой"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "Все черновики счетов-фактур по этому договору используют его."
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "Все производственные заказы {name} завершены. Готово?"
@@ -17125,6 +17131,9 @@ msgstr "Счет-фактура проведена и отправлена че�
 msgid "Invoice posted to the GL"
 msgstr "Счет-фактура проведен в главную книгу"
 
+msgid "Invoice preview"
+msgstr "Предпросмотр счета-фактуры"
+
 msgid "Invoice Rate"
 msgstr "Валютный курс счета-фактуры"
 
@@ -17154,9 +17163,6 @@ msgstr "площадка поставщика счета-фактуры"
 
 msgid "Invoice Supplier Location"
 msgstr "Площадка поставщика счета-фактуры"
-
-msgid "Invoice the next"
-msgstr "Выставить следующий счет"
 
 msgid "Invoice Total"
 msgstr "Итого счета-фактуры"
@@ -17208,6 +17214,9 @@ msgstr "Счета-фактуры составляются автоматиче�
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "Счета-фактуры составляются для проверки и проводятся вручную."
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "Черновики счетов-фактур создаются, когда договор активен."
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "Счета-фактуры составляются, проводятся и отправляются по электронной почте автоматически."
@@ -17434,8 +17443,14 @@ msgstr "Этот заказ поставщику и все его строки �
 msgid "It shows with no hours until you add some."
 msgstr "Отображается без часов, пока вы не добавите часы."
 
-msgid "It stays a draft for you to post."
-msgstr "Останется черновиком, пока вы не проведете его."
+msgid "It stays a draft until you post it."
+msgstr "Он остаётся черновиком, пока вы его не проведёте."
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "Он остаётся черновиком, пока вы его не проведёте. Требуется рассмотрение:"
+
+msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
+msgstr "Он остаётся черновиком, пока вы его не проведёте. Чтобы счета-фактуры проводились по расписанию, укажите в настройке «Выставление счетов» договора, что их нужно проводить."
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Его удалили после загрузки этой страницы. Перезагрузите страницу и попробуйте снова."
@@ -20862,6 +20877,9 @@ msgstr "Следующая калибровка"
 msgid "Next Calibration Date"
 msgstr "Дата следующей калибровки"
 
+msgid "Next charges invoice"
+msgstr "Следующая счет-фактура за начисления"
+
 msgid "Next column"
 msgstr "Следующий столбец"
 
@@ -20912,6 +20930,9 @@ msgstr "Следующая страница"
 
 msgid "Next Payment:"
 msgstr "Следующий платеж:"
+
+msgid "Next rent invoice"
+msgstr "Следующая счет-фактура за аренду"
 
 msgid "Next Sequence"
 msgstr "Следующая Нумерация"
@@ -21440,6 +21461,9 @@ msgstr "Нет запланированных счетов-фактур."
 
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "Счета не запланированы. Добавьте счет для выставления по этим строкам."
+
+msgid "No invoices yet."
+msgstr "Счетов-фактур пока нет."
 
 msgid "No issue types configured"
 msgstr "Типы проблем не настроены"
@@ -22053,9 +22077,6 @@ msgstr "Нет непроведенных документов, датирова
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "На этом процессе в этом месте нет неначатых, необработанных операций."
-
-msgid "No upcoming invoice."
-msgstr "Нет предстоящих счетов-фактур."
 
 msgid "No value"
 msgstr "Нет значения"
@@ -22762,6 +22783,9 @@ msgstr "Один CSV на каждый список понесенных зат�
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "Одно выполнение рабочего процесса, записанное пошагово со значениями, использованными и созданными каждым шагом, выполняющееся с правами доступа владельца рабочего процесса."
 
+msgid "One invoice for the next periods of every unit."
+msgstr "Одна счет-фактура на следующие периоды каждого объекта аренды."
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Один элемент дерева проекта, типизированный как Система, Требование, Функция, Задача, Тестовый случай или Параметр, с читаемым идентификатором, таким как ST-12: идентификатор проекта и номер нумерации."
 
@@ -23070,6 +23094,9 @@ msgstr "Открыть в MES"
 
 msgid "Open in Onshape"
 msgstr "Открыть в Onshape"
+
+msgid "Open Invoice"
+msgstr "Открыть счет-фактуру"
 
 msgid "Open Issues"
 msgstr "Открытые проблемы"
@@ -24304,6 +24331,9 @@ msgstr "Период разблокирован"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "Периодический расход амортизации основных средств"
 
+msgid "Periods"
+msgstr "Периоды"
+
 msgid "Periods to invoice"
 msgstr "Периоды для выставления счетов"
 
@@ -24919,6 +24949,9 @@ msgstr "Проводит новую проводку с противополож
 msgid "Posts next run"
 msgstr "Будет проведено при следующем запуске"
 
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "Проводится {postDate} и отправляется в соответствии с настройкой «Выставление счетов» договора."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Проводит счет-фактуру и отправляет ее через подключенный аккаунт Stripe со ссылкой платежа. Счет-фактура для покупателя без привязки к Stripe проводится и помечается как неотправленная."
 
@@ -25024,14 +25057,16 @@ msgstr "Графики предупреждающего техобслужива
 msgid "Preview"
 msgstr "Предпросмотр"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "Предпросмотр {0}"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "Действия «Предпросмотр» и «Отмена» не изменяют черновик."
 
 msgid "Preview failed: {error}"
 msgstr "Ошибка предпросмотра: {error}"
-
-msgid "Preview PDF"
-msgstr "Предпросмотр PDF"
 
 msgid "Preview Quantity"
 msgstr "Предпросмотр количества"
@@ -27306,9 +27341,6 @@ msgstr "Повышение при возобновлении (%)"
 msgid "Rent"
 msgstr "Аренда"
 
-msgid "Rent invoice"
-msgstr "Счет-фактура за аренду"
-
 msgid "Rental"
 msgstr "Аренда"
 
@@ -29064,6 +29096,9 @@ msgstr "График"
 
 msgid "Schedule {schedule}"
 msgstr "График {schedule}"
+
+msgid "Schedule Invoice"
+msgstr "Запланировать счет-фактуру"
 
 msgid "Schedule jobs against work-center capacity"
 msgstr "Составьте график производственных заказов в зависимости от пропускной способности рабочего центра"
@@ -33481,9 +33516,6 @@ msgstr "Счет-фактура для этого платежа создает�
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "Счет-фактура проведен, поэтому изменение также будет проведено по счету округления и кредиторской задолженности на дату проведения счета-фактуры."
 
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "Счет-фактура остается черновиком. Ничего не проводится и не отправляется по электронной почте."
-
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "Класс периода восстановления IRS для этого основного средства в соответствии с MACRS (3, 5, 7, 10, 15, 20, 27,5, 39 лет)."
 
@@ -33748,6 +33780,9 @@ msgstr "Новый номер версии процедуры"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Следующая работа {departmentName} на этой площадке начинается {nextWorkDate}."
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "Следующий ежедневный запуск проведёт её и отправит в соответствии с настройкой «Выставление счетов» договора."
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Следующая запланированная работа на этой площадке начинается {nextWorkDate}."
 
@@ -33898,6 +33933,9 @@ msgstr "Не удалось отрисовать предпросмотр. По�
 
 msgid "The preview could not be loaded."
 msgstr "Не удалось загрузить предварительный просмотр."
+
+msgid "The preview could not be shown."
+msgstr "Не удалось показать предпросмотр."
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Цена часа на строке Time & Materials: ставка строки для сотрудника, иначе для категории труда, иначе стандартная ставка выставления счета категории труда, действующая на день."
@@ -37516,9 +37554,6 @@ msgstr "Что было фактически отобрано в прилине�
 msgid "What is {translatedTerm}?"
 msgstr "Что такое {translatedTerm}?"
 
-msgid "What is a period?"
-msgstr "Что такое период?"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "Что арендуется, например Вилочный погрузчик FL-12"
 
@@ -37662,6 +37697,9 @@ msgstr "При включённой настройке изделия, назн�
 
 msgid "When expired stock is used"
 msgstr "Когда используется Запас с истекшим сроком"
+
+msgid "When it posts"
+msgstr "Дата проведения"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "Когда MRP начинает использовать эту деталь для удовлетворения потребностей в старой детали"

@@ -20,6 +20,8 @@ export type InvoiceAutomation =
 
 export const RENTAL_HOLD_CHARGES = "Charges are reviewed before posting";
 export const RENTAL_HOLD_EARLY_RETURN = "Includes an early-return credit";
+/** A person drafted it early and chose to post it themselves. */
+export const RENTAL_HOLD_UNSCHEDULED = "Drafted to post by hand";
 /** readableIds: distinct readable ids of the voided invoices, in first-seen order. */
 export const rentalHoldRebill = (readableIds: string[]) =>
   `Re-billing ${readableIds.join(", ")}, which ${

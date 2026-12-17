@@ -125,7 +125,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? await client
           .from("salesInvoiceLine")
           .select(
-            `id, salesInvoices!salesInvoiceLine_invoiceId_fkey(id, invoiceId, ${SALES_INVOICE_STATE_COLUMNS})`
+            `id, salesInvoices!salesInvoiceLine_invoiceId_fkey(id, invoiceId, dateIssued, totalAmount, ${SALES_INVOICE_STATE_COLUMNS})`
           )
           .eq("companyId", companyId)
           .in("id", invoiceLineIds)

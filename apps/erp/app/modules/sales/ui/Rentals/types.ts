@@ -60,6 +60,8 @@ export type RentalInvoiceLinks = Record<
   {
     id: string;
     invoiceId: string | null;
+    dateIssued: string | null;
+    totalAmount: number | null;
     /** Decided by the loader at the server's time. */
     state: SalesInvoiceState;
   } & SalesInvoiceStateFields

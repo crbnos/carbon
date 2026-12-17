@@ -154,35 +154,41 @@ On the agreement, each billed period in **Billing Periods** and each billed char
 
 ### Invoicing ahead
 
-**"Invoice"** in the header of an active agreement bills ahead of the daily job: the next periods of every unit, on one draft invoice. Use it to check an invoice before it falls due, or to bill a customer who pays several months up front.
+**"Invoice"** in the header of an active agreement, or **"New Invoice"** in its [**"Invoices"**](#invoices) section, bills ahead of the daily job: the next periods of every unit, on one draft invoice. Use it to check an invoice before it falls due, or to bill a customer who pays several months up front.
 
 <Steps>
 <Step>
-Choose **"Invoice"**. The dialog reads "Invoice the next [N] periods", with N at 1.
+Choose **"Invoice"**. The dialog shows the settings on the left and the invoice PDF on the right, with **"Periods"** at 1.
 </Step>
 <Step>
-Set N. On a fixed-term agreement, **"All remaining"** sets N to the periods left, and N cannot go past them. An open-ended agreement bills at most 12 periods ahead of today, counting periods an earlier **"Invoice"** already billed ahead; Carbon cuts the periods it has not cut yet.
+Set **"Periods"**. On a fixed-term agreement, **"All"** sets it to the periods left, and it cannot go past them. An open-ended agreement bills at most 12 periods ahead of today, counting periods an earlier **"Invoice"** already billed ahead; Carbon cuts the periods it has not cut yet.
 </Step>
 <Step>
-Check the lines, the subtotal, the tax and the total, then choose **"Create Draft Invoice"**. The new invoice opens.
+Under **"When"**, choose **"Draft"** or **"Schedule"** (see below). Check the PDF, the subtotal, the tax and the total, then choose **"Create Draft"** or **"Schedule Invoice"**. The new invoice opens.
 </Step>
 </Steps>
 
-The invoice takes the next N periods of each unit, including a returned unit that still owes a period, and every unbilled charge dated today or earlier. A unit treated as a sale is left out: its periods are lease payments, and the daily job bills them when they fall due. The periods left, and **"All remaining"**, count only the other units. What happens next follows the agreement's **"Invoicing"** mode, as the dialog says. Under a mode that posts, the invoice stays a draft you can edit until its first period's due date, shown as a **"Posts"** badge with that date (**"Posts next run"** once the date has come); that day the daily job posts it and sends it as the mode says, as it does any invoice it drafts. Post it yourself to send it sooner. The daily job reads the agreement's **"Invoicing"** on that day: if it changes to **Manual** or **Draft only**, the badge goes and the draft waits for you to post it, and if it changes from those to a mode that posts, the draft is posted on its date. When it holds a line the daily job would hold (a charge billed separately, a purchase option, a re-bill of a voided invoice), it is held instead and shows **Needs Review** until you post it. Under **Manual** and **Draft only** it stays a draft for you to post, unless the mode changes as above. The daily job never bills those periods again, and deleting the draft puts them back. If an early-return credit is due, Invoice also drafts it on its own draft credit memo, as the daily job would.
+The invoice takes the next N periods of each unit, including a returned unit that still owes a period, and every unbilled charge dated today or earlier. A unit treated as a sale is left out: its periods are lease payments, and the daily job bills them when they fall due. The periods left, and **"All"**, count only the other units. What happens next follows the agreement's **"Invoicing"** mode, as the dialog says. Under a mode that posts, **"Schedule"** is chosen: the invoice stays a draft you can edit until its first period's due date, shown as a **"Posts"** badge with that date (**"Posts next run"** once the date has come); that day the daily job posts it and sends it as the mode says, as it does any invoice it drafts. Post it yourself to send it sooner. The daily job reads the agreement's **"Invoicing"** on that day: if it changes to **Manual** or **Draft only**, the badge goes and the draft waits for you to post it, and if it changes from those to a mode that posts, the draft is posted on its date. When it holds a line the daily job would hold (a charge billed separately, a purchase option, a re-bill of a voided invoice), it is held instead and shows **Needs Review** until you post it. Choose **"Draft"** instead to post it yourself: the invoice is held with **Needs Review**, "Drafted to post by hand", and the daily job never posts it. Under **Manual** and **Draft only**, **"Schedule"** is not offered and the invoice stays a draft for you to post, unless the mode changes as above. The daily job never bills those periods again, and deleting the draft puts them back. If an early-return credit is due, Invoice also drafts it on its own draft credit memo, as the daily job would.
 
 When no period is left to bill, N starts at 0 and Invoice drafts what is due alone: the due charges, an early-return credit memo, or both. With only a credit due, the credit memo opens instead of an invoice. While a unit is out past the end date, Carbon keeps cutting holdover periods, so a period is always left and N stays at 1 or more.
 
-<Screenshot label="Invoice dialog on an active rental agreement with the next 2 periods chosen, listing each period line with its tax and the subtotal, tax and total" />
+**"Edit template"** in the dialog opens the agreement's [invoice document](#invoice-document); the PDF shows the change once the editor closes.
+
+<Screenshot label="Invoice dialog on an active rental agreement: Periods at 2, Draft or Schedule, the subtotal, tax and total on the left, and the invoice PDF on the right" />
 
 Invoice needs permission to edit rental agreements and to create sales invoices. When an early-return credit is due, it also needs permission to create credit memos; without it, Invoice is refused and drafts nothing.
 
-Through the API or MCP, a call that bills 1 or more periods must name the first period it expects to bill (`fromPeriodStart`). Carbon refuses the call when another period comes first, so a retried call never bills the following periods. A call for the due charges alone (0 periods) needs none.
+Through the API or MCP, a call schedules the invoice unless it passes `schedule: false`. A call that bills 1 or more periods must name the first period it expects to bill (`fromPeriodStart`). Carbon refuses the call when another period comes first, so a retried call never bills the following periods. A call for the due charges alone (0 periods) needs none.
 
-### Next invoice
+### Invoices
 
-On an active agreement, the **"Next Invoice"** card above **"Billing Periods"** shows the invoice the next billing pass will draft, before it exists: the day it will be drafted, each line, the tax and the total. When charges go on their own held invoice, the card shows both. On a Manual agreement the card says that the daily run only bills units treated as a sale.
+The **"Invoices"** section above **"Billing Periods"** lists the agreement's invoices, newest first: the periods each covers, its date, its total and its state. Choose a row to read the invoice's PDF in a side panel; **"Open Invoice"** there opens the invoice itself. The pen icon opens the agreement's [invoice document](#invoice-document), and **"New Invoice"** [invoices ahead](#invoicing-ahead).
 
-**"Preview PDF"** opens that invoice in the company's sales invoice template with the agreement's [invoice document](#invoice-document) edits, numbered "Preview", so the tax, the wording and the layout can be checked ahead of time. Nothing is saved; the real invoice is drafted on that day as usual. **"Preview PDF"** needs permission to view invoicing.
+#### Next invoice
+
+On an active agreement, the first row, **"Upcoming"**, is the invoice the next billing pass will draft, before it exists, dated the day it will be drafted. When charges go on their own held invoice, a second row shows them. On a Manual agreement no upcoming row shows, because the daily run only bills units treated as a sale.
+
+Its PDF is the company's sales invoice template with the agreement's invoice document edits, numbered "Preview", so the tax, the wording and the layout can be checked ahead of time. **"Edit Template"** in the panel changes the invoice document, and the preview shows the change. Nothing is saved; the real invoice is drafted on that day as usual. The preview needs permission to view invoicing.
 
 Each period becomes a read-only **Rental** line, such as "Oct 1, 2026 – Oct 28, 2026 · 28 days · 1 × Month rate", taxed at the agreement's **"Tax Percent"**. With a **"Tax Code"**, each line takes the code's rate on the invoice date instead, as every other invoice line does.
 
@@ -399,7 +405,7 @@ The agreement has no units, or a line has no fleet unit.
 Close blocker, checked first. A Draft or Pending rental shipment or receipt of the agreement still holds a unit. Post it or delete it, then close.
 
 ### "Every unit must be returned or sold before the agreement closes" / "Every billing period must be invoiced before the agreement closes" / "Every charge must be invoiced before the agreement closes"
-Close blockers. Return units, then use **"Invoice"** (All remaining on a fixed term) to draft an invoice for the remaining periods and due charges, and a credit memo for any early-return credit. Post them and any held invoice. Note a charge dated in the future is not billed until its date.
+Close blockers. Return units, then use **"Invoice"** (**"All"** on a fixed term) to draft an invoice for the remaining periods and due charges, and a credit memo for any early-return credit. Post them and any held invoice. Note a charge dated in the future is not billed until its date.
 
 ### Cancelling a rental agreement is refused
 Cancel blockers: "A unit is on rent; return it before cancelling the agreement", "The agreement has been invoiced; it can be closed, not cancelled", "Rental income has been recognized on this agreement; it can be closed, not cancelled", "A unit on this agreement was sold". Once anything is billed or accrued the agreement is closed instead.

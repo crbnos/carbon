@@ -1418,9 +1418,6 @@ msgstr "{percent}ピッキング済"
 msgid "{percentage}%"
 msgstr "{percentage}%"
 
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {期間} other {期間}}"
-
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {#人日} other {#人日}}"
 
@@ -4010,6 +4007,9 @@ msgstr "すべて"
 msgid "All {0} cells tie out"
 msgstr "すべての{0}個のセルが一致します"
 
+msgid "All {remainingPeriods}"
+msgstr "残りの{remainingPeriods}期間すべて"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "すべての{total}フェーズが完了しました。素晴らしい仕事です。チームが稼働しています。"
 
@@ -4094,12 +4094,6 @@ msgstr "すべてのオープン製造指図"
 
 msgid "All Others"
 msgstr "その他すべて"
-
-msgid "All remaining"
-msgstr "残りすべて"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "各期間の残りの請求分はすべて1枚の請求書にまとめられます。"
 
 msgid "All returnable lines"
 msgstr "すべての返品対象明細"
@@ -7536,9 +7530,6 @@ msgstr "仕掛品への計上"
 msgid "Charges"
 msgstr "カード請求"
 
-msgid "Charges invoice"
-msgstr "請求書発行"
-
 msgid "Charging"
 msgstr "チャージ中"
 
@@ -9634,6 +9625,9 @@ msgstr "配置"
 msgid "Coverage changed"
 msgstr "カバレッジが変更されました"
 
+msgid "Covers"
+msgstr "対象期間"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -9729,8 +9723,8 @@ msgstr "変更通知を作成"
 msgid "Create Contract"
 msgstr "契約を作成"
 
-msgid "Create Draft Invoice"
-msgstr "下書き請求書を作成"
+msgid "Create Draft"
+msgstr "下書きを作成"
 
 msgid "Create element"
 msgstr "要素を作成"
@@ -12129,8 +12123,8 @@ msgstr "支払期日の仕入先請求書は毎日下書きで作成されます
 msgid "Draft Request"
 msgstr "下書きリクエスト"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "<0/>に下書きしました。それまで何も保存されません。"
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "<0/>の毎日の実行で下書きが作成されます。それまでは何も保存されません。"
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "終了日後に既に請求された時間のクレジットメモを下書きします。"
@@ -12760,6 +12754,9 @@ msgstr "検査計画を編集"
 msgid "Edit invoice document"
 msgstr "請求書の文書を編集"
 
+msgid "Edit invoice template"
+msgstr "請求書テンプレートを編集"
+
 msgid "Edit Item Group"
 msgstr "アイテムグループを編集"
 
@@ -12982,6 +12979,12 @@ msgstr "税コードを編集"
 
 msgid "Edit Tax Registration"
 msgstr "税登録を編集"
+
+msgid "Edit template"
+msgstr "テンプレートを編集"
+
+msgid "Edit Template"
+msgstr "テンプレートを編集"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "ルールを編集して、\"すべてに適用\" フラグを削除します"
@@ -13752,6 +13755,9 @@ msgstr "スコープ内のすべてのテストが、設定されたシステム
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "期間中に転記された請求書およびメモのすべての明細、総勘定元帳との照合付き"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "この契約で下書き作成されるすべての請求書がこれを使用します。"
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}のすべての製造指図が完了しました。完了ですか？"
@@ -17125,6 +17131,9 @@ msgstr "請求書が転記済および Stripe 経由で送信"
 msgid "Invoice posted to the GL"
 msgstr "請求書は総勘定元帳に転記済み"
 
+msgid "Invoice preview"
+msgstr "請求書プレビュー"
+
 msgid "Invoice Rate"
 msgstr "請求書の為替レート"
 
@@ -17154,9 +17163,6 @@ msgstr "請求書仕入先拠点"
 
 msgid "Invoice Supplier Location"
 msgstr "請求書仕入先の場所"
-
-msgid "Invoice the next"
-msgstr "次回を請求"
 
 msgid "Invoice Total"
 msgstr "請求書合計"
@@ -17208,6 +17214,9 @@ msgstr "請求書は請求日に自動的に下書き作成されます。これ
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "請求書は下書きはレビュー用に作成され、手動で転記されます。"
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "契約が有効になると、請求書の下書きが作成されます。"
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "請求書は下書き、転記、メール送信が自動的に行われます。"
@@ -17434,8 +17443,14 @@ msgstr "ステータスや承認状況にかかわらず、この発注書とそ
 msgid "It shows with no hours until you add some."
 msgstr "時間が追加されるまで表示されません"
 
-msgid "It stays a draft for you to post."
-msgstr "転記するまで下書きのままになります。"
+msgid "It stays a draft until you post it."
+msgstr "転記するまでは下書きのままです。"
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "転記するまでは下書きのままです。レビューが必要です:"
+
+msgid "It stays a draft until you post it. To schedule invoices, set the agreement's Invoicing to post them."
+msgstr "転記するまでは下書きのままです。請求書を予約するには、契約の請求設定で転記するように設定してください。"
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "このページの読み込み後に削除されました。ページを再度読み込んで、もう一度お試しください。"
@@ -20862,6 +20877,9 @@ msgstr "次の校正"
 msgid "Next Calibration Date"
 msgstr "次の校正日"
 
+msgid "Next charges invoice"
+msgstr "次回の料金請求書"
+
 msgid "Next column"
 msgstr "次の列"
 
@@ -20912,6 +20930,9 @@ msgstr "次のページ"
 
 msgid "Next Payment:"
 msgstr "次の支払い:"
+
+msgid "Next rent invoice"
+msgstr "次回の家賃請求書"
 
 msgid "Next Sequence"
 msgstr "次の採番"
@@ -21440,6 +21461,9 @@ msgstr "計画済請求書がありません。"
 
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "計画済みの請求書がありません。これらの明細を請求するために1つ追加してください。"
+
+msgid "No invoices yet."
+msgstr "請求書はまだありません。"
 
 msgid "No issue types configured"
 msgstr "問題タイプが設定されていません"
@@ -22053,9 +22077,6 @@ msgstr "カットオーバーの前の日付の未転記文書がありません
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "この拠点のこの工法で未開始で未バッチの工程がありません"
-
-msgid "No upcoming invoice."
-msgstr "今後の請求書はありません。"
 
 msgid "No value"
 msgstr "値がありません"
@@ -22762,6 +22783,9 @@ msgstr "発生コストスケジュールごとに1つのCSV。スケジュー�
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "ワークフローの1回の実行。各ステップが使用および生成した値を含めてステップバイステップで記録され、全体を通じてワークフロー責任者の権限で実行されます。"
 
+msgid "One invoice for the next periods of every unit."
+msgstr "各ユニットの次の期間分をまとめた請求書1件。"
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "プロジェクトツリーの1つの項目で、System、Requirement、Function、Task、Test Case、またはParameterのタイプを持ち、ST-12のような表示IDを持ちます: プロジェクト識別子とシーケンス番号です。"
 
@@ -23070,6 +23094,9 @@ msgstr "MESで開く"
 
 msgid "Open in Onshape"
 msgstr "Onshapeで開く"
+
+msgid "Open Invoice"
+msgstr "請求書を開く"
 
 msgid "Open Issues"
 msgstr "未解決の問題"
@@ -24304,6 +24331,9 @@ msgstr "期間のロックが解除されました"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "固定資産の定期的な減価償却費用"
 
+msgid "Periods"
+msgstr "期間"
+
 msgid "Periods to invoice"
 msgstr "請求する期間"
 
@@ -24919,6 +24949,9 @@ msgstr "選択した日付で、すべての金額の符号を反転させた新
 msgid "Posts next run"
 msgstr "次回の実行で転記"
 
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "{postDate}に転記され、契約の請求設定に従って送信されます。"
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "請求書を転記して、接続されたStripeアカウント経由で支払いリンク付きで送信します。Stripe得意先がリンクされていない得意先の請求書は転記され、未送信としてマークされます。"
 
@@ -25024,14 +25057,16 @@ msgstr "設備の予防保全スケジュール"
 msgid "Preview"
 msgstr "プレビュー"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "{0}のプレビュー"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "プレビューやキャンセルをしても、下書きは変更されません。"
 
 msgid "Preview failed: {error}"
 msgstr "プレビューに失敗しました: {error}"
-
-msgid "Preview PDF"
-msgstr "PDF をプレビュー"
 
 msgid "Preview Quantity"
 msgstr "プレビュー数量"
@@ -27306,9 +27341,6 @@ msgstr "更新時の値上げ (%)"
 msgid "Rent"
 msgstr "賃料"
 
-msgid "Rent invoice"
-msgstr "レンタル請求書"
-
 msgid "Rental"
 msgstr "レンタル"
 
@@ -29064,6 +29096,9 @@ msgstr "スケジュール"
 
 msgid "Schedule {schedule}"
 msgstr "スケジュール {schedule}"
+
+msgid "Schedule Invoice"
+msgstr "請求書を予約"
 
 msgid "Schedule jobs against work-center capacity"
 msgstr "ワークセンタ容量に対して製造指図をスケジュール"
@@ -33481,9 +33516,6 @@ msgstr "この支払いの請求書は、この日付で下書きされます。
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "請求書は転記済みのため、変更内容も請求書の転記日付で端数調整勘定と買掛金に転記されます。"
 
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "請求書は下書きのままです。転記もメール送信もされません。"
-
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "MACRS（3、5、7、10、15、20、27.5、39年）に基づくこのアセットのIRS回収期間クラス。"
 
@@ -33748,6 +33780,9 @@ msgstr "手順書の新しいバージョン番号"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "この拠点での次の{departmentName}作業は{nextWorkDate}に開始します。"
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "次回の毎日の実行で転記され、契約の請求設定に従って送信されます。"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "この拠点における次のスケジュール済みの仕事は {nextWorkDate} に開始します。"
 
@@ -33898,6 +33933,9 @@ msgstr "プレビューを描画できませんでした。直前に描画でき
 
 msgid "The preview could not be loaded."
 msgstr "プレビューを読み込めませんでした。"
+
+msgid "The preview could not be shown."
+msgstr "プレビューを表示できませんでした。"
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "タイム & マテリアル明細の 1 時間の価格：従業員の明細レート。それ以外の場合は労務カテゴリ。それ以外の場合は労務カテゴリの既定請求レート。その日から有効。"
@@ -37516,9 +37554,6 @@ msgstr "この材料用にラインサイドに実際にピッキングされた
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}とは何ですか?"
 
-msgid "What is a period?"
-msgstr "期間とは何ですか？"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "リースされている内容（例：Forklift FL-12など）"
 
@@ -37662,6 +37697,9 @@ msgstr "有効にすると、廃棄または仕入先への返品と判定され
 
 msgid "When expired stock is used"
 msgstr "期限切れの在庫が使用される場合"
+
+msgid "When it posts"
+msgstr "転記のタイミング"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "MRPがこの部品を旧部品の所要量に使用し始めるとき"

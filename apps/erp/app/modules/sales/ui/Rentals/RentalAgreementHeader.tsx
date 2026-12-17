@@ -52,7 +52,9 @@ import {
   holdsDeposit,
   rentalEquipmentStatus
 } from "../../sales.utils";
-import RentalInvoiceModal from "./RentalInvoiceModal";
+import RentalInvoiceModal, {
+  initialInvoicePeriods
+} from "./RentalInvoiceModal";
 import { RentalCommencementPreview } from "./RentalLeaseClassification";
 import RentalStatus, { RentalEquipmentStatusBadge } from "./RentalStatus";
 import type { RentalAgreementRouteData } from "./types";
@@ -131,19 +133,6 @@ const RentalAgreementHeader = ({
   const canReturn = hasUnitOnRent || hasPendingUnit;
   const hasInvoicedPeriod = periods.some(
     (period) => period.status === "Invoiced"
-  );
-  // With no Pending period left, the Invoice dialog starts on the due charges.
-  // A unit treated as a sale is never invoiced early, so its periods do not count.
-  const saleLineIds = new Set(
-    lines
-      .filter((line) => line.lessorClassification === "Sale")
-      .map((line) => line.id)
-  );
-  const hasPendingPeriod = periods.some(
-    (period) =>
-      period.status === "Pending" &&
-      !period.isAdjustment &&
-      !saleLineIds.has(period.rentalAgreementLineId)
   );
   // A commenced sales-type lease has already derecognized its unit; undoing
   // that is a manual journal in v1, so cancel is refused (spec §4).
@@ -479,7 +468,7 @@ const RentalAgreementHeader = ({
         open={invoiceDisclosure.isOpen}
         onClose={invoiceDisclosure.onClose}
         rentalAgreement={rentalAgreement}
-        initialPeriods={hasPendingPeriod ? 1 : 0}
+        initialPeriods={initialInvoicePeriods(lines, periods)}
       />
 
       <ConfirmDelete

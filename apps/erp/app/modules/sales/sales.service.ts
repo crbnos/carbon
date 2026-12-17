@@ -195,6 +195,7 @@ import {
   type InvoiceAutomation,
   type PlannedInvoice,
   planAgreementRentalInvoices,
+  RENTAL_HOLD_UNSCHEDULED,
   type RentalInvoiceLineValues,
   rentalInvoiceTotals,
   rentLineDescription,
@@ -18180,7 +18181,11 @@ type EarlyRentalInvoiceArgs = {
   /** The preview's `firstPeriodStart`: refuses when the first period to bill
    *  is another, because an earlier call billed it. Drafting periods
    *  (`periods` > 0) requires it, so a retry cannot bill the next ones. */
-  fromPeriodStart?: string | null;
+  fromPeriodStart?:
+    | string
+    | null /** False leaves the invoice a draft a person posts, even when the
+   *  agreement's Invoicing would post it on its due date. Default true. */;
+  schedule?: boolean;
 };
 
 /** Plans one invoice for the next `periods` Pending periods of each line of
@@ -18449,18 +18454,31 @@ export async function draftEarlyRentalInvoice(
       asOf: args.today,
       rentalAgreementId: args.rentalAgreementId
     };
+    // Unscheduled under a mode that posts: held, so the daily run never
+    // takes it. Under one that does not, it is a draft already.
+    const unscheduled = args.schedule === false && preview.postsOn !== null;
     const invoiceId =
       lines.length > 0
         ? await insertRentalInvoice(trx, generation, agreement, lines, {
-            holdReason: preview.holdReason,
-            automateOn
+            holdReason: unscheduled
+              ? RENTAL_HOLD_UNSCHEDULED
+              : preview.holdReason,
+            automateOn: unscheduled ? null : automateOn
           })
         : null;
     const creditMemoId =
       credit.adjustments.length > 0
         ? await insertRentalCreditMemo(trx, generation, agreement, credit)
         : null;
-    return { ...preview, invoiceId, creditMemoId };
+    return {
+      ...preview,
+      ...(unscheduled && {
+        postsOn: null,
+        holdReason: RENTAL_HOLD_UNSCHEDULED
+      }),
+      invoiceId,
+      creditMemoId
+    };
   });
 }
 
