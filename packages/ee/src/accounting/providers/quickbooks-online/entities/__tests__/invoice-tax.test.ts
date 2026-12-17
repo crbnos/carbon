@@ -660,6 +660,39 @@ describe("QuickBooks US tax groups", () => {
   });
 });
 
+describe("QuickBooks ordinary rates", () => {
+  // QuickBooks returns SpecialTaxType "NONE" on every ordinary rate, seen on
+  // two US sandboxes; only another value marks a special one.
+  const ordinary = (remote: QboInvoiceTaxCatalog): QboInvoiceTaxCatalog => ({
+    ...remote,
+    taxRates: remote.taxRates.map((rate) => ({
+      ...rate,
+      SpecialTaxType: "NONE"
+    }))
+  });
+
+  it("match an uncoded US line by the sum of a group's rates", () => {
+    // 80.00 at 6% + 1.25% is 5.80.
+    const result = resolveQboInvoiceTax({
+      document: usGroupDocument(null),
+      catalog: ordinary(usGroupCatalog())
+    });
+    expect(result.txnTaxDetail).toMatchObject({
+      TxnTaxCodeRef: { value: "ca" },
+      TotalTax: 5.8
+    });
+  });
+
+  it("match an uncoded line outside the US by its one rate", () => {
+    // 80.00 + 16.00 + 8.00 at 10% is 10.40.
+    const result = resolveQboInvoiceTax({
+      document: document(),
+      catalog: ordinary(catalog("CA"))
+    });
+    expect(result.txnTaxDetail?.TotalTax).toBe(10.4);
+  });
+});
+
 describe("qboNonTaxableCode", () => {
   it("prefers a code QuickBooks marks non-taxable with no rate", () => {
     const remote = gbCatalog();

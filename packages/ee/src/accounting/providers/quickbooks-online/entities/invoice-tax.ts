@@ -192,6 +192,14 @@ export function qboUsSalesRates(
  */
 export const QBO_US_NON_TAXABLE = "NON";
 
+/**
+ * A rate QuickBooks charges in its own way (zero-rated, adjustment). It marks
+ * every ordinary rate `NONE`, so only another value is special.
+ */
+function isSpecialQboRate(rate: Qbo.TaxRate): boolean {
+  return Boolean(rate.SpecialTaxType) && rate.SpecialTaxType !== "NONE";
+}
+
 /** A US code's charged percentage: the sum of its component rates. */
 function usSalesPercent(rates: readonly Qbo.TaxRate[]): number {
   return round(rates.reduce((sum, rate) => sum + rate.RateValue!, 0));
@@ -583,7 +591,8 @@ export function resolveQboInvoiceTax(args: {
           usRates &&
           usRates.every(
             (rate) =>
-              (rate.EffectiveTaxRate?.length ?? 0) === 0 && !rate.SpecialTaxType
+              (rate.EffectiveTaxRate?.length ?? 0) === 0 &&
+              !isSpecialQboRate(rate)
           ) &&
           Math.abs(usSalesPercent(usRates) - percentage) <= EPSILON
         )
@@ -609,7 +618,7 @@ export function resolveQboInvoiceTax(args: {
         !rate ||
         !Number.isFinite(rate.RateValue) ||
         (rate.EffectiveTaxRate?.length ?? 0) > 0 ||
-        rate.SpecialTaxType
+        isSpecialQboRate(rate)
       )
         continue;
       if (Math.abs(round(rate.RateValue!) - percentage) <= EPSILON)
