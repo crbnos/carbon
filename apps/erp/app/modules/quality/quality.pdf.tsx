@@ -9,7 +9,7 @@ import {
   type DocumentEdit,
   type ValueCollector
 } from "@carbon/documents/template";
-import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import { renderToStream } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -36,13 +36,11 @@ export async function renderIssuePdf(
   {
     companyId,
     issueId: id,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     issueId: string;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -201,7 +199,7 @@ export async function renderIssuePdf(
     throw new Error("Failed to load issue");
   }
 
-  const templateConfig = await getPrintedTemplate(
+  const { template: templateConfig, formats } = await getPrintedDocument(
     client,
     { companyId, documentType: "issue", documentId: id },
     edit
@@ -217,7 +215,7 @@ export async function renderIssuePdf(
     <IssuePDF
       valueCollector={valueCollector}
       company={company.data as any}
-      locale={locale}
+      formats={formats}
       nonConformance={nonConformance.data}
       nonConformanceTypes={nonConformanceTypes.data ?? []}
       actionTasks={actionTasks.data ?? []}

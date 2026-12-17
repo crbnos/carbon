@@ -223,6 +223,8 @@ Inspections and work instructions run as typed steps inside the procedure tab. A
   <Field name="Inspection">A pass/fail gate with a **"Passed Inspection"** switch.</Field>
 </FieldTable>
 
+**"Step Records"** shows what was recorded for one serial number at every operation of the part, with photos, files, who recorded each step and when. Open it from **"More actions"** for the unit on screen, or from the history button beside any serial under **"Serial Numbers"**. It is read-only, and it covers this part only: a subassembly with its own serial numbers keeps its records on its own units. A part without serial tracking has no such view.
+
 ### Maintenance dispatch
 
 When a machine goes down, an operator raises a maintenance dispatch from the floor. Every dispatch created here is `Reactive` by source (scheduled and non-conformance dispatches originate elsewhere). It carries a severity, a priority, and an OEE impact; choosing an OEE impact of **"Down"** ends the work center's active production events, because the center can't produce while it's under repair. The maintenance worker executes it from a detail view with Play, Pause, and Complete controls, a **"Time Worked"** total, and a **"Spare Parts"** section (**"Add & Issue"**), landing on **"Maintenance Completed"** when done.

@@ -352,3 +352,17 @@ export function parseTypedTime(input: string): Time | null {
   if (hour > 23) return null;
   return new Time(hour, minute);
 }
+
+/**
+ * The year a person meant by typing one or two digits, by the CLDR rule: the
+ * year ending in those digits within the 100 years that start 80 years before
+ * `currentYear`. In 2026, `25` is 2025 and `98` is 1998. A year of three or
+ * more digits is returned as typed: `202` may be a slip for 2025 or 2026, and
+ * no rule can tell which.
+ */
+export function expandTwoDigitYear(year: number, currentYear: number): number {
+  if (!Number.isInteger(year) || year < 0 || year > 99) return year;
+  const windowStart = currentYear - 80;
+  const expanded = windowStart - (windowStart % 100) + year;
+  return expanded < windowStart ? expanded + 100 : expanded;
+}

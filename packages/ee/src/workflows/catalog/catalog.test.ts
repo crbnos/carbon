@@ -82,6 +82,31 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
     expect(catalog.getEvent("purchaseOrder.updated")).toBeUndefined();
   });
 
+  it("answers for a stock transfer's created, status and assignee events", () => {
+    const permission = "inventory.stockTransfers";
+    expect(catalog.getEvent("stockTransfer.created")).toMatchObject({
+      match: { table: "stockTransfer", operation: "INSERT" },
+      permission
+    });
+    for (const field of ["status", "assignee"]) {
+      expect(catalog.getEvent(`stockTransfer.${field}.changed`)).toMatchObject({
+        match: { table: "stockTransfer", operation: "UPDATE", field },
+        permission
+      });
+    }
+  });
+
+  it("answers for the kanban moment with the transfer and its kanban", () => {
+    expect(catalog.getEvent("inventory.kanbanReplenished")).toMatchObject({
+      match: { moment: "inventory.kanbanReplenished" },
+      outputs: {
+        stockTransfer: { kind: "entity", of: "stockTransfer" },
+        kanban: { kind: "entity", of: "kanban" }
+      },
+      permission: "inventory.stockTransfers"
+    });
+  });
+
   it("answers with a hand-written action and its route", () => {
     expect(need(catalog.getAction("notify"), "notify").requireOneOf).toEqual([
       ["user", "role"]
@@ -133,6 +158,24 @@ describe("validateDefinition against the real catalog", () => {
     expect(
       validateDefinition(withPath(["supplierId", "name"]), catalog)
     ).toEqual([]);
+  });
+
+  // "Did a kanban fire it, and for which item": kanbanId is a composite key the schema does not note.
+  it("accepts a stock transfer's path through its kanban to the item", () => {
+    const definition = define(
+      [
+        trigger(["stockTransfer.created"]),
+        condition("check", [
+          {
+            left: ref("trigger", "record", ["kanbanId", "itemId", "name"]),
+            operator: "eq",
+            right: literal("string", "Bracket")
+          }
+        ])
+      ],
+      [edge("e1", "trigger", "out", "check")]
+    );
+    expect(validateDefinition(definition, catalog)).toEqual([]);
   });
 });
 

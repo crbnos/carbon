@@ -111,6 +111,7 @@ import {
 } from "@carbon/files";
 import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
@@ -10643,7 +10644,7 @@ type PurchaseOrderRow = NonNullable<
  */
 export async function attachPurchaseOrderPdf(
   ctx: ServiceContext,
-  { purchaseOrder, locale }: { purchaseOrder: PurchaseOrderRow; locale: string }
+  purchaseOrder: PurchaseOrderRow
 ): Promise<{ fileName: string; path: string; size: number } | ServiceError> {
   const companyId = ctx.company.id;
   const purchaseOrderId = purchaseOrder.id!;
@@ -10652,8 +10653,7 @@ export async function attachPurchaseOrderPdf(
     pdf = await renderPurchaseOrderPdf(ctx.asCaller.supabase, {
       companyId,
       companyGroupId: ctx.company.groupId,
-      purchaseOrderId,
-      locale
+      purchaseOrderId
     });
   } catch (err) {
     return new InternalFailure({
@@ -10710,9 +10710,8 @@ export async function purchaseOrderEmail(
   ctx: ServiceContext,
   {
     purchaseOrderId,
-    supplierContactId,
-    locale
-  }: { purchaseOrderId: string; supplierContactId: string; locale: string }
+    supplierContactId
+  }: { purchaseOrderId: string; supplierContactId: string }
 ) {
   const client = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
@@ -10723,7 +10722,8 @@ export async function purchaseOrderEmail(
     lines,
     locations,
     paymentTerms,
-    buyer
+    buyer,
+    { formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getSupplierContact(client, supplierContactId, companyId),
@@ -10731,7 +10731,12 @@ export async function purchaseOrderEmail(
     getPurchaseOrderLines(client, purchaseOrderId),
     getPurchaseOrderLocations(client, purchaseOrderId),
     getPaymentTermsList(client, companyId),
-    getUser(client, ctx.auditUserId)
+    getUser(client, ctx.auditUserId),
+    getPrintedDocument(client, {
+      companyId,
+      documentType: "purchaseOrder",
+      documentId: purchaseOrderId
+    })
   ]);
   if (!contact.data?.contact) throw new Error("Failed to get supplier contact");
   if (!company.data) throw new Error("Failed to get company");
@@ -10754,10 +10759,11 @@ export async function purchaseOrderEmail(
       )
     : null;
   const template = PurchaseOrderEmail({
-    // @ts-expect-error TS2739 - TODO: fix type
-    company: company.data,
+    company: company.data as Parameters<
+      typeof PurchaseOrderEmail
+    >[0]["company"],
     currencyDecimals: currency?.data?.decimalPlaces ?? null,
-    locale,
+    formats,
     purchaseOrder: purchaseOrder.data,
     purchaseOrderLines: lines.data ?? [],
     purchaseOrderLocations: locations.data,
@@ -10827,15 +10833,13 @@ export async function releaseApprovedPurchaseOrder(
     notification,
     supplierContact,
     cc,
-    bcc,
-    locale
+    bcc
   }: {
     purchaseOrderId: string;
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
     bcc?: string[];
-    locale?: string;
   }
 ) {
   const purchaseOrder = await getPurchaseOrder(
@@ -10844,18 +10848,14 @@ export async function releaseApprovedPurchaseOrder(
   );
   if (!purchaseOrder.data) return;
 
-  const pdf = await attachPurchaseOrderPdf(ctx, {
-    purchaseOrder: purchaseOrder.data,
-    locale: locale ?? "en-US"
-  });
+  const pdf = await attachPurchaseOrderPdf(ctx, purchaseOrder.data);
   if (isServiceError(pdf)) {
     logger.error("Failed to generate PDF after approval", { error: pdf.cause });
   } else if (notification === "Email" && supplierContact) {
     try {
       const email = await purchaseOrderEmail(ctx, {
         purchaseOrderId,
-        supplierContactId: supplierContact,
-        locale: locale ?? "en-US"
+        supplierContactId: supplierContact
       });
       if (email) {
         const [attachment] = await signedAttachments(
@@ -10908,7 +10908,6 @@ export async function decidePendingPurchaseOrderRequest(
     supplierContact?: string;
     cc?: string[];
     bcc?: string[];
-    locale?: string;
   }
 ) {
   const { purchaseOrderId, decision } = input;

@@ -4,6 +4,7 @@
 
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
 import { BatchListPDF } from "./BatchListPDF";
 import { SAMPLE_JOB_TRAVELER } from "./jobTraveler.samples";
 import { printed } from "./printed-test-fixture";
@@ -21,7 +22,8 @@ const batchList = async (notes: string | null | undefined) =>
         processName: "Laser Cutting",
         workCenterName: null,
         members: [],
-        notes
+        notes,
+        formats: DEFAULT_DOCUMENT_FORMATS
       })
     )
   ).lines;

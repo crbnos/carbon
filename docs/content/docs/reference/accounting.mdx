@@ -334,9 +334,9 @@ A Before cutover journal is permanent. Nothing can edit, post, reverse or delete
 After accounting is set up, the cutover date and the fiscal year start month cannot change. The base currency follows its own rule: it locks once the company holds data in it, whether or not accounting is set up. See [base currency](/docs/reference/company-settings#base-currency).
 
 ### "The year … is before 1900. Check the date and enter all four digits of the year."
-The posting date's year is before 1900, usually because the year was typed with two digits: `12/16/25` is the year 25, not 2025. Enter the year with four digits.
+The posting date's year is before 1900. A date field reads a year typed with one or two digits as a year between 80 years ago and 20 years from now (`25` is 2025, `98` is 1998), so this comes from a year typed with three digits, such as `202`, or from a date sent by CSV import or the API. Enter the year with four digits.
 
-An entry posted with such a date before Carbon refused them shows on balance sheets from 1900 up to your first closed period, or up to today when no period is closed. Its period stays open and stops later periods from closing. To remove it:
+An entry posted with such a date before Carbon refused them, such as `12/16/25` saved as the year 25, shows on balance sheets from 1900 up to your first closed period, or up to today when no period is closed. Its period stays open and stops later periods from closing. To remove it:
 
 1. Open the journal entry and choose **Reverse Entry**. Set the **Reversal Date** to the entry's own posting date, not today, so the two cancel in the same period.
 2. Choose **Copy Entry** on the original, set the correct date on the copy, and post it.

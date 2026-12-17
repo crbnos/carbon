@@ -2193,6 +2193,9 @@ msgstr "작업의 상태가 변경됨"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "송장 전기일과 같은 날짜로 작성된 전표는 해당 라인의 전기된 금액을 새 계정과목으로 옮깁니다. 회계 기간이 열려 있어야 합니다."
 
+msgid "A kanban creates a stock transfer"
+msgstr "칸반이 재고 이송을 생성함"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "노무 범주는 그 안의 사람들의 비용과 청구 요금을 설정합니다."
 
@@ -2719,6 +2722,21 @@ msgstr "단계는 선행 단계가 완료되거나 취소되어야만 시작할 
 
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
+
+msgid "A stock transfer is created"
+msgstr "재고 이송이 생성됨"
+
+msgid "A stock transfer is deleted"
+msgstr "재고 이송이 삭제됨"
+
+msgid "A stock transfer's assignee changes"
+msgstr "재고 이송의 담당자가 변경됨"
+
+msgid "A stock transfer's location changes"
+msgstr "재고 이송의 사업장이 변경됨"
+
+msgid "A stock transfer's status changes"
+msgstr "재고 이송의 상태가 변경됨"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "작업장 또는 작업자의 한 공정의 배치 시간 범위에 대한 저장된 예약 — 일정 생성 실행의 구체화된 결과물이며, 예측이 표시하는 대상입니다."
@@ -5826,11 +5844,17 @@ msgstr "자동 적용"
 msgid "Auto arrange"
 msgstr "자동 정렬"
 
+msgid "Auto release"
+msgstr "자동 릴리스"
+
 msgid "Auto Release"
 msgstr "자동 릴리스"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "작업 지시를 자동으로 시작하려면 자동 릴리스를 활성화해야 합니다"
+
+msgid "Auto start job"
+msgstr "작업 지시 자동 시작"
 
 msgid "Auto Start Job"
 msgstr "작업 자동 시작"
@@ -8329,8 +8353,14 @@ msgstr "완료됨"
 msgid "Completed <0/>"
 msgstr "완료됨 <0/>"
 
+msgid "Completed at"
+msgstr "완료 일시"
+
 msgid "Completed At"
 msgstr "완료 시각"
+
+msgid "Completed barcode override"
+msgstr "완료 바코드 재정의"
 
 msgid "Completed date"
 msgstr "완료 날짜"
@@ -10575,6 +10605,9 @@ msgstr "만기일"
 msgid "Date Due"
 msgstr "만기일"
 
+msgid "Date format"
+msgstr "날짜 형식"
+
 msgid "Date from"
 msgstr "시작 날짜"
 
@@ -11973,6 +12006,9 @@ msgstr "문서 내용"
 
 msgid "Document Control"
 msgstr "문서 관리"
+
+msgid "Document Language and Formats"
+msgstr "문서 언어 및 형식"
 
 msgid "Document template"
 msgstr "문서 템플릿"
@@ -14991,6 +15027,12 @@ msgstr "FLSA 상태"
 msgid "Focus on {label}"
 msgstr "{label}에 초점 맞추기"
 
+msgid "Follow company ({example})"
+msgstr "회사 설정 따르기({example})"
+
+msgid "Follow template ({example})"
+msgstr "템플릿 따르기({example})"
+
 msgid "Follows"
 msgstr "따름"
 
@@ -15192,6 +15234,9 @@ msgstr "어떤 작업 지시나 주문에도 할당되지 않은 재고"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "어떤 작업 지시나 주문에도 할당되지 않은 재고 기준. 할당된 재고를 사용하면 {0}"
+
+msgid "From storage unit"
+msgstr "출발 보관 단위"
 
 msgid "From Storage Unit"
 msgstr "보관 단위에서"
@@ -17986,6 +18031,9 @@ msgstr "노무 보증 종료"
 
 msgid "Language"
 msgstr "언어"
+
+msgid "Language and formats"
+msgstr "언어 및 형식"
 
 msgid "Large"
 msgstr "크게"
@@ -22528,6 +22576,9 @@ msgstr "번호"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "발주서 기준으로 입고된 각 배치에는 발주서 번호와 입고일을 조합한 번호를 매깁니다. 예: PO000123-20261116. 같은 날 두 번째 납품에는 -2를 붙입니다."
 
+msgid "Number format"
+msgstr "숫자 형식"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "구매 단위당 재고 단위 수"
 
@@ -22701,6 +22752,9 @@ msgstr "렌탈 중"
 
 msgid "On Sales Order"
 msgstr "수주에"
+
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "스크랩 시 작업자는 선반에서 대체품을 가져갈 수 있습니다"
 
 msgid "On Storage Unit"
 msgstr "보관 단위에"
@@ -23345,6 +23399,9 @@ msgstr "작업자"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "작업자에게 경고가 표시됩니다. 재고는 그대로 진행됩니다."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "작업자 스크랩 대체품 수령"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "작업자는 다른 배치/일련번호를 선택해야 합니다."
 
@@ -23353,6 +23410,9 @@ msgstr "작업자가 이 단계를 기록해야 합니다"
 
 msgid "Operator or device"
 msgstr "작업자 또는 장비"
+
+msgid "Operator picks scrap replacement"
+msgstr "작업자의 스크랩 대체품 피킹"
 
 msgid "Operator Pool"
 msgstr "작업자 풀"
@@ -24193,6 +24253,9 @@ msgstr "PDF 미리보기"
 
 msgid "PDF Watermark"
 msgstr "PDF 워터마크"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "PDF와 PDF를 보내는 이메일에 날짜와 숫자가 이 형식으로 표시됩니다. 문서 템플릿이나 개별 문서에서 따로 설정할 수 있습니다."
 
 msgid "Peg"
 msgstr "Peg"
@@ -25791,6 +25854,9 @@ msgstr "주문 구매"
 
 msgid "Purchase Unit of Measure"
 msgstr "구매 단위"
+
+msgid "Purchase unit of measure code"
+msgstr "구매 단위 코드"
 
 msgid "Purchase Unit:"
 msgstr "구매 단위:"
@@ -27512,6 +27578,9 @@ msgstr "PDF를 교체하면 이 문서의 모든 풍선 배치가 제거됩니�
 
 msgid "Replenishment"
 msgstr "보충"
+
+msgid "Replenishment level"
+msgstr "보충 수준"
 
 msgid "Replenishment Level"
 msgstr "보충 레벨"
@@ -30711,6 +30780,9 @@ msgstr "현장과 사무실이 모두 신뢰할 수 있는 하나의 재고 수�
 msgid "Show parent items"
 msgstr "상위 품목 표시"
 
+msgid "Show QR codes"
+msgstr "QR 코드 표시"
+
 msgid "Show raw"
 msgstr "원본 표시"
 
@@ -30734,6 +30806,9 @@ msgstr "{label}의 항목 표시"
 
 msgid "Show Trailing Zeros"
 msgstr "후행 0 표시"
+
+msgid "Show work instructions"
+msgstr "작업 표준서 표시"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31479,6 +31554,9 @@ msgstr "재고 크기 — 예: 시트 두께 또는 막대 지름"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "어떤 프로젝트도 소유하지 않은 재고. 프로젝트 재고가 있는 프로젝트는 먼저 자신의 재고를 그리고 나서 이것을 그립니다. 영업 출하와 같은 다른 모든 소요량은 이것만 그립니다."
+
+msgid "Stock transfer"
+msgstr "재고 이송"
 
 msgid "Stock Transfer"
 msgstr "재고 이송"
@@ -36445,6 +36523,9 @@ msgstr "차원 동기화 설정 업데이트됨"
 
 msgid "Updated dispatch status"
 msgstr "유지보수 지시 상태 업데이트됨"
+
+msgid "Updated document language and formats"
+msgstr "문서 언어 및 형식이 업데이트되었습니다"
 
 msgid "Updated job status"
 msgstr "작업 지시 상태 업데이트됨"

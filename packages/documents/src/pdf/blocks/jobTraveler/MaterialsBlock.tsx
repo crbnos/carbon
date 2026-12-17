@@ -73,7 +73,7 @@ export function MaterialsBlock({
         const rowVars = data.values.row(
           "material",
           material.id,
-          buildJobTravelerMaterialVars(material)
+          buildJobTravelerMaterialVars(material, data)
         );
         const cells = (
           <>

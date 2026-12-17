@@ -495,8 +495,7 @@ async function fileInvoicePdf(args: {
     taxClient: client,
     companyId,
     companyGroupId,
-    invoiceId,
-    locale: "en-US"
+    invoiceId
   });
   const pdf = await renderSalesInvoicePdf(document.pdfProps);
 
@@ -725,7 +724,6 @@ async function emailLockedInvoice(args: {
 
     const template = SalesInvoiceEmail({
       ...document.email,
-      locale: "en-US",
       recipient: {
         email: recipient.email,
         firstName: recipient.firstName ?? undefined,

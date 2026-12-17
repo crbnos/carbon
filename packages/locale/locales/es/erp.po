@@ -2193,6 +2193,9 @@ msgstr "El estado de un trabajo cambia"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Un asiento con fecha de la contabilización de la factura traslada el importe contabilizado de la línea a la nueva cuenta. El período debe estar abierto."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Un kanban crea una transferencia de existencias"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Una categoría de mano de obra establece el costo y las tasas de facturación de las personas en ella."
 
@@ -2719,6 +2722,21 @@ msgstr "Un paso solo puede iniciarse cuando los pasos de los que depende estén 
 
 msgid "A step needs a name."
 msgstr "Un paso necesita un nombre."
+
+msgid "A stock transfer is created"
+msgstr "Se crea una transferencia de existencias"
+
+msgid "A stock transfer is deleted"
+msgstr "Se elimina una transferencia de existencias"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Cambia el asignado de una transferencia de existencias"
+
+msgid "A stock transfer's location changes"
+msgstr "Cambia la ubicación de una transferencia de existencias"
+
+msgid "A stock transfer's status changes"
+msgstr "Cambia el estado de una transferencia de existencias"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Una reserva almacenada de un centro de trabajo u operario para el lapso de tiempo colocado de una operación — el resultado materializado de una ejecución de programación, y lo que el Pronóstico dibuja."
@@ -5826,11 +5844,17 @@ msgstr "Aplicar automáticamente"
 msgid "Auto arrange"
 msgstr "Organizar automáticamente"
 
+msgid "Auto release"
+msgstr "Liberar automáticamente"
+
 msgid "Auto Release"
 msgstr "Liberación Automática"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "La liberación automática debe estar habilitada para iniciar un trabajo automáticamente"
+
+msgid "Auto start job"
+msgstr "Iniciar orden de trabajo automáticamente"
 
 msgid "Auto Start Job"
 msgstr "Iniciar Trabajo Automáticamente"
@@ -8329,8 +8353,14 @@ msgstr "Completado"
 msgid "Completed <0/>"
 msgstr "Completado <0/>"
 
+msgid "Completed at"
+msgstr "Fecha de finalización"
+
 msgid "Completed At"
 msgstr "Completado en"
+
+msgid "Completed barcode override"
+msgstr "Sobrescritura de código de barras al completar"
 
 msgid "Completed date"
 msgstr "Fecha de finalización"
@@ -10575,6 +10605,9 @@ msgstr "Fecha de vencimiento"
 msgid "Date Due"
 msgstr "Fecha de Vencimiento"
 
+msgid "Date format"
+msgstr "Formato de fecha"
+
 msgid "Date from"
 msgstr "Fecha desde"
 
@@ -11973,6 +12006,9 @@ msgstr "Contenido del documento"
 
 msgid "Document Control"
 msgstr "Control de Documentos"
+
+msgid "Document Language and Formats"
+msgstr "Idioma y formatos de los documentos"
 
 msgid "Document template"
 msgstr "Plantilla de documento"
@@ -14991,6 +15027,12 @@ msgstr "Estado FLSA"
 msgid "Focus on {label}"
 msgstr "Enfoque en {label}"
 
+msgid "Follow company ({example})"
+msgstr "Igual que la empresa ({example})"
+
+msgid "Follow template ({example})"
+msgstr "Igual que la plantilla ({example})"
+
 msgid "Follows"
 msgstr "Sigue"
 
@@ -15192,6 +15234,9 @@ msgstr "De las existencias no reservadas por ninguna orden de trabajo ni pedido"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "De las existencias no reservadas por ninguna orden de trabajo ni pedido. {0} si se usaran las existencias comprometidas"
+
+msgid "From storage unit"
+msgstr "Desde unidad de almacenamiento"
 
 msgid "From Storage Unit"
 msgstr "Desde Unidad de Almacenamiento"
@@ -17986,6 +18031,9 @@ msgstr "Garantía de mano de obra finaliza"
 
 msgid "Language"
 msgstr "Idioma"
+
+msgid "Language and formats"
+msgstr "Idioma y formatos"
 
 msgid "Large"
 msgstr "Grande"
@@ -22528,6 +22576,9 @@ msgstr "Número"
 msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
 msgstr "Numere cada lote de producción recibido de una orden de compra con el número de la orden y el día de recepción, por ejemplo PO000123-20261116. Una segunda entrega el mismo día recibe -2."
 
+msgid "Number format"
+msgstr "Formato de número"
+
 msgid "Number of inventory units per purchase unit"
 msgstr "Número de unidades de inventario por unidad de compra"
 
@@ -22701,6 +22752,9 @@ msgstr "En Renta"
 
 msgid "On Sales Order"
 msgstr "En pedido de venta"
+
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "En caso de desperdicio, el operario puede tomar el reemplazo del estante"
 
 msgid "On Storage Unit"
 msgstr "En Unidad de Almacenamiento"
@@ -23345,6 +23399,9 @@ msgstr "Operador"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "El operador recibe una advertencia. El stock sigue adelante."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "El operario recibe el reemplazo por desperdicio"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "El operador debe seleccionar un lote/número de serie diferente."
 
@@ -23353,6 +23410,9 @@ msgstr "El operario debe registrar este paso"
 
 msgid "Operator or device"
 msgstr "Operario o dispositivo"
+
+msgid "Operator picks scrap replacement"
+msgstr "El operario hace picking del reemplazo por desperdicio"
 
 msgid "Operator Pool"
 msgstr "Grupo de operadores"
@@ -24193,6 +24253,9 @@ msgstr "Vista previa de PDF"
 
 msgid "PDF Watermark"
 msgstr "Marca de agua PDF"
+
+msgid "PDFs and the emails that carry them print dates and numbers this way. A document template or a single document can set its own."
+msgstr "Los PDF y los correos con los que se envían muestran así las fechas y los números. Una plantilla de documento o un documento concreto puede definir los suyos."
 
 msgid "Peg"
 msgstr "Vinculación"
@@ -25791,6 +25854,9 @@ msgstr "Compra bajo pedido"
 
 msgid "Purchase Unit of Measure"
 msgstr "Unidad de Medida de Compra"
+
+msgid "Purchase unit of measure code"
+msgstr "Código de unidad de medida de compra"
 
 msgid "Purchase Unit:"
 msgstr "Unidad de Compra:"
@@ -27512,6 +27578,9 @@ msgstr "Reemplazar el PDF elimina todas las ubicaciones de globos en este docume
 
 msgid "Replenishment"
 msgstr "Reabastecimiento"
+
+msgid "Replenishment level"
+msgstr "Nivel de reposición"
 
 msgid "Replenishment Level"
 msgstr "Nivel de reabastecimiento"
@@ -30711,6 +30780,9 @@ msgstr "Mostrar un único número de inventario en el que confíen tanto el piso
 msgid "Show parent items"
 msgstr "Mostrar elementos principales"
 
+msgid "Show QR codes"
+msgstr "Mostrar códigos QR"
+
 msgid "Show raw"
 msgstr "Mostrar sin formato"
 
@@ -30734,6 +30806,9 @@ msgstr "Mostrar los artículos en {label}"
 
 msgid "Show Trailing Zeros"
 msgstr "Mostrar Ceros Finales"
+
+msgid "Show work instructions"
+msgstr "Mostrar instrucciones de trabajo"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31479,6 +31554,9 @@ msgstr "Tamaño de existencias — por ej. espesor de lámina o diámetro de bar
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Existencias que ningún proyecto posee. Un proyecto con existencias de proyecto consume sus propias existencias primero y luego esto; toda otra demanda, como un envío de ventas, consume solo esto."
+
+msgid "Stock transfer"
+msgstr "Transferencia de existencias"
 
 msgid "Stock Transfer"
 msgstr "Transferencia de Existencias"
@@ -36445,6 +36523,9 @@ msgstr "Configuración de sincronización de dimensiones actualizada"
 
 msgid "Updated dispatch status"
 msgstr "Estado de orden de mantenimiento actualizado"
+
+msgid "Updated document language and formats"
+msgstr "Idioma y formatos de los documentos actualizados"
 
 msgid "Updated job status"
 msgstr "Estado de orden de trabajo actualizado"

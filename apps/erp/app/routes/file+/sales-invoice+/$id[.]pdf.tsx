@@ -8,7 +8,6 @@ import {
   loadSalesInvoiceDocument,
   renderSalesInvoicePdf
 } from "@carbon/lib/sales-invoice-document.server";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -19,16 +18,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const { locale } = getPreferenceHeaders(request);
-
   const { pdfProps, fileName } = await loadSalesInvoiceDocument({
     client,
     // Tax reads need other pages' view; the invoice page's view is checked above.
     taxClient: getCarbonServiceRole(),
     companyId,
     companyGroupId,
-    invoiceId: id,
-    locale
+    invoiceId: id
   });
 
   const body = await renderSalesInvoicePdf(pdfProps);

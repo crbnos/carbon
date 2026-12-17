@@ -77,6 +77,7 @@ import {
 } from "~/modules/settings/settings.service";
 import {
   booleanField,
+  IGNORED_LOCALE,
   optionalTiptapDoc
 } from "~/modules/shared/shared.models";
 import {
@@ -2168,7 +2169,6 @@ export const updateShipment = defineServiceFn({
  *      and the shipment-posted workflow moment is raised.
  *
  * `postingDate` dates a rental delivery; every other shipment posts today.
- * `locale` formats the packing slip.
  *
  * @mcp
  */
@@ -2177,11 +2177,11 @@ export const postShipment = defineServiceFn({
     shipmentId: z.string(),
     acknowledged: z.boolean().default(false),
     postingDate: z.string().optional(),
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "inventory.shipments": "Edit" },
 
-  async run(ctx, { shipmentId, acknowledged, postingDate, locale }) {
+  async run(ctx, { shipmentId, acknowledged, postingDate }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const serviceRole = ctx.asSystem.supabase;
@@ -2416,7 +2416,7 @@ export const postShipment = defineServiceFn({
     let splitEntityIds: string[] = [];
     const posting = await Result.tryPromise({
       try: async () => {
-        await service.savePackingSlip(ctx, { shipmentId, locale });
+        await service.savePackingSlip(ctx, shipmentId);
         const posted = await invokePosting(
           ctx,
           "post-shipment",
