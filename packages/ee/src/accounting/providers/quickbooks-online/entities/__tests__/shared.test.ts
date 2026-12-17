@@ -3,8 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import type { LedgerProfile } from "../../../../core/models";
-import { qboCurrencyRefusal, qboPartyCurrencyRef } from "../shared";
+import type { LedgerProfile } from "../../../../core/organization-change";
+import {
+  emptyDocumentSkip,
+  qboCurrencyRefusal,
+  qboCurrencyUndecided,
+  qboPartyCurrencyRef
+} from "../shared";
 
 const profile = (overrides: Partial<LedgerProfile> = {}): LedgerProfile => ({
   homeCurrency: "USD",
@@ -45,9 +50,9 @@ describe("qboCurrencyRefusal", () => {
       currencyCode: "EUR"
     },
     {
-      case: "a company whose preferences could not be read",
+      case: "a base-currency document of a company with no ledger profile",
       ledger: null,
-      currencyCode: "EUR"
+      currencyCode: "USD"
     },
     {
       case: "a company that reports no multicurrency switch",
@@ -77,8 +82,64 @@ describe("qboPartyCurrencyRef", () => {
       currency: "USD"
     },
     { case: "multicurrency off", ledger: profile(), currency: "EUR" },
-    { case: "an unread profile", ledger: null, currency: "EUR" }
+    { case: "no ledger profile", ledger: null, currency: "USD" }
   ])("sends no currency for $case", ({ ledger, currency }) => {
     expect(qboPartyCurrencyRef(ledger, currency)).toBeUndefined();
+  });
+});
+
+describe("qboCurrencyUndecided", () => {
+  it.each([
+    {
+      case: "a foreign record checked against a stored profile with multicurrency off",
+      stored: profile(),
+      currencyCode: "EUR"
+    },
+    {
+      case: "a foreign record checked against a stored profile with no multicurrency switch, as Preferences read now would",
+      stored: profile({ multiCurrency: null }),
+      currencyCode: "EUR"
+    },
+    {
+      case: "a record in the base currency, with no profile stored",
+      stored: null,
+      currencyCode: "usd"
+    },
+    { case: "a record with no currency", stored: null, currencyCode: null }
+  ])("decides $case", ({ stored, currencyCode }) => {
+    expect(
+      qboCurrencyUndecided(stored, { currencyCode, baseCurrencyCode: "USD" })
+    ).toBe(false);
+  });
+
+  // With nothing stored, Carbon cannot tell whether QuickBooks keeps a
+  // foreign currency: sending it could book EUR amounts as dollars, and a
+  // party created now keeps the wrong currency for good.
+  it.each([
+    { case: "a foreign record", baseCurrencyCode: "USD" },
+    { case: "a company with no base currency", baseCurrencyCode: null }
+  ])(
+    "waits for Preferences for $case with no profile stored",
+    ({ baseCurrencyCode }) => {
+      expect(
+        qboCurrencyUndecided(null, { currencyCode: "EUR", baseCurrencyCode })
+      ).toBe(true);
+    }
+  );
+});
+
+describe("emptyDocumentSkip", () => {
+  // An empty bill parked as an unmapped account, sending the user to the
+  // account mapping for a bill that books nothing.
+  it("skips a posted document with no lines", () => {
+    expect(
+      emptyDocumentSkip({ label: "bill", number: "AP000001", lineCount: 0 })
+    ).toBe("The bill AP000001 has no lines, so there is nothing to send");
+  });
+
+  it("sends a document with lines", () => {
+    expect(
+      emptyDocumentSkip({ label: "invoice", number: "AR000001", lineCount: 1 })
+    ).toBeNull();
   });
 });

@@ -210,8 +210,9 @@ function usSalesPercent(rates: readonly Qbo.TaxRate[]): number {
  * one rate in the direction's list (SalesTaxRateList for sales,
  * PurchaseTaxRateList for purchases). `RateValue` is in percent points; the
  * option rate is a 0..1 fraction. Outside the US a code with several rates is
- * not offered, whatever QuickBooks' tax-group flag says. A US company offers its sales codes, groups included, at the sum of their
- * rates (`qboUsSalesRates`), and no purchase codes (`qboTaxDirections`).
+ * not offered, whatever QuickBooks' tax-group flag says. A US company offers
+ * its sales codes, groups included, at the sum of their rates
+ * (`qboUsSalesRates`), and no purchase codes (`qboTaxDirections`).
  */
 export function qboTaxOptions(
   catalog: Pick<QboInvoiceTaxCatalog, "country" | "taxCodes" | "taxRates">,

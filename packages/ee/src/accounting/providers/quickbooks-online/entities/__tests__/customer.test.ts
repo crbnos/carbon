@@ -15,8 +15,10 @@ import {
   assertQboKeepsInactive,
   inactivePartyCreateSkip,
   mapContactToQboContact,
-  mapQboContactToLocal,
-  pickPartyByName,
+  mapQboContactToLocal
+} from "../party";
+import { pickPartyByName } from "../party-match";
+import {
   QBO_NAME_MAX_LENGTH,
   toQboNameExistsError,
   updateWithSyncTokenRetry
@@ -224,8 +226,8 @@ describe("updateWithSyncTokenRetry (stale SyncToken → ONE refetch-and-retry)",
 
     expect(result).toEqual({ Id: "42" });
     expect(fetchCurrent).toHaveBeenCalledTimes(2);
-    expect(update).toHaveBeenNthCalledWith(1, "1");
-    expect(update).toHaveBeenNthCalledWith(2, "2");
+    expect(update).toHaveBeenNthCalledWith(1, "1", { SyncToken: "1" });
+    expect(update).toHaveBeenNthCalledWith(2, "2", { SyncToken: "2" });
   });
 
   it("does not retry non-stale errors", async () => {

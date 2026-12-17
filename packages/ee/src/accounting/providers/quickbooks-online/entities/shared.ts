@@ -5,10 +5,12 @@
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
-import { sql } from "kysely";
 import { getAccountMappings } from "../../../core/account-mapping";
 import { createMappingService } from "../../../core/external-mapping";
-import { type LedgerProfile, storedLedgerProfile } from "../../../core/models";
+import {
+  type LedgerProfile,
+  storedLedgerProfile
+} from "../../../core/organization-change";
 import {
   JournalEntrySyncError,
   type JournalEntrySyncFailure,
@@ -17,7 +19,6 @@ import {
   roundCurrency
 } from "../../../core/posting";
 import {
-  type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
   getPushedVersion,
@@ -26,18 +27,19 @@ import {
   toSyncResultError
 } from "../../../core/types";
 import { RatelimitError, withTriggersDisabled } from "../../../core/utils";
-import {
-  parseQboDate,
-  type Qbo,
-  type QboCreatePayload,
-  type QboEntityFields
-} from "../models";
+import { parseQboDate, type Qbo, type QboEntityFields } from "../models";
 import {
   isQboDuplicateNameError,
   isQboStaleObjectError,
   QBO_FAULT_CODES,
   type QboProvider
 } from "../provider";
+import {
+  findUnlinkedPartiesByEmail,
+  findUnlinkedPartiesByName,
+  normalizePartyName,
+  pickPartyByName
+} from "./party-match";
 
 const logger = getLogger("ee", "accounting", "quickbooks");
 
@@ -51,10 +53,11 @@ const logger = getLogger("ee", "accounting", "quickbooks");
  *   JournalEntrySyncer established, and (b) records QBO's SyncToken +
  *   MetaData.LastUpdatedTime on the mapping row (metadata / remoteUpdatedAt,
  *   the Xero pattern).
- * - Pure mapping helpers (contact payloads, DocNumber 21-char rule, name
- *   guards, the stale-SyncToken retry) exported for tests — client mocking
- *   is impractical here, so behavior lives in pure functions per the
- *   established pattern.
+ * - Pure mapping helpers (DocNumber 21-char rule, name guards, the
+ *   stale-SyncToken retry) exported for tests — client mocking is
+ *   impractical here, so behavior lives in pure functions per the
+ *   established pattern. Customer and vendor rules are in `party.ts`, the
+ *   name match of a pulled party in `party-match.ts`.
  */
 
 /** Server-owned fields every QBO write payload omits (create) or echoes (update). */
@@ -139,10 +142,9 @@ export function qboPartyCurrencyRef(
 }
 
 /**
- * Whether a record in `currencyCode` waits for QuickBooks' Preferences: they
- * could not be read, and the stored profile does not say whether QuickBooks
- * keeps the currency. A record in the stored home currency goes, or, with no
- * home stored, one in the company's base currency. Pure — exported for tests.
+ * Whether a record in `currencyCode` waits for QuickBooks' Preferences, when
+ * they could not be read. A stored profile decides as Preferences read now
+ * would. With none stored, only a record in the company's base currency goes.
  */
 export function qboCurrencyUndecided(
   stored: LedgerProfile | null,
@@ -152,10 +154,8 @@ export function qboCurrencyUndecided(
   }
 ): boolean {
   const currency = args.currencyCode?.toUpperCase();
-  if (!currency) return false;
-  if (stored?.homeCurrency && stored.multiCurrency !== null) return false;
-  const home = stored?.homeCurrency ?? args.baseCurrencyCode;
-  return !home || currency !== home.toUpperCase();
+  if (stored || !currency) return false;
+  return currency !== args.baseCurrencyCode?.toUpperCase();
 }
 
 /** Where a sync reads the company's QuickBooks ledger profile. */
@@ -187,7 +187,7 @@ async function loadQboLedgerProfile(
     .where("companyId", "=", source.companyId)
     .executeTakeFirst();
   const stored = storedLedgerProfile(integration?.metadata);
-  const company = stored?.homeCurrency
+  const company = stored
     ? undefined
     : await source.database
         .selectFrom("company")
@@ -293,11 +293,15 @@ export function toQboNameExistsError(
  *
  * @throws the REMOTE_NOT_FOUND failure when QuickBooks returns no record
  */
-export async function updateWithSyncTokenRetry<T>(args: {
+export async function updateWithSyncTokenRetry<
+  T,
+  TCurrent extends { SyncToken: string } = { SyncToken: string }
+>(args: {
   entityLabel: string;
   remoteId: string;
-  fetchCurrent: () => Promise<{ SyncToken: string } | null>;
-  update: (syncToken: string) => Promise<T>;
+  fetchCurrent: () => Promise<TCurrent | null>;
+  /** Takes the record `fetchCurrent` read, for an update built from it. */
+  update: (syncToken: string, current: TCurrent) => Promise<T>;
   isStaleTokenError?: (error: unknown) => boolean;
 }): Promise<T> {
   const isStale = args.isStaleTokenError ?? isQboStaleObjectError;
@@ -312,14 +316,14 @@ export async function updateWithSyncTokenRetry<T>(args: {
   }
 
   try {
-    return await args.update(current.SyncToken);
+    return await args.update(current.SyncToken, current);
   } catch (error) {
     if (!isStale(error)) throw error;
 
     const refetched = await args.fetchCurrent();
     if (!refetched) throw error;
 
-    return args.update(refetched.SyncToken);
+    return args.update(refetched.SyncToken, refetched);
   }
 }
 
@@ -465,95 +469,6 @@ export function withQboExpenseTaxCode(
     };
   }
   return line;
-}
-
-/**
- * Map a Carbon customer/supplier to the QBO Customer/Vendor write payload
- * (identical shapes — QBO keeps them as separate objects, unlike Xero's
- * dual-flag Contact). Throws the structured NAME_TOO_LONG Warning when the
- * name exceeds QBO's 100-char DisplayName cap.
- */
-export function mapContactToQboContact(
-  local: Accounting.Contact,
-  entityLabel: "customer" | "vendor"
-): QboCreatePayload<Qbo.Customer> {
-  if (local.name.length > QBO_NAME_MAX_LENGTH) {
-    throw qboNameTooLongError({ entityLabel, name: local.name });
-  }
-
-  const phone = local.workPhone ?? local.mobilePhone ?? local.homePhone;
-  const address = local.addresses[0];
-
-  return {
-    DisplayName: local.name,
-    PrimaryEmailAddr: local.email ? { Address: local.email } : undefined,
-    PrimaryPhone: phone ? { FreeFormNumber: phone } : undefined,
-    BillAddr: address
-      ? {
-          Line1: address.line1 ?? undefined,
-          Line2: address.line2 ?? undefined,
-          City: address.city ?? undefined,
-          CountrySubDivisionCode: address.region ?? undefined,
-          Country: address.country ?? undefined,
-          PostalCode: address.postalCode ?? undefined
-        }
-      : undefined,
-    Active: local.active ?? true
-  };
-}
-
-/**
- * Refuse an update that would reactivate a QuickBooks record someone
- * inactivated there (QuickBooks names it "… (deleted)"): the push sent
- * Active true and Carbon's name, undoing the inactivation unasked.
- * @throws the REMOTE_INACTIVE Warning
- */
-export function assertQboKeepsInactive(args: {
-  entityLabel: "customer" | "vendor";
-  current: { Active?: boolean; DisplayName?: string } | null;
-  payload: { Active?: boolean };
-}): void {
-  if (args.current?.Active !== false || args.payload.Active === false) return;
-  throw new JournalEntrySyncError({
-    errorCode: "REMOTE_INACTIVE",
-    warning: true,
-    message: `The ${args.entityLabel} "${args.current.DisplayName ?? ""}" is inactive in QuickBooks Online: reactivate it there, or mark it inactive in Carbon, then retry`,
-    metadata: { displayName: args.current.DisplayName ?? null }
-  });
-}
-
-/**
- * Map a QBO Customer/Vendor back onto the Carbon contact shape (two-way
- * pull, owner accounting): name, email, phone and billing address per the
- * models. The caller sets the isCustomer/isVendor flags for its entity.
- */
-export function mapQboContactToLocal(
-  remote: Qbo.Customer | Qbo.Vendor,
-  flags: { isCustomer: boolean; isVendor: boolean }
-): Partial<Accounting.Contact> {
-  const addresses: Accounting.Contact["addresses"] = remote.BillAddr
-    ? [
-        {
-          label: null,
-          type: "BILLING",
-          line1: remote.BillAddr.Line1 ?? null,
-          line2: remote.BillAddr.Line2 ?? null,
-          city: remote.BillAddr.City ?? null,
-          region: remote.BillAddr.CountrySubDivisionCode ?? null,
-          country: remote.BillAddr.Country ?? null,
-          postalCode: remote.BillAddr.PostalCode ?? null
-        }
-      ]
-    : [];
-
-  return {
-    name: remote.DisplayName,
-    email: remote.PrimaryEmailAddr?.Address ?? undefined,
-    workPhone: remote.PrimaryPhone?.FreeFormNumber ?? null,
-    isCustomer: flags.isCustomer,
-    isVendor: flags.isVendor,
-    addresses
-  };
 }
 
 /**
@@ -864,96 +779,6 @@ export abstract class QboEntitySyncer<
   }
 }
 
-/** A party name compared without case or repeated spaces. */
-export function normalizePartyName(name: string): string {
-  return name.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-/**
- * The Carbon record a pulled QuickBooks customer or vendor stands for, by
- * name, when no link exists yet: an exact name first, else the only record
- * whose name differs by case or spacing. A record already linked to another
- * QuickBooks record is never taken. Null when none, or when the match is
- * ambiguous.
- */
-export function pickPartyByName(
-  name: string,
-  candidates: { id: string; name: string }[]
-): string | null {
-  const exact = candidates.filter((candidate) => candidate.name === name);
-  if (exact.length === 1) return exact[0]!.id;
-  const wanted = normalizePartyName(name);
-  const loose = candidates.filter(
-    (candidate) => normalizePartyName(candidate.name) === wanted
-  );
-  return loose.length === 1 ? loose[0]!.id : null;
-}
-
-type UnlinkedPartySearch = {
-  table: "customer" | "supplier";
-  entityType: "customer" | "vendor";
-  integration: string;
-  companyId: string;
-};
-
-/** Unlinked Carbon customers or suppliers whose name matches, loosely. */
-export async function findUnlinkedPartiesByName(
-  tx: KyselyTx,
-  args: UnlinkedPartySearch & { name: string }
-): Promise<{ id: string; name: string }[]> {
-  return unlinkedParties(tx, args)
-    .where(
-      sql`lower(btrim(regexp_replace(name, '[[:space:]]+', ' ', 'g')))`,
-      "=",
-      normalizePartyName(args.name)
-    )
-    .execute();
-}
-
-/** Unlinked Carbon customers or suppliers with a contact of that email. */
-export async function findUnlinkedPartiesByEmail(
-  tx: KyselyTx,
-  args: UnlinkedPartySearch & { email: string }
-): Promise<{ id: string; name: string }[]> {
-  const { table } = args;
-  const link = `${table}Contact`;
-  return unlinkedParties(tx, args)
-    .where(
-      sql`EXISTS (SELECT 1 FROM ${sql.table(link)} link JOIN "contact" ON "contact"."id" = link."contactId" WHERE link.${sql.ref(`${table}Id`)} = ${sql.ref(`${table}.id`)} AND lower(btrim("contact"."email")) = ${args.email.trim().toLowerCase()})`
-    )
-    .execute();
-}
-
-const unlinkedParties = (tx: KyselyTx, args: UnlinkedPartySearch) =>
-  tx
-    .selectFrom(args.table)
-    .select(["id", "name"])
-    .where("companyId", "=", args.companyId)
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom("externalIntegrationMapping")
-            .select("id")
-            .where("externalIntegrationMapping.companyId", "=", args.companyId)
-            .where(
-              "externalIntegrationMapping.integration",
-              "=",
-              args.integration
-            )
-            .where(
-              "externalIntegrationMapping.entityType",
-              "=",
-              args.entityType
-            )
-            .whereRef(
-              "externalIntegrationMapping.entityId",
-              "=",
-              `${args.table}.id`
-            )
-        )
-      )
-    );
-
 /** A document's total in its own currency, and that currency's decimal places. */
 export type QboDocumentTotal = { amount: number; decimalPlaces: number };
 
@@ -1012,15 +837,15 @@ export function pickDocumentCounterpart(args: {
 }
 
 /**
- * Why a customer or vendor is not created in QuickBooks: inactive in Carbon
- * and not linked yet, a new QuickBooks record would be made only to be
- * inactivated (renamed "(deleted)"). Null when it goes.
+ * Why a posted invoice or bill is not sent: without lines it books nothing.
+ * Null when it has lines.
  */
-export function inactivePartyCreateSkip(args: {
-  isFirstSync: boolean;
-  active: boolean | undefined;
+export function emptyDocumentSkip(args: {
+  label: "invoice" | "bill";
+  number: string;
+  lineCount: number;
 }): string | null {
-  return args.isFirstSync && args.active === false
-    ? "Inactive in Carbon and not in QuickBooks Online: nothing to create"
+  return args.lineCount === 0
+    ? `The ${args.label} ${args.number} has no lines, so there is nothing to send`
     : null;
 }

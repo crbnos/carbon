@@ -41,6 +41,7 @@ import type { QboItemSyncer } from "./item";
 import {
   assertQboKeepsCurrency,
   buildQboDocNumberFields,
+  emptyDocumentSkip,
   loadQboAccountRefsById,
   pickDocumentCounterpart,
   type QboDocNumberSource,
@@ -638,7 +639,7 @@ export class QboSalesInvoiceSyncer extends QboVoidingSyncer<
   }
 
   /**
-   * A invoice QuickBooks already has under this number for this party, which
+   * An invoice QuickBooks already has under this number for this party, which
    * the push then updates instead of creating a second one.
    * @throws DOCUMENT_NUMBER_CONFLICT when the number is taken otherwise
    */
@@ -690,9 +691,12 @@ export class QboSalesInvoiceSyncer extends QboVoidingSyncer<
       if (!SYNCABLE_STATUSES.includes(context.localEntity.status)) {
         return `Invoice must be posted before syncing (current status: ${context.localEntity.status})`;
       }
-      if (context.localEntity.lines.length === 0) {
-        return `EMPTY_DOCUMENT: invoice ${context.localEntity.invoiceId} has no lines, so there is nothing to send`;
-      }
+      const empty = emptyDocumentSkip({
+        label: "invoice",
+        number: context.localEntity.invoiceId,
+        lineCount: context.localEntity.lines.length
+      });
+      if (empty) return empty;
     }
 
     return true;

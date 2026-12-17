@@ -28,6 +28,7 @@ import {
 import {
   assertQboKeepsCurrency,
   buildQboDocNumberFields,
+  emptyDocumentSkip,
   loadQboAccountRefsById,
   pickDocumentCounterpart,
   type QboDocumentTotal,
@@ -428,11 +429,12 @@ export class QboBillSyncer extends QboVoidingSyncer<Accounting.Bill, Qbo.Bill> {
       if (!SYNCABLE_STATUSES.includes(context.localEntity.status)) {
         return `Bill must be posted before syncing (current status: ${context.localEntity.status})`;
       }
-      // Without lines the bill books nothing; before, it parked as an
-      // unmapped account and sent the user to the account mapping.
-      if (context.localEntity.lines.length === 0) {
-        return `EMPTY_DOCUMENT: bill ${context.localEntity.invoiceId} has no lines, so there is nothing to send`;
-      }
+      const empty = emptyDocumentSkip({
+        label: "bill",
+        number: context.localEntity.invoiceId,
+        lineCount: context.localEntity.lines.length
+      });
+      if (empty) return empty;
     }
 
     return true;

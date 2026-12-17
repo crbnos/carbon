@@ -12,7 +12,7 @@ import {
   jsonResponse,
   qboProvider
 } from "@packages/ee/src/accounting/providers/provider-test-fixture";
-import { findUnlinkedPartiesByName } from "@packages/ee/src/accounting/providers/quickbooks-online/entities/shared";
+import { findUnlinkedPartiesByName } from "@packages/ee/src/accounting/providers/quickbooks-online/entities/party-match";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 import { afterEach, vi } from "vitest";

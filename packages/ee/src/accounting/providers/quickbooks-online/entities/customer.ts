@@ -5,21 +5,19 @@
 import type { KyselyTx } from "@carbon/database/client";
 import { resolveOrCreateRemoteCounterpart } from "../../../core/counterpart";
 import { createMappingService } from "../../../core/external-mapping";
-import type { Accounting, ShouldSyncContext } from "../../../core/types";
+import type { Accounting } from "../../../core/types";
 import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
 import { qboCreateRetry } from "../provider";
 import {
-  assertQboKeepsInactive,
-  escapeQboQueryValue,
-  inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
-  QboEntitySyncer,
-  qboPartyCurrency,
+  QboPartySyncer
+} from "./party";
+import {
+  escapeQboQueryValue,
   type QboWriteOmit,
-  toQboNameExistsError,
-  updateWithSyncTokenRetry
+  toQboNameExistsError
 } from "./shared";
 
 /**
@@ -69,10 +67,7 @@ type CustomerRow = {
   contactWorkPhone: string | null;
 };
 
-export class QboCustomerSyncer extends QboEntitySyncer<
-  Accounting.Contact,
-  Qbo.Customer
-> {
+export class QboCustomerSyncer extends QboPartySyncer<Qbo.Customer> {
   // =================================================================
   // 1. ID MAPPING — default implementation (entityType "customer")
   // =================================================================
@@ -243,33 +238,15 @@ export class QboCustomerSyncer extends QboEntitySyncer<
   protected async mapToRemote(
     local: Accounting.Contact
   ): Promise<Omit<Qbo.Customer, QboWriteOmit>> {
-    const payload = mapContactToQboContact(local, "customer");
-    const currencyRef = await qboPartyCurrency(
-      {
-        provider: this.qboProvider,
-        database: this.database,
-        companyId: this.companyId
-      },
+    return this.withPartyCurrency(
+      mapContactToQboContact(local, "customer"),
       local.currencyCode
     );
-    return currencyRef ? { ...payload, CurrencyRef: currencyRef } : payload;
   }
 
   // =================================================================
   // 5. TRANSFORMATION (QBO -> Carbon)
   // =================================================================
-
-  protected override shouldSync(
-    context: ShouldSyncContext<Accounting.Contact, Qbo.Customer>
-  ): boolean | string {
-    if (context.direction !== "push") return true;
-    return (
-      inactivePartyCreateSkip({
-        isFirstSync: context.isFirstSync,
-        active: context.localEntity?.active
-      }) ?? true
-    );
-  }
 
   protected async mapToLocal(
     remote: Qbo.Customer
@@ -293,8 +270,8 @@ export class QboCustomerSyncer extends QboEntitySyncer<
     ).getEntityId(this.provider.id, remoteId, this.entityType);
 
     // No link yet (an import, or a record new in QuickBooks): a Carbon record
-    // of the same name is linked as it is. The import used to overwrite its
-    // phone, contact and email with QuickBooks' values.
+    // of the same name is linked as it is, its phone, contact and email kept
+    // over QuickBooks' values.
     if (!existingLocalId && data.name) {
       const matchedId = await this.findUnlinkedParty(tx, {
         table: "customer",
@@ -441,29 +418,12 @@ export class QboCustomerSyncer extends QboEntitySyncer<
         return created.Id;
       }
 
-      const remoteId = existingRemoteId;
-      // QuickBooks fixes a party's currency at create: an update leaves it out.
-      const { CurrencyRef: _fixedAtCreate, ...updatable } = data;
-      let body = updatable;
-      const updated = await updateWithSyncTokenRetry({
+      const updated = await this.updateParty({
         entityLabel: "customer",
-        remoteId,
-        fetchCurrent: async () => {
-          const current = await this.qboProvider.getCustomer(remoteId);
-          assertQboKeepsInactive({
-            entityLabel: "customer",
-            current,
-            payload: updatable
-          });
-          body = await this.withPartyName(updatable, current);
-          return current;
-        },
-        update: (syncToken) =>
-          this.qboProvider.updateCustomer({
-            ...body,
-            Id: remoteId,
-            SyncToken: syncToken
-          })
+        remoteId: existingRemoteId,
+        payload: data,
+        read: (remoteId) => this.qboProvider.getCustomer(remoteId),
+        write: (body) => this.qboProvider.updateCustomer(body)
       });
       this.rememberRemoteEntity(updated);
       return updated.Id;
