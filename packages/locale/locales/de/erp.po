@@ -9540,6 +9540,9 @@ msgstr "Die Auswahlmöglichkeiten für dieses Feld konnten nicht geladen werden.
 msgid "Couldn't load the details"
 msgstr "Die Details konnten nicht geladen werden"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Die Teildateien konnten nicht geladen werden, daher wird keine davon gesendet."
 
@@ -12414,6 +12417,9 @@ msgstr "Jeder Fertigungsauftrag behält seine eigene Charge. Die Werkstatt kann 
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Jeder Fertigungsauftrag braucht seine eigene Chargennummer — oder kombinieren Sie sie in einer Charge."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Jede Zeile ist ein Link aus den Daten dieses Unternehmens zu einer Zeile, die es nicht besitzt. Eine Sicherung mit diesen Zeilen könnte niemals wiederhergestellt werden."
@@ -18684,6 +18690,9 @@ msgstr "Kreditfähige Zeilen werden geladen..."
 msgid "Loading current quantity…"
 msgstr "Aktuelle Menge wird geladen…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Artikeldetails werden geladen..."
 
@@ -22270,6 +22279,9 @@ msgstr "Nicht auf der Seite"
 msgid "Not posted"
 msgstr "Nicht gebucht"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Nicht qualifiziert"
 
@@ -25153,6 +25165,9 @@ msgstr "Druckausgabe ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Seriennummern-Etikett dieses Artikels drucken, wenn der letzte Arbeitsgang des Fertigungsauftrags abgeschlossen wird."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Laufkarten bei der Kommissionierung drucken"
@@ -29561,6 +29576,9 @@ msgstr "Wählen Sie mindestens einen Artikel, um das Angebot anzunehmen"
 
 msgid "Select at least one line to convert"
 msgstr "Wählen Sie mindestens eine Position zum Umwandeln aus"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Laufkarten-Arbeitsgänge deaktiviert"
 
 msgid "Traveler operations enabled"
 msgstr "Laufkarten-Arbeitsgänge aktiviert"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "Laufkarten werden bei der Kommissionierung gedruckt"

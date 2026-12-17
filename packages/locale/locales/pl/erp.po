@@ -9540,6 +9540,9 @@ msgstr "Nie można było załadować opcji dla tego pola."
 msgid "Couldn't load the details"
 msgstr "Nie udało się załadować szczegółów"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Nie udało się wczytać plików części, więc żaden nie zostanie wysłany."
 
@@ -12414,6 +12417,9 @@ msgstr "Każde zlecenie produkcyjne ma własną partię. Hala produkcyjna nie mo
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Każde zlecenie produkcyjne potrzebuje własnego numeru partii — lub połącz je w jedną partię."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Każdy wiersz to łącze z danych tej firmy do wiersza, którego nie jest właścicielem. Kopia bezpieczeństwa z tymi wierszami nigdy nie mogłaby być przywrócona."
@@ -18684,6 +18690,9 @@ msgstr "Ładowanie linii podlegających kredytowaniu..."
 msgid "Loading current quantity…"
 msgstr "Ładowanie bieżącej ilości…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Ładowanie szczegółów przedmiotu..."
 
@@ -22270,6 +22279,9 @@ msgstr "Poza stroną"
 msgid "Not posted"
 msgstr "Niezaksięgowane"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Brak kwalifikacji"
 
@@ -25153,6 +25165,9 @@ msgstr "Wydruk ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Drukuj etykietę numeru seryjnego artykułu, gdy zakończy się ostatnia operacja zlecenia produkcyjnego."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Drukuj przewodniki przy pobraniu"
@@ -29561,6 +29576,9 @@ msgstr "Wybierz co najmniej jeden artykuł, aby zaakceptować ofertę"
 
 msgid "Select at least one line to convert"
 msgstr "Wybierz co najmniej jedną pozycję do przekształcenia"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Operacje przewodnika wyłączone"
 
 msgid "Traveler operations enabled"
 msgstr "Operacje przewodnika włączone"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "Przewodniki drukują się przy pobraniu"

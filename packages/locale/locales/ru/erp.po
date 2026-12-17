@@ -9540,6 +9540,9 @@ msgstr "Не удалось загрузить варианты для этог�
 msgid "Couldn't load the details"
 msgstr "Не удалось загрузить сведения"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Не удалось загрузить файлы деталей, поэтому ни один из них не будет отправлен."
 
@@ -12414,6 +12417,9 @@ msgstr "Каждый производственный заказ сохраня�
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Каждый производственный заказ требует собственный номер партии — или объедините их в одну партию."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Каждая строка — это связь данных этой организации со строкой, которой она не владеет. Резервную копию с этими строками никогда не удастся восстановить."
@@ -18684,6 +18690,9 @@ msgstr "Загрузка строк, доступных для кредитов�
 msgid "Loading current quantity…"
 msgstr "Загрузка текущего количества…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Загрузка деталей товара..."
 
@@ -22270,6 +22279,9 @@ msgstr "Нет на странице"
 msgid "Not posted"
 msgstr "Не проведено"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Нет квалификации"
 
@@ -25153,6 +25165,9 @@ msgstr "Вывод печати ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Печать серийной этикетки изделия при завершении последней операции его производственного заказа."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Печатать маршрутные листы при отборе"
@@ -29561,6 +29576,9 @@ msgstr "Выберите по крайней мере одну номенкла�
 
 msgid "Select at least one line to convert"
 msgstr "Выберите хотя бы одну строку для преобразования"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Операции маршрутного листа отключены"
 
 msgid "Traveler operations enabled"
 msgstr "Операции маршрутного листа включены"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "Маршрутные листы печатаются при отборе"

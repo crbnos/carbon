@@ -9540,6 +9540,9 @@ msgstr "无法加载此字段的选项。"
 msgid "Couldn't load the details"
 msgstr "无法加载详细信息"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "无法加载零件文件，因此不会发送任何文件。"
 
@@ -12414,6 +12417,9 @@ msgstr "每个工单保留自己的批次。车间无法更改这些。"
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "每个工单需要自己的批次号 — 或将它们合并为一个批次。"
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "每一行都是从该公司的数据链接到它不拥有的一行。包含这些行的备份永远无法恢复。"
@@ -18684,6 +18690,9 @@ msgstr "正在加载可退款行..."
 msgid "Loading current quantity…"
 msgstr "正在加载当前数量…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "正在加载项目详情..."
 
@@ -22270,6 +22279,9 @@ msgstr "不在页面上"
 msgid "Not posted"
 msgstr "未过账"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "不具备资质"
 
@@ -25153,6 +25165,9 @@ msgstr "打印输出 ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "工单的最后一道工序完成时，打印此物料的序列号标签。"
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "拣货时打印流转卡"
@@ -29561,6 +29576,9 @@ msgstr "选择至少一个物料来接受报价单"
 
 msgid "Select at least one line to convert"
 msgstr "至少选择一行进行转换"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "流转卡工序已禁用"
 
 msgid "Traveler operations enabled"
 msgstr "流转卡工序已启用"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "拣货时打印流转卡"

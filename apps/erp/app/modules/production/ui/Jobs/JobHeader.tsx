@@ -64,6 +64,7 @@ import {
   LuList,
   LuListChecks,
   LuLoaderCircle,
+  LuPrinter,
   LuQrCode,
   LuSettings,
   LuShoppingCart,
@@ -126,6 +127,7 @@ import {
   materialsWithoutStorageUnit
 } from "./job-release-logic";
 import JobStatus from "./JobStatus";
+import TravelerPacketModal from "./TravelerPacketModal";
 import { type JobRelease, useJobRelease } from "./useJobRelease";
 
 const JobHeader = () => {
@@ -174,6 +176,7 @@ const JobHeader = () => {
   const completeModal = useDisclosure();
   const deleteJobModal = useDisclosure();
   const expediteModal = useDisclosure();
+  const travelerModal = useDisclosure();
   const routeData = useRouteData<{
     job: Job;
     receiptHolds: JobReceiptSnapshot["holds"];
@@ -494,6 +497,10 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={travelerModal.onOpen}>
+                    <DropdownMenuIcon icon={<LuPrinter />} />
+                    <Trans>Traveler with Files</Trans>
+                  </DropdownMenuItem>
                   {permissions.has({ "inventory.pickingLists": "View" }) &&
                     routeData?.pickingLists?.map((list) => (
                       <DropdownMenuItem asChild key={list.id}>
@@ -692,6 +699,11 @@ const JobHeader = () => {
           release={release}
         />
       )}
+      <TravelerPacketModal
+        jobIds={[jobId]}
+        open={travelerModal.isOpen}
+        onClose={travelerModal.onClose}
+      />
       <JobCancelModal
         open={cancelModal.isOpen}
         job={routeData?.job}

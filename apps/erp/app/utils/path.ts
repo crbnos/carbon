@@ -520,6 +520,10 @@ export const path = {
       taxCodes: `${api}/accounting/tax-codes`,
       timecard: `${api}/people/timecard`,
       timezones: `${api}/timezones?${build}`,
+      travelerPacket: (jobIds: string[]) =>
+        `${api}/production/traveler-packet?${new URLSearchParams(
+          jobIds.map((id) => ["jobId", id])
+        )}`,
       unitOfMeasures: `${api}/items/uoms`,
       userSelectGroupEmails: (groupId: string) =>
         generatePath(`${api}/users/select/groups/${groupId}/emails`),
@@ -1333,6 +1337,11 @@ export const path = {
       jobTraveler: (id: string) => generatePath(`${file}/traveler/${id}.pdf`),
       jobTravelerByJobId: (jobId: string) =>
         generatePath(`${file}/job/${jobId}/traveler.pdf`),
+      jobTravelers: (jobIds: string[], skip: string[] = []) =>
+        `${file}/job/travelers.pdf?${new URLSearchParams([
+          ...jobIds.map((id) => ["jobId", id]),
+          ...skip.map((filePath) => ["skip", filePath])
+        ])}`,
       kanbanLabelsPdf: (
         ids: string | string[],
         action: "order" | "start" | "complete" | "all"

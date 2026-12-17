@@ -9540,6 +9540,9 @@ msgstr "Impossibile caricare le scelte per questo campo."
 msgid "Couldn't load the details"
 msgstr "Impossibile caricare i dettagli"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Impossibile caricare i file dei componenti, quindi non ne verrà inviato nessuno."
 
@@ -12414,6 +12417,9 @@ msgstr "Ogni Ordine di produzione mantiene il suo Lotto. L'Officina non può cam
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Ogni Ordine di produzione richiede il suo numero di Lotto — oppure combinarli in un unico Lotto."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Ogni riga è un collegamento dai dati di questa Azienda a una riga che non possiede. Un backup con queste righe non potrebbe mai essere ripristinato."
@@ -18684,6 +18690,9 @@ msgstr "Caricamento linee credibili in corso..."
 msgid "Loading current quantity…"
 msgstr "Caricamento della quantità attuale…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Caricamento dettagli articolo..."
 
@@ -22270,6 +22279,9 @@ msgstr "Non presente nella pagina"
 msgid "Not posted"
 msgstr "Non registrato"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Non qualificato"
 
@@ -25153,6 +25165,9 @@ msgstr "Output di stampa ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Stampa l'etichetta del numero di serie di questo articolo quando si completa l'ultima operazione dell'ordine di produzione."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Stampa i cartellini di produzione al prelievo"
@@ -29561,6 +29576,9 @@ msgstr "Seleziona almeno un articolo per accettare l'offerta"
 
 msgid "Select at least one line to convert"
 msgstr "Seleziona almeno una riga da convertire"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Operazioni cartellino di produzione disabilitate"
 
 msgid "Traveler operations enabled"
 msgstr "Operazioni cartellino di produzione abilitate"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "I cartellini di produzione si stampano al prelievo"

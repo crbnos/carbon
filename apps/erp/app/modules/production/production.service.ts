@@ -354,11 +354,14 @@ import {
   planningOrderStart
 } from "./production.models";
 import {
+  buildTravelerPacketJobs,
   type DrawerPlannedOrder,
   getRowPlannedOrders,
   isInDrawScope,
   plannedOrderChangePages,
-  plannedOrderDrawScope
+  plannedOrderDrawScope,
+  type TravelerPacketJob,
+  travelerPacketFolders
 } from "./production.utils";
 import type {
   ItemOrderStatus,
@@ -1544,6 +1547,91 @@ export async function getJobDocuments(
       bucket: "parts"
     }))
   ];
+}
+
+/**
+ * The jobs a traveler packet prints, each with its make methods and the files
+ * that follow each one's traveler page (`buildTravelerPacketJobs`). Jobs of
+ * another company are left out.
+ *
+ * @param client - The service role: a planner who prints a traveler gets its
+ * part's drawings without the Parts view permission. Only the folders of the
+ * company's jobs asked for and their own parts are read.
+ */
+export async function getTravelerPacketJobs(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  jobIds: string[]
+): Promise<{ data: TravelerPacketJob[] | null; error: unknown }> {
+  const [jobs, methods] = await Promise.all([
+    fetchAllByIds(jobIds, (batch) =>
+      client
+        .from("job")
+        .select("id, jobId, salesOrderLineId, quoteLineId")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(jobIds, (batch) =>
+      client
+        .from("jobMakeMethod")
+        .select(
+          "id, jobId, itemId, parentMaterialId, createdAt, item(readableIdWithRevision)"
+        )
+        .in("jobId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
+  ]);
+  if (jobs.error) return { data: null, error: jobs.error };
+  if (methods.error) return { data: null, error: methods.error };
+
+  const jobById = new Map((jobs.data ?? []).map((job) => [job.id, job]));
+  const folderPaths = [
+    ...new Set(
+      (methods.data ?? []).flatMap((method) => {
+        const job = jobById.get(method.jobId);
+        return job ? travelerPacketFolders(companyId, job, method) : [];
+      })
+    )
+  ];
+  const listed = await Promise.all(
+    folderPaths.map((folder) => storage(client).company(companyId).list(folder))
+  );
+  const failed = listed.find((result) => result.error);
+  if (failed) return { data: null, error: failed.error };
+
+  const folders = new Map(
+    folderPaths.map((folder, index) => [
+      folder,
+      // A sub-folder comes back with a null id; only files print.
+      (listed[index]?.data ?? [])
+        .filter((entry) => entry.id !== null)
+        .map((entry) => entry.name)
+    ])
+  );
+  return {
+    data: buildTravelerPacketJobs({
+      companyId,
+      jobIds,
+      jobs: (jobs.data ?? []).map((job) => ({
+        id: job.id,
+        jobId: job.jobId,
+        salesOrderLineId: job.salesOrderLineId,
+        quoteLineId: job.quoteLineId
+      })),
+      methods: (methods.data ?? []).map((method) => ({
+        id: method.id,
+        jobId: method.jobId,
+        itemId: method.itemId,
+        itemReadableId: method.item?.readableIdWithRevision ?? null,
+        parentMaterialId: method.parentMaterialId,
+        createdAt: method.createdAt
+      })),
+      folders
+    }),
+    error: null
+  };
 }
 
 export const getPartDocuments = async (

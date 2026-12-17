@@ -34,6 +34,7 @@ import {
   jobTravelerTexts,
   type ValueCollector
 } from "@carbon/documents/template";
+import { storage } from "@carbon/files";
 import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -49,6 +50,7 @@ import {
   StyleSheet
 } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { PDFDocument, PageSizes } from "pdf-lib";
 import {
   getCompany,
   getCompanySettings,
@@ -61,9 +63,14 @@ import {
 import {
   getJob,
   getJobOperationsByMethodIds,
-  getTrackedEntityByJobId
+  getTrackedEntityByJobId,
+  getTravelerPacketJobs
 } from "./production.service";
-import { getJobMethodTree } from "./production.utils";
+import {
+  getJobMethodTree,
+  planTravelerPacket,
+  type TravelerPacketPart
+} from "./production.utils";
 import type { ProductionRecordPageData } from "./types";
 
 const logger = getLogger("erp", "production", "pdf");
@@ -607,4 +614,140 @@ export async function renderProductionRecordPdf(
     body,
     fileName: `${jobReadableId} production record ${fileVersion}.pdf`
   };
+}
+
+/** How many traveler renders and file downloads a packet runs at once. */
+const PACKET_CONCURRENCY = 4;
+
+/**
+ * One PDF for several jobs: for each make method of each job, its traveler
+ * page, then the PDFs and images on its Files tabs (`planTravelerPacket`).
+ * Jobs print in the order given. A file that can't be read or opened is left
+ * out and logged, so one bad drawing doesn't stop the packet.
+ *
+ * @param client - The service role (`getTravelerPacketJobs` says why).
+ * @param skip - Paths of files the user unticked.
+ */
+export async function renderTravelerPacketPdf(
+  client: SupabaseClient<Database>,
+  {
+    companyId,
+    jobIds,
+    skip,
+    locale
+  }: {
+    companyId: string;
+    jobIds: string[];
+    skip: string[];
+    locale: string;
+  }
+): Promise<{ body: Uint8Array; fileName: string }> {
+  const packet = await getTravelerPacketJobs(client, companyId, jobIds);
+  if (packet.error || !packet.data) {
+    logger.error("Failed to read the traveler packet's jobs", {
+      companyId,
+      error: packet.error
+    });
+    throw new Error("Failed to read the jobs and their files");
+  }
+  if (packet.data.length === 0) {
+    throw new Response("Not found", { status: 404 });
+  }
+
+  const parts = planTravelerPacket(packet.data, new Set(skip));
+  const loaded: (Uint8Array | null)[] = [];
+  for (let start = 0; start < parts.length; start += PACKET_CONCURRENCY) {
+    loaded.push(
+      ...(await Promise.all(
+        parts
+          .slice(start, start + PACKET_CONCURRENCY)
+          .map((part) => loadPacketPart(client, companyId, locale, part))
+      ))
+    );
+  }
+
+  const merged = await PDFDocument.create();
+  for (const [index, part] of parts.entries()) {
+    const bytes = loaded[index];
+    if (!bytes) continue;
+    try {
+      if (part.kind === "file" && part.type !== "pdf") {
+        await appendImagePage(merged, bytes, part.type);
+      } else {
+        const source = await PDFDocument.load(bytes);
+        const pages = await merged.copyPages(source, source.getPageIndices());
+        for (const page of pages) merged.addPage(page);
+      }
+    } catch (error) {
+      logger.warning("Left a file out of a traveler packet", {
+        companyId,
+        path: part.kind === "file" ? part.path : null,
+        error
+      });
+    }
+  }
+
+  const [first] = packet.data;
+  return {
+    body: await merged.save(),
+    fileName:
+      packet.data.length === 1 && first
+        ? `${first.jobId} - Traveler.pdf`
+        : `Travelers - ${packet.data.length} jobs.pdf`
+  };
+}
+
+/** A packet part's PDF or image bytes; null for a file that can't be read. */
+async function loadPacketPart(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  locale: string,
+  part: TravelerPacketPart
+): Promise<Uint8Array | null> {
+  if (part.kind === "traveler") {
+    const { body } = await renderJobTravelerPdf(client, {
+      companyId,
+      jobId: part.jobId,
+      jobMakeMethodId: part.jobMakeMethodId ?? undefined,
+      locale
+    });
+    return new Uint8Array(body);
+  }
+  const file = await storage(client).company(companyId).download(part.path);
+  if (file.error || !file.data) {
+    logger.warning("Failed to download a traveler packet file", {
+      companyId,
+      path: part.path,
+      error: file.error
+    });
+    return null;
+  }
+  return new Uint8Array(await file.data.arrayBuffer());
+}
+
+/** Adds an image on its own A4 page, turned to its shape and scaled to fit. */
+async function appendImagePage(
+  merged: PDFDocument,
+  bytes: Uint8Array,
+  type: "png" | "jpg"
+) {
+  const image =
+    type === "png"
+      ? await merged.embedPng(bytes)
+      : await merged.embedJpg(bytes);
+  const [short, long] = PageSizes.A4;
+  const [width, height] =
+    image.width > image.height ? [long, short] : [short, long];
+  const margin = 36;
+  const scale = Math.min(
+    (width - 2 * margin) / image.width,
+    (height - 2 * margin) / image.height
+  );
+  const page = merged.addPage([width, height]);
+  page.drawImage(image, {
+    x: (width - image.width * scale) / 2,
+    y: (height - image.height * scale) / 2,
+    width: image.width * scale,
+    height: image.height * scale
+  });
 }

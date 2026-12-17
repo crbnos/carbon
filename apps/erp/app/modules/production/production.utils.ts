@@ -410,3 +410,175 @@ export const applyPurchasingPlanningActionsGate = [
 export const applyPurchasingLineActionsPermission = {
   "purchasing.purchaseOrders": "Edit"
 } satisfies PageGate;
+
+/** The most jobs one traveler packet prints. */
+export const TRAVELER_PACKET_JOB_LIMIT = 50;
+
+/** A file a traveler packet can print: a PDF, or a PNG or JPEG image. */
+export type TravelerPacketFileType = "pdf" | "png" | "jpg";
+
+/** How a traveler packet prints a file, by its extension; null when it can't. */
+export function travelerPacketFileType(
+  name: string
+): TravelerPacketFileType | null {
+  const extension = name.split(".").pop()?.toLowerCase();
+  if (extension === "pdf") return "pdf";
+  if (extension === "png") return "png";
+  if (extension === "jpg" || extension === "jpeg") return "jpg";
+  return null;
+}
+
+export type TravelerPacketFile = {
+  path: string;
+  name: string;
+  type: TravelerPacketFileType | null;
+};
+
+/** One make method of a job: its traveler page, then the files after it. */
+export type TravelerPacketMethod = {
+  id: string;
+  itemReadableId: string | null;
+  files: TravelerPacketFile[];
+};
+
+export type TravelerPacketJob = {
+  id: string;
+  jobId: string;
+  methods: TravelerPacketMethod[];
+};
+
+/**
+ * The storage folders whose files follow a make method's traveler page. The
+ * top make method takes the job's own files and its sales or quote line's,
+ * then its part's; a sub-assembly takes its part's.
+ */
+export function travelerPacketFolders(
+  companyId: string,
+  job: {
+    id: string;
+    salesOrderLineId: string | null;
+    quoteLineId: string | null;
+  },
+  method: { itemId: string; parentMaterialId: string | null }
+): string[] {
+  const partFolder = `${companyId}/parts/${method.itemId}`;
+  if (method.parentMaterialId !== null) return [partFolder];
+  const line = job.salesOrderLineId || job.quoteLineId;
+  return [
+    `${companyId}/job/${job.id}`,
+    ...(line ? [`${companyId}/opportunity-line/${line}`] : []),
+    partFolder
+  ];
+}
+
+/**
+ * Each job in the order asked for, with its make methods top part first, then
+ * sub-assemblies as they were created, and the files listed in their folders
+ * (`travelerPacketFolders`). A job not in `jobs` (another company's) is left
+ * out.
+ */
+export function buildTravelerPacketJobs({
+  companyId,
+  jobIds,
+  jobs,
+  methods,
+  folders
+}: {
+  companyId: string;
+  jobIds: string[];
+  jobs: {
+    id: string;
+    jobId: string;
+    salesOrderLineId: string | null;
+    quoteLineId: string | null;
+  }[];
+  methods: {
+    id: string;
+    jobId: string;
+    itemId: string;
+    itemReadableId: string | null;
+    parentMaterialId: string | null;
+    createdAt: string;
+  }[];
+  folders: Map<string, string[]>;
+}): TravelerPacketJob[] {
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
+  return jobIds.flatMap((id) => {
+    const job = jobById.get(id);
+    if (!job) return [];
+    const ordered = methods
+      .filter((method) => method.jobId === id)
+      .toSorted(
+        (a, b) =>
+          Number(a.parentMaterialId !== null) -
+            Number(b.parentMaterialId !== null) ||
+          a.createdAt.localeCompare(b.createdAt) ||
+          a.id.localeCompare(b.id)
+      );
+    return [
+      {
+        id: job.id,
+        jobId: job.jobId,
+        methods: ordered.map((method) => ({
+          id: method.id,
+          itemReadableId: method.itemReadableId,
+          files: travelerPacketFolders(companyId, job, method).flatMap(
+            (folder) =>
+              (folders.get(folder) ?? []).map((name) => ({
+                path: `${folder}/${name}`,
+                name,
+                type: travelerPacketFileType(name)
+              }))
+          )
+        }))
+      }
+    ];
+  });
+}
+
+/** One part of a traveler packet, in print order. */
+export type TravelerPacketPart =
+  | {
+      kind: "traveler";
+      jobId: string;
+      /** Null prints the whole job: it has one make method. */
+      jobMakeMethodId: string | null;
+    }
+  | {
+      kind: "file";
+      path: string;
+      name: string;
+      type: TravelerPacketFileType;
+    };
+
+/**
+ * What a traveler packet prints, in order: for each make method of each job,
+ * its traveler page, then its printable files. A file in `skip` (unticked in
+ * the dialog) or not a PDF, PNG or JPEG is left out.
+ */
+export function planTravelerPacket(
+  jobs: TravelerPacketJob[],
+  skip: ReadonlySet<string>
+): TravelerPacketPart[] {
+  return jobs.flatMap((job) =>
+    job.methods.flatMap((method): TravelerPacketPart[] => [
+      {
+        kind: "traveler",
+        jobId: job.id,
+        jobMakeMethodId: job.methods.length === 1 ? null : method.id
+      },
+      ...method.files.flatMap((file): TravelerPacketPart[] =>
+        file.type && !skip.has(file.path)
+          ? [
+              {
+                kind: "file",
+                path: file.path,
+                name: file.name,
+                type: file.type
+              }
+            ]
+          : []
+      )
+    ])
+  );
+}

@@ -9540,6 +9540,9 @@ msgstr "Couldn't load the choices for this field."
 msgid "Couldn't load the details"
 msgstr "Couldn't load the details"
 
+msgid "Couldn't load the jobs' files."
+msgstr "Couldn't load the jobs' files."
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Couldn't load the part files, so none will be sent."
 
@@ -12414,6 +12417,9 @@ msgstr "Each job keeps its own lot. The shop floor can't change these."
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Each job needs its own lot number — or combine them into one lot."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr "Each job's traveler, followed by the PDFs and images on its Files tabs."
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
@@ -18684,6 +18690,9 @@ msgstr "Loading creditable lines..."
 msgid "Loading current quantity…"
 msgstr "Loading current quantity…"
 
+msgid "Loading files"
+msgstr "Loading files"
+
 msgid "Loading item details..."
 msgstr "Loading item details..."
 
@@ -22270,6 +22279,9 @@ msgstr "Not on the page"
 msgid "Not posted"
 msgstr "Not posted"
 
+msgid "Not printed"
+msgstr "Not printed"
+
 msgid "Not qualified"
 msgstr "Not qualified"
 
@@ -25153,6 +25165,9 @@ msgstr "Print Output ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Print this item's serial label when its job's last operation completes."
+
+msgid "Print Travelers"
+msgstr "Print Travelers"
 
 msgid "Print travelers at the pick"
 msgstr "Print travelers at the pick"
@@ -29561,6 +29576,9 @@ msgstr "Select at least one item to accept the quote"
 
 msgid "Select at least one line to convert"
 msgstr "Select at least one line to convert"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Traveler operations disabled"
 
 msgid "Traveler operations enabled"
 msgstr "Traveler operations enabled"
+
+msgid "Traveler with Files"
+msgstr "Traveler with Files"
 
 msgid "Travelers print at the pick"
 msgstr "Travelers print at the pick"

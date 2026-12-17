@@ -9540,6 +9540,9 @@ msgstr "이 필드의 선택 항목을 로드할 수 없습니다."
 msgid "Couldn't load the details"
 msgstr "세부 정보를 불러올 수 없습니다"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "부품 파일을 불러오지 못해 아무 파일도 전송되지 않습니다."
 
@@ -12414,6 +12417,9 @@ msgstr "각 작업 지시는 자체 로트를 유지합니다. 현장에서 이�
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "각 작업 지시는 자체 로트 번호가 필요합니다. 또는 이들을 한 로트로 결합할 수 있습니다."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "각 라인은 이 회사 데이터에서 소유하지 않은 행으로의 링크입니다. 이 행들이 포함된 백업은 복원할 수 없습니다."
@@ -18684,6 +18690,9 @@ msgstr "신용권을 받을 수 있는 라인 로드 중..."
 msgid "Loading current quantity…"
 msgstr "현재 수량 로드 중…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "품목 세부정보를 불러오는 중..."
 
@@ -22270,6 +22279,9 @@ msgstr "페이지에 없음"
 msgid "Not posted"
 msgstr "전기되지 않음"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "자격 없음"
 
@@ -25153,6 +25165,9 @@ msgstr "인쇄 출력({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "작업 지시의 마지막 공정이 완료 처리되면 이 품목의 시리얼 라벨을 인쇄합니다."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "피킹 시 작업 이동표 인쇄"
@@ -29561,6 +29576,9 @@ msgstr "견적서를 수락하려면 최소 하나의 품목을 선택하세요"
 
 msgid "Select at least one line to convert"
 msgstr "전환할 라인을 하나 이상 선택하세요"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "작업 이동표 공정 비활성화됨"
 
 msgid "Traveler operations enabled"
 msgstr "작업 이동표 공정 활성화됨"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "피킹 시 작업 이동표 인쇄"

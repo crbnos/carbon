@@ -9540,6 +9540,9 @@ msgstr "Impossible de charger les choix pour ce champ."
 msgid "Couldn't load the details"
 msgstr "Impossible de charger les détails"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Impossible de charger les fichiers de pièces : aucun ne sera envoyé."
 
@@ -12414,6 +12417,9 @@ msgstr "Chaque ordre de fabrication garde son propre lot. L'atelier ne peut pas 
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Chaque ordre de fabrication a besoin de son propre numéro de lot — ou les combiner en un lot unique."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Chaque ligne est un lien entre les données de cette Société et une ligne qu'elle ne possède pas. Une sauvegarde avec ces lignes ne pourrait jamais être restaurée."
@@ -18684,6 +18690,9 @@ msgstr "Chargement des lignes facturables..."
 msgid "Loading current quantity…"
 msgstr "Chargement de la quantité actuelle…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Chargement des détails de l'article..."
 
@@ -22270,6 +22279,9 @@ msgstr "Absent de la page"
 msgid "Not posted"
 msgstr "Non comptabilisé"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Non qualifié"
 
@@ -25153,6 +25165,9 @@ msgstr "Imprimer la sortie ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Imprimer l’étiquette de numéro de série de cet article lorsque la dernière opération de son ordre de fabrication est terminée."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Imprimer les fiches suiveuses au prélèvement"
@@ -29561,6 +29576,9 @@ msgstr "Sélectionnez au moins un article pour accepter le devis"
 
 msgid "Select at least one line to convert"
 msgstr "Sélectionnez au moins une ligne à convertir"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Opérations de la fiche suiveuse désactivées"
 
 msgid "Traveler operations enabled"
 msgstr "Opérations de la fiche suiveuse activées"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "Les fiches suiveuses s’impriment au prélèvement"

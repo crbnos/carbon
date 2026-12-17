@@ -9540,6 +9540,9 @@ msgstr "Não foi possível carregar as opções para este campo."
 msgid "Couldn't load the details"
 msgstr "Não foi possível carregar os detalhes"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Não foi possível carregar os arquivos de peça, portanto nenhum será enviado."
 
@@ -12414,6 +12417,9 @@ msgstr "Cada ordem de produção mantém seu próprio lote. O chão de fábrica 
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Cada ordem de produção precisa de seu próprio número de lote — ou combine-os em um único lote."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Cada linha é um vínculo dos dados desta empresa para uma linha que não é de sua propriedade. Um backup com essas linhas nunca poderia ser restaurado."
@@ -18684,6 +18690,9 @@ msgstr "Carregando linhas credíveis..."
 msgid "Loading current quantity…"
 msgstr "Carregando quantidade atual…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Carregando detalhes do item..."
 
@@ -22270,6 +22279,9 @@ msgstr "Não está na página"
 msgid "Not posted"
 msgstr "Não contabilizado"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Não qualificado"
 
@@ -25153,6 +25165,9 @@ msgstr "Saída de impressão ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "Imprimir a etiqueta do número de série deste item quando a última operação da ordem de produção for concluída."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Imprimir fichas de acompanhamento na separação"
@@ -29561,6 +29576,9 @@ msgstr "Selecione pelo menos um Item para aceitar o Orçamento"
 
 msgid "Select at least one line to convert"
 msgstr "Selecione pelo menos uma linha para converter"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "Operações da ficha de acompanhamento desabilitadas"
 
 msgid "Traveler operations enabled"
 msgstr "Operações da ficha de acompanhamento habilitadas"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "Fichas de acompanhamento são impressas na separação"

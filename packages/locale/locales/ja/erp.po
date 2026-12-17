@@ -9540,6 +9540,9 @@ msgstr "このフィールドの選択肢を読み込めませんでした。"
 msgid "Couldn't load the details"
 msgstr "詳細を読み込めませんでした"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "部品ファイルを読み込めなかったため、送信されるファイルはありません。"
 
@@ -12414,6 +12417,9 @@ msgstr "各製造指図は独自のロットを保持します。製造現場は
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "各製造指図は独自のロット番号が必要です。または1つのロットに統合します。"
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "各明細はこの会社のデータから、それが所有していない行へのリンクです。これらの行を含むバックアップは復元できません。"
@@ -18684,6 +18690,9 @@ msgstr "クレジット対象行を読み込み中..."
 msgid "Loading current quantity…"
 msgstr "現在の数量を読み込み中…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "アイテムの詳細を読み込み中..."
 
@@ -22270,6 +22279,9 @@ msgstr "ページにありません"
 msgid "Not posted"
 msgstr "未転記"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "資格不足"
 
@@ -25153,6 +25165,9 @@ msgstr "印刷出力 ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "製造指図の最終工程が完了したら、その品目のシリアルラベルを印刷します。"
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "ピッキング時に現品票を印刷"
@@ -29561,6 +29576,9 @@ msgstr "見積を承諾するには最低でも1つの品目を選択してく�
 
 msgid "Select at least one line to convert"
 msgstr "変換する行を少なくとも1つ選択してください"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "現品票工程が無効化されました"
 
 msgid "Traveler operations enabled"
 msgstr "現品票工程が有効化されました"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "ピッキング時に現品票が印刷されます"

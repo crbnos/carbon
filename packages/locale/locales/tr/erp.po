@@ -9540,6 +9540,9 @@ msgstr "Bu alan için seçenekler yüklenemedi."
 msgid "Couldn't load the details"
 msgstr "Ayrıntılar yüklenemedi"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Parça dosyaları yüklenemedi, bu nedenle hiçbiri gönderilmeyecek."
 
@@ -12414,6 +12417,9 @@ msgstr "Her İş emri kendi Lotunu tutar. Atölye bunları değiştiremez."
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "Her İş emri kendi Lot numarasına ihtiyaç duyar — veya bunları bir Lota birleştir."
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "Her satır, bu şirketin verilerinden sahibi olmadığı bir satıra bir bağlantıdır. Bu satırları içeren bir yedekleme asla geri yüklenemez."
@@ -18684,6 +18690,9 @@ msgstr "Kredilendirilecek satırlar yükleniyor..."
 msgid "Loading current quantity…"
 msgstr "Geçerli miktar yükleniyor…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "Ürün detayları yükleniyor..."
 
@@ -22270,6 +22279,9 @@ msgstr "Sayfada değil"
 msgid "Not posted"
 msgstr "Muhasebeleştirilmedi"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "Yetkili değil"
 
@@ -25153,6 +25165,9 @@ msgstr "Yazdırma Çıktısı ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "İş emrinin son operasyonu tamamlandığında bu stok kartının seri etiketini yazdır."
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "Toplamada iş takip kartlarını yazdır"
@@ -29561,6 +29576,9 @@ msgstr "Teklifi kabul etmek için en az bir stok kartı seçin"
 
 msgid "Select at least one line to convert"
 msgstr "Dönüştürmek için en az bir satır seçin"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "İş takip kartı operasyonları devre dışı bırakıldı"
 
 msgid "Traveler operations enabled"
 msgstr "İş takip kartı operasyonları etkinleştirildi"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "İş takip kartları toplamada yazdırılır"

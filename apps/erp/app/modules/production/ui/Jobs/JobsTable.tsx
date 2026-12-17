@@ -40,6 +40,7 @@ import {
   LuLayers,
   LuMapPin,
   LuPencil,
+  LuPrinter,
   LuQrCode,
   LuSquareUser,
   LuTag,
@@ -83,10 +84,12 @@ import {
   isJobDeletable,
   jobStatus
 } from "../../production.models";
+import { TRAVELER_PACKET_JOB_LIMIT } from "../../production.utils";
 import type { Job } from "../../types";
 import { getDeadlineIcon } from "./Deadline";
 import { JOB_LIST_EXPORT_VALUES } from "./job-list-export";
 import JobStatus from "./JobStatus";
+import TravelerPacketModal from "./TravelerPacketModal";
 
 // A row of the jobs list, with the values the loader adds per page.
 type JobRow = Job & {
@@ -185,6 +188,9 @@ const JobsTable = memo((props: JobsTableProps) => {
   const permissions = usePermissions();
   const deleteModal = useDisclosure();
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const travelerModal = useDisclosure();
+  const openTravelerModal = travelerModal.onOpen;
+  const [travelerJobIds, setTravelerJobIds] = useState<string[]>([]);
 
   const onDelete = (data: Job) => {
     setSelectedJob(data);
@@ -780,10 +786,48 @@ const JobsTable = memo((props: JobsTableProps) => {
               Delete Jobs
             </DropdownMenuItem>
           </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            {/* Prints the selected rows: "select all matching" can reach far
+                more jobs than one packet holds. */}
+            <DropdownMenuItem
+              disabled={
+                !permissions.has({ "production.jobs": "View" }) ||
+                !!allMatching ||
+                selectedRows.length === 0 ||
+                selectedRows.length > TRAVELER_PACKET_JOB_LIMIT
+              }
+              onClick={() => {
+                setTravelerJobIds(
+                  selectedRows.flatMap((row) => (row.id ? [row.id] : []))
+                );
+                openTravelerModal();
+              }}
+            >
+              <MenuIcon icon={<LuPrinter />} />
+              <div className="flex flex-col">
+                <Trans>Print Travelers</Trans>
+                {(!!allMatching ||
+                  selectedRows.length > TRAVELER_PACKET_JOB_LIMIT) && (
+                  <span className="text-xs text-muted-foreground">
+                    <Trans>
+                      Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs
+                    </Trans>
+                  </span>
+                )}
+              </div>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       );
     },
-    [onBulkUpdate, permissions, releaseFetcher, releaseLimitLabel]
+    [
+      onBulkUpdate,
+      permissions,
+      releaseFetcher,
+      releaseLimitLabel,
+      openTravelerModal
+    ]
   );
 
   const renderContextMenu = useCallback<(row: JobRow) => JSX.Element>(
@@ -852,6 +896,11 @@ const JobsTable = memo((props: JobsTableProps) => {
           onSubmit={onDeleteCancel}
         />
       )}
+      <TravelerPacketModal
+        jobIds={travelerJobIds}
+        open={travelerModal.isOpen}
+        onClose={travelerModal.onClose}
+      />
     </>
   );
 });

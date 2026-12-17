@@ -9540,6 +9540,9 @@ msgstr "इस फ़ील्ड के लिए विकल्प लोड 
 msgid "Couldn't load the details"
 msgstr "विवरण लोड नहीं हो सका"
 
+msgid "Couldn't load the jobs' files."
+msgstr ""
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "पार्ट फ़ाइलें लोड नहीं हो सकीं, इसलिए कोई भी नहीं भेजी जाएगी।"
 
@@ -12414,6 +12417,9 @@ msgstr "प्रत्येक जॉब अपना स्वयं का �
 
 msgid "Each job needs its own lot number — or combine them into one lot."
 msgstr "प्रत्येक जॉब को अपनी स्वयं की लॉट संख्या की आवश्यकता है — या उन्हें एक लॉट में मिलाएं।"
+
+msgid "Each job's traveler, followed by the PDFs and images on its Files tabs."
+msgstr ""
 
 msgid "Each line is a link from this company's data to a row it doesn't own. A backup with these rows could never be restored."
 msgstr "प्रत्येक पंक्ति इस कंपनी के डेटा से एक ऐसी पंक्ति के लिए एक लिंक है जिसका यह मालिक नहीं है। इन पंक्तियों के साथ एक बैकअप को कभी भी पुनः स्थापित नहीं किया जा सकता।"
@@ -18684,6 +18690,9 @@ msgstr "क्रेडिट योग्य लाइनें लोड ह�
 msgid "Loading current quantity…"
 msgstr "वर्तमान मात्रा लोड हो रही है…"
 
+msgid "Loading files"
+msgstr ""
+
 msgid "Loading item details..."
 msgstr "आइटम विवरण लोड हो रहे हैं..."
 
@@ -22270,6 +22279,9 @@ msgstr "पृष्ठ पर नहीं"
 msgid "Not posted"
 msgstr "पोस्ट नहीं किया गया"
 
+msgid "Not printed"
+msgstr ""
+
 msgid "Not qualified"
 msgstr "योग्य नहीं"
 
@@ -25153,6 +25165,9 @@ msgstr "प्रिंट आउटपुट ({0})"
 
 msgid "Print this item's serial label when its job's last operation completes."
 msgstr "जब किसी जॉब का अंतिम ऑपरेशन पूरा होता है, तब इस आइटम का सीरियल लेबल प्रिंट करें।"
+
+msgid "Print Travelers"
+msgstr ""
 
 msgid "Print travelers at the pick"
 msgstr "पिकिंग पर ट्रैवलर प्रिंट करें"
@@ -29561,6 +29576,9 @@ msgstr "कोटेशन स्वीकार करने के लिए �
 
 msgid "Select at least one line to convert"
 msgstr "परिवर्तित करने के लिए कम से कम एक पंक्ति चुनें"
+
+msgid "Select at most {TRAVELER_PACKET_JOB_LIMIT} jobs"
+msgstr ""
 
 #. placeholder {0}: index + 1
 msgid "Select Batch {0}"
@@ -35728,6 +35746,9 @@ msgstr "ट्रैवलर ऑपरेशन अक्षम किए ग�
 
 msgid "Traveler operations enabled"
 msgstr "ट्रैवलर ऑपरेशन सक्षम किए गए"
+
+msgid "Traveler with Files"
+msgstr ""
 
 msgid "Travelers print at the pick"
 msgstr "पिकिंग पर ट्रैवलर प्रिंट होते हैं"
