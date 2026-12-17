@@ -64,7 +64,10 @@ import {
   type WorkCenterRate
 } from "~/utils/bom";
 import { isAssemblerServiceHealthy } from "../production/production.service";
-import { customFieldValues } from "../shared/shared.models";
+import {
+  customFieldValues,
+  stepResultSpecFields
+} from "../shared/shared.models";
 import {
   invokePosting,
   setOperationWorkInstruction
@@ -5599,6 +5602,7 @@ export const createMethodOperationStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
@@ -5668,6 +5672,7 @@ export const updateMethodOperationStep = defineServiceFn({
       minValue: z.number().nullable().optional(),
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The step to change.").optional(),
       updatedAt: z.string().optional()

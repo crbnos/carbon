@@ -90,6 +90,10 @@ msgstr "{0} jest {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} jest zamknięte. Jego czas nie może się zmienić."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} nie jest oczekiwanym rodzajem pliku"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} artykułów"
@@ -155,6 +159,9 @@ msgstr "{0} Odrzuconych"
 
 msgid "{activeCount} Active"
 msgstr "{activeCount} Aktywnych"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} prób"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, próbka {sample}"
@@ -261,6 +268,9 @@ msgstr "{open} otwarte"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} części · {total} na braki"
+
+msgid "{passed} of {total} passed"
+msgstr "{passed} z {total} zaliczonych"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} w tej operacji"
@@ -441,6 +451,10 @@ msgstr "Dodaj informacje o pracy, aby rozpocząć rejestrację czasu."
 msgid "Add your signature"
 msgstr "Dodaj swój podpis"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "Dodaj: {0}"
+
 msgid "Added"
 msgstr "Dodano"
 
@@ -571,6 +585,10 @@ msgstr "Osoba przypisana"
 
 msgid "Attach file"
 msgstr "Dołącz plik"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "Próba {0}"
 
 msgid "Attempt limit reached"
 msgstr "Osiągnięto limit prób"
@@ -799,6 +817,9 @@ msgstr "Wybierz zlecenie produkcyjne"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Wybierz obraz PNG lub JPG"
+
+msgid "Choose a position"
+msgstr "Wybierz pozycję"
 
 msgid "Choose an option"
 msgstr "Wybierz opcję"
@@ -1752,6 +1773,9 @@ msgstr "Przewodnik zlecenia"
 msgid "Jobs"
 msgstr "Zlecenia produkcyjne"
 
+msgid "Judged against the limits"
+msgstr "Oceniono według limitów"
+
 msgid "Keep navigation open"
 msgstr "Pozostaw nawigację otwartą"
 
@@ -2134,6 +2158,10 @@ msgstr "Następne na twoim stanowisku"
 msgid "Next week"
 msgstr "Następny tydzień"
 
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "Dalej: {0}"
+
 msgid "No"
 msgstr "Nie"
 
@@ -2308,6 +2336,9 @@ msgstr "Brak rozwiązania"
 
 msgid "No resolved material requests"
 msgstr "Brak rozpatrzonych żądań materiałowych"
+
+msgid "No result yet"
+msgstr "Brak wyniku"
 
 msgid "No results"
 msgstr "Brak wyników"
@@ -2630,6 +2661,9 @@ msgstr "Brak w zapasie"
 msgid "Output lot"
 msgstr "Partia wyrobu"
 
+msgid "Outside limits"
+msgstr "Poza limitami"
+
 msgid "Overall result"
 msgstr "Wynik ogólny"
 
@@ -2825,6 +2859,9 @@ msgstr "Harmonogram PM wygasł"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG lub JPG, ciemny atrament na zwykłym tle"
+
+msgid "Position"
+msgstr "Pozycja"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Naciśnij ? na dowolnej stronie, aby otworzyć tę listę. Skróty klawiszowe są ignorowane podczas wpisywania w polu."
@@ -3148,6 +3185,15 @@ msgstr "Rozpatrzono"
 
 msgid "Result"
 msgstr "Wynik"
+
+msgid "Results"
+msgstr "Wyniki"
+
+msgid "Results for {stepLabel}"
+msgstr "Wyniki dla: {stepLabel}"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "Wyniki tego kroku pochodzą z urządzenia. Aby ponownie wykonać pozycję, dokręć ją ponownie: liczy się ostatnia próba."
 
 msgid "Results recorded: {done}"
 msgstr "Zapisane wyniki: {done}"
@@ -3943,6 +3989,9 @@ msgstr "Partia będzie oznaczona jako zaliczona i {remaining} pozostałych sztuk
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Partia będzie nadal dyspozycjonowana, ale nie można utworzyć NCR, dopóki nie zostanie skonfigurowany co najmniej jeden typ problemu."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "Wynik pojawi się tutaj zaraz po zapisaniu."
+
 msgid "The serial lookup failed. Try again."
 msgstr "Wyszukiwanie numeru seryjnego nie powiodło się. Spróbuj ponownie."
 
@@ -4377,11 +4426,20 @@ msgstr "Wyświetl lub otwórz"
 msgid "View Traceability"
 msgstr "Wyświetl identyfikowalność"
 
+msgid "Wait for the files to upload"
+msgstr "Poczekaj na przesłanie plików"
+
 msgid "Wait for the photo to upload"
 msgstr "Poczekaj na przesłanie zdjęcia"
 
 msgid "Waiting"
 msgstr "Oczekuje"
+
+msgid "Waiting for a result"
+msgstr "Oczekiwanie na wynik"
+
+msgid "Waiting for the device"
+msgstr "Oczekiwanie na urządzenie"
 
 msgid "Waiting on"
 msgstr "Oczekuje na"
@@ -4397,6 +4455,9 @@ msgstr "Wysłaliśmy Ci link logowania i 6-cyfrowy kod. Kliknij link lub wpisz k
 
 msgid "What do you need?"
 msgstr "Czego potrzebujesz?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "Co nie przeszło, np. śruba nagwintowana krzywo"
 
 msgid "What is {translatedTerm}?"
 msgstr "Co to jest {translatedTerm}?"
