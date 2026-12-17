@@ -374,6 +374,8 @@ export function qboLedgerProfile(
       : tax?.UsingSalesTax
         ? "classic"
         : null,
+    tracksInventory:
+      preferences.ProductAndServicesPrefs?.QuantityOnHand ?? null,
     checkedAt
   };
 }

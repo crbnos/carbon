@@ -68,6 +68,7 @@ Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; QuickBooks Online needs `Q
 - One QuickBooks company per integration. Reconnecting to another company holds sync off until you choose **Start fresh with this company**, which clears the links to the previous company's records.
 - The QuickBooks home currency must be the company's base currency, or sync cannot be turned on.
 - With QuickBooks multicurrency off, a document in another currency waits in **Sync Activity** instead of being booked in the home currency.
+- With **Track inventory quantity on hand** on in QuickBooks, the integration shows a warning: QuickBooks posts cost of goods for its inventory items, a second time beside Carbon's journals. Turn it off in QuickBooks.
 - **Uninstall** revokes the Intuit grant, so the next install asks for consent again.
 - A payment discount or write-off goes as a journal entry the QuickBooks payment applies, so the invoice or bill closes in full.
 

@@ -8,6 +8,7 @@ import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
 import type { ProviderCredentials } from "../../../core/types";
 import { AccountingApiError } from "../../../core/utils";
 import { jsonResponse } from "../../provider-test-fixture";
+import { Qbo } from "../models";
 import {
   buildQboRequestId,
   buildQboSyncConfig,
@@ -417,12 +418,14 @@ describe("QuickBooks ledger profile", () => {
           MultiCurrencyEnabled: false,
           HomeCurrency: { value: "USD" }
         },
-        TaxPrefs: { UsingSalesTax: true, TaxGroupCodeRef: { value: "2" } }
+        TaxPrefs: { UsingSalesTax: true, TaxGroupCodeRef: { value: "2" } },
+        ProductAndServicesPrefs: { ForSales: true, QuantityOnHand: false }
       },
       profile: {
         homeCurrency: "USD",
         multiCurrency: false,
-        salesTax: "classic"
+        salesTax: "classic",
+        tracksInventory: false
       }
     },
     {
@@ -432,27 +435,36 @@ describe("QuickBooks ledger profile", () => {
           MultiCurrencyEnabled: true,
           HomeCurrency: { value: "USD" }
         },
-        TaxPrefs: { UsingSalesTax: true, PartnerTaxEnabled: true }
+        TaxPrefs: { UsingSalesTax: true, PartnerTaxEnabled: true },
+        ProductAndServicesPrefs: { ForSales: true, QuantityOnHand: true }
       },
       profile: {
         homeCurrency: "USD",
         multiCurrency: true,
-        salesTax: "automated"
+        salesTax: "automated",
+        tracksInventory: true
       }
     },
     {
-      ledger: "a UK company",
+      ledger: "a UK company whose inventory preference is not a switch",
       preferences: {
         CurrencyPrefs: {
           MultiCurrencyEnabled: true,
           HomeCurrency: { value: "GBP" }
         },
-        TaxPrefs: { UsingSalesTax: true }
+        TaxPrefs: { UsingSalesTax: true },
+        ProductAndServicesPrefs: { QuantityOnHand: "yes" }
       },
-      profile: { homeCurrency: "GBP", multiCurrency: true, salesTax: "classic" }
+      profile: {
+        homeCurrency: "GBP",
+        multiCurrency: true,
+        salesTax: "classic",
+        tracksInventory: null
+      }
     }
   ])("reads $ledger", ({ preferences, profile }) => {
-    expect(qboLedgerProfile(preferences as never, checkedAt)).toEqual({
+    const parsed = Qbo.PreferencesSchema.parse(preferences);
+    expect(qboLedgerProfile(parsed, checkedAt)).toEqual({
       ...profile,
       checkedAt
     });

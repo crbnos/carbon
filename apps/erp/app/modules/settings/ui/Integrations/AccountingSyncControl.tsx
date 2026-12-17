@@ -4,8 +4,17 @@
 
 import type { SyncSwitchBlocker } from "@carbon/ee/accounting";
 import { useAction } from "@carbon/query";
-import { Badge, Button, Switch, toast, useDisclosure } from "@carbon/react";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Switch,
+  toast,
+  useDisclosure
+} from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { LuTriangleAlert } from "react-icons/lu";
 import { useSearchParams } from "react-router";
 import { Confirm } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
@@ -18,6 +27,8 @@ type AccountingSyncControlProps = {
   unmappedTaxCodeCount?: number;
   /** Connection problems that keep sync off (`syncSwitchBlockers`). */
   blockers?: SyncSwitchBlocker[];
+  /** The connected ledger company counts stock itself (QuickBooks Online). */
+  tracksInventory?: boolean;
 };
 
 /**
@@ -30,7 +41,8 @@ export function AccountingSyncControl({
   enabled,
   unmappedRequiredCount,
   unmappedTaxCodeCount = 0,
-  blockers = []
+  blockers = [],
+  tracksInventory = false
 }: AccountingSyncControlProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -69,121 +81,135 @@ export function AccountingSyncControl({
     );
 
   return (
-    <div className="flex items-start justify-between gap-4 rounded-md border border-border bg-muted/40 px-3 py-2 max-md:border-0 max-md:p-0 max-md:rounded-none max-md:bg-transparent">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">
-            <Trans>Sync</Trans>
-          </span>
-          {checked ? (
-            <Badge variant="green">
-              <Trans>On</Trans>
-            </Badge>
-          ) : (
-            <Badge variant="secondary">
-              <Trans>Off</Trans>
-            </Badge>
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex items-start justify-between gap-4 rounded-md border border-border bg-muted/40 px-3 py-2 max-md:border-0 max-md:p-0 max-md:rounded-none max-md:bg-transparent">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">
+              <Trans>Sync</Trans>
+            </span>
+            {checked ? (
+              <Badge variant="green">
+                <Trans>On</Trans>
+              </Badge>
+            ) : (
+              <Badge variant="secondary">
+                <Trans>Off</Trans>
+              </Badge>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {checked ? (
+              <Trans>
+                Records and posted journals are being sent to and received from
+                this provider.
+              </Trans>
+            ) : isBlocked ? (
+              <>
+                <Trans>Nothing is synced until you turn sync on.</Trans>
+                {organizationChange && (
+                  <>
+                    {" "}
+                    <Trans>
+                      Connected to another company than the one Carbon's links
+                      belong to.
+                    </Trans>
+                  </>
+                )}
+                {currencyMismatch?.code === "HOME_CURRENCY_MISMATCH" && (
+                  <CurrencyMismatchText
+                    ledgerCurrency={currencyMismatch.ledgerCurrency}
+                    companyCurrency={currencyMismatch.companyCurrency}
+                  />
+                )}
+                {unmappedRequiredCount > 0 && (
+                  <>
+                    {" "}
+                    <Plural
+                      value={unmappedRequiredCount}
+                      one="Map the # remaining required account first."
+                      other="Map the # remaining required accounts first."
+                    />
+                  </>
+                )}
+                {unmappedTaxCodeCount > 0 && (
+                  <>
+                    {" "}
+                    <Plural
+                      value={unmappedTaxCodeCount}
+                      one="Map the # remaining tax code first."
+                      other="Map the # remaining tax codes first."
+                    />
+                  </>
+                )}
+              </>
+            ) : (
+              <Trans>
+                Nothing is synced until you turn sync on. Every required account
+                is mapped.
+              </Trans>
+            )}
+          </p>
+          {isBlocked && organizationChange && (
+            <Button
+              variant="link"
+              size="sm"
+              className="self-start px-0"
+              isDisabled={!permissions.has({ "settings.integrations": "Edit" })}
+              onClick={startFresh.onOpen}
+            >
+              <Trans>Start fresh with this company</Trans>
+            </Button>
+          )}
+          {isBlocked && unmappedRequiredCount > 0 && !organizationChange && (
+            <Button
+              variant="link"
+              size="sm"
+              className="self-start px-0"
+              onClick={() => openTab("account-mapping")}
+            >
+              <Trans>Open Account Mapping</Trans>
+            </Button>
+          )}
+          {isBlocked && unmappedTaxCodeCount > 0 && !organizationChange && (
+            <Button
+              variant="link"
+              size="sm"
+              className="self-start px-0"
+              onClick={() => openTab("tax-rates")}
+            >
+              <Trans>Open Tax Rates</Trans>
+            </Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {checked ? (
-            <Trans>
-              Records and posted journals are being sent to and received from
-              this provider.
-            </Trans>
-          ) : isBlocked ? (
-            <>
-              <Trans>Nothing is synced until you turn sync on.</Trans>
-              {organizationChange && (
-                <>
-                  {" "}
-                  <Trans>
-                    Connected to another company than the one Carbon's links
-                    belong to.
-                  </Trans>
-                </>
-              )}
-              {currencyMismatch?.code === "HOME_CURRENCY_MISMATCH" && (
-                <CurrencyMismatchText
-                  ledgerCurrency={currencyMismatch.ledgerCurrency}
-                  companyCurrency={currencyMismatch.companyCurrency}
-                />
-              )}
-              {unmappedRequiredCount > 0 && (
-                <>
-                  {" "}
-                  <Plural
-                    value={unmappedRequiredCount}
-                    one="Map the # remaining required account first."
-                    other="Map the # remaining required accounts first."
-                  />
-                </>
-              )}
-              {unmappedTaxCodeCount > 0 && (
-                <>
-                  {" "}
-                  <Plural
-                    value={unmappedTaxCodeCount}
-                    one="Map the # remaining tax code first."
-                    other="Map the # remaining tax codes first."
-                  />
-                </>
-              )}
-            </>
-          ) : (
-            <Trans>
-              Nothing is synced until you turn sync on. Every required account
-              is mapped.
-            </Trans>
-          )}
-        </p>
-        {isBlocked && organizationChange && (
-          <Button
-            variant="link"
-            size="sm"
-            className="self-start px-0"
-            isDisabled={!permissions.has({ "settings.integrations": "Edit" })}
-            onClick={startFresh.onOpen}
-          >
-            <Trans>Start fresh with this company</Trans>
-          </Button>
-        )}
-        {isBlocked && unmappedRequiredCount > 0 && !organizationChange && (
-          <Button
-            variant="link"
-            size="sm"
-            className="self-start px-0"
-            onClick={() => openTab("account-mapping")}
-          >
-            <Trans>Open Account Mapping</Trans>
-          </Button>
-        )}
-        {isBlocked && unmappedTaxCodeCount > 0 && !organizationChange && (
-          <Button
-            variant="link"
-            size="sm"
-            className="self-start px-0"
-            onClick={() => openTab("tax-rates")}
-          >
-            <Trans>Open Tax Rates</Trans>
-          </Button>
-        )}
+        <Switch
+          checked={checked}
+          disabled={
+            !permissions.has({ "settings.integrations": "Edit" }) ||
+            isSubmitting ||
+            isBlocked
+          }
+          aria-label={t`Sync`}
+          onCheckedChange={(next) =>
+            fetcher.submit(
+              { intent: "update-sync-enabled", syncEnabled: String(next) },
+              { method: "post" }
+            )
+          }
+        />
       </div>
-      <Switch
-        checked={checked}
-        disabled={
-          !permissions.has({ "settings.integrations": "Edit" }) ||
-          isSubmitting ||
-          isBlocked
-        }
-        aria-label={t`Sync`}
-        onCheckedChange={(next) =>
-          fetcher.submit(
-            { intent: "update-sync-enabled", syncEnabled: String(next) },
-            { method: "post" }
-          )
-        }
-      />
+      {tracksInventory && (
+        <Alert variant="warning">
+          <LuTriangleAlert />
+          <AlertDescription>
+            <Trans>
+              QuickBooks tracks inventory quantity on hand, so it would post
+              cost of goods a second time beside Carbon's journals. Turn off
+              inventory tracking in QuickBooks.
+            </Trans>
+          </AlertDescription>
+        </Alert>
+      )}
       <Confirm
         isOpen={startFresh.isOpen}
         title={t`Start fresh with this company`}

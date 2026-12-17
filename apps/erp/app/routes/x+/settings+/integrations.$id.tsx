@@ -856,6 +856,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // journals reference accounts by code, so only coded accounts are
   // mappable.
   let chartAccounts: Array<{ id: string; code: string; name: string }> = [];
+  let tracksInventory = false;
 
   if (integrationId === "xero" && integrationData.data.active) {
     try {
@@ -993,7 +994,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       // mappable — no coded-accounts filter like Xero. (The quickbooks
       // config defines no account-code settings fields, so dynamicOptions
       // stays empty.)
-      chartAccounts = await provider.listChartOfAccounts();
+      const [accounts, ledgerProfile] = await Promise.all([
+        provider.listChartOfAccounts(),
+        provider.getLedgerProfile()
+      ]);
+      chartAccounts = accounts;
+      tracksInventory = ledgerProfile?.tracksInventory === true;
     } catch (error) {
       logger.error("Failed to fetch QuickBooks Online accounts for settings", {
         error
@@ -1194,7 +1200,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         blockers: syncSwitchBlockers({
           metadata,
           baseCurrency: baseCurrency?.data?.baseCurrencyCode ?? null
-        })
+        }),
+        tracksInventory
       }
     : null;
 
@@ -2025,6 +2032,7 @@ export default function IntegrationRoute() {
               unmappedRequiredCount={accountingSync.unmappedRequiredCount}
               unmappedTaxCodeCount={accountingSync.unmappedTaxCodeCount}
               blockers={accountingSync.blockers}
+              tracksInventory={accountingSync.tracksInventory}
             />
           </div>
         ) : undefined

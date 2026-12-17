@@ -1117,8 +1117,8 @@ export function syncEnabledOnConnect(
 
 /**
  * What a ledger's own settings say about how it can take Carbon's records:
- * its home currency, whether it keeps foreign-currency documents, and how it
- * computes sales tax. Read from the provider at connect and when sync is
+ * its home currency, whether it keeps foreign-currency documents, how it
+ * computes sales tax, and whether it counts stock. Read from the provider at connect and when sync is
  * turned on, and stored at `metadata.settings.ledgerProfile`. A null field
  * is one the provider does not report.
  */
@@ -1127,6 +1127,11 @@ export type LedgerProfile = {
   multiCurrency: boolean | null;
   /** `automated`: the ledger computes sales tax itself (QuickBooks AST). */
   salesTax: "classic" | "automated" | null;
+  /**
+   * The ledger counts stock and books cost of goods itself on each sale of an
+   * inventory item, beside the cost journal Carbon sends.
+   */
+  tracksInventory: boolean | null;
   /** When the profile was read, as an ISO instant. */
   checkedAt: string;
 };
@@ -1146,6 +1151,8 @@ export function storedLedgerProfile(metadata: unknown): LedgerProfile | null {
       value.salesTax === "classic" || value.salesTax === "automated"
         ? value.salesTax
         : null,
+    tracksInventory:
+      typeof value.tracksInventory === "boolean" ? value.tracksInventory : null,
     checkedAt: typeof value.checkedAt === "string" ? value.checkedAt : ""
   };
 }
