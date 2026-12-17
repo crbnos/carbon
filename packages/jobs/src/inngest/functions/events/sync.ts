@@ -45,9 +45,16 @@ import {
   type ReconcileSummary,
   reconcileEntities
 } from "../integrations/reconcile-executor";
-import { resolveSyncProvider } from "../integrations/sync-provider";
+import {
+  type ResolvedSyncProvider,
+  resolveSyncProvider
+} from "../integrations/sync-provider";
 import { loadIntegrationTopology } from "../integrations/topology";
 import { getEntityTypeFromTable } from "./sync-tables";
+
+type DrainStepSummary = DrainSummary & {
+  followUp?: NonNullable<ResolvedSyncProvider["afterCreate"]>["event"];
+};
 
 const SyncRecordSchema = z.object({
   event: EventSchema,
@@ -256,7 +263,7 @@ export const syncFunction = inngest.createFunction(
       // the step; claim/complete are idempotent so retries cannot
       // duplicate work. Isolated, so one integration's rate limit or dead
       // grant never stops the drains after it; the crons count a dead grant.
-      const drained = await runIsolatedCompanyStep<DrainSummary>({
+      const drained = await runIsolatedCompanyStep<DrainStepSummary>({
         step,
         client,
         id: `drain-${companyId}-${provider}`,
@@ -277,7 +284,7 @@ export const syncFunction = inngest.createFunction(
               groups: []
             };
 
-          return drainSyncOperations({
+          const summary = await drainSyncOperations({
             client,
             database: kysely,
             companyId,
@@ -286,6 +293,16 @@ export const syncFunction = inngest.createFunction(
             integrationMetadata: resolved.metadata,
             only: resolved.drainOnly
           });
+          const { afterCreate } = resolved;
+          const created = summary.groups.some(
+            (group) =>
+              group.entityType === afterCreate?.entityType &&
+              group.result.results.some((item) => item.action === "created")
+          );
+          return {
+            ...summary,
+            followUp: created ? afterCreate?.event : undefined
+          };
         }
       });
       if (!("groups" in drained)) continue;
@@ -296,6 +313,13 @@ export const syncFunction = inngest.createFunction(
           entityType: group.entityType,
           direction: group.direction,
           result: group.result
+        });
+      }
+
+      if (drained.followUp) {
+        await step.sendEvent(`follow-up-${companyId}-${provider}`, {
+          name: drained.followUp,
+          data: { companyId }
         });
       }
 

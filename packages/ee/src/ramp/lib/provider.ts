@@ -26,6 +26,8 @@ import type {
 import { buildSpendSyncConfig } from "../../spend/sync-config";
 import type { SpendInstallMode } from "../../spend/types";
 import type { SpendCapabilities } from "../../sync/capabilities";
+import { canSendRampOrderFiles } from "../scopes";
+import type { RampAttachmentTarget } from "./attachments";
 import type { RampClient } from "./client";
 import type { RampIntegrationMetadata } from "./models";
 import { resolveRampMode, resolveRampModeProfile } from "./modes";
@@ -63,6 +65,12 @@ export class RampProvider implements SyncProvider {
    */
   public readonly codingIdentityIntegrationId?: string;
 
+  /**
+   * Whose files go to Ramp: the company turned them on and pushes the records
+   * they belong to. An order's also need scopes an older grant lacks.
+   */
+  public readonly fileTargets: readonly RampAttachmentTarget[];
+
   constructor(
     public readonly client: RampClient,
     public readonly companyId: string,
@@ -83,6 +91,19 @@ export class RampProvider implements SyncProvider {
         bill: metadata.sync.pushInvoices
       }
     });
+    const { bill, purchaseOrder } = this.syncConfig.entities;
+    const fileTargets: RampAttachmentTarget[] = [];
+    if (metadata.sync.pushInvoiceFiles && bill.enabled) {
+      fileTargets.push("Purchase Invoice");
+    }
+    if (
+      metadata.sync.pushPurchaseOrderFiles &&
+      purchaseOrder.enabled &&
+      canSendRampOrderFiles(metadata.grantedScopes)
+    ) {
+      fileTargets.push("Purchase Order");
+    }
+    this.fileTargets = fileTargets;
   }
 
   get id(): SpendProviderID.RAMP {

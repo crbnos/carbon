@@ -326,7 +326,7 @@ export const useSupplierInteractionDocuments = ({
     [id, submit, type]
   );
 
-  const { upload: uploadFiles } = useFileUpload();
+  const { upload: uploadFiles, isUploading } = useFileUpload();
   const upload = useCallback(
     async (files: File[]) => {
       await uploadFiles(files, {
@@ -350,6 +350,7 @@ export const useSupplierInteractionDocuments = ({
     deleteAttachment,
     download,
     upload,
+    isUploading,
     getPath
   };
 };

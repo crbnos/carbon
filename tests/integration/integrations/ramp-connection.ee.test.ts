@@ -146,6 +146,8 @@ describe("what each Ramp save owns", () => {
           entityId: "",
           cashbackIncomeAccountId: null,
           pullTransactions: "false",
+          pushInvoiceFiles: "true",
+          pushPurchaseOrderFiles: "true",
           connectionId: "stale",
           webhookId: "stale",
           syncMode: "push-only",
@@ -168,7 +170,9 @@ describe("what each Ramp save owns", () => {
         webhookId: "webhook-1",
         cursors: { repaymentsRepaidAt: "2026-09-11T15:00:00.000Z" },
         cardLiabilityAccountId: "card",
-        pullTransactions: "false"
+        pullTransactions: "false",
+        pushInvoiceFiles: "true",
+        pushPurchaseOrderFiles: "true"
       };
       expect(await stored(client, ours)).toEqual({
         active: true,

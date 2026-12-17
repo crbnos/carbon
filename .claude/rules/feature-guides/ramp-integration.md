@@ -2,6 +2,7 @@
 paths:
   - "packages/jobs/src/inngest/functions/integrations/ramp-sync*.ts"
   - "packages/jobs/src/inngest/functions/integrations/ramp-sweep.ts"
+  - "packages/jobs/src/inngest/functions/integrations/ramp-attachments.ts"
   - "apps/erp/app/modules/invoicing/ui/Charge/**"
   - "apps/erp/app/routes/x+/invoicing+/charges*.tsx"
   - "apps/erp/app/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoiceRampBillModal.tsx"

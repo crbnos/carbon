@@ -74,7 +74,9 @@ const RampSettingsSchema = z.object({
   pullBills: z.string().optional(),
   pullReimbursements: z.string().optional(),
   pushPurchaseOrders: z.string().optional(),
-  pushInvoices: z.string().optional()
+  pushInvoices: z.string().optional(),
+  pushInvoiceFiles: z.string().optional(),
+  pushPurchaseOrderFiles: z.string().optional()
 });
 
 export const Ramp = defineIntegration({
@@ -345,6 +347,26 @@ export const Ramp = defineIntegration({
       type: "switch" as const,
       required: false,
       value: "true"
+    },
+    {
+      name: "pushInvoiceFiles",
+      label: "Invoice files",
+      description: "Attach purchase invoice files to their Ramp bills.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      // Off when absent too (`flatSyncFlags`).
+      value: "false"
+    },
+    {
+      name: "pushPurchaseOrderFiles",
+      label: "Purchase order files",
+      description:
+        "Attach purchase order files to their Ramp orders. Connect Ramp again first if you connected before this setting existed.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
     }
   ],
   schema: RampSettingsSchema
@@ -412,7 +434,8 @@ function SetupInstructions({
               Choose what syncs
             </span>{" "}
             under Sync — charges, bills, and reimbursements flow in; purchase
-            orders and invoices push out. All are on by default.
+            orders and invoices push out. All are on by default, except Invoice
+            files and Purchase order files.
           </li>
         )}
         <li>

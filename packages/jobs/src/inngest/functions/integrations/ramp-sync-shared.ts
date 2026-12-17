@@ -23,7 +23,9 @@ import {
   validateRampExchangeRate
 } from "@carbon/ee/ramp.server";
 import { getAppUrl } from "@carbon/env";
+import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
+import { NotificationEvent } from "@carbon/notifications";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { getJobDatabaseClient } from "../../../db";
 import {
@@ -72,6 +74,12 @@ export type RampSyncContext = {
   trigger: SyncOperationTrigger;
 };
 
+/** What the Sync Activity helpers below read of a sync's context. */
+export type RampSyncLedgerContext = Pick<
+  RampSyncContext,
+  "client" | "companyId" | "createdBy" | "trigger"
+>;
+
 const RAMP_INTEGRATION_ID = "ramp";
 
 /**
@@ -87,7 +95,7 @@ const RAMP_INTEGRATION_ID = "ramp";
  * keeps any existing row, so it would otherwise hide the current reason.
  */
 export async function recordRampSyncFailures(
-  ctx: RampSyncContext,
+  ctx: RampSyncLedgerContext,
   args: {
     entityType: string;
     direction: SyncOperationDirection;
@@ -142,6 +150,33 @@ export async function recordRampSyncFailures(
   }
 }
 
+/** Tells whoever last saved the Ramp settings. Never throws. */
+export async function notifyRampAttention(args: {
+  companyId: string;
+  /** `companyIntegration.updatedBy`. */
+  userId: string | null | undefined;
+  body: string;
+}): Promise<{ notified: boolean }> {
+  if (!args.userId || args.userId === "system") return { notified: false };
+  try {
+    await trigger("notify", {
+      event: NotificationEvent.IntegrationSync,
+      companyId: args.companyId,
+      documentId: "ramp",
+      title: "Ramp sync needs attention",
+      body: args.body,
+      recipient: { type: "user", userId: args.userId }
+    });
+  } catch (error) {
+    logger.error("Failed to send the Ramp sync-failure notification", {
+      companyId: args.companyId,
+      error
+    });
+    return { notified: false };
+  }
+  return { notified: true };
+}
+
 /**
  * Clear any prior failed operation for records that synced successfully this
  * run — a Ramp charge recoded and posted after an earlier failure must drop out
@@ -159,7 +194,7 @@ export async function recordRampSyncFailures(
  * change made after this push.
  */
 export async function resolveRampSyncOperations(
-  ctx: RampSyncContext,
+  ctx: RampSyncLedgerContext,
   args: {
     entityType: string;
     direction: SyncOperationDirection;
@@ -176,7 +211,7 @@ export async function resolveRampSyncOperations(
 
 /** Best-effort: clearing a ledger row must never fail the sync. */
 async function clearRampSyncOperations(
-  ctx: RampSyncContext,
+  ctx: RampSyncLedgerContext,
   args: {
     entityType: string;
     direction: SyncOperationDirection;

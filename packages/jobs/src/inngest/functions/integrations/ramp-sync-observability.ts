@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { RampApiError } from "@carbon/ee/ramp.server";
+import { rampSyncerRegistry } from "@carbon/ee/ramp/entities";
 
 export type RampFailureResult = {
   failed: number;
@@ -47,15 +48,16 @@ export function describeRampFamilyError(error: unknown): {
 }
 
 /**
- * Whether the inbound families write and clear this ledger row themselves:
- * every pull, and a payment request's push. The push drain owns the rest.
+ * Whether the Ramp jobs write and clear this ledger row themselves: every
+ * pull, and the push of an entity type no syncer handles. The push drain owns
+ * the rest (`SPEND_DRAIN_ONLY`).
  */
 export function isRampFamilyOperation(
   entityType: string,
   direction: "push-to-accounting" | "pull-from-accounting"
 ): boolean {
   return (
-    direction === "pull-from-accounting" || entityType === "paymentRequest"
+    direction === "pull-from-accounting" || !(entityType in rampSyncerRegistry)
   );
 }
 

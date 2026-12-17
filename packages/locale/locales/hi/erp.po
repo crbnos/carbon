@@ -16490,6 +16490,9 @@ msgstr "प्रगति में"
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "Ramp में बिल खोलें और ब्राउज़र के एड्रेस बार से लिंक कॉपी करें।"
 
+msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
+msgstr ""
+
 msgid "In Review"
 msgstr "समीक्षा में"
 
@@ -38480,6 +38483,9 @@ msgstr "आपकी प्रोजेक्ट टीम"
 
 msgid "Your Ramp app is missing"
 msgstr "आपका Ramp ऐप गायब है"
+
+msgid "Your Ramp app is missing a scope"
+msgstr ""
 
 msgid "Your rate"
 msgstr "आपकी दर"

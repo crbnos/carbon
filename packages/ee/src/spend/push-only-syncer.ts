@@ -112,7 +112,8 @@ export abstract class SpendPushOnlyEntitySyncer<
   ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     for (const { localId, payload } of data) {
-      result.set(localId, await this.pushAndRecord(localId, payload));
+      const { remoteId } = await this.pushAndRecord(localId, payload);
+      result.set(localId, remoteId);
     }
     return result;
   }
@@ -120,17 +121,19 @@ export abstract class SpendPushOnlyEntitySyncer<
   /**
    * Push ONE document and persist its mapping immediately, in its own
    * transaction. The separate transaction is the whole point: the remote id has
-   * to survive the NEXT item's failure.
+   * to survive the NEXT item's failure. `created`: the platform has a new
+   * document, whether for the first time or in place of one it lost.
    */
   private async pushAndRecord(
     localId: string,
     payload: Omit<TRemote, TOmit>
-  ): Promise<string> {
+  ): Promise<{ remoteId: string; created: boolean }> {
+    const before = await this.getRemoteId(localId);
     const remoteId = await this.upsertRemote(payload, localId);
     await withTriggersDisabled(this.database, async (tx) => {
       await this.linkEntities(tx, localId, remoteId);
     });
-    return remoteId;
+    return { remoteId, created: remoteId !== before };
   }
 
   private summarize(results: SyncResult[]): BatchSyncResult {
@@ -238,14 +241,14 @@ export abstract class SpendPushOnlyEntitySyncer<
           }
         }
 
-        const remoteId = await this.pushAndRecord(
+        const { remoteId, created } = await this.pushAndRecord(
           localId,
           await this.mapToRemote(localEntity)
         );
 
         results.push({
           status: "success",
-          action: "updated",
+          action: created ? "created" : "updated",
           localId,
           remoteId
         });

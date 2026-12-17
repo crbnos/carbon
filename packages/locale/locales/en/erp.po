@@ -16490,6 +16490,9 @@ msgstr "In Progress"
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "In Ramp, open the bill and copy the link from the browser's address bar."
 
+msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
+msgstr "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
+
 msgid "In Review"
 msgstr "In Review"
 
@@ -38483,6 +38486,9 @@ msgstr "Your Project Team"
 
 msgid "Your Ramp app is missing"
 msgstr "Your Ramp app is missing"
+
+msgid "Your Ramp app is missing a scope"
+msgstr "Your Ramp app is missing a scope"
 
 msgid "Your rate"
 msgstr "Your rate"

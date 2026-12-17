@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  canSendRampOrderFiles,
   missingRampScopes,
   RAMP_OAUTH_SCOPES,
   RAMP_PROVIDER_SCOPES,
@@ -62,5 +63,13 @@ describe("missingRampScopes", () => {
   it("does not judge a grant with no scopes recorded", () => {
     expect(missingRampScopes("provider", undefined)).toEqual([]);
     expect(missingRampScopes("provider", [])).toEqual([]);
+  });
+});
+
+describe("canSendRampOrderFiles", () => {
+  it("needs both request scopes in the grant", () => {
+    expect(canSendRampOrderFiles([...RAMP_PUSH_ONLY_OAUTH_SCOPES])).toBe(true);
+    expect(canSendRampOrderFiles(["unified_requests:read"])).toBe(false);
+    expect(canSendRampOrderFiles(undefined)).toBe(false);
   });
 });

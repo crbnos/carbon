@@ -3,12 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import {
-  convertKbToString,
-  getCompanyPrivateBucket,
-  storage
-} from "@carbon/files";
-import { MediaUploader, wasConvertedFromHeic } from "@carbon/files/media";
+import { convertKbToString, storage } from "@carbon/files";
 import { useRevalidator } from "@carbon/query";
 import {
   Badge,
@@ -16,7 +11,6 @@ import {
   IconButton,
   Spinner,
   Subheading,
-  toast,
   toastError,
   VStack
 } from "@carbon/react";
@@ -25,11 +19,10 @@ import {
   PO_EMAIL_ATTACHMENT_WARN_MB
 } from "@carbon/utils/const";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useDropzone } from "react-dropzone";
 import { LuCloudUpload, LuFileText, LuX } from "react-icons/lu";
 import { useUser } from "~/hooks";
-import { stripSpecialCharacters } from "~/utils/string";
 
 export type ResolvedAttachmentItem = {
   source: "company" | "supplier" | "item" | "po";
@@ -46,7 +39,9 @@ const sourceLabel: Record<ResolvedAttachmentItem["source"], string> = {
 };
 
 type AttachmentsListProps = {
-  supplierInteractionId: string | null;
+  /** Stores the dropped files and records them on the document. */
+  onUpload: (files: File[]) => void;
+  isUploading: boolean;
   pinned?: Array<{ name: string; sizeKb?: number; label?: string }>;
   attachments: ResolvedAttachmentItem[];
 };
@@ -65,7 +60,8 @@ const sourceBadgeVariant: Record<
 };
 
 export default function AttachmentsList({
-  supplierInteractionId,
+  onUpload,
+  isUploading,
   pinned = [],
   attachments
 }: AttachmentsListProps) {
@@ -73,7 +69,6 @@ export default function AttachmentsList({
   const { carbon } = useCarbon();
   const { company } = useUser();
   const revalidator = useRevalidator();
-  const [uploading, setUploading] = useState(false);
 
   const totalKb = useMemo(() => {
     const pinnedKb = pinned.reduce((sum, p) => sum + (p.sizeKb ?? 0), 0);
@@ -84,60 +79,8 @@ export default function AttachmentsList({
   const overLimit = totalKb > LIMIT_KB;
   const warning = totalKb > WARN_KB && !overLimit;
 
-  const onDrop = useCallback(
-    async (acceptedFiles: File[]) => {
-      if (!carbon) {
-        toast.error(t`Storage client not available`);
-        return;
-      }
-      if (!supplierInteractionId) {
-        toast.error(t`Cannot upload — supplier interaction not yet created`);
-        return;
-      }
-      setUploading(true);
-      try {
-        // HEIC is never stored — convert to JPEG first.
-        const uploader = new MediaUploader(carbon, {
-          bucket: getCompanyPrivateBucket(company.id),
-          directory: `${company.id}/tmp`
-        });
-        const files = await uploader.prepareForUpload(acceptedFiles);
-        for (const file of files) {
-          const safeName = stripSpecialCharacters(file.name);
-          const storagePath = `${company.id}/supplier-interaction/${supplierInteractionId}/${safeName}`;
-          if (wasConvertedFromHeic(file)) {
-            const existing = await storage(carbon)
-              .company(company.id)
-              .info(storagePath);
-            if (!existing.error && existing.data) {
-              toast.error(
-                t`A file named ${file.name} already exists — delete or rename it first`
-              );
-              continue;
-            }
-          }
-          const upload = await storage(carbon)
-            .company(company.id)
-            .upload(storagePath, file, {
-              cacheControl: `${12 * 60 * 60}`,
-              upsert: true
-            });
-          if (upload.error) {
-            toastError(t`Failed to upload ${file.name}`, upload.error);
-          }
-        }
-        revalidator.revalidate();
-      } catch {
-        toast.error(t`Failed to convert image`);
-      } finally {
-        setUploading(false);
-      }
-    },
-    [carbon, company.id, supplierInteractionId, revalidator, t]
-  );
-
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
+    onDrop: onUpload,
     multiple: true
   });
 
@@ -231,7 +174,7 @@ export default function AttachmentsList({
         }`}
       >
         <input {...getInputProps()} />
-        {uploading ? (
+        {isUploading ? (
           <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Spinner /> <Trans>Uploading…</Trans>
           </div>
