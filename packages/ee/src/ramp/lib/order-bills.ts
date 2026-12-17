@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { ExternalBillCodingSchema } from "../../accounting/core/bill-adjustment";
 import type { RampCodingSelection } from "./coding";
-import type { RampBill } from "./models";
+import type { RampBill, RampBillLineItem } from "./models";
 
 /** The mapping of a Ramp bill to the purchase invoice made for it. */
 export const RAMP_BILL_ENTITY = "bill";
@@ -48,19 +48,17 @@ export const importedRampBillMetadata = (bill: ImportedRampBill) => ({
   importedBill: bill
 });
 
-type BillLine = NonNullable<RampBill["line_items"]>[number] & {
-  quantity?: unknown;
-};
-
 /** Every line of a bill: the ordinary ones, then the inventory ones. */
-export function rampBillLines(bill: RampBill): BillLine[] {
-  const inventory = (bill as { inventory_line_items?: unknown })
-    .inventory_line_items;
-  return [
-    ...(bill.line_items ?? []),
-    ...(Array.isArray(inventory) ? (inventory as BillLine[]) : [])
-  ];
+export function rampBillLines(bill: RampBill): RampBillLineItem[] {
+  return [...(bill.line_items ?? []), ...(bill.inventory_line_items ?? [])];
 }
+
+/** A bill's currency: its amount's, else the older flat field. */
+export const rampBillCurrency = (
+  bill: Pick<RampBill, "amount" | "currency_code">
+): string | undefined =>
+  (typeof bill.amount === "object" ? bill.amount.currency_code : undefined) ??
+  bill.currency_code;
 
 /** The GL account option a line is coded to, with its name in Ramp. */
 export function rampLineAccount(
@@ -78,15 +76,17 @@ export function rampLineAccount(
   return null;
 }
 
-const minorAmount = (value: unknown): unknown =>
-  value && typeof value === "object"
-    ? (value as { amount?: unknown }).amount
-    : value;
+const minorAmount = (value: RampBillLineItem["amount"]) =>
+  typeof value === "object" ? value.amount : value;
 
 /**
  * Everything about a bill that decides what Carbon posts for it. Dates, memos,
  * approvals and payment are left out: they change on a bill that is still the
  * same bill. Line order is left out too.
+ *
+ * Every bill mapping stores this, and a different value voids and reposts the
+ * invoice: a change here must give the same value for a bill that did not
+ * change.
  */
 export function rampBillFingerprint(bill: RampBill): string {
   const lines = rampBillLines(bill)
@@ -101,19 +101,17 @@ export function rampBillFingerprint(bill: RampBill): string {
     .sort();
   return JSON.stringify([
     (bill.invoice_number ?? "").trim(),
-    (bill.amount as { currency_code?: string } | undefined)?.currency_code ??
-      bill.currency_code ??
-      null,
+    rampBillCurrency(bill) ?? null,
     minorAmount(bill.amount) ?? null,
     rampBillPurchaseOrderIds(bill),
-    (bill.vendor as { id?: string } | null | undefined)?.id ?? null,
+    bill.vendor?.id ?? null,
     lines
   ]);
 }
 
 /** The Ramp purchase orders a bill is matched to. */
 export function rampBillPurchaseOrderIds(bill: RampBill): string[] {
-  const one = (bill as { purchase_order_id?: unknown }).purchase_order_id;
+  const one = bill.purchase_order_id;
   return [
     ...new Set([
       ...(bill.purchase_order_ids ?? []),

@@ -337,3 +337,41 @@ describe("findPurchaseOrderByExternalId", () => {
     expect(await client.findPurchaseOrderByExternalId("po_abc")).toBeNull();
   });
 });
+
+// A listing skips a row that fails its schema. The provider-mode bill sync
+// reads the vendor itself, so a bill in another form still syncs there; an
+// order bill push-only cannot read is left alone rather than posted again.
+describe("RampClient bill listings", () => {
+  function stubBills(rows: unknown[]) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) =>
+        isTokenRequest(url)
+          ? mockResponse({ access_token: "tok", expires_in: 3600 })
+          : mockResponse({ data: rows, page: { next: null } })
+      )
+    );
+  }
+  const bills = [
+    { id: "bill-1", vendor: { id: "vendor-1", name: "Acme Supplies" } },
+    { id: "bill-2", vendor: "Acme Supplies", vendor_name: "Acme Supplies" }
+  ];
+
+  it("keeps a bill whose vendor is not an object for the provider-mode sync", async () => {
+    stubBills(bills);
+    const client = new RampClient(credentials);
+
+    const listed = await drain(client.listProviderBills());
+
+    expect(listed.map((bill) => bill.id)).toEqual(["bill-1", "bill-2"]);
+  });
+
+  it("leaves that bill out of the push-only listing", async () => {
+    stubBills(bills);
+    const client = new RampClient(credentials);
+
+    const listed = await drain(client.listBills());
+
+    expect(listed.map((bill) => bill.id)).toEqual(["bill-1"]);
+  });
+});

@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import type { RampBill } from "../models";
+import { type RampBill, RampBillSchema } from "../models";
 import {
   importedRampBillMetadata,
   rampBillFingerprint,
@@ -88,6 +88,50 @@ describe("rampBillFingerprint", () => {
       rampBillFingerprint(bill())
     );
   });
+});
+
+// Every imported bill's mapping stores its fingerprint, and a different value
+// voids and reposts the invoice. The literal is what a stored mapping holds for
+// this bill; it must not move.
+it("gives a bill the fingerprint its mapping stored", () => {
+  const selection = (id: string, name: string) => [
+    { external_id: id, name, category_info: { type: "GL_ACCOUNT" } }
+  ];
+  const stored = RampBillSchema.parse({
+    id: "bill-fixed",
+    invoice_number: " INV-1042 ",
+    approval_status: "APPROVED",
+    status: "OPEN",
+    issued_at: "2026-10-01",
+    amount: { amount: 13250, currency_code: "USD" },
+    purchase_order_id: "po-a",
+    vendor: { id: "vendor-a", name: "Fasteners Ltd" },
+    line_items: [
+      {
+        amount: { amount: 10000, currency_code: "USD" },
+        memo: "Brackets",
+        purchase_order_line_item_id: "po-line-a",
+        accounting_field_selections: selection("85", "Received not invoiced")
+      },
+      {
+        amount: { amount: 1250, currency_code: "USD" },
+        memo: "Freight",
+        accounting_field_selections: selection("90", "Freight in")
+      }
+    ],
+    inventory_line_items: [
+      {
+        amount: { amount: 2000, currency_code: "USD" },
+        quantity: 4,
+        purchase_order_line_item_id: "po-line-b",
+        accounting_field_selections: selection("85", "Received not invoiced")
+      }
+    ]
+  });
+
+  expect(rampBillFingerprint(stored)).toBe(
+    String.raw`["INV-1042","USD",13250,["po-a"],"vendor-a",["[\"po-line-a\",10000,null,\"85\"]","[\"po-line-b\",2000,4,\"85\"]","[null,1250,null,\"90\"]"]]`
+  );
 });
 
 describe("rampBillStanding", () => {

@@ -7,10 +7,12 @@ import { getLogger } from "@carbon/logger";
 import { z } from "zod";
 import { rampHosts } from "../hosts";
 import { RAMP_SCOPES } from "../scopes";
-import type { RampCredentials } from "./models";
+import type { RampBill, RampCredentials, RampPurchaseOrder } from "./models";
 import {
   RampBillSchema,
+  RampProviderBillSchema,
   RampCashbackSchema,
+  RampPurchaseOrderSchema,
   RampReimbursementSchema,
   RampRepaymentSchema,
   RampTransactionSchema,
@@ -383,6 +385,15 @@ export class RampClient {
     return this.listPaginated("/developer/v1/bills", params, RampBillSchema);
   }
 
+  /** Bills for the provider-mode bill sync (`RampProviderBillSchema`). */
+  listProviderBills(params?: SearchParamsInit) {
+    return this.listPaginated(
+      "/developer/v1/bills",
+      params,
+      RampProviderBillSchema
+    );
+  }
+
   listTransfers(params?: SearchParamsInit) {
     return this.listPaginated(
       "/developer/v1/transfers",
@@ -685,6 +696,21 @@ export class RampClient {
     return match?.id ? { id: match.id } : null;
   }
 
+  /**
+   * One purchase order, with the Carbon line id on each line Carbon pushed.
+   *
+   * @throws RampApiError when Ramp refuses the read, a ZodError when its answer
+   * is not a purchase order.
+   */
+  async getPurchaseOrder(id: string): Promise<RampPurchaseOrder> {
+    return RampPurchaseOrderSchema.parse(
+      await this.request(
+        "GET",
+        `/developer/v1/purchase-orders/${encodeURIComponent(id)}`
+      )
+    );
+  }
+
   patchPurchaseOrder<T = unknown>(id: string, body: unknown): Promise<T> {
     return this.request<T>("PATCH", `/developer/v1/purchase-orders/${id}`, {
       body
@@ -708,7 +734,19 @@ export class RampClient {
     );
   }
 
-  // ---- Bills (draft push) ----
+  // ---- Bills ----
+
+  /**
+   * One bill as Ramp holds it now.
+   *
+   * @throws RampApiError when Ramp refuses the read (404 for a deleted bill), a
+   * ZodError when its answer is not a bill.
+   */
+  async getBill(id: string): Promise<RampBill> {
+    return RampBillSchema.parse(
+      await this.request("GET", `/developer/v1/bills/${encodeURIComponent(id)}`)
+    );
+  }
 
   createDraftBill<T = unknown>(
     body: unknown,

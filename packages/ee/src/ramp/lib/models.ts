@@ -193,6 +193,23 @@ export const RampBillPaymentSchema = z
 
 export type RampBillPayment = z.infer<typeof RampBillPaymentSchema>;
 
+/** A bill line, which may bill a line of a Ramp purchase order. */
+export const RampBillLineItemSchema = RampLineItemSchema.extend({
+  purchase_order_line_item_id: z.string().nullish(),
+  // Its form is not verified against a live bill, and a bill whose line fails
+  // to parse drops out of every listing: read it only where it is a number.
+  quantity: z.unknown().optional()
+});
+
+export type RampBillLineItem = z.infer<typeof RampBillLineItemSchema>;
+
+const RampBillVendorSchema = z
+  .object({
+    id: z.string().nullish(),
+    name: z.string().nullish()
+  })
+  .passthrough();
+
 export const RampBillSchema = z
   .object({
     id: z.string(),
@@ -215,12 +232,28 @@ export const RampBillSchema = z
     archived_at: z.string().nullish(),
     invoice_urls: z.array(z.string()).optional(),
     payment: RampBillPaymentSchema.nullish(),
-    vendor: z.unknown().optional(),
-    line_items: z.array(RampLineItemSchema).optional()
+    vendor: RampBillVendorSchema.nullish(),
+    line_items: z.array(RampBillLineItemSchema).optional(),
+    inventory_line_items: z.array(RampBillLineItemSchema).nullish()
   })
   .passthrough();
 
 export type RampBill = z.infer<typeof RampBillSchema>;
+
+/**
+ * A bill as the provider-mode bill sync lists it, parsed as before the
+ * push-only reads were typed: that sync reads the vendor and inventory lines
+ * defensively, so a bill Ramp sends in another form still syncs. The push-only
+ * reads keep `RampBillSchema`, where an unreadable bill must not void and post
+ * again an invoice it already made.
+ */
+export const RampProviderBillSchema = RampBillSchema.extend({
+  purchase_order_id: z.unknown().optional(),
+  archived_at: z.unknown().optional(),
+  vendor: z.unknown().optional(),
+  line_items: z.array(RampLineItemSchema).optional(),
+  inventory_line_items: z.unknown().optional()
+});
 
 // /********************************************************\
 // *          Transfers / cashbacks / repayments            *
@@ -335,7 +368,14 @@ export const RampPurchaseOrderSchema = z
     billing_status: z.string().optional(),
     receipt_status: z.string().optional(),
     entity_id: z.string().nullish(),
-    line_items: z.array(z.unknown()).optional()
+    // `external_id` is the Carbon line a line was pushed from.
+    line_items: z
+      .array(
+        z
+          .object({ id: z.string(), external_id: z.string().nullish() })
+          .passthrough()
+      )
+      .optional()
   })
   .passthrough();
 
