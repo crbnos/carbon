@@ -13,13 +13,14 @@ import {
   type ProviderIntegrationMetadata
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
+import { resolveIntegrationSecrets } from "../integrations/secrets";
 import { intuitRevokeRequest } from "./revoke";
 
 const logger = getLogger("ee", "quickbooks-hooks");
 
 /**
- * The card's health: one read of the connected company. A revoked grant or a
- * wrong environment showed Healthy while every sync failed.
+ * The card's health: one read of the connected company, so a revoked grant or
+ * a wrong environment shows on the card, not only in failed syncs.
  */
 export async function quickbooksHealthcheck(
   companyId: string,
@@ -63,7 +64,7 @@ export async function quickbooksOnUninstall(companyId: string) {
 
   const integration = await client
     .from("companyIntegration")
-    .select("metadata")
+    .select("metadata, secretRef")
     .eq("companyId", companyId)
     .eq("id", ProviderID.QUICKBOOKS)
     .maybeSingle();
@@ -74,8 +75,26 @@ export async function quickbooksOnUninstall(companyId: string) {
     });
     return;
   }
+  // Without a vault entry the install never connected: no grant to end.
+  if (!integration.data?.secretRef) return;
+  let metadata: unknown;
+  try {
+    metadata = await resolveIntegrationSecrets(
+      client,
+      companyId,
+      ProviderID.QUICKBOOKS,
+      integration.data.metadata,
+      integration.data.secretRef
+    );
+  } catch (error) {
+    logger.error("Failed to read the QuickBooks grant to revoke", {
+      companyId,
+      error
+    });
+    return;
+  }
   const revoke = intuitRevokeRequest({
-    metadata: integration.data?.metadata,
+    metadata,
     clientId: QUICKBOOKS_CLIENT_ID,
     clientSecret: QUICKBOOKS_CLIENT_SECRET
   });
