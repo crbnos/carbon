@@ -9579,6 +9579,9 @@ msgstr "Onshape Government bağlantısı kaydedilemedi"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government bağlantısı kaydedilemedi"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr ""
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp bağlantısı kaydedilemedi"
 
@@ -26104,6 +26107,24 @@ msgstr "Kuyrukta bitiş"
 msgid "Queued sync operation for sync"
 msgstr "Kuyrukta senkronizasyon işlemi senkronizasyon için"
 
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr ""
+
+msgid "QuickBooks denied the connection"
+msgstr ""
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr ""
+
+msgid "QuickBooks isn't configured"
+msgstr ""
+
+msgid "QuickBooks rejected the authorization"
+msgstr ""
+
+msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgstr ""
+
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Atölyede bu gece sessiz, {name}."
 
@@ -28035,6 +28056,9 @@ msgstr "İade Ülkesi"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "Entegrasyonlara dön ve Onshape'i tekrar bağla."
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr ""
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "Entegrasyonlara geri dönün ve Ramp'i yeniden bağlayın."
@@ -32896,6 +32920,9 @@ msgstr "Yetkilendirme Onshape'te reddedildi. Tekrar denemek için entegrasyon ay
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Yetkilendirme Onshape'te reddedildi. Yeniden bağlanmayı deneyin."
 
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr ""
+
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Yetkilendirme Ramp'te reddedildi. Yeniden bağlanmayı deneyin."
 
@@ -33962,6 +33989,9 @@ msgstr "Tarama tabanlı yenileme ile yeniden sipariş edilecek ürün miktarı."
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "Bu kuralın geçerli olduğu miktar aralığı; aralık dışındaki siparişler bir sonraki kurala iner."
 
+msgid "The QuickBooks connection expired"
+msgstr ""
+
 msgid "The quote has been created"
 msgstr "Teklif oluşturuldu"
 
@@ -34052,6 +34082,9 @@ msgstr "Onshape'ten gelen yanıt gerekli parametreleri içermiyordu. Özel uygul
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape'ten gelen yanıtta gerekli parametreler eksikti. Yeniden bağlanmayı deneyin."
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr ""
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp'ten gelen yanıtta gerekli parametreler eksikti. Yeniden bağlanmayı deneyin."
@@ -34930,6 +34963,9 @@ msgstr "Bu numune kaldırıldı"
 
 msgid "This serial"
 msgstr "Bu seri numarası"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr ""
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Bu ortak bölüm artık mevcut değil. Bloğu kaldırın veya bölümü yeniden oluşturun."

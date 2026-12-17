@@ -9579,6 +9579,9 @@ msgstr "Impossible d'enregistrer la connexion à Onshape Government"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Impossible d'enregistrer la connexion à Onshape V2 Government"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr ""
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Impossible d’enregistrer la connexion Ramp"
 
@@ -26104,6 +26107,24 @@ msgstr "Fin en file d'attente"
 msgid "Queued sync operation for sync"
 msgstr "Opération de synchronisation en file d'attente pour la synchronisation"
 
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr ""
+
+msgid "QuickBooks denied the connection"
+msgstr ""
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr ""
+
+msgid "QuickBooks isn't configured"
+msgstr ""
+
+msgid "QuickBooks rejected the authorization"
+msgstr ""
+
+msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgstr ""
+
 msgid "Quiet on the floor tonight, {name}."
 msgstr "Calme à l'atelier ce soir, {name}."
 
@@ -28035,6 +28056,9 @@ msgstr "Pays de retour"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "Retourner à Intégrations et reconnecter Onshape."
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr ""
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "Retournez dans Intégrations et reconnectez Ramp."
@@ -32896,6 +32920,9 @@ msgstr "L'autorisation a été refusée dans Onshape. Enregistrez les paramètre
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "L'autorisation a été refusée dans Onshape. Réessayez de vous connecter."
 
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr ""
+
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "L’autorisation a été refusée dans Ramp. Essayez de vous reconnecter."
 
@@ -33962,6 +33989,9 @@ msgstr "La quantité de l'article à réapprovisionner lors du réapprovisionnem
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "La plage de quantité à laquelle cette règle s'applique; les commandes en dehors de la plage passent à la règle suivante."
 
+msgid "The QuickBooks connection expired"
+msgstr ""
+
 msgid "The quote has been created"
 msgstr "Le devis a été créé"
 
@@ -34052,6 +34082,9 @@ msgstr "La réponse d'Onshape manquait les paramètres requis. Vérifiez l'URL d
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "La réponse d'Onshape ne contenait pas les paramètres requis. Réessayez de vous connecter."
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr ""
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "La réponse de Ramp ne contenait pas les paramètres requis. Essayez de vous reconnecter."
@@ -34930,6 +34963,9 @@ msgstr "Cet échantillon a été supprimé"
 
 msgid "This serial"
 msgstr "Ce numéro de série"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr ""
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Cette section partagée n'existe plus. Retirez le bloc ou recréez la section."

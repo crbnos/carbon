@@ -9579,6 +9579,9 @@ msgstr "Onshape Government接続を保存できませんでした"
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government接続を保存できませんでした"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr ""
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp 接続を保存できませんでした"
 
@@ -26104,6 +26107,24 @@ msgstr "キュー待ち完了"
 msgid "Queued sync operation for sync"
 msgstr "同期操作をキュー待ちに追加しました"
 
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr ""
+
+msgid "QuickBooks denied the connection"
+msgstr ""
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr ""
+
+msgid "QuickBooks isn't configured"
+msgstr ""
+
+msgid "QuickBooks rejected the authorization"
+msgstr ""
+
+msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgstr ""
+
 msgid "Quiet on the floor tonight, {name}."
 msgstr "今夜のフロアは静かですね、{name}さん。"
 
@@ -28035,6 +28056,9 @@ msgstr "返却先国"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "連携に戻り、Onshape に再度接続してください。"
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr ""
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "連携に戻り、Ramp にもう一度接続してください。"
@@ -32896,6 +32920,9 @@ msgstr "Onshapeで認可が拒否されました。連携設定を保存して�
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Onshape で認可が拒否されました。もう一度接続してください。"
 
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr ""
+
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Ramp で認可が拒否されました。もう一度接続してください。"
 
@@ -33962,6 +33989,9 @@ msgstr "スキャンベースの補充時に再注文される品目の数量。
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "このルールが適用される数量範囲。範囲外の注文は次のルールに優先します。"
 
+msgid "The QuickBooks connection expired"
+msgstr ""
+
 msgid "The quote has been created"
 msgstr "見積書が作成されました"
 
@@ -34052,6 +34082,9 @@ msgstr "Onshapeからのレスポンスに必要なパラメータが不足し�
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape からの応答に必須パラメーターが含まれていませんでした。もう一度接続してください。"
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr ""
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp からの応答に必須パラメーターが含まれていませんでした。もう一度接続してください。"
@@ -34930,6 +34963,9 @@ msgstr "このサンプルは削除されました"
 
 msgid "This serial"
 msgstr "このシリアル"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr ""
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "この共有セクションは存在しません。ブロックを除去するか、セクションを作成し直してください。"

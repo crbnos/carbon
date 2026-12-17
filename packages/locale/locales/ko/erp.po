@@ -9579,6 +9579,9 @@ msgstr "Onshape Government 연동을 저장할 수 없습니다."
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government 연동을 저장할 수 없습니다."
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr ""
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp 연결을 저장할 수 없습니다"
 
@@ -26104,6 +26107,24 @@ msgstr "대기열 완료"
 msgid "Queued sync operation for sync"
 msgstr "동기화를 위해 동기화 공정을 대기열에 등록함"
 
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr ""
+
+msgid "QuickBooks denied the connection"
+msgstr ""
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr ""
+
+msgid "QuickBooks isn't configured"
+msgstr ""
+
+msgid "QuickBooks rejected the authorization"
+msgstr ""
+
+msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgstr ""
+
 msgid "Quiet on the floor tonight, {name}."
 msgstr "{name}님, 오늘 밤 현장이 조용하네요."
 
@@ -28035,6 +28056,9 @@ msgstr "반환 대상 국가"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "연동으로 돌아가서 Onshape를 다시 연결하세요."
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr ""
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "연동으로 돌아가 Ramp를 다시 연결하세요."
@@ -32896,6 +32920,9 @@ msgstr "Onshape에서 인증이 거부되었습니다. 연동 설정을 저장�
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Onshape에서 인증이 거부되었습니다. 다시 연결해 보세요."
 
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr ""
+
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Ramp에서 인증이 거부되었습니다. 다시 연결해 보세요."
 
@@ -33962,6 +33989,9 @@ msgstr "스캔 기반 보충 시 재주문할 품목 수량입니다."
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "이 규칙이 적용되는 수량 범위입니다. 범위를 벗어난 주문은 다음 규칙으로 넘어갑니다."
 
+msgid "The QuickBooks connection expired"
+msgstr ""
+
 msgid "The quote has been created"
 msgstr "견적이 생성되었습니다"
 
@@ -34052,6 +34082,9 @@ msgstr "Onshape의 응답에 필수 매개변수가 누락되었습니다. 개�
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape의 응답에 필수 매개변수가 없습니다. 다시 연결해 보세요."
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr ""
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp 응답에 필수 매개변수가 없습니다. 다시 연결해 보세요."
@@ -34930,6 +34963,9 @@ msgstr "이 샘플은 삭제되었습니다"
 
 msgid "This serial"
 msgstr "이 일련번호"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr ""
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "이 공유 섹션은 더 이상 존재하지 않습니다. 블록을 제거하거나 섹션을 다시 만드세요."

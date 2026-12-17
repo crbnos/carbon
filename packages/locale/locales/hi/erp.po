@@ -9579,6 +9579,9 @@ msgstr "Onshape Government कनेक्शन को सहेजा नह�
 msgid "Couldn't save the Onshape V2 Government connection"
 msgstr "Onshape V2 Government कनेक्शन को सहेजा नहीं जा सका"
 
+msgid "Couldn't save the QuickBooks connection"
+msgstr ""
+
 msgid "Couldn't save the Ramp connection"
 msgstr "Ramp कनेक्शन को सहेजा नहीं जा सका"
 
@@ -26104,6 +26107,24 @@ msgstr "कतार में समाप्ति"
 msgid "Queued sync operation for sync"
 msgstr "सिंक के लिए सिंक ऑपरेशन कतार में रखा गया"
 
+msgid "QuickBooks authorized the connection but saving it failed. Try connecting again."
+msgstr ""
+
+msgid "QuickBooks denied the connection"
+msgstr ""
+
+msgid "QuickBooks didn't return an authorization code"
+msgstr ""
+
+msgid "QuickBooks isn't configured"
+msgstr ""
+
+msgid "QuickBooks rejected the authorization"
+msgstr ""
+
+msgid "QuickBooks tracks inventory quantity on hand, so it would post cost of goods a second time beside Carbon's journals. Turn off inventory tracking in QuickBooks."
+msgstr ""
+
 msgid "Quiet on the floor tonight, {name}."
 msgstr "आज रात फ्लोर पर शांत, {name}।"
 
@@ -28035,6 +28056,9 @@ msgstr "वापसी प्राप्तकर्ता का देश"
 
 msgid "Return to Integrations and connect Onshape again."
 msgstr "एकीकरण पर वापस लौटें और Onshape को फिर से कनेक्ट करें।"
+
+msgid "Return to Integrations and connect QuickBooks again."
+msgstr ""
 
 msgid "Return to Integrations and connect Ramp again."
 msgstr "एकीकरण पर वापस जाएँ और Ramp को फिर से कनेक्ट करें।"
@@ -32896,6 +32920,9 @@ msgstr "Onshape में प्राधिकरण को अस्वीक�
 msgid "The authorization was refused in Onshape. Try connecting again."
 msgstr "Onshape में प्राधिकरण अस्वीकार कर दिया गया। दोबारा कनेक्ट करने का प्रयास करें।"
 
+msgid "The authorization was refused in QuickBooks. Try connecting again."
+msgstr ""
+
 msgid "The authorization was refused in Ramp. Try connecting again."
 msgstr "Ramp में प्राधिकरण अस्वीकार कर दिया गया। दोबारा कनेक्ट करने का प्रयास करें।"
 
@@ -33962,6 +33989,9 @@ msgstr "स्कैन-आधारित पुनःपूर्ति पर
 msgid "The quantity range over which this rule applies; orders outside the range fall through to the next rule."
 msgstr "मात्रा श्रृंखला जिस पर यह नियम लागू होता है; श्रृंखला के बाहर के आदेश अगले नियम में गिरते हैं।"
 
+msgid "The QuickBooks connection expired"
+msgstr ""
+
 msgid "The quote has been created"
 msgstr "उद्धरण बनाया जा चुका है"
 
@@ -34052,6 +34082,9 @@ msgstr "Onshape से प्रतिक्रिया में आवश्�
 
 msgid "The response from Onshape was missing required parameters. Try connecting again."
 msgstr "Onshape की प्रतिक्रिया में आवश्यक पैरामीटर नहीं थे। दोबारा कनेक्ट करने का प्रयास करें।"
+
+msgid "The response from QuickBooks was missing required parameters. Try connecting again."
+msgstr ""
 
 msgid "The response from Ramp was missing required parameters. Try connecting again."
 msgstr "Ramp से मिले उत्तर में आवश्यक पैरामीटर मौजूद नहीं थे। दोबारा कनेक्ट करने का प्रयास करें।"
@@ -34930,6 +34963,9 @@ msgstr "यह नमूना हटा दिया गया था"
 
 msgid "This serial"
 msgstr "यह सीरियल"
+
+msgid "This server has no QuickBooks client ID and secret. Ask your administrator to set them."
+msgstr ""
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "यह साझा अनुभाग अब मौजूद नहीं है। ब्लॉक निकालें या अनुभाग दोबारा बनाएँ।"
