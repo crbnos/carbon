@@ -10,7 +10,10 @@ import type { ActionFunctionArgs } from "react-router";
 import { useParams } from "react-router";
 import { z } from "zod";
 import { useRouteData } from "~/hooks";
-import { journalEntryValidator } from "~/modules/accounting/accounting.models";
+import {
+  journalEntryValidator,
+  journalLineInput
+} from "~/modules/accounting/accounting.models";
 import type { JournalEntry } from "~/modules/accounting/types";
 import { JournalEntryForm } from "~/modules/accounting/ui/JournalEntries";
 import type {
@@ -22,14 +25,17 @@ import { path } from "~/utils/path";
 // The lines ride as one JSON field; the operation checks each of them.
 const form = journalEntryValidator.extend({
   intent: z.enum(["save", "post"]).optional(),
-  lines: z.string().transform((value, ctx) => {
-    try {
-      return JSON.parse(value) as unknown;
-    } catch {
-      ctx.addIssue({ code: "custom", message: "Invalid lines data" });
-      return z.NEVER;
-    }
-  })
+  lines: z
+    .string()
+    .transform((value, ctx) => {
+      try {
+        return JSON.parse(value) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid lines data" });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(journalLineInput))
 });
 
 export async function action(args: ActionFunctionArgs) {
@@ -44,7 +50,7 @@ export async function action(args: ActionFunctionArgs) {
     journalEntryId,
     postingDate,
     description,
-    lines: lines as never,
+    lines,
     post: intent === "post"
   });
   return respond(args.request, result).redirect(

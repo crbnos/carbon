@@ -1115,10 +1115,7 @@ export const deleteSavedView = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSavedView(
-        ctx.asCaller.supabase,
-        input.viewId as never
-      )
+      await service.deleteSavedView(ctx.asCaller.supabase, input.viewId)
     );
   }
 });
@@ -1142,7 +1139,7 @@ export const getBase64ImageFromSupabase = defineServiceFn({
   async run(ctx, input) {
     return await service.getBase64ImageFromSupabase(
       ctx.asCaller.supabase,
-      input.path as never
+      input.path
     );
   }
 });
@@ -1244,10 +1241,7 @@ export const getModelByItemId = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
-    return await service.getModelByItemId(
-      ctx.asCaller.supabase,
-      input.itemId as never
-    );
+    return await service.getModelByItemId(ctx.asCaller.supabase, input.itemId);
   }
 });
 
@@ -1268,7 +1262,7 @@ export const getNotes = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getNotes(ctx.asCaller.supabase, input.documentId as never)
+      await service.getNotes(ctx.asCaller.supabase, input.documentId)
     );
   }
 });
@@ -1289,7 +1283,7 @@ export const getTagsList = defineServiceFn({
       await service.getTagsList(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.table as never
+        input.table
       )
     );
   }
@@ -1314,7 +1308,7 @@ export const insertNote = defineServiceFn({
       ctx,
       await service.insertNote(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -1342,7 +1336,7 @@ export const insertTag = defineServiceFn({
       ctx,
       await service.insertTag(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -1359,7 +1353,7 @@ export const getExternalLink = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getExternalLink(ctx.asCaller.supabase, input.id as never)
+      await service.getExternalLink(ctx.asCaller.supabase, input.id)
     );
   }
 });
@@ -1389,7 +1383,7 @@ export const getCustomerPortals = defineServiceFn({
       await service.getCustomerPortals(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1408,7 +1402,7 @@ export const getCustomerPortal = defineServiceFn({
       ctx,
       await salesService.getCustomerPortal(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -1437,7 +1431,7 @@ export const upsertSavedView = defineServiceFn({
     type: z.enum(["Public", "Private"]),
     filters: z.array(z.string()).optional(),
     sorts: z.array(z.string()).optional(),
-    columnPinning: z.record(z.string(), z.unknown()).optional(),
+    columnPinning: z.record(z.string(), z.json()).optional(),
     // Stored as sent (not through payload), so only booleans.
     columnVisibility: z.record(z.string(), z.boolean()).optional(),
     columnOrder: z.array(z.string()).optional()
@@ -1455,7 +1449,7 @@ export const upsertSavedView = defineServiceFn({
             .for(input.id ? "update" : "create"),
           // Column ids, not audit fields: payload would stamp the createdBy/updatedBy columns.
           columnVisibility: input.columnVisibility
-        } as never
+        }
       )
     );
   }
@@ -1532,9 +1526,9 @@ export const getEnforcementRules = defineServiceFn({
       ctx,
       await service.getEnforcementRules(
         ctx.asCaller.supabase,
-        input.family as never,
+        input.family,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1558,8 +1552,8 @@ export const getEnforcementRule = defineServiceFn({
       ctx,
       await service.getEnforcementRule(
         ctx.asCaller.supabase,
-        input.family as never,
-        input.id as never,
+        input.family,
+        input.id,
         ctx.company.id
       )
     );
@@ -1585,7 +1579,7 @@ export const getEnforcementRuleAssignmentCounts = defineServiceFn({
       ctx,
       await service.getEnforcementRuleAssignmentCounts(
         ctx.asCaller.supabase,
-        payload(ctx, input.ruleIds).build() as never
+        payload(ctx, input.ruleIds).build()
       )
     );
   }

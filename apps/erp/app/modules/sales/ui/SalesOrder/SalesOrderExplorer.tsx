@@ -325,7 +325,7 @@ function SalesOrderLineBody({
     <ReorderableRow dragHandle={dragHandle} isOverlay={isOverlay}>
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
-        <VStack spacing={0} className="min-w-0">
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
           <span className="font-semibold line-clamp-1">
             {getSalesOrderLinePartNumber(line)}
           </span>
@@ -456,7 +456,7 @@ function SalesOrderLineItem({
               type="Part" // TODO
             />
 
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <HStack spacing={1} className="min-w-0">
                 <span className="font-semibold line-clamp-1">
                   {line.salesOrderLineType === "Fixed Asset"

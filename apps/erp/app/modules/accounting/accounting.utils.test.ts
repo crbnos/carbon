@@ -354,6 +354,11 @@ describe("calculateDepreciation", () => {
     assetLifetimeUsage: null
   };
 
+  it("does not depreciate an asset that is not in service", () => {
+    const notInService = { ...baseAsset, depreciationStartDate: null };
+    expect(calculateDepreciation(notInService, "2025-06-30", null, 2)).toBe(0);
+  });
+
   describe("Straight Line", () => {
     it("returns 0 when start date is after period end", () => {
       const futureStart = { ...baseAsset, depreciationStartDate: "2026-01-01" };
@@ -567,6 +572,34 @@ describe("buildDepreciationLines", () => {
     expect(
       lines.every((line) => line.amount === 1800 && line.taxAmount === 2000)
     ).toBe(true);
+  });
+
+  it("gives no line to an asset that is not in service, though it was acquired", () => {
+    const lines = buildDepreciationLines(
+      [{ ...baseAsset, depreciationStartDate: null }],
+      "2025-12-31",
+      null,
+      true,
+      new Map(),
+      2
+    );
+    expect(lines).toEqual([]);
+  });
+
+  it("starts an asset in the month it was placed in service, not the month it was acquired", () => {
+    const lines = buildDepreciationLines(
+      [{ ...baseAsset, depreciationStartDate: "2025-10-15" }],
+      "2025-12-31",
+      null,
+      false,
+      new Map(),
+      2
+    );
+    expect(lines.map((line) => line.periodEnd)).toEqual([
+      "2025-10-31",
+      "2025-11-30",
+      "2025-12-31"
+    ]);
   });
 
   it("skips assets with zero depreciation", () => {

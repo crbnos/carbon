@@ -112,6 +112,11 @@ const toUnits = (parts: ScrappableGroup[]): Unit[] =>
     ];
   });
 
+/** Whether a tile is the material's: its own stock, or a serial or batch used for it. */
+const isOf = (unit: Unit, materialId: string) =>
+  unit.part.materialIds.includes(materialId) ||
+  unit.entity?.materialId === materialId;
+
 /**
  * Opens the Scrap parts dialog for an operation, from any MES view: `open()`
  * from a menu, `open(materialId)` from a part's row to start on that part.
@@ -159,19 +164,18 @@ function useScrapTicket(
     const all = toUnits(parts ?? []);
     if (!focusMaterialId) return all;
     // The part it was opened from comes first.
-    const focused = (u: Unit) =>
-      u.part.materialIds.includes(focusMaterialId) ||
-      u.entity?.materialId === focusMaterialId;
+    const focused = (u: Unit) => isOf(u, focusMaterialId);
     return [...all.filter(focused), ...all.filter((u) => !focused(u))];
   }, [parts, focusMaterialId]);
-  // Opened from an untracked part's row, that part starts at 1.
-  const startKey =
-    focusMaterialId &&
-    units[0]?.kind === "count" &&
-    units[0].part.materialIds.includes(focusMaterialId)
-      ? units[0].key
-      : null;
-  const countOf = (key: string) => counts[key] ?? (key === startKey ? 1 : 0);
+  // Opened from a part's row, that part starts at 1: its untracked stock, or
+  // its only serial or batch. With several, the operator picks the ruined one.
+  const own = focusMaterialId
+    ? units.filter((u) => isOf(u, focusMaterialId))
+    : [];
+  const start =
+    own.find((u) => u.kind === "count") ?? (own.length === 1 ? own[0] : null);
+  const countOf = (key: string) =>
+    counts[key] ?? (key === start?.key ? Math.min(1, start.max ?? 1) : 0);
   const setCount = (unit: Unit, value: number) =>
     setCounts((prev) => ({
       ...prev,

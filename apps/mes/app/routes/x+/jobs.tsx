@@ -326,7 +326,7 @@ export default function JobsRoute() {
                             <Td className="text-muted-foreground">
                               {job.quantity ?? "—"}
                             </Td>
-                            <Td className="text-muted-foreground">
+                            <Td className="whitespace-nowrap text-muted-foreground">
                               {trackingId ?? "—"}
                             </Td>
                             <Td>

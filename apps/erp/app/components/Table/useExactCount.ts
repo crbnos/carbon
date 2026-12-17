@@ -59,5 +59,8 @@ export function useExactCount({
   if (wanted && exact?.resetKey === resetKey) {
     return { count: exact.count, isExact: true };
   }
-  return { count, isExact: count < EXACT_COUNT_LIMIT };
+  return {
+    count,
+    isExact: count < EXACT_COUNT_LIMIT || infinite?.isCountExact === true
+  };
 }

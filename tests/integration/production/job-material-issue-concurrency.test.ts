@@ -209,7 +209,7 @@ test("under strict backflush that may draw a bin negative, an operation completi
     preventNegative: false
   }));
 
-// The MES step backflush (backflushUntrackedMaterialsOnStepRecord) reads
+// The step record backflush job (backflushStepRecord) reads
 // quantityIssued with no lock, plans the unit's shortfall from it
 // (planStepBackflush) and posts it as a step issue. A completion that
 // committed in between has already issued the unit's material.
