@@ -3204,6 +3204,9 @@ msgstr "Taxa de ativação · aconselhamos"
 msgid "Active"
 msgstr "Ativo"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "Ordens de produção ativas"
 
@@ -10472,6 +10475,9 @@ msgstr "clientes"
 
 msgid "Customers"
 msgstr "Clientes"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Clientes, fornecedores, peças de fornecedores e contas bancárias definidas como {fromCode}. Caso contrário, serão movidos para {toCode}."
@@ -32216,6 +32222,9 @@ msgstr "Fornecedores"
 msgid "Suppliers"
 msgstr "Fornecedores"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "Suprimento"
 
@@ -34380,6 +34389,9 @@ msgstr "As unidades de medida que você compra, estoca e vende"
 msgid "The units to deliver"
 msgstr "As unidades para entregar"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "O envio de arquivo de <0>{name}</0> parou em {stopped}%. Solte o mesmo arquivo novamente para continuar."
 
@@ -35863,6 +35875,9 @@ msgstr "Ative a <0>Isenção de Locação de Curto Prazo em Configurações → 
 
 msgid "Turn on government contracting"
 msgstr "Ativar contratação governamental"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "Ativar os componentes integrados"

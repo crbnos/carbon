@@ -3204,6 +3204,9 @@ msgstr "Commissione di attivazione · ti consigliamo"
 msgid "Active"
 msgstr "Attivo"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "Ordini di produzione in corso"
 
@@ -10472,6 +10475,9 @@ msgstr "clienti"
 
 msgid "Customers"
 msgstr "Clienti"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Clienti, fornitori, componenti dei fornitori e conti bancari impostati su {fromCode}. Altrimenti passano a {toCode}."
@@ -32216,6 +32222,9 @@ msgstr "Fornitori"
 msgid "Suppliers"
 msgstr "Fornitori"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "Copertura"
 
@@ -34380,6 +34389,9 @@ msgstr "Le unità di misura in cui acquisti, immagazzini e vendi"
 msgid "The units to deliver"
 msgstr "Le unità da consegnare"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "L'upload di <0>{name}</0> si è fermato al {stopped}%. Rilascia di nuovo lo stesso file per continuare."
 
@@ -35863,6 +35875,9 @@ msgstr "Attiva <0>l'opzione per i contratti di locazione a breve termine in Impo
 
 msgid "Turn on government contracting"
 msgstr "Attiva Government Contracting"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "Attiva i componenti integrati"

@@ -3204,6 +3204,9 @@ msgstr "सक्रियण शुल्क · हम सलाह देत�
 msgid "Active"
 msgstr "सक्रिय"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "सक्रिय जॉब"
 
@@ -10472,6 +10475,9 @@ msgstr "ग्राहकों"
 
 msgid "Customers"
 msgstr "ग्राहक"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "{fromCode} पर सेट ग्राहक, आपूर्तिकर्ता, आपूर्तिकर्ता पार्ट्स और बैंक खाते। अन्यथा ये {toCode} पर स्थानांतरित हो जाते हैं।"
@@ -32216,6 +32222,9 @@ msgstr "आपूर्तिकर्ता"
 msgid "Suppliers"
 msgstr "आपूर्तिकर्ता"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "आपूर्ति"
 
@@ -34380,6 +34389,9 @@ msgstr "आप जो इकाइयाँ खरीदते, स्टॉक 
 msgid "The units to deliver"
 msgstr "डिलीवर की जाने वाली इकाई"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0> का अपलोड {stopped}% पर रुक गया। जारी रखने के लिए एक ही फाइल फिर से ड्रॉप करें।"
 
@@ -35863,6 +35875,9 @@ msgstr "सेटिंग्स → लेखांकन में <0>अल�
 
 msgid "Turn on government contracting"
 msgstr "सरकारी ठेकेदारी को चालू करें"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "बिल्ट-इन पीसेस को चालू करें"

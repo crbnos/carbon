@@ -3204,6 +3204,9 @@ msgstr "アクティベーション料金 · アドバイス提供"
 msgid "Active"
 msgstr "有効"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "有効な製造指図"
 
@@ -10472,6 +10475,9 @@ msgstr "得意先"
 
 msgid "Customers"
 msgstr "得意先"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "{fromCode} に設定されている得意先、仕入先、仕入先部品、銀行口座。それ以外は {toCode} に移動します。"
@@ -32216,6 +32222,9 @@ msgstr "仕入先"
 msgid "Suppliers"
 msgstr "仕入先"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "供給"
 
@@ -34380,6 +34389,9 @@ msgstr "購入、在庫、販売する単位"
 msgid "The units to deliver"
 msgstr "配送予定の個"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0>のアップロードが{stopped}%で停止しました。同じファイルを再度ドロップして続行してください。"
 
@@ -35863,6 +35875,9 @@ msgstr "<0>設定 → 会計で短期リースの簡便処理をオンにして�
 
 msgid "Turn on government contracting"
 msgstr "Government Contractingをオンにする"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "組み込み機能をオンにする"

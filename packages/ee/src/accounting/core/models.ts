@@ -1259,6 +1259,14 @@ export const HISTORY_SEND_PROVIDERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Providers whose sync switch first says how many customers and suppliers
+ * turning it on would create there (`countUnlinkedParties`).
+ */
+export const UNLINKED_PARTY_CHECK_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/**
  * Integration settings with a go-live date: the day sync is first turned on
  * when none is set. Automatic sync creates nothing dated before it, which the
  * ledger already holds (booked by hand, or as opening balances); "Send

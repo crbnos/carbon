@@ -80,7 +80,8 @@ export type IntegrationActionState = {
   detail?: ReactNode;
 };
 
-function IntegrationActionButton({
+/** One of an integration's actions, with a button that runs it. */
+export function IntegrationActionButton({
   action,
   isDisabled,
   state,

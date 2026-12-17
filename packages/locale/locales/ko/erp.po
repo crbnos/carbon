@@ -3204,6 +3204,9 @@ msgstr "활성화 수수료 · 저희가 자문"
 msgid "Active"
 msgstr "활성"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "진행 중인 작업 지시"
 
@@ -10472,6 +10475,9 @@ msgstr "고객"
 
 msgid "Customers"
 msgstr "고객"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "{fromCode}(으)로 설정된 고객, 공급업체, 공급업체 부품 및 은행 계좌. 그 외에는 {toCode}(으)로 이동합니다."
@@ -32216,6 +32222,9 @@ msgstr "공급업체"
 msgid "Suppliers"
 msgstr "공급업체"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "공급"
 
@@ -34380,6 +34389,9 @@ msgstr "구매, 재고, 판매 시 사용하는 측정 단위"
 msgid "The units to deliver"
 msgstr "배송 개수"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0>의 업로드가 {stopped}%에서 중단되었습니다. 계속하려면 같은 파일을 다시 드롭하세요."
 
@@ -35863,6 +35875,9 @@ msgstr "<0>설정 → 회계에서 단기 리스 간편법</0>을 켜세요, 또
 
 msgid "Turn on government contracting"
 msgstr "정부 계약 켜기"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "내장 기능을 켜세요"

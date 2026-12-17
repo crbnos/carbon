@@ -3204,6 +3204,9 @@ msgstr "Aktivasyon ücreti · biz tavsiye ederiz"
 msgid "Active"
 msgstr "Aktif"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "Aktif İş emirleri"
 
@@ -10472,6 +10475,9 @@ msgstr "müşteriler"
 
 msgid "Customers"
 msgstr "Müşteriler"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Müşteriler, tedarikçiler, tedarikçi parçaları ve banka hesapları {fromCode} olarak ayarlıysa bu değerde kalır. Aksi halde {toCode} olarak taşınır."
@@ -32216,6 +32222,9 @@ msgstr "Tedarikçiler"
 msgid "Suppliers"
 msgstr "Tedarikçiler"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "Arz"
 
@@ -34380,6 +34389,9 @@ msgstr "Satın aldığınız, stokladığınız ve sattığınız ölçü biriml
 msgid "The units to deliver"
 msgstr "Teslim edilecek adetler"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "Yükleme <0>{name}</0> {stopped}%'de durdu. Devam etmek için aynı dosyayı tekrar bırakın."
 
@@ -35863,6 +35875,9 @@ msgstr "Açın <0>Ayarlar → Muhasebe'de Kısa Vadeli Kiralama Muafiyeti</0> ve
 
 msgid "Turn on government contracting"
 msgstr "Hükümet tarafından sağlanan hizmetleri aç"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "Yerleşik parçaları açın"

@@ -6,7 +6,10 @@
 
 // The QuickBooks Online settings screens, end to end but for Intuit's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
-import { upsertAccountMappings } from "@carbon/ee/accounting";
+import {
+  createMappingService,
+  upsertAccountMappings
+} from "@carbon/ee/accounting";
 import {
   type AccountName,
   ACCOUNTS,
@@ -26,6 +29,7 @@ import {
   getProviderTaxRateOptions,
   upsertCompanyIntegration
 } from "~/modules/settings/settings.service";
+import { loader as unlinkedParties } from "~/routes/api+/integrations.$id.unlinked-parties";
 import { loader as oauthCallback } from "~/routes/api+/integrations.quickbooks.oauth";
 
 /** Intuit's answer to a read of `/v3/company/<realm>/<path>` or a token call. */
@@ -219,6 +223,75 @@ describe("the tax directions shown after a failed read", () => {
 });
 
 describe("turning sync on", () => {
+  test("counts the active customers and suppliers QuickBooks would get", async ({
+    company,
+    // Made so its customer and supplier are there to be left out.
+    otherCompany: _,
+    session
+  }) => {
+    const { companyId, prefix } = company;
+    await seedBatch(company, async (trx) => {
+      const { id: customerStatusId } = await trx
+        .insertInto("customerStatus")
+        .values({ name: "Inactive ", companyId, createdBy: USER })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("customer")
+        .values([
+          {
+            id: `${prefix}-linked`,
+            readableId: "C-1",
+            name: "Linked",
+            companyId
+          },
+          {
+            id: `${prefix}-elsewhere`,
+            readableId: "C-2",
+            name: "Linked in Xero",
+            companyId
+          },
+          {
+            id: `${prefix}-inactive`,
+            readableId: "C-3",
+            name: "Inactive",
+            customerStatusId,
+            companyId
+          }
+        ])
+        .execute();
+      await trx
+        .insertInto("supplier")
+        .values({
+          id: `${prefix}-inactive-supplier`,
+          readableId: "S-1",
+          name: "Inactive",
+          supplierStatus: "Inactive",
+          companyId
+        })
+        .execute();
+    });
+    const link = (entityId: string, integration: string) =>
+      createMappingService(company.db, companyId).link(
+        "customer",
+        entityId,
+        integration,
+        entityId
+      );
+    await link(`${prefix}-linked`, "quickbooks");
+    await link(`${prefix}-elsewhere`, "xero");
+
+    // The company's own customer and the one linked elsewhere; its supplier.
+    expect(
+      await unlinkedParties({
+        request: new Request("http://localhost/", {
+          headers: session.headers
+        }),
+        params: { id: "quickbooks" }
+      } as never)
+    ).toEqual({ customers: 2, suppliers: 1 });
+  });
+
   /** A customer taxed under a code with no rate in QuickBooks, and an order
    *  line charged to the supplies account. */
   const withUnmappedUses = (company: Company) =>

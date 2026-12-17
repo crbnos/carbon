@@ -42,6 +42,10 @@ Xero and QuickBooks Online use **OAuth**. Rillet uses a per-company **API key**.
   **Required** on the Account Mapping tab is mapped. For Xero and QuickBooks Online, every tax code used on
   documents the integration sends must also have a provider rate on the **Tax Rates** tab. Turning it off later
   pauses the sync again; a reconnect to the same organization keeps it where it was.
+
+  On QuickBooks Online, turning the switch on first shows how many active customers and suppliers are not linked
+  and would be created in QuickBooks. Run **Import customers & vendors** from there to link the ones QuickBooks
+  already has, then confirm.
   </Step>
   <Step>
   ### Run the initial sync

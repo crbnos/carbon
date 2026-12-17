@@ -65,6 +65,7 @@ import {
   sentTaxDirections,
   syncSwitchBlockers,
   type TaxDirection,
+  UNLINKED_PARTY_CHECK_PROVIDERS,
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
@@ -1243,7 +1244,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           metadata,
           baseCurrency: baseCurrency?.data?.baseCurrencyCode ?? null
         }),
-        tracksInventory
+        tracksInventory,
+        checksUnlinkedParties: UNLINKED_PARTY_CHECK_PROVIDERS.has(integrationId)
       }
     : null;
 
@@ -2076,6 +2078,11 @@ export default function IntegrationRoute() {
               unmappedTaxCodeCount={accountingSync.unmappedTaxCodeCount}
               blockers={accountingSync.blockers}
               tracksInventory={accountingSync.tracksInventory}
+              unlinkedCheckId={
+                accountingSync.checksUnlinkedParties
+                  ? (integrationId as IntegrationID)
+                  : undefined
+              }
             />
           </div>
         ) : undefined

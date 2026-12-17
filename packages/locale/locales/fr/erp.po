@@ -3204,6 +3204,9 @@ msgstr "Frais d'activation · nous conseillons"
 msgid "Active"
 msgstr "Actif"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "Ordres de fabrication actifs"
 
@@ -10472,6 +10475,9 @@ msgstr "clients"
 
 msgid "Customers"
 msgstr "Clients"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Les clients, fournisseurs, pièces fournisseur et comptes bancaires réglés sur {fromCode}. Sinon, ils passent à {toCode}."
@@ -32216,6 +32222,9 @@ msgstr "Fournisseurs"
 msgid "Suppliers"
 msgstr "Fournisseurs"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "Approvisionnement"
 
@@ -34380,6 +34389,9 @@ msgstr "Les unités de mesure dans lesquelles vous achetez, stockez et vendez"
 msgid "The units to deliver"
 msgstr "Les unités à livrer"
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "Le téléversement de <0>{name}</0> s'est arrêté à {stopped}%. Déposez le même fichier à nouveau pour continuer."
 
@@ -35863,6 +35875,9 @@ msgstr "Activez <0>l'option de simplification des baux à court terme dans Param
 
 msgid "Turn on government contracting"
 msgstr "Activer la passation de marchés gouvernementaux"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "Activez les éléments intégrés"

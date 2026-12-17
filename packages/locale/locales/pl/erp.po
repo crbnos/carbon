@@ -3204,6 +3204,9 @@ msgstr "Opłata aktywacyjna · doradzamy"
 msgid "Active"
 msgstr "Aktywny"
 
+msgid "Active customers and suppliers with no link are created in the provider. Import first to link the ones it already has."
+msgstr ""
+
 msgid "Active Jobs"
 msgstr "Bieżące zlecenia produkcyjne"
 
@@ -10472,6 +10475,9 @@ msgstr "klienci"
 
 msgid "Customers"
 msgstr "Klienci"
+
+msgid "Customers to create"
+msgstr ""
 
 msgid "Customers, suppliers, supplier parts and bank accounts set to {fromCode}. Otherwise they move to {toCode}."
 msgstr "Klienci, dostawcy, części dostawców i konta bankowe ustawione na {fromCode}. W pozostałych przypadkach przejdą na {toCode}."
@@ -32216,6 +32222,9 @@ msgstr "Dostawcy"
 msgid "Suppliers"
 msgstr "Dostawcy"
 
+msgid "Suppliers to create"
+msgstr ""
+
 msgid "Supply"
 msgstr "Pokrycie"
 
@@ -34380,6 +34389,9 @@ msgstr "Jednostki miary, w których kupujesz, magazynujesz i sprzedajesz"
 msgid "The units to deliver"
 msgstr "Sztuki do dostarczenia."
 
+msgid "The unlinked records could not be counted."
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "Przesyłanie <0>{name}</0> zatrzymało się na {stopped}%. Upuść ten sam plik ponownie, aby kontynuować."
 
@@ -35863,6 +35875,9 @@ msgstr "Włącz <0>Uproszczenie dla dzierżaw krótkoterminowych w Ustawienia �
 
 msgid "Turn on government contracting"
 msgstr "Włącz Government Contracting"
+
+msgid "Turn on sync"
+msgstr ""
 
 msgid "Turn on the built-in pieces"
 msgstr "Włącz wbudowane komponenty"
