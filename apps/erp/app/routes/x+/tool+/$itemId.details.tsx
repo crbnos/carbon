@@ -271,8 +271,11 @@ export default function ToolDetailsRoute() {
             toolData.toolSummary?.replenishmentSystem ?? ""
           ) && (
             <>
+              {/* Keyed by method version, not item: each list keeps per-version
+                  state (the work instructions it edits, unsaved lines), and
+                  switching versions must not carry it over. */}
               <BillOfProcess
-                key={`bop:${itemId}`}
+                key={`bop:${methodData.makeMethod.id}`}
                 makeMethod={methodData.makeMethod}
                 // @ts-expect-error
                 operations={methodData.methodOperations ?? []}
@@ -284,7 +287,7 @@ export default function ToolDetailsRoute() {
                 disabledReason={lockReason}
               />
               <BillOfMaterial
-                key={`bom:${itemId}`}
+                key={`bom:${methodData.makeMethod.id}`}
                 makeMethod={methodData.makeMethod}
                 // @ts-expect-error
                 materials={methodData.methodMaterials ?? []}

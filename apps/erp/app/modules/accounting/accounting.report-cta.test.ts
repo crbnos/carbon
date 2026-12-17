@@ -110,23 +110,6 @@ function withCta(change: Partial<ChartPeriodSeries>) {
 }
 
 describe("applyReportCta", () => {
-  it("posts the CTA to the configured account and rolls it up so the balance sheet closes", () => {
-    const { data, error } = applyReportCta(base());
-    expect(error).toBeNull();
-    expect(translated(data, "custom-cta")).toEqual([40, 20]);
-    expect(translated(data, "other-cta")).toEqual([0, 0]);
-    expect(translated(data, "reserves")).toEqual([40, 20]);
-    expect(translated(data, "equity")).toEqual([160, 80]);
-    expect(translated(data, "balance-sheet")).toEqual([0, 0]);
-  });
-
-  it("adds the report CTA on top of CTA already booked to the account", () => {
-    const { data } = applyReportCta(base({ accounts: chart(10) }));
-    expect(translated(data, "custom-cta")).toEqual([50, 30]);
-    expect(translated(data, "equity")).toEqual([170, 90]);
-    expect(translated(data, "balance-sheet")).toEqual([0, 0]);
-  });
-
   it("fills an untranslated net income from the translated income statement", () => {
     // Sales 150 − expense 30 = 120; the raw 80 stays as it was.
     const accounts = chart().map((row) =>

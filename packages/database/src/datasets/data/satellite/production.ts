@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -392,12 +393,52 @@ export const SHIFTS: ShiftEventSpec[][] = [
  * and how many of that lot went in.
  */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL7075-PLT", readableId: "LOT-AL7075-2607", quantity: 4.5 },
-  { item: "BAT-LIION-48V", readableId: "LOT-BAT-2606", quantity: 1 },
-  { item: "RW-010", readableId: "RW010-SN-0041", quantity: 1 },
-  { item: "RW-010", readableId: "RW010-SN-0042", quantity: 1 },
-  { item: "RW-010", readableId: "RW010-SN-0043", quantity: 1 },
-  { item: "RW-010", readableId: "RW010-SN-0044", quantity: 1 }
+  {
+    item: "MAT-AL7075-PLT",
+    readableId: "LOT-AL7075-2607",
+    quantity: 4.5,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "BAT-LIION-48V",
+    readableId: "LOT-BAT-2606",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "RW-010",
+    readableId: "RW010-SN-0041",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "RW-010",
+    readableId: "RW010-SN-0042",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "RW-010",
+    readableId: "RW010-SN-0043",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "RW-010",
+    readableId: "RW010-SN-0044",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
+];
+
+/** Purchased lots the production record job consumed. Two boards at an eighth of a bottle each. */
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-CONFCOAT",
+    readableId: "LOT-CONFCOAT-2606",
+    quantity: 0.25,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
@@ -474,13 +515,15 @@ export const PICKING_LISTS: PickingListSpec[] = [
 
 /**
  * Calls from the floor on the in-progress job: one still waiting at the
- * running operation, one answered yesterday.
+ * running operation, one answered yesterday, a duplicate of it dismissed, and
+ * one its operator cancelled.
  */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",
     operationOrder: 2,
     item: "CN-GREASE-001",
+    quantity: 1,
     note: "Kit 2 came up short on CN-GREASE-001 — need one tube at the integration bench before the reaction wheels go in.",
     status: "Open"
   },
@@ -488,8 +531,27 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 1,
     item: "FST-M4-TI",
+    quantity: 12,
     note: "Ran out of M4 titanium fasteners — need another 12 at the bench.",
     status: "Resolved"
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "FST-M4-TI",
+    quantity: 12,
+    note: "Need M4 titanium fasteners at the bench.",
+    status: "Dismissed",
+    dismissedReason:
+      "Duplicate of the earlier request; the fasteners were delivered."
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "FST-M4-TI",
+    quantity: 1,
+    note: "Asked for the wrong size; the operator cancelled it.",
+    status: "Cancelled"
   }
 ];
 
@@ -497,8 +559,10 @@ export const satelliteProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-adcs-pcb",
   genealogyJobKey: "in-progress",
   // Must match the operation overridden to In Progress.
   openEvent: { operationOrder: 2 },

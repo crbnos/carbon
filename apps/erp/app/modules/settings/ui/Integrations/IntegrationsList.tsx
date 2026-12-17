@@ -152,7 +152,7 @@ const IntegrationsList = ({
       {isGated && (
         <>
           <UpgradeOverlayStickyGradient
-            className={`transition-all duration-300 ease-out ${
+            className={`transition-[opacity,translate] duration-300 ease-out ${
               showOverlay
                 ? "opacity-100 translate-y-0"
                 : "opacity-0 translate-y-20 pointer-events-none"

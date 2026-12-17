@@ -1,5 +1,5 @@
 -- Lessee leases (ASC 842) in purchasing, and the lease run.
--- Spec: .ai/specs/2026-10-11-lessee-leases.md
+-- Spec: .ai/specs/implemented/2026-10-11-lessee-leases.md
 -- Plan: .ai/plans/2026-10-11-lessee-leases.md (Task 2)
 
 -- 1) Lease policy ---------------------------------------------------------------------

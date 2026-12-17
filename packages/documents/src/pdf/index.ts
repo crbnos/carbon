@@ -25,6 +25,7 @@ import JobTravelerPDF, { JobTravelerPageContent } from "./JobTravelerPDF";
 import KanbanLabelPDF from "./KanbanLabelPDF";
 import PackingSlipPDF from "./PackingSlipPDF";
 import { DOCUMENT_PDFS } from "./preview-documents";
+import ProductionRecordPDF from "./ProductionRecordPDF";
 import ProductLabelPDF from "./ProductLabelPDF";
 import type { ProjectReaderSection } from "./ProjectReaderPDF";
 import ProjectReaderPDF from "./ProjectReaderPDF";
@@ -50,6 +51,15 @@ import { SAMPLE_TRACKING_LABEL } from "./trackingLabel.samples";
 
 export { documentChrome } from "./blocks/documentChrome";
 export type {
+  ProductionRecordIdentification,
+  ProductionRecordPrint,
+  ProductionRecordPrintColumn,
+  ProductionRecordPrintTable,
+  ProductionRecordSignature,
+  ProductionRecordSuperseded,
+  ProductionRecordTableKey
+} from "./blocks/productionRecord";
+export type {
   BatchListMember,
   ContractFinancingEventRow,
   ContractFinancingRow,
@@ -74,6 +84,7 @@ export {
   JobTravelerPDF,
   KanbanLabelPDF,
   PackingSlipPDF,
+  ProductionRecordPDF,
   ProductLabelPDF,
   ProjectReaderPDF,
   PurchaseOrderPDF,

@@ -33,7 +33,7 @@ import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import { isChangeNoticeOpen } from "~/modules/items/items.models";
 import {
   findChangeNoticesForItemOnce,
-  getItemTaxable,
+  getItemFlags,
   getMakeMethodByIdOnce,
   getMakeMethodsOnce,
   getUnreleasedChangeOrderForItem,
@@ -77,7 +77,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
 
-  const taxable = getItemTaxable(client, itemId, companyId);
+  const flags = getItemFlags(client, itemId, companyId);
 
   const { supersession, supersededBy } = streamItemSupersession(
     client,
@@ -165,9 +165,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   });
 
+  const itemFlags = (await flags).data;
   return {
     partSummary: partSummary.data,
-    taxable: (await taxable).data?.taxable ?? true,
+    taxable: itemFlags?.taxable ?? true,
+    looseKit: itemFlags?.looseKit ?? false,
     supersession,
     supersededBy,
     files: api.items.getItemFiles({ itemId }).then(dataOrThrow),

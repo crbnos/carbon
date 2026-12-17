@@ -12,7 +12,7 @@ import {
 } from "@carbon/ee/workflows";
 import { createEntityLoader } from "@packages/jobs/src/workflows/engine/loader";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed } from "@tests/helpers/company";
+import { type Company, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 
@@ -27,7 +27,7 @@ const loader = (t: TwoCompanies) =>
 async function person(name: string, members: [Company, ...Company[]]) {
   const [f] = members;
   const id = `${f.prefix}-${name}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("user")

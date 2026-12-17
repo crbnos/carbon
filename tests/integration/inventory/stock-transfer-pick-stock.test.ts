@@ -12,9 +12,9 @@
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -35,7 +35,7 @@ describe("stock transfer pick stock check", () => {
     f = await createCompany(db);
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values([
@@ -64,7 +64,7 @@ describe("stock transfer pick stock check", () => {
     stock: Array<[string | null, number]>
   ): Promise<string> {
     const itemId = `${f.prefix}-item-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -105,7 +105,7 @@ describe("stock transfer pick stock check", () => {
   ) {
     const stockTransferId = `${f.prefix}-st-${key}`;
     const lineIds = lines.map((_, i) => `${f.prefix}-stl-${key}-${i}`);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("stockTransfer")
         .values({

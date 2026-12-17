@@ -34,7 +34,7 @@ import { ConfirmDelete } from "~/components/Modals";
 import { useDrawerItem } from "~/hooks";
 import { useSubmoduleLayout } from "~/hooks/useModules";
 import type { RouteGroup } from "~/types";
-import { routeOwnsUrl } from "~/utils/nav";
+import { urlOwners } from "~/utils/nav";
 import { path } from "~/utils/path";
 import { arrangedGroups } from "~/utils/submodule-visibility";
 import { SidebarLinks, useSidebarLocation } from "./CollapsibleSidebar";
@@ -55,12 +55,14 @@ const matchesFilteredRoute = (to: string, pathname: string, search: string) => {
   );
 };
 
+/** Whether `route` is the entry for the URL. `owners`: the entries
+ *  `urlOwners` picks for it among the sidebar's own, decided once a render. */
 const matchesRoute = (
   route: GroupedRoute,
   pathname: string,
   exactMatch: boolean,
   search = "",
-  siblings: readonly GroupedRoute[] = []
+  owners: ReadonlySet<GroupedRoute> = urlOwners([route], pathname)
 ) =>
   route.isActive
     ? route.isActive(pathname)
@@ -68,13 +70,7 @@ const matchesRoute = (
       ? matchesFilteredRoute(route.to, pathname, search)
       : exactMatch
         ? pathname === route.to
-        : routeOwnsUrl(
-            route,
-            pathname,
-            siblings.filter(
-              (sibling) => !sibling.isActive && !sibling.to.includes("?")
-            )
-          );
+        : owners.has(route);
 
 const GroupedContentSidebar = ({
   groups,
@@ -136,13 +132,19 @@ const GroupedContentSidebar = ({
         matchesRoute(route, location.pathname, exactMatch, location.search)
     )
   );
+  const owners = urlOwners(
+    siblings.filter(
+      (sibling) => !sibling.isActive && !sibling.to.includes("?")
+    ),
+    location.pathname
+  );
   const isActive = (route: GroupedRoute) =>
     matchesRoute(
       route,
       location.pathname,
       exactMatch,
       location.search,
-      siblings
+      owners
     ) &&
     (route.to.includes("?") ||
       !(filteredSiblingActive && route.to === location.pathname)) &&

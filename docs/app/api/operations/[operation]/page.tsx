@@ -16,6 +16,7 @@ import { highlight } from "@/lib/highlight";
 import { operationLabel } from "@/lib/operation-label";
 import {
   buildOperationSamples,
+  MCP_CALL_TOOL,
   operationPath,
   SAMPLE_GRAMMAR,
   SAMPLE_KEYS,
@@ -158,7 +159,13 @@ export default async function OperationPage(props: Params) {
   if (!found) notFound();
   const { module: mod, tool: t } = found;
 
-  const samples = buildOperationSamples(t.name, mod.slug, t.schema, t.path);
+  const samples = buildOperationSamples(
+    t.name,
+    mod.slug,
+    t.schema,
+    t.classification,
+    t.path
+  );
   const httpPath = operationPath(t.name, mod.slug, t.path);
   const schemaJson = JSON.stringify(t.schema, null, 2);
 
@@ -206,6 +213,7 @@ export default async function OperationPage(props: Params) {
           samples={samples}
           highlighted={highlighted}
           httpPath={httpPath}
+          mcpTool={MCP_CALL_TOOL[t.classification]}
           responseHtml={responseHtml}
         />
       </div>

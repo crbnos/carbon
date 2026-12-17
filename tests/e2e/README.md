@@ -22,9 +22,9 @@ pnpm --filter @carbon/tests e2e:watch purchasing   # in a browser you can watch,
 pnpm --filter @carbon/tests e2e:watch purchasing --debug  # and one step at a time, in Playwright's inspector
 ```
 
-The runner is Playwright's own (`@playwright/test`): what follows `--` goes to `playwright test`, except `--changed-since <ref>`, which runs only the tests whose modules the change since `ref` reaches (`reachedTests` in `@carbon/testing/areas`), and `--also <files>`, test files run beside those (comma-separated, from this folder).
+The runner is Playwright's own (`@playwright/test`): what follows `--` goes to `playwright test`, except `--changed-since <ref>`, which runs only the tests whose modules the change since `ref` reaches (`reachedTests` in `@carbon/testing/areas`), and `--also <files>`, test files run beside those (comma-separated, from this folder). Vitest's own default reporter prints the run, as it prints the integration run: `@carbon/testing/vitest-reporter` passes each Playwright event to a Vitest that runs no tests. A test is slow past 15 s, not Vitest's 300 ms.
 
-On macOS the runner reaches the apps over the host's network: turn on host networking in Docker Desktop (Settings, Resources, Network), or use OrbStack. Two runs in one checkout share `apps/*/build` and `.e2e/`: run one at a time.
+On macOS the tests run on the Mac, in Playwright's own Chromium (`crbn test` installs it once): Docker's VM has no GPU, and the tests took a third longer there. Elsewhere they run in Playwright's image, which reaches the apps over the host's network (on Docker Desktop, turn on host networking in Settings, Resources, Network). The browser's clock is UTC on both. Two runs in one checkout share `apps/*/build` and `.e2e/`: run one at a time.
 
 CI does not run these tests unless asked: run them here before you open a pull request.
 

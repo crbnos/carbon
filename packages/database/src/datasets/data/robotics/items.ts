@@ -198,6 +198,8 @@ export const MATERIALS: ItemSpec[] = [
     readableId: "MAT-SOLDER-PST",
     name: "Solder Paste SAC305 500g Jar",
     type: "Material",
+    // Batch-tracked: a solder joint failure is traced back to the paste lot.
+    trackingType: "Batch",
     standardCost: 78,
     unitOfMeasureCode: "EA",
     leadTime: 7,
@@ -1048,6 +1050,7 @@ export const ENFORCEMENT_RULES: EnforcementRuleSpec[] = [
 ];
 
 export const BATCH_PROPERTIES: BatchPropertySpec[] = [
+  { item: "MAT-SOLDER-PST", label: "Manufacture date", dataType: "date" },
   { item: "ENC-ABS-19", label: "Firmware build", dataType: "text" },
   { item: "ENC-ABS-19", label: "Calibration date", dataType: "date" },
   { item: "MAT-AL6061-BIL", label: "Heat number", dataType: "text" },

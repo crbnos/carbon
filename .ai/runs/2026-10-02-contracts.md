@@ -7,7 +7,6 @@ The grill that designed contracts (`.ai/specs/implemented/2026-09-22-revenue-rec
 > Complete. Q1–Q11 produced the Subscriptions draft; U1–U4 (unify with rental invoice automation) and G1–G9 (generalized AR contracts) re-scoped it. All carried into `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III.
 
 Resolutions carried into `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III (originally drafted as `2026-10-02-subscriptions.md`).
-Research: `.ai/research/subscription-recurring-invoicing.md`.
 
 ### Settled by the codebase (no question)
 
@@ -15,7 +14,7 @@ Research: `.ai/research/subscription-recurring-invoicing.md`.
   (`amountBase: charges.amounts.salesRevenueBase`), so subscriptions are not restricted to
   base currency the way rental agreements are.
 
-- From the Rillet / Stripe API review (`.ai/research/subscription-recurring-invoicing.md`):
+- From the Rillet / Stripe API review:
   - Lines carry their own start/end dates, defaulting to the subscription's (Rillet item dates,
     Stripe per-item periods) — needed for mid-term add-ons and amendments.
   - A change is an **amendment line** pointing at the line it replaces (`amendsLineId`, Rillet

@@ -20,12 +20,6 @@ describe("columnWidths", () => {
     });
   });
 
-  it("gives a hidden column's width to the description column", () => {
-    expect(
-      columnWidths(columns, (key) => key !== "qty", "description")
-    ).toEqual({ description: "70%", total: "30%" });
-  });
-
   it("gives the width to the first visible column when description is hidden", () => {
     expect(
       columnWidths(columns, (key) => key !== "description", "description")

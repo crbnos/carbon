@@ -68,9 +68,9 @@ export const tableExportFunction = inngest.createFunction(
         error,
         context: { listKey }
       });
-    }
+    },
+    triggers: { event: "carbon/table-export" }
   },
-  { event: "carbon/table-export" },
   async ({ event, step }) => {
     const { companyId, userId, exportId, listKey, search, columns } =
       event.data;

@@ -68,6 +68,7 @@ import { path } from "~/utils/path";
 import {
   type AddableBlockType,
   FOOTER_BLOCK_ID,
+  isAddedBlock,
   type SectionRef,
   useDocumentTemplate,
   useEditorStore,
@@ -171,9 +172,13 @@ export function BodyBlockList() {
   const summaryBlock = hasLineItems
     ? shownBlocks.find((b) => b.type === "summary")
     : undefined;
-  const sortableBlocks = summaryBlock
-    ? shownBlocks.filter((b) => b.id !== summaryBlock.id)
-    : shownBlocks;
+  // A block that stays under the header prints first and is not draggable.
+  const pinnedBlocks = shownBlocks.filter(
+    (b) => BLOCK_META[b.type].staysUnderHeader
+  );
+  const sortableBlocks = shownBlocks.filter(
+    (b) => b.id !== summaryBlock?.id && !pinnedBlocks.includes(b)
+  );
   const sensors = useSensors(
     useSensor(PointerSensor, POINTER_SENSOR_OPTIONS),
     useSensor(KeyboardSensor)
@@ -186,7 +191,7 @@ export function BodyBlockList() {
     }
   };
 
-  if (sortableBlocks.length === 0) {
+  if (sortableBlocks.length === 0 && pinnedBlocks.length === 0) {
     return (
       <p className="px-1.5 py-2 text-sm text-muted-foreground">
         <Trans>No blocks on the page</Trans>
@@ -205,6 +210,9 @@ export function BodyBlockList() {
         strategy={verticalListSortingStrategy}
       >
         <div className="flex flex-col gap-1">
+          {pinnedBlocks.map((block) => (
+            <StaticBlockRow key={block.id} id={block.id} />
+          ))}
           {sortableBlocks.map((block) => (
             <Fragment key={block.id}>
               <BlockRow id={block.id} />
@@ -250,6 +258,7 @@ export function AddBlockMenu() {
     sections,
     customFields
   } = useDocumentTemplate();
+  const isDocument = useEditorStore((s) => s.document !== null);
   const isTextOnly = extensionSupport(documentType) === "text";
   const bodySections = sections.filter((s) => s.placement === "body");
 
@@ -293,7 +302,7 @@ export function AddBlockMenu() {
             ))}
           </>
         )}
-        {!isTextOnly && (
+        {!isTextOnly && !isDocument && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>Shared sections</DropdownMenuLabel>
@@ -320,28 +329,35 @@ export function AddBlockMenu() {
           </>
         )}
 
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Custom fields</DropdownMenuLabel>
-        {customFields.map((field) => (
-          <DropdownMenuItem
-            key={field.id}
-            onClick={() => addCustomFieldBlock(field.id, field.name)}
-            className="flex items-center gap-2.5"
-          >
-            <LuTag className="size-4 text-muted-foreground" />
-            <span className="text-sm">{field.name}</span>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem asChild className="flex items-center gap-2.5">
-          <Link to={path.to.customFields}>
-            <LuPlus className="size-4 text-muted-foreground" />
-            <span className="text-sm">
-              {customFields.length > 0
-                ? "Manage custom fields"
-                : "Create a custom field"}
-            </span>
-          </Link>
-        </DropdownMenuItem>
+        {(!isDocument || customFields.length > 0) && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Custom fields</DropdownMenuLabel>
+            {customFields.map((field) => (
+              <DropdownMenuItem
+                key={field.id}
+                onClick={() => addCustomFieldBlock(field.id, field.name)}
+                className="flex items-center gap-2.5"
+              >
+                <LuTag className="size-4 text-muted-foreground" />
+                <span className="text-sm">{field.name}</span>
+              </DropdownMenuItem>
+            ))}
+            {/* Leaving the modal would lose the draft. */}
+            {!isDocument && (
+              <DropdownMenuItem asChild className="flex items-center gap-2.5">
+                <Link to={path.to.customFields}>
+                  <LuPlus className="size-4 text-muted-foreground" />
+                  <span className="text-sm">
+                    {customFields.length > 0
+                      ? "Manage custom fields"
+                      : "Create a custom field"}
+                  </span>
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -401,7 +417,8 @@ function BlockRow({ id }: { id: string }) {
     transform,
     transition,
     isDragging
-  } = useSortable({ id, disabled: isDocument });
+  } = useSortable({ id, disabled: locked });
+  const added = useEditorStore((s) => isAddedBlock(s.document, id));
 
   if (!block) return null;
   const meta = BLOCK_META[block.type];
@@ -429,8 +446,8 @@ function BlockRow({ id }: { id: string }) {
         !shown && !isSelected && "opacity-60"
       )}
     >
-      {isDocument ? (
-        // One record's document keeps the template's order.
+      {locked ? (
+        // A locked record's document keeps its order.
         <span className="p-1 text-muted-foreground/60">
           {blockIcon(block.type)}
         </span>
@@ -472,7 +489,7 @@ function BlockRow({ id }: { id: string }) {
         )}
       </button>
 
-      {meta.removable && !isDocument && (
+      {meta.removable && !locked && (!isDocument || added) && (
         <button
           type="button"
           aria-label={t`Remove block`}
@@ -533,6 +550,7 @@ function StaticBlockRow({ id }: { id: string }) {
   const pickBlock = usePickBlock();
   const { isDocument, locked } = useDocumentModeFlags();
   const block = blocks.find((b) => b.id === id);
+  const added = useEditorStore((s) => isAddedBlock(s.document, id));
   if (!block) return null;
   const meta = BLOCK_META[block.type];
   const isSelected = selectedId === id;
@@ -562,7 +580,7 @@ function StaticBlockRow({ id }: { id: string }) {
       >
         {label}
       </button>
-      {meta.removable && !isDocument && (
+      {meta.removable && !locked && (!isDocument || added) && (
         <button
           type="button"
           aria-label={t`Remove block`}

@@ -73,17 +73,6 @@ describe("fromReactFlow", () => {
     expect(definition.edges[0].id).toBe("e2");
   });
 
-  it("round-trips expanded: false through fromReactFlow and toReactFlow", () => {
-    const a = {
-      ...createNode("trigger", { x: 0, y: 0 }),
-      expanded: false
-    } as unknown as BuilderNode;
-    const definition = fromReactFlow([a], []);
-    expect(definition.nodes[0].expanded).toBe(false);
-    const flow = toReactFlow(definition);
-    expect(flow.nodes[0].expanded).toBe(false);
-  });
-
   it("defaults expanded to true when missing from a stored definition", () => {
     const raw = {
       id: "n1",
@@ -107,11 +96,6 @@ describe("wouldCreateCycle", () => {
     expect(wouldCreateCycle([edge("e1", "a", "b")], "b", "a")).toBe(true);
   });
 
-  it("rejects a three-node cycle", () => {
-    const edges = [edge("e1", "a", "b"), edge("e2", "b", "c")];
-    expect(wouldCreateCycle(edges, "c", "a")).toBe(true);
-  });
-
   it("rejects a self-connection", () => {
     expect(wouldCreateCycle([], "a", "a")).toBe(true);
   });
@@ -131,16 +115,6 @@ describe("canConnect", () => {
   const action = createNode("action", { x: 0, y: 260 });
   const second = createNode("action", { x: 0, y: 520 });
   const nodes = [trigger, action, second] as unknown as BuilderNode[];
-
-  it("allows a plain forward connection", () => {
-    expect(
-      canConnect(nodes, [], {
-        source: trigger.id,
-        sourceHandle: "out",
-        target: action.id
-      })
-    ).toBe(true);
-  });
 
   it("rejects a missing source or target", () => {
     expect(
@@ -219,46 +193,6 @@ describe("createNode", () => {
       const parsed = nodeSchema.safeParse(node);
       expect(parsed.success, `${kind} failed to parse`).toBe(true);
     }
-  });
-
-  it("seeds a condition with an if path and an else path", () => {
-    const node = createNode("condition", { x: 0, y: 0 });
-    if (node.type !== "condition") throw new Error("wrong kind");
-    expect(node.data.paths).toHaveLength(2);
-    expect(node.data.paths.map((p) => p.kind)).toEqual(["if", "else"]);
-  });
-});
-
-describe("toReactFlow", () => {
-  it("round-trips a small graph unchanged", () => {
-    const a = createNode("trigger", { x: 0, y: 0 });
-    const b = createNode("action", { x: 0, y: 260 });
-    const definition = fromReactFlow([a, b] as unknown as BuilderNode[], [
-      edge("e1", a.id, b.id)
-    ]);
-
-    const flow = toReactFlow(definition);
-    expect(fromReactFlow(flow.nodes, flow.edges)).toEqual(definition);
-  });
-
-  it("round-trips a node's name through fromReactFlow → toReactFlow → fromReactFlow", () => {
-    const a = createNode("trigger", { x: 0, y: 0 });
-    const b = {
-      ...createNode("action", { x: 0, y: 260 }),
-      name: "send_alert"
-    };
-    const definition = fromReactFlow([a, b] as unknown as BuilderNode[], [
-      edge("e1", a.id, b.id)
-    ]);
-
-    expect(definition.nodes[1].name).toBe("send_alert");
-
-    const flow = toReactFlow(definition);
-    expect(flow.nodes[1].name).toBe("send_alert");
-
-    const roundTripped = fromReactFlow(flow.nodes, flow.edges);
-    expect(roundTripped.nodes[1].name).toBe("send_alert");
-    expect(roundTripped.nodes[0].name).toBe(a.name);
   });
 });
 

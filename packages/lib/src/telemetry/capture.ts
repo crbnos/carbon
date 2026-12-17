@@ -178,31 +178,24 @@ export async function captureWorkEvent<E extends WorkEventName>(
     });
     if ("sent" in request) return request;
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const res = await fetch(request.url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request.body),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
 
-    try {
-      const res = await fetch(request.url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(request.body),
-        signal: controller.signal
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      log.error("work event rejected", {
+        event,
+        status: res.status,
+        body: text.slice(0, 500)
       });
-
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        log.error("work event rejected", {
-          event,
-          status: res.status,
-          body: text.slice(0, 500)
-        });
-        return refused("failed");
-      }
-
-      return { sent: true, eventId: request.body.uuid };
-    } finally {
-      clearTimeout(timer);
+      return refused("failed");
     }
+
+    return { sent: true, eventId: request.body.uuid };
   } catch (err) {
     // Includes the abort. A lost measurement beats a failed action.
     log.error("work event failed", { event, error: err });

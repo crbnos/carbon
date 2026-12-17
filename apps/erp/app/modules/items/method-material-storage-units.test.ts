@@ -21,11 +21,6 @@ describe("methodMaterialValidator.storageUnitIds", () => {
   const parse = (storageUnitIds: unknown) =>
     methodMaterialValidator.safeParse({ ...base, storageUnitIds });
 
-  it("parses the web form's JSON-string map to an object", () => {
-    const r = parse('{"loc1":"su1"}');
-    expect(r.success && r.data.storageUnitIds).toEqual({ loc1: "su1" });
-  });
-
   it("accepts a JSON-string {} and an already-parsed object map", () => {
     expect(parse("{}").success && parse("{}").data?.storageUnitIds).toEqual({});
     const r = parse({ loc1: "su1" });

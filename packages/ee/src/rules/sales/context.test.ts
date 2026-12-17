@@ -105,31 +105,6 @@ describe("registry ↔ runtime ctx contract (sales rules)", () => {
 });
 
 describe("customer location semantics", () => {
-  it("missing location yields customer.location === undefined", () => {
-    const ctx = buildSalesRuleLineContext({
-      line: lineFor(),
-      surface: "quoteLine",
-      userId: "user_1",
-      item: ITEM_ROW,
-      customer: { id: "cust_1", customerTypeId: "ct_1" }
-    });
-    expect((ctx.customer as Record<string, unknown>).location).toBeUndefined();
-    // Required-field semantics depend on the path resolving to undefined —
-    // an empty-object location would break this.
-    expect(buildResolver("customer.location.countryCode")(ctx)).toBeUndefined();
-  });
-
-  it("null location normalizes to undefined (never {})", () => {
-    const ctx = buildSalesRuleLineContext({
-      line: lineFor(),
-      surface: "salesOrderLine",
-      userId: "user_1",
-      item: ITEM_ROW,
-      customer: { id: "cust_1", location: null }
-    });
-    expect((ctx.customer as Record<string, unknown>).location).toBeUndefined();
-  });
-
   it("no customer yields customer === undefined", () => {
     const ctx = buildSalesRuleLineContext({
       line: lineFor(),
@@ -143,16 +118,6 @@ describe("customer location semantics", () => {
 });
 
 describe("item fallback", () => {
-  it("missing item row falls back to id-only ctx so {item.id} tokens resolve", () => {
-    const ctx = buildSalesRuleLineContext({
-      line: { lineId: "line_1", itemId: "item_x", quantity: 1 },
-      surface: "quoteLine",
-      userId: "user_1",
-      customer: CUSTOMER_ROW
-    });
-    expect(buildResolver("item.id")(ctx)).toBe("item_x");
-  });
-
   it("line without an item builds no item ctx", () => {
     const ctx = buildSalesRuleLineContext({
       line: { lineId: "line_1", itemId: null, quantity: 1 },

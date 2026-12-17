@@ -12,10 +12,10 @@
 
 import {
   type Company,
-  seed,
   stampCutover,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -41,7 +41,7 @@ const BOXES = {
 async function openBooks(company: Company) {
   const { companyId, supplierId } = company;
   await stampCutover(company);
-  return seed(company, async (trx) => {
+  return seedBatch(company, async (trx) => {
     await trx
       .insertInto("currency")
       .values({
@@ -81,7 +81,7 @@ async function draftDirectInvoice(company: Company) {
   const { prefix, companyId, locationId, partId, today } = company;
   const invoiceId = `${prefix}-invoice`;
   const header = await openBooks(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseInvoice")
       .values({
@@ -124,7 +124,7 @@ async function receivedOrder(company: Company) {
   const { prefix, ctx, companyId, locationId, partId } = company;
   const purchaseOrderId = `${prefix}-order`;
   const header = await openBooks(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseOrder")
       .values({

@@ -34,7 +34,7 @@ Gates (after each wave, by the lead, nothing running in parallel)
 
 ## Rules for every agent
 
-- Work only in `/Users/barbinbrad/conductor/workspaces/carbon/kelowna-port`, only in the files of
+- Work only in `<repo>`, only in the files of
   your item. Do NOT commit, stash, or run `git add` (the lead commits; lint-staged stashes
   unstaged work of parallel agents). No `db:migrate`, `crbn`, or docker changes in wave 1.
 - Database tests: `cd apps/erp && set -a && source ../../.env.local && set +a && npx vitest run <path>`.

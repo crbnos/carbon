@@ -57,7 +57,7 @@ A `<Callout>` is where the counterintuitive Carbon truth lives — the title is 
 Two mechanisms, both every time you touch a page:
 
 - **Markdown links carry _navigation_.** Link the _noun_, inline — never "click here". A Guide links into Reference for fields; Reference links back to the Guide for the story (`[make-to-order tour](/guides/order)`, `[quote-to-cash](/guides/order-to-cash)`).
-- **`<Term>` carries _definitions_.** Wrap a term a reader hits cold (method type, replenishment system, WIP, outside operation…) so a click glosses it in place. First occurrence per page only; definitions live in `docs/lib/glossary.ts`, grounded in source — add the entry before you use a new term.
+- **`<Term>` carries _definitions_.** Wrap a term a reader hits cold (method type, replenishment system, WIP, outside operation…) so a click glosses it in place. First occurrence per page only; definitions live in `docs/content/src/glossary/terms.ts`, grounded in source — add the entry before you use a new term.
 
 When you create or edit a page, end with an **enrichment pass**: gloss first-occurrence jargon with `<Term>`, add cross-links at the seams, top up the glossary. Internal linking compounds — make it a habit.
 
@@ -141,7 +141,7 @@ Before shipping a page, read it as a Carbon newcomer. Each paragraph must **teac
 - Clear next step / link at the end?
 - Could a real example replace an abstract sentence? Replace it.
 - **Every status/name/transition checked against source?** (Rule 0.)
-- **Jargon glossed, seams linked?** First-use terms wrapped in `<Term>` (entry in `lib/glossary.ts`), cross-links added.
+- **Jargon glossed, seams linked?** First-use terms wrapped in `<Term>` (entry in `docs/content/src/glossary/terms.ts`), cross-links added.
 - **Visuals show the real UI?** Each `<Screenshot>` marks a real, current Carbon screen (grounded label), placed where the reader needs to see it — not decoration.
 
 ## Tone calibration

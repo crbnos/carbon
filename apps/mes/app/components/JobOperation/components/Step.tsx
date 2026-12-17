@@ -21,7 +21,6 @@ import {
   Button,
   Checkbox,
   cn,
-  generateHTML,
   HStack,
   IconButton,
   ImageZoomViewer,
@@ -44,6 +43,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import {
   isCurrentStepFile,
   parsePhotoCaptures
@@ -56,8 +56,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Fragment, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   LuCamera,
@@ -84,6 +84,10 @@ import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
+import {
+  InspectionResultBody,
+  InspectionResultChips
+} from "./InspectionResults";
 import type { PhotoSequenceFile } from "./PhotoSequence";
 import {
   EarlierPhotos,
@@ -92,6 +96,7 @@ import {
   photoSequenceFiles,
   usePhotoCountLabel
 } from "./PhotoSequence";
+import { WorkInstruction } from "./WorkInstruction";
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -146,6 +151,35 @@ export function useMeasurementLimits(step: {
   return null;
 }
 
+/**
+ * The moment the operator records this step, brings the next unrecorded step
+ * into view and focuses its action, so they never hunt for it. Only on a
+ * change of this step's own record set (not a unit switch, nor another
+ * operator's record arriving over realtime).
+ */
+function useAdvanceOnRecord(
+  rowRef: RefObject<HTMLDivElement | null>,
+  recordedByMe: boolean,
+  activeStep: number
+) {
+  const prev = useRef({ recordedByMe, activeStep });
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = { recordedByMe, activeStep };
+    if (was.activeStep !== activeStep || was.recordedByMe || !recordedByMe)
+      return;
+    let next = rowRef.current?.nextElementSibling;
+    while (next && next.getAttribute("data-recorded") === "true") {
+      next = next.nextElementSibling;
+    }
+    if (!(next instanceof HTMLElement)) return;
+    next.scrollIntoView({ behavior: "smooth", block: "center" });
+    next
+      .querySelector<HTMLElement>("[data-step-action]")
+      ?.focus({ preventScroll: true });
+  }, [recordedByMe, activeStep, rowRef]);
+}
+
 export function StepsListItem({
   activeStep,
   unitId,
@@ -182,17 +216,29 @@ export function StepsListItem({
     stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
 
   const hasDescription = hasStepDescription(description);
+  const resultStep = recordsResults(step.inspectionSpec);
   const disclosure = useDisclosure({
     defaultIsOpen: hasDescription
   });
 
-  if (!operationId) return null;
   const record = step.jobOperationStepRecord.find(
     (r) => r.index === activeStep
   );
+  const rowRef = useRef<HTMLDivElement>(null);
+  useAdvanceOnRecord(
+    rowRef,
+    !!record && record.createdBy === user?.id,
+    activeStep
+  );
+
+  if (!operationId) return null;
 
   return (
-    <div className={cn("border-b hover:bg-muted/30 p-6", className)}>
+    <div
+      ref={rowRef}
+      data-recorded={!!record}
+      className={cn("border-b hover:bg-muted/30 p-6", className)}
+    >
       <div className="flex flex-1 justify-between items-center w-full gap-2">
         <HStack spacing={4} className="w-2/3">
           <HStack spacing={4} className="flex-1">
@@ -209,13 +255,43 @@ export function StepsListItem({
                 <span className="text-xs text-muted-foreground">{limits}</span>
               )}
             </VStack>
-            {!compact && (
-              <PreviewStepRecord step={step} activeStep={activeStep} />
+            {resultStep ? (
+              <InspectionResultChips step={step} activeStep={activeStep} />
+            ) : (
+              !compact && (
+                <PreviewStepRecord step={step} activeStep={activeStep} />
+              )
             )}
           </HStack>
         </HStack>
         <div className="flex items-center justify-end gap-2">
-          {record ? (
+          {resultStep ? (
+            <>
+              <Button
+                variant="secondary"
+                size="lg"
+                rightIcon={<LuCircleCheck />}
+                isDisabled={disabled}
+                onClick={() => onRecord(step)}
+                data-step-action={record ? undefined : true}
+                aria-label={t`Results for ${stepLabel}`}
+              >
+                <Trans>Results</Trans>
+              </Button>
+              {record && (
+                <IconButton
+                  aria-label={t`Delete ${stepLabel}`}
+                  variant="secondary"
+                  size="lg"
+                  icon={<LuTrash />}
+                  // The results wrote this record, not one operator: any
+                  // operator here may clear it to fire the unit again.
+                  isDisabled={disabled}
+                  onClick={() => onDelete(step)}
+                />
+              )}
+            </>
+          ) : record ? (
             <div className="flex items-center gap-2">
               {type !== "Task" &&
                 (compact ? (
@@ -270,6 +346,7 @@ export function StepsListItem({
               <input type="hidden" name="booleanValue" value="true" />
               {compact ? (
                 <IconButton
+                  data-step-action
                   aria-label={t`Record ${stepLabel}`}
                   variant="secondary"
                   size="lg"
@@ -286,6 +363,7 @@ export function StepsListItem({
                   rightIcon={<LuCircleCheck />}
                   isLoading={fetcher.state !== "idle"}
                   isDisabled={disabled || fetcher.state !== "idle"}
+                  data-step-action
                   aria-label={t`Complete ${stepLabel}`}
                 >
                   <Trans>Complete</Trans>
@@ -294,6 +372,7 @@ export function StepsListItem({
             </fetcher.Form>
           ) : compact ? (
             <IconButton
+              data-step-action
               aria-label={t`Record ${stepLabel}`}
               variant="secondary"
               size="lg"
@@ -308,6 +387,7 @@ export function StepsListItem({
               rightIcon={<LuCircleCheck />}
               isDisabled={disabled}
               onClick={() => onRecord(step)}
+              data-step-action
               aria-label={t`Record ${stepLabel}`}
             >
               <Trans>Record</Trans>
@@ -426,11 +506,9 @@ export function StepMedia({
         </div>
       )}
       {showDescription && (
-        <div
+        <WorkInstruction
           className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-          dangerouslySetInnerHTML={{
-            __html: generateHTML(description as JSONContent)
-          }}
+          content={description as JSONContent}
         />
       )}
       {mentionIds.length > 0 && <ItemsSummaryTable itemsIds={mentionIds} />}
@@ -633,7 +711,9 @@ export function RecordModal({
         size={
           attribute.type !== "Inspection"
             ? undefined
-            : inspectionWindowSize(attribute.photoCaptures)
+            : recordsResults(attribute.inspectionSpec)
+              ? "xlarge"
+              : inspectionWindowSize(attribute.photoCaptures)
         }
       >
         {suggestion ? (
@@ -642,6 +722,14 @@ export function RecordModal({
             onClose={close}
             onScrap={onScrap}
             onQualityIssue={onQualityIssue}
+          />
+        ) : recordsResults(attribute.inspectionSpec) ? (
+          <InspectionResultBody
+            step={attribute}
+            activeStep={activeStep}
+            unitId={unitId}
+            onClose={close}
+            onSuggestCorrection={setSuggestion}
           />
         ) : (
           <RecordBody
@@ -897,11 +985,9 @@ function RecordBody({
         )}
         <VStack spacing={4}>
           {hasStepDescription(attribute.description) && (
-            <div
+            <WorkInstruction
               className="flex flex-col gap-2"
-              dangerouslySetInnerHTML={{
-                __html: generateHTML(attribute.description as JSONContent)
-              }}
+              content={attribute.description as JSONContent}
             />
           )}
           {attribute.type === "Value" && (

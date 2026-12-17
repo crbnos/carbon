@@ -12,9 +12,10 @@ import { loadFileLoads } from "../../sources/guides";
  * heaviest file on the day the check was added (a service file, 67 KB), not
  * measured against agent quality. Lower it when a broad rule is narrowed.
  * Raise it only when every rule the file loads is about that file, and say
- * so in the commit.
+ * so in the commit. Raised from 70 KB to 75 KB for react-patterns and
+ * react-composition, which are about every .tsx file they load for.
  */
-export const FILE_LOAD_LIMIT = 70_000;
+export const FILE_LOAD_LIMIT = 75_000;
 
 // guide-size-budget caps each file. This caps their sum: a rule whose paths:
 // is a whole app loads for thousands of files, and ten such rules bury the

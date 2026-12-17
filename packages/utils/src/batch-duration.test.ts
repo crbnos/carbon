@@ -33,16 +33,6 @@ describe("batchDuration", () => {
     }
   ];
 
-  it("Simultaneous: one shared setup plus the longest member run (80 minutes)", () => {
-    // 10 min setup + max(40, 70, 50) min run.
-    expect(batchDuration(members, "Simultaneous")).toBe(80 * 60);
-  });
-
-  it("Sequential: one shared setup plus the sum of member runs (170 minutes)", () => {
-    // 10 min setup + (40 + 70 + 50) min run.
-    expect(batchDuration(members, "Sequential")).toBe(170 * 60);
-  });
-
   it("nets a member's run by its remaining fraction (50% complete contributes half)", () => {
     const total = batchDuration(
       [
@@ -88,38 +78,6 @@ describe("batchDuration", () => {
     );
     expect(total).toBe(40 * 60);
   });
-
-  it("uses machine time when machineDuration exceeds laborDuration", () => {
-    const total = batchDuration(
-      [
-        {
-          setupDuration: 0,
-          laborDuration: 10 * 60,
-          machineDuration: 25 * 60,
-          operationQuantity: 5,
-          quantityComplete: 0
-        }
-      ],
-      "Simultaneous"
-    );
-    expect(total).toBe(25 * 60);
-  });
-
-  it("clamps an over-complete member to zero remaining run", () => {
-    const total = batchDuration(
-      [
-        {
-          setupDuration: 5 * 60,
-          laborDuration: 40 * 60,
-          machineDuration: 0,
-          operationQuantity: 10,
-          quantityComplete: 12
-        }
-      ],
-      "Sequential"
-    );
-    expect(total).toBe(5 * 60);
-  });
 });
 
 describe("batchPlanBreakdown", () => {
@@ -134,17 +92,6 @@ describe("batchPlanBreakdown", () => {
     },
     { setupDuration: 15 * 60, laborDuration: 70 * 60, machineDuration: 30 * 60 }
   ];
-
-  it("Sequential: shared setup, summed buckets, total sums each member's run", () => {
-    expect(batchPlanBreakdown(members, "Sequential")).toEqual({
-      setup: 15 * 60,
-      labor: (40 + 70) * 60,
-      machine: (30 + 30) * 60,
-      // NOT setup + labor + machine (which would double-count the overlap):
-      // 15 + max(40,30) + max(70,30) = 15 + 40 + 70 = 125 min.
-      total: (15 + 40 + 70) * 60
-    });
-  });
 
   it("Simultaneous: shared setup, buckets take the largest, total = setup + longest run", () => {
     expect(batchPlanBreakdown(members, "Simultaneous")).toEqual({

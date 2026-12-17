@@ -19,7 +19,6 @@ import {
   MENU_ITEM_SHORTCUTS
 } from "@carbon/react";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { unchecked } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo } from "react";
@@ -57,14 +56,18 @@ const SupplierProccesses = ({ processes }: SupplierProccessesProps) => {
   const onCellEdit = useCallback(
     async (id: string, value: unknown, row: SupplierProcess) => {
       if (!carbon) throw new Error("Carbon client not found");
+      if (typeof value !== "number") throw new Error(`Invalid ${id}`);
+      if (id !== "minimumCost" && id !== "leadTime") {
+        throw new Error(`${id} cannot be edited`);
+      }
       return await carbon
         .from("supplierProcess")
-        .update(
-          unchecked({
-            [id]: value,
-            updatedBy: userId
-          })
-        )
+        .update({
+          ...(id === "minimumCost"
+            ? { minimumCost: value }
+            : { leadTime: value }),
+          updatedBy: userId
+        })
         .eq("id", row.id!);
     },
     [carbon, userId]

@@ -19,14 +19,20 @@ import { counterWriteRelative } from "./conformance/data-access/counter-write-re
 import { mesUnitWriteResolvesUnit } from "./conformance/data-access/mes-unit-write-resolves-unit";
 import { noDbClientInService } from "./conformance/data-access/no-db-client-in-service";
 import { noDiscardedQueryError } from "./conformance/data-access/no-discarded-query-error";
-import { noInlineUniqueViolation } from "./conformance/data-access/no-inline-unique-violation";
+import { noInlineSqlstate } from "./conformance/data-access/no-inline-sqlstate";
 import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit-column";
 import { noPostgresChanges } from "./conformance/data-access/no-postgres-changes";
+import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
 import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
+import { noServerFnError } from "./conformance/data-access/no-server-fn-error";
+import { noTryCatchInOperation } from "./conformance/data-access/no-try-catch-in-operation";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
+import { sandboxReadThroughHelper } from "./conformance/data-access/sandbox-read-through-helper";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
 import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
+import { storageKeyFileName } from "./conformance/data-access/storage-key-file-name";
+import { transactionResultUsed } from "./conformance/data-access/transaction-result-used";
 import { deploymentsSetRequiredEnv } from "./conformance/drift/deployments-set-required-env";
 import { documentSequenceSynced } from "./conformance/drift/document-sequence-synced";
 import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
@@ -66,12 +72,14 @@ import { loaderReadsThroughApi } from "./conformance/routes/loader-reads-through
 import { noBareOutlet } from "./conformance/routes/no-bare-outlet";
 import { noStateCopyOfLoaderData } from "./conformance/routes/no-state-copy-of-loader-data";
 import { routeActionShape } from "./conformance/routes/route-action-shape";
+import { noDateUtc } from "./conformance/server/no-date-utc";
 import { noIntegrationIdBranching } from "./conformance/server/no-integration-id-branching";
 import { noInterpolatedErrorLog } from "./conformance/server/no-interpolated-error-log";
 import { noLocalTimezone } from "./conformance/server/no-local-timezone";
 import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-headers";
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
+import { outboundMailThroughGate } from "./conformance/server/outbound-mail-through-gate";
 import { databaseTestsHome } from "./conformance/tests/database-tests-home";
 import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
@@ -87,6 +95,7 @@ import { noInlineSensorOptions } from "./conformance/ui/no-inline-sensor-options
 import { noLiteralTestId } from "./conformance/ui/no-literal-test-id";
 import { noNoopOpenChange } from "./conformance/ui/no-noop-open-change";
 import { noRawRevalidator } from "./conformance/ui/no-raw-revalidator";
+import { noSiblingSubtreeHas } from "./conformance/ui/no-sibling-subtree-has";
 import { noUnguardedSubmit } from "./conformance/ui/no-unguarded-submit";
 import { noUnmountingDialog } from "./conformance/ui/no-unmounting-dialog";
 import { unusedTestId } from "./conformance/ui/unused-test-id";
@@ -104,12 +113,17 @@ export const CHECKS: Check[] = [
   movedTablesCovered,
   routeMapsToPage,
   routeGateNamesPage,
-  noInlineUniqueViolation,
+  noInlineSqlstate,
+  transactionResultUsed,
+  noTryCatchInOperation,
+  noServerFnError,
   noRawOrSearch,
+  noQueryInLoop,
   noPostgresChanges,
   noDbClientInService,
   noUnscopedKyselyWrite,
   noMissingAuditColumn,
+  storageKeyFileName,
   stampMatchesColumns,
   noDiscardedQueryError,
   mesUnitWriteResolvesUnit,
@@ -159,7 +173,10 @@ export const CHECKS: Check[] = [
   noRawForwardedHeaders,
   noInterpolatedErrorLog,
   noZeroConcurrency,
+  outboundMailThroughGate,
+  sandboxReadThroughHelper,
   noLocalTimezone,
+  noDateUtc,
   noIntegrationIdBranching,
   testMocksOwnModule,
   databaseTestsHome,
@@ -170,6 +187,7 @@ export const CHECKS: Check[] = [
   exportCommentTsdoc,
   noNoopOpenChange,
   noUnmountingDialog,
+  noSiblingSubtreeHas,
   noUnguardedSubmit,
   formFieldBudget,
   noDefaultOnEffects,

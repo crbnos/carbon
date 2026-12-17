@@ -15,6 +15,10 @@
 # A CI runner holds one checkout, and the ERP typecheck has a job of its own
 # (.github/workflows/check.yml): there is nothing to take turns with.
 [ -n "$CI" ] && exec "$@"
+# A heavy check run inside another (`heavy-lock pnpm --filter erp typecheck`,
+# whose script calls heavy-lock again) already holds the lock: waiting for it
+# would wait for itself.
+[ -n "$CARBON_HEAVY_LOCK_HELD" ] && exec "$@"
 command -v perl >/dev/null 2>&1 || exec "$@"
 
 exec perl -MFcntl=:flock -e '
@@ -35,6 +39,7 @@ exec perl -MFcntl=:flock -e '
   my $pid = fork() // die "heavy-lock: fork failed: $!\n";
   if ($pid == 0) {
     close $lock;
+    $ENV{CARBON_HEAVY_LOCK_HELD} = 1;
     exec { $ARGV[0] } @ARGV or die "heavy-lock: cannot run $ARGV[0]: $!\n";
   }
   # Pass on stop signals sent to this process alone (turbo, pnpm).

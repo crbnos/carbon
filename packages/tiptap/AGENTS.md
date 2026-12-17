@@ -4,7 +4,10 @@ The rich text editor's parts: the TipTap extensions, the editor, bubble and slas
 
 ## The rules are the test titles
 
-This package has no tests.
+```bash
+# Unit tests beside the code (how a mention search ranks parts)
+cd packages/tiptap && pnpm exec vitest list
+```
 
 ## Rules no test proves yet
 

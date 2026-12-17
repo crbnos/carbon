@@ -5,7 +5,7 @@
 // What a new revision takes from the revision it was made from, and what it
 // starts without.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -29,7 +29,8 @@ async function itemFields(company: Company, itemId: string) {
       "sourcingType",
       "thumbnailPath",
       "mpn",
-      "modelUploadId"
+      "modelUploadId",
+      "looseKit"
     ])
     .where("id", "=", itemId)
     .executeTakeFirstOrThrow();
@@ -41,7 +42,7 @@ async function plannedAndPurchasedPart(company: Company) {
   const { companyId, partId, prefix } = company;
   const groupId = `${prefix}-item-group`;
   const supplierPartId = `${prefix}-supplier-part`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("unitOfMeasure")
       .values({ code: "BOX", name: "Box", companyId, createdBy: USER })
@@ -180,10 +181,12 @@ test("a new revision is bought and stocked as the one it was made from", async (
 }) => {
   const { groupId } = await plannedAndPurchasedPart(company);
 
-  const { data, error } = await createRevision(as.system(), {
+  const settled = await createRevision(as.system(), {
     item: await itemFields(company, company.partId),
     revision: "B"
   });
+  const data = settled.isOk() ? settled.value : null;
+  const error = settled.isErr() ? settled.error : null;
 
   expect(error).toBeNull();
   const revisionId = data!.id;
@@ -246,16 +249,47 @@ test("a new revision is bought and stocked as the one it was made from", async (
   expect(await supplierPartsOf(company, company.partId)).toEqual(supplierParts);
 });
 
+test("a new revision of a loose kit is a loose kit", async ({
+  as,
+  company,
+  db
+}) => {
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("item")
+      .set({ looseKit: true })
+      .where("id", "=", company.partId)
+      .execute()
+  );
+
+  const revision = await createRevision(as.system(), {
+    item: await itemFields(company, company.partId),
+    revision: "B"
+  });
+
+  expect(revision).toBeOk();
+  const data = unwrap(revision);
+  expect(
+    await db
+      .selectFrom("item")
+      .select("looseKit")
+      .where("id", "=", data.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ looseKit: true });
+});
+
 test("a new revision takes each location's reorder policy, but not its horizon, fence or planner", async ({
   as,
   company
 }) => {
   await plannedAndPurchasedPart(company);
 
-  const { data, error } = await createRevision(as.system(), {
+  const settled = await createRevision(as.system(), {
     item: await itemFields(company, company.partId),
     revision: "B"
   });
+  const data = settled.isOk() ? settled.value : null;
+  const error = settled.isErr() ? settled.error : null;
 
   expect(error).toBeNull();
   expect(await planningOf(company, data!.id, company.locationId)).toEqual({
@@ -294,11 +328,13 @@ test("a revision made inactive stays out of use", async ({
   company,
   db
 }) => {
-  const { data, error } = await createRevision(as.system(), {
+  const settled = await createRevision(as.system(), {
     item: await itemFields(company, company.partId),
     revision: "B",
     active: false
   });
+  const data = settled.isOk() ? settled.value : null;
+  const error = settled.isErr() ? settled.error : null;
 
   expect(error).toBeNull();
   expect(
@@ -318,7 +354,7 @@ async function activeMethod(company: Company) {
     .select("id")
     .where("itemId", "=", company.assemblyId)
     .executeTakeFirstOrThrow();
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status: "Active" })
@@ -421,10 +457,12 @@ test("a made revision starts with a copy of the method, to change as a Draft", a
 }) => {
   await activeMethod(company);
 
-  const { data, error } = await createRevision(as.system(), {
+  const settled = await createRevision(as.system(), {
     item: await itemFields(company, company.assemblyId),
     revision: "B"
   });
+  const data = settled.isOk() ? settled.value : null;
+  const error = settled.isErr() ? settled.error : null;
 
   expect(error).toBeNull();
   expect(await methodsOf(company, data!.id)).toEqual([
@@ -443,12 +481,14 @@ test("a revision whose method could not be copied stands, with an empty method",
   await activeMethod(company);
   const item = await itemFields(company, company.assemblyId);
 
-  const { data, error } = await withRefusedWrites(
+  const settled = await withRefusedWrites(
     db,
     "methodMaterial",
     sql`"makeMethodId" NOT IN (SELECT "id" FROM "makeMethod" WHERE "itemId" = ${sql.lit(company.assemblyId)})`,
     () => createRevision(as.system(), { item, revision: "B" })
   );
+  const data = settled.isOk() ? settled.value : null;
+  const error = settled.isErr() ? settled.error : null;
 
   expect(error).toBeNull();
   expect(await methodsOf(company, data!.id)).toEqual([

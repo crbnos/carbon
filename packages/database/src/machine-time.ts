@@ -2,8 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { sql } from "kysely";
-import type { KyselyTx } from "./client";
+import { type Kysely, sql } from "kysely";
+import type { KyselyDatabase, KyselyTx } from "./client";
+
+/**
+ * Whether the job pause history (`jobPause`) exists yet. Deploys are not
+ * ordered: code that reads it can run before its migration, and then reads no
+ * pauses rather than failing.
+ */
+export async function hasJobPauseHistory(
+  db: KyselyTx | Kysely<KyselyDatabase>
+): Promise<boolean> {
+  const { rows } = await sql<{ exists: boolean }>`
+    SELECT to_regclass('public."jobPause"') IS NOT NULL AS "exists"
+  `.execute(db);
+  return rows[0]?.exists === true;
+}
 
 export async function lockWorkCenterDevice(
   trx: KyselyTx,

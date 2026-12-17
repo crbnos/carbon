@@ -3,7 +3,6 @@
 **Spec:** .ai/specs/implemented/2026-10-09-government-contracting.md
 - *Phase 5b: indirect rates and burden*; decisions 9, 10, 15–19; the Q1 and Q3 answers
 - the Phase 5b acceptance criteria; Risks: *A rate engine error misstates every Cost Plus invoice*
-**Research:** .ai/research/government-contracting-layer.md (patterns 1–3, Answers 1–2, Recommended Approach 2–7)
 **Branch:** projects-wbs-research-spec
 **Prerequisite:** these plans are done and committed:
 - projects Phases 1a, 1b and 1c (`projectLedger`, `get_project_cost_summary`, `project-posting.ts`, `projectBaseline`);
@@ -37,7 +36,7 @@ Brad decided on 2026-10-09 that Phase 5b is commercial (spec decision 18, Q1). F
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/server-functions/AGENTS.md` and `apps/erp/app/modules/accounting/AGENTS.md` before Task 1.
+- Read `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/server-functions/AGENTS.md` and `apps/erp/app/modules/accounting/AGENTS.md` before Task 1.
 - Before Task 1, run the checks below. If one prints nothing, STOP and report the missing artifact.
 
 ```bash
@@ -124,7 +123,7 @@ These correct or add to the spec. Task 21 records them there.
 **Depends on:** none
 **Files:**
 - Create: `packages/database/supabase/migrations/<timestamp>_government-contracting-5b-enums.sql`
-- Copy from (precedent): the Phase 3 enum migration in `.ai/plans/2026-10-08-projects-phase-3.md` Task 1
+- Copy from (precedent): the Phase 3 enum migration
 
 **Steps:**
 1. Run `pnpm db:migrate:new government-contracting-5b-enums`.
@@ -1279,9 +1278,6 @@ cd docs && pnpm typecheck
 ## Task 22: Verify in the browser
 
 **Depends on:** 1–21
-**Files:**
-- Create: `.ai/playbooks/government-contracting-phase-5b.md` (written by `/test`)
-
 **Steps:**
 1. Run `/test` on a satellite dataset company with accounting on and the Business plan.
 2. Cover the spec's Phase 5b criteria:
@@ -1292,12 +1288,10 @@ cd docs && pnpm typecheck
    5. **True-up:** Final rates below Provisional, then **Run true-up**, create negative burden items.
    6. **ICE export:** Schedule H lists each contract's direct cost and its burden at the claimed rates. Schedule I lists cumulative claimed and billed.
 3. Check the gate: on a Community plan company, Indirect Rates shows the upgrade overlay.
-4. Save the playbook to `.ai/playbooks/government-contracting-phase-5b.md`.
 
 **Verify:**
 ```bash
-ls .ai/playbooks/government-contracting-phase-5b.md
-# Expected: the file exists, and the /test run reports every step passed
+# Expected: the /test run reports every step passed
 ```
 
 **Out of scope:** Phase 5c.

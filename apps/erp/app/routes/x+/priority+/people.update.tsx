@@ -18,6 +18,7 @@ import {
   peopleMoveCellValidator,
   peopleMoveValidator,
   peopleOvertimeBulkValidator,
+  peopleRestoreValidator,
   peopleWeekAssignValidator,
   peopleWeekMoveValidator,
   peopleWeekUnassignValidator
@@ -30,6 +31,7 @@ const id = z.string().min(1);
 const peopleForm = z.discriminatedUnion("intent", [
   peopleAssignmentValidator.extend({ intent: z.literal("assign") }),
   z.object({ intent: z.literal("unassign"), id }),
+  peopleRestoreValidator.extend({ intent: z.literal("restore") }),
   peopleAbsenceValidator.extend({ intent: z.literal("absent") }),
   z.object({
     intent: z.literal("clear-absence"),
@@ -64,6 +66,8 @@ export async function action(args: ActionFunctionArgs) {
       return people.assignPerson(form);
     case "unassign":
       return people.unassignPerson(form);
+    case "restore":
+      return people.restorePersonAssignments(form);
     case "absent":
       return people.markPersonAbsent(form);
     case "clear-absence":

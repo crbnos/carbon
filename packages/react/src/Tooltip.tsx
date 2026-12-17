@@ -21,7 +21,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./utils/cn";
-import { mergeRefs, type ReactRef, reactNodeToString } from "./utils/react";
+import { mergeRefs, reactNodeToString } from "./utils/react";
 import { useViewport } from "./Viewport";
 
 /**
@@ -33,12 +33,12 @@ import { useViewport } from "./Viewport";
  * close), so hovering an icon button then clicking it did nothing. Base UI's
  * tooltip composes cleanly with other triggers.
  *
- * Delay: the old Radix wrapper forced `delayDuration = 0` on every tooltip
- * (instant). Base UI's Trigger defaults to 600ms, so each Root is wrapped in a
- * Provider whose `delay` defaults to 0 to keep the original snappy behavior.
+ * Delay: the first tooltip waits, so a pointer crossing a toolbar opens none
+ * by accident. Under one Provider, the next one opens at once and with no
+ * animation while the first is open or just closed (`data-instant`).
  */
 
-const DEFAULT_DELAY = 50;
+const DEFAULT_DELAY = 300;
 
 type ProviderProps = TooltipPrimitive.Provider.Props & {
   /** Radix-compat alias for Base UI's `delay`. */
@@ -321,13 +321,9 @@ type TriggerProps = TooltipPrimitive.Trigger.Props & {
 const TooltipTrigger = forwardRef<HTMLButtonElement, TriggerProps>(
   ({ asChild, children, ...ownProps }, forwardedRef) => {
     const tap = useContext(TapToggleContext);
-    const el = useRef<HTMLElement | null>(null);
+    const el = useRef<HTMLButtonElement | null>(null);
     const ref = useMemo(
-      () =>
-        mergeRefs<HTMLButtonElement>(
-          forwardedRef as ReactRef<HTMLButtonElement>,
-          el as never
-        ),
+      () => mergeRefs<HTMLButtonElement | null>(forwardedRef, el),
       [forwardedRef]
     );
     const rest = useTooltipTextProps(
@@ -461,9 +457,10 @@ const TooltipContent = forwardRef<HTMLDivElement, ContentProps>(
               data-tooltip-tap={tap?.id}
               className={cn(
                 "z-50 w-fit max-w-xs overflow-hidden rounded-md border border-border bg-popover px-3 py-1.5 text-sm text-popover-foreground shadow-md",
-                "origin-[var(--transform-origin)] transition-[transform,opacity] duration-150 ease-out",
+                "origin-[var(--transform-origin)] transition-[scale,opacity] duration-150 ease-out",
                 "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
                 "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+                "data-instant:transition-none",
                 "max-md:max-w-[calc(100vw-32px)] max-md:text-[0.9375rem]",
                 className
               )}

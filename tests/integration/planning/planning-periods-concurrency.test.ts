@@ -9,6 +9,8 @@ import { getOrCreatePeriods } from "~/modules/shared/shared.service";
 
 const CALLERS = 4;
 const WEEKS = 3;
+// No settings row: the default Sunday planning weeks.
+const COMPANY = "planning-periods-concurrency";
 // A Friday in a year no other test or seed plans: the table is global.
 const TODAY = "2417-03-10";
 
@@ -34,7 +36,7 @@ test("concurrent first reads of the planning weeks insert each week once", async
     await clearWeeks(db!);
     const results = await Promise.all(
       connections.map((connection) =>
-        getOrCreatePeriods(connection, parseDate(TODAY), WEEKS)
+        getOrCreatePeriods(connection, COMPANY, parseDate(TODAY), WEEKS)
       )
     );
 

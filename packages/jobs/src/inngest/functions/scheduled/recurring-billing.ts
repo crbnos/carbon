@@ -14,6 +14,7 @@ import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
+  INVOICE_SEND_NOT_CONFIGURED,
   findInvoicesToAutomate,
   postSalesInvoiceUnattended,
   sendPostedInvoiceViaStripe
@@ -44,18 +45,21 @@ type DraftedInvoice = {
  * The one daily job for every recurring-invoice source — rental agreements
  * and AR contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III): draft what is due,
  * run invoice automation over the drafts, and send each owner one digest.
- * Lessee leases (`.ai/specs/2026-10-11-lessee-leases.md`) draft purchase
+ * Lessee leases (`.ai/specs/implemented/2026-10-11-lessee-leases.md`) draft purchase
  * invoices that stay Draft for the buyer, and the job also reminds lease
  * owners of notice and end dates and expires leases that have run out.
  */
 export const recurringBillingFunction = inngest.createFunction(
-  { id: "recurring-billing", retries: 2 },
-  // Unlike the month-end proposal, no hour can pick the WRONG period here: the
-  // job bills everything due on or before the company's local today, so the
-  // hour only decides how soon after its due date a period is drafted — within
-  // a day in every zone. 05:00 UTC is early morning in Europe and late evening
-  // the day before in the Americas; a period missed today is billed tomorrow.
-  { cron: "0 5 * * *" },
+  {
+    id: "recurring-billing",
+    retries: 2,
+    // Unlike the month-end proposal, no hour can pick the WRONG period here: the
+    // job bills everything due on or before the company's local today, so the
+    // hour only decides how soon after its due date a period is drafted — within
+    // a day in every zone. 05:00 UTC is early morning in Europe and late evening
+    // the day before in the Americas; a period missed today is billed tomorrow.
+    triggers: { cron: "0 5 * * *" }
+  },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
 
@@ -669,12 +673,16 @@ export const recurringBillingFunction = inngest.createFunction(
       }
 
       for (const invoice of toAutomate) {
-        const result = (outcome: InvoiceRunResult["outcome"]) =>
+        const result = (
+          outcome: InvoiceRunResult["outcome"],
+          reason?: InvoiceRunResult["reason"]
+        ) =>
           results.push({
             invoiceId: invoice.invoiceId,
             documentType: "salesInvoice",
             sourceId: invoice.sourceId,
-            outcome
+            outcome,
+            ...(reason && { reason })
           });
 
         try {
@@ -726,13 +734,16 @@ export const recurringBillingFunction = inngest.createFunction(
                     invoiceId: invoice.invoiceId
                   })
                 );
-          result(
-            emailed.emailed
-              ? "emailed"
-              : emailed.sendError
-                ? "unsent"
-                : "posted"
-          );
+          if (emailed.emailed) result("emailed");
+          else if (!emailed.sendError) result("posted");
+          else {
+            result(
+              "unsent",
+              emailed.sendError === INVOICE_SEND_NOT_CONFIGURED
+                ? "noEmail"
+                : undefined
+            );
+          }
         } catch (error) {
           // Its state is uncertain, so a person should look at it.
           logger.error("Failed to automate invoice {invoiceId}", {

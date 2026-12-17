@@ -12,6 +12,11 @@
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import {
+  getInvoiceContractId,
+  getInvoiceRentalAgreementId,
+  resolveInvoiceAutomation
+} from "@carbon/database/invoice-automation";
 import { salesInvoiceStatus } from "@carbon/database/lifecycle";
 import { waitForSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
@@ -35,12 +40,18 @@ import {
   sendPostedSalesInvoiceViaStripe
 } from "@carbon/stripe/send-sales-invoice.server";
 import { datetime } from "@carbon/utils/datetime";
+import {
+  INVOICE_SEND_NOT_CONFIGURED,
+  STRIPE_SEND_SANDBOX_BLOCKED
+} from "@carbon/utils/invoice-send";
 import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { render } from "react-email";
 import { sendCompanyEmail } from "../email/company-email";
+import { sandboxSendRecord } from "../email/outbound";
 
 const logger = getLogger("jobs", "invoice-automation");
 
@@ -48,7 +59,7 @@ type Client = SupabaseClient<Database>;
 type SalesInvoiceStatus = Database["public"]["Enums"]["salesInvoiceStatus"];
 
 export const INVOICE_SEND_NO_EMAIL = "The invoice contact has no email";
-export const INVOICE_SEND_NOT_CONFIGURED = "Email sending is not configured";
+export { INVOICE_SEND_NOT_CONFIGURED, resolveInvoiceAutomation };
 export const INVOICE_SEND_NO_STRIPE = "No Stripe customer is linked";
 export const INVOICE_SEND_STRIPE_NOT_CONNECTED = "Stripe is not connected";
 export const INVOICE_POST_INTERRUPTED =
@@ -72,83 +83,6 @@ export type PostOutcome =
 export type EmailOutcome =
   | { emailed: true; sentTo: string }
   | { emailed: false; sendError?: string };
-
-/** The contract an invoice was drafted from, or null. */
-async function getInvoiceContractId(
-  client: Client,
-  companyId: string,
-  invoiceId: string
-): Promise<string | null> {
-  const invoice = await client
-    .from("salesInvoice")
-    .select("customerContractId")
-    .eq("id", invoiceId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (invoice.error) throw new Error(invoice.error.message);
-  return invoice.data?.customerContractId ?? null;
-}
-
-/** The rental agreement an invoice bills, or null. */
-async function getInvoiceRentalAgreementId(
-  client: Client,
-  companyId: string,
-  invoiceId: string
-): Promise<string | null> {
-  const line = await client
-    .from("salesInvoiceLine")
-    .select("rentalAgreementId")
-    .eq("invoiceId", invoiceId)
-    .eq("companyId", companyId)
-    .not("rentalAgreementId", "is", null)
-    .limit(1)
-    .maybeSingle();
-  if (line.error) throw new Error(line.error.message);
-  return line.data?.rentalAgreementId ?? null;
-}
-
-/**
- * The automation mode for an invoice: its recurring source's effective mode —
- * the contract's when it was drafted from one, else its rental agreement's.
- * Null when the invoice has no recurring source (nothing to automate).
- */
-export async function resolveInvoiceAutomation(
-  client: Client,
-  companyId: string,
-  invoiceId: string
-): Promise<InvoiceAutomation | null> {
-  const customerContractId = await getInvoiceContractId(
-    client,
-    companyId,
-    invoiceId
-  );
-  if (customerContractId) {
-    const contract = await client
-      .from("customerContracts")
-      .select("effectiveInvoiceAutomation")
-      .eq("id", customerContractId)
-      .eq("companyId", companyId)
-      .maybeSingle();
-    if (contract.error) throw new Error(contract.error.message);
-    return contract.data?.effectiveInvoiceAutomation ?? null;
-  }
-
-  const rentalAgreementId = await getInvoiceRentalAgreementId(
-    client,
-    companyId,
-    invoiceId
-  );
-  if (!rentalAgreementId) return null;
-
-  const agreement = await client
-    .from("rentalAgreements")
-    .select("effectiveInvoiceAutomation")
-    .eq("id", rentalAgreementId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (agreement.error) throw new Error(agreement.error.message);
-  return agreement.data?.effectiveInvoiceAutomation ?? null;
-}
 
 /** A drafted recurring invoice that invoice automation still has to run. */
 export type InvoiceToAutomate = {
@@ -432,7 +366,9 @@ export function invoiceEmailCc(args: {
 
 /** A storage-safe file name: no path separators or reserved characters. */
 function storageFileName(fileName: string) {
-  return fileName.replace(/[\\/:*?"<>|]/g, "").trim();
+  // A company name can hold `/` (a folder in the key), `:` or `*` (refused by
+  // Windows on download) or any character storage refuses ("Müller GmbH").
+  return stripSpecialCharacters(fileName.replace(/[\\/:*]/g, "")).trim();
 }
 
 /** The send error for an invoice that went out but whose sent stamp failed. */
@@ -492,6 +428,7 @@ async function readInvoiceOwnerEmail(
     .select("email")
     .eq("id", ownerId)
     .maybeSingle();
+  if (user.error) throw user.error;
   return user.data?.email || null;
 }
 
@@ -515,6 +452,7 @@ async function readInvoiceOwnerId(
       .eq("id", customerContractId)
       .eq("companyId", companyId)
       .maybeSingle();
+    if (contract.error) throw contract.error;
     source = contract.data;
   } else {
     const rentalAgreementId = await getInvoiceRentalAgreementId(
@@ -529,6 +467,7 @@ async function readInvoiceOwnerId(
       .eq("id", rentalAgreementId)
       .eq("companyId", companyId)
       .maybeSingle();
+    if (agreement.error) throw agreement.error;
     source = agreement.data;
   }
   const ownerId = source?.salesPersonId ?? source?.createdBy;
@@ -820,6 +759,17 @@ async function emailLockedInvoice(args: {
     if (sent.error) {
       return stampSendError(client, companyId, invoiceId, sent.error.message);
     }
+    // A sandbox delivers only to its own people: record who got it.
+    const sandbox = "sandbox" in sent ? sent.sandbox : undefined;
+    const sandboxRecord = sandbox ? sandboxSendRecord(sandbox) : null;
+    if (sandboxRecord && "sendError" in sandboxRecord) {
+      return stampSendError(
+        client,
+        companyId,
+        invoiceId,
+        sandboxRecord.sendError
+      );
+    }
     // No transport: nothing left the building, so it is not "sent".
     if (!sent.data) {
       return stampSendError(
@@ -830,7 +780,9 @@ async function emailLockedInvoice(args: {
       );
     }
 
-    const sentTo = [recipient.email, ...cc].join(", ");
+    const sentTo = sandboxRecord
+      ? sandboxRecord.sentTo
+      : [recipient.email, ...cc].join(", ");
     const stamped = await client
       .from("salesInvoice")
       .update({ sentAt: datetime.timestamp(), sentTo, sendError: null })
@@ -1001,11 +953,22 @@ async function sendLockedInvoiceViaStripe(args: {
     });
     return stampSent();
   } catch (error) {
-    logger.error("Sending a posted invoice via Stripe failed", {
-      companyId,
-      invoiceId,
-      error
-    });
+    // A sandbox's block is the intended outcome, not a failure to look into.
+    if (
+      error instanceof Error &&
+      error.message === STRIPE_SEND_SANDBOX_BLOCKED
+    ) {
+      logger.info("A sandbox invoice was not sent through Stripe", {
+        companyId,
+        invoiceId
+      });
+    } else {
+      logger.error("Sending a posted invoice via Stripe failed", {
+        companyId,
+        invoiceId,
+        error
+      });
+    }
     return stampSendError(
       client,
       companyId,

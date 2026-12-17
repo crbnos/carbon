@@ -112,8 +112,7 @@ export function buildExchangeRateRows(
 }
 
 export const updateExchangeRatesFunction = inngest.createFunction(
-  { id: "update-exchange-rates", retries: 2 },
-  { cron: "0 0 * * *" },
+  { id: "update-exchange-rates", retries: 2, triggers: { cron: "0 0 * * *" } },
   async ({ step, logger }) => {
     await step.run("fetch-and-update-exchange-rates", async () => {
       if (!EXCHANGE_RATES_API_KEY) {

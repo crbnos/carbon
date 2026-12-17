@@ -21,7 +21,7 @@ That matters because the everyday English word is usually the WRONG word. A "Job
 
 ## The glossary is the thing that makes this consistent
 
-`packages/locale/locales/glossary.json` — **448 domain terms**, each with its English meaning and an approved translation per locale.
+`packages/locale/locales/glossary.json` — **450 domain terms**, each with its English meaning and an approved translation per locale.
 
 The variance problem this exists to fix: the fan-out translates chunks in parallel, and every chunk used to decide terminology independently. That is how Chinese ended up rendering "Job" six different ways across 165 strings. The glossary removes the decision — subagents are handed the word, so they cannot disagree.
 
@@ -33,7 +33,7 @@ Three rules that are easy to get wrong:
 
 ## Glossary helper — do not write your own script
 
-`glossary-lookup.mjs` answers terminology questions without pulling the 448-term file into context:
+`glossary-lookup.mjs` answers terminology questions without pulling the 450-term file into context:
 
 ```bash
 node .claude/skills/translate/scripts/glossary-lookup.mjs --term Job --locale zh

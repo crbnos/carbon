@@ -182,7 +182,7 @@ Exemplar: `modules/sales/ui/Contracts/ContractLineForm.tsx` (Add Line on a proje
 | Element | Rule | Example |
 | --- | --- | --- |
 | Label | Title Case, translated `label={t\`…\`}`, rendered `text-xs font-medium text-muted-foreground` | "Customer Status", "Unit of Measure" |
-| Optional | automatic "Optional" tag inferred from the zod schema; override with `isOptional` (on `Select` / `Combobox` it also turns the clear button on). The project element and service order Properties panels hide the tag with `hideOptionalTags` (`modules/projects/ui/Element/PropertyFields.tsx`); other screens keep it | — |
+| Optional | automatic "Optional" tag inferred from the zod schema; override with `isOptional` (on `Select` / `Combobox` it also turns the clear button on). A switch (`Boolean`) is always on or off, so it shows no tag unless passed `isOptional`. The project element and service order Properties panels hide the tag with `hideOptionalTags` (`modules/projects/ui/Element/PropertyFields.tsx`); other screens keep it | — |
 | Required marker | **none** — no asterisks | — |
 | Help (domain term) | `termId="<entity>-<field>"` → `LabelWithHelp` info + HoverCard + "Learn more" | `termId="customer-status"` |
 | Help (constraint/consequence) | `helperText` sentence under the field | "Customer ID cannot be changed after creation" |

@@ -36,6 +36,7 @@ const PRESERVED_TABLES = new Set([
   "maintenanceFailureMode",
   "nonConformanceRequiredAction",
   "nonConformanceType",
+  "pauseReason",
   "paymentTerm",
   "periodCloseTaskDefinition",
   // Company-wide project states and labels (Settings → Projects, seeded by
@@ -237,6 +238,20 @@ function deletionOrder(tables: string[], hardEdges: ForeignKey[]): string[] {
   return order;
 }
 
+/**
+ * Runs `statements` in order in one round trip. A wipe sends about a thousand,
+ * and one at a time the round trips were most of its time. One query of
+ * several statements goes by the simple protocol, which takes no parameters,
+ * so callers inline the company id with `client.escapeLiteral`. A failure is
+ * still Postgres's own, naming its table and constraint.
+ */
+async function runInOneTrip(
+  client: PoolClient,
+  statements: string[]
+): Promise<void> {
+  if (statements.length > 0) await client.query(statements.join(";\n"));
+}
+
 // Breaks every optional reference into the delete set — including the traps:
 // makeMethod.changeOrderId (ON DELETE SET NULL), item.changeOrderId,
 // job.salesOrderId, kanban.jobId, itemLedger.correctionOfItemLedgerId, and the
@@ -247,21 +262,18 @@ async function nullNullableReferences(
   fks: ForeignKey[],
   deleteSet: Set<string>
 ): Promise<number> {
-  let count = 0;
-  for (const fk of fks) {
-    if (!deleteSet.has(fk.parent)) continue;
-    if (!isNullable(fk)) continue;
-    const payload = payloadColumns(fk);
-    const assignments = payload.map((c) => `${quote(c)} = NULL`).join(", ");
-    const anySet = payload.map((c) => `${quote(c)} IS NOT NULL`).join(" OR ");
-    await client.query(
-      `UPDATE ${quote(fk.child)} SET ${assignments}
-       WHERE "companyId" = $1 AND (${anySet})`,
-      [companyId]
-    );
-    count += 1;
-  }
-  return count;
+  const company = client.escapeLiteral(companyId);
+  const updates = fks
+    .filter((fk) => deleteSet.has(fk.parent) && isNullable(fk))
+    .map((fk) => {
+      const payload = payloadColumns(fk);
+      const assignments = payload.map((c) => `${quote(c)} = NULL`).join(", ");
+      const anySet = payload.map((c) => `${quote(c)} IS NOT NULL`).join(" OR ");
+      return `UPDATE ${quote(fk.child)} SET ${assignments}
+       WHERE "companyId" = ${company} AND (${anySet})`;
+    });
+  await runInOneTrip(client, updates);
+  return updates.length;
 }
 
 // Rows a trigger forbids deleting, which the wipe would otherwise hit halfway
@@ -519,11 +531,13 @@ export async function wipeCompanyBusinessData(ctx: Ctx): Promise<void> {
   const hardEdges = fks.filter(
     (fk) => deleteSet.has(fk.child) && !isNullable(fk)
   );
-  for (const table of deletionOrder([...deleteSet], hardEdges)) {
-    await client.query(`DELETE FROM ${quote(table)} WHERE "companyId" = $1`, [
-      companyId
-    ]);
-  }
+  const company = client.escapeLiteral(companyId);
+  await runInOneTrip(
+    client,
+    deletionOrder([...deleteSet], hardEdges).map(
+      (table) => `DELETE FROM ${quote(table)} WHERE "companyId" = ${company}`
+    )
+  );
 
   // Customer/supplier interceptors mint an org group per partner (id = the
   // partner's id) and per type, and nothing deletes them with the owner, so the

@@ -146,7 +146,7 @@ function ImpactItem({ item }: { item: ChangeNoticeImpactItem }) {
 
   return (
     <VStack spacing={1} className="w-full">
-      <VStack spacing={0} className="min-w-0 px-1">
+      <VStack spacing={0} className="min-w-0 px-1 [&>*]:max-w-full">
         <span className="truncate text-sm font-medium">
           {item.readableIdWithRevision}
         </span>

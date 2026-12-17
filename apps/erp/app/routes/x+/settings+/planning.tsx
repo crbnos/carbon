@@ -19,6 +19,7 @@ import {
   forecastConsumptionValidator,
   mrpScheduleValidator,
   planningHorizonValidator,
+  planningWeekStartDayValidator,
   rescheduleToleranceValidator,
   settingsToggle
 } from "~/modules/settings/settings.models";
@@ -29,8 +30,10 @@ import {
   MrpScheduleCard,
   PlanningHorizonCard,
   PlanningPurchaseOrderApprovalCard,
+  ReorderPointFromStockCard,
   RescheduleToleranceCard,
-  ResponsibleEmployeeCard
+  ResponsibleEmployeeCard,
+  WeekStartDayCard
 } from "~/modules/settings/ui/Planning";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -104,6 +107,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     skipApprovalForPlanningPurchaseOrders:
       companySettings.data.skipApprovalForPlanningPurchaseOrders ?? true,
     useCalendarWeeks: companySettings.data.useCalendarWeeks ?? false,
+    planningWeekStartDay: companySettings.data.planningWeekStartDay ?? "Sunday",
+    planReorderPointItemsFromStock:
+      companySettings.data.planReorderPointItemsFromStock ?? false,
     locations: locations.data ?? [],
     itemGroups: itemGroups.data ?? [],
     responsibilities: responsibilities.data ?? []
@@ -156,6 +162,10 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
     "skipApprovalForPlanningPurchaseOrders"
   ),
   settingsToggle("setCalendarWeeks", "useCalendarWeeks"),
+  planningWeekStartDayValidator
+    .extend({ intent: z.literal("setWeekStartDay") })
+    .transform(({ planningWeekStartDay }) => ({ planningWeekStartDay })),
+  settingsToggle("setReorderPointFromStock", "planReorderPointItemsFromStock"),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
     .transform(({ days }) => ({ rescheduleToleranceDays: days })),
@@ -192,6 +202,8 @@ export default function PlanningSettingsRoute() {
     mrpRunTime,
     skipApprovalForPlanningPurchaseOrders,
     useCalendarWeeks,
+    planningWeekStartDay,
+    planReorderPointItemsFromStock,
     locations,
     itemGroups,
     responsibilities
@@ -221,7 +233,11 @@ export default function PlanningSettingsRoute() {
           backwardPeriods={forecastConsumptionBackwardPeriods}
           forwardPeriods={forecastConsumptionForwardPeriods}
         />
+        <ReorderPointFromStockCard
+          planReorderPointItemsFromStock={planReorderPointItemsFromStock}
+        />
         <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
+        <WeekStartDayCard planningWeekStartDay={planningWeekStartDay} />
         <PlanningPurchaseOrderApprovalCard
           skipApprovalForPlanningPurchaseOrders={
             skipApprovalForPlanningPurchaseOrders
