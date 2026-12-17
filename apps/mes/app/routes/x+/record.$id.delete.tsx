@@ -8,9 +8,10 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   abilityBlockRefusal,
-  deleteAttributeRecord
+  deleteStepRecord
 } from "#/services/operations.service";
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -42,18 +43,22 @@ export async function action({ params, request }: ActionFunctionArgs) {
     return data({ success: false }, await flash(request, error(null, refusal)));
   }
 
-  const attributeDelete = await deleteAttributeRecord(serviceRole, {
+  // A result step's results go with its record, in one transaction.
+  const attributeDelete = await deleteStepRecord(getDatabaseClient(), {
     id,
     companyId,
     userId
-  });
+  }).catch((cause: unknown) => ({ deleted: false, cause }));
 
-  if (attributeDelete.error) {
+  if (!attributeDelete.deleted) {
     return data(
       { success: false },
       await flash(
         request,
-        error(attributeDelete.error, "Failed to delete step")
+        error(
+          "cause" in attributeDelete ? attributeDelete.cause : null,
+          "Failed to delete step"
+        )
       )
     );
   }
