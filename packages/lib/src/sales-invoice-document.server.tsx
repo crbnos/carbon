@@ -371,6 +371,8 @@ export type UnsavedSalesInvoice = {
   customerLocationId: string | null;
   customerContactId: string | null;
   paymentTermId: string | null;
+  /** The customer's PO, printed as Customer Ref. */
+  customerReference: string | null;
   currencyCode: string;
   exchangeRate: number;
   dateIssued: string;
@@ -511,7 +513,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
     totalTax: invoice.totalTax,
     totalDiscount: 0,
     totalAmount: invoice.totalAmount,
-    customerReference: null,
+    customerReference: invoice.customerReference,
     externalNotes: null,
     customFields: null,
     companyId

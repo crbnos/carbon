@@ -105,7 +105,7 @@ A posted sales invoice goes to the customer when you post it with **"Send Via"**
 
 ### The Send dialog
 
-**"Send"**, in the header menu of a posted invoice, emails it to a contact you choose. It shows while the invoice is not emailed and not sending, so an invoice that reads **"Not sent"** can be sent again. It needs the Email integration and permission to edit sales invoices. On an invoice whose contract or rental agreement sends **via Stripe**, or whose own post sent it **via Stripe** and failed, **"Send"** opens no dialog: it sends through Stripe again, and needs no Email integration.
+**"Send"**, in the header menu of a posted invoice, emails it to a contact you choose. It shows while the invoice is not emailed and not sending, so an invoice that reads **"Not sent"** can be sent again. It needs the Email integration and permission to edit sales invoices. **"Send"** goes the way the invoice was last sent: an invoice someone emailed is emailed again. On an invoice last sent **via Stripe**, or never sent and on a contract or rental agreement that sends **via Stripe**, **"Send"** opens no dialog: it sends through Stripe, and needs no Email integration. While a send is in progress (less than 15 minutes old), Carbon refuses another one, from the API too.
 
 <Steps>
 <Step>

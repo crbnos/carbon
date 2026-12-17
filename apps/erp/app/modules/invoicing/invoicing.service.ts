@@ -433,7 +433,8 @@ import {
   ORDER_LINE_CHARGE_FIELDS,
   resolveMemoTaxAmounts,
   type SalesInvoicePostFacts,
-  type StoredMemoTax
+  type StoredMemoTax,
+  salesInvoiceSendInFlightSince
 } from "./invoicing.utils";
 
 const logger = getLogger("erp", "invoicing");
@@ -7274,6 +7275,7 @@ export async function refuseUnemailableInvoiceContact(
 }
 
 export const SALES_INVOICE_ALREADY_SENT = "This invoice has already been sent";
+export const SALES_INVOICE_BEING_SENT = "This invoice is already being sent";
 
 /**
  * Queues a posted invoice's email on the `sales-invoice-email` job: the
@@ -7331,13 +7333,19 @@ async function queueSalesInvoiceSendJob(
   const queued = await queueSend(
     client,
     salesInvoiceDocument({ companyId, invoiceId }),
-    { queuedAt, sendVia }
+    {
+      queuedAt,
+      sendVia,
+      inFlightSince: salesInvoiceSendInFlightSince(queuedAt)
+    }
   );
   if (queued.error) {
     return new InternalFailure({ message: failure, cause: queued.error });
   }
-  if (queued.data.length === 0) {
-    return new RuleRefusal({ message: SALES_INVOICE_ALREADY_SENT });
+  if (queued.count === 0) {
+    return new RuleRefusal({
+      message: `${SALES_INVOICE_ALREADY_SENT}, or is being sent`
+    });
   }
 
   try {
@@ -7398,7 +7406,7 @@ export async function sendPostedSalesInvoice(
     }),
     () => fileAndSendPostedSalesInvoice(ctx, args)
   );
-  return sent.locked ? sent.result : "This invoice is already being sent";
+  return sent.locked ? sent.result : SALES_INVOICE_BEING_SENT;
 }
 
 async function fileAndSendPostedSalesInvoice(

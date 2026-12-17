@@ -667,6 +667,27 @@ export type SalesInvoiceSendState =
  */
 export const SALES_INVOICE_SEND_TIMEOUT_MINUTES = 15;
 
+/** Whether a send queued at `sendQueuedAt` may still be running at `asOf`
+ *  (an ISO instant): it is inside SALES_INVOICE_SEND_TIMEOUT_MINUTES. */
+export function isSalesInvoiceSendInFlight(
+  sendQueuedAt: string | null,
+  asOf: string
+): boolean {
+  if (!sendQueuedAt) return false;
+  const deadline = parseAbsolute(sendQueuedAt, "UTC").add({
+    minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES
+  });
+  return deadline.compare(parseAbsolute(asOf, "UTC")) >= 0;
+}
+
+/** The earliest queue time of a send still in flight at `asOf`, as an ISO
+ *  instant: a queue stamped before it timed out. */
+export function salesInvoiceSendInFlightSince(asOf: string): string {
+  return parseAbsolute(asOf, "UTC")
+    .subtract({ minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES })
+    .toAbsoluteString();
+}
+
 /**
  * How a posted invoice's send stands at `asOf` (an ISO instant); null before
  * the post and once voided.
@@ -686,12 +707,9 @@ export function salesInvoiceSendState(
   // failed) is a failed send. The salesInvoices view's needsReview counts it
   // too, with the same 15 minutes.
   if (invoice.sendQueuedAt) {
-    const deadline = parseAbsolute(invoice.sendQueuedAt, "UTC").add({
-      minutes: SALES_INVOICE_SEND_TIMEOUT_MINUTES
-    });
-    return deadline.compare(parseAbsolute(asOf, "UTC")) < 0
-      ? "Not sent"
-      : "Sending";
+    return isSalesInvoiceSendInFlight(invoice.sendQueuedAt, asOf)
+      ? "Sending"
+      : "Not sent";
   }
   // As the view's needsReview reads it: an empty error is still an error.
   if (invoice.sendError !== null) return "Not sent";

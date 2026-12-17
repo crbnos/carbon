@@ -16,8 +16,11 @@ import {
   type KyselyDatabase
 } from "@carbon/database/client";
 import { clearSendQueue } from "@carbon/database/document-send";
-import { resolveInvoiceAutomation } from "@carbon/database/invoice-automation";
-import { salesInvoiceDocument } from "@carbon/database/invoice-automation";
+import {
+  resolveInvoiceAutomation,
+  salesInvoiceDocument,
+  salesInvoiceSendsViaStripe
+} from "@carbon/database/invoice-automation";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -351,6 +354,28 @@ test("an invoice follows its contract's mode, else its rental agreement's", asyn
     customerContractId: `${f.prefix}-contract`
   });
   expect(await mode()).toBe("Post and Send via Stripe");
+});
+
+// A person who posted with Email on a contract that sends via Stripe chose
+// email: a failed send is retried the way it went, not through Stripe.
+test("Send goes the way the invoice was last sent, else its contract's way", async ({
+  client,
+  company: f
+}) => {
+  await draft(f);
+  await contract(f, { invoiceAutomation: "Post and Send via Stripe" });
+  await change(f, "salesInvoice", invoiceId(f), {
+    customerContractId: `${f.prefix}-contract`
+  });
+  const viaStripe = (sendVia: string | null) =>
+    salesInvoiceSendsViaStripe(client, f.companyId, {
+      id: invoiceId(f),
+      sendVia
+    });
+
+  expect(await viaStripe(null)).toBe(true);
+  expect(await viaStripe("Email")).toBe(false);
+  expect(await viaStripe("Stripe")).toBe(true);
 });
 
 test("another company's invoice, contract and agreement decide nothing", async ({

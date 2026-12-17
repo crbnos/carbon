@@ -733,6 +733,7 @@ export async function renderRentalInvoicePreviewPdf(
       customerLocationId: agreement.data.customerLocationId ?? null,
       customerContactId: agreement.data.customerContactId ?? null,
       paymentTermId: agreement.data.paymentTermId ?? null,
+      customerReference: agreement.data.customerReference ?? null,
       currencyCode: agreement.data.currencyCode!,
       exchangeRate,
       dateIssued: asOf,

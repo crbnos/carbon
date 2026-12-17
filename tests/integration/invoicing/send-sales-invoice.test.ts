@@ -7,6 +7,9 @@
 // out, the person is told. The Stripe route and a chosen contact are in
 // invoice-post-operations.test.ts.
 
+import { queueSend } from "@carbon/database/document-send";
+import { salesInvoiceDocument } from "@carbon/database/invoice-automation";
+import { datetime } from "@carbon/utils/datetime";
 import { type Company, seedBatch, withEmail } from "@tests/helpers/company";
 import { postServiceInvoice } from "@tests/helpers/documents";
 import {
@@ -14,7 +17,9 @@ import {
   refusingEvents
 } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { sendSalesInvoice } from "~/modules/invoicing/invoicing.server";
+import { salesInvoiceSendInFlightSince } from "~/modules/invoicing/invoicing.utils";
 
 const INVOICING = { invoicing: "all" } as const;
 
@@ -106,4 +111,55 @@ test("a send the queue refuses is refused", async ({ as, company }) => {
     message: "Failed to send email"
   });
   expect(emailsOf(company, invoiceId)).toEqual([]);
+});
+
+// A second send while one runs would overwrite how the invoice is being sent.
+// Past the timeout the first send counts as failed, and Send works again.
+test("a send while another may still be running is refused, and one after it timed out is queued", async ({
+  as,
+  client,
+  company
+}) => {
+  await withEmail(company);
+  const invoiceId = await postServiceInvoice(company);
+  await withInvoiceContact(company, invoiceId);
+  const queuedMinutesAgo = (minutes: number) =>
+    seedBatch(company, (trx) =>
+      trx
+        .updateTable("salesInvoice")
+        .set({
+          sendQueuedAt: sql`now() - make_interval(mins => ${minutes})`,
+          sendVia: "Email"
+        })
+        .where("id", "=", invoiceId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    );
+
+  await queuedMinutesAgo(1);
+  expect(
+    await sendSalesInvoice(as.employee(INVOICING), { invoiceId })
+  ).toBeRefused({
+    category: "rule",
+    message: "This invoice is already being sent"
+  });
+  // The queue refuses it too, so two callers cannot both get past the read.
+  const queuedAt = datetime.timestamp();
+  const queued = await queueSend(
+    client,
+    salesInvoiceDocument({ companyId: company.companyId, invoiceId }),
+    {
+      queuedAt,
+      sendVia: "Email",
+      inFlightSince: salesInvoiceSendInFlightSince(queuedAt)
+    }
+  );
+  expect(queued).toMatchObject({ error: null, count: 0 });
+  expect(emailsOf(company, invoiceId)).toEqual([]);
+
+  await queuedMinutesAgo(16);
+  expect(await sendSalesInvoice(as.employee(INVOICING), { invoiceId })).toBeOk({
+    invoiceId
+  });
+  expect(emailsOf(company, invoiceId)).toHaveLength(1);
 });

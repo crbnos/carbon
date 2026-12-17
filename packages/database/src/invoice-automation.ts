@@ -111,9 +111,10 @@ export async function resolveInvoiceAutomation(
 }
 
 /**
- * Whether a person's Send of this posted invoice goes through Stripe: its own
- * post was sent via Stripe, or its contract or rental agreement sends that way.
- * Everything else is emailed.
+ * Whether a person's Send of this posted invoice goes through Stripe: the way
+ * its last send went, or, never sent, the way its contract or rental agreement
+ * sends. An invoice someone emailed is emailed again, so a failed email is not
+ * retried through Stripe.
  *
  * @throws When a read fails.
  */
@@ -122,7 +123,7 @@ export async function salesInvoiceSendsViaStripe(
   companyId: string,
   invoice: { id: string; sendVia: string | null }
 ): Promise<boolean> {
-  if (invoice.sendVia === "Stripe") return true;
+  if (invoice.sendVia) return invoice.sendVia === "Stripe";
   return (
     (await resolveInvoiceAutomation(client, companyId, invoice.id)) ===
     "Post and Send via Stripe"

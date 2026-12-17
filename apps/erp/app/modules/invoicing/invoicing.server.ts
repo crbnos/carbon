@@ -132,6 +132,7 @@ import {
 } from "./invoicing.models";
 import type { SalesRuleCheck, StripeSendContext } from "./invoicing.service";
 import * as service from "./invoicing.service";
+import { isSalesInvoiceSendInFlight } from "./invoicing.utils";
 
 const logger = getLogger("erp", "invoicing");
 
@@ -639,10 +640,11 @@ export const voidSalesInvoice = defineServiceFn({
  * Send a posted sales invoice that was not sent, or whose send failed
  *
  * @remarks
- * Refused for an invoice that is not posted, is voided, or was already sent.
+ * Refused for an invoice that is not posted, is voided, was already sent, or
+ * is being sent: a send queued less than 15 minutes ago may still go out.
  * The invoice reads "Sending…" until the send ends. Without `via`, it goes the
- * way the invoice is sent: through Stripe when its own post was sent via
- * Stripe or its contract or rental agreement sends via Stripe, else by email.
+ * way its last send went; never sent, through Stripe when its contract or
+ * rental agreement sends via Stripe, else by email.
  * A contact or CC for an invoice sent via Stripe is refused unless `via` is
  * "Email", so a send never switches a Stripe customer to email by accident.
  * Refused when the company has no Email set up for an email send, and in a
@@ -670,7 +672,7 @@ export const sendSalesInvoice = defineServiceFn({
     const read = await ctx.asCaller.supabase
       .from("salesInvoice")
       .select(
-        "id, status, postingDate, sentAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
+        "id, status, postingDate, sentAt, sendQueuedAt, sendVia, customerId, invoiceCustomerId, invoiceCustomerContactId"
       )
       .eq("id", invoiceId)
       .eq("companyId", companyId)
@@ -692,6 +694,11 @@ export const sendSalesInvoice = defineServiceFn({
     }
     if (invoice.sentAt) {
       return new RuleRefusal({ message: service.SALES_INVOICE_ALREADY_SENT });
+    }
+    if (
+      isSalesInvoiceSendInFlight(invoice.sendQueuedAt, datetime.timestamp())
+    ) {
+      return new RuleRefusal({ message: service.SALES_INVOICE_BEING_SENT });
     }
 
     let viaStripe = via === "Stripe";

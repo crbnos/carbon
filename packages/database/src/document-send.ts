@@ -129,29 +129,39 @@ export function sendFailureReason(table: SendTrackedTable, sendError: string) {
   return sendError.trim() || SEND_TRACKED_DOCUMENTS[table].failed;
 }
 
-const update = (client: Client, document: SendDocument, values: SendState) =>
+const update = (
+  client: Client,
+  document: SendDocument,
+  values: SendState,
+  options?: { count: "exact" }
+) =>
   client
     .from(document.table)
-    .update(values)
+    .update(values, options)
     .eq("id", document.id)
     .eq("companyId", document.companyId);
 
 /**
  * Queues a person's send: the document reads "Sending…" until the job ends
- * this queue (`queuedAt`). No row comes back when it was sent meanwhile.
+ * this queue (`queuedAt`). `count` is 0 when it was sent meanwhile, or when a
+ * send queued at or after `inFlightSince` may still be running: in one write,
+ * so two callers cannot both queue.
  */
 export function queueSend<T extends SendTrackedTable>(
   client: Client,
   document: SendDocument<T>,
-  args: { queuedAt: string; sendVia: SendVia<T> }
+  args: { queuedAt: string; sendVia: SendVia<T>; inFlightSince: string }
 ) {
-  return update(client, document, {
-    sendQueuedAt: args.queuedAt,
-    sendError: null,
-    sendVia: args.sendVia
-  })
+  // A count, not the rows: PostgREST 13 applies an `or` again to the rows an
+  // update returns, and the new queue time fails it.
+  return update(
+    client,
+    document,
+    { sendQueuedAt: args.queuedAt, sendError: null, sendVia: args.sendVia },
+    { count: "exact" }
+  )
     .is("sentAt", null)
-    .select("id");
+    .or(`sendQueuedAt.is.null,sendQueuedAt.lt."${args.inFlightSince}"`);
 }
 
 /** Records a send the customer got, and ends any queue. */
