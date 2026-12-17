@@ -11,6 +11,7 @@ import {
   type purchaseReturnOrderTexts,
   type salesReturnOrderTexts
 } from "../../../template";
+import type { DocumentFormats } from "../../../utils/formats";
 import { Cell, TextCell } from "../Cell";
 import { columnWidths } from "../columns";
 import { itemTextOverflowStyle } from "../itemText";
@@ -36,6 +37,7 @@ export function ReturnOrderLineItems({
     vars: Record<string, string>;
     values: DocumentValues;
     rateFormatter: Intl.NumberFormat;
+    formats: DocumentFormats;
   };
 }) {
   const tw = useTw();
@@ -83,7 +85,7 @@ export function ReturnOrderLineItems({
         const row = data.values.row(
           "line",
           line.id,
-          buildReturnOrderLineVars(line, data.rateFormatter)
+          buildReturnOrderLineVars(line, data)
         );
         return (
           <View

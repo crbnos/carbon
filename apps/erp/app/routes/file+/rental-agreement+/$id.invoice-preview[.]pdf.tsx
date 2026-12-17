@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { datetime } from "@carbon/utils/datetime";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { rentalEarlyInvoiceValidator } from "~/modules/sales/sales.models";
 import { renderRentalInvoicePreviewPdf } from "~/modules/sales/sales.pdf";
@@ -39,12 +38,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const timeZone = await getCompanyTimeZone(client, companyId);
-  const { locale } = getPreferenceHeaders(request);
   return renderRentalInvoicePreviewPdf(client, {
     id,
     companyId,
     companyGroupId,
-    locale,
     asOf: datetime.today(timeZone).toString(),
     lines: preview.data.lines.map((line, index) => ({
       ...line,

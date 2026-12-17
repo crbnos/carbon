@@ -360,8 +360,7 @@ test("a send that fails after the post keeps the invoice posted, stamps the erro
       invoiceId,
       notification: "Email",
       customerContact: `${company.prefix}-no-contact`,
-      stripeSend: null,
-      locale: "en-US"
+      stripeSend: null
     })
   );
 
@@ -406,7 +405,7 @@ const emailEvents = (company: Company, invoiceId: string) =>
   );
 
 // "Emailed" means the mail server took it: the post only hands the send on.
-test("an Email post queues the send: the invoice reads Sending, not Emailed, and the email job gets the chosen contact, CC and the person's locale", async ({
+test("an Email post queues the send: the invoice reads Sending, not Emailed, and the email job gets the chosen contact and CC", async ({
   client,
   company
 }) => {
@@ -418,8 +417,7 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
     invoiceId,
     notification: "Email",
     customerContact,
-    cc: ["cc@buyer.com"],
-    locale: "de-DE"
+    cc: ["cc@buyer.com"]
   });
 
   expect(posted.isErr() ? posted.error : null).toBeNull();
@@ -437,7 +435,6 @@ test("an Email post queues the send: the invoice reads Sending, not Emailed, and
       cc: ["cc@buyer.com"],
       // None chosen: the job blind-copies the company's default BCC.
       bcc: null,
-      locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)
     }
@@ -468,7 +465,7 @@ test("a send the job runner refuses reads Not sent", async ({
   });
 });
 
-test("a posted invoice never sent is sent to the chosen contact and CC, in the person's locale", async ({
+test("a posted invoice never sent is sent to the chosen contact and CC", async ({
   client,
   company
 }) => {
@@ -484,8 +481,7 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
     invoiceId,
     customerContact,
-    cc: ["cc@buyer.com"],
-    locale: "fr-FR"
+    cc: ["cc@buyer.com"]
   });
 
   expect(sent.isErr() ? sent.error : null).toBeNull();
@@ -502,7 +498,6 @@ test("a posted invoice never sent is sent to the chosen contact and CC, in the p
       cc: ["cc@buyer.com"],
       // None chosen: the job blind-copies the company's default BCC.
       bcc: null,
-      locale: "fr-FR",
       senderUserId: USER,
       queuedAt: expect.any(String)
     }
@@ -540,7 +535,7 @@ test("an invoice already emailed is refused a second send", async ({
 
 // Send with no contact chosen emails the invoice's own contact, through the
 // same queue and job as a chosen one.
-test("a send with no contact emails the invoice's contact, reads Sending, from the person, in their locale", async ({
+test("a send with no contact emails the invoice's contact, reads Sending, from the person", async ({
   client,
   company
 }) => {
@@ -562,8 +557,7 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
   );
 
   const sent = await sendSalesInvoice(contextOf(company, filingClient), {
-    invoiceId,
-    locale: "de-DE"
+    invoiceId
   });
 
   expect(sent.isErr() ? sent.error : null).toBeNull();
@@ -576,7 +570,6 @@ test("a send with no contact emails the invoice's contact, reads Sending, from t
       // blind-copies the default BCC.
       cc: null,
       bcc: null,
-      locale: "de-DE",
       senderUserId: USER,
       queuedAt: expect.any(String)
     }
@@ -648,7 +641,6 @@ test("a send with no contact after a person's failed Stripe send retries through
     {
       companyId: company.companyId,
       invoiceId,
-      locale: "en-US",
       senderUserId: USER,
       queuedAt: expect.any(String)
     }

@@ -2686,8 +2686,7 @@ export async function buildPreviewProps(
   client: Client,
   companyId: string,
   documentType: string,
-  id: string,
-  locale: string
+  id: string
 ): Promise<Record<string, unknown> | null> {
   const [company, companySettings] = await Promise.all([
     getCompany(client, companyId),
@@ -2697,7 +2696,6 @@ export async function buildPreviewProps(
   const base = {
     company: company.data,
     companySettings: companySettings.data,
-    locale,
     thumbnails: emptyThumbnails
   };
 

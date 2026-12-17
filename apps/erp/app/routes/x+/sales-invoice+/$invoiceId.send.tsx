@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 
@@ -24,7 +23,6 @@ export async function action(args: ActionFunctionArgs) {
     ...input.data,
     cc: input.data.cc ?? chosen,
     bcc: input.data.bcc ?? chosen,
-    invoiceId: input.params.invoiceId,
-    locale: getPreferenceHeaders(args.request).locale
+    invoiceId: input.params.invoiceId
   });
 }

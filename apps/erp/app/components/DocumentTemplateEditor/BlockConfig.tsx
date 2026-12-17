@@ -28,7 +28,6 @@ import {
 import {
   Badge,
   Button,
-  cn,
   Input,
   Label,
   Select,
@@ -40,7 +39,6 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
 import { LuExternalLink, LuPencil, LuSlidersHorizontal } from "react-icons/lu";
 import { Link } from "react-router";
 import { usePartNumberDisplayOptions } from "~/components/Form";
@@ -70,6 +68,7 @@ import {
 } from "./labelConfigs";
 import { NumberRow } from "./NumberRow";
 import { RememberedSection } from "./PanelSection";
+import { ReadOnlyWhenLocked } from "./ReadOnlyWhenLocked";
 import { SectionFormModal } from "./SectionFormModal";
 import { DocumentTextConfig, TextConfig } from "./TextConfig";
 import { HEADER_LOGO_ID } from "./useHeaderConfig";
@@ -242,26 +241,6 @@ export function BlockConfig() {
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * A locked record's document is read-only. The rich text editor has no
- * read-only mode, so the subtree is made inert: no focus, no typing.
- */
-function ReadOnlyWhenLocked({ children }: { children: ReactNode }) {
-  const locked = useEditorStore((s) => s.document?.locked ?? false);
-  return (
-    <div
-      ref={(el) => {
-        if (!el) return;
-        if (locked) el.setAttribute("inert", "");
-        else el.removeAttribute("inert");
-      }}
-      className={cn(locked && "opacity-60")}
-    >
-      {children}
     </div>
   );
 }

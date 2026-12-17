@@ -7373,7 +7373,6 @@ type SendPostedSalesInvoiceArgs = {
   bcc?: string[];
   stripeSend: StripeSendContext | null;
   stripeDueDate?: string;
-  locale: string;
 };
 
 /**
@@ -7406,7 +7405,7 @@ async function fileAndSendPostedSalesInvoice(
   ctx: ServiceContext,
   args: SendPostedSalesInvoiceArgs
 ): Promise<string | null> {
-  const { invoiceId, notification, locale } = args;
+  const { invoiceId, notification } = args;
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -7450,8 +7449,7 @@ async function fileAndSendPostedSalesInvoice(
       taxClient: serviceRole,
       companyId,
       companyGroupId: ctx.company.groupId,
-      invoiceId,
-      locale
+      invoiceId
     });
     const file = await renderSalesInvoicePdf(document.pdfProps);
     const fileName = storedDocumentPdfName(
@@ -7520,7 +7518,6 @@ async function fileAndSendPostedSalesInvoice(
       customerContactId: args.customerContact,
       cc: args.cc ?? null,
       bcc: args.bcc ?? null,
-      locale,
       senderUserId: userId
     });
     if (refused?.category === "internal") {

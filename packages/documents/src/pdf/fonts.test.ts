@@ -5,11 +5,20 @@
 import { Font } from "@react-pdf/renderer";
 import { describe, expect, it } from "vitest";
 import { documentSettingsSchema } from "../template/schema";
+import {
+  DATE_FORMATS,
+  DOCUMENT_LANGUAGES,
+  formatDocumentDate
+} from "../utils/formats";
 import { BUILT_IN_FONTS, getSafeFontFamily } from "./fonts";
 
 // Letters outside the "latin" subset that real addresses carry: Polish,
 // Czech, Hungarian, Romanian, Turkish. "Przemyśl" printed as "Przemy[".
 const CENTRAL_EUROPEAN = "śłąęźżćńőűčřšžďťğışț";
+
+const MONTHS = Array.from({ length: 12 }, (_, month) =>
+  String(month + 1).padStart(2, "0")
+);
 
 const BODY_FONTS =
   documentSettingsSchema.shape.fontFamily.removeDefault().options;
@@ -27,9 +36,13 @@ function loadFaces(stack: string[], fontWeight: number) {
   );
 }
 
-async function drawsEveryLetter(stack: string[], fontWeight: number) {
+async function drawsEveryLetter(
+  stack: string[],
+  fontWeight: number,
+  letters = CENTRAL_EUROPEAN
+) {
   const faces = await loadFaces(stack, fontWeight);
-  return [...CENTRAL_EUROPEAN].filter(
+  return [...letters].filter(
     (letter) =>
       !faces.some((face) => face.hasGlyphForCodePoint(letter.codePointAt(0)))
   );
@@ -42,6 +55,33 @@ describe("getSafeFontFamily", () => {
     expect(await drawsEveryLetter(stack, 400)).toEqual([]);
     expect(await drawsEveryLetter(stack, 700)).toEqual([]);
   });
+
+  // A company can pick any of these languages, so a month name without its
+  // letters would print as boxes on every document.
+  it.each(BODY_FONTS)(
+    "%s draws the month names of every document language",
+    async (family) => {
+      const letters = new Set(
+        DOCUMENT_LANGUAGES.flatMap((language) =>
+          DATE_FORMATS.flatMap((dateFormat) =>
+            MONTHS.flatMap((month) => [
+              ...formatDocumentDate(`2026-${month}-16`, {
+                language,
+                dateFormat
+              })
+            ])
+          )
+        )
+      );
+      expect(
+        await drawsEveryLetter(
+          getSafeFontFamily(family),
+          400,
+          [...letters].join("")
+        )
+      ).toEqual([]);
+    }
+  );
 
   // pdfkit reuses an embedded font by PostScript name, so two faces sharing one
   // draw the second face's glyph ids from the first: the wrong letters.

@@ -3,6 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_DOCUMENT_FORMATS,
+  type DocumentFormats,
+  type FormatOverrides,
+  withFormatOverrides
+} from "../utils/formats";
 import { BLOCK_META } from "./blockMeta";
 import { resolveTemplate } from "./defaults";
 import {
@@ -10,6 +16,7 @@ import {
   DOCUMENT_EDIT_TYPES,
   type DocumentEdit,
   diffDocumentEdit,
+  documentEditSchema,
   documentEditTemplateType,
   editLockedTokens,
   editToPrint,
@@ -367,6 +374,85 @@ describe("diffDocumentEdit", () => {
   });
 });
 
+describe("the language and formats of one document", () => {
+  const company = DEFAULT_DOCUMENT_FORMATS;
+  const base = companyTemplate();
+  const template: DocumentTemplate = {
+    ...base,
+    settings: { ...base.settings, formats: { dateFormat: "dd/MM/yyyy" } }
+  };
+  const withFormats = (formats: FormatOverrides): DocumentTemplate => ({
+    ...template,
+    settings: { ...template.settings, formats }
+  });
+  const printedFormats = (
+    edited: DocumentTemplate,
+    from: DocumentFormats = company
+  ) => {
+    const edit = diffDocumentEdit("purchaseOrder", template, edited);
+    const printed = applyDocumentEdit(template, edit);
+    return withFormatOverrides(from, printed.settings.formats);
+  };
+
+  it("prints the document's, else the template's, else the company's", () => {
+    expect(
+      printedFormats(
+        withFormats({ dateFormat: "dd/MM/yyyy", numberFormat: "1 234,56" })
+      )
+    ).toEqual({
+      language: "en",
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: "1 234,56"
+    });
+  });
+
+  it("keeps only what differs from the template, so the rest follows later changes", () => {
+    const edited = withFormats({ dateFormat: "dd/MM/yyyy", language: "de" });
+    const edit = diffDocumentEdit("purchaseOrder", template, edited);
+    expect(edit.settings.formats).toEqual({ language: "de" });
+
+    const later = withFormats({ dateFormat: "yyyy-MM-dd" });
+    const printed = applyDocumentEdit(later, edit).settings.formats;
+    expect(
+      withFormatOverrides({ ...company, numberFormat: "1.234,56" }, printed)
+    ).toEqual({
+      language: "de",
+      dateFormat: "yyyy-MM-dd",
+      numberFormat: "1.234,56"
+    });
+  });
+
+  it("keeps a choice equal to the company's, so a company change leaves it", () => {
+    const edited = withFormats({
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: company.numberFormat
+    });
+    expect(
+      printedFormats(edited, { ...company, numberFormat: "1.234,56" })
+        .numberFormat
+    ).toBe("1,234.56");
+  });
+
+  it("saves nothing when the document follows its template", () => {
+    const edited = withFormats({
+      dateFormat: "dd/MM/yyyy",
+      language: undefined
+    });
+    expect(
+      isEmptyDocumentEdit(diffDocumentEdit("purchaseOrder", template, edited))
+    ).toBe(true);
+  });
+
+  it("refuses a format that does not exist", () => {
+    expect(
+      documentEditSchema.safeParse({
+        blocks: {},
+        settings: { formats: { dateFormat: "MM-dd" } }
+      }).success
+    ).toBe(false);
+  });
+});
+
 describe("validateDocumentEdit", () => {
   const template = resolveTemplate("purchaseOrder", {
     ...toDocumentTemplate(null, "purchaseOrder"),
@@ -667,6 +753,16 @@ describe("a custom block's own content on one document", () => {
         label: "Project"
       }
     ]);
+  });
+
+  it("leaves a format it does not know out of a stored template, so it follows the company", () => {
+    const formatsOf = (formats: unknown) =>
+      toDocumentTemplate({ blocks: [], settings: { formats } }, "purchaseOrder")
+        ?.settings.formats;
+    expect(formatsOf({ dateFormat: "d/M/yy", language: "de" })).toEqual({
+      language: "de"
+    });
+    expect(formatsOf({ numberFormat: "1.234" })).toBeUndefined();
   });
 
   it("reports an unknown variable in an edited row, not the template's", () => {

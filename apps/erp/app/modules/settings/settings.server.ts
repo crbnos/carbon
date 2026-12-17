@@ -46,7 +46,10 @@ import {
   validateTemplateText,
   withoutDocumentValues
 } from "@carbon/documents/template";
-import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import {
+  formatOverridesSchema,
+  PART_NUMBER_DISPLAYS
+} from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   getUnmappedRequiredAccounts,
@@ -87,6 +90,7 @@ import { companyHasFeature } from "@carbon/ee/plan.server";
 import { updateRequireMfaSetting } from "@carbon/ee/two-factor.server";
 import { trigger } from "@carbon/jobs";
 import {
+  getCompanyFormats,
   getCompanyTemplate,
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
@@ -1023,6 +1027,38 @@ export const updateSequenceSettings = defineServiceFn({
       ctx,
       input,
       "Failed to save the sequence settings"
+    );
+    return saved ?? input;
+  }
+});
+
+/**
+ * Set the language, date format and number format documents print with.
+ *
+ * @remarks
+ * Writes the fields sent and leaves the rest. Every PDF and the email it goes
+ * out with print their dates, amounts and quantities this way, unless the
+ * document's template or the document itself sets its own. Documents already
+ * sent keep the PDF that was saved. Read the current values with
+ * `getCompanySettings`.
+ *
+ * @param language - The language of month names: one of `en`, `fr`, `de`,
+ * `es`, `it`, `pl`, `pt`, `tr`. The words on a document come from its template.
+ * @param dateFormat - How dates print, such as `dd.MM.yyyy` for "16.12.2026".
+ * @param numberFormat - How amounts and quantities print, named by an example.
+ *
+ * @mcp
+ */
+export const updateCompanyFormats = defineServiceFn({
+  input: formatOverridesSchema,
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = service.nothingSent(ctx, input);
+    if (refused) return refused;
+    const saved = await service.saveCompanySettings(
+      ctx,
+      input,
+      "Failed to save the language and formats"
     );
     return saved ?? input;
   }
@@ -2286,8 +2322,8 @@ export const viewPrintJobContent = defineServiceFn({
 
 /**
  * Get the editor for one document: the company template, this document's own
- * edits, whether the record is locked, its notes, and its item lines' part
- * number choice.
+ * edits, the company's language and formats, whether the record is locked, its
+ * notes, and its item lines' part number choice.
  */
 export const getDocumentEditor = defineServiceFn({
   input: z.object({
@@ -2316,27 +2352,34 @@ export const getDocumentEditor = defineServiceFn({
     }
     const templateType = documentEditTemplateType(documentType);
     const termsField = DOCUMENT_TERMS_FIELD[templateType];
-    const [template, edit, terms, partNumberLines, customFieldSchemas] =
-      await Promise.all([
-        getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
-        getDocumentEdit(client, {
-          companyId: ctx.company.id,
-          documentType,
-          documentId
-        }),
-        termsField ? service.getTerms(client, ctx.company.id) : null,
-        service.getDocumentPartNumberLines(
-          client,
-          ctx.company.id,
-          documentType,
-          documentId
-        ),
-        // A custom field block's panel names the field it prints.
-        getCustomFieldsSchemas(client, {
-          companyId: ctx.company.id,
-          table: templateType
-        })
-      ]);
+    const [
+      companyFormats,
+      template,
+      edit,
+      terms,
+      partNumberLines,
+      customFieldSchemas
+    ] = await Promise.all([
+      getCompanyFormats(client, ctx.company.id),
+      getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
+      getDocumentEdit(client, {
+        companyId: ctx.company.id,
+        documentType,
+        documentId
+      }),
+      termsField ? service.getTerms(client, ctx.company.id) : null,
+      service.getDocumentPartNumberLines(
+        client,
+        ctx.company.id,
+        documentType,
+        documentId
+      ),
+      // A custom field block's panel names the field it prints.
+      getCustomFieldsSchemas(client, {
+        companyId: ctx.company.id,
+        table: templateType
+      })
+    ]);
     if (customFieldSchemas.error) {
       return new InternalFailure({
         message: "Failed to load the custom fields",
@@ -2364,6 +2407,7 @@ export const getDocumentEditor = defineServiceFn({
       partNumberLineCount: partNumberLines.data?.count ?? 0,
       documentType,
       documentId,
+      companyFormats,
       template,
       edit,
       termsSeed,
@@ -2374,9 +2418,9 @@ export const getDocumentEditor = defineServiceFn({
 });
 
 /**
- * Save how one document prints: the words, hidden fields and blocks, and Terms
- * that differ from the company template, plus its notes and, when picked, the
- * part numbers every item line prints. Refused once the record is locked; a
+ * Save how one document prints: the words, hidden fields and blocks, language
+ * and formats, and Terms that differ from the company template, plus its notes
+ * and, when picked, the part numbers every item line prints. Refused once the record is locked; a
  * pick is also refused while the lines' choice cannot change
  * (`partNumberLinesRefusal`).
  */
@@ -2472,7 +2516,9 @@ export const saveDocumentEdit = defineServiceFn({
  *
  * @remarks
  * Writes the company's template for one document type: its blocks, theme,
- * settings and the header and footer sections it uses. The logo and header
+ * settings and the header and footer sections it uses. Each one sent replaces
+ * the stored one whole: `settings` without `formats` goes back to the company's
+ * language and formats. The logo and header
  * layout (`headerConfig`) is edited with the template but lives on the
  * company-wide header section, so it is saved onto that section in the same
  * transaction as the template, with the section's name and content kept, and

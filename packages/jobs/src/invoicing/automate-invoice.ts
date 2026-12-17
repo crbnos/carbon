@@ -584,16 +584,14 @@ async function renderInvoicePdf(args: {
   companyId: string;
   companyGroupId: string;
   invoiceId: string;
-  locale: string;
 }): Promise<{ document: SalesInvoiceDocument; pdf: Buffer }> {
-  const { client, companyId, companyGroupId, invoiceId, locale } = args;
+  const { client, companyId, companyGroupId, invoiceId } = args;
   const document = await loadSalesInvoiceDocument({
     client,
     taxClient: client,
     companyId,
     companyGroupId,
-    invoiceId,
-    locale
+    invoiceId
   });
   const pdf = await renderSalesInvoicePdf(document.pdfProps);
   return { document, pdf };
@@ -612,7 +610,6 @@ async function fileInvoicePdf(args: {
   companyGroupId: string;
   invoiceId: string;
   opportunityId: string | null;
-  locale: string;
 }) {
   const { client, companyId, companyGroupId, invoiceId, opportunityId } = args;
 
@@ -620,8 +617,7 @@ async function fileInvoicePdf(args: {
     client,
     companyId,
     companyGroupId,
-    invoiceId,
-    locale: args.locale
+    invoiceId
   });
 
   const path = `${companyId}/${
@@ -738,9 +734,7 @@ export async function attachPostedInvoicePdf(args: {
       companyId,
       companyGroupId: company.data.companyGroupId,
       invoiceId,
-      opportunityId: invoice.data.opportunityId,
-      // An unattended run has no person's locale.
-      locale: "en-US"
+      opportunityId: invoice.data.opportunityId
     });
     return { attached: true };
   } catch (error) {
@@ -772,8 +766,6 @@ export async function attachPostedInvoicePdf(args: {
  * @param args.senderUserId - The person who posted or sent it.
  * @param args.queuedAt - The `sendQueuedAt` this send ends; a failure leaves
  *   a newer queue alone.
- * @param args.locale - The person's locale for the PDF and email; an
- *   unattended run has none and formats in en-US.
  */
 export async function emailPostedInvoice(
   args: EmailPostedInvoiceArgs
@@ -795,7 +787,6 @@ type EmailPostedInvoiceArgs = {
     /** Null or absent: the company's default BCC. */
     bcc?: string[] | null;
   };
-  locale?: string;
   senderUserId?: string;
   queuedAt?: string;
 };
@@ -809,7 +800,6 @@ async function emailLockedInvoice(
   args: EmailPostedInvoiceArgs
 ): Promise<EmailOutcome> {
   const { client, companyId, invoiceId } = args;
-  const locale = args.locale ?? "en-US";
   const owner = sendOwner(args.queuedAt);
   const fail = (sendError: string) =>
     stampSendError(client, { companyId, invoiceId }, sendError, owner);
@@ -885,16 +875,14 @@ async function emailLockedInvoice(
           client,
           companyId,
           companyGroupId: company.data.companyGroupId,
-          invoiceId,
-          locale
+          invoiceId
         })
       : await fileInvoicePdf({
           client,
           companyId,
           companyGroupId: company.data.companyGroupId,
           invoiceId,
-          opportunityId: invoice.data.opportunityId,
-          locale
+          opportunityId: invoice.data.opportunityId
         });
 
     const receivablesEmail = settings.data?.accountsReceivableEmail || null;

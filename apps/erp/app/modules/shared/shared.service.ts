@@ -211,6 +211,7 @@ import {
 } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { redis } from "@carbon/kv";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
@@ -218,7 +219,7 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
 import type { PrinterRoute } from "@carbon/printing";
-import { credit, debit } from "@carbon/utils/accounting";
+import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
@@ -1565,7 +1566,6 @@ export async function sendSalesOrderEmail(args: {
   documentFilePath: string;
   fileName: string;
   serviceRole: SupabaseClient<Database>;
-  locales: string[];
 }): Promise<{ success: boolean; message?: string }> {
   const {
     salesOrderId,
@@ -1577,8 +1577,7 @@ export async function sendSalesOrderEmail(args: {
     bcc,
     documentFilePath,
     fileName,
-    serviceRole,
-    locales
+    serviceRole
   } = args;
 
   const [
@@ -1588,7 +1587,8 @@ export async function sendSalesOrderEmail(args: {
     salesOrderLines,
     salesOrderLocations,
     seller,
-    paymentTerms
+    paymentTerms,
+    { formats }
   ] = await Promise.all([
     getCompany(serviceRole, companyId),
     // customerContactId comes from the form and the service role bypasses
@@ -1604,7 +1604,12 @@ export async function sendSalesOrderEmail(args: {
     getSalesOrderLines(serviceRole, salesOrderId),
     getSalesOrderCustomerDetails(serviceRole, salesOrderId),
     getUser(serviceRole, userId),
-    getPaymentTermsList(serviceRole, companyId)
+    getPaymentTermsList(serviceRole, companyId),
+    getPrintedDocument(serviceRole, {
+      companyId,
+      documentType: "salesOrder",
+      documentId: salesOrderId
+    })
   ]);
 
   let recipient: { email: string; firstName?: string; lastName?: string };
@@ -1661,7 +1666,7 @@ export async function sendSalesOrderEmail(args: {
   const emailTemplate = SalesOrderEmail({
     currencyDecimals: currencyRow?.data?.decimalPlaces ?? null,
     company: company.data as any,
-    locale: locales?.[0] ?? "en-US",
+    formats,
     salesOrder: salesOrder.data,
     salesOrderLines: salesOrderLines.data ?? [],
     salesOrderLocations: salesOrderLocations.data,
@@ -17700,6 +17705,9 @@ export async function resolveAccountingPeriod(
   }
 
   if (!period) {
+    const yearRefusal = postingYearRefusal(requestedDate);
+    if (yearRefusal) throw new ValidationRefusal({ message: yearRefusal });
+
     const date = parseDate(requestedDate);
     const fiscalSettings = await db
       .selectFrom("fiscalYearSettings")
@@ -22018,6 +22026,8 @@ export function readJournalEntryRow(
   if (!isCalendarDate(postingDate)) {
     return { error: "Posting Date must be a date as YYYY-MM-DD" };
   }
+  const yearRefusal = postingYearRefusal(postingDate);
+  if (yearRefusal) return { error: yearRefusal };
 
   const accountNumber = (record.accountNumber ?? "").trim();
   if (!accountNumber) return { error: "Account Number is required" };

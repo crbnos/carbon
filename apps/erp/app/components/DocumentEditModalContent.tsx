@@ -48,8 +48,8 @@ type DocumentEditor = NonNullable<
 
 /**
  * "Edit document": how one record's document prints (its words, hidden fields
- * and blocks, Terms and Notes), on top of the company template. Any page opens
- * it with the record's document type and id.
+ * and blocks, language and formats, Terms and Notes), on top of the company
+ * template. Any page opens it with the record's document type and id.
  */
 export default function DocumentEditModal({
   documentType,
@@ -124,6 +124,7 @@ export default function DocumentEditModal({
               (editor.termsSeed ?? undefined) as JSONContent | undefined
             }
             hasWatermark={false}
+            companyFormats={editor.companyFormats}
             document={{
               id: documentId,
               label: editor.label,
@@ -169,7 +170,7 @@ export default function DocumentEditModal({
   );
 }
 
-/** Reads the record's own values once, for the pencils and the preview's clicks. */
+/** Reads the record's own values, for the pencils and the preview's clicks. */
 function DocumentValuesLoader({ path: valuesPath }: { path: string }) {
   useLoadPrintedValues(valuesPath);
   return null;

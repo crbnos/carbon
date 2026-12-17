@@ -36,7 +36,6 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
       customerContactId,
       cc,
       bcc,
-      locale,
       senderUserId,
       queuedAt
     } = event.data;
@@ -47,7 +46,6 @@ export const salesInvoiceEmailFunction = inngest.createFunction(
         companyId,
         invoiceId,
         recipient: { customerContactId, cc, bcc },
-        locale,
         senderUserId,
         queuedAt
       })

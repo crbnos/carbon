@@ -24,7 +24,7 @@ import {
 } from "@carbon/documents/utils";
 import {
   getDocumentEdit,
-  getPrintedTemplate
+  getPrintedDocument
 } from "@carbon/lib/document-edit.server";
 import {
   loadUnsavedSalesInvoiceDocument,
@@ -88,8 +88,6 @@ type PdfArgs = {
   id: string;
   companyId: string;
   companyGroupId: string;
-  /** The reader's locale, for numbers and dates. */
-  locale: string;
   /** Draft edits to preview; omitted, the saved ones are read. */
   edit?: DocumentEdit | null;
   valueCollector?: ValueCollector;
@@ -98,7 +96,7 @@ type PdfArgs = {
 /** The quote as a PDF response. */
 export async function renderQuotePdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale, edit, valueCollector }: PdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: PdfArgs
 ): Promise<Response> {
   const [
     company,
@@ -113,7 +111,7 @@ export async function renderQuotePdf(
     paymentTerms,
     terms,
     shippingMethods,
-    templateConfig,
+    { template: templateConfig, formats },
     timeZone
   ] = await Promise.all([
     getCompany(client, companyId),
@@ -128,7 +126,7 @@ export async function renderQuotePdf(
     getPaymentTermsList(client, companyId),
     getSalesTerms(client, companyId),
     getShippingMethodsList(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "quote", documentId: id },
       edit
@@ -252,7 +250,7 @@ export async function renderQuotePdf(
       printDate={datetime.today(timeZone).toString()}
       company={company.data as any}
       companySettings={companySettings.data}
-      locale={locale}
+      formats={formats}
       currencyDecimals={currencyDecimals}
       exchangeRate={exchangeRate}
       quote={quote.data}
@@ -299,7 +297,7 @@ export async function renderQuotePdf(
 /** The sales order as a PDF response. */
 export async function renderSalesOrderPdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale, edit, valueCollector }: PdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: PdfArgs
 ): Promise<Response> {
   const [
     company,
@@ -311,7 +309,7 @@ export async function renderSalesOrderPdf(
     terms,
     paymentTerms,
     shippingMethods,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
@@ -322,7 +320,7 @@ export async function renderSalesOrderPdf(
     getSalesTerms(client, companyId),
     getPaymentTermsList(client, companyId),
     getShippingMethodsList(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "salesOrder", documentId: id },
       edit
@@ -451,7 +449,7 @@ export async function renderSalesOrderPdf(
       valueCollector={valueCollector}
       company={company.data as any}
       companySettings={companySettings.data}
-      locale={locale}
+      formats={formats}
       currencyDecimals={currencyDecimals}
       meta={{
         author: "Carbon",
@@ -499,7 +497,7 @@ export async function renderSalesOrderPdf(
 /** The sales return order (RMA) as a PDF response. */
 export async function renderSalesReturnOrderPdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale, edit, valueCollector }: PdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: PdfArgs
 ): Promise<Response> {
   const [
     company,
@@ -507,14 +505,14 @@ export async function renderSalesReturnOrderPdf(
     salesReturnOrder,
     salesReturnOrderLines,
     terms,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
     getSalesReturnOrder(client, id),
     getSalesReturnOrderLines(client, id, companyId),
     getSalesTerms(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "salesReturnOrder", documentId: id },
       edit
@@ -635,7 +633,7 @@ export async function renderSalesReturnOrderPdf(
       valueCollector={valueCollector}
       company={company.data as any}
       companySettings={companySettings.data}
-      locale={locale}
+      formats={formats}
       currencyDecimals={currencyDecimals}
       meta={{
         author: "Carbon",
@@ -679,7 +677,6 @@ export async function renderRentalInvoicePreviewPdf(
     id,
     companyId,
     companyGroupId,
-    locale,
     edit,
     valueCollector,
     asOf,
@@ -720,7 +717,6 @@ export async function renderRentalInvoicePreviewPdf(
     taxClient: getCarbonServiceRole(),
     companyId,
     companyGroupId,
-    locale,
     edit:
       agreementEdit && valueEdits
         ? {

@@ -19,8 +19,6 @@ export type InvoiceSendRequest = {
   senderUserId: string;
   /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
   queuedAt: string;
-  /** The person's locale: the PDF and email are formatted in it. */
-  locale: string;
 };
 
 type OnshapeElementSyncData = {

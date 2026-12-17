@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { datetime } from "@carbon/utils/datetime";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderRentalInvoicePreviewPdf } from "~/modules/sales/sales.pdf";
 import { getRentalNextInvoice } from "~/modules/sales/sales.service";
@@ -48,12 +47,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
 
-  const { locale } = getPreferenceHeaders(request);
   return renderRentalInvoicePreviewPdf(client, {
     id,
     companyId,
     companyGroupId,
-    locale,
     asOf: next.asOf,
     lines: invoice.lines.map((line, index) => ({
       ...line,
