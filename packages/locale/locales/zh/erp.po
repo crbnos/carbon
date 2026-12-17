@@ -22696,6 +22696,9 @@ msgstr "出租中"
 msgid "On Sales Order"
 msgstr "在销售订单上"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "报废时，操作员可从货架领取替换件"
+
 msgid "On Storage Unit"
 msgstr "在存储单元上"
 
@@ -23335,6 +23338,9 @@ msgstr "操作员"
 
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "操作员收到警告。库存仍然可以通过。"
+
+msgid "Operator Gets Scrap Replacement"
+msgstr "允许操作员领取报废替换件"
 
 msgid "Operator must pick a different batch/serial."
 msgstr "操作员必须选择不同的生产批次/序列号。"

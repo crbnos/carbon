@@ -72,6 +72,7 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
@@ -120,6 +121,7 @@ const MaterialProperties = ({ data }: MaterialPropertiesProps) => {
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     materialSummary: MaterialSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -208,6 +210,7 @@ const MaterialProperties = ({ data }: MaterialPropertiesProps) => {
         | "itemPostingGroupId"
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "unitOfMeasureCode"
         | "materialFormId"
         | "materialSubstanceId"
@@ -771,6 +774,13 @@ const MaterialProperties = ({ data }: MaterialPropertiesProps) => {
           itemId={itemId}
           taxable={routeDataFromRoute?.taxable}
           onChange={(value) => onUpdate("taxable", value)}
+        />
+        <ScrapReplacementProperty
+          itemId={itemId}
+          operatorPicksScrapReplacement={
+            routeDataFromRoute?.operatorPicksScrapReplacement
+          }
+          onChange={(value) => onUpdate("operatorPicksScrapReplacement", value)}
         />
         {routeData?.materialSummary?.replenishmentSystem?.includes("Buy") && (
           <ValidatedForm

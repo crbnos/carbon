@@ -22696,6 +22696,9 @@ msgstr "Kirada"
 msgid "On Sales Order"
 msgstr "Satış Siparişi'nde"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Fire durumunda operatör yedek parçayı raftan alabilir"
+
 msgid "On Storage Unit"
 msgstr "Depolama biriminde"
 
@@ -23335,6 +23338,9 @@ msgstr "Operatör"
 
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Operatöre bir uyarı verilir. Stok yine de geçer."
+
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operatör Fire Yedeğini Alır"
 
 msgid "Operator must pick a different batch/serial."
 msgstr "Operatör farklı bir parti/seri seçmelidir."

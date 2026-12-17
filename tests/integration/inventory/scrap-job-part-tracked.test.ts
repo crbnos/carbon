@@ -175,7 +175,8 @@ describe("scrap tracked job parts", () => {
   const scrap = (
     jobOperationId: string,
     lines: { materialId: string; trackedEntityId: string; quantity: number }[],
-    idempotencyKey: string
+    idempotencyKey: string,
+    replacement: "Shelf" | "Water Spider" = "Water Spider"
   ) =>
     invokePosting(
       handlesOf(f.ctx),
@@ -185,7 +186,7 @@ describe("scrap tracked job parts", () => {
         jobOperationId,
         lines,
         scrapReasonId: reasonId,
-        replacement: "Shelf",
+        replacement,
         idempotencyKey
       },
       issue
@@ -266,6 +267,47 @@ describe("scrap tracked job parts", () => {
     expect(again.error?.message).toBe(
       "This serial or batch was not used at this operation"
     );
+  });
+
+  test("refuses the shelf for a used serial, even when its item is flagged", async () => {
+    const serial = `${f.prefix}-tube-shelf`;
+    const job = await jobWithTracked("shelf", serialItemId, [
+      { id: serial, quantity: 1 }
+    ]);
+    expect(
+      (
+        await consume(job.trackedMaterialId, job.unitId, [
+          { trackedEntityId: serial, quantity: 1 }
+        ])
+      ).error
+    ).toBeNull();
+    await f.db
+      .updateTable("item")
+      .set({ operatorPicksScrapReplacement: true })
+      .where("id", "=", serialItemId)
+      .execute();
+
+    const result = await scrap(
+      job.operationId,
+      [
+        {
+          materialId: job.trackedMaterialId,
+          trackedEntityId: serial,
+          quantity: 1
+        }
+      ],
+      `${f.prefix}-shelf`,
+      "Shelf"
+    );
+    expect(result.error?.message).toBe(
+      "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
+    );
+    const status = await f.db
+      .selectFrom("trackedEntity")
+      .select("status")
+      .where("id", "=", serial)
+      .executeTakeFirstOrThrow();
+    expect(status.status).toBe("Consumed");
   });
 
   test("refuses a used part on a finished job", async () => {

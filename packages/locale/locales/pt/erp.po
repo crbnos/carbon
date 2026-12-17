@@ -22696,6 +22696,9 @@ msgstr "Em Aluguel"
 msgid "On Sales Order"
 msgstr "Em Pedido de Venda"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Em caso de refugo, o operador pode retirar a reposição da prateleira"
+
 msgid "On Storage Unit"
 msgstr "Na Unidade de Armazenamento"
 
@@ -23335,6 +23338,9 @@ msgstr "Operador"
 
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "O operador recebe um aviso. O estoque ainda passa."
+
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operador recebe reposição de refugo"
 
 msgid "Operator must pick a different batch/serial."
 msgstr "O operador deve escolher um lote/série diferente."

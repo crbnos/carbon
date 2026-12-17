@@ -1131,7 +1131,9 @@ export async function getItem(client: SupabaseClient<Database>, id: string) {
 
 /**
  * The item's flags: whether sales and purchase lines for it take tax
- * (`taxable`), and whether it is a kit of loose parts (`looseKit`).
+ * (`taxable`), whether it is a kit of loose parts (`looseKit`), and whether
+ * an operator who scraps it may take its replacement from the shelf
+ * (`operatorPicksScrapReplacement`).
  */
 export async function getItemFlags(
   client: SupabaseClient<Database>,
@@ -1140,7 +1142,7 @@ export async function getItemFlags(
 ) {
   return client
     .from("item")
-    .select("taxable, looseKit")
+    .select("taxable, looseKit, operatorPicksScrapReplacement")
     .eq("id", itemId)
     .eq("companyId", companyId)
     .maybeSingle();

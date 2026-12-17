@@ -22696,6 +22696,9 @@ msgstr "On Rent"
 msgid "On Sales Order"
 msgstr "On Sales Order"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "On scrap, the operator may take the replacement from the shelf"
+
 msgid "On Storage Unit"
 msgstr "On Storage Unit"
 
@@ -23335,6 +23338,9 @@ msgstr "Operator"
 
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Operator gets a warning. Stock still goes through."
+
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operator Gets Scrap Replacement"
 
 msgid "Operator must pick a different batch/serial."
 msgstr "Operator must pick a different batch/serial."

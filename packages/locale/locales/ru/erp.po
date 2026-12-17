@@ -22696,6 +22696,9 @@ msgstr "В аренде"
 msgid "On Sales Order"
 msgstr "На заказе покупателя"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "При браке оператор может взять замену с полки"
+
 msgid "On Storage Unit"
 msgstr "На единице хранения"
 
@@ -23335,6 +23338,9 @@ msgstr "Оператор"
 
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Оператор получит предупреждение. Товар все равно будет отпущен."
+
+msgid "Operator Gets Scrap Replacement"
+msgstr "Оператор получает замену при браке"
 
 msgid "Operator must pick a different batch/serial."
 msgstr "Оператор должен выбрать другую партию/серию."

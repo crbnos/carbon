@@ -136,7 +136,8 @@ import {
 import {
   getScrappableParts,
   type ScrappableEntity,
-  type ScrappableOperation
+  type ScrappableOperation,
+  shelfReplacementAllowed
 } from "@carbon/database/scrappable-parts";
 import * as sequence from "@carbon/database/sequence";
 import {
@@ -36874,6 +36875,21 @@ export async function issueMaterial(
         itemId: string,
         trackedEntityId: string | null
       ) => `${materialId}:${itemId}:${trackedEntityId ?? ""}`;
+      // The shelf holds a tracked part's serials or batches, so the water
+      // spider brings one and the station scans it in. An untracked part
+      // comes off the shelf only when its item says the operator may get it.
+      const refuseShelf = (part: {
+        readableId: string;
+        isTracked: boolean;
+        operatorPicksScrapReplacement: boolean;
+      }) => {
+        if (replacement !== "Shelf" || shelfReplacementAllowed(part)) return;
+        throw new ValidationRefusal({
+          message: part.isTracked
+            ? "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
+            : `${part.readableId} is not set to come off the shelf: ask the water spider`
+        });
+      };
       const lines = validatedPayload.lines.map((line) => {
         const material = materialById.get(line.materialId);
         const quantity = round(line.quantity);
@@ -36900,6 +36916,11 @@ export async function issueMaterial(
               message: `${entity.readableId} holds ${entity.quantity}`
             });
           }
+          refuseShelf({
+            readableId: entity.itemReadableId,
+            isTracked: true,
+            operatorPicksScrapReplacement: entity.operatorPicksScrapReplacement
+          });
           return {
             materialId: line.materialId,
             itemId: entity.itemId,
@@ -36913,15 +36934,7 @@ export async function issueMaterial(
             message: "This part cannot be scrapped at this operation"
           });
         }
-        // The shelf holds its serials or batches, so a tracked part by count
-        // cannot come off it: the water spider brings one and the station
-        // scans it in.
-        if (part.isTracked && replacement !== "Water Spider") {
-          throw new ValidationRefusal({
-            message:
-              "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
-          });
-        }
+        refuseShelf(part);
         return {
           materialId: line.materialId,
           itemId: line.itemId,

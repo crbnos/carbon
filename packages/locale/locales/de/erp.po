@@ -22696,6 +22696,9 @@ msgstr "Vermietet"
 msgid "On Sales Order"
 msgstr "Auf Kundenauftrag"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Bei Ausschuss darf der Werker den Ersatz aus dem Regal nehmen"
+
 msgid "On Storage Unit"
 msgstr "Auf Lagereinheit"
 
@@ -23335,6 +23338,9 @@ msgstr "Werker"
 
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Der Werker erhält eine Warnung. Der Bestand wird dennoch verarbeitet."
+
+msgid "Operator Gets Scrap Replacement"
+msgstr "Werker erhält Ausschuss-Ersatz"
 
 msgid "Operator must pick a different batch/serial."
 msgstr "Der Werker muss ein anderes Los/eine andere Seriennummer kommissionieren."
