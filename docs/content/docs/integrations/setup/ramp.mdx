@@ -133,6 +133,12 @@ How bills behave:
 - **Match the lines in Ramp.** Each bill line for something you ordered has to be
   matched to its purchase order line. Any other line, such as freight, has to be coded
   to an account that is mapped in Carbon's accounting integration.
+- **Ramp bill lines carry an amount, not a quantity.** Carbon works the quantity out from
+  the order's price. A line above the order's price bills the whole line and puts the
+  difference in the item's cost. A line below it counts as billing fewer units, so the
+  rest of the order line stays open to invoice.
+- **A bill marked as paid by hand** says nothing about the account it was paid from.
+  Sync Activity asks you to record that payment in Carbon.
 - **A change in Ramp replaces the invoice.** If a bill's amounts or lines change, Carbon
   voids its invoice and posts a new one. If the bill is deleted, Carbon voids the
   invoice. Once a payment is recorded, Carbon leaves the invoice alone and Sync
@@ -147,6 +153,11 @@ How vendors behave:
   matches.
 - **When several suppliers match, you decide.** Sync Activity names them. Enter the
   right supplier's ID as the vendor's external ID in Ramp, and the next sync links it.
+- **If your company approves its suppliers**, a supplier from Ramp waits for that approval
+  like any other before you can release an order to it.
+- **Vendors are linked to your accounting system.** Ramp refuses to sync a bill for a
+  vendor with no link there. When Carbon knows the vendor's record in the accounting
+  system, it sets the link in Ramp on the next sync.
 - **After that, edit the supplier in Carbon.** Later changes in Ramp aren't copied.
 
 ## What Carbon can do in Ramp

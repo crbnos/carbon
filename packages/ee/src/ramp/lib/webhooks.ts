@@ -13,7 +13,10 @@ import {
   RAMP,
   readStoredRampMetadata
 } from "./connection";
-import { RampIntegrationMetadataSchema } from "./models";
+import {
+  type RampIntegrationMetadata,
+  RampIntegrationMetadataSchema
+} from "./models";
 import { rampOwnsCodingSurface } from "./modes";
 import { patchRampWebhook } from "./state";
 
@@ -46,6 +49,15 @@ const RAMP_PUSH_ONLY_WEBHOOK_EVENT_TYPES = [
   "vendors.approved",
   "vendors.updated"
 ] as const;
+
+/** The events an install subscribes to, by who holds Ramp's accounting connection. */
+export function rampWebhookEventTypes(
+  metadata: Pick<RampIntegrationMetadata, "syncMode">
+): string[] {
+  return rampOwnsCodingSurface(metadata)
+    ? [...RAMP_WEBHOOK_EVENT_TYPES]
+    : [...RAMP_PUSH_ONLY_WEBHOOK_EVENT_TYPES];
+}
 
 /** The webhook-create response Carbon reads (`id` + signing `secret`). */
 const RampWebhookCreateResponseSchema = z
@@ -97,9 +109,7 @@ export async function ensureRampWebhook(
     await client.createWebhook(
       {
         endpoint_url: `${originUrl}/api/webhook/ramp/${companyId}`,
-        event_types: rampOwnsCodingSurface(parsed.data)
-          ? [...RAMP_WEBHOOK_EVENT_TYPES]
-          : [...RAMP_PUSH_ONLY_WEBHOOK_EVENT_TYPES]
+        event_types: rampWebhookEventTypes(parsed.data)
       },
       // Entity-scoped idempotency key — one webhook per company connection, so a
       // retried install cannot register a duplicate webhook at Ramp.

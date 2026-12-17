@@ -145,6 +145,56 @@ describe("A bill paid in Ramp and already synced by the other system", () => {
     expect(api.confirmations()).toEqual([]);
   });
 
+  test("by card, pays its Carbon invoice from the card account and books no charge", async ({
+    db,
+    client
+  }) => {
+    const t = await createBilledInvoices(db, client);
+    await t.db
+      .updateTable("account")
+      .set({ accountType: "Credit Card" })
+      .where("id", "=", t.cardAccountId)
+      .execute();
+    api.bills = [
+      t.paid(0, {
+        payment_method: "CARD",
+        details: { transaction_ids: ["card-transaction"] }
+      })
+    ];
+    const bank = { billPaymentBankAccountId: t.account("bank") };
+
+    // A bank account alone does not say which card paid.
+    expect(await t.sync({ pullPaidBills: true }, bank)).toMatchObject({
+      created: 0
+    });
+    expect(await t.activity()).toEqual([
+      expect.stringContaining("has no bill payment card account")
+    ]);
+
+    expect(
+      await t.sync(
+        { pullPaidBills: true },
+        { ...bank, billPaymentCardAccountId: t.cardAccountId }
+      )
+    ).toMatchObject({ created: 1, failed: 0 });
+    expect(await t.payments()).toEqual([
+      expect.objectContaining({
+        status: "Posted",
+        totalAmount: 60,
+        bankAccount: t.cardAccountId
+      })
+    ]);
+    expect(await t.balances()).toEqual([0, 60]);
+    expect(await t.activity()).toEqual([]);
+    expect(
+      await t.db
+        .selectFrom("charge")
+        .select("id")
+        .where("companyId", "=", t.companyId)
+        .execute()
+    ).toEqual([]);
+  });
+
   test("is not read while the switch is off: the listing is the one it always was", async ({
     db,
     client

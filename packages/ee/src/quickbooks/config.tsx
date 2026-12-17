@@ -49,7 +49,7 @@ export const QuickBooks = defineIntegration({
       id: "send-history",
       label: "Send history from go-live date",
       description:
-        "Send invoices, bills and journals posted from the go-live date in Posting settings, plus earlier invoices and bills still open and their payments",
+        "Send invoices, bills and journals posted from the go-live date in Posting settings, plus earlier invoices and bills still open with their payments and credits",
       endpoint: "/api/integrations/history-sync?provider=quickbooks"
     }
   ]
