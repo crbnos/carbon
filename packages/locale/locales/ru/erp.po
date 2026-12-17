@@ -20109,6 +20109,9 @@ msgstr "Переместить сущности"
 msgid "Move entities…"
 msgstr "Переместить сущности…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "Переместить в"
 
@@ -20120,6 +20123,9 @@ msgstr "Переместить из подсборки"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "Переместить часть количества в новую строку решения, чтобы MRB мог решить каждую часть отдельно (например, отправить на брак, отправить на доработку)."
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "Переместить эти операции на другой рабочий центр или завершить их перед деактивацией."
@@ -26824,6 +26830,9 @@ msgstr "Записи перемещены"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "Записи будут обычным текстом. Установите {siblingLabel} на {0} (в разделе Дополнительно), чтобы превратить их в ссылки."
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "Переоценить"

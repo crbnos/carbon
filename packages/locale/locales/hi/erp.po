@@ -20109,6 +20109,9 @@ msgstr "संस्थाओं को स्थानांतरित कर
 msgid "Move entities…"
 msgstr "संस्थाओं को स्थानांतरित करें…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "में स्थानांतरित करें"
 
@@ -20120,6 +20123,9 @@ msgstr "उप-असेंबली से बाहर स्थानां�
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "कुछ मात्रा को एक नई निपटान पंक्ति में स्थानांतरित करें ताकि MRB प्रत्येक भाग का अलग से निर्णय ले सके (जैसे कुछ स्क्रैप करें, कुछ पुनः कार्य करें)।"
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "इसे निष्क्रिय करने से पहले इन ऑपरेशन को किसी अन्य वर्क सेंटर में स्थानांतरित करें, या उन्हें पूर्ण करें।"
@@ -26824,6 +26830,9 @@ msgstr "रिकॉर्ड स्थानांतरित किए गए
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "रिकॉर्ड सादे पाठ होंगे। उन्हें लिंक्स में बदलने के लिए {siblingLabel} को {0} पर सेट करें (Advanced के अंतर्गत)।"
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "लागत पुनः निर्धारित करें"

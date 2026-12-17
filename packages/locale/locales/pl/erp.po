@@ -20109,6 +20109,9 @@ msgstr "Przenieś jednostki"
 msgid "Move entities…"
 msgstr "Przenieś jednostki…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "Przenieś do"
 
@@ -20120,6 +20123,9 @@ msgstr "Przenieś z Podzestawu"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "Przenieś część ilości do nowego wiersza dyspozycji, aby komisja oceny materiałów mogła podjąć decyzję dla każdej części osobno (np. części na braki, części na poprawę)."
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "Przenieś te operacje na inne stanowisko robocze lub je ukończ, zanim je dezaktywujesz."
@@ -26824,6 +26830,9 @@ msgstr "Rekordy przeniesione"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "Rekordy będą zwykłym tekstem. Ustaw {siblingLabel} na {0} (w Opcje zaawansowane), aby zmienić je na linki."
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "Przelicz koszt"

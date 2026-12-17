@@ -20109,6 +20109,9 @@ msgstr "エンティティを移動"
 msgid "Move entities…"
 msgstr "エンティティを移動…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "移動先"
 
@@ -20120,6 +20123,9 @@ msgstr "サブアセンブリから移動"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "数量の一部を新しい処置行に移動して、MRBが各部分を個別に決定できるようにします(例えば一部をスクラップ、一部を手直し)。"
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "これを無効化する前に、これらの工程を別の作業区に移動するか、完了させてください。"
@@ -26824,6 +26830,9 @@ msgstr "レコードが移動しました。"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "レコードはプレーンテキストになります。{siblingLabel} を {0} に設定する（詳細設定下）とリンクに変換できます。"
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "原価を再査定"

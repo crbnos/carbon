@@ -20109,6 +20109,9 @@ msgstr "移动实体"
 msgid "Move entities…"
 msgstr "移动实体…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "移动到"
 
@@ -20120,6 +20123,9 @@ msgstr "从子装配移出"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "将部分数量移动到新的处置行，以便MRB可以分别决定每一部分（例如报废部分、返工部分）。"
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "在停用前，将这些工序移到另一个工作中心或完成它们。"
@@ -26824,6 +26830,9 @@ msgstr "记录已移动"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "记录将显示为纯文本。在「高级」下设置 {siblingLabel} 为 {0} 以将其转换为链接。"
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "重新核算成本"

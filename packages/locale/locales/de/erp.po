@@ -20109,6 +20109,9 @@ msgstr "Entitäten verschieben"
 msgid "Move entities…"
 msgstr "Entitäten verschieben…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "Einlagern"
 
@@ -20120,6 +20123,9 @@ msgstr "Aus Baugruppe auslagern"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "Lagern Sie einen Teil der Menge in eine neue Verwendungsentscheid-Zeile um, damit die MRB jeden Teil separat entscheiden kann (z. B. etwas Ausschuss, etwas Nacharbeit)."
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "Verschieben Sie diese Arbeitsgänge auf einen anderen Arbeitsplatz oder beenden Sie sie, bevor Sie ihn deaktivieren."
@@ -26824,6 +26830,9 @@ msgstr "Datensätze umgelagert"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "Einträge werden Nur-Text sein. Setzen Sie {siblingLabel} auf {0} (unter Erweiterte Einstellungen), um sie in Links zu konvertieren."
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "Neu bewerten"

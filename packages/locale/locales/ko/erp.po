@@ -20109,6 +20109,9 @@ msgstr "개체 이동"
 msgid "Move entities…"
 msgstr "개체 이동…"
 
+msgid "Move go-live date"
+msgstr ""
+
 msgid "Move Into"
 msgstr "이동"
 
@@ -20120,6 +20123,9 @@ msgstr "부분 조립에서 이동"
 
 msgid "Move some of the quantity into a new disposition row so MRB can decide each portion separately (e.g. scrap some, rework some)."
 msgstr "수량의 일부를 새로운 처분 결정 행으로 할당하여 MRB가 각 부분을 별도로 결정할 수 있도록 합니다(예: 일부는 스크랩, 일부는 재작업)."
+
+msgid "Move the go-live date earlier"
+msgstr ""
 
 msgid "Move these operations to another work center, or finish them, before you deactivate it."
 msgstr "이것을 비활성화하기 전에 이 공정들을 다른 작업장으로 이동하거나 완료하세요."
@@ -26824,6 +26830,9 @@ msgstr "레코드 이동"
 #. placeholder {0}: notice.params.equals
 msgid "Records will be plain text. Set {siblingLabel} to {0} (under Advanced) to turn them into links."
 msgstr "레코드는 일반 텍스트입니다. {siblingLabel}을(를) {0}(으)로 설정(고급에서)하면 링크로 변환할 수 있습니다."
+
+msgid "Records with no link to the ledger dated from {fromDate} to before {toDate} can now be sent: automatic sync sends the recent ones at its next run, and Send history from go-live date sends all of them. A record already entered in the ledger by hand is entered twice."
+msgstr ""
 
 msgid "Recost"
 msgstr "원가 재계산"

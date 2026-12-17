@@ -10,25 +10,35 @@ import {
   Select,
   Submit,
   useControlField,
+  useFormHelpers,
   ValidatedForm
 } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Badge,
+  Button,
   Checkbox,
   cn,
   DrawerBody,
   DrawerFooter,
   HStack,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   Subheading,
   Switch,
-  toast
+  toast,
+  useDisclosure
 } from "@carbon/react";
+import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LuLock } from "react-icons/lu";
-import { usePermissions } from "~/hooks";
+import { useDateFormatter, usePermissions } from "~/hooks";
 import { postingSyncSettingsValidator } from "~/modules/settings/settings.models";
 
 /**
@@ -280,11 +290,29 @@ export function PostingSyncSettings({
     return null;
   };
 
+  const goLiveConfirm = useDisclosure();
+  const [earlierGoLive, setEarlierGoLive] = useState<string | null>(null);
+  const confirmedGoLive = useRef<string | null>(null);
+
   return (
     <ValidatedForm
       validator={postingSyncSettingsValidator}
       method="post"
       fetcher={fetcher}
+      onSubmit={(data, event) => {
+        const next = data.syncFromDate;
+        const stored = settings.syncFromDate;
+        if (!historySend || !next || !stored) return;
+        if (parseDate(next).compare(parseDate(stored)) >= 0) return;
+        if (confirmedGoLive.current === next) {
+          confirmedGoLive.current = null;
+          return;
+        }
+        // An earlier go-live date lets sync send records the ledger may hold.
+        event.preventDefault();
+        setEarlierGoLive(next);
+        goLiveConfirm.onOpen();
+      }}
       defaultValues={{
         intent: "update-posting-settings",
         familyAr:
@@ -580,6 +608,76 @@ export function PostingSyncSettings({
           </Submit>
         </HStack>
       </DrawerFooter>
+      <EarlierGoLiveConfirm
+        open={goLiveConfirm.isOpen}
+        from={earlierGoLive}
+        to={settings.syncFromDate ?? null}
+        onCancel={goLiveConfirm.onClose}
+        onConfirm={() => {
+          confirmedGoLive.current = earlierGoLive;
+          goLiveConfirm.onClose();
+        }}
+      />
     </ValidatedForm>
+  );
+}
+
+/** The save's confirmation when the go-live date moves earlier: records with no
+ *  link from the new date can now be sent, and the ledger may hold them. */
+function EarlierGoLiveConfirm({
+  open,
+  from,
+  to,
+  onCancel,
+  onConfirm
+}: {
+  open: boolean;
+  from: string | null;
+  to: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { formatDate } = useDateFormatter();
+  const { submit } = useFormHelpers();
+  const fromDate = formatDate(from);
+  const toDate = formatDate(to);
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onCancel();
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Move the go-live date earlier</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>
+              Records with no link to the ledger dated from {fromDate} to before{" "}
+              {toDate} can now be sent: automatic sync sends the recent ones at
+              its next run, and Send history from go-live date sends all of
+              them. A record already entered in the ledger by hand is entered
+              twice.
+            </Trans>
+          </ModalDescription>
+        </ModalHeader>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onCancel}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button
+            onClick={() => {
+              onConfirm();
+              submit();
+            }}
+          >
+            <Trans>Move go-live date</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }
