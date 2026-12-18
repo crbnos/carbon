@@ -7,7 +7,7 @@ import {
   DOCUMENT_CATALOG,
   type DocumentGroup
 } from "@carbon/documents/template";
-import { Badge, Button, cn, ScrollArea, VStack } from "@carbon/react";
+import { Button, ScrollArea, VStack } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuChevronRight, LuFileText, LuLibrary } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
@@ -99,47 +99,16 @@ export default function DocumentTemplatesIndexRoute() {
 
 function DocumentCard({ doc }: { doc: (typeof DOCUMENT_CATALOG)[number] }) {
   const documentName = useDocumentName();
-  const inner = (
-    <>
+  return (
+    <Link
+      to={path.to.documentTemplate(doc.type)}
+      className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:border-primary hover:bg-accent/30"
+    >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
         <LuFileText className="size-4" />
       </span>
-      <span className="flex flex-col">
-        <span className="text-sm font-medium">{documentName(doc.type)}</span>
-        {!doc.supported && (
-          <span className="text-xs text-muted-foreground">
-            <Trans>Coming soon</Trans>
-          </span>
-        )}
-      </span>
-      {doc.supported ? (
-        <LuChevronRight className="ml-auto size-4 text-muted-foreground" />
-      ) : (
-        <Badge variant="secondary" className="ml-auto">
-          <Trans>Soon</Trans>
-        </Badge>
-      )}
-    </>
-  );
-
-  const className = cn(
-    "flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors",
-    doc.supported
-      ? "hover:border-primary hover:bg-accent/30"
-      : "cursor-not-allowed opacity-60"
-  );
-
-  if (!doc.supported) {
-    return (
-      <div aria-disabled className={className}>
-        {inner}
-      </div>
-    );
-  }
-
-  return (
-    <Link to={path.to.documentTemplate(doc.type)} className={className}>
-      {inner}
+      <span className="text-sm font-medium">{documentName(doc.type)}</span>
+      <LuChevronRight className="ml-auto size-4 text-muted-foreground" />
     </Link>
   );
 }

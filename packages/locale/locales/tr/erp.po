@@ -31108,9 +31108,6 @@ msgstr "Bir şeyler yanlış gitti"
 msgid "Something went wrong. Please try again."
 msgstr "Bir şeyler ters gitti. Lütfen tekrar deneyin."
 
-msgid "Soon"
-msgstr "Yakında"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "Tüm malzemelerdeki en erken son kullanma tarihi bitmiş ürünü belirler."
 

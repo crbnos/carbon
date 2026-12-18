@@ -31108,9 +31108,6 @@ msgstr "Une erreur s'est produite"
 msgid "Something went wrong. Please try again."
 msgstr "Quelque chose s'est mal passé. Veuillez réessayer."
 
-msgid "Soon"
-msgstr "Bientôt"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "La péremption la plus proche parmi toutes les matières détermine celle du produit fini."
 

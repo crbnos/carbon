@@ -69,10 +69,15 @@ const squash = (s: string) => s.replace(/\s+/g, "").toUpperCase();
 /** A text with a line break prints each of its lines on a line of the page. */
 const linesOf = (s: string) => s.split("\n").map(squash).filter(Boolean);
 
+const LETTER_OR_DIGIT_RE = /[\p{L}\p{N}]/u;
+const REGEX_SPECIALS_RE = /[.*+?^${}()|[\]\\]/g;
+const CUT_SHORT_RE = /[…-]$/;
+const LETTER_RE = /\p{L}/u;
+
 function holdsWords(text: string, part: string) {
   const whole = text.toUpperCase();
   const piece = part.toUpperCase();
-  const isWordChar = (c?: string) => !!c && /[\p{L}\p{N}]/u.test(c);
+  const isWordChar = (c?: string) => !!c && LETTER_OR_DIGIT_RE.test(c);
   for (
     let index = whole.indexOf(piece);
     index !== -1;
@@ -104,11 +109,11 @@ const windowOf = (runs: PageRun[], first: number, last: number) =>
  */
 function wordsAround(text: string): RegExp | null {
   const literal = text.replace(TOKEN_RE, "");
-  if (!/[\p{L}\p{N}]/u.test(literal)) return null;
+  if (!LETTER_OR_DIGIT_RE.test(literal)) return null;
   const body = text
     .split(TOKEN_RE)
     .filter((_, index) => index % 2 === 0)
-    .map((part) => squash(part).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .map((part) => squash(part).replace(REGEX_SPECIALS_RE, "\\$&"))
     .join(".+?");
   return new RegExp(`^${body}$`, "su");
 }
@@ -168,21 +173,15 @@ function textsOnLine(runs: PageRun[], matcher: ReturnType<typeof matcherOf>) {
   const found: { first: number; last: number; printers: PrintedText[] }[] = [];
   for (let first = 0; first < runs.length; first++) {
     if (!runs[first].text.trim()) continue;
-    const stretches = runs.map((_, last) => last).slice(first);
-    const hit =
-      [...stretches]
-        .reverse()
-        .map((last) => ({
-          last,
-          printers: matcher.exact(windowOf(runs, first, last))
-        }))
-        .find(({ printers }) => printers.length > 0) ??
-      stretches
-        .map((last) => ({
-          last,
-          printers: matcher.around(windowOf(runs, first, last))
-        }))
-        .find(({ printers }) => printers.length > 0);
+    let hit: { last: number; printers: PrintedText[] } | undefined;
+    for (let last = runs.length - 1; last >= first && !hit; last--) {
+      const printers = matcher.exact(windowOf(runs, first, last));
+      if (printers.length > 0) hit = { last, printers };
+    }
+    for (let last = first; last < runs.length && !hit; last++) {
+      const printers = matcher.around(windowOf(runs, first, last));
+      if (printers.length > 0) hit = { last, printers };
+    }
     if (hit) {
       found.push({ first, ...hit });
       first = hit.last;
@@ -403,7 +402,7 @@ export function findPrintedText(
   const printsPiece = (text: PrintedText) =>
     text.printed?.some((printed) => {
       // A value too long for its cell prints cut short, or breaks inside a word.
-      if (piece.length > 1 && /[…-]$/.test(piece)) {
+      if (piece.length > 1 && CUT_SHORT_RE.test(piece)) {
         return squash(printed).includes(squash(piece.slice(0, -1)));
       }
       if (text.row && piece.length >= MIN_WRAPPED_PIECE_LENGTH) {
@@ -427,6 +426,10 @@ export function findPrintedText(
         : []
     )
   );
+  const textOrder = new Map<PrintedText, number>();
+  texts.forEach((text, index) => {
+    if (!textOrder.has(text)) textOrder.set(text, index);
+  });
   const used = new Set<PrintedText>();
   let lastPrinted = -1;
   let lastScope: string | null = null;
@@ -453,12 +456,14 @@ export function findPrintedText(
       // block that repeats (one box per task) starts its order over.
       const unused = printed.filter((candidate) => !used.has(candidate));
       const text =
-        unused.find((candidate) => texts.indexOf(candidate) >= lastPrinted) ??
+        unused.find(
+          (candidate) => (textOrder.get(candidate) ?? -1) >= lastPrinted
+        ) ??
         unused.find((candidate) => candidate.scope === lastScope) ??
         printed[0];
       used.add(text);
       lastScope = text.scope;
-      lastPrinted = Math.max(lastPrinted, texts.indexOf(text));
+      lastPrinted = Math.max(lastPrinted, textOrder.get(text) ?? -1);
       return {
         first,
         last,
@@ -535,7 +540,7 @@ export function findPrintedText(
             // One digit outside a table is no telling whose it is; "US" is.
             ((column && t.scope === column.scope) ||
               t.row !== undefined ||
-              /\p{L}/u.test(t.printed?.join("") ?? ""))
+              LETTER_RE.test(t.printed?.join("") ?? ""))
         )
         .sort(
           (a, b) =>

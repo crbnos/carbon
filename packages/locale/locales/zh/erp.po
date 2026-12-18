@@ -31108,9 +31108,6 @@ msgstr "出现问题"
 msgid "Something went wrong. Please try again."
 msgstr "出现问题。请重试。"
 
-msgid "Soon"
-msgstr "即将推出"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "所有原材料中最早的有效期确定了成品。"
 

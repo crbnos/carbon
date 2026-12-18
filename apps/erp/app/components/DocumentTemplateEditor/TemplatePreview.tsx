@@ -109,7 +109,7 @@ function useDraftPdf(previewPath: string) {
       } catch (error) {
         if (!controller.signal.aborted) {
           setStatus("failed");
-          logger.error("Error", { error: error });
+          logger.error("Failed to render the template preview", { error });
         }
       }
     }, PREVIEW_DEBOUNCE_MS);

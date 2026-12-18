@@ -31,11 +31,6 @@ import { type TextProblem, validateTemplateText } from "./texts/validate";
 import { isEmptyValueEdits } from "./values";
 
 /**
- * Edits to one document (one PO, one invoice...) on top of the company template.
- * Only the changes are kept, in the template's own shape, so a word the document
- * did not change still follows the template. Stored in `documentEdit`.
- */
-/**
  * A block's own printed fields for this document (`OWN_EDIT_FIELDS`). Null
  * clears the template's: the Terms block then prints the company's terms.
  */
@@ -78,6 +73,11 @@ export function ownEditFields(
   return OWN_EDIT_FIELDS[type] ?? [];
 }
 
+/**
+ * Edits to one document (one PO, one invoice...) on top of the company template.
+ * Only the changes are kept, in the template's own shape, so a word the document
+ * did not change still follows the template. Stored in `documentEdit`.
+ */
 export const documentEditSchema = z.object({
   /** Keyed by the template's block id (a built-in block's id is its type). */
   blocks: z.record(z.string(), blockEditSchema).default({}),
@@ -331,8 +331,9 @@ export function diffDocumentEdit(
   edited: Pick<DocumentTemplate, "blocks" | "settings">
 ): DocumentEdit {
   const blocks: Record<string, BlockEdit> = {};
+  const editedById = new Map(edited.blocks.map((b) => [b.id, b]));
   for (const block of base.blocks) {
-    const after = edited.blocks.find((b) => b.id === block.id);
+    const after = editedById.get(block.id);
     if (!after) continue;
     const change: BlockEdit = hiddenChange(block.hidden, after.hidden);
     const text = changedText(
@@ -426,9 +427,10 @@ function hiddenBlockProblems(
   template: Pick<DocumentTemplate, "blocks">,
   edit: DocumentEdit
 ): TextProblem[] {
+  const typeById = new Map(template.blocks.map((b) => [b.id, b.type]));
   return Object.entries(edit.blocks).flatMap(([blockId, change]) => {
     if (change.visible !== false) return [];
-    const type = template.blocks.find((block) => block.id === blockId)?.type;
+    const type = typeById.get(blockId);
     if (!type || BLOCK_META[type].hideable) return [];
     return [
       {
@@ -497,6 +499,8 @@ function editTextProblems(
   edit: DocumentEdit,
   printed: Pick<DocumentTemplate, "blocks" | "settings">
 ): TextProblem[] {
+  const printedTypeById = new Map(printed.blocks.map((b) => [b.id, b.type]));
+  const templateById = new Map(template.blocks.map((b) => [b.id, b]));
   // Template type and locks both from the edit type, so no caller can check
   // an edit without its locks.
   return validateTemplateText(
@@ -520,7 +524,7 @@ function editTextProblems(
     if (!change) return false;
     // An own field's problem is named by the field, or by a piece of it ("rows.0.label").
     const [head, index] = field.split(".");
-    const type = printed.blocks.find((b) => b.id === blockId)?.type;
+    const type = printedTypeById.get(blockId);
     const own = type ? ownEditFields(type).find((f) => f === head) : undefined;
     if (
       change.text?.[field] !== undefined ||
@@ -532,7 +536,7 @@ function editTextProblems(
     if (own !== "rows") return true;
     // A row the template also has keeps the template's problem, wherever
     // the edit moved it.
-    const base = template.blocks.find((b) => b.id === blockId);
+    const base = templateById.get(blockId);
     const baseRows = new Set(
       (base?.type === "keyValue" ? base.rows : []).map((row) =>
         JSON.stringify(row)

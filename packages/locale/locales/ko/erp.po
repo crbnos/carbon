@@ -31108,9 +31108,6 @@ msgstr "문제가 발생했습니다"
 msgid "Something went wrong. Please try again."
 msgstr "문제가 발생했습니다. 다시 시도해 주세요."
 
-msgid "Soon"
-msgstr "곧"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "모든 자재의 가장 빠른 유통기한이 완제품을 결정합니다."
 

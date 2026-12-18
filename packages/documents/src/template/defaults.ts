@@ -94,7 +94,6 @@ export function withBuiltInSections<T extends { id: string }>(
   ];
 }
 
-/** Block types a user may append, in menu order. */
 /** The Approval block's heading when the template sets none. */
 export const DEFAULT_APPROVAL_HEADING = "Approved By";
 
@@ -116,6 +115,7 @@ export const DEFAULT_APPROVAL_CAPTION: JSONContent = {
   ]
 };
 
+/** Block types a user may append, in menu order. */
 export const ADDABLE_BLOCK_TYPES = (
   Object.keys(BLOCK_META) as DocumentBlockType[]
 ).filter((type) => BLOCK_META[type].addable);
@@ -169,18 +169,6 @@ interface StoredTemplate {
   settings?: Partial<DocumentSettings> | null;
   headerSectionId?: string | null;
   footerSectionId?: string | null;
-}
-
-/**
- * Migrate a stored template's block list to the current format version. Today
- * v1 is the only version, so this is a pass-through — but it's the single seam
- * where future shape changes get upgraded on read.
- */
-function migrateBlocks(
-  blocks: DocumentBlock[],
-  _from: number
-): DocumentBlock[] {
-  return blocks;
 }
 
 /**
@@ -253,9 +241,7 @@ export function resolveTemplate(
       : fallback.footerSectionId;
 
   const formatVersion = CURRENT_TEMPLATE_FORMAT_VERSION;
-  const storedBlocks = stored.blocks
-    ? migrateBlocks(stored.blocks, stored.formatVersion ?? 1)
-    : stored.blocks;
+  const storedBlocks = stored.blocks;
 
   if (!storedBlocks || storedBlocks.length === 0) {
     return {
@@ -329,7 +315,6 @@ export interface DocumentCatalogEntry {
   type: DocumentTemplateType;
   label: string;
   group: DocumentGroup;
-  supported: boolean;
 }
 
 /** Every document users can browse in the customizer picker. */
@@ -337,13 +322,8 @@ export const DOCUMENT_CATALOG: DocumentCatalogEntry[] =
   DOCUMENT_TEMPLATE_TYPES.map((type) => ({
     type,
     label: DOCUMENT_DEFINITIONS[type].label,
-    group: DOCUMENT_DEFINITIONS[type].group,
-    supported: true
+    group: DOCUMENT_DEFINITIONS[type].group
   }));
-
-export function getDocumentLabel(documentType: DocumentTemplateType): string {
-  return DOCUMENT_DEFINITIONS[documentType].label;
-}
 
 /** Which extension blocks a document supports (defaults to "all"). */
 export function extensionSupport(

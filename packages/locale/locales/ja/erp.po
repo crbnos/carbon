@@ -31108,9 +31108,6 @@ msgstr "何かがうまくいきませんでした"
 msgid "Something went wrong. Please try again."
 msgstr "何か問題が発生しました。もう一度お試しください。"
 
-msgid "Soon"
-msgstr "もうすぐ"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "すべての材料で最も早い使用期限が完成品を決定します。"
 

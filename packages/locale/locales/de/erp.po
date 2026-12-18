@@ -31108,9 +31108,6 @@ msgstr "Etwas ist schiefgelaufen"
 msgid "Something went wrong. Please try again."
 msgstr "Etwas ist schief gelaufen. Bitte versuchen Sie es erneut."
 
-msgid "Soon"
-msgstr "Bald"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "Früheste Verfallsdatum über alle Materialien bestimmt das Fertigprodukt."
 

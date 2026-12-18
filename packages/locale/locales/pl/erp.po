@@ -31108,9 +31108,6 @@ msgstr "Coś poszło nie tak"
 msgid "Something went wrong. Please try again."
 msgstr "Coś poszło nie tak. Spróbuj ponownie."
 
-msgid "Soon"
-msgstr "Wkrótce"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "Najwcześniejszy termin ważności na każdym materiale określa wyrób gotowy."
 

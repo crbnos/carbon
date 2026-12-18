@@ -31108,9 +31108,6 @@ msgstr "कुछ गलत हो गया"
 msgid "Something went wrong. Please try again."
 msgstr "कुछ गलत हो गया। कृपया पुनः प्रयास करें।"
 
-msgid "Soon"
-msgstr "जल्द ही"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "सबसे जल्दी समाप्त होने वाली सामग्री तैयार माल को निर्धारित करती है।"
 
