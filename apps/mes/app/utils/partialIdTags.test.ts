@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import {
+  containerCount,
+  fillRemarks,
+  linesMatch,
+  readCompletion,
+  splitIntoContainers
+} from "./partialIdTags";
+
+const lines = (quantities: number[]) =>
+  quantities.map((quantity) => ({ quantity }));
+
+describe("splitIntoContainers", () => {
+  it("splits a total into full containers and a smaller last one", () => {
+    expect(splitIntoContainers(1500, 400)).toEqual([400, 400, 400, 300]);
+  });
+
+  it("gives one container when it holds the whole total", () => {
+    expect(splitIntoContainers(300, 400)).toEqual([300]);
+  });
+
+  it.each([
+    [1500, 0],
+    [1500, Number.NaN],
+    [1500, -5],
+    [0, 400]
+  ])(
+    "gives no containers for a quantity that is not positive (%j, %j)",
+    (total, perContainer) => {
+      expect(splitIntoContainers(total, perContainer)).toEqual([]);
+    }
+  );
+
+  // 1.5 / 0.4 is 3.7499999999999996 and 0.9 / 0.3 is 3.0000000000000004 in
+  // floating point: a raw ceil would give the wrong count or a 0.0000…1 line.
+  it.each([
+    [1.5, 0.4, [0.4, 0.4, 0.4, 0.3]],
+    [0.9, 0.3, [0.3, 0.3, 0.3]]
+  ])(
+    "splits decimal quantities without float noise (%j at %j)",
+    (total, perContainer, expected) => {
+      expect(splitIntoContainers(total, perContainer)).toEqual(expected);
+    }
+  );
+
+  it("gives no lines past 200 containers, and says how many", () => {
+    expect(splitIntoContainers(1500, 1)).toEqual([]);
+    expect(containerCount(1500, 1)).toBe(1500);
+  });
+});
+
+describe("linesMatch", () => {
+  it("matches lines that add up to the total", () => {
+    expect(linesMatch(1500, lines([400, 400, 400, 300]))).toBe(true);
+  });
+
+  it.each([[[400, 400, 400, 250]], [[1500, 0]]])(
+    "refuses lines that do not add up, or hold 0 (%j)",
+    (quantities) => {
+      expect(linesMatch(1500, lines(quantities))).toBe(false);
+    }
+  );
+});
+
+describe("fillRemarks", () => {
+  it("fills the shared remarks only on lines the operator has not typed", () => {
+    expect(
+      fillRemarks(
+        [
+          { quantity: 400, remarks: "Bin 3", remarksEdited: true },
+          { quantity: 300, remarks: "", remarksEdited: false }
+        ],
+        "Deburred"
+      )
+    ).toEqual([
+      { quantity: 400, remarks: "Bin 3", remarksEdited: true },
+      { quantity: 300, remarks: "Deburred", remarksEdited: false }
+    ]);
+  });
+});
+
+describe("readCompletion", () => {
+  it.each([
+    [
+      { completed: true, redirectTo: "/x/operations" },
+      { status: "logged", redirectTo: "/x/operations" }
+    ],
+    [
+      { completed: true, redirectTo: null },
+      { status: "logged", redirectTo: null }
+    ],
+    [
+      { success: false, message: "x" },
+      { status: "failed", message: "x" }
+    ],
+    [undefined, { status: "unknown" }],
+    [{}, { status: "unknown" }],
+    [[], { status: "unknown" }]
+  ])("reads each answer of the complete action (%j)", (answer, expected) => {
+    expect(readCompletion(answer)).toEqual(expected);
+  });
+});

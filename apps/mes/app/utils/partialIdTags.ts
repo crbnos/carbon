@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { equals, RoundingMode, round } from "@carbon/database/precision";
+
+/** The most tags one log saves. The tag route refuses more. */
+export const MAX_PARTIAL_ID_TAGS = 200;
+
+export type PartialIdTagLine = {
+  quantity: number;
+  remarks: string;
+  /** The operator typed this line's remarks, so the shared box leaves it. */
+  remarksEdited: boolean;
+};
+
+/** How many containers `total` fills at `perContainer` each; 0 when either is not a positive number. */
+export function containerCount(total: number, perContainer: number): number {
+  if (!(total > 0) || !(perContainer > 0)) return 0;
+  if (!Number.isFinite(total) || !Number.isFinite(perContainer)) return 0;
+  // Round the ratio first: 0.9 / 0.3 is 3.0000000000000004 in floating point.
+  return round(round(total / perContainer), 0, RoundingMode.Up);
+}
+
+/** Each container's quantity; the last takes the remainder. None past MAX_PARTIAL_ID_TAGS. */
+export function splitIntoContainers(
+  total: number,
+  perContainer: number
+): number[] {
+  const count = containerCount(total, perContainer);
+  if (count === 0 || count > MAX_PARTIAL_ID_TAGS) return [];
+  return Array.from({ length: count }, (_, index) =>
+    index < count - 1 ? perContainer : round(total - perContainer * (count - 1))
+  );
+}
+
+export function linesTotal(
+  lines: Pick<PartialIdTagLine, "quantity">[]
+): number {
+  return round(lines.reduce((sum, line) => sum + line.quantity, 0));
+}
+
+/** Every line holds a positive quantity, and together they make `total`. */
+export function linesMatch(
+  total: number,
+  lines: Pick<PartialIdTagLine, "quantity">[]
+): boolean {
+  return (
+    lines.length > 0 &&
+    lines.every((line) => line.quantity > 0) &&
+    equals(linesTotal(lines), total)
+  );
+}
+
+/** The shared remarks, on every line whose own remarks the operator has not typed. */
+export function fillRemarks(
+  lines: PartialIdTagLine[],
+  remarks: string
+): PartialIdTagLine[] {
+  return lines.map((line) =>
+    line.remarksEdited ? line : { ...line, remarks }
+  );
+}
+
+export type CompletionResult =
+  | { status: "logged"; redirectTo: string | null }
+  | { status: "failed"; message: string }
+  | { status: "unknown" };
+
+/** What the complete action answered to a dialog that sent `returnResult`. */
+export function readCompletion(data: unknown): CompletionResult {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    return { status: "unknown" };
+  }
+  const answer = data as {
+    completed?: unknown;
+    redirectTo?: unknown;
+    success?: unknown;
+    message?: unknown;
+  };
+  if (answer.completed === true) {
+    return {
+      status: "logged",
+      redirectTo:
+        typeof answer.redirectTo === "string" ? answer.redirectTo : null
+    };
+  }
+  if (answer.success === false) {
+    return {
+      status: "failed",
+      message: typeof answer.message === "string" ? answer.message : ""
+    };
+  }
+  return { status: "unknown" };
+}
