@@ -173,6 +173,22 @@ describe("sign-out", () => {
     for (const cookie of cleared) expect(cookie).toMatch(/Max-Age=0/i);
   });
 
+  // A browser sends every name in its jar, and a Set-Cookie cannot carry some
+  // of them. Sign-out is how a stuck station gets out: it must not fail there.
+  it.each(["console-pin-a b", "console-pin-é"])(
+    "clears the other pin-ins past a cookie named %j, which cannot be set",
+    async (name) => {
+      const browser = await pinnedBrowser();
+      const cleared = await clearConsolePinIns(
+        requestWithCookie(`${name}=1; ${browser.headers.get("Cookie")}`)
+      );
+      expect(cleared.map((cookie) => cookie.split("=")[0]).sort()).toEqual([
+        `console-pin-${companyId}`,
+        "console-pin-company-2"
+      ]);
+    }
+  );
+
   it("ends the pin-in together with the session", async () => {
     const { destroyAuthSession } = await import("./session.server");
     const response = await destroyAuthSession(await pinnedBrowser());
