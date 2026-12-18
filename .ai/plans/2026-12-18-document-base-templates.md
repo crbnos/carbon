@@ -36,7 +36,7 @@ Phase 1 — the template editor (PR 1)
 - [x] Task 8: Store only changed texts, check the lock first, insert variables at the cursor
 - [x] Task 9: Check the record's module on a picked-record preview (needs D6)
 - [x] Task 10: Delete dead code and duplicate defaults
-- [ ] Task 11: Make the specs and the guide match the code
+- [x] Task 11: Make the specs and the guide match the code
 - [ ] Task 12: Verify phase 1
 
 Phase 2 — the service estimate, ENG-480 (PR 2)
