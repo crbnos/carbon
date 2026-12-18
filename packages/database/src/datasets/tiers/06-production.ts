@@ -190,6 +190,7 @@ export async function runTier6(ctx: Ctx): Promise<void> {
   }
   await seedPickingLists(ctx, data);
   await seedMaterialRequests(ctx, data);
+  await seedPartialIdTags(ctx, data);
 }
 
 // The interceptor reserves ONE entity for the whole job quantity. A serial job
@@ -827,5 +828,68 @@ async function seedMaterialRequests(
       dismissedReason: spec.dismissedReason ?? null,
       ...(spec.status === "Open" ? {} : closedYesterday(ctx, spec.status))
     });
+  }
+}
+
+/**
+ * Partial ID tags made yesterday at a root operation: one row per container,
+ * "n of N" in order, of the job's part and unit, as the MES saves them. The
+ * trigger gives each its PT number. A voided container was voided later that
+ * day by the applying user, and says who and when as the MES void does.
+ */
+async function seedPartialIdTags(
+  ctx: Ctx,
+  data: ProductionData
+): Promise<void> {
+  if (data.partialIdTags.length === 0) return;
+  ctx.log(`partial ID tags — ${data.partialIdTags.length}`);
+  const createdAt = resolveTimestamp(ctx.anchor, -1, "14:30:00");
+  const voidedAt = resolveTimestamp(ctx.anchor, -1, "15:10:00");
+
+  for (const spec of data.partialIdTags) {
+    const jobId = need(ctx.refs.documents, `job:${spec.job}`);
+    const [job] = await rows<{
+      itemId: string;
+      unitOfMeasureCode: string | null;
+    }>(
+      ctx.client,
+      `SELECT "itemId", "unitOfMeasureCode" FROM "job"
+       WHERE id = $1 AND "companyId" = $2`,
+      [jobId, ctx.companyId]
+    );
+    if (!job) {
+      throw new Error(
+        `Seed: partial ID tags name job "${spec.job}", not seeded`
+      );
+    }
+    const operation = rootOperationAt(
+      await rootOperations(ctx, jobId),
+      spec.operationOrder,
+      `partial ID tags on job "${spec.job}"`
+    );
+    const voided = new Set(spec.voided ?? []);
+    for (const [index, quantity] of spec.quantities.entries()) {
+      const containerNumber = index + 1;
+      await insertRow(ctx, "partialIdTag", {
+        jobId,
+        jobOperationId: operation.id,
+        itemId: job.itemId,
+        unitOfMeasureCode: job.unitOfMeasureCode,
+        quantity,
+        containerNumber,
+        containerCount: spec.quantities.length,
+        remarks: spec.remarks ?? null,
+        createdAt,
+        ...(voided.has(containerNumber)
+          ? {
+              status: "Void",
+              voidedBy: ctx.userId,
+              voidedAt,
+              updatedBy: ctx.userId,
+              updatedAt: voidedAt
+            }
+          : {})
+      });
+    }
   }
 }

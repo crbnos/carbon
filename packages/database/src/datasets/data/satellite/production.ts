@@ -7,6 +7,7 @@ import type {
   GenealogyInputSpec,
   JobSpec,
   MaterialRequestSpec,
+  PartialIdTagSpec,
   PickingListSpec,
   ProductionData,
   ProductionRecordInputSpec,
@@ -555,6 +556,23 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   }
 ];
 
+/** One log split into containers, and one tag voided after a miscount. */
+export const PARTIAL_ID_TAGS: PartialIdTagSpec[] = [
+  {
+    job: "floor-eps-pcb",
+    operationOrder: 1,
+    quantities: [2, 2],
+    remarks: "ESD bags"
+  },
+  {
+    job: "floor-eps-pcb",
+    operationOrder: 1,
+    quantities: [4],
+    remarks: "Miscount, retagged",
+    voided: [1]
+  }
+];
+
 export const satelliteProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
@@ -581,5 +599,6 @@ export const satelliteProduction: ProductionData = {
     triggeredAtOperationOrder: 2
   },
   pickingLists: PICKING_LISTS,
-  materialRequests: MATERIAL_REQUESTS
+  materialRequests: MATERIAL_REQUESTS,
+  partialIdTags: PARTIAL_ID_TAGS
 };

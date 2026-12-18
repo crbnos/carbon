@@ -7,6 +7,7 @@ import type {
   GenealogyInputSpec,
   JobSpec,
   MaterialRequestSpec,
+  PartialIdTagSpec,
   PickingListSpec,
   ProductionData,
   ProductionRecordInputSpec,
@@ -555,6 +556,23 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   }
 ];
 
+/** One log split into containers, and one tag voided after a miscount. */
+export const PARTIAL_ID_TAGS: PartialIdTagSpec[] = [
+  {
+    job: "floor-flange",
+    operationOrder: 1,
+    quantities: [6, 6],
+    remarks: "Deburred, bagged"
+  },
+  {
+    job: "floor-flange",
+    operationOrder: 1,
+    quantities: [12],
+    remarks: "Miscount, retagged",
+    voided: [1]
+  }
+];
+
 export const precisionProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
@@ -581,5 +599,6 @@ export const precisionProduction: ProductionData = {
     triggeredAtOperationOrder: 2
   },
   pickingLists: PICKING_LISTS,
-  materialRequests: MATERIAL_REQUESTS
+  materialRequests: MATERIAL_REQUESTS,
+  partialIdTags: PARTIAL_ID_TAGS
 };
