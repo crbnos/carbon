@@ -2388,3 +2388,11 @@ export const productionRecordActionValidator = z
       });
     }
   });
+
+/**
+ * The input a shop-floor write takes to name its operator: with an API key,
+ * the employee who did the work (`floorContext`).
+ */
+export const floorOperatorInput = {
+  employeeId: z.string().min(1).optional()
+};

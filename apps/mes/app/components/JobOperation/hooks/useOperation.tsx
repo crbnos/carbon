@@ -161,7 +161,7 @@ export function useOperation({
       if (op === "DELETE") {
         if (ids.includes(operation.id)) {
           toast.error("This operation has been deleted");
-          window.location.href = path.to.operations;
+          window.location.href = path.to.authenticatedRoot;
         }
         return;
       }

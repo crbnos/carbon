@@ -123,7 +123,9 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(request, {
+    "mes.service": "View"
+  });
   const { jobId } = params;
   if (!jobId) throw new Error("Service job is required");
 
@@ -186,7 +188,9 @@ const TECHNICIAN_FIELDS = ["findings", "resolution", "repairable"] as const;
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  const { companyId, userId } = await authorize(request, {
+    "mes.service": "View"
+  });
   const { jobId } = params;
   if (!jobId) {
     return data(

@@ -15,6 +15,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { z } from "zod";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggleGroup } from "~/components/SettingToggle";
 import {
   forecastConsumptionValidator,
   mrpScheduleValidator,
@@ -25,12 +26,12 @@ import {
 } from "~/modules/settings/settings.models";
 import { getItemPostingGroupResponsibilities } from "~/modules/settings/settings.service";
 import {
-  CalendarWeeksCard,
+  CalendarWeeksToggle,
   ForecastConsumptionCard,
   MrpScheduleCard,
   PlanningHorizonCard,
-  PlanningPurchaseOrderApprovalCard,
-  ReorderPointFromStockCard,
+  PlanningPurchaseOrderApprovalToggle,
+  ReorderPointFromStockToggle,
   RescheduleToleranceCard,
   ResponsibleEmployeeCard,
   WeekStartDayCard
@@ -233,16 +234,20 @@ export default function PlanningSettingsRoute() {
           backwardPeriods={forecastConsumptionBackwardPeriods}
           forwardPeriods={forecastConsumptionForwardPeriods}
         />
-        <ReorderPointFromStockCard
-          planReorderPointItemsFromStock={planReorderPointItemsFromStock}
-        />
-        <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
+        <SettingToggleGroup>
+          <ReorderPointFromStockToggle
+            planReorderPointItemsFromStock={planReorderPointItemsFromStock}
+          />
+          <CalendarWeeksToggle useCalendarWeeks={useCalendarWeeks} />
+        </SettingToggleGroup>
         <WeekStartDayCard planningWeekStartDay={planningWeekStartDay} />
-        <PlanningPurchaseOrderApprovalCard
-          skipApprovalForPlanningPurchaseOrders={
-            skipApprovalForPlanningPurchaseOrders
-          }
-        />
+        <SettingToggleGroup>
+          <PlanningPurchaseOrderApprovalToggle
+            skipApprovalForPlanningPurchaseOrders={
+              skipApprovalForPlanningPurchaseOrders
+            }
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Ownership</Trans>

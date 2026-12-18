@@ -4,8 +4,8 @@
 
 import {
   anyOf,
-  MODULES,
-  type ModuleId,
+  ERP_MODULES,
+  type ErpModuleId,
   pageOfUrl,
   pagesOf
 } from "@carbon/database/access";
@@ -52,7 +52,7 @@ type ModuleLink = Authenticated<NavItem> & { key: string; opensOn: string };
  * Names stay here: Lingui translates only strings the macro sees.
  */
 function useModuleLinks(): Record<
-  ModuleId,
+  ErpModuleId,
   Omit<ModuleLink, "key" | "opensOn"> & { indexPicksPage?: true }
 > {
   const { t } = useLingui();
@@ -126,10 +126,10 @@ function useModuleLinks(): Record<
 }
 
 /** Each module's translated name, as its nav entry shows it. */
-export function useModuleNames(): Record<ModuleId, string> {
+export function useModuleNames(): Record<ErpModuleId, string> {
   return Object.fromEntries(
     Object.entries(useModuleLinks()).map(([id, link]) => [id, link.name])
-  ) as Record<ModuleId, string>;
+  ) as Record<ErpModuleId, string>;
 }
 
 type ModulePreference = {
@@ -173,7 +173,7 @@ function usePermittedModules(): {
   const { t } = useLingui();
   const modulePreferences = useModulePreferences();
 
-  const permitted = MODULES.filter(({ id }) =>
+  const permitted = ERP_MODULES.filter(({ id }) =>
     permissions.has(anyOf(pagesOf(id), "View"))
   ).map(({ id }): ModuleLink => {
     const { indexPicksPage, ...link } = links[id];

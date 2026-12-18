@@ -18,17 +18,22 @@ export const flashClientMiddleware: MiddlewareFunction<
 
   const rootData = data?.root;
   if (rootData?.type === "data" && rootData.result) {
-    const result = (rootData.result as Record<string, unknown>)
-      .result as Result | null;
-    if (result?.success === true) {
-      toast.success(result.message, { description: result.description });
-    } else if (result?.message) {
-      toast.error(result.message, {
-        description:
-          result.description ?? errorDescription(result.message, result.reason)
-      });
-    }
+    toastResult(
+      (rootData.result as Record<string, unknown>).result as Result | null
+    );
   }
 
   return data;
 };
+
+/** Shows a flash result as a success or error toast. Browser only. */
+export function toastResult(result: Result | null | undefined) {
+  if (result?.success === true) {
+    toast.success(result.message, { description: result.description });
+  } else if (result?.message) {
+    toast.error(result.message, {
+      description:
+        result.description ?? errorDescription(result.message, result.reason)
+    });
+  }
+}

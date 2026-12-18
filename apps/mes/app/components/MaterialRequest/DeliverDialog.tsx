@@ -22,6 +22,7 @@ import {
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
 import { LuPlus, LuScanLine } from "react-icons/lu";
+import { useCanAdjustInventory } from "#/hooks/useAllowedQueues";
 import type {
   MaterialRequestBin,
   MaterialRequestForDelivery
@@ -218,7 +219,9 @@ function OpenDelivery({
     isScanning: draws && !isAddingStock
   });
   const formId = `deliver-${target.id}`;
-  const showsAddStock = stockItem !== null && !isAddingStock;
+  const canAdjustInventory = useCanAdjustInventory();
+  const showsAddStock =
+    canAdjustInventory && stockItem !== null && !isAddingStock;
 
   return (
     <>

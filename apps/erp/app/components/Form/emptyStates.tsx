@@ -4,10 +4,10 @@
 
 import {
   anyOf,
+  type ErpModuleId,
   type Gate,
   type GateLevel,
   ITEM_PAGES,
-  type ModuleId,
   moduleOf,
   pageOfUrl
 } from "@carbon/database/access";
@@ -348,7 +348,8 @@ export const useEmptyState = (
   const copy = useEntityCopy(entity);
   const moduleNames = useModuleNames();
   const page = pageOfUrl(copy.route);
-  const module = moduleOf(page ?? "") as ModuleId;
+  // An ERP route URL: `pageOfUrl` never maps to an MES page.
+  const module = moduleOf(page ?? "") as ErpModuleId;
   const gate =
     copy.gate ?? (page ? { [page]: copy.level ?? "Create" } : undefined);
 

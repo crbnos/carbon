@@ -48,6 +48,7 @@ import {
 } from "#/services/material-request.service";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
+import { QUEUES } from "#/utils/queues";
 
 const logger = getLogger("mes", "material-requests");
 
@@ -97,9 +98,10 @@ const noRequests = {
 };
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "inventory.pickingLists": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    QUEUES.materialRequests.gate
+  );
   const status = statusOf(request);
   const locationId = context.get(userContext)?.locationId;
   if (!locationId) return { ...noRequests, status, noLocation: true };

@@ -35,6 +35,7 @@ import type {
 import type { Handle } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: [
@@ -56,7 +57,8 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, userId } = await authorize(request, {});
+  const { companyId, permissions, userId } = await authorize(request, {});
+  const inspections = queueOrHome("inspections", permissions, companyId);
 
   const { id } = params;
   if (!id) throw new Error("Inspection ID is required");
@@ -77,7 +79,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: scoped.error
     });
     throw redirect(
-      path.to.inspections,
+      inspections,
       await flash(request, error(scoped.error, "Failed to fetch inspection"))
     );
   }
@@ -92,7 +94,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ) {
       throw redirect(path.to.inspection(scoped.data.sourceDocumentLineId));
     }
-    throw redirect(path.to.inspections);
+    throw redirect(inspections);
   }
 
   // A serial receipt lot that inspects every unit has nothing to choose: each
@@ -117,7 +119,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const inspectionResult = await getInspection(serviceRole, id);
   if (inspectionResult.error || !inspectionResult.data) {
     throw redirect(
-      path.to.inspections,
+      inspections,
       await flash(
         request,
         error(inspectionResult.error, "Failed to fetch inspection")

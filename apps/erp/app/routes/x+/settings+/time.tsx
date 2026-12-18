@@ -219,11 +219,7 @@ export default function TimeSettingsRoute() {
               <Boolean
                 name="timeCardEnabled"
                 label={t`Track work shifts`}
-                description={
-                  companySettings.timeCardEnabled
-                    ? t`Work shift tracking is active.`
-                    : t`Enable to start tracking work shifts.`
-                }
+                description={t`Employees clock in and out of their shifts.`}
                 bordered
                 isDisabled={timeCardFetcher.state !== "idle"}
                 onChange={(checked) =>

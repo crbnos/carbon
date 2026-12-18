@@ -12,6 +12,7 @@ export const CONSOLE_PIN_SOURCE_ID =
 
 let pendingChanges = 0;
 let channel: BroadcastChannel | null = null;
+let lastChangeStartedAt = 0;
 
 function announce(type: "start" | "end") {
   window.dispatchEvent(new Event(CONSOLE_PIN_PAUSE_EVENTS[type]));
@@ -23,6 +24,7 @@ function announce(type: "start" | "end") {
 
 /** Stop operator heartbeats before a PIN action can change the cookie. */
 export function beginConsolePinChange() {
+  lastChangeStartedAt = Date.now();
   if (pendingChanges++ === 0) {
     announce("start");
   }
@@ -34,4 +36,13 @@ export function beginConsolePinChange() {
       announce("end");
     }
   };
+}
+
+/**
+ * Whether a PIN action started after the shell last loaded. Its own reload of
+ * the shell is lost when the page on screen refuses the new person and
+ * redirects, so the navigation that follows must load the shell instead.
+ */
+export function consolePinChangedSince(shellLoadedAt: number) {
+  return lastChangeStartedAt >= shellLoadedAt;
 }

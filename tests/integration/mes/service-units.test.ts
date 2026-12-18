@@ -50,12 +50,16 @@ async function rental(db: Rental["db"]) {
   return f;
 }
 
-/** A technician who may create service jobs, with no customer asset or
- *  rental agreement access. */
+/** A technician who may create service jobs and open the MES Service
+ *  screen, with no customer asset or rental agreement access. */
 async function technician(f: Rental) {
   return employeeSession(
     { db: f.db, companyId: f.companyId, groupId: f.ctx.companyGroupId },
-    [{ module: "Service", page: "service.jobs", level: "Create" }]
+    [
+      { module: "Service", page: "service.jobs", level: "Create" },
+      // The MES Service screen, which its New Job form sits under.
+      { module: "Mes", page: "mes.service", level: "View" }
+    ]
   );
 }
 

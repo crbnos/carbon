@@ -4,18 +4,22 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import {
+  ADJUST_INVENTORY_GATE,
   insertManualInventoryAdjustment,
   inventoryAdjustmentValidator
 } from "#/services/inventory.service";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
-  const serviceRole = await getCarbonServiceRole();
+  // The acting person's client, so the ERP posting checks their permission
+  // too: the service role passes every check.
+  const { client, companyId, userId } = await authorize(
+    request,
+    ADJUST_INVENTORY_GATE
+  );
 
   const formData = await request.formData();
   const validation = await validator(inventoryAdjustmentValidator).validate(
@@ -27,7 +31,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
   const { ...d } = validation.data;
 
-  const itemLedger = await insertManualInventoryAdjustment(serviceRole, {
+  const itemLedger = await insertManualInventoryAdjustment(client, {
     ...d,
     companyId,
     createdBy: userId

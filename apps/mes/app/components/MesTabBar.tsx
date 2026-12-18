@@ -8,8 +8,9 @@ import { useEffect, useState } from "react";
 import { LuMenu } from "react-icons/lu";
 import { useLocation } from "react-router";
 import { path } from "#/utils/path";
-import type { QueueKey } from "./AppSidebar";
-import { QUEUES, queuePath, useQueueTitles } from "./AppSidebar";
+import type { QueueKey } from "#/utils/queues";
+import { QUEUE_KEYS, QUEUES, queuePath } from "#/utils/queues";
+import { useAllowedQueueLinks, useQueueTitles } from "./AppSidebar";
 
 const TAB_KEYS: QueueKey[] = [
   "operations",
@@ -23,9 +24,11 @@ const TAB_KEYS: QueueKey[] = [
 const MORE_PATHS: string[] = [path.to.timeCardPage];
 
 // Exact paths: `/x/picking/:id` shares the Picking prefix but is a pushed page.
+// `/x` renders only for someone with no queue: More is their way out.
 const ROOT_PATHS = new Set([
-  ...QUEUES.map((queue) => queuePath(queue.to)),
-  path.to.timeCardPage
+  ...QUEUE_KEYS.map((key) => queuePath(QUEUES[key].to)),
+  path.to.timeCardPage,
+  path.to.authenticatedRoot
 ]);
 
 const trimSlash = (pathname: string) => pathname.replace(/\/$/, "");
@@ -57,6 +60,7 @@ export function MesTabBar({
 }) {
   const { t } = useLingui();
   const titles = useQueueTitles();
+  const queues = useAllowedQueueLinks();
   const { pathname } = useLocation();
   const [isTyping, setIsTyping] = useState(false);
 
@@ -99,17 +103,19 @@ export function MesTabBar({
         isTyping && "hidden"
       )}
     >
-      {QUEUES.filter((queue) => TAB_KEYS.includes(queue.key)).map((queue) => (
-        <TabBarItem
-          key={queue.key}
-          to={queue.to}
-          icon={<queue.icon />}
-          label={titles[queue.key]}
-          isActive={current === queuePath(queue.to)}
-          count={counts[queue.key]}
-          pill
-        />
-      ))}
+      {queues
+        .filter((queue) => TAB_KEYS.includes(queue.key))
+        .map((queue) => (
+          <TabBarItem
+            key={queue.key}
+            to={queue.to}
+            icon={<queue.icon />}
+            label={titles[queue.key]}
+            isActive={current === queuePath(queue.to)}
+            count={counts[queue.key]}
+            pill
+          />
+        ))}
       <TabBarItem
         icon={<LuMenu />}
         label={t`More`}

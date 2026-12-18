@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  expect,
   faker,
   form,
   type Made,
@@ -47,7 +48,9 @@ export class Location extends TestRecord<Made<typeof create>> {
   readonly assert = {
     requiresStaffing: async () => {
       await this.app.goto("/x/settings/production");
-      await this.ui.sees("Staffing required");
+      await expect(
+        this.ui.switch(`Require staffing at ${this.made.name}`)
+      ).toBeChecked();
     }
   };
 }
