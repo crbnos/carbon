@@ -112262,6 +112262,267 @@ export default {
         tags: ["quoteMakeMethod"]
       }
     },
+    "/partialIdTag": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.partialIdTagId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.unitOfMeasureCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.containerNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.containerCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.remarks"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.voidedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.voidedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/partialIdTag"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["partialIdTag"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.partialIdTag"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["partialIdTag"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.partialIdTagId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.unitOfMeasureCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.containerNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.containerCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.remarks"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.voidedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.voidedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["partialIdTag"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.partialIdTagId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.unitOfMeasureCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.containerNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.containerCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.remarks"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.voidedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.voidedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.partialIdTag"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["partialIdTag"]
+      }
+    },
     "/purchaseOrders": {
       get: {
         parameters: [
@@ -200611,6 +200872,119 @@ export default {
       },
       type: "object"
     },
+    partialIdTag: {
+      required: [
+        "id",
+        "companyId",
+        "jobId",
+        "quantity",
+        "containerNumber",
+        "containerCount",
+        "status",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('pt'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        partialIdTagId: {
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `trackedEntity.id`.<fk table='trackedEntity' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        unitOfMeasureCode: {
+          format: "text",
+          type: "string"
+        },
+        containerNumber: {
+          format: "integer",
+          type: "integer"
+        },
+        containerCount: {
+          format: "integer",
+          type: "integer"
+        },
+        remarks: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          default: "Active",
+          enum: ["Active", "Void"],
+          format: 'public."partialIdTagStatus"',
+          type: "string"
+        },
+        voidedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        voidedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     purchaseOrders: {
       properties: {
         id: {
@@ -267505,6 +267879,129 @@ export default {
     },
     "rowFilter.quoteMakeMethod.version": {
       name: "version",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.partialIdTag": {
+      name: "partialIdTag",
+      description: "partialIdTag",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/partialIdTag"
+      }
+    },
+    "rowFilter.partialIdTag.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.partialIdTagId": {
+      name: "partialIdTagId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.jobOperationId": {
+      name: "jobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.unitOfMeasureCode": {
+      name: "unitOfMeasureCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.containerNumber": {
+      name: "containerNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.containerCount": {
+      name: "containerCount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.remarks": {
+      name: "remarks",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.voidedBy": {
+      name: "voidedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.voidedAt": {
+      name: "voidedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

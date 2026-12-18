@@ -201,6 +201,25 @@ const materialRequestReferences = and(
   )
 );
 
+/** Each row a tag names is in the tag's company: the foreign keys are single-column. */
+const partialIdTagReferences = and(
+  exists("job", "jobId", "employee", { sameCompany: true }),
+  or(
+    isNull("jobOperationId"),
+    exists("jobOperation", "jobOperationId", "employee", { sameCompany: true })
+  ),
+  or(
+    isNull("itemId"),
+    exists("item", "itemId", "employee", { sameCompany: true })
+  ),
+  or(
+    isNull("trackedEntityId"),
+    exists("trackedEntity", "trackedEntityId", "employee", {
+      sameCompany: true
+    })
+  )
+);
+
 /**
  * A project table, governed by the owning page's action (any employee reads) in its project's company.
  * `column` names the row's project, or its element with `via: "projectElement"`.
@@ -1215,6 +1234,19 @@ export const manifest = {
     delete: false
   }),
   part: company({ read: "employee" }),
+  // Any operator tags what they log. Only the server voids a tag.
+  partialIdTag: company({
+    read: "employee",
+    create: and(
+      owner("createdBy"),
+      inCompany("companyId", "employee"),
+      where<"partialIdTag">((eb) => eb("status", "=", "Active")),
+      isNull("voidedBy"),
+      isNull("voidedAt"),
+      partialIdTagReferences
+    ),
+    update: false
+  }),
   partner: company({ read: "employee" }),
   passkeyCredential: policies({ all: owner("userId") }),
   pauseReason: company({ read: "employee" }),

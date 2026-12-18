@@ -34,6 +34,7 @@ export const PAGES = [
       "productionEvent",
       "productionQuantity",
       "productionRecord",
+      "partialIdTag",
       "rework",
       "capacityReservation"
     ],

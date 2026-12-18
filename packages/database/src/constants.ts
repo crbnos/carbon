@@ -727,6 +727,7 @@ export const Constants = {
         "Outside Processing"
       ],
       parameterSource: ["Manual", "Sum", "Min", "Max", "Formula", "Item"],
+      partialIdTagStatus: ["Active", "Void"],
       partNumberDisplay: [
         "Ours First",
         "Theirs First",

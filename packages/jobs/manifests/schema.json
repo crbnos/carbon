@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261217193234",
+  "schemaVersion": "20261218125948",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-17T22:54:03.547Z",
+  "exportedAt": "2026-12-18T13:07:40.309Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -534,10 +534,10 @@
         "stepOrderPolicy",
         "requirePauseReason",
         "requireNextJob",
-        "defaultInvoiceBcc",
         "language",
         "dateFormat",
-        "numberFormat"
+        "numberFormat",
+        "defaultInvoiceBcc"
       ]
     },
     {
@@ -7330,6 +7330,31 @@
         "createdBy",
         "updatedAt",
         "updatedBy"
+      ]
+    },
+    {
+      "name": "partialIdTag",
+      "rows": 0,
+      "columns": [
+        "id",
+        "partialIdTagId",
+        "companyId",
+        "jobId",
+        "jobOperationId",
+        "itemId",
+        "trackedEntityId",
+        "quantity",
+        "unitOfMeasureCode",
+        "containerNumber",
+        "containerCount",
+        "remarks",
+        "status",
+        "voidedBy",
+        "voidedAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
