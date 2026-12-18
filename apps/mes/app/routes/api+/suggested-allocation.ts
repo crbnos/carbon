@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { suggestLotsAtLocation } from "@carbon/lib/production/material-issue";
+import { suggestLotsAtLocation } from "@carbon/lib/production/issue-lots.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 import { getJobOperationIssueScope } from "#/services/inventory.service";
