@@ -331,11 +331,25 @@ export function getTrackedReceiptQuantity(
     choice,
     quantity:
       choice.mode === "locked"
-        ? // A received unit that was scrapped in stock or put on hold since is
-          // no longer counted as finished, and the database refuses a
-          // completion below what the job received.
+        ? // Cumulative: a row counts for the units it finished, and for no
+          // less than the job received against it. A received unit that stock
+          // control scrapped or wrote off, or that Quality holds since, is no
+          // longer a finished unit. Left out, the job would complete at what
+          // it received, with the unit finished since still on the floor.
+          // The job's own total covers a receipt that no row carries.
           Math.max(
-            getFinishedQuantity(eligible, issuedEntityIds),
+            trackedEntities.reduce(
+              (total, entity) =>
+                total +
+                Math.max(
+                  !heldUnitIds.has(entity.id) &&
+                    isFinished(entity, issuedEntityIds)
+                    ? Number(entity.quantity)
+                    : 0,
+                  entity.received ?? 0
+                ),
+              0
+            ),
             receipts.quantityReceivedToInventory
           )
         : getDefaultSerialCompleteQuantity({
