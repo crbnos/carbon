@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Database, getLocationTimeZone } from "@carbon/database";
+import {
+  type Database,
+  fetchAllByIds,
+  getLocationTimeZone
+} from "@carbon/database";
 import { formatDocumentQuantity } from "@carbon/documents/utils";
 import {
   formatPartialIdTagStamp,
@@ -30,22 +34,40 @@ export async function loadPartialIdTagLabels(
   const { companyId } = args;
   // The customer's foreign key is named: unnamed, the select's type does not
   // resolve ("DeduplicateRelationships ... infinitely circular").
-  const { data: tags, error } = await client
-    .from("partialIdTag")
-    .select(
-      "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdAt, job(jobId, quantity, unitOfMeasureCode, locationId, customer!job_customerId_fkey(name)), item(readableIdWithRevision, name), trackedEntity(readableId), createdByUser:user!partialIdTag_createdBy_fkey(fullName)"
-    )
-    .in("id", args.ids)
-    .eq("companyId", companyId)
-    // A save's tags print in container order, the saves oldest first.
-    .order("createdAt")
-    .order("containerNumber");
-  if (error) {
-    logger.error("Failed to read the partial ID tags", { companyId, error });
+  const selectTags = (ids: string[]) =>
+    client
+      .from("partialIdTag")
+      .select(
+        "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdAt, job(jobId, quantity, unitOfMeasureCode, locationId, customer!job_customerId_fkey(name)), item(readableIdWithRevision, name), trackedEntity(readableId), createdByUser:user!partialIdTag_createdBy_fkey(fullName)"
+      )
+      .in("id", ids)
+      .eq("companyId", companyId)
+      .order("createdAt")
+      .order("containerNumber")
+      .order("id");
+  type TagRow = NonNullable<
+    Awaited<ReturnType<typeof selectTags>>["data"]
+  >[number];
+  // A download asks for up to 200 tags: in groups, so each `.in()` fits in
+  // the request URL.
+  const read = await fetchAllByIds<TagRow>(args.ids, selectTags);
+  if (read.error) {
+    logger.error("Failed to read the partial ID tags", {
+      companyId,
+      error: read.error
+    });
     throw new Error(
       `Failed to read the partial ID tags of company ${companyId}`
     );
   }
+  // A save's tags print in container order, the saves oldest first, across
+  // the groups. PostgREST answers every timestamp in UTC in one format, so the
+  // strings sort as the instants do.
+  const tags = read.data.sort(
+    (a, b) =>
+      (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
+      a.containerNumber - b.containerNumber
+  );
   if (tags.length === 0) return [];
 
   // The stamp is the job location's local time: one read per location.

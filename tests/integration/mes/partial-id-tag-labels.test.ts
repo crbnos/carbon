@@ -201,6 +201,45 @@ test("reads a void tag as void", async ({ client, company }) => {
   expect(labels.map((label) => label.status)).toEqual(["Void"]);
 });
 
+// A download asks for up to 200 tags, so the ids go to the database in
+// groups of 100; the order is the loader's, across the groups.
+test("reads more than 100 tags, the saves oldest first and each in container order", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const saved = (createdAt: string, count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      jobId: job.jobId,
+      itemId: company.assemblyId,
+      quantity: 1,
+      unitOfMeasureCode: "EA",
+      containerNumber: index + 1,
+      containerCount: count,
+      companyId: company.companyId,
+      createdBy: USER,
+      createdAt
+    }));
+  const later = saved("2026-12-18T20:00:00Z", 75);
+  const earlier = saved("2026-12-18T19:00:00Z", 75);
+  const rows = await company.db
+    .insertInto("partialIdTag")
+    .values([...later, ...earlier])
+    .returning("id")
+    .execute();
+  const laterIds = rows.slice(0, 75).map((row) => row.id);
+  const earlierIds = rows.slice(75).map((row) => row.id);
+
+  // Asked for the later save's last container first.
+  const labels = await labelsOf(
+    client,
+    company,
+    [...rows.map((row) => row.id)].reverse()
+  );
+
+  expect(labels.map((label) => label.id)).toEqual([...earlierIds, ...laterIds]);
+});
+
 test("reads no tag of another company", async ({
   client,
   company,

@@ -155,6 +155,10 @@ export const path = {
 
         return generatePath(url);
       },
+      partialIdTagLabelsPdf: (ids: string[]) =>
+        `${file}/partial-id-tag/labels.pdf?${new URLSearchParams({ ids: ids.join(",") })}`,
+      partialIdTagLabelsZpl: (ids: string[]) =>
+        `${file}/partial-id-tag/labels.zpl?${new URLSearchParams({ ids: ids.join(",") })}`,
       pickingListTravelersPdf: (
         id: string,
         { labelSize }: { labelSize?: string } = {}
