@@ -16,7 +16,15 @@ const coerceBoolean = z.preprocess(
 const XeroSettingsSchema = z.object({
   backfillCustomers: coerceBoolean.optional().default(true),
   backfillVendors: coerceBoolean.optional().default(true),
-  backfillItems: coerceBoolean.optional().default(true)
+  backfillItems: coerceBoolean.optional().default(true),
+  // Off unless turned on: a connection saved before files existed sends none.
+  sendAttachments: coerceBoolean.optional().default(false),
+  sendAttachmentsFrom: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date as YYYY-MM-DD")
+    .optional()
+    .or(z.literal(""))
 });
 
 export const Xero = defineIntegration({
@@ -58,6 +66,27 @@ export const Xero = defineIntegration({
       type: "switch" as const,
       required: false,
       value: true
+    },
+    {
+      name: "sendAttachments",
+      label: "Send files",
+      description:
+        "Send each sales invoice's PDF and each purchase invoice's files to the invoice or bill in Xero. A connection made before this setting existed needs one reconnect to Xero to allow files.",
+      group: "Files",
+      type: "switch" as const,
+      required: false,
+      value: false
+    },
+    {
+      name: "sendAttachmentsFrom",
+      label: "Earlier documents from",
+      description:
+        "YYYY-MM-DD. Send files for earlier documents sends the files of invoices and bills already in Xero dated on or after this day.",
+      group: "Files",
+      type: "text" as const,
+      required: false,
+      value: "",
+      visibleWhen: { field: "sendAttachments", equals: "true" }
     }
   ],
   schema: XeroSettingsSchema,
@@ -82,7 +111,11 @@ export const Xero = defineIntegration({
       // as at the day before the cutover (GET /Reports/TrialBalance). A tenant
       // connected before this scope was added gets a 401/403 there, surfaced as
       // "reconnect the integration" — no forced reconnect.
-      "accounting.reports.trialbalance.read"
+      "accounting.reports.trialbalance.read",
+      // Files on invoices and bills ("Send files"). A tenant connected before
+      // this scope was added keeps syncing documents; its files wait with
+      // ATTACHMENT_SCOPE_MISSING until it reconnects.
+      "accounting.attachments"
     ],
     tokenUrl: "https://login.xero.com/identity/connect/token"
   },
@@ -102,6 +135,14 @@ export const Xero = defineIntegration({
         "Send every Carbon record that has no Xero counterpart yet, for the entities selected above",
       endpoint:
         "/api/integrations/master-sync?provider=xero&direction=push-to-accounting"
+    },
+    {
+      id: "send-earlier-attachments",
+      label: "Send files for earlier documents",
+      description:
+        "Send the files of invoices and bills already in Xero, dated from the day set above. Files already in Xero are skipped",
+      endpoint: "/api/integrations/attachment-backfill?provider=xero",
+      enabledWhenSetting: "sendAttachments"
     }
   ]
 });

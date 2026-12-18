@@ -273,6 +273,16 @@ export const ENTITY_DEFINITIONS: Record<
     // Contact), so the vendor master must exist before the document.
     dependsOn: ["vendor"],
     supportedDirections: ["push-to-accounting"]
+  },
+  invoiceAttachments: {
+    label: "Invoice Files",
+    type: "transaction",
+    supportedDirections: ["push-to-accounting"]
+  },
+  billAttachments: {
+    label: "Bill Files",
+    type: "transaction",
+    supportedDirections: ["push-to-accounting"]
   }
 };
 
@@ -350,6 +360,18 @@ export const DEFAULT_SYNC_CONFIG: GlobalSyncConfig = {
     // `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`: defaultEnabled false.
     reimbursement: {
       enabled: false,
+      direction: "push-to-accounting",
+      owner: "carbon"
+    },
+    // Files go only while the company turns them on (`sendAttachments`,
+    // read by `isAttachmentSyncEnabled`); nothing enqueues them otherwise.
+    invoiceAttachments: {
+      enabled: true,
+      direction: "push-to-accounting",
+      owner: "carbon"
+    },
+    billAttachments: {
+      enabled: true,
       direction: "push-to-accounting",
       owner: "carbon"
     }
@@ -1046,7 +1068,12 @@ export const ProviderIntegrationMetadataSchema = z.object({
   // Integration-specific settings (e.g., default account codes for Xero)
   // These are stored at the top level of metadata and passed through to the provider
   defaultSalesAccountCode: z.string().optional(),
-  defaultPurchaseAccountCode: z.string().optional()
+  defaultPurchaseAccountCode: z.string().optional(),
+  // A key missing here is dropped by the parse and by the token refresh that
+  // writes the parsed config back. Unchecked: a value of another type reads as
+  // off (isAttachmentSyncEnabled) instead of failing the whole parse.
+  sendAttachments: z.unknown().optional(),
+  sendAttachmentsFrom: z.unknown().optional()
 });
 
 /**

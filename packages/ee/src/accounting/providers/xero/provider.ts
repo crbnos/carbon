@@ -900,6 +900,55 @@ export class XeroProvider implements BaseProvider, SupportsIncrementalPull {
   }
 
   /**
+   * The scopes the connection's access token was granted, from the token's
+   * own claims; null when the token does not say. A refresh keeps the grant,
+   * so an expired token answers as well as a fresh one.
+   */
+  getGrantedScopes(): string[] | null {
+    const { accessToken } = getOAuth2Credentials(this.auth.getCredentials());
+    return getXeroTokenScopes(accessToken);
+  }
+
+  /**
+   * The names of the files on a Xero invoice or bill
+   * (GET /Invoices/{id}/Attachments).
+   *
+   * @throws AccountingApiError when Xero refuses the read.
+   */
+  async listInvoiceAttachmentNames(invoiceId: string): Promise<string[]> {
+    const response = await this.request<{
+      Attachments?: { FileName?: string }[];
+    }>("GET", `/Invoices/${encodeURIComponent(invoiceId)}/Attachments`);
+    if (response.error) {
+      throwXeroApiError("list invoice attachments", response);
+    }
+    return (response.data?.Attachments ?? []).flatMap((attachment) =>
+      attachment.FileName ? [attachment.FileName] : []
+    );
+  }
+
+  /**
+   * Put a file on a Xero invoice or bill
+   * (PUT /Invoices/{id}/Attachments/{FileName}). A file of the same name is
+   * replaced, and the file is never shown to the customer online. Returns
+   * Xero's response for the caller to read a refusal from.
+   */
+  uploadInvoiceAttachment(
+    invoiceId: string,
+    file: { name: string; contentType: string; bytes: Uint8Array }
+  ): Promise<HttpResponse<unknown>> {
+    return this.request<unknown>(
+      "PUT",
+      `/Invoices/${encodeURIComponent(invoiceId)}/Attachments/${encodeURIComponent(file.name)}`,
+      {
+        // A Blob is a body fetch can send again: the 401 retry resends it.
+        body: new Blob([file.bytes as BlobPart], { type: file.contentType }),
+        headers: { "Content-Type": file.contentType }
+      }
+    );
+  }
+
+  /**
    * The trial balance as at `date` (YYYY-MM-DD), one row per account
    * (GET /Reports/TrialBalance). Needs the `accounting.reports.trialbalance.read`
    * scope; a token minted before Carbon requested it gets a 401/403, thrown
@@ -1353,4 +1402,32 @@ export function toXeroTaxRateOptions(
     }
     return options;
   });
+}
+
+/**
+ * The scopes in a Xero access token (a JWT whose `scope` claim is a list), or
+ * null when the token cannot be read. Read only to decide whether to try a
+ * call; Xero still checks the grant itself.
+ */
+export function getXeroTokenScopes(
+  accessToken: string | undefined
+): string[] | null {
+  const payload = accessToken?.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as { scope?: unknown };
+    if (Array.isArray(claims.scope)) {
+      return claims.scope.filter(
+        (scope): scope is string => typeof scope === "string"
+      );
+    }
+    if (typeof claims.scope === "string") {
+      return claims.scope.split(" ").filter(Boolean);
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
