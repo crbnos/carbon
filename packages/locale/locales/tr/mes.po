@@ -3752,6 +3752,9 @@ msgstr "Oturumu Kapat"
 msgid "Sign out instead"
 msgstr "Bunun yerine oturumu kapat"
 
+msgid "Sign out of this terminal"
+msgstr ""
+
 msgid "Sign-in code"
 msgstr "Giriş kodu"
 

@@ -3752,6 +3752,9 @@ msgstr "Sair"
 msgid "Sign out instead"
 msgstr "Sair da sessão em vez disso"
 
+msgid "Sign out of this terminal"
+msgstr ""
+
 msgid "Sign-in code"
 msgstr "Código de login"
 

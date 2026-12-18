@@ -3752,6 +3752,9 @@ msgstr "Se déconnecter"
 msgid "Sign out instead"
 msgstr "Se déconnecter plutôt"
 
+msgid "Sign out of this terminal"
+msgstr ""
+
 msgid "Sign-in code"
 msgstr "Code de connexion"
 

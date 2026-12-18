@@ -11,9 +11,10 @@ import { setConsolePinIn } from "@carbon/auth/console-pin.server";
 import { setConsoleDevice } from "@carbon/auth/session.server";
 import { setEmployeePin } from "@carbon/ee/console.server";
 import { userMiddleware } from "@mes/middleware/user";
+import { action as logoutAction } from "@mes/routes/_public+/logout";
 import { action as pinInAction } from "@mes/routes/x+/console.pin-in";
 import { action } from "@mes/routes/x+/console.toggle";
-import { leaveAfterPinIn } from "@mes/services/console-toggle";
+import { forgetTerminal, leaveAfterPinIn } from "@mes/services/console-toggle";
 import type { Company } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
@@ -432,5 +433,56 @@ describe("a request on a console terminal", () => {
       (thrown: unknown) => thrown
     );
     expect(outcome(refused)).toMatchObject({ status: 403, pinPad: true });
+  });
+});
+
+/** Signs out, from the picker (`forget`) or not; resolves to the response. */
+function signOut(cookie: string, forget: boolean) {
+  const url = new URL("/logout", "http://mes.test");
+  const body = new FormData();
+  if (forget) body.set(forgetTerminal.name, forgetTerminal.value);
+  return logoutAction({
+    params: {},
+    url,
+    pattern: "/logout",
+    context: {},
+    request: new Request(url, {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body
+    })
+  } as never);
+}
+
+/** What a sign-out did to the device cookie. */
+function deviceCookieOf(response: Response) {
+  const device = response.headers
+    .getSetCookie()
+    .find((cookie) => cookie.startsWith(`${DEVICE}=`));
+  if (!device) return "untouched";
+  return /Max-Age=0/i.test(device) ? "cleared" : "set";
+}
+
+describe("signing out at a terminal", () => {
+  test("from the picker forgets the terminal, so a station with no PIN is not stuck", async ({
+    db,
+    company
+  }) => {
+    await consoleModeOn(db, company);
+    const terminal = await station(db, company, { terminal: true, pin: false });
+
+    const response = await signOut(terminal.headers.Cookie, true);
+    expect(deviceCookieOf(response)).toBe("cleared");
+  });
+
+  test("a plain sign-out keeps the terminal, so the next sign-in starts in console mode", async ({
+    db,
+    company
+  }) => {
+    await consoleModeOn(db, company);
+    const terminal = await station(db, company, { terminal: true, pin: true });
+
+    const response = await signOut(terminal.headers.Cookie, false);
+    expect(deviceCookieOf(response)).toBe("untouched");
   });
 });

@@ -3752,6 +3752,9 @@ msgstr "로그아웃"
 msgid "Sign out instead"
 msgstr "대신 로그아웃"
 
+msgid "Sign out of this terminal"
+msgstr ""
+
 msgid "Sign-in code"
 msgstr "로그인 코드"
 

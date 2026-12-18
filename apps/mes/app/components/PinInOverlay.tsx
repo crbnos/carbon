@@ -26,13 +26,16 @@ import {
   LuCheck,
   LuLoader,
   LuLogOut,
+  LuPower,
   LuMonitorOff,
   LuSearch,
   LuX
 } from "react-icons/lu";
+import { Form, useNavigation } from "react-router";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import {
   type ConsoleToggleRefusal,
+  forgetTerminal,
   leaveAfterPinIn
 } from "#/services/console-toggle";
 import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
@@ -114,6 +117,7 @@ export function PinInOverlay({
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
+  const navigation = useNavigation();
   // The PIN pad is the station account's, for "Exit console mode".
   const [leaving, setLeaving] = useState(false);
   const [leaveRefusal, setLeaveRefusal] = useState<ConsoleToggleRefusal | null>(
@@ -513,6 +517,26 @@ export function PinInOverlay({
             <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
             <Trans>Exit console mode</Trans>
           </Button>
+          {/* Ends the station's session and forgets the terminal: the way out
+              for a station with no PIN to exit by. */}
+          <Form method="post" action={path.to.logout} className="w-full">
+            <input
+              type="hidden"
+              name={forgetTerminal.name}
+              value={forgetTerminal.value}
+            />
+            <Button
+              type="submit"
+              variant="ghost"
+              size="md"
+              className="w-full text-muted-foreground"
+              disabled={changingPin}
+              isLoading={navigation.formAction === path.to.logout}
+            >
+              <LuPower className="mr-2 h-4 w-4" aria-hidden />
+              <Trans>Sign out of this terminal</Trans>
+            </Button>
+          </Form>
         </div>
       </div>
     </div>

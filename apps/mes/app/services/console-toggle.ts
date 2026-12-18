@@ -20,6 +20,16 @@ export type ConsoleToggle =
  */
 export const leaveAfterPinIn = { name: "then", value: "leaveConsole" } as const;
 
+/**
+ * Marks the picker's "Sign out of this terminal": `logout` also forgets that
+ * the browser is a terminal, so getting back in needs a full sign-in, which
+ * starts outside console mode. A station with no PIN to leave by gets out this way.
+ */
+export const forgetTerminal = {
+  name: "forgetTerminal",
+  value: "true"
+} as const;
+
 /** Why console.toggle refused, as a stable code the switch words (`useConsoleToggleRefusalText`). */
 export type ConsoleToggleRefusal =
   | "otherTerminal"
