@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
-import type { DocumentTemplate } from "../template";
+import type { DocumentTemplate, LabelLogoBlock } from "../template";
 import { resolveTemplate } from "../template";
 
 export interface ResolvedLabelLogo {
@@ -34,6 +34,18 @@ export async function resolveLabelLogo(
   );
   if (!logoBlock || logoBlock.type !== "labelLogo") return null;
   const { variant, crop } = logoBlock;
+  return resolveCompanyLabelLogo(company, labelSize, { variant, crop });
+}
+
+/** The company logo for a label, with no template check: a fixed layout shows it whenever it is set. */
+export async function resolveCompanyLabelLogo(
+  company: { logoLight?: string | null; logoLightIcon?: string | null } | null,
+  labelSize: LabelSize,
+  {
+    variant = "mark",
+    crop
+  }: { variant?: "mark" | "icon"; crop?: LabelLogoBlock["crop"] } = {}
+): Promise<ResolvedLabelLogo | null> {
   const color =
     variant === "icon"
       ? (company?.logoLightIcon ?? company?.logoLight)

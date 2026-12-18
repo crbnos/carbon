@@ -24,6 +24,7 @@ import { SAMPLE_JOB_TRAVELER } from "./jobTraveler.samples";
 import JobTravelerPDF, { JobTravelerPageContent } from "./JobTravelerPDF";
 import KanbanLabelPDF from "./KanbanLabelPDF";
 import PackingSlipPDF from "./PackingSlipPDF";
+import PartialIdTagPDF from "./PartialIdTagPDF";
 import { DOCUMENT_PDFS } from "./preview-documents";
 import ProductionRecordPDF from "./ProductionRecordPDF";
 import ProductLabelPDF from "./ProductLabelPDF";
@@ -91,6 +92,7 @@ export {
   JobTravelerPDF,
   KanbanLabelPDF,
   PackingSlipPDF,
+  PartialIdTagPDF,
   ProductionRecordPDF,
   ProductLabelPDF,
   ProjectReaderPDF,

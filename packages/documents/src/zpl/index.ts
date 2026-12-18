@@ -3,17 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { generateKanbanLabelZPL } from "./KanbanLabelZPL";
+import { generatePartialIdTagZPL } from "./PartialIdTagZPL";
 import { generateProductLabelZPL } from "./ProductLabelZPL";
 import { generateStorageUnitLabelZPL } from "./StorageUnitLabelZPL";
 
 export type { KanbanLabelAction, KanbanLabelItem } from "./KanbanLabelZPL";
 export { canHoldKanbanLabel, kanbanLabelCode } from "./KanbanLabelZPL";
+export type { PartialIdTagLabelItem } from "./PartialIdTagZPL";
+export { formatPartialIdTagStamp, partialIdTagUrl } from "./PartialIdTagZPL";
 export type { StorageUnitLabelItem } from "./StorageUnitLabelZPL";
 export { generateTestLabelZPL } from "./TestLabelZPL";
 export type { ZplLabelGeometry } from "./utils";
 export { getZplLabelGeometry, zplFieldData, zplLabelHeader } from "./utils";
 export {
   generateKanbanLabelZPL,
+  generatePartialIdTagZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL
 };

@@ -3,4 +3,4 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 export type { ResolvedLabelLogo } from "./labelLogo";
-export { resolveLabelLogo } from "./labelLogo";
+export { resolveCompanyLabelLogo, resolveLabelLogo } from "./labelLogo";
