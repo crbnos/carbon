@@ -11,3 +11,14 @@ export const loader: LoaderFunction = async ({ request }) => {
 };
 
 export const middleware = [redirectBeforeLoaders(loader)];
+
+/**
+ * Never shown: the loader redirects. Without a component React Router serves
+ * `/x` as a resource route, so a shell that fails here (a console operator's
+ * session) returns a plain-text 500 with no way out. With one, it renders the
+ * root error screen and its "sign out". `/`, the installed app and "return
+ * home" all land on `/x`.
+ */
+export default function XIndexRoute() {
+  return null;
+}
