@@ -305,7 +305,10 @@ export const nonScrapQuantityValidator = baseQuantityValidator;
  * The completed quantity the page showed; the route skips a stale completion.
  */
 export const completeQuantityValidator = nonScrapQuantityValidator.extend({
-  expectedQuantityComplete: zfd.numeric(z.number().min(0).optional())
+  expectedQuantityComplete: zfd.numeric(z.number().min(0).optional()),
+  // The partial ID tags dialog stays open after the log, so it asks for the
+  // result instead of a redirect.
+  returnResult: zfd.checkbox({ trueValue: "true" })
 });
 
 export const scrapQuantityValidator = baseQuantityValidator.extend({

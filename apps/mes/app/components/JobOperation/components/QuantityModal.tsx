@@ -23,6 +23,7 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
+  Switch,
   VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
@@ -30,6 +31,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { type RefObject, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
+import { useNavigate } from "react-router";
 import {
   finishValidator,
   nonScrapQuantityValidator,
@@ -42,6 +44,7 @@ import type {
   ProductionQuantity
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
+import { readCompletion } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import ScrapReason from "./ScrapReason";
 
@@ -66,6 +69,7 @@ export function QuantityModal({
   trackedEntityId: selectedId,
   trackedEntityReadableId: selectedSerial,
   type,
+  partialIdTags,
   returnFocusRef,
   open = true,
   onClose
@@ -89,6 +93,15 @@ export function QuantityModal({
   // confirmation and the completion title so the operator knows which unit it is.
   trackedEntityReadableId?: string;
   type: "scrap" | "rework" | "complete" | "finish";
+  /**
+   * Set on the Log completed dialog of a screen that can print partial ID
+   * tags: the location and work center that pick its printer. Unset, the
+   * dialog shows no tags switch.
+   */
+  partialIdTags?: {
+    locationId: string | undefined;
+    workCenterId: string | undefined;
+  };
   // Where focus goes on close when the control that opened the modal is gone
   // (an item in a sheet that closed as the modal opened).
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -104,14 +117,42 @@ export function QuantityModal({
       ? null
       : (document.activeElement as HTMLElement | null)
   );
-  // The action's redirect keeps the page the operation was opened from.
+  const navigate = useNavigate();
+  // Partial ID tags: the switch, and what the log answered while it was on.
+  const canTag =
+    type === "complete" && !parentIsSerial && partialIdTags !== undefined;
+  const [tagsOn, setTagsOn] = useState(false);
+  const [logged, setLogged] = useState<{ redirectTo: string | null } | null>(
+    null
+  );
+  const [logFailure, setLogFailure] = useState<string | null>(null);
+  // The action's redirect keeps the page the operation was opened from. With
+  // the tags switch on, the action answers its result instead and the dialog
+  // stays open.
   const fetcher = useAction<ProductionQuantity>({
-    onSettled: () => {
-      if (submitted.current) {
+    onSettled: (answer) => {
+      if (!submitted.current) return;
+      if (!tagsOn) {
+        onClose();
+        return;
+      }
+      const result = readCompletion(answer);
+      if (result.status === "logged") {
+        setLogged({ redirectTo: result.redirectTo });
+      } else if (result.status === "failed") {
+        submitted.current = false;
+        setLogFailure(result.message);
+      } else {
         onClose();
       }
     }
   });
+  // A log that finished the operation opens the next page on Close, as the
+  // action's redirect does with the switch off.
+  const closeDialog = () => {
+    if (logged?.redirectTo) navigate(logged.redirectTo);
+    onClose();
+  };
   // Each opening mounts a new confirmation. Realtime can change the page's
   // selected unit while this one is open, so bind its label and form together.
   const [{ trackedEntityId, trackedEntityReadableId }] = useState(() => ({
@@ -199,7 +240,7 @@ export function QuantityModal({
       open={open}
       onOpenChange={(open) => {
         if (!open) {
-          onClose();
+          closeDialog();
         }
       }}
     >
@@ -231,6 +272,7 @@ export function QuantityModal({
           fetcher={fetcher}
           onSubmit={() => {
             submitted.current = true;
+            setLogFailure(null);
             setSubmittedBaseline({
               complete: operation.quantityComplete,
               reworked: operation.quantityReworked ?? 0
@@ -253,8 +295,18 @@ export function QuantityModal({
             <Hidden name="setupProductionEventId" />
             <Hidden name="laborProductionEventId" />
             <Hidden name="machineProductionEventId" />
+            {tagsOn && <Hidden name="returnResult" value="true" />}
             <OriginInput />
             <VStack spacing={2}>
+              {logFailure !== null && (
+                <Alert variant="destructive">
+                  <LuTriangleAlert className="h-4 w-4" />
+                  <AlertTitle>
+                    <Trans>The quantity is not logged</Trans>
+                  </AlertTitle>
+                  <AlertDescription>{logFailure}</AlertDescription>
+                </Alert>
+              )}
               {hasUnissuedTrackedMaterials && blockedByUnissued && (
                 <Alert variant="destructive">
                   <LuTriangleAlert className="h-4 w-4" />
@@ -358,7 +410,7 @@ export function QuantityModal({
                       label={t`Quantity`}
                       value={quantity}
                       onChange={setQuantity}
-                      isReadOnly={parentIsSerial}
+                      isReadOnly={parentIsSerial || logged !== null}
                       minValue={0}
                       formatOptions={QUANTITY_FORMAT_OPTIONS}
                       size="lg"
@@ -369,6 +421,7 @@ export function QuantityModal({
                       variant="secondary"
                       size="lg"
                       className="h-12"
+                      disabled={logged !== null}
                       onClick={() =>
                         setQuantity(
                           targetQuantity - baseline.complete - baseline.reworked
@@ -378,6 +431,20 @@ export function QuantityModal({
                       <Trans>Complete All</Trans>
                     </Button>
                   )}
+                </div>
+              )}
+              {canTag && (
+                <div className="flex items-center justify-between rounded-lg border bg-card px-4 py-3">
+                  <span className="text-sm font-medium">
+                    <Trans>Print partial ID tags</Trans>
+                  </span>
+                  <Switch
+                    aria-label={t`Print partial ID tags`}
+                    checked={tagsOn}
+                    onCheckedChange={setTagsOn}
+                    // onSettled reads the switch: it holds still while the log is in flight.
+                    disabled={logged !== null || isSubmitting}
+                  />
                 </div>
               )}
               {type === "scrap" ? (
@@ -429,29 +496,32 @@ export function QuantityModal({
             </VStack>
           </ModalBody>
           <ModalFooter>
-            <Button variant="secondary" size="lg" onClick={onClose}>
-              <Trans>Cancel</Trans>
+            <Button variant="secondary" size="lg" onClick={closeDialog}>
+              {logged ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}
             </Button>
 
-            <Button
-              size="lg"
-              variant={
-                type === "scrap" || (!isOperationComplete && type === "finish")
-                  ? "destructive"
-                  : "primary"
-              }
-              type="submit"
-              data-testid={getTestId("action", "submit")}
-              isLoading={isSubmitting}
-              disabled={
-                isSubmitting ||
-                (type === "complete" &&
-                  hasUnissuedTrackedMaterials &&
-                  (blockedByUnissued || !confirmedUnissued))
-              }
-            >
-              {actionButtonMap[type]}
-            </Button>
+            {logged === null && (
+              <Button
+                size="lg"
+                variant={
+                  type === "scrap" ||
+                  (!isOperationComplete && type === "finish")
+                    ? "destructive"
+                    : "primary"
+                }
+                type="submit"
+                data-testid={getTestId("action", "submit")}
+                isLoading={isSubmitting}
+                disabled={
+                  isSubmitting ||
+                  (type === "complete" &&
+                    hasUnissuedTrackedMaterials &&
+                    (blockedByUnissued || !confirmedUnissued))
+                }
+              >
+                {actionButtonMap[type]}
+              </Button>
+            )}
           </ModalFooter>
         </ValidatedForm>
       </ModalContent>

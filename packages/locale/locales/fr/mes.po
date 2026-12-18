@@ -2937,6 +2937,9 @@ msgstr "Imprimer"
 msgid "Print batch list"
 msgstr "Imprimer la liste Lots de production"
 
+msgid "Print partial ID tags"
+msgstr ""
+
 msgid "Print travelers"
 msgstr "Imprimer les fiches suiveuses"
 
@@ -4059,6 +4062,9 @@ msgstr "Le lot sera marqué comme Réussi et {remaining} unité(s) restante(s) s
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Le lot sera toujours dispositionné, mais un NCR ne peut pas être créé tant qu'au moins un type de problème n'est pas configuré."
+
+msgid "The quantity is not logged"
+msgstr ""
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "Le résultat s'affichera ici dès son enregistrement."

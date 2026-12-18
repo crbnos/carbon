@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// What Log completed (`completeOperationQuantity`) answers on an untracked and
+// a batch operation. Without the partial ID tags flag every answer is the one
+// the screens have always read: logged rows, a redirect, or an empty body with
+// a toast. With it (`returnResult`), the dialog that stays open to save its
+// tags gets the result instead. `post` stands in for the
+// ERP's posting endpoint, and the stubbed fetch for the strict backflush check
+// and the finish's postings.
+
+import { getSessionFlash } from "@carbon/auth/session.server";
+import { completeOperationQuantity } from "@mes/services/complete.server";
+import { path } from "@mes/utils/path";
+import {
+  type Company,
+  createJob,
+  seedBatch,
+  USER
+} from "@tests/helpers/company";
+import { interceptErpPostings } from "@tests/helpers/erp-postings";
+import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import { afterAll, beforeAll, vi } from "vitest";
+
+type Client = Parameters<typeof completeOperationQuantity>[0]["client"];
+type Tracking = "untracked" | "batch";
+
+beforeAll(() => {
+  interceptErpPostings();
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+const form = (fields: Record<string, string>) => {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  return new Request("http://mes.test/x", { method: "POST", body });
+};
+/** A redirect's target; null for an answer that is not a redirect. */
+const location = (response: unknown) =>
+  response instanceof Response ? response.headers.get("Location") : null;
+const body = (answer: unknown) => (answer as { data: unknown }).data;
+
+/** The toast a response's flash cookie carries. */
+async function toast(response: unknown) {
+  const init = (response as { init?: { headers?: Record<string, string> } })
+    .init;
+  const cookie = init?.headers?.["Set-Cookie"]?.split(";")[0] ?? "";
+  const flash = await getSessionFlash(
+    new Request("http://mes.test", { headers: { Cookie: cookie } })
+  );
+  return flash?.result.message;
+}
+
+/** A job of 5 assemblies; its one operation finishes at 5. A batch job's
+ *  assembly is batch-tracked and has one open lot, as after its first log. */
+async function createOperation(f: Company, tracking: Tracking) {
+  const job = await createJob(f, tracking, 5);
+  const makeMethod = await f.db
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", job.jobId)
+    .where("parentMaterialId", "is", null)
+    .executeTakeFirstOrThrow();
+  const lotId = `${f.prefix}-lot`;
+  await seedBatch(f, async (trx) => {
+    await trx
+      .updateTable("jobOperation")
+      .set({ operationQuantity: 5, targetQuantity: 5 })
+      .where("id", "=", job.operationId)
+      .execute();
+    if (tracking === "untracked") return;
+    await trx
+      .updateTable("item")
+      .set({ itemTrackingType: "Batch" })
+      .where("id", "=", f.assemblyId)
+      .execute();
+    await trx
+      .updateTable("job")
+      .set({ status: "In Progress" })
+      .where("id", "=", job.jobId)
+      .execute();
+    await trx
+      .updateTable("jobMakeMethod")
+      .set({ requiresBatchTracking: true })
+      .where("id", "=", makeMethod.id)
+      .execute();
+    await trx
+      .deleteFrom("trackedEntity")
+      .where("companyId", "=", f.companyId)
+      .where(sql<boolean>`attributes->>'Job Make Method' = ${makeMethod.id}`)
+      .execute();
+    await trx
+      .insertInto("trackedEntity")
+      .values({
+        id: lotId,
+        readableId: "LOT-001",
+        quantity: 5,
+        status: "Available",
+        sourceDocument: "Job",
+        sourceDocumentId: job.jobId,
+        sourceDocumentReadableId: `J-${tracking}`,
+        itemId: f.assemblyId,
+        attributes: { Job: job.jobId, "Job Make Method": makeMethod.id },
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  return {
+    operationId: job.operationId,
+    /** What the screen's form sends for its tracking. */
+    tracking:
+      tracking === "batch"
+        ? { trackingType: "Batch", trackedEntityId: lotId }
+        : ({} as Record<string, string>)
+  };
+}
+
+async function setUp(client: Client, company: Company, tracking: Tracking) {
+  const posts: { name: string; input: Record<string, unknown> }[] = [];
+  const post = async (
+    name: string,
+    _caller: unknown,
+    input: Record<string, unknown>
+  ) => {
+    posts.push({ name, input });
+    return { data: {}, error: null };
+  };
+  const operation = await createOperation(company, tracking);
+  return {
+    ...operation,
+    /** What the ERP was asked to post. */
+    posts,
+    complete: (fields: Record<string, string>) =>
+      completeOperationQuantity(
+        {
+          client,
+          serviceRole: client,
+          db: () => company.db,
+          post: post as never
+        },
+        {
+          companyId: company.companyId,
+          userId: USER,
+          permissions: {},
+          request: form({
+            jobOperationId: operation.operationId,
+            ...operation.tracking,
+            ...fields
+          })
+        }
+      )
+  };
+}
+
+const ON = { returnResult: "true" };
+
+test("without the flag, an untracked log that does not finish answers the logged rows", async ({
+  client,
+  company
+}) => {
+  const { operationId, complete } = await setUp(client, company, "untracked");
+
+  const answer = await complete({ quantity: "1" });
+
+  expect(location(answer)).toBeNull();
+  expect(body(answer)).toEqual([
+    expect.objectContaining({ jobOperationId: operationId, type: "Production" })
+  ]);
+  expect(await toast(answer)).toBe("Successfully completed part");
+});
+
+test("without the flag, an untracked log that finishes redirects to the operations list", async ({
+  client,
+  company
+}) => {
+  const { complete } = await setUp(client, company, "untracked");
+
+  const answer = await complete({ quantity: "5" });
+
+  // The list's own path carries `?saved=1`.
+  expect(location(answer)).toBe(path.to.operations);
+});
+
+test("without the flag, a batch log that does not finish redirects to the operation", async ({
+  client,
+  company
+}) => {
+  const { operationId, posts, complete } = await setUp(
+    client,
+    company,
+    "batch"
+  );
+
+  const answer = await complete({ quantity: "1" });
+
+  expect(location(answer)).toBe(`/x/operation/${operationId}`);
+  // The flag shapes the answer only: the posting never carries it.
+  expect(posts.map(({ name, input }) => [name, input.type])).toEqual([
+    ["issue", "jobOperationBatchComplete"]
+  ]);
+  expect(posts[0]?.input).not.toHaveProperty("returnResult");
+});
+
+test("without the flag, a refused log answers an empty body with its toast", async ({
+  client,
+  company
+}) => {
+  const { complete } = await setUp(client, company, "untracked");
+
+  const answer = await complete({
+    quantity: "1",
+    jobOperationId: "no-such-operation"
+  });
+
+  expect(location(answer)).toBeNull();
+  expect(body(answer)).toEqual({});
+  expect(await toast(answer)).toBe("Failed to fetch job operation");
+});
+
+test.for(["untracked", "batch"] as const)(
+  "with the flag, a log that does not finish stays on the operation (%s)",
+  async (tracking, { client, company }) => {
+    const { complete } = await setUp(client, company, tracking);
+
+    const answer = await complete({ ...ON, quantity: "1" });
+
+    expect(location(answer)).toBeNull();
+    expect(body(answer)).toEqual({ completed: true, redirectTo: null });
+  }
+);
+
+test.for(["untracked", "batch"] as const)(
+  "with the flag, a log that finishes names the page to open next (%s)",
+  async (tracking, { client, company }) => {
+    const { complete } = await setUp(client, company, tracking);
+
+    const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
+
+    expect(location(answer)).toBeNull();
+    expect(body(answer)).toEqual({ completed: true, redirectTo: "/x/active" });
+    expect(await toast(answer)).toBe("Operation finished successfully");
+  }
+);
+
+test("with the flag, a refused log answers success false with its message", async ({
+  client,
+  company
+}) => {
+  const { complete } = await setUp(client, company, "untracked");
+
+  const answer = await complete({
+    ...ON,
+    quantity: "1",
+    jobOperationId: "no-such-operation"
+  });
+
+  expect(location(answer)).toBeNull();
+  expect(body(answer)).toEqual({
+    success: false,
+    message: "Failed to fetch job operation"
+  });
+  expect(await toast(answer)).toBe("Failed to fetch job operation");
+});

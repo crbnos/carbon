@@ -3307,6 +3307,10 @@ export const JobOperation = ({
                 <QuantityModal
                   open={completeModal.isOpen}
                   type="complete"
+                  partialIdTags={{
+                    locationId,
+                    workCenterId: operation.workCenterId ?? undefined
+                  }}
                   laborProductionEvent={laborProductionEvent}
                   machineProductionEvent={machineProductionEvent}
                   materials={resolvedMaterials.materials}

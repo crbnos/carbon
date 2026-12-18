@@ -2937,6 +2937,9 @@ msgstr "印刷"
 msgid "Print batch list"
 msgstr "バッチリストを印刷"
 
+msgid "Print partial ID tags"
+msgstr ""
+
 msgid "Print travelers"
 msgstr "現品票を印刷"
 
@@ -4059,6 +4062,9 @@ msgstr "ロットは「合格」とマークされ、{remaining}個の残りユ�
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
+
+msgid "The quantity is not logged"
+msgstr ""
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "結果は記録され次第、ここに表示されます。"

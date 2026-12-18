@@ -2980,6 +2980,10 @@ export function AssemblyView({
           key={`complete-${completeModal.openCount}`}
           open={completeModal.isOpen}
           type="complete"
+          partialIdTags={{
+            locationId,
+            workCenterId: operation?.workCenterId ?? undefined
+          }}
           operation={operation as unknown as OperationWithDetails}
           materials={(materials?.materials ?? []) as JobMaterial[]}
           parentIsSerial={requiresSerialTracking}

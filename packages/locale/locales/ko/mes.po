@@ -2937,6 +2937,9 @@ msgstr "인쇄"
 msgid "Print batch list"
 msgstr "배치 목록 인쇄"
 
+msgid "Print partial ID tags"
+msgstr ""
+
 msgid "Print travelers"
 msgstr "작업 이동표 인쇄"
 
@@ -4059,6 +4062,9 @@ msgstr "로트는 통과로 표시되고 이 공정에서 남은 {remaining}개�
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "로트는 여전히 처리되지만 최소한 하나의 Issue Type이 구성될 때까지 NCR을 생성할 수 없습니다."
+
+msgid "The quantity is not logged"
+msgstr ""
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "결과는 기록되는 즉시 여기에 표시됩니다."

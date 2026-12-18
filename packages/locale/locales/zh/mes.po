@@ -2937,6 +2937,9 @@ msgstr "打印"
 msgid "Print batch list"
 msgstr "打印生产批次列表"
 
+msgid "Print partial ID tags"
+msgstr ""
+
 msgid "Print travelers"
 msgstr "打印流转卡"
 
@@ -4059,6 +4062,9 @@ msgstr "批次将标记为已通过，{remaining} 个剩余件将在此工序完
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "该批次仍将进行处置，但在至少配置一个问题类型之前，无法创建NCR。"
+
+msgid "The quantity is not logged"
+msgstr ""
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "记录后结果将显示在此处。"

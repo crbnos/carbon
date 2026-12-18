@@ -2937,6 +2937,9 @@ msgstr "Drukuj"
 msgid "Print batch list"
 msgstr "Drukuj listę partii produkcyjnych"
 
+msgid "Print partial ID tags"
+msgstr ""
+
 msgid "Print travelers"
 msgstr "Drukuj przewodniki"
 
@@ -4059,6 +4062,9 @@ msgstr "Partia będzie oznaczona jako zaliczona i {remaining} pozostałych sztuk
 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Partia będzie nadal dyspozycjonowana, ale nie można utworzyć NCR, dopóki nie zostanie skonfigurowany co najmniej jeden typ problemu."
+
+msgid "The quantity is not logged"
+msgstr ""
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "Wynik pojawi się tutaj zaraz po zapisaniu."

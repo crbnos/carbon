@@ -74,6 +74,25 @@ export async function completeOperationQuantity(
 
   // The page the operation was opened from; finishing returns there.
   const origin = readOrigin(formData);
+  // The tags dialog sends returnResult: it stays open after the log to save
+  // its tags, so it needs the result, not a redirect. It shapes the answer
+  // only, so no write or posting below sees it.
+  const { returnResult, ...input } = validation.data;
+  const fail = async (cause: unknown, message: string) => {
+    const result = error(cause, message);
+    const init = await flash(request, { ...result, flash: "error" });
+    return returnResult ? data(result, init) : data({}, init);
+  };
+  const finished = async () => {
+    const to = origin ?? path.to.operations;
+    const init = await flash(request, {
+      ...success("Operation finished successfully"),
+      flash: "success"
+    });
+    return returnResult
+      ? data({ completed: true as const, redirectTo: to }, init)
+      : redirect(to, init);
+  };
 
   // Get current job operation and production quantities to check if operation will be finished
   const jobOperation = await serviceRole
@@ -89,13 +108,7 @@ export async function completeOperationQuantity(
       jobOperationId: validation.data.jobOperationId,
       error: jobOperation.error
     });
-    return data(
-      {},
-      await flash(request, {
-        ...error(jobOperation.error, "Failed to fetch job operation"),
-        flash: "error"
-      })
-    );
+    return fail(jobOperation.error, "Failed to fetch job operation");
   }
 
   // A serial completion names the unit the operator scanned or picked, open
@@ -108,10 +121,7 @@ export async function completeOperationQuantity(
     mode: "require"
   });
   if (work.kind === "refuse") {
-    return data(
-      {},
-      await flash(request, { ...error(null, work.message), flash: "error" })
-    );
+    return fail(null, work.message);
   }
   // A serial Complete form describes the unit the operator was viewing. A
   // stale or empty selection must not silently complete its only eligible sibling.
@@ -120,13 +130,7 @@ export async function completeOperationQuantity(
     work.via !== "named" &&
     validation.data.trackingType === "Serial"
   ) {
-    return data(
-      {},
-      await flash(request, {
-        ...error(null, SELECT_UNIT_FIRST),
-        flash: "error"
-      })
-    );
+    return fail(null, SELECT_UNIT_FIRST);
   }
   const trackingType =
     work.kind === "unit"
@@ -143,10 +147,7 @@ export async function completeOperationQuantity(
     companyId
   });
   if (refusal) {
-    return data(
-      {},
-      await flash(request, { ...error(null, refusal), flash: "error" })
-    );
+    return fail(null, refusal);
   }
 
   // The production event ids ride along into the productionQuantity row and
@@ -172,13 +173,7 @@ export async function completeOperationQuantity(
         productionEventIds: uniqueEventIds,
         error: ownedEvents.error
       });
-      return data(
-        {},
-        await flash(request, {
-          ...error(ownedEvents.error, "Production event not found"),
-          flash: "error"
-        })
-      );
+      return fail(ownedEvents.error, "Production event not found");
     }
   }
 
@@ -190,13 +185,7 @@ export async function completeOperationQuantity(
     quantity: validation.data.quantity
   });
   if (shortfall.message) {
-    return data(
-      {},
-      await flash(request, {
-        ...error(null, shortfall.message),
-        flash: "error"
-      })
-    );
+    return fail(null, shortfall.message);
   }
 
   // Mirror the DB auto-Done predicate (sync_update_job_operation_quantities,
@@ -219,7 +208,7 @@ export async function completeOperationQuantity(
       { companyId, userId },
       {
         type: "jobOperationSerialComplete",
-        ...validation.data,
+        ...input,
         trackedEntityId: trackedEntityId!
       }
     );
@@ -228,15 +217,9 @@ export async function completeOperationQuantity(
       | string
       | undefined;
     if (response.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(
-            response.error,
-            response.error.message || "Failed to complete job operation"
-          ),
-          flash: "error"
-        })
+      return fail(
+        response.error,
+        response.error.message || "Failed to complete job operation"
       );
     }
 
@@ -265,13 +248,7 @@ export async function completeOperationQuantity(
       });
 
       if (finishOperation.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(finishOperation.error, "Failed to finish operation"),
-            flash: "error"
-          })
-        );
+        return fail(finishOperation.error, "Failed to finish operation");
       }
 
       return redirect(
@@ -304,21 +281,15 @@ export async function completeOperationQuantity(
       { companyId, userId },
       {
         type: "jobOperationBatchComplete",
-        ...validation.data,
+        ...input,
         trackedEntityId: validation.data.trackedEntityId!
       }
     );
 
     if (response.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(
-            response.error,
-            response.error.message || "Failed to complete job operation"
-          ),
-          flash: "error"
-        })
+      return fail(
+        response.error,
+        response.error.message || "Failed to complete job operation"
       );
     }
 
@@ -343,24 +314,14 @@ export async function completeOperationQuantity(
       });
 
       if (finishOperation.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(finishOperation.error, "Failed to finish operation"),
-            flash: "error"
-          })
-        );
+        return fail(finishOperation.error, "Failed to finish operation");
       }
 
-      return redirect(
-        origin ?? path.to.operations,
-        await flash(request, {
-          ...success("Operation finished successfully"),
-          flash: "success"
-        })
-      );
+      return finished();
     }
 
+    if (returnResult)
+      return data({ completed: true as const, redirectTo: null });
     const operationPath = path.to.operation(validation.data.jobOperationId);
     return redirect(withOrigin(operationPath, origin));
   } else {
@@ -369,7 +330,7 @@ export async function completeOperationQuantity(
       trackingType: _trackingType,
       expectedQuantityComplete,
       ...d
-    } = validation.data;
+    } = input;
 
     const check = await checkStrictBackflush({
       jobOperationId: validation.data.jobOperationId,
@@ -379,13 +340,7 @@ export async function completeOperationQuantity(
     });
 
     if (check.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(check.error, check.message!),
-          flash: "error"
-        })
-      );
+      return fail(check.error, check.message!);
     }
 
     let recorded: unknown;
@@ -393,13 +348,7 @@ export async function completeOperationQuantity(
       // The page sent the completed quantity it showed: record the unit only
       // if no other request (a second tab, a resend) recorded it meanwhile.
       if (!holdsGate(permissions, { "production.jobs": "Create" }, companyId)) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(null, "You do not have permission to record production"),
-            flash: "error"
-          })
-        );
+        return fail(null, "You do not have permission to record production");
       }
       let inserted: { id: string } | null;
       try {
@@ -414,13 +363,7 @@ export async function completeOperationQuantity(
           jobOperationId: jobOperation.data.id,
           error: err
         });
-        return data(
-          {},
-          await flash(request, {
-            ...error(err, "Failed to record production quantity"),
-            flash: "error"
-          })
-        );
+        return fail(err, "Failed to record production quantity");
       }
       if (!inserted) {
         log.info("Completion skipped: the unit is already recorded", {
@@ -439,15 +382,9 @@ export async function completeOperationQuantity(
       });
 
       if (insertProduction.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
-            flash: "error"
-          })
+        return fail(
+          insertProduction.error,
+          "Failed to record production quantity"
         );
       }
       recorded = insertProduction.data;
@@ -464,15 +401,9 @@ export async function completeOperationQuantity(
     );
 
     if (issued.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(
-            issued.error,
-            `Units completed, but ${issued.error.message || "failed to issue materials"}`
-          ),
-          flash: "error"
-        })
+      return fail(
+        issued.error,
+        `Units completed, but ${issued.error.message || "failed to issue materials"}`
       );
     }
 
@@ -484,31 +415,19 @@ export async function completeOperationQuantity(
       });
 
       if (finishOperation.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(finishOperation.error, "Failed to finish operation"),
-            flash: "error"
-          })
-        );
+        return fail(finishOperation.error, "Failed to finish operation");
       }
 
-      return redirect(
-        origin ?? path.to.operations,
-        await flash(request, {
-          ...success("Operation finished successfully"),
-          flash: "success"
-        })
-      );
+      return finished();
     }
 
-    return data(
-      recorded,
-      await flash(request, {
-        ...success("Successfully completed part"),
-        flash: "success"
-      })
-    );
+    const completed = await flash(request, {
+      ...success("Successfully completed part"),
+      flash: "success"
+    });
+    return returnResult
+      ? data({ completed: true as const, redirectTo: null }, completed)
+      : data(recorded, completed);
   }
 }
 
