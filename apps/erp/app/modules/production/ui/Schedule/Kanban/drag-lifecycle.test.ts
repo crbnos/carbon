@@ -63,7 +63,8 @@ describe("Operations board drag", () => {
     batchId: "BAT1",
     batchReadableId: "BAT0001",
     batchStatus: "Active",
-    members: []
+    members: [],
+    sortId: "batch:BAT1"
   } as Item;
 
   function board(

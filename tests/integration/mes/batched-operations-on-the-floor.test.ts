@@ -8,7 +8,12 @@
 import type { Database } from "@carbon/database";
 import { loader as operationPage } from "@mes/routes/x+/operation.$operationId";
 import { getActiveJobOperationsByLocation } from "@mes/services/operations.service";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 
@@ -23,7 +28,7 @@ async function jobOperation(
 ) {
   const job = await createJob(company);
   const batchId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status })

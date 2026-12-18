@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { inDays, thisMonthStart } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
 test.describe("invoicing.purchase-invoice", () => {
@@ -54,6 +55,41 @@ test.describe("invoicing.purchase-invoice", () => {
     await invoice.post();
 
     await invoice.assert.cannotChange(part);
+  });
+
+  test("a posted invoice moves to another posting date, stays open and is then paid in full", async ({
+    carbon
+  }) => {
+    const today = inDays(0);
+    const yesterday = inDays(-1);
+    // The company's books start this month: on its first day no earlier day
+    // can take the invoice.
+    test.skip(yesterday < thisMonthStart(), "no earlier day in the books");
+    const supplier = await carbon.approvedSupplier();
+    const service = await carbon.service.create();
+    const invoice = await carbon.purchaseInvoice.create({ supplier });
+    await invoice.addServiceLine({
+      service,
+      quantity: 1,
+      supplierUnitPrice: 60
+    });
+    await invoice.post();
+    await invoice.assert.hasStatus("Open");
+
+    await invoice.changePostingDate(yesterday);
+
+    await invoice.assert.movedTo({ from: today, to: yesterday });
+    await invoice.assert.hasStatus("Open");
+
+    // The payment reads what the invoice still carries from its ledger.
+    const payment = await invoice.pay();
+    await payment.post();
+    await invoice.assert.hasStatus("Paid");
+    // 60.00 owed, paid in cash.
+    await payment.assert.hasJournal({
+      "2010": { debit: 60 },
+      "1010": { credit: 60 }
+    });
   });
 
   test("voiding its payment owes the invoice again, once it is confirmed", async ({

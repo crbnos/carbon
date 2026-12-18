@@ -17,11 +17,12 @@ const scrap = (replacement: string) =>
   }).success;
 
 describe("scrapPartsValidator", () => {
-  it("sends the water spider for the replacement", () => {
-    expect(scrap("Water Spider")).toBe(true);
+  // Which parts may come off the shelf is the posting's call, not the form's.
+  it.each(["Water Spider", "Shelf"])("takes %s for the replacement", (who) => {
+    expect(scrap(who)).toBe(true);
   });
 
-  it("refuses to send the operator to the shelf", () => {
-    expect(scrap("Shelf")).toBe(false);
+  it.each(["", "Bin"])("refuses a replacement of %j", (who) => {
+    expect(scrap(who)).toBe(false);
   });
 });

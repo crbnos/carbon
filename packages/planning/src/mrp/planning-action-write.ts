@@ -13,6 +13,7 @@
 // returning need re-surfaces, and Actioned rows are terminal. Failures
 // PROPAGATE to the caller — a run must not report success with stale actions.
 
+import type { WeekStartDay } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { planningActionStatus } from "@carbon/database/lifecycle";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
@@ -31,6 +32,7 @@ import { toIsoDate } from "../scheduling/date-utils.ts";
 import { jsonEquals } from "./json-equals.ts";
 import {
   assertPlannedOrdersUnchanged,
+  assertPlanningWeekUnchanged,
   type PlannedOrderSnapshot
 } from "./planned-order-write.ts";
 import type {
@@ -531,6 +533,10 @@ export async function writePlanningActions(
      *  started later has saved since, it writes the actions and this one
      *  writes none (null). */
     runStartedAt?: string;
+    /** The planning week start day the run planned in (`periods` are its
+     *  weeks): when the company's day changed since, the write throws
+     *  `PlanningWeekChangedError` before any read or write. */
+    weekStartDay?: WeekStartDay;
   }
 ): Promise<PlanningActionDiff | null> {
   const { companyId, userId, candidates, periods, pegging } = args;
@@ -550,6 +556,9 @@ export async function writePlanningActions(
         runStartedAt: args.runStartedAt
       });
       return null;
+    }
+    if (args.weekStartDay) {
+      await assertPlanningWeekUnchanged(trx, companyId, args.weekStartDay);
     }
     if (args.plannedOrderSnapshot) {
       await assertPlannedOrdersUnchanged(

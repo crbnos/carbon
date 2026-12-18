@@ -23,6 +23,7 @@ import {
   ChoiceSelect,
   HStack,
   Label,
+  LabelWithHelp,
   ScrollArea,
   Separator,
   Switch,
@@ -39,14 +40,18 @@ import { useLoaderData } from "react-router";
 import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
+import { SettingToggle } from "~/components/SettingToggle";
 import {
+  asStepOrderPolicy,
   jobCompletedValidator,
   type SerialNumberTiming,
   serialNumberTimingValidator,
-  settingsToggle
+  settingsToggle,
+  stepOrderPolicyValidator
 } from "~/modules/settings/settings.models";
 import type { updateProductionSettings } from "~/modules/settings/settings.server";
 import { useSerialNumberTimingLabels } from "~/modules/settings/ui/SerialNumbers/useSerialNumberTimingLabels";
+import { ShopFloorSettings } from "~/modules/settings/ui/ShopFloor/ShopFloorSettings";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -60,13 +65,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "settings.production": "View"
   });
 
-  const [companySettings, locations] = await Promise.all([
+  const [companySettings, locations, pauseReasons] = await Promise.all([
     api.settings.getCompanySettings({}),
     client
       .from("location")
       .select("id, name, requiresStaffing")
       .eq("companyId", companyId)
-      .order("name")
+      .order("name"),
+    client.from("pauseReason").select("id").eq("companyId", companyId).limit(1)
   ]);
 
   if (!companySettings.data)
@@ -79,7 +85,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   return {
     companySettings: companySettings.data,
-    locations: locations.data ?? []
+    locations: locations.data ?? [],
+    hasPauseReasons: (pauseReasons.data?.length ?? 0) > 0
   };
 }
 
@@ -117,6 +124,9 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
     "requireTrackedMaterialsIssuedToggle",
     "requireTrackedMaterialsIssued"
   ),
+  settingsToggle("requireNextJobToggle", "requireNextJob"),
+  stepOrderPolicyValidator.extend({ intent: z.literal("stepOrderPolicy") }),
+  settingsToggle("requirePauseReasonToggle", "requirePauseReason"),
   settingsToggle("autoPickingListOnReleaseToggle", "autoPickingListOnRelease"),
   settingsToggle("pickMadePartsOnReleaseToggle", "pickMadePartsOnRelease"),
   serialNumberTimingValidator.extend({
@@ -144,7 +154,8 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function ProductionSettingsRoute() {
   const { t } = useLingui();
-  const { companySettings, locations } = useLoaderData<typeof loader>();
+  const { companySettings, locations, hasPauseReasons } =
+    useLoaderData<typeof loader>();
   const fetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (data) toast.success(productionSettingsMessage(data));
@@ -218,6 +229,22 @@ export default function ProductionSettingsRoute() {
         ? t`Staffing requirement enabled`
         : t`Staffing requirement disabled`;
     }
+    if (data.requireNextJob !== undefined) {
+      return data.requireNextJob
+        ? t`Workers must take the next job`
+        : t`Workers may pick any job`;
+    }
+    if (data.stepOrderPolicy !== undefined) {
+      if (data.stepOrderPolicy === "Block") return t`Steps must start in order`;
+      return data.stepOrderPolicy === "Warn"
+        ? t`Starting out of order asks for a confirmation`
+        : t`Steps can start in any order`;
+    }
+    if (data.requirePauseReason !== undefined) {
+      return data.requirePauseReason
+        ? t`Pausing asks for a reason`
+        : t`Pausing needs no reason`;
+    }
     return t`Production settings updated`;
   }
 
@@ -244,6 +271,9 @@ export default function ProductionSettingsRoute() {
     companySettings.autoPickingListOnRelease ?? false;
   const pickMadePartsOnRelease =
     companySettings.pickMadePartsOnRelease ?? false;
+  const requireNextJob = companySettings.requireNextJob ?? false;
+  const stepOrderPolicy = asStepOrderPolicy(companySettings.stepOrderPolicy);
+  const requirePauseReason = companySettings.requirePauseReason ?? false;
 
   const handleTravelerMaterialsToggle = useCallback(
     (checked: boolean) => {
@@ -373,69 +403,23 @@ export default function ProductionSettingsRoute() {
           </CardHeader>
           <CardContent>
             <VStack spacing={4}>
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {includeOperationsOnTraveler ? (
-                      <Trans>Operations are included</Trans>
-                    ) : (
-                      <Trans>Operations are not included</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {includeOperationsOnTraveler ? (
-                      <Trans>
-                        The traveler lists each routing operation with its
-                        expected times and scan barcodes.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Add an operations section that lists each routing
-                        operation with its expected times and scan barcodes.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={includeOperationsOnTraveler}
-                  aria-label={t`Include operations on the traveler`}
-                  onCheckedChange={handleTravelerOperationsToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Include operations`}
+                help={t`When on, the traveler lists each operation with its expected times and scan barcodes.`}
+                checked={includeOperationsOnTraveler}
+                onCheckedChange={handleTravelerOperationsToggle}
+                disabled={isToggling}
+              />
 
               <Separator />
 
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {includeMaterialsOnTraveler ? (
-                      <Trans>Materials are included</Trans>
-                    ) : (
-                      <Trans>Materials are not included</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {includeMaterialsOnTraveler ? (
-                      <Trans>
-                        The traveler lists each item on the bill of materials
-                        with its quantity.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Add a materials section that lists each item on the bill
-                        of materials with its quantity.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={includeMaterialsOnTraveler}
-                  aria-label={t`Include materials on the traveler`}
-                  onCheckedChange={handleTravelerMaterialsToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Include materials`}
+                help={t`When on, the traveler lists each material from the bill of materials with its quantity.`}
+                checked={includeMaterialsOnTraveler}
+                onCheckedChange={handleTravelerMaterialsToggle}
+                disabled={isToggling}
+              />
             </VStack>
           </CardContent>
         </Card>
@@ -454,64 +438,26 @@ export default function ProductionSettingsRoute() {
           </CardHeader>
           <CardContent>
             <VStack spacing={4}>
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {autoStartOperationTimer ? (
-                      <Trans>The timer starts automatically</Trans>
-                    ) : (
-                      <Trans>The timer starts manually</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {autoStartOperationTimer ? (
-                      <Trans>
-                        Opening an operation starts its timer, so time is
-                        tracked from the moment work begins.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Operators start the timer themselves when they begin an
-                        operation.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={autoStartOperationTimer}
-                  aria-label={t`Start the timer automatically`}
-                  onCheckedChange={handleOperationTimerToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Start the timer automatically`}
+                help={t`When on, an operation's timer starts the first time an operator opens it on a console terminal. When off, operators start it themselves.`}
+                checked={autoStartOperationTimer}
+                onCheckedChange={handleOperationTimerToggle}
+                disabled={isToggling}
+              />
 
               <Separator />
 
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {idleTimeout === "off" ? (
-                      <Trans>Idle timers keep running</Trans>
-                    ) : (
-                      <Trans>Idle timers are stopped</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {idleTimeout === "off" ? (
-                      <Trans>
-                        A running timer runs until the operator stops it.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        When the shop floor app goes unused while the operator's
-                        timer runs, it asks whether they are still working. With
-                        no answer in a minute, their setup and labor time stop
-                        at their last input. If the app was closed, the time
-                        stops a few minutes later.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
+              <HStack className="justify-between items-center w-full gap-4">
+                <span className="font-medium">
+                  <LabelWithHelp
+                    termId={undefined}
+                    text={t`If the shop floor app sits unused while a timer runs, it asks if the operator is still working. With no answer in a minute, the time stops at their last input.`}
+                    variant="inline"
+                  >
+                    <Trans>Stop idle timers</Trans>
+                  </LabelWithHelp>
+                </span>
                 <IdleTimeoutSelect
                   value={idleTimeout}
                   onChange={handleIdleTimeoutChange}
@@ -521,36 +467,22 @@ export default function ProductionSettingsRoute() {
 
               <Separator />
 
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {autoSelectMaterialWithoutPickingList ? (
-                      <Trans>Material is pre-selected</Trans>
-                    ) : (
-                      <Trans>Operators start on the Scan tab</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {autoSelectMaterialWithoutPickingList ? (
-                      <Trans>
-                        Tracked material is pre-selected by pick order (FEFO),
-                        even without a picking list.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Without a picking list, operators pick material from the
-                        Scan tab.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={autoSelectMaterialWithoutPickingList}
-                  aria-label={t`Pre-select material`}
-                  onCheckedChange={handleAutoSelectMaterialToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Pre-select material`}
+                help={t`When on, tracked material is chosen for the operator in pick order, even without a picking list. When off, operators pick it from the Scan tab.`}
+                checked={autoSelectMaterialWithoutPickingList}
+                onCheckedChange={handleAutoSelectMaterialToggle}
+                disabled={isToggling}
+              />
+
+              <ShopFloorSettings
+                requireNextJob={requireNextJob}
+                stepOrderPolicy={stepOrderPolicy}
+                requirePauseReason={requirePauseReason}
+                hasPauseReasons={hasPauseReasons}
+                disabled={isToggling}
+                submit={fetcher.submit}
+              />
             </VStack>
           </CardContent>
         </Card>
@@ -569,137 +501,43 @@ export default function ProductionSettingsRoute() {
           </CardHeader>
           <CardContent>
             <VStack spacing={4}>
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {autoPickingListOnRelease ? (
-                      <Trans>Releasing a job creates its picking list</Trans>
-                    ) : (
-                      <Trans>Picking lists are created by hand</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {autoPickingListOnRelease ? (
-                      <Trans>
-                        Each released job gets one picking list. Its parts go to
-                        the lineside storage unit of each work center that uses
-                        them.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Turn on to create one picking list for each job when it
-                        is released.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={autoPickingListOnRelease}
-                  aria-label={t`Create picking lists on release`}
-                  onCheckedChange={handleAutoPickingListOnReleaseToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Create a picking list on release`}
+                help={t`When on, each released job gets one picking list. Its parts go to the lineside storage of each work center that uses them.`}
+                checked={autoPickingListOnRelease}
+                onCheckedChange={handleAutoPickingListOnReleaseToggle}
+                disabled={isToggling}
+              />
 
               <Separator />
 
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {pickMadePartsOnRelease ? (
-                      <Trans>Made parts are picked from stock</Trans>
-                    ) : (
-                      <Trans>Made parts are left off picking lists</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {pickMadePartsOnRelease ? (
-                      <Trans>
-                        Sub-assemblies and other made parts are picked from the
-                        shelf with the rest of the job's parts.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Made parts come from their own line, so the picking list
-                        made on release leaves them out. Turn on when finished
-                        sub-assemblies are kept on the shelf.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={pickMadePartsOnRelease}
-                  aria-label={t`Pick made parts on release`}
-                  onCheckedChange={handlePickMadePartsOnReleaseToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Pick made parts from stock`}
+                help={t`When on, sub-assemblies and other made parts are added to the picking list. Turn this on if you keep them on the shelf.`}
+                checked={pickMadePartsOnRelease}
+                onCheckedChange={handlePickMadePartsOnReleaseToggle}
+                disabled={isToggling}
+              />
 
               <Separator />
 
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {travelerLabels ? (
-                      <Trans>Travelers print at the pick</Trans>
-                    ) : (
-                      <Trans>Labels print at the first operation</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {travelerLabels ? (
-                      <Trans>
-                        Starting a picking list prints one traveler per unit.
-                        The first operation prints no label.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Completing a job's first operation prints its unit
-                        labels.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={travelerLabels}
-                  aria-label={t`Print travelers at the pick`}
-                  onCheckedChange={handleTravelerLabelsToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Print travelers at the pick`}
+                help={t`When on, starting a picking list prints one traveler per unit. When off, labels print when the job's first operation is completed.`}
+                checked={travelerLabels}
+                onCheckedChange={handleTravelerLabelsToggle}
+                disabled={isToggling}
+              />
 
               <Separator />
 
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {requireTrackedMaterialsIssued ? (
-                      <Trans>Tracked parts must be scanned in</Trans>
-                    ) : (
-                      <Trans>Tracked parts are not required</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {requireTrackedMaterialsIssued ? (
-                      <Trans>
-                        An operation cannot complete until every serial and
-                        batch part on it is issued.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        Operators see a warning about unissued serial and batch
-                        parts and can still complete.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  checked={requireTrackedMaterialsIssued}
-                  aria-label={t`Require tracked parts before completion`}
-                  onCheckedChange={handleRequireTrackedMaterialsIssuedToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
+              <SettingToggle
+                label={t`Require tracked parts before completion`}
+                help={t`When on, an operation can't be completed until every serial and batch part on it is issued. When off, operators see a warning but can still complete.`}
+                checked={requireTrackedMaterialsIssued}
+                onCheckedChange={handleRequireTrackedMaterialsIssuedToggle}
+                disabled={isToggling}
+              />
             </VStack>
           </CardContent>
         </Card>
@@ -775,23 +613,14 @@ export default function ProductionSettingsRoute() {
                         {location.name}
                       </span>
                     </HStack>
-                    <HStack spacing={2}>
-                      <span className="text-xs text-muted-foreground">
-                        {location.requiresStaffing ? (
-                          <Trans>Staffing required</Trans>
-                        ) : (
-                          <Trans>Staffing optional</Trans>
-                        )}
-                      </span>
-                      <Switch
-                        checked={location.requiresStaffing ?? false}
-                        aria-label={t`Require staffing at ${location.name}`}
-                        onCheckedChange={(checked) =>
-                          handleStaffingToggle(location.id, checked)
-                        }
-                        disabled={staffingFetcher.state !== "idle"}
-                      />
-                    </HStack>
+                    <Switch
+                      checked={location.requiresStaffing ?? false}
+                      aria-label={t`Require staffing at ${location.name}`}
+                      onCheckedChange={(checked) =>
+                        handleStaffingToggle(location.id, checked)
+                      }
+                      disabled={staffingFetcher.state !== "idle"}
+                    />
                   </HStack>
                 ))}
               </div>

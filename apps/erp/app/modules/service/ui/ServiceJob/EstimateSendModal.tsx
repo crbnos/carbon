@@ -17,11 +17,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import {
-  CustomerContact,
-  EmailRecipients,
-  SelectControlled
-} from "~/components/Form";
+import { CustomerContact, Recipients } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import type { action as sendAction } from "~/routes/x+/service-job+/$jobId.estimate.send";
 import { path } from "~/utils/path";
@@ -109,25 +105,24 @@ function EstimateSendBody({
             </Trans>
           </p>
           {canEmail && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                { label: t`None`, value: "None" },
-                { label: t`Email`, value: "Email" }
-              ]}
+            <Recipients.Send
+              aria-label={t`Send the estimate`}
               value={notificationType}
-              onChange={(option) => {
-                if (option?.value === "Email" || option?.value === "None")
-                  setNotificationType(option.value);
-              }}
+              onChange={setNotificationType}
+              options={[
+                { value: "Email", label: t`Email` },
+                { value: "None", label: t`Don't send` }
+              ]}
+              search={{ type: "employee" }}
+              to={
+                <CustomerContact
+                  name="customerContact"
+                  label=""
+                  aria-label={t`To`}
+                  customer={customerId}
+                />
+              }
             />
-          )}
-          {notificationType === "Email" && (
-            <>
-              <CustomerContact name="customerContact" customer={customerId} />
-              <EmailRecipients name="cc" label={t`CC`} type="employee" />
-            </>
           )}
         </VStack>
       </ModalBody>

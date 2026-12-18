@@ -136,6 +136,7 @@ export default function RentalAgreementSetupDetailsRoute() {
         id,
         rentalAgreementId: agreement.rentalAgreementId ?? undefined,
         customerId: agreement.customerId ?? "",
+        customerReference: agreement.customerReference ?? undefined,
         customerLocationId: agreement.customerLocationId ?? undefined,
         customerContactId: agreement.customerContactId ?? undefined,
         // Only a Draft reaches setup, and its contacts always load.

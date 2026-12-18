@@ -51,9 +51,9 @@ export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
 
 /**
  * Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
- * in a stack with no GoTrue). After a hibernated
- * stack is started again the ports open well before these two can serve, and
- * the request that woke the stack is waiting on exactly them.
+ * in a stack with no GoTrue), and for Storage when `storage` is set. After a
+ * hibernated stack is started again the ports open well before these can
+ * serve, and the request that woke the stack is waiting on exactly them.
  */
 export async function waitForApi(
   port: number,
@@ -62,8 +62,9 @@ export async function waitForApi(
   serviceKey: string,
   {
     timeoutMs = 60_000,
-    auth = true
-  }: { timeoutMs?: number; auth?: boolean } = {}
+    auth = true,
+    storage = false
+  }: { timeoutMs?: number; auth?: boolean; storage?: boolean } = {}
 ) {
   const up = async (path: string) => {
     try {
@@ -76,9 +77,11 @@ export async function waitForApi(
       return false;
     }
   };
-  const both = async () =>
-    (await up("/rest/v1/")) && (!auth || (await up("/auth/v1/health")));
-  if (await waitUntil(both, { timeoutMs, intervalMs: 500 })) return;
+  const serving = async () =>
+    (await up("/rest/v1/")) &&
+    (!auth || (await up("/auth/v1/health"))) &&
+    (!storage || (await up("/storage/v1/status")));
+  if (await waitUntil(serving, { timeoutMs, intervalMs: 500 })) return;
   throw new Error(`the API did not answer within ${timeoutMs}ms`);
 }
 

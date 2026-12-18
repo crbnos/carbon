@@ -30,6 +30,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
+  findPaymentRequestsOverBalance,
   PAYMENT_REQUEST_MAPPING_ENTITY,
   transitionPaymentRequest
 } from "@carbon/database/payment-requests";
@@ -219,11 +220,27 @@ export async function loadReadyPaymentRequests(
 export type PaymentRequestPushResult = {
   sent: Array<{ id: string; draftBillId: string }>;
   failed: Array<{ id: string; message: string }>;
+  /**
+   * The requests whose invoice no longer owes their amount: a Ready one that
+   * was not sent (also in `failed`), and a Sent one whose draft Ramp holds.
+   */
+  overBalance: Array<{ id: string; message: string }>;
+  /** The requests with an over-balance warning that no longer applies. */
+  coveredAgain: string[];
 };
+
+/** The Sync Activity code of an over-balance warning. */
+export const RAMP_PAYMENT_REQUEST_OVER_BALANCE = "RAMP_REQUEST_OVER_BALANCE";
+
+const NOT_OWED =
+  "The invoice no longer owes this request's amount. Cancel the request or lower its amount.";
+const DRAFT_FOR_PAID_INVOICE =
+  "Ramp holds a draft bill for an invoice that is already paid. Discard it in Ramp.";
 
 /**
  * Sends every Ready request to Ramp and marks it Sent. One request's failure
- * is reported and does not stop the others.
+ * is reported and does not stop the others. A request for more than its
+ * invoice still owes is not sent: the invoice was paid another way.
  */
 export async function pushReadyPaymentRequests(args: {
   db: Kysely<KyselyDatabase>;
@@ -234,8 +251,41 @@ export async function pushReadyPaymentRequests(args: {
   codingIdentityIntegrationId?: string;
 }): Promise<PaymentRequestPushResult> {
   const { db, ramp, companyId } = args;
-  const result: PaymentRequestPushResult = { sent: [], failed: [] };
-  const requests = await loadReadyPaymentRequests(db, companyId);
+  const result: PaymentRequestPushResult = {
+    sent: [],
+    failed: [],
+    overBalance: [],
+    coveredAgain: []
+  };
+  const over = await findPaymentRequestsOverBalance(db, companyId);
+  const notOwed = new Set<string>();
+  for (const { id, status } of over) {
+    if (status === "Sent") {
+      result.overBalance.push({ id, message: DRAFT_FOR_PAID_INVOICE });
+    } else notOwed.add(id);
+  }
+  const requests = (await loadReadyPaymentRequests(db, companyId)).filter(
+    (request) => {
+      if (!notOwed.has(request.id)) return true;
+      const refusal = { id: request.id, message: NOT_OWED };
+      result.failed.push(refusal);
+      result.overBalance.push(refusal);
+      return false;
+    }
+  );
+  const overBalance = new Set(result.overBalance.map((item) => item.id));
+  const warned = await db
+    .selectFrom("accountingSyncOperation")
+    .select("entityId")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", "ramp")
+    .where("entityType", "=", RAMP_PAYMENT_REQUEST_ENTITY)
+    .where("errorCode", "=", RAMP_PAYMENT_REQUEST_OVER_BALANCE)
+    .where("status", "=", "Warning")
+    .execute();
+  result.coveredAgain = warned
+    .map((row) => row.entityId)
+    .filter((id) => !overBalance.has(id));
   if (requests.length === 0) return result;
 
   const mapping = createMappingService(db, companyId);

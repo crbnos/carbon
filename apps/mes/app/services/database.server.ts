@@ -10,12 +10,10 @@
  */
 import { getPostgresClient, getProcessPool } from "@carbon/database/client";
 import { queryLog, traceConnectionWaits } from "@carbon/logger/tracing.server";
-import { PostgresDriver } from "kysely";
 
 const init = () => {
   const pool = traceConnectionWaits(getProcessPool());
-  // We use the PostgresDriver from Kysely here as this code only runs in Node environment
-  return getPostgresClient(pool, PostgresDriver, queryLog);
+  return getPostgresClient(pool, queryLog);
 };
 
 type ClientSingleton = ReturnType<typeof init>;

@@ -8,13 +8,20 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { PostingHandles } from "~/modules/shared/shared.service";
 
-/** The handles a fixture's context holds, for a ported posting run as the system. */
+/** The handles a fixture's context holds, for a ported posting run as the
+ *  system. With the company's group, the posting does not read it again. */
 export function handlesOf(ctx: {
   db: PostingHandles["db"];
   companyId: string;
   userId: string;
+  companyGroupId?: string;
 }): PostingHandles {
-  return { db: ctx.db, companyId: ctx.companyId, userId: ctx.userId };
+  return {
+    db: ctx.db,
+    companyId: ctx.companyId,
+    userId: ctx.userId,
+    companyGroupId: ctx.companyGroupId
+  };
 }
 
 /** The same caller as a `ServiceContext`: the system actor on behalf of

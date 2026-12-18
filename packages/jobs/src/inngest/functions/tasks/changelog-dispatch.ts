@@ -6,6 +6,7 @@ import { ChangelogEntryEmail } from "@carbon/documents/email";
 import { ERP_URL } from "@carbon/env";
 import { DEFAULT_FROM, sendEmail } from "@carbon/lib/email.server";
 import { NotificationTopic } from "@carbon/notifications";
+import { CONSOLE_OPERATOR_EMAIL_DOMAIN } from "@carbon/utils/const";
 import { render } from "react-email";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
@@ -54,6 +55,7 @@ async function getNewsletterRecipients(): Promise<string[]> {
     .where("notificationPreference.companyId", "is", null)
     .where("notificationPreference.enabled", "=", true)
     .where("user.active", "=", true)
+    .where("user.email", "not ilike", `%${CONSOLE_OPERATOR_EMAIL_DOMAIN}`)
     .distinct()
     .orderBy("user.email")
     .execute();
@@ -133,8 +135,12 @@ async function planFromLiveFeed(): Promise<DispatchPlan> {
 }
 
 export const changelogDispatchFunction = inngest.createFunction(
-  { id: "changelog-dispatch", retries: 2, concurrency: { limit: 1 } },
-  { event: "carbon/changelog-dispatch" },
+  {
+    id: "changelog-dispatch",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/changelog-dispatch" }
+  },
   async ({ step, logger }) => {
     let plan: DispatchPlan = { send: [], bootstrap: [] };
     for (let attempt = 1; attempt <= FEED_ATTEMPTS; attempt++) {

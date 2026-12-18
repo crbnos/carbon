@@ -4,16 +4,21 @@
 
 // A user is one row shared by every company they belong to. Removing them from
 // one company takes exactly what that company gave them.
+import { apiKeyCacheKey } from "@carbon/auth/auth.server";
 import {
   deactivateCustomer,
   deactivateEmployee,
   deactivateSupplier,
-  deactivateUser
+  deactivateUser,
+  getPermissionCacheKey
 } from "@carbon/auth/users.server";
+import { setEmployeePin, verifyEmployeePin } from "@carbon/ee/console.server";
+import { redis } from "@carbon/kv";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed as write, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 
 type Role = "employee" | "customer" | "supplier";
 
@@ -321,6 +326,136 @@ for (const role of ["employee", "customer", "supplier"] as const) {
   });
 }
 
+// A console PIN signs in as its person. Kept through deactivation, it would
+// come back with a re-invite, however old or widely known it had become.
+test("deactivating an employee removes their console PIN in our company only", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  for (const f of [company, otherCompany]) {
+    await setEmployeePin(f.db, {
+      employeeId: id,
+      companyId: f.companyId,
+      pin: "4821",
+      updatedBy: USER
+    });
+  }
+
+  const result = await deactivateUser(client, id, company.companyId, USER);
+
+  expect(result.success).toBe(true);
+  expect({
+    ours: await verifyEmployeePin(company.db, {
+      employeeId: id,
+      companyId: company.companyId,
+      pin: "4821"
+    }),
+    other: await verifyEmployeePin(otherCompany.db, {
+      employeeId: id,
+      companyId: otherCompany.companyId,
+      pin: "4821"
+    })
+  }).toEqual({
+    ours: { hasPin: false, valid: false },
+    other: { hasPin: true, valid: true }
+  });
+});
+
+/** An API key `createdBy` made in `company`, its lookup cached. */
+async function cachedKey(company: Company, createdBy: string) {
+  const id = `${createdBy}-key-${company.companyId}`;
+  await seed(company, (trx) =>
+    trx
+      .insertInto("apiKey")
+      .values({
+        id,
+        companyId: company.companyId,
+        name: id,
+        keyHash: id,
+        createdBy
+      })
+      .execute()
+  );
+  await redis.set(apiKeyCacheKey(id), "{}", "EX", 30);
+  return {
+    id,
+    state: async () => ({
+      rows: (
+        await company.db
+          .selectFrom("apiKey")
+          .select("id")
+          .where("id", "=", id)
+          .execute()
+      ).length,
+      cached: await redis.exists(apiKeyCacheKey(id))
+    })
+  };
+}
+
+// A key authenticates as its creator with no membership check, so one that
+// outlived the membership would keep the person's access open.
+test("deactivating a person deletes the API keys they made in our company only, and they stop at once", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  const ours = await cachedKey(company, id);
+  const theirs = await cachedKey(otherCompany, id);
+  const colleagues = await cachedKey(company, USER);
+
+  const result = await deactivateUser(client, id, company.companyId, USER);
+
+  expect(result.success).toBe(true);
+  expect({
+    ours: await ours.state(),
+    theirs: await theirs.state(),
+    colleagues: await colleagues.state()
+  }).toEqual({
+    ours: { rows: 0, cached: 0 },
+    theirs: { rows: 1, cached: 1 },
+    colleagues: { rows: 1, cached: 1 }
+  });
+});
+
+// After the membership is gone a retry takes the "already deactivated" branch
+// and never reaches the keys, which would keep working.
+test("a person whose API keys cannot be deleted keeps their membership, so a retry runs it all again", async ({
+  client,
+  companies,
+  company
+}) => {
+  const id = await member(companies, "employee");
+  const key = await cachedKey(company, id);
+  const before = await held(company, id);
+  const network = globalThis.fetch;
+  vi.stubGlobal("fetch", (async (input, init) => {
+    const request = new Request(input, init);
+    return request.method === "DELETE" &&
+      new URL(request.url).pathname === "/rest/v1/apiKey"
+      ? Response.json({ message: "refused" }, { status: 500 })
+      : network(input, init);
+  }) satisfies typeof fetch);
+  try {
+    const refused = await deactivateUser(client, id, company.companyId, USER);
+    expect(refused.success).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(await held(company, id)).toEqual(before);
+  expect((await key.state()).rows).toBe(1);
+
+  const retried = await deactivateUser(client, id, company.companyId, USER);
+
+  expect(retried.success).toBe(true);
+  expect(await key.state()).toEqual({ rows: 0, cached: 0 });
+  expect((await held(company, id)).membership).toEqual([]);
+});
+
 // The create*Account rollbacks call these directly, not `deactivateUser`.
 for (const [role, deactivate] of [
   ["employee", deactivateEmployee],
@@ -418,4 +553,26 @@ test("a person of two companies with no invite is deactivated in the one that as
   expect(result.success).toBe(true);
   expect((await held(company, id)).membership).toEqual([]);
   expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
+});
+
+// requirePermissions reads this cache before the database for an hour.
+test("deactivating an employee clears their cached claims, in every company", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  const bystander = `${id}-2`;
+  for (const companyId of [company.companyId, otherCompany.companyId])
+    await redis.hset(getPermissionCacheKey(id), companyId, "{}");
+  await redis.hset(getPermissionCacheKey(bystander), company.companyId, "{}");
+
+  const result = await deactivateEmployee(client, id, company.companyId);
+
+  expect(result.success).toBe(true);
+  expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);
+  expect(
+    await redis.hget(getPermissionCacheKey(bystander), company.companyId)
+  ).toBe("{}");
 });

@@ -15,11 +15,46 @@ import {
 
 // Retries are supabase-js's own: a read (GET/HEAD) is retried up to three
 // times on a rejected fetch, a 503 or a 520, and a write is never replayed.
-// The timeout bounds a database call that hangs; an aborted call is not retried.
-const db = { timeout: 25_000 } as const;
+// DB_WAIT_MS bounds a database call that hangs; an aborted call is not retried.
+const DB_WAIT_MS = 25_000;
 
 const STORAGE_WAIT_MS = 25_000;
 const STORAGE_BACKOFF_MS = [500, 1000];
+
+/**
+ * `fetch` that gives up when no response headers arrive within `ms`, as
+ * postgrest-js's own `timeout` did: the body is not timed. The deadline is the
+ * platform's (`AbortSignal.timeout`), not a `setTimeout`, so a test's fake
+ * clock skips waits and backoffs but never brings a request's deadline closer.
+ * It aborts without a reason: postgrest-js knows an abort by `AbortError`.
+ */
+export async function headersWithin(
+  ms: number,
+  fetch: typeof globalThis.fetch,
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  const deadline = AbortSignal.timeout(ms);
+  const waited = new AbortController();
+  const giveUp = () => waited.abort();
+  deadline.addEventListener("abort", giveUp, { once: true });
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, waited.signal])
+    : waited.signal;
+  try {
+    return await fetch(input, { ...init, signal });
+  } finally {
+    deadline.removeEventListener("abort", giveUp);
+  }
+}
+
+/** A database call (PostgREST) gives up after DB_WAIT_MS without headers. */
+const boundingDatabaseCalls =
+  (fetch: typeof globalThis.fetch): typeof globalThis.fetch =>
+  (input, init) =>
+    urlAndMethod(input, init).url.includes("/rest/v1/")
+      ? headersWithin(DB_WAIT_MS, fetch, input, init)
+      : fetch(input, init);
 
 /**
  * supabase-js retries database reads only. A storage read (a download, an
@@ -47,18 +82,11 @@ export const storageReadFetch: typeof fetch = async (input, init) => {
 
   for (let attempt = 0; ; attempt++) {
     const retry = attempt < STORAGE_BACKOFF_MS.length;
-    const waited = new AbortController();
-    const timer = setTimeout(() => waited.abort(), STORAGE_WAIT_MS);
-    const signal = init?.signal
-      ? AbortSignal.any([init.signal, waited.signal])
-      : waited.signal;
     try {
-      const response = await fetch(input, { ...init, signal });
-      clearTimeout(timer);
+      const response = await headersWithin(STORAGE_WAIT_MS, fetch, input, init);
       if (!retry || response.status < 500) return response;
       await response.body?.cancel();
     } catch (error) {
-      clearTimeout(timer);
       if (!retry || init?.signal?.aborted) throw error;
     }
     await new Promise((resolve) =>
@@ -99,12 +127,11 @@ export const getCarbonClient = (
   };
 
   const client = createClient<Database, "public">(SUPABASE_URL!, supabaseKey, {
-    db,
     auth: {
       autoRefreshToken: false,
       persistSession: false
     },
-    global: { headers, fetch: viaInternalUrl(fetch) }
+    global: { headers, fetch: viaInternalUrl(boundingDatabaseCalls(fetch)) }
   });
 
   return client;
@@ -115,7 +142,6 @@ export const getCarbonAPIKeyClient = (
   fetch: typeof globalThis.fetch = storageReadFetch
 ): SupabaseClient<Database, "public"> => {
   const client = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
-    db,
     // Outside a browser, auth-js's default auto-refresh starts an interval
     // that is never cleared: it keeps every per-request client (and its
     // request) alive for the life of the process.
@@ -124,7 +150,7 @@ export const getCarbonAPIKeyClient = (
       persistSession: false
     },
     global: {
-      fetch: viaInternalUrl(fetch),
+      fetch: viaInternalUrl(boundingDatabaseCalls(fetch)),
       headers: {
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         "carbon-key": apiKey
@@ -139,8 +165,7 @@ export const createCarbonWithAuthGetter = (
   store: MutableRefObject<StoreApi<{ accessToken: string }>>
 ): SupabaseClient<Database, "public"> => {
   return createClient<Database, "public">(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
-    db,
-    global: { fetch: storageReadFetch },
+    global: { fetch: boundingDatabaseCalls(storageReadFetch) },
     auth: {
       autoRefreshToken: false,
       persistSession: false

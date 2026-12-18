@@ -10,9 +10,9 @@ import {
   type Company,
   createCompany,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { seedLot } from "@tests/helpers/lot-stock";
 import {
@@ -107,7 +107,7 @@ describe("production record loader", () => {
       { ...job, materialId: boltLine },
       { itemId: newBolt.id, quantities: [3], from: null, to: binId }
     );
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("pickingListLine")
         .set({ quantityPicked: 3 })

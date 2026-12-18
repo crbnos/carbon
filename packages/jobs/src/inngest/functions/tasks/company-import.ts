@@ -11,6 +11,7 @@ import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
+import { openMissingJobPauses } from "../../../backups/derived-job-pauses";
 import { refreshReceiptInspectionStatuses } from "../../../backups/derived-receipts";
 import { applyTableRenames } from "../../../backups/renames";
 import { FOREIGN_SKIPPED_TABLES } from "../../../backups/schema";
@@ -54,9 +55,9 @@ export const companyImportFunction = inngest.createFunction(
   {
     id: "company-import",
     retries: 1,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/company-import" }
   },
-  { event: "carbon/company-import" },
   async ({ event, step, logger }) => {
     const {
       companyId,
@@ -443,6 +444,7 @@ export const companyImportFunction = inngest.createFunction(
         // no groups yet.
         await rebuildDerivedGroups(trx, companyId);
         await refreshReceiptInspectionStatuses(trx, companyId);
+        await openMissingJobPauses(trx, companyId);
       });
       await clearCompanyAccessCaches(db, companyId);
 

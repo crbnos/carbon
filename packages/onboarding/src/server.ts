@@ -6,7 +6,7 @@
 // client as its first arg and returns the raw { data, error } (does not throw),
 // matching Carbon's service convention. The enrollment + structural writes are
 // authorized at the route (isInternal / requirePermissions); RLS is the backstop.
-import type { Database } from "@carbon/database";
+import type { Database, Json } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_EXCLUSIONS, TEMPLATE_KEY, TEMPLATE_VERSION } from "./content";
 import type { Signals } from "./logic";
@@ -110,7 +110,7 @@ export function enrollImplementation(
       // them back in per customer from Setup & Controls.
       exclusions: DEFAULT_EXCLUSIONS,
       createdBy: args.userId
-    } as never)
+    })
     .select("id")
     .single();
 }
@@ -196,7 +196,7 @@ export function insertImplementationRow(
   args: {
     companyId: string;
     collection: string;
-    payload: unknown;
+    payload: NonNullable<Json>;
     sortOrder?: number;
     userId: string;
   }
@@ -206,7 +206,7 @@ export function insertImplementationRow(
     .insert({
       companyId: args.companyId,
       collection: args.collection,
-      payload: args.payload as never,
+      payload: args.payload,
       sortOrder: args.sortOrder ?? 0,
       createdBy: args.userId
     })
@@ -219,14 +219,14 @@ export function updateImplementationRow(
   args: {
     id: string;
     companyId: string;
-    payload: unknown;
+    payload: NonNullable<Json>;
     userId: string;
   }
 ) {
   return client
     .from("implementationRow")
     .update({
-      payload: args.payload as never,
+      payload: args.payload,
       updatedBy: args.userId,
       updatedAt: new Date().toISOString()
     })
@@ -265,6 +265,6 @@ export function updateImplementationHub(
       ...rest,
       updatedBy: userId,
       updatedAt: new Date().toISOString()
-    } as never)
+    })
     .eq("id", companyId);
 }

@@ -19,7 +19,7 @@ export async function action(args: ActionFunctionArgs) {
   // A refusal stays on the order; a deleted (or missing) one goes to the list.
   return respond(args.request, result).redirect(
     result.error && result.error.category !== "notFound"
-      ? path.to.purchaseOrder(orderId)
+      ? path.to.purchaseOrderDetails(orderId)
       : path.to.purchaseOrders,
     { message: "Purchase order deleted" }
   );

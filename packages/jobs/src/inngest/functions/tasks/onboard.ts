@@ -17,8 +17,7 @@ import { z } from "zod/v3";
 import { inngest } from "../../client";
 
 export const onboardFunction = inngest.createFunction(
-  { id: "onboard", retries: 3 },
-  { event: "carbon/onboard" },
+  { id: "onboard", retries: 3, triggers: { event: "carbon/onboard" } },
   async ({ event, step, logger }) => {
     const { type, companyId, userId, plan } = event.data;
 

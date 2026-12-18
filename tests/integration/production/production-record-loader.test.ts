@@ -10,9 +10,9 @@ import {
   type Company,
   createCompany,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { createBin } from "@tests/helpers/picking";
@@ -154,7 +154,7 @@ describe("production record loader", () => {
     const lotId = `${f.prefix}-fg-lot`;
     // Seeded: the rows util.receive_job_output writes for a batch receipt, a
     // finished lot and its positive Job Receipt ledger row in the bin.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values({

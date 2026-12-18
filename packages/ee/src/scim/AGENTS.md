@@ -10,7 +10,7 @@ cd packages/ee && pnpm exec vitest list src/scim
 # What a restore loads of SCIM state
 cd packages/jobs && pnpm exec vitest list src/backups/restore-scope
 # Deactivation deletes the person's API keys first
-cd packages/auth && pnpm exec vitest list src/services/deactivate-employee
+cd tests && pnpm exec vitest list integration/users/deactivate-user
 ```
 
 - The "SCIM" actor label reaches the audit event: `tests/integration/sql/event-actor-label.test.sql`.
@@ -35,7 +35,7 @@ cd packages/auth && pnpm exec vitest list src/services/deactivate-employee
 - The handlers: `users.server.ts`, `groups.server.ts`. Membership and types: `access.server.ts`. What they share: `shared.server.ts`.
 - Pure parts: `protocol.ts` (filters, PATCH, resource bodies, discovery), `mapping.ts` (`pickEmployeeType`, `planGroupMappingSave`).
 - The settings card: `connections.server.ts`, UI `ScimProvisioning.ee.tsx`, action `apps/erp/app/routes/x+/settings+/scim.tsx`.
-- Tables: `20261211124241_scim-provisioning.sql`.
+- Tables: `20261218081427_scim-provisioning.sql`.
 
 ## Domain terms
 

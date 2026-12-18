@@ -68,9 +68,7 @@ const mockRules = [
 export default function StorageRulesUpgradeOverlay() {
   return (
     <RulesUpgradeOverlay
-      preview={
-        <StorageRulesTable data={mockRules as never} count={mockRules.length} />
-      }
+      preview={<StorageRulesTable data={mockRules} count={mockRules.length} />}
       title={<Trans>Storage Rules</Trans>}
       description={
         <Trans>

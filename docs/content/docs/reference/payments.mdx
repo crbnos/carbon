@@ -79,6 +79,8 @@ Payments and memos share one lifecycle. Draft is freely editable; posting books 
 
 Only a **Draft** can be deleted; a **Posted** payment or memo must be voided instead, which preserves history. Voiding is only allowed from **Posted**.
 
+A payment's void posts its reversal today. To reverse it on an earlier day, such as a payment entered in error, pick a **Posting Date** in the void dialog, so the posting and its reversal land in the same period. The date cannot be after today, before your accounting cutover or before the day the payment posted, and its accounting period must be Open. A past date needs Edit on **Journal Entries**; without it the dialog shows no date and the void posts today. Before accounting is set up, a void reverses the payment on its own date and takes no other. The payment still records when it was voided. Credit the void releases counts from the void's posting date.
+
 ## What posts to the general ledger
 
 Posting always writes a journal and applies the settlements. Before the company has [set up accounting](/docs/reference/accounting#setting-up-accounting), the journal is Provisional and counts in no balance.

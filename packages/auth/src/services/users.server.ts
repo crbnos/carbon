@@ -179,6 +179,16 @@ const ROLE_WRITES: Record<
         .eq("userId", userId)
         .eq("companyId", companyId),
       "Failed to remove the employee's access"
+    ],
+    // A console PIN signs in as the person. A re-invite must not bring an old
+    // one back; an admin sets a new one.
+    [
+      serviceRole
+        .from("employeePin")
+        .delete()
+        .eq("employeeId", userId)
+        .eq("companyId", companyId),
+      "Failed to remove the employee's console PIN"
     ]
   ]
 };

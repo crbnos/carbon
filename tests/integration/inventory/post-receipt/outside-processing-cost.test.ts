@@ -6,7 +6,7 @@
 // reaches finished goods at completion, the asset at attachment, or the
 // variance at close.
 
-import { seed, unwrap } from "@tests/helpers/company";
+import { unwrap, seedBatch } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -140,7 +140,7 @@ test("a receipt is still the job's cost after its operation is deleted", async (
   await receive(company, order.purchaseOrderId, 10);
   // What the operation's delete leaves (ON DELETE SET NULL): the line
   // keeps its job and loses its operation.
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseOrderLine")
       .set({ jobOperationId: null })

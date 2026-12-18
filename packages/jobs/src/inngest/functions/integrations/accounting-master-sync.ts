@@ -130,9 +130,9 @@ export const accountingMasterSyncFunction = inngest.createFunction(
     retries: 3,
     // One per company at a time: two concurrent runs would race on the
     // syncers' name-match ladder and could insert the same record twice.
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/accounting-master-sync" }
   },
-  { event: "carbon/accounting-master-sync" },
   async ({ event, step, runId }) => {
     const payload = MasterSyncPayloadSchema.parse(event.data);
 

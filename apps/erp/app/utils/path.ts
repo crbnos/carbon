@@ -189,6 +189,9 @@ export const path = {
         generatePath(`${api}/quality/inspection-tracked-entities/${itemId}`),
       integrationConnect: (piece: string) =>
         generatePath(`${api}/integrations/connections/${piece}/connect`),
+      // An OAuth integration's connect start (`integrations.$id.connect`).
+      integrationOAuthConnect: (id: string) =>
+        generatePath(`${api}/integrations/${id}/connect`),
       integrationConnectionCallback: `${api}/integrations/connections/callback`,
       // The Sync Activity pages after the first; the tab adds `after`.
       integrationSyncActivity: (id: string, status?: string | null) =>
@@ -260,6 +263,8 @@ export const path = {
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
+      jobSupplierCurrencies: (jobId: string) =>
+        generatePath(`${api}/production/job/${jobId}/supplier-currencies`),
       jobs: `${api}/production/jobs`,
       kanban: (id: string) => generatePath(`${api}/kanban/${id}`),
       kanbanCollision: (id: string) =>
@@ -372,6 +377,12 @@ export const path = {
         generatePath(`${api}/purchase-invoice/${invoiceId}/ledger-preview`),
       purchaseInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/purchase-invoice/${invoiceId}/${lineId}/account`),
+      purchaseInvoicePostingDate: (
+        invoiceId: string,
+        date: string,
+        fallback?: "today"
+      ) =>
+        `${generatePath(`${api}/purchase-invoice/${invoiceId}/posting-date`)}?${new URLSearchParams({ date, ...(fallback ? { ifDateRefused: fallback } : {}) })}`,
       purchaseOrderFinalize: (id: string) =>
         generatePath(`${api}/purchasing/purchase-order/${id}/finalize`),
       purchasesReportLines: `${api}/accounting/purchase-lines`,
@@ -434,6 +445,7 @@ export const path = {
         generatePath(
           `${api}/schedule${locationId ? `?location=${locationId}` : ""}`
         ),
+      pauseReasons: `${api}/production/pause-reasons`,
       scrapReasons: `${api}/production/scrap-reasons`,
       search: `${api}/search`,
       seedQualityDocuments: `${api}/quality/documents/seed`,
@@ -1166,6 +1178,8 @@ export const path = {
       generatePath(`${x}/sales/sales-rules/${id}/delete`),
     deleteSavedView: (id: string) =>
       generatePath(`${x}/shared/views/delete/${id}`),
+    deletePauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/delete/${id}`),
     deleteScrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/delete/${id}`),
     deleteSerialNumberSequence: (id: string) =>
@@ -1413,6 +1427,10 @@ export const path = {
 
         return generatePath(url);
       },
+      rentalInvoicePreview: (id: string, periods: number) =>
+        generatePath(
+          `${file}/rental-agreement/${id}/invoice-preview.pdf?periods=${periods}`
+        ),
       rentalNextInvoice: (id: string, invoice?: "rent" | "charges") =>
         generatePath(
           `${file}/rental-agreement/${id}/next-invoice.pdf${invoice ? `?invoice=${invoice}` : ""}`
@@ -1550,6 +1568,8 @@ export const path = {
     fixedAssetImport: `${x}/accounting/fixed-asset-import`,
     fixedAssetOutOfService: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/out-of-service`),
+    fixedAssetPlaceInService: (id: string) =>
+      generatePath(`${x}/fixed-asset/${id}/place-in-service`),
     fixedAssetPurchase: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/purchase`),
     fixedAssetRegister: (id: string) =>
@@ -1741,6 +1761,10 @@ export const path = {
     jobOperationStepMaterial: `${x}/job/methods/operation/step/material`,
     jobOperationStepOrder: (operationId: string) =>
       generatePath(`${x}/job/methods/operation/${operationId}/step/order`),
+    jobInspectionResults: (id: string) =>
+      generatePath(`${x}/job/${id}/inspection-results`),
+    jobInspectionResultsCsv: (id: string) =>
+      generatePath(`${x}/job/${id}/inspection-results.csv`),
     jobOperationStepRecords: (id: string) =>
       generatePath(`${x}/job/${id}/steps`),
     jobOperationStepTool: `${x}/job/methods/operation/step/tool`,
@@ -2127,6 +2151,7 @@ export const path = {
     newSalesRFQ: `${x}/sales-rfq/new`,
     newSalesRFQLine: (id: string) => generatePath(`${x}/sales-rfq/${id}/new`),
     newSalesRule: `${x}/sales/sales-rules/new`,
+    newPauseReason: `${x}/production/pause-reasons/new`,
     newScrapReason: `${x}/production/scrap-reasons/new`,
     newSerialNumberSequence: `${x}/settings/serial-numbers/new`,
     newService: `${x}/service/new`,
@@ -2312,6 +2337,9 @@ export const path = {
     productionPlanning: `${x}/production/planning`,
     productionPlanningItem: (itemId: string) =>
       generatePath(`${x}/production/planning/${itemId}`),
+    productionReport: `${x}/reports/production`,
+    productionReportCsv: `${x}/reports/production.csv`,
+    productionReportExcel: `${x}/reports/production.xlsx`,
     productionSettings: `${x}/settings/production`,
     profile: `${x}/account/profile`,
     project: (id: string) => generatePath(`${x}/project/${id}`),
@@ -2413,6 +2441,12 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${id}/post`),
     purchaseInvoicePostToLedger: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
+    purchaseInvoicePostingDate: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/posting-date`),
+    purchaseInvoiceRampBill: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/ramp-bill`),
+    purchaseInvoiceRampBillUnlink: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/ramp-bill-unlink`),
     purchaseInvoiceRoot: `${x}/purchase-invoice`,
     purchaseInvoiceRounding: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/rounding`),
@@ -2442,8 +2476,12 @@ export const path = {
       generatePath(`${x}/purchase-order/${orderId}/line-order`),
     purchaseOrderLineReceiving: (orderId: string, id: string) =>
       generatePath(`${x}/purchase-order/${orderId}/${id}/receiving`),
+    purchaseOrderMoveLines: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/move-lines`),
     purchaseOrderPayment: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/payment`),
+    purchaseOrderReprice: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/reprice`),
     purchaseOrderRoot: `${x}/purchase-order`,
     purchaseOrderStatus: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/status`),
@@ -2576,6 +2614,8 @@ export const path = {
     receiptLinesTracking: (id: string) =>
       generatePath(`${x}/receipt/lines/tracking`),
     receiptPost: (id: string) => generatePath(`${x}/receipt/${id}/post`),
+    receiptSerialImport: (id: string) =>
+      generatePath(`${x}/receipt/${id}/import-serials`),
     receiptPutAway: (id: string) => generatePath(`${x}/receipt/${id}/put-away`),
     receiptRoot: `${x}/receipt`,
     receipts: `${x}/inventory/receipts`,
@@ -2666,6 +2706,9 @@ export const path = {
     root: "/",
     routings: `${x}/items/routing`,
     sales: `${x}/sales`,
+    salesDetailReport: `${x}/reports/sales-detail`,
+    salesDetailReportCsv: `${x}/reports/sales-detail.csv`,
+    salesDetailReportExcel: `${x}/reports/sales-detail.xlsx`,
     salesInvoice: (id: string) => generatePath(`${x}/sales-invoice/${id}`),
     salesInvoiceDetails: (id: string) =>
       generatePath(`${x}/sales-invoice/${id}/details`),
@@ -2780,6 +2823,9 @@ export const path = {
     saveViews: `${x}/shared/views`,
     scheduleForecast: `${x}/scheduling/forecast`,
     scheduleOutbound: `${x}/scheduling/outbound`,
+    pauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/${id}`),
+    pauseReasons: `${x}/production/pause-reasons`,
     scim: `${x}/settings/scim`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),

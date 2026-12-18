@@ -11,14 +11,17 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
-import { completeOperation } from "~/modules/production/production.server";
+import {
+  completeJob,
+  completeOperation
+} from "~/modules/production/production.server";
 
 const client = getTestServiceRoleClient();
 
@@ -41,7 +44,7 @@ async function readyJob(
   operationQuantity: number
 ) {
   const job = await createJob(company, key);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready", quantity: operationQuantity })
@@ -99,9 +102,10 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(first).toEqual({
-      data: { operationId: job.operationId, done: false, warning: null },
-      error: null
+    expect(first).toBeOk({
+      operationId: job.operationId,
+      done: false,
+      warning: null
     });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
@@ -113,8 +117,8 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(second.error).toBeNull();
-    expect(second.data?.done).toBe(true);
+    expect(second).toBeOk();
+    expect(second.unwrap().done).toBe(true);
     expect(await operation(f, job.operationId)).toEqual({
       status: "Done",
       produced: 2
@@ -127,7 +131,7 @@ describe("completeOperation", () => {
   }) => {
     const f = await createCompany(db);
     const job = await readyJob(f, "1", 1);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("jobMakeMethod")
         .set({ requiresSerialTracking: true })
@@ -140,7 +144,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0
@@ -150,7 +154,7 @@ describe("completeOperation", () => {
   test("refuses a locked job before recording anything", async ({ db }) => {
     const f = await createCompany(db);
     const job = await readyJob(f, "1", 1);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("job")
         .set({ status: "Closed" })
@@ -163,7 +167,92 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await operation(f, job.operationId)).produced).toBe(0);
+  });
+
+  /** A Ready job whose material is batch tracked and not issued, with the
+   *  company's required-scan setting as given. */
+  async function unscannedBatchMaterialJob(f: Company, required: boolean) {
+    const job = await readyJob(f, "1", 2);
+    await seedBatch(f, async (trx) => {
+      await trx
+        .updateTable("companySettings")
+        .set({ requireTrackedMaterialsIssued: required })
+        .where("id", "=", f.companyId)
+        .execute();
+      await trx
+        .updateTable("jobMaterial")
+        .set({
+          requiresBatchTracking: true,
+          quantity: 2,
+          quantityIssued: 0,
+          jobOperationId: job.operationId
+        })
+        .where("id", "=", job.materialId)
+        .execute();
+    });
+    return job;
+  }
+
+  test("refuses, recording nothing, while a tracked material is not issued and the company requires it", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await unscannedBatchMaterialJob(f, true);
+
+    const result = await completeOperation(contextFor(f), {
+      operationId: job.operationId,
+      quantity: 1
+    });
+
+    expect(result).toBeRefused({
+      message: expect.stringMatching(/^Scan in these parts first:/)
+    });
+    expect(await operation(f, job.operationId)).toEqual({
+      status: "Ready",
+      produced: 0
+    });
+  });
+
+  test("completes when the company does not require tracked materials issued", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await unscannedBatchMaterialJob(f, false);
+
+    const result = await completeOperation(contextFor(f), {
+      operationId: job.operationId,
+      quantity: 1
+    });
+
+    expect(result).toBeOk();
+    expect((await operation(f, job.operationId)).produced).toBe(1);
+  });
+
+  test("refuses a job-level completion while a tracked material is not issued and the company requires it", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await unscannedBatchMaterialJob(f, true);
+
+    const result = await completeJob(contextFor(f), {
+      jobId: job.jobId,
+      quantityComplete: 2
+    });
+
+    expect(result).toBeRefused({
+      message: expect.stringMatching(/^Scan in these parts first:/)
+    });
+    const row = await f.db
+      .selectFrom("job")
+      .select(["status", "quantityComplete"])
+      .where("id", "=", job.jobId)
+      .executeTakeFirstOrThrow();
+    expect(row.status).toBe("Ready");
+    expect(Number(row.quantityComplete ?? 0)).toBe(0);
   });
 });

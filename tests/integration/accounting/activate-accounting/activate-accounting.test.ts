@@ -28,7 +28,7 @@ import {
   shipFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
@@ -452,7 +452,7 @@ test("a reimbursement open at the cutover opens on its payable, and a payout aft
  *  header shipping. */
 async function postShippingInvoice(company: UnbookedCompany) {
   const invoiceId = `${company.prefix}-shipping-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({

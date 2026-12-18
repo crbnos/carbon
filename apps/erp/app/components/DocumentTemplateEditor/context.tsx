@@ -8,6 +8,7 @@ import {
   DEFAULT_HEADER_OPTIONS,
   type DocumentBlock,
   type DocumentBlockType,
+  type DocumentEditType,
   type DocumentSettings,
   type DocumentTemplateType,
   type DocumentTheme,
@@ -21,6 +22,7 @@ import {
   validateTemplateText
 } from "@carbon/documents/template";
 import {
+  type DocumentFormats,
   isPartNumberDisplay,
   type PartNumberDisplay,
   type PartNumberDisplaySummary,
@@ -113,6 +115,9 @@ export interface DocumentMode {
   partNumbersLocked?: boolean;
   /** The item lines a pick sets. */
   partNumberLineCount?: number;
+  /** Which document's edit this is: what it may change (`editLockedTokens`)
+   *  and how it is checked (`validateDocumentEdit`) follow from it. */
+  editType: DocumentEditType;
 }
 
 /** The persisted shape — what `isDirty` compares and what `save` writes. */
@@ -150,6 +155,8 @@ interface EditorState extends EditorSnapshot {
   previewEntities: PreviewEntity[];
   /** Whether the company has a watermark logo set (gates the watermark toggle). */
   hasWatermark: boolean;
+  /** What prints until the template or the document sets its own. */
+  companyFormats: DocumentFormats;
   // ui state
   selectedId: string | null;
   /** Selected record id for live-data preview (null = sample data). */
@@ -227,6 +234,7 @@ export interface DocumentTemplateProps {
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
+  companyFormats: DocumentFormats;
   /** Company's configured label stock (tracking-label only); seeds the picker. */
   initialLabelSizeId?: string;
   /** Edit one record's document instead of the company template. */
@@ -343,7 +351,7 @@ export function draftProblems(
   const draft = { blocks: s.blocks, settings: s.settings };
   return s.document
     ? validateDocumentEdit(
-        s.documentType,
+        s.document.editType,
         s.document.template,
         diffDocumentEdit(s.documentType, s.document.template, draft)
       )
@@ -424,6 +432,7 @@ function createEditorStore(props: DocumentTemplateProps) {
     termsSeed: props.termsSeed,
     previewEntities: props.previewEntities,
     hasWatermark: props.hasWatermark,
+    companyFormats: props.companyFormats,
     selectedId: null,
     previewId: null,
     previewNonce: 0,
@@ -689,20 +698,33 @@ export function useIsDirty() {
 }
 
 /**
- * Loads the values a preview prints, for its clicks and a document's pencils. A
- * plain fetch, because a fetcher's failure replaces the whole page with its error
- * screen. Without the values a click reads only the words, and there are no
- * pencils.
+ * Loads the values a preview prints, for its clicks and a document's pencils,
+ * and again when the draft's formats change how they print. A plain fetch,
+ * because a fetcher's failure replaces the whole page with its error screen.
+ * Without the values a click reads only the words, and there are no pencils.
  */
-export function useLoadPrintedValues(path: string) {
+export function useLoadPrintedValues(path: string, previewId?: string | null) {
   const setDocumentValues = useEditorStore((s) => s.setDocumentValues);
+  const search = useEditorStore((s) => {
+    const params = new URLSearchParams(previewId ? { previewId } : {});
+    for (const [key, value] of Object.entries(s.settings.formats ?? {})) {
+      if (value) params.set(key, value);
+    }
+    return params.toString();
+  });
+  const url = search ? `${path}?${search}` : path;
 
+  // Another record's values never show; a changed format keeps the last ones
+  // until the new ones arrive, so the pencils stay.
   useEffect(() => {
     setDocumentValues(null);
+  }, [path, previewId, setDocumentValues]);
+
+  useEffect(() => {
     const controller = new AbortController();
     (async () => {
       try {
-        const response = await fetch(path, { signal: controller.signal });
+        const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) return;
         const values: { data: CollectedValues } = await response.json();
         if (!controller.signal.aborted) setDocumentValues(values.data);
@@ -713,7 +735,7 @@ export function useLoadPrintedValues(path: string) {
       }
     })();
     return () => controller.abort();
-  }, [path, setDocumentValues]);
+  }, [url, setDocumentValues]);
 }
 
 /**

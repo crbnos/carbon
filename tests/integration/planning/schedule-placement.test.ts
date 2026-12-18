@@ -12,8 +12,8 @@ import {
   type Company,
   createJob,
   createWorkCenter,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -48,7 +48,7 @@ async function weldingJob(
 ) {
   const job = await createJob(company);
   const processId = `${company.prefix}-process-1`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("process")
       .set({ requiresAbility: true })

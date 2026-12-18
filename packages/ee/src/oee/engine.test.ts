@@ -17,7 +17,13 @@ const base = (
   currentStateAt: t("08:00:00"),
   lastManualChangeAt: null,
   loads: [
-    { jobOperationId: "A", from: t("07:00:00"), to: null, assignable: true }
+    {
+      jobOperationId: "A",
+      from: t("07:00:00"),
+      to: null,
+      assignable: true,
+      paused: []
+    }
   ],
   firstUnplannedPressAt: null,
   blocks: [],
@@ -105,7 +111,8 @@ describe("planMachineTime", () => {
             jobOperationId: "A",
             from: t("10:05:00"),
             to: null,
-            assignable: true
+            assignable: true,
+            paused: []
           }
         ],
         changes: [{ state: "Running", changedAt: t("10:00:00") }]
@@ -267,7 +274,8 @@ describe("planMachineTime", () => {
             jobOperationId: "A",
             from: t("08:00:00"),
             to: null,
-            assignable: true
+            assignable: true,
+            paused: []
           }
         ],
         changes: [{ state: "Running", changedAt: t("09:00:00") }]
@@ -293,9 +301,16 @@ describe("planMachineTime", () => {
         jobOperationId: "X",
         from: t("09:00:00"),
         to: t("10:03:00"),
-        assignable: true
+        assignable: true,
+        paused: []
       },
-      { jobOperationId: "Y", from: t("10:03:00"), to: null, assignable: true }
+      {
+        jobOperationId: "Y",
+        from: t("10:03:00"),
+        to: null,
+        assignable: true,
+        paused: []
+      }
     ];
 
     it("queues the part of a late run after its load ended", () => {
@@ -644,13 +659,15 @@ describe("planMachineTime", () => {
               jobOperationId: "A",
               from: t("07:00:00"),
               to: t("11:00:00"),
-              assignable: true
+              assignable: true,
+              paused: []
             },
             {
               jobOperationId: "B",
               from: t("11:00:00"),
               to: null,
-              assignable: true
+              assignable: true,
+              paused: []
             }
           ],
           openMachineEvent: {
@@ -685,13 +702,15 @@ describe("planMachineTime", () => {
               jobOperationId: "A",
               from: t("07:00:00"),
               to: t("11:00:00"),
-              assignable: true
+              assignable: true,
+              paused: []
             },
             {
               jobOperationId: "B",
               from: t("11:00:00"),
               to: null,
-              assignable: true
+              assignable: true,
+              paused: []
             }
           ],
           openMachineEvent: {
@@ -700,6 +719,83 @@ describe("planMachineTime", () => {
             startTime: t("10:00:00"),
             system: false
           }
+        })
+      );
+      expect(result.writes).toEqual([]);
+    });
+  });
+
+  // A paused job takes no new time. The sync runs late, so each moment is
+  // decided by the pause periods, not by the job's status when it runs.
+  describe("a paused job takes no machine time", () => {
+    const running = {
+      currentState: "Running" as const,
+      currentStateAt: t("10:00:00")
+    };
+    const pausedLoad = (paused: { from: string; to: string | null }[]) => [
+      {
+        jobOperationId: "A",
+        from: t("07:00:00"),
+        to: null,
+        assignable: true,
+        paused
+      }
+    ];
+    // The pause ended the sensor's event where it began.
+    const sweptAt1030 = {
+      lastMachineEventEndTime: t("10:30:00"),
+      recordedIntervals: [
+        {
+          id: "pe1",
+          kind: "event" as const,
+          startTime: t("10:00:00"),
+          endTime: t("10:30:00")
+        }
+      ]
+    };
+    const openQueueRow = {
+      openUnattributed: { id: "u1", startTime: t("10:30:00") },
+      recordedIntervals: [
+        {
+          id: "u1",
+          kind: "unattributed" as const,
+          startTime: t("10:30:00"),
+          endTime: null
+        }
+      ]
+    };
+
+    it("queues the time its job was paused when it resumed before the sync", () => {
+      const result = planMachineTime(
+        base({
+          ...running,
+          ...sweptAt1030,
+          loads: pausedLoad([{ from: t("10:30:00"), to: t("11:00:00") }])
+        })
+      );
+      expect(result.writes).toEqual([
+        {
+          kind: "insertUnattributed",
+          startTime: t("10:30:00"),
+          endTime: t("11:00:00")
+        },
+        {
+          kind: "insertMachineEvent",
+          jobOperationId: "A",
+          startTime: t("11:00:00"),
+          endTime: null
+        }
+      ]);
+    });
+
+    it("keeps time after an operator's press queued when a paused job resumes", () => {
+      const result = planMachineTime(
+        base({
+          ...openQueueRow,
+          currentState: "Running",
+          currentStateAt: t("09:00:00"),
+          lastManualChangeAt: t("10:00:00"),
+          loads: pausedLoad([{ from: t("10:30:00"), to: t("11:00:00") }])
         })
       );
       expect(result.writes).toEqual([]);

@@ -90,6 +90,10 @@ msgstr "{0} की स्थिति: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} बंद है। इसका समय परिवर्तित नहीं किया जा सकता।"
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} अपेक्षित प्रकार की फ़ाइल नहीं है"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} आइटम"
@@ -153,8 +157,16 @@ msgstr "{0} स्क्रैप किया गया"
 msgid "{0} Scrapped"
 msgstr "{0} स्क्रैप किया गया"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "{0}{1} कम"
+
 msgid "{activeCount} Active"
 msgstr "{activeCount} सक्रिय"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} प्रयास"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, नमूना {sample}"
@@ -244,6 +256,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} और {moreParts} अन्य"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "{nextJob}, {workCenterName} पर अगला है। पहले वह जॉब शुरू करें, या क्रम बदलने के लिए सुपरवाइज़र से कहें।"
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} में से {numerator}"
 
@@ -258,6 +273,9 @@ msgstr "{open} खुले"
 
 msgid "{parts} parts · {total} to scrap"
 msgstr "{parts} पार्ट · {total} स्क्रैप होने हैं"
+
+msgid "{passed} of {total} passed"
+msgstr "{total} में से {passed} उत्तीर्ण"
 
 msgid "{quantity} on this operation"
 msgstr "इस ऑपरेशन पर {quantity}"
@@ -277,9 +295,6 @@ msgstr "{station} ने इसका अनुरोध किया था। 
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
-
-msgid "{workTypeLabel} timer started"
-msgstr "{workTypeLabel} टाइमर शुरू हुआ"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
@@ -426,8 +441,8 @@ msgstr "स्पेयर पार्ट जोड़ें"
 msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
-msgid "Add the stock you have to a bin, then deliver it from there."
-msgstr "जो स्टॉक आपके पास है उसे किसी बिन में जोड़ें, फिर वहीं से पहुँचाएँ।"
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "जो स्टॉक आपके पास है, उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। स्टॉक न हो तो उसके लिए क्रय से अनुरोध करें।"
 
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
@@ -440,6 +455,10 @@ msgstr "समय दर्ज करना शुरू करने के ल
 
 msgid "Add your signature"
 msgstr "अपना हस्ताक्षर जोड़ें"
+
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "जोड़ें: {0}"
 
 msgid "Added"
 msgstr "जोड़ा गया"
@@ -491,8 +510,20 @@ msgstr "विफल इकाइयों को आवंटित करे�
 msgid "Allocate units"
 msgstr "इकाइयों को आवंटित करें"
 
+msgid "Already picked"
+msgstr "पहले से पिक किया गया"
+
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "उसी समय एक अन्य बदलाव सहेजा गया। फिर से प्रयास करें।"
+
+msgid "another job"
+msgstr "कोई दूसरा जॉब"
+
+msgid "another operator"
+msgstr "कोई दूसरा ऑपरेटर"
 
 msgid "Any part"
 msgstr "कोई भी पार्ट"
@@ -562,6 +593,10 @@ msgstr "असाइनी"
 
 msgid "Attach file"
 msgstr "फ़ाइल संलग्न करें"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "प्रयास {0}"
 
 msgid "Attempt limit reached"
 msgstr "प्रयास सीमा पूरी हो गई"
@@ -702,6 +737,9 @@ msgstr "केवल लाएँ"
 msgid "Build kit"
 msgstr "किट बनाएँ"
 
+msgid "Busy"
+msgstr "व्यस्त"
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "लेकिन चिंता न करें। आप नया जादुई लिंक अनुरोध करने के लिए भूल गए पासवर्ड प्रवाह का उपयोग कर सकते हैं।"
 
@@ -788,6 +826,9 @@ msgstr "एक जॉब चुनें"
 msgid "Choose a PNG or JPG image"
 msgstr "PNG या JPG छवि चुनें"
 
+msgid "Choose a position"
+msgstr "एक स्थान चुनें"
+
 msgid "Choose an option"
 msgstr "एक विकल्प चुनें"
 
@@ -833,9 +874,6 @@ msgstr "स्टेशन डिफ़ॉल्ट को साफ़ कर�
 
 msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
-
-msgid "Click to issue or scrap"
-msgstr "निर्गम या स्क्रैप के लिए क्लिक करें"
 
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
@@ -999,6 +1037,9 @@ msgstr "पार्ट का विवरण लोड नहीं हो स
 msgid "Could not look up this label. Try again."
 msgstr "यह लेबल खोजा नहीं जा सका। फिर से प्रयास करें।"
 
+msgid "Could not look up this scan"
+msgstr "इस स्कैन की जानकारी नहीं मिल सकी"
+
 msgid "Could not take the photo"
 msgstr "फ़ोटो नहीं ली जा सकी"
 
@@ -1053,6 +1094,9 @@ msgstr "तारीख"
 
 msgid "Date range"
 msgstr "तिथि सीमा"
+
+msgid "Dates"
+msgstr "तारीखें"
 
 msgid "Deadline"
 msgstr "समय सीमा"
@@ -1235,6 +1279,9 @@ msgstr "प्रत्येक जॉब का आउटपुट इसक�
 msgid "Earlier photos"
 msgstr "पिछली फ़ोटो"
 
+msgid "Earlier steps are not finished"
+msgstr "पिछले चरण पूरे नहीं हुए हैं"
+
 msgid "Edit"
 msgstr "संपादित करें"
 
@@ -1379,6 +1426,9 @@ msgstr "सामग्री अनुरोध लोड नहीं हो �
 msgid "Failed to load the bins. Close this and try again."
 msgstr "बिन लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
 
+msgid "Failed to load the step records. Close this and try again."
+msgstr "चरण रिकॉर्ड लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
+
 msgid "Failed to process image"
 msgstr "छवि को संसाधित करने में विफल"
 
@@ -1396,6 +1446,9 @@ msgstr "परिणाम को सहेजने में विफल"
 
 msgid "Failed to save the hours"
 msgstr "घंटे सहेजने में विफल रहा"
+
+msgid "Failed to send to purchasing"
+msgstr "क्रय को भेजने में विफल"
 
 msgid "Failed to submit the week"
 msgstr "सप्ताह सबमिट करने में विफल रहा"
@@ -1458,6 +1511,9 @@ msgstr "किट पूर्ण करें"
 msgid "Finish setting up your account"
 msgstr "अपना खाता सेट अप करना पूर्ण करें"
 
+msgid "Finish these first: {steps}"
+msgstr "पहले ये पूरे करें: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "सामग्री बिना चुने समाप्त करें?"
 
@@ -1485,6 +1541,9 @@ msgstr "फ़्लो चार्ट दृश्य"
 
 msgid "Forgot to Clock Out?"
 msgstr "कार्य समाप्त करना भूल गए?"
+
+msgid "Free"
+msgstr "खाली"
 
 msgid "Gauge"
 msgstr "गेज"
@@ -1519,6 +1578,9 @@ msgstr "चरण {0} पर जाएँ: {1} (हो गया)"
 
 msgid "goes to {feeds}"
 msgstr "{feeds} को जाता है"
+
+msgid "Grab"
+msgstr "उठाएं"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "{source} से उठाएँ · इस स्टेशन के लिए {onHand} में से {free} बचे"
@@ -1564,6 +1626,9 @@ msgstr "मैं इस विवरण को प्रमाणित कर�
 
 msgid "I understand and want to complete without issuing"
 msgstr "मैं समझता हूँ और बिना जारी किए पूरा करना चाहता हूँ"
+
+msgid "I'll grab it from the shelf"
+msgstr "मैं इसे शेल्फ से उठाऊँगा"
 
 msgid "I'm Still Working"
 msgstr "मैं अभी भी काम कर रहा हूँ"
@@ -1695,6 +1760,9 @@ msgstr "निर्गम हो रहा है। {waiting} और स्क
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "यह अभी भी एक «{table}» रिकॉर्ड द्वारा उपयोग किया जा रहा है; पहले वह निकालें।"
 
+msgid "It is still used by another record; remove that first."
+msgstr "इसका उपयोग अभी भी किसी अन्य रिकॉर्ड द्वारा किया जा रहा है; पहले उसे निकालें।"
+
 msgid "Italic"
 msgstr "इटैलिक"
 
@@ -1725,6 +1793,9 @@ msgstr "जॉब ट्रैवलर"
 msgid "Jobs"
 msgstr "जॉब"
 
+msgid "Judged against the limits"
+msgstr "सीमाओं के अनुसार जांचा गया"
+
 msgid "Keep navigation open"
 msgstr "नेविगेशन खुला रखें"
 
@@ -1742,6 +1813,9 @@ msgstr "किट {kit}"
 
 msgid "Kit rack"
 msgstr "किट रैक"
+
+msgid "Kits"
+msgstr "किट"
 
 msgid "kits to build"
 msgstr "बनाने वाले किट"
@@ -1911,8 +1985,17 @@ msgstr "निम्न · {kitsReady} तैयार"
 msgid "Machine"
 msgstr "मशीन"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "मशीन {job} के साथ व्यस्त है, मशीन सेंसर से चल रही है"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "मशीन {job} के साथ व्यस्त है, {name} ने शुरू किया"
+
 msgid "Machine down for maintenance now?"
 msgstr "मशीन अब रखरखाव के लिए बंद है?"
+
+msgid "Machine sensor"
+msgstr "मशीन सेंसर"
 
 msgid "Machine, timer running"
 msgstr "मशीन, टाइमर चल रहा है"
@@ -2089,11 +2172,18 @@ msgstr "अगला"
 msgid "Next step"
 msgstr "अगला चरण"
 
+msgid "Next up"
+msgstr "अगला"
+
 msgid "Next up at your station"
 msgstr "आपके स्टेशन पर अगला"
 
 msgid "Next week"
 msgstr "अगला सप्ताह"
+
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "अगला: {0}"
 
 msgid "No"
 msgstr "नहीं"
@@ -2270,6 +2360,9 @@ msgstr "कोई समाधान नहीं"
 msgid "No resolved material requests"
 msgstr "कोई निपटाया गया सामग्री अनुरोध नहीं"
 
+msgid "No result yet"
+msgstr "अभी कोई परिणाम नहीं"
+
 msgid "No results"
 msgstr "कोई परिणाम नहीं"
 
@@ -2315,11 +2408,17 @@ msgstr "इस स्थान पर कोई स्टेशन नहीं"
 msgid "No stations match"
 msgstr "कोई स्टेशन मेल नहीं खाता"
 
+msgid "No steps recorded for this serial number"
+msgstr "इस सीरियल नंबर के लिए कोई चरण दर्ज नहीं किया गया"
+
 msgid "No stock"
 msgstr "कोई स्टॉक नहीं"
 
 msgid "No stock at this location"
 msgstr "इस स्थान पर कोई स्टॉक नहीं"
+
+msgid "No time can be logged on it until it's resumed."
+msgstr "जब तक इसे फिर से शुरू नहीं किया जाता, तब तक इस जॉब पर समय दर्ज नहीं किया जा सकता।"
 
 msgid "No time entries for this week"
 msgstr "इस सप्ताह के लिए कोई समय प्रविष्टि नहीं"
@@ -2329,6 +2428,9 @@ msgstr "कोई इकाई नहीं"
 
 msgid "No unit selected"
 msgstr "कोई इकाई नहीं चुनी गई"
+
+msgid "No value recorded"
+msgstr "कोई मान दर्ज नहीं किया गया"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "इस आइटम के लिए कोई गोदाम स्टॉक रिकॉर्ड पर नहीं है। आप इसे अभी भी चुन सकते हैं — ऑन-हैंड नकारात्मक हो जाएगा जब तक गिनती समेकित नहीं हो जाती।"
@@ -2372,17 +2474,29 @@ msgstr "सामान्य"
 msgid "Not a material on this job."
 msgstr "इस जॉब में यह सामग्री नहीं है।"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "पूरे नहीं हुए: {steps}। पुष्टि करने के बाद आप अब भी शुरू कर सकते हैं।"
+
 msgid "Not in this operation"
 msgstr "इस ऑपरेशन में नहीं"
 
 msgid "Not on the list: describe it below"
 msgstr "सूची में नहीं: नीचे वर्णन करें"
 
+msgid "Not on this list"
+msgstr "इस सूची में नहीं है"
+
+msgid "Not picked"
+msgstr "पिक नहीं किया गया"
+
 msgid "Not scheduled"
 msgstr "निर्धारित नहीं"
 
 msgid "Not set"
 msgstr "सेट नहीं"
+
+msgid "Not the next job. Start is blocked."
+msgstr "यह अगला जॉब नहीं है। शुरू करना रोका गया है।"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "उपयोग योग्य स्टॉक नहीं। MRP और योजना इसे नहीं गिनते, और पिकिंग इसमें से नहीं लेती।"
@@ -2455,8 +2569,14 @@ msgstr "रास्ते में"
 msgid "one combined lot · planned"
 msgstr "एक संयुक्त लॉट · योजनाबद्ध"
 
+msgid "One less"
+msgstr "एक कम"
+
 msgid "One less {label}"
 msgstr "एक {label} कम"
+
+msgid "One more"
+msgstr "एक और"
 
 msgid "One more {label}"
 msgstr "एक {label} अधिक"
@@ -2582,8 +2702,14 @@ msgstr "स्टॉक खत्म"
 msgid "Output lot"
 msgstr "आउटपुट लॉट"
 
+msgid "Outside limits"
+msgstr "सीमाओं से बाहर"
+
 msgid "Overall result"
 msgstr "समग्र परिणाम"
+
+msgid "Overdue"
+msgstr "अतिदेय"
 
 msgid "Overdue PMs?"
 msgstr "अतिदेय PMs?"
@@ -2635,10 +2761,6 @@ msgstr "पासकी अक्षम हैं"
 msgid "Pause"
 msgstr "रोकें"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} टाइमर रोकें"
-
 msgid "Pause {workType}"
 msgstr "{workType} रोकें"
 
@@ -2647,6 +2769,9 @@ msgstr "{workTypeLabel} टाइमर रोकें"
 
 msgid "Pause maintenance"
 msgstr "रखरखाव रोकें"
+
+msgid "Pause reason"
+msgstr "रोकने का कारण"
 
 msgid "Pending"
 msgstr "लंबित"
@@ -2681,6 +2806,7 @@ msgstr "इकाई की फ़ोटो, ERP जॉब के साथ स�
 msgid "Pick"
 msgstr "चुनें"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "पिकिंग {0}"
@@ -2717,6 +2843,11 @@ msgstr "उठाया गया"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "पिक किया गया (कम): {quantityPicked}{unitSuffix} / {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "{0}{1} पिक किया गया"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -2775,6 +2906,9 @@ msgstr "PM शेड्यूल समाप्त"
 
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG या JPG, सादे पृष्ठभूमि पर गहरी स्याही"
+
+msgid "Position"
+msgstr "स्थान"
 
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "किसी भी पृष्ठ पर ? दबाएँ इस सूची को खोलने के लिए। जब आप किसी फील्ड में टाइप करते हैं, तो शॉर्टकट को अनदेखा किया जाता है।"
@@ -2853,6 +2987,9 @@ msgstr "अवकाश"
 
 msgid "Purchasing"
 msgstr "क्रय"
+
+msgid "Purchasing has been asked for this part."
+msgstr "इस पार्ट के लिए क्रय से अनुरोध किया गया है।"
 
 msgid "Quality"
 msgstr "गुणवत्ता"
@@ -3039,14 +3176,23 @@ msgstr "हस्ताक्षर हटाया गया"
 msgid "Rename"
 msgstr "नाम बदलें"
 
+msgid "Rental"
+msgstr "किराया"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "सब-असेंबली को फिर से खोलें और एक रिप्लेसमेंट इकाई बनाएँ"
 
 msgid "Repairable"
 msgstr "मरम्मत योग्य"
 
+msgid "Replacement"
+msgstr "प्रतिस्थापन"
+
 msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
+
+msgid "Request"
+msgstr "अनुरोध"
 
 msgid "Request cancelled"
 msgstr "अनुरोध रद्द किया गया"
@@ -3059,6 +3205,9 @@ msgstr "अनुरोध खारिज किया गया"
 
 msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"
+
+msgid "Request purchase"
+msgstr "क्रय अनुरोध करें"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय प्रमाणकर्ता ऐप्लिकेशन से 6-अंकीय कोड की आवश्यकता है।"
@@ -3086,6 +3235,15 @@ msgstr "निपटाया गया"
 
 msgid "Result"
 msgstr "परिणाम"
+
+msgid "Results"
+msgstr "परिणाम"
+
+msgid "Results for {stepLabel}"
+msgstr "{stepLabel} के परिणाम"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "इस चरण के परिणाम डिवाइस से आते हैं। किसी स्थिति को दोबारा करने के लिए उसे फिर से कसें: उसका नवीनतम प्रयास मान्य होगा।"
 
 msgid "Results recorded: {done}"
 msgstr "दर्ज परिणाम: {done}"
@@ -3147,6 +3305,9 @@ msgstr "हस्ताक्षर सहेजा गया"
 msgid "Saving {0}/{1}"
 msgstr "सहेजा जा रहा है {0}/{1}"
 
+msgid "Say who gets the replacement"
+msgstr "बताएं कि प्रतिस्थापन कौन लेगा"
+
 msgid "Say why"
 msgstr "कारण बताएँ"
 
@@ -3165,6 +3326,9 @@ msgstr "चुनने के लिए बिन लेबल स्कैन 
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "पहली नमूना कॉलम जोड़ने के लिए एक ट्रैक की गई इकाई को स्कैन करें।"
 
+msgid "Scan any item on the list to pick it."
+msgstr "पिक करने के लिए सूची का कोई भी आइटम स्कैन करें।"
+
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "आप जो हर एक लें, उसे स्कैन करें। यह {job} में जाएगा: स्टेशन पर स्कैन करने को कुछ नहीं है।"
 
@@ -3173,6 +3337,9 @@ msgstr "आप जो हर एक लें, उसे स्कैन कर�
 
 msgid "Scan in these parts first"
 msgstr "पहले इन पार्ट्स को स्कैन करें"
+
+msgid "Scan it again."
+msgstr "इसे फिर से स्कैन करें।"
 
 msgid "Scan or enter a serial"
 msgstr "स्कैन करें या क्रमांक दर्ज करें"
@@ -3203,6 +3370,9 @@ msgstr "जिस बिन से लेंगे उसे स्कैन क
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
 msgstr "जिस बिन से लेंगे उसे स्कैन करें, या नीचे से चुनें। यह {job} के लिए निकाला जाता है।"
+
+msgid "Scan the next item to continue."
+msgstr "जारी रखने के लिए अगला आइटम स्कैन करें।"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "प्रतिस्थापन के सीरियल और बैच स्कैन करें।"
@@ -3257,6 +3427,9 @@ msgstr "इकाई स्क्रैप करें"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "स्क्रैप किया गया। शेल्फ से प्रतिस्थापन उठाएँ।"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "स्क्रैप किया गया। वॉटर स्पाइडर प्रतिस्थापन ला रहा है।"
@@ -3406,6 +3579,9 @@ msgstr "भेजें"
 
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
+
+msgid "Sent to purchasing"
+msgstr "क्रय को भेजा गया"
 
 msgid "Separate lots"
 msgstr "अलग-अलग लॉट"
@@ -3611,10 +3787,6 @@ msgstr "शुरू करें"
 msgid "Start {0}"
 msgstr "{0} शुरू करें"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} टाइमर शुरू करें"
-
 msgid "Start {workType}"
 msgstr "{workType} शुरू करें"
 
@@ -3623,6 +3795,12 @@ msgstr "{workTypeLabel} टाइमर शुरू करें"
 
 msgid "Start a correction?"
 msgstr "सुधार शुरू करें?"
+
+msgid "Start anyway"
+msgstr "फिर भी शुरू करें"
+
+msgid "Start before earlier steps are finished?"
+msgstr "पिछले चरण पूरे होने से पहले शुरू करें?"
 
 msgid "Start clock"
 msgstr "घड़ी शुरू करें"
@@ -3675,6 +3853,9 @@ msgstr "इस पृष्ठ पर रहें"
 
 msgid "step {stepNumber}: {name}"
 msgstr "चरण {stepNumber}: {name}"
+
+msgid "Step Records"
+msgstr "चरण रिकॉर्ड"
 
 msgid "Steps"
 msgstr "चरण"
@@ -3787,11 +3968,14 @@ msgstr "{selectedLabel} में समय जोड़ने के लिए 
 msgid "Tap a part to add it. Tap again for one more."
 msgstr "जोड़ने के लिए पार्ट पर टैप करें। एक और के लिए फिर से टैप करें।"
 
+msgid "Tap or scan to continue"
+msgstr "जारी रखने के लिए टैप करें या स्कैन करें"
+
 msgid "Tap the ruined parts"
 msgstr "खराब हुए पार्ट्स पर टैप करें"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "जो खराब हुआ है उस पर टैप करें और कारण बताएँ। वॉटर स्पाइडर प्रतिस्थापन लाएगा।"
+msgid "Tap what is ruined and say why."
+msgstr "खराब हुई चीज़ों पर टैप करें और कारण बताएं।"
 
 msgid "Text color"
 msgstr "टेक्स्ट रंग"
@@ -3825,6 +4009,9 @@ msgstr "परिवर्तन और इसका कारण टाइम�
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "इस ऑपरेशन के लिए पूर्ण मात्रा आवश्यक मात्रा {targetQuantity} से कम है।"
+
+msgid "The database is not available right now. Try again in a moment."
+msgstr "डेटाबेस अभी उपलब्ध नहीं है। कुछ देर बाद फिर से प्रयास करें।"
 
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "तारीख प्रविष्टि विंडो से पहले है। कारण प्रविष्टि के साथ रखा जाता है।"
@@ -3876,6 +4063,12 @@ msgstr "लॉट को उत्तीर्ण के रूप में च
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "लॉट को अभी भी डिस्पोज़ किया जाएगा, लेकिन कम से कम एक Issue Type कॉन्फ़िगर होने तक NCR नहीं बनाया जा सकता।"
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "परिणाम दर्ज होते ही यहां दिखेगा।"
+
+msgid "The serial lookup failed. Try again."
+msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "टाइमर और पूर्णता सभी {0} जॉब्स द्वारा साझा की जाती है। यहां चरण, सामग्री और फाइलें इस जॉब की अपनी हैं।"
@@ -3919,6 +4112,9 @@ msgstr "बिल ऑफ मेटेरियल पर सीरियल य�
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "इन आइटम के पास अभी भी चुनने के लिए सामग्री है। अभी समाप्त करने से सूची को आंशिक के रूप में चिह्नित किया जाता है।"
 
+msgid "These steps are not finished yet:"
+msgstr "ये चरण अभी पूरे नहीं हुए हैं:"
+
 msgid "This batch has no work instructions."
 msgstr "इस बैच के पास कोई कार्य निर्देश नहीं है।"
 
@@ -3937,6 +4133,9 @@ msgstr "इस निरीक्षण योजना में कोई क�
 msgid "This is a pass / fail check. Press P or F."
 msgstr "यह पास / फ़ेल जाँच है। P या F दबाएँ।"
 
+msgid "This isn't the next job"
+msgstr "यह अगला जॉब नहीं है"
+
 msgid "This job"
 msgstr "यह जॉब"
 
@@ -3952,8 +4151,14 @@ msgstr "इस जॉब की कोई बिलिंग दर नहीं
 msgid "This job has no operations"
 msgstr "इस जॉब में कोई ऑपरेशन नहीं है"
 
+msgid "This job is paused"
+msgstr "यह जॉब रोका गया है।"
+
 msgid "This label does not belong to a unit in this company"
 msgstr "यह लेबल इस कंपनी की किसी इकाई का नहीं है"
+
+msgid "This list is closed"
+msgstr "यह सूची बंद है"
 
 msgid "This lot is expired and can't be picked."
 msgstr "यह लॉट समाप्त हो गया है और इसे चुना नहीं जा सकता।"
@@ -4289,6 +4494,9 @@ msgstr "सत्यापित करें"
 msgid "View"
 msgstr "देखें"
 
+msgid "View file"
+msgstr "फ़ाइल देखें"
+
 msgid "View maintenance dispatch"
 msgstr "रखरखाव कार्य देखें"
 
@@ -4298,11 +4506,20 @@ msgstr "देखें या खोलें"
 msgid "View Traceability"
 msgstr "ट्रेसेबिलिटी देखें"
 
+msgid "Wait for the files to upload"
+msgstr "फ़ाइलें अपलोड होने तक प्रतीक्षा करें"
+
 msgid "Wait for the photo to upload"
 msgstr "फ़ोटो अपलोड होने तक प्रतीक्षा करें"
 
 msgid "Waiting"
 msgstr "प्रतीक्षा में"
+
+msgid "Waiting for a result"
+msgstr "परिणाम की प्रतीक्षा है"
+
+msgid "Waiting for the device"
+msgstr "डिवाइस की प्रतीक्षा है"
 
 msgid "Waiting on"
 msgstr "प्रतीक्षा में"
@@ -4313,11 +4530,17 @@ msgstr "वारंटी"
 msgid "Water spider"
 msgstr "वॉटर स्पाइडर"
 
+msgid "Water spider brings it"
+msgstr "वॉटर स्पाइडर लाएगा"
+
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "हमने आपको एक साइन-इन लिंक और एक 6-अंकीय कोड ईमेल किया है। लिंक का अनुसरण करें, या यहाँ कोड दर्ज करें।"
 
 msgid "What do you need?"
 msgstr "आपको किस चीज़ की ज़रूरत है?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "क्या विफल रहा, जैसे पेंच का धागा टेढ़ा चढ़ना"
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} क्या है?"
@@ -4330,6 +4553,9 @@ msgstr "पूरा बैच"
 
 msgid "Why"
 msgstr "क्यों"
+
+msgid "Why are you pausing?"
+msgstr "आप ऑपरेशन क्यों रोक रहे हैं?"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
 msgstr "इसकी ज़रूरत क्यों नहीं है? अब ज़रूरी नहीं, डुप्लिकेट है…"
@@ -4399,6 +4625,9 @@ msgstr "आपकी फ़ोटो"
 
 msgid "Your profile could not be loaded."
 msgstr "आपकी प्रोफाइल को लोड नहीं किया जा सका।"
+
+msgid "Your session has ended. Sign in again."
+msgstr "आपका सत्र समाप्त हो गया है। फिर से साइन इन करें।"
 
 msgid "Your session was locked after inactivity."
 msgstr "आपका सत्र निष्क्रियता के बाद लॉक किया गया था।"

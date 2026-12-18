@@ -9,8 +9,8 @@ import {
   type Company,
   createCompany,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import {
@@ -67,7 +67,7 @@ describe("production record loader", () => {
     const after = "2026-03-02T16:00:00.000Z";
 
     // jobOperationScrap: the operation's own output.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("productionQuantity")
         .values({
@@ -90,7 +90,7 @@ describe("production record loader", () => {
       quantity: number;
       scrapReasonId: string;
     }) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .insertInto("jobMaterialScrap")
           .values({

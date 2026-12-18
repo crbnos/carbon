@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
   assemblyInstructionStepValidator,
+  demandProjectionFormSpan,
   demandProjectionRows,
   isBatchDissolvable,
   isBatchReleasable,
@@ -87,6 +89,37 @@ describe("assemblyInstructionStepValidator list options", () => {
   });
 });
 
+// The company's today and the location's can be a day apart: at a week
+// boundary they are then in two planning weeks, and which boundary that is
+// depends on the day the weeks start on.
+describe("demandProjectionFormSpan", () => {
+  // 2026-10-10 is a Saturday, 2026-10-11 a Sunday, 2026-10-12 a Monday.
+  const saturday = parseDate("2026-10-10");
+  const sunday = parseDate("2026-10-11");
+  const monday = parseDate("2026-10-12");
+
+  it.each([
+    ["Sunday", saturday, sunday, 53],
+    ["Sunday", sunday, monday, 52],
+    ["Monday", saturday, sunday, 52],
+    ["Monday", sunday, monday, 53]
+  ] as const)(
+    "on %s weeks, a company on %s and a location on %s show %i weeks",
+    (startDay, companyToday, locationToday, weeks) => {
+      expect(
+        demandProjectionFormSpan(companyToday, locationToday, startDay)
+      ).toEqual({ from: companyToday, weeks });
+    }
+  );
+
+  it("starts at the location's today when the location is a day behind", () => {
+    expect(demandProjectionFormSpan(monday, sunday, "Monday")).toEqual({
+      from: sunday,
+      weeks: 53
+    });
+  });
+});
+
 describe("demandProjectionRows", () => {
   const formWeeks = [
     { id: "p-1", startDate: "2026-11-22" },
@@ -127,6 +160,45 @@ describe("demandProjectionRows", () => {
           updatedBy: "user-1"
         }
       ]
+    });
+  });
+
+  // A form opened before the start day changed posts every week on the old
+  // day; the refusal stays readable instead of listing all of them.
+  it("names three refused weeks and counts the rest", () => {
+    expect(
+      plan(
+        [
+          "2026-11-23",
+          "2026-11-30",
+          "2026-12-07",
+          "2026-12-14",
+          "2026-12-21"
+        ].map((weekStart) => ({ weekStart, quantity: 1 }))
+      )
+    ).toEqual({
+      refusal:
+        "A week starts on a Sunday from 2026-11-22 to 2026-11-29: 2026-11-23, 2026-11-30, 2026-12-07 and 2 more are not"
+    });
+  });
+
+  it("names Monday as the start day of Monday form weeks", () => {
+    expect(
+      demandProjectionRows(
+        [
+          { id: "p-1", startDate: "2026-11-23" },
+          { id: "p-2", startDate: "2026-11-30" }
+        ],
+        {
+          itemId: "item-1",
+          locationId: "loc-1",
+          weeks: [{ weekStart: "2026-11-22", quantity: 1 }]
+        },
+        { companyId: "company-1", userId: "user-1" }
+      )
+    ).toEqual({
+      refusal:
+        "A week starts on a Monday from 2026-11-23 to 2026-11-30: 2026-11-22 is not one"
     });
   });
 

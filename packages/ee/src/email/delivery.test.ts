@@ -236,6 +236,15 @@ describe("companyMailRoute", () => {
     });
   });
 
+  // On a multi-tenant server the shared transport is Carbon's own: a company's
+  // documents never go out through it.
+  it("sends no document without an active integration on a server without server mail", () => {
+    expect(companyMailRoute(null, false, true)).toEqual({ route: "none" });
+    expect(
+      companyMailRoute(row({ provider: "resend" }, false), false, true)
+    ).toEqual({ route: "none" });
+  });
+
   it("uses this server's mail for server mail it has", () => {
     expect(
       companyMailRoute(row({ provider: "server", fromEmail: "a@b.co" }), true)

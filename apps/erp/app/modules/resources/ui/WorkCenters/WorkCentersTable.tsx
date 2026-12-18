@@ -10,6 +10,7 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  Badge,
   Button,
   Checkbox,
   HStack,
@@ -24,6 +25,9 @@ import {
   ModalOverlay,
   ModalTitle,
   toastError,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useDisclosure,
   useMount
 } from "@carbon/react";
@@ -31,6 +35,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import {
+  LuActivity,
   LuAlignLeft,
   LuBuilding2,
   LuCheck,
@@ -58,7 +63,7 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import type { WorkCenter } from "~/modules/resources/types";
+import type { WorkCenter, WorkCenterListRow } from "~/modules/resources/types";
 import { usePeople } from "~/stores";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
@@ -66,7 +71,7 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "workcenterstable");
 
 type WorkCentersTableProps = {
-  data: WorkCenter[];
+  data: WorkCenterListRow[];
   count: number;
   infinite: InfiniteOptions;
   departments: ListItem[];
@@ -118,9 +123,9 @@ const WorkCentersTable = memo(
       activateModal.onClose();
     };
 
-    const customColumns = useCustomColumns<WorkCenter>("workCenter");
-    const columns = useMemo<ColumnDef<WorkCenter>[]>(() => {
-      const defaultColumns: ColumnDef<WorkCenter>[] = [
+    const customColumns = useCustomColumns<WorkCenterListRow>("workCenter");
+    const columns = useMemo<ColumnDef<WorkCenterListRow>[]>(() => {
+      const defaultColumns: ColumnDef<WorkCenterListRow>[] = [
         {
           accessorKey: "name",
           header: t`Work Center`,
@@ -146,6 +151,38 @@ const WorkCentersTable = memo(
           meta: {
             mobile: "P1",
             icon: <LuLocateFixed />
+          }
+        },
+        {
+          id: "status",
+          header: t`Machine Status`,
+          cell: ({ row }) => {
+            const occupants = row.original.occupants;
+            if (occupants.length === 0) {
+              return <Badge variant="green">{t`Free`}</Badge>;
+            }
+            return (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="cursor-help">
+                    <Badge variant="orange">{t`Busy`}</Badge>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  {occupants.map((occupant) => (
+                    <div key={occupant.productionEventId}>
+                      {occupant.jobReadableId} ·{" "}
+                      {occupant.isSensor
+                        ? t`Machine sensor`
+                        : occupant.employeeName}
+                    </div>
+                  ))}
+                </TooltipContent>
+              </Tooltip>
+            );
+          },
+          meta: {
+            icon: <LuActivity />
           }
         },
         {
@@ -386,7 +423,7 @@ const WorkCentersTable = memo(
 
     return (
       <>
-        <Table<WorkCenter>
+        <Table<WorkCenterListRow>
           data={data}
           infinite={infinite}
           defaultColumnVisibility={defaultColumnVisibility}

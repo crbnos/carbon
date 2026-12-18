@@ -30,8 +30,10 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 - Every settings page's save: `saveCompanySettings` (`settings.service.ts`), under one update operation per page (`updatePlanningSettings` (`settings.server.ts`), `updateSalesSettings` (`settings.server.ts`)).
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
+- A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
+- The language and formats documents print with: `updateCompanyFormats` (`settings.server.ts`), read by `getCompanyFormats` (`@carbon/lib/document-edit.server`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
 - Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
 
@@ -46,6 +48,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Owner — the user who owns the company group. Billing and the ownership transfer need the owner, on top of the page permission.
 - Responsible employee — who owns an MRP action. The ladder is item, item group at a location, location, company default.
 - Logo — `company` stores a storage path, not a URL. Readers add the prefix.
+- Sandbox — a company with `company.isSandbox`. Its mail reaches only its employees and `company.sandboxRecipients` (`filterOutbound` in `@carbon/jobs`). Both columns are on `company` because a backup never restores that row.
 - Withheld integration — an internal-only integration a customer cannot install yet.
 
 ## Never
@@ -55,6 +58,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Store or log a raw API key.
 - Write an integration or a custom field definition without clearing its cache (`clearCompanyIntegrationCache`, `clearCustomFieldsCache`).
 - Change `company.baseCurrencyCode` outside `updateCompanyWithBaseCurrencyChange`. The database refuses it.
+- Change `company.isSandbox` outside `updateCompanySandbox`. Only Carbon staff may call it, and the `guard_company_sandbox_flag` trigger refuses the API roles.
 - Redirect a flag-, plan- or environment-gated page to its own module root when it is off: `moduleIndexLoader` can send the person back. Use `path.to.authenticatedRoot`.
 
 ## How it connects
@@ -63,6 +67,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - accounting — the accounting page writes two default accounts and the lease policy; the cutover is the accounting module's.
 - resources — a location's staffing rule, planning owner and goods-in storage units are saved from settings pages, on the location's own row.
 - production — a staffing change re-plans the location.
+- sales — a rental agreement's invoice edit (document edit type `rentalAgreementInvoice`, in `DOCUMENT_EDIT_RECORDS`) prints with the sales invoice template. `copyDocumentEdit` copies it onto each invoice the agreement drafts, its values mapped by `rentalInvoiceValueEdits`.
 - users — employee types and their permissions; console mode writes the Console Operator type through `@carbon/ee`.
 - every document module — reads `getCompanySettings` and `getNextSequence`, and supplies the readers `buildPreviewProps` calls.
 

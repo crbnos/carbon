@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { SALES_INVOICE_SEND_VIAS } from "@carbon/database/invoice-automation";
 import {
   purchaseInvoiceStatus,
   reimbursementStatus,
@@ -304,9 +305,10 @@ export const stripeCustomerChoiceValidator = z.object({
 
 export const salesInvoicePostOptionsValidator = z
   .object({
-    notification: z.enum(["Email", "Stripe", "None"]).optional(),
+    notification: z.enum([...SALES_INVOICE_SEND_VIAS, "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     // What the user agreed to do with the connected account's customer list.
     stripeCustomerAction: z.enum(stripeCustomerActions).optional(),
     // The customer to link to, when the user picked one Stripe already had.
@@ -350,6 +352,20 @@ export const salesInvoicePostOptionsValidator = z
       path: ["stripeCustomerId"]
     }
   );
+
+/** The invoice's Send: the dialog's email to a contact and who else gets a
+ *  copy, or Stripe's Send, which names no one. */
+export const salesInvoiceSendValidator = z
+  .object({
+    via: z.enum(SALES_INVOICE_SEND_VIAS),
+    customerContact: zfd.text(z.string().optional()),
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
+  })
+  .refine((data) => data.via === "Stripe" || data.customerContact, {
+    message: "Customer contact is required",
+    path: ["customerContact"]
+  });
 
 /** The screen requires a chosen date. API and MCP callers may omit it. */
 export const salesInvoicePostValidator =
@@ -943,6 +959,31 @@ export const invoiceLineAccountValidator = z.object({
 
 export const purchaseInvoiceRoundingValidator = z.object({
   targetTotal: zfd.numeric(z.number({ error: "Amount to match is required" }))
+});
+
+/** Linking a posted purchase invoice to the Ramp bill it is. */
+export const purchaseInvoiceRampBillValidator = z.object({
+  rampBill: z
+    .string()
+    .trim()
+    .min(1, { message: "Ramp bill link or ID is required" })
+});
+
+/** Voiding a payment: the day its reversal posts on, today when left out. */
+export const paymentVoidValidator = z.object({
+  postingDate: z.union([z.iso.date(), z.literal("")]).optional()
+});
+
+/** Moving a posted purchase invoice to another posting date. */
+export const purchaseInvoicePostingDateValidator = z.object({
+  postingDate: z.iso.date({ message: "Posting date is required" })
+});
+
+/** Posting a purchase invoice: the day it posts on, and whether its receipt
+ *  waits for serial or batch numbers. */
+export const purchaseInvoicePostValidator = z.object({
+  postingDate: z.iso.date({ message: "Choose a posting date" }),
+  skipReceiptPost: zfd.checkbox({ trueValue: "true" })
 });
 
 /** Posting a pre-cutover purchase invoice to the GL: the journal's date and,

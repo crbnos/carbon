@@ -12,7 +12,6 @@ export function HeaderBlock({ data }: { data: QuoteData }) {
       title={data.documentTitle}
       documentId={data.documentNumber}
       currencyCode={data.quote?.currencyCode}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

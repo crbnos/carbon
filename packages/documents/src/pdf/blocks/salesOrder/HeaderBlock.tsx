@@ -12,7 +12,6 @@ export function HeaderBlock({ data }: { data: SalesOrderData }) {
       title={data.documentTitle}
       documentId={data.documentNumber}
       currencyCode={data.salesOrder?.currencyCode}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

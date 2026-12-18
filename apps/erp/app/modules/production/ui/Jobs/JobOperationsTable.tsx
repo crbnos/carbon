@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { Database } from "@carbon/database";
 import { Button, HStack } from "@carbon/react";
-import { unchecked } from "@carbon/utils/object";
+import { patchOf } from "@carbon/utils/object";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -35,6 +36,13 @@ type JobOperationsTableProps = {
   // The loader's cursor for the next page (infinite scroll).
   nextCursor: string | null;
 };
+
+const editableOperationQuantities = [
+  "operationQuantity",
+  "quantityScrapped",
+  "quantityComplete",
+  "quantityReworked"
+] as const;
 
 const JobOperationsTable = memo((props: JobOperationsTableProps) => {
   const { data, count, nextCursor } = props;
@@ -155,14 +163,15 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
   const onCellEdit = useCallback(
     async (id: string, value: unknown, row: JobOperation) => {
       if (!carbon) throw new Error("Carbon client not found");
+      const field = editableOperationQuantities.find((name) => name === id);
+      if (!field || typeof value !== "number") {
+        throw new Error(`${id} cannot be set to ${String(value)}`);
+      }
+      const patch: Database["public"]["Tables"]["jobOperation"]["Update"] =
+        patchOf(field, value);
       return await carbon
         .from("jobOperation")
-        .update(
-          unchecked({
-            [id]: value,
-            updatedBy: userId
-          })
-        )
+        .update({ ...patch, updatedBy: userId })
         .eq("id", row.id!);
     },
     [carbon, userId]

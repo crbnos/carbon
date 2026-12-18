@@ -11,9 +11,9 @@ import { inngest } from "../../client";
 export const printJobDeliverFunction = inngest.createFunction(
   {
     id: "print-job-deliver",
-    retries: 0
+    retries: 0,
+    triggers: { event: "carbon/print-job-deliver" }
   },
-  { event: "carbon/print-job-deliver" },
   async ({ event }) => {
     const client = getCarbonServiceRole();
     const { printJobId, companyId } = event.data;

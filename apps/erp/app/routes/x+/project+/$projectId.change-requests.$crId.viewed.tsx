@@ -20,13 +20,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!crId) throw new Error("Could not find crId");
 
   const formData = await request.formData();
-  const targetTable = formData.get("targetTable");
+  const targetTable = projectPlanTables.find(
+    (table) => table === formData.get("targetTable")
+  );
   const targetId = formData.get("targetId");
-  if (
-    typeof targetId !== "string" ||
-    !targetId ||
-    !projectPlanTables.includes(targetTable as never)
-  ) {
+  if (typeof targetId !== "string" || !targetId || !targetTable) {
     return data(
       { success: false },
       await flash(request, error(null, "Choose a row"))
@@ -36,7 +34,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { api } = await authorize(request);
   const result = await api.projects.updateProjectChangeRequestView({
     changeRequestId: crId,
-    targetTable: targetTable as (typeof projectPlanTables)[number],
+    targetTable,
     targetId,
     viewed: formData.get("viewed") === "true"
   });

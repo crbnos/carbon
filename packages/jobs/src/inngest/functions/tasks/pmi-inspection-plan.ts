@@ -32,9 +32,9 @@ export const pmiInspectionPlanFunction = inngest.createFunction(
     concurrency: {
       key: "event.data.companyId + '-' + event.data.modelUploadId",
       limit: 1
-    }
+    },
+    triggers: { event: "carbon/pmi-inspection-plan" }
   },
-  { event: "carbon/pmi-inspection-plan" },
   async ({ event, step, logger }) => {
     const { companyId, modelUploadId, itemId } = event.data;
 

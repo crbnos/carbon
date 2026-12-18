@@ -718,6 +718,194 @@ describe("syncOeeDevice against a migrated database", () => {
     ]);
   });
 
+  // A job restored from a backup older than the pause history, or loaded with
+  // triggers off, can be Paused with no pause recorded: its status decides.
+  test("queues the time of a Paused job whose pause was never recorded", async ({
+    connect
+  }) => {
+    const {
+      id,
+      operationId,
+      insert,
+      seed,
+      fakeProvider,
+      sync,
+      machineEvents,
+      unattributedTime
+    } = await deviceIn(connect);
+    await seed({
+      workCenter: {
+        loadedJobOperationId: operationId,
+        loadedAt: "2026-10-13T09:00:00.000Z"
+      },
+      device: {
+        currentState: "Running",
+        currentStateAt: "2026-10-13T10:00:00.000Z",
+        appliedThrough: "2026-10-13T10:00:00.000Z",
+        lastEventAt: "2026-10-13T10:00:00.000Z",
+        lastSyncedAt: "2026-10-13T11:58:00.000Z"
+      }
+    });
+    await insert("job", {
+      id: id("job"),
+      jobId: id("J"),
+      itemId: id("item"),
+      locationId: id("location"),
+      unitOfMeasureCode: "EA",
+      status: "Paused"
+    });
+
+    await sync(fakeProvider([]).provider);
+
+    expect(await machineEvents()).toEqual([]);
+    expect(await unattributedTime()).toEqual([
+      { startTime: "2026-10-13T10:00:00.000Z", endTime: null }
+    ]);
+  });
+
+  describe("a job paused and resumed before the sync", () => {
+    // The pause at 10:30 ended the sensor's event; the job resumed at 11:00
+    // and is Ready again when the sync runs at 12:00.
+    async function pausedThenResumed(connect: Connect) {
+      const device = await deviceIn(connect);
+      const { query, id, companyId, workCenterId, operationId, insert, seed } =
+        device;
+      await seed({
+        workCenter: {
+          loadedJobOperationId: operationId,
+          loadedAt: "2026-10-13T09:00:00.000Z"
+        },
+        device: {
+          currentState: "Running",
+          currentStateAt: "2026-10-13T10:00:00.000Z",
+          appliedThrough: "2026-10-13T10:00:00.000Z",
+          lastEventAt: "2026-10-13T10:00:00.000Z",
+          lastSyncedAt: "2026-10-13T11:58:00.000Z"
+        }
+      });
+      await insert("productionEvent", {
+        id: id("swept"),
+        jobOperationId: operationId,
+        workCenterId,
+        type: "Machine",
+        startTime: "2026-10-13T10:00:00.000Z",
+        endTime: "2026-10-13T10:30:00.000Z"
+      });
+      await query(
+        `INSERT INTO "jobPause" ("companyId", "jobId", "pausedAt", "resumedAt")
+         VALUES ($1, $2, $3, $4)`,
+        [
+          companyId,
+          id("job"),
+          "2026-10-13T10:30:00.000Z",
+          "2026-10-13T11:00:00.000Z"
+        ]
+      );
+      return device;
+    }
+
+    const charged = (operationId: string) => [
+      {
+        jobOperationId: operationId,
+        createdBy: "system",
+        employeeId: null,
+        startTime: "2026-10-13T10:00:00.000Z",
+        endTime: "2026-10-13T10:30:00.000Z"
+      },
+      {
+        jobOperationId: operationId,
+        createdBy: "system",
+        employeeId: null,
+        startTime: "2026-10-13T11:00:00.000Z",
+        endTime: null
+      }
+    ];
+
+    test("queues only the minutes the job was paused", async ({ connect }) => {
+      const {
+        operationId,
+        fakeProvider,
+        sync,
+        machineEvents,
+        unattributedTime
+      } = await pausedThenResumed(connect);
+
+      await sync(fakeProvider([]).provider);
+
+      expect(await unattributedTime()).toEqual([
+        {
+          startTime: "2026-10-13T10:30:00.000Z",
+          endTime: "2026-10-13T11:00:00.000Z"
+        }
+      ]);
+      expect(await machineEvents()).toEqual(charged(operationId));
+    });
+
+    // A resume can commit between the sync's read of the job and its read of
+    // the pauses: the job still reads Paused, but its pause is closed. The
+    // recorded pause decides.
+    test("follows a pause that closed after the job's status was read", async ({
+      connect
+    }) => {
+      const {
+        id,
+        operationId,
+        insert,
+        fakeProvider,
+        sync,
+        machineEvents,
+        unattributedTime
+      } = await pausedThenResumed(connect);
+      await insert("job", {
+        id: id("job"),
+        jobId: id("J"),
+        itemId: id("item"),
+        locationId: id("location"),
+        unitOfMeasureCode: "EA",
+        status: "Paused"
+      });
+
+      await sync(fakeProvider([]).provider);
+
+      expect(await unattributedTime()).toEqual([
+        {
+          startTime: "2026-10-13T10:30:00.000Z",
+          endTime: "2026-10-13T11:00:00.000Z"
+        }
+      ]);
+      expect(await machineEvents()).toEqual(charged(operationId));
+    });
+
+    test("hands queued time back to the operation where its job resumed", async ({
+      connect
+    }) => {
+      const {
+        workCenterId,
+        operationId,
+        insert,
+        fakeProvider,
+        sync,
+        machineEvents,
+        unattributedTime
+      } = await pausedThenResumed(connect);
+      // A sync during the pause opened the queue row.
+      await insert("unattributedMachineTime", {
+        workCenterId,
+        startTime: "2026-10-13T10:30:00.000Z"
+      });
+
+      await sync(fakeProvider([]).provider);
+
+      expect(await unattributedTime()).toEqual([
+        {
+          startTime: "2026-10-13T10:30:00.000Z",
+          endTime: "2026-10-13T11:00:00.000Z"
+        }
+      ]);
+      expect(await machineEvents()).toEqual(charged(operationId));
+    });
+  });
+
   test("deletes closed unattributed time shorter than the minimum", async ({
     connect
   }) => {

@@ -159,7 +159,7 @@ type PageResult<Row> = {
 /**
  * One page of a SCIM list. A `startIndex` past the last row is an empty page
  * (RFC 7644 §3.4.2.4): PostgREST answers it 416, and through Kong its body can
- * arrive cut short, so the status is read before the error code.
+ * arrive cut short, so the status is read, never the error code.
  */
 export async function readListPage<Row>(
   count: number,
@@ -177,9 +177,7 @@ export async function readListPage<Row>(
 
   const page = await query.rows();
   if (page.error) {
-    if (page.status === 416 || page.error.code === "PGRST103") {
-      return countOnly();
-    }
+    if (page.status === 416) return countOnly();
     throw page.error;
   }
   const rows = page.data ?? [];

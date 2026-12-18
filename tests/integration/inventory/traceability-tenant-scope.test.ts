@@ -4,7 +4,12 @@
 
 // The traceability reads run as the service role, so row-level security does
 // not bound them: each id must be proven to be the caller's company's.
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { loader as expand } from "~/routes/api+/traceability.expand";
@@ -46,7 +51,7 @@ async function recordedOperation(company: Company) {
     .returning("id")
     .executeTakeFirstOrThrow();
   const recordIds = [0, 1].map((index) => `${company.prefix}-record-${index}`);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("jobOperationStepRecord")
       .values(
@@ -69,7 +74,7 @@ async function activity(
   attributes: Record<string, string | number>
 ) {
   const id = crypto.randomUUID();
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("trackedActivity")
       .values({
@@ -139,7 +144,7 @@ test("a tracked entity's lineage is expanded only for its own company", async ({
 }) => {
   const entity = async (owner: Company) => {
     const id = crypto.randomUUID();
-    await seed(owner, (trx) =>
+    await seedBatch(owner, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({

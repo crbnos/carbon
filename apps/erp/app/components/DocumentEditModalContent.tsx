@@ -6,7 +6,10 @@ import type {
   DocumentEditType,
   DocumentSettings
 } from "@carbon/documents/template";
-import { applyDocumentEdit } from "@carbon/documents/template";
+import {
+  applyDocumentEdit,
+  documentEditTemplateType
+} from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -45,8 +48,8 @@ type DocumentEditor = NonNullable<
 
 /**
  * "Edit document": how one record's document prints (its words, hidden fields
- * and blocks, Terms and Notes), on top of the company template. Any page opens
- * it with the record's document type and id.
+ * and blocks, language and formats, Terms and Notes), on top of the company
+ * template. Any page opens it with the record's document type and id.
  */
 export default function DocumentEditModal({
   documentType,
@@ -73,6 +76,7 @@ export default function DocumentEditModal({
     else onClose();
   };
   const printed = editor && applyDocumentEdit(editor.template, editor.edit);
+  const templateType = documentEditTemplateType(documentType);
 
   return (
     <Modal
@@ -106,7 +110,7 @@ export default function DocumentEditModal({
         ) : (
           <DocumentTemplateProvider
             key={`${documentType}:${documentId}`}
-            documentType={documentType}
+            documentType={templateType}
             actionPath={actionPath}
             initialBlocks={printed.blocks}
             initialTheme={editor.template.theme}
@@ -120,6 +124,7 @@ export default function DocumentEditModal({
               (editor.termsSeed ?? undefined) as JSONContent | undefined
             }
             hasWatermark={false}
+            companyFormats={editor.companyFormats}
             document={{
               id: documentId,
               label: editor.label,
@@ -135,7 +140,8 @@ export default function DocumentEditModal({
                   null)
                 : null,
               partNumbersLocked: editor.partNumbersLocked,
-              partNumberLineCount: editor.partNumberLineCount
+              partNumberLineCount: editor.partNumberLineCount,
+              editType: documentType
             }}
             initialNotes={editor.notes as JSONContent | null}
             initialPartNumberDisplay={editor.partNumberDisplay}
@@ -164,7 +170,7 @@ export default function DocumentEditModal({
   );
 }
 
-/** Reads the record's own values once, for the pencils and the preview's clicks. */
+/** Reads the record's own values, for the pencils and the preview's clicks. */
 function DocumentValuesLoader({ path: valuesPath }: { path: string }) {
   useLoadPrintedValues(valuesPath);
   return null;

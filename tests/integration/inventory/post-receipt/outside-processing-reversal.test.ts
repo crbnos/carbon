@@ -7,7 +7,7 @@
 // leave the WIP and GR/IR accounts at what the receipt's journal undoes or
 // settles.
 
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import {
   outsideProcessingOrder,
   postReceiptOf,
@@ -89,7 +89,7 @@ test("the supplier's invoice for an outside processing receipt clears GR/IR", as
   await receive(company, order.purchaseOrderId, 10);
 
   const invoiceId = `${company.prefix}-outside-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })

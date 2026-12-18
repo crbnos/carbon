@@ -2,8 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import type { MergeToken, RowVars } from "../../../template";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
 import { str } from "../textVars";
 import type {
   ActionTask,
@@ -20,7 +23,7 @@ export function buildIssueVars(
     | "nonConformanceTypes"
     | "assignees"
     | "company"
-    | "locale"
+    | "formats"
   >
 ): Record<MergeToken<"issue">, string> {
   const nc = data.nonConformance;
@@ -29,8 +32,8 @@ export function buildIssueVars(
     "issue.number": str(nc?.nonConformanceId),
     "issue.name": str(nc?.name),
     "issue.status": str(nc?.status),
-    "issue.openDate": formatDate(nc?.openDate, undefined, data.locale),
-    "issue.closeDate": formatDate(nc?.closeDate, undefined, data.locale),
+    "issue.openDate": formatDocumentDate(nc?.openDate, data.formats),
+    "issue.closeDate": formatDocumentDate(nc?.closeDate, data.formats),
     "issue.type": str(
       data.nonConformanceTypes.find(
         (type) => type.id === nc?.nonConformanceTypeId
@@ -45,7 +48,7 @@ export function buildIssueVars(
 
 export function buildIssueTaskVars(
   task: ActionTask,
-  data: Pick<IssueData, "requiredActions" | "assignees">
+  data: Pick<IssueData, "requiredActions" | "assignees" | "formats">
 ): RowVars<"issue", "task"> {
   return {
     "task.action": str(
@@ -54,7 +57,7 @@ export function buildIssueTaskVars(
     ),
     "task.supplier": str(task.supplier?.name),
     "task.assignee": task.assignee ? str(data.assignees[task.assignee]) : "",
-    "task.completedDate": str(task.completedDate)
+    "task.completedDate": formatDocumentDate(task.completedDate, data.formats)
   };
 }
 
@@ -65,25 +68,28 @@ export function buildIssueTaskVars(
 export function buildIssueInspectionVars(
   step: JobOperationStepWithRecords,
   record: JobOperationStepWithRecords["jobOperationStepRecord"][number],
-  data: Pick<IssueData, "assignees" | "operationToJobId">,
+  data: Pick<IssueData, "assignees" | "operationToJobId" | "formats">,
   unknownLabel: string
 ): RowVars<"issue", "inspection"> {
   return {
     "inspection.step": str(step.name),
     "inspection.job": str(data.operationToJobId[step.operationId]),
     "inspection.recordedBy": data.assignees[record.createdBy] || unknownLabel,
-    "inspection.date": str(record.createdAt).slice(0, 10)
+    "inspection.date": formatDocumentDate(record.createdAt, data.formats)
   };
 }
 
 /** A zero quantity prints nothing. */
 export function buildIssueAssociationVars(
-  row: Associations["items"][number]
+  row: Associations["items"][number],
+  { formats }: Pick<IssueData, "formats">
 ): RowVars<"issue", "association"> {
   return {
     "association.id": str(row.documentReadableId),
     "association.disposition": str(row.disposition),
-    "association.quantity": row.quantity ? str(row.quantity) : ""
+    "association.quantity": row.quantity
+      ? formatDocumentQuantity(row.quantity, formats)
+      : ""
   };
 }
 

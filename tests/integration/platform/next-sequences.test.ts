@@ -5,7 +5,7 @@
 import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
 import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 
 const table = "sequenceTest";
 
@@ -77,6 +77,38 @@ describe("getNextSequences against a migrated database", () => {
     expect(batch).toEqual(["SQ-0007-X", "SQ-0009-X"]);
     expect(single).toBe("SQ-0011-X");
     expect(await storedNext()).toBe(11);
+  });
+
+  test("dates its tokens in the company's time zone and week numbering", async ({
+    db
+  }) => {
+    const { companyId } = await sequenceIn(db);
+    await withoutTriggers(db, async (trx) => {
+      await trx
+        .insertInto("companySettings")
+        .values({ id: companyId, sequenceWeekNumbering: "us" })
+        .execute();
+      await trx
+        .updateTable("sequence")
+        .set({ prefix: "%{dd}-%{ww}-" })
+        .where("table", "=", table)
+        .where("companyId", "=", companyId)
+        .execute();
+    });
+
+    // Saturday 2 January 2027 in New York, Sunday 3 January in UTC: the day
+    // and the week (US 1, ISO 53, US in UTC 2) each tell the inputs apart.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2027-01-03T03:00:00Z");
+    try {
+      expect(
+        await db
+          .transaction()
+          .execute((trx) => getNextSequence(trx, table, companyId))
+      ).toBe("02-01-0007-X");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("allocates nothing for a count of zero", async ({ db }) => {

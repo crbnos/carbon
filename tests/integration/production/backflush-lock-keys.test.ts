@@ -11,9 +11,9 @@ import { strictBackflushLockKey } from "@carbon/database/strict-backflush";
 import {
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -24,7 +24,7 @@ import { sql } from "kysely";
 async function strictJob(company: Company) {
   const shelf = `${company.prefix}-shelf`;
   const job = await createJob(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("storageUnit")
       .values({

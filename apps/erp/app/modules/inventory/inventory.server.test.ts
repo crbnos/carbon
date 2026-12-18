@@ -2,15 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
+import { InternalFailure, ValidationRefusal } from "@carbon/api/refusal";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { adjustInventory } from "~/modules/inventory/inventory.server";
 import {
   adjustmentRuleSurfaces,
-  inventoryCountPostingFailure,
-  pickRefusal,
-  postingFailure
+  pickRefusal
 } from "~/modules/inventory/inventory.service";
 
 const ctx = () => testContext();
@@ -73,55 +71,6 @@ describe("adjustInventory input", () => {
   });
 });
 
-describe("postingFailure", () => {
-  it("passes a posting's own refusal through", () => {
-    expect(
-      postingFailure(
-        ctx(),
-        new ServerFnError("Lot LOT-7 is on hold", 400),
-        "Failed"
-      )
-    ).toMatchObject({
-      category: "validation",
-      message: "Lot LOT-7 is on hold"
-    });
-  });
-
-  it("hides any other failure behind the operation's message", () => {
-    expect(
-      postingFailure(ctx(), new ServerFnError("duplicate key", 500), "Failed")
-    ).toMatchObject({ category: "internal", message: "Failed" });
-  });
-});
-
-describe("inventoryCountPostingFailure", () => {
-  it("returns the lines that cannot post, so the page can mark them", () => {
-    const error = new ServerFnError(
-      "1 serial line(s) must be counted as 0 or 1",
-      400,
-      {
-        invalidLineIds: ["line-1"]
-      }
-    );
-    expect(inventoryCountPostingFailure(ctx(), error)).toEqual({
-      invalidLineIds: ["line-1"],
-      message: "1 serial line(s) must be counted as 0 or 1"
-    });
-  });
-
-  it("keeps the server function's own status for any other refusal", () => {
-    expect(
-      inventoryCountPostingFailure(
-        ctx(),
-        new ServerFnError("Inventory count not found", 404)
-      )
-    ).toMatchObject({
-      category: "notFound",
-      message: "Inventory count not found"
-    });
-  });
-});
-
 describe("pickRefusal", () => {
   it("shows a refusal written for the picker", () => {
     expect(
@@ -134,7 +83,10 @@ describe("pickRefusal", () => {
       message: "This picking list is closed. Reopen it to make changes."
     });
     expect(
-      pickRefusal(ctx(), new ServerFnError("Cannot pick more than 3", 400))
+      pickRefusal(
+        ctx(),
+        new ValidationRefusal({ message: "Cannot pick more than 3" })
+      )
     ).toMatchObject({
       category: "validation",
       message: "Cannot pick more than 3"
@@ -153,7 +105,10 @@ describe("pickRefusal", () => {
       message: "Failed to pick line"
     });
     expect(
-      pickRefusal(ctx(), new ServerFnError("relation does not exist", 500))
+      pickRefusal(
+        ctx(),
+        new InternalFailure({ message: "relation does not exist" })
+      )
     ).toMatchObject({ category: "internal", message: "Failed to pick line" });
   });
 });

@@ -2,21 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import {
-  paged,
-  payload,
-  run,
-  serverFnRefusal,
-  unwrap
-} from "@carbon/api/service-tools.server";
-import type { Json } from "@carbon/database";
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import type { Database, Json } from "@carbon/database";
 import { suggestContractType } from "@carbon/database/contract-schedule";
+import { classify } from "@carbon/database/database-error";
 import {
   quoteStatus,
   salesOrderStatus,
   salesRfqStatus
 } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
@@ -42,7 +48,7 @@ import { getStripeConnectAccountId } from "@carbon/stripe/send-sales-invoice.ser
 import { colorNames } from "@carbon/utils/color";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
-import { unchecked } from "@carbon/utils/object";
+import { patchOf } from "@carbon/utils/object";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { breakQuantities } from "@carbon/utils/rules";
@@ -83,6 +89,7 @@ import {
   getNextSequence as getNextSequenceNumber
 } from "~/modules/settings/settings.service";
 import {
+  IGNORED_LOCALE,
   inspectionPlanRequired,
   optionalTiptapDoc,
   requiredTiptapDoc
@@ -91,6 +98,7 @@ import {
   getCompanyTimeZone,
   getLocationTimeZone,
   refuseUnlessOwned,
+  refuseWithoutEmailDelivery,
   sendSalesOrderEmail,
   upsertExternalLink
 } from "~/modules/shared/shared.service";
@@ -103,6 +111,7 @@ import { getUserDefaults } from "~/modules/users/users.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
 import { inheritableInvoiceAutomations } from "../settings/settings.models";
+import { stepResultSpecFields } from "../shared/shared.models";
 import {
   invokeCreate,
   invokePosting,
@@ -119,6 +128,9 @@ import {
   contractLineFormValues,
   contractLineFundingValidator,
   contractScheduleEditValidator,
+  contractTermFields,
+  checkBankAccount,
+  nullBankCodeOutsideCountry,
   customerContractAmendmentValidator,
   customerContractFundingValidator,
   customerContractLineValidator,
@@ -133,6 +145,7 @@ import {
   mergeContractLineChanges,
   projectContractTermDefaults,
   quoteDeliveryDateCheckValidator,
+  quoteLineAdditionalChargesValidator,
   quoteLineValidator,
   quoteMaterialValidator,
   quoteStatusType,
@@ -140,6 +153,7 @@ import {
   rentalAgreementContactRowValidator,
   rentalAgreementLineClassificationValidator,
   rentalAgreementValidator,
+  rentalTermFields,
   salesOrderLineValidator,
   salesOrderShipmentValidator,
   salesOrderStatusType,
@@ -193,7 +207,7 @@ const salesRfqFields = [
 ] as const;
 
 /**
- * Create a sales RFQ.
+ * Create a sales RFQ with its opportunity, and optionally its lines and a document.
  *
  * @remarks
  * Every customer, contact and location id must belong to this company. The
@@ -250,7 +264,10 @@ export const createSalesRfq = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return ctx.error("internal", "Failed to insert RFQ", result.error);
+      return new InternalFailure({
+        message: "Failed to insert RFQ",
+        cause: result.error
+      });
     }
     const id = result.data.id;
 
@@ -356,37 +373,53 @@ export const updateSalesRfqField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (rfqs.error) {
-      return ctx.error("internal", "Failed to load the RFQs", rfqs.error);
+      return new InternalFailure({
+        message: "Failed to load the RFQs",
+        cause: rfqs.error
+      });
     }
     if (rfqs.data.some((rfq) => isSalesRfqLocked(rfq.status))) {
-      return ctx.error("rule", "Cannot modify a locked RFQ.");
+      return new RuleRefusal({ message: "Cannot modify a locked RFQ." });
     }
 
+    if (field === "rfqDate" && !value) {
+      return new ValidationRefusal({ message: "RFQ date is required" });
+    }
+    const patch: Database["public"]["Tables"]["salesRfq"]["Update"] = patchOf(
+      field,
+      value || null
+    );
     const update = await client
       .from("salesRfq")
-      .update(
-        unchecked({
-          [field]: value || null,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
+      .update({
+        ...patch,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return ctx.error("internal", "Failed to update the RFQs", update.error);
+      return new InternalFailure({
+        message: "Failed to update the RFQs",
+        cause: update.error
+      });
     }
     return { ids };
   }
 });
 
 /**
- * Set a sales RFQ's status.
+ * Move a sales RFQ to a new status, checking the transition.
  *
  * @remarks
- * Ready for Quote first notifies the company's RFQ-ready group (a failed
- * notification leaves the status unchanged). Closed clears the assignee.
- * `noQuoteReasonId` records why it was not quoted.
+ * Refused when the RFQ cannot move to that status; sales_updateSalesRFQ
+ * writes the status without that check. Ready for Quote first notifies the
+ * company's RFQ-ready group (a failed notification leaves the status
+ * unchanged). Closed clears the assignee. `noQuoteReasonId` records why it
+ * was not quoted.
+ *
+ * @param noQuoteReasonId - Why the RFQ was not quoted. See
+ *   sales_getNoQuoteReasons.
  *
  * @mcp
  */
@@ -407,16 +440,21 @@ export const setSalesRfqStatus = defineServiceFn({
       const settings = await getCompanySettings(client, ctx.company.id);
       const groupIds = settings.data?.rfqReadyNotificationGroup;
       if (Array.isArray(groupIds) && groupIds.length > 0) {
-        try {
-          await trigger("notify", {
-            companyId: ctx.company.id,
-            documentId: id,
-            event: NotificationEvent.SalesRfqReady,
-            recipient: { type: "group", groupIds }
-          });
-        } catch (err) {
-          return ctx.error("internal", "Failed to send notification", err);
-        }
+        const notified = await Result.tryPromise({
+          try: () =>
+            trigger("notify", {
+              companyId: ctx.company.id,
+              documentId: id,
+              event: NotificationEvent.SalesRfqReady,
+              recipient: { type: "group", groupIds }
+            }),
+          catch: (cause) =>
+            new InternalFailure({
+              message: "Failed to send notification",
+              cause
+            })
+        });
+        if (notified.isErr()) return notified.error;
       }
     }
 
@@ -428,7 +466,10 @@ export const setSalesRfqStatus = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error("internal", "Failed to update RFQ status", update.error);
+      return new InternalFailure({
+        message: "Failed to update RFQ status",
+        cause: update.error
+      });
     }
     if (update.data.length === 0) {
       const current = await client
@@ -438,17 +479,16 @@ export const setSalesRfqStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read rfq status",
-          current.error
-        );
+        return new InternalFailure({
+          message: "Failed to read rfq status",
+          cause: current.error
+        });
       }
-      if (!current.data) return ctx.error("notFound", "RFQ not found");
-      return ctx.error(
-        "rule",
-        salesRfqStatus.refusal(current.data.status, status)
-      );
+      if (!current.data)
+        return new NotFoundRefusal({ message: "RFQ not found" });
+      return new RuleRefusal({
+        message: salesRfqStatus.refusal(current.data.status, status)
+      });
     }
     return { id, status };
   }
@@ -495,7 +535,10 @@ export const convertSalesRfq = defineServiceFn({
       }
     );
     if (convert.error || !convert.data?.convertedId) {
-      return ctx.error("internal", "Failed to convert RFQ", convert.error);
+      return new InternalFailure({
+        message: "Failed to convert RFQ",
+        cause: convert.error
+      });
     }
     const quoteId = convert.data.convertedId;
 
@@ -589,11 +632,10 @@ export const attachSalesRfqFile = defineServiceFn({
         customFields: {}
       });
       if (inserted.error || !inserted.data?.id) {
-        return ctx.error(
-          "internal",
-          "Failed to insert RFQ line",
-          inserted.error
-        );
+        return new InternalFailure({
+          message: "Failed to insert RFQ line",
+          cause: inserted.error
+        });
       }
       lineId = inserted.data.id;
     }
@@ -675,7 +717,7 @@ export const mapSalesRfqLines = defineServiceFn({
           lineIds,
           error: lines.error
         });
-        return ctx.error("notFound", "RFQ line not found");
+        return new NotFoundRefusal({ message: "RFQ line not found" });
       }
     }
     if (itemIds.length > 0) {
@@ -691,7 +733,7 @@ export const mapSalesRfqLines = defineServiceFn({
           itemIds,
           error: items.error
         });
-        return ctx.error("notFound", "Item not found");
+        return new NotFoundRefusal({ message: "Item not found" });
       }
     }
     if (customerId) {
@@ -721,7 +763,10 @@ export const mapSalesRfqLines = defineServiceFn({
         .eq("companyId", companyId)
         .in("readableId", [...toCreate.keys()]);
       if (existing.error) {
-        return ctx.error("internal", "Failed to load items", existing.error);
+        return new InternalFailure({
+          message: "Failed to load items",
+          cause: existing.error
+        });
       }
       for (const item of existing.data) {
         if (!itemIdByName.has(item.readableId)) {
@@ -776,19 +821,22 @@ export const mapSalesRfqLines = defineServiceFn({
         customerPartByItem.set(itemId, map.customerPartId);
     }
 
-    try {
-      await service.setSalesRfqLineItems(
-        ctx.asSystem.pg,
-        companyId,
-        userId,
-        rfqId,
-        [...itemIdByLine].map(([lineId, itemId]) => ({ lineId, itemId }))
-      );
-    } catch (error) {
+    const mapped = await Result.tryPromise({
+      try: () =>
+        service.setSalesRfqLineItems(
+          ctx.asSystem.pg,
+          companyId,
+          userId,
+          rfqId,
+          [...itemIdByLine].map(([lineId, itemId]) => ({ lineId, itemId }))
+        ),
+      catch: (error) => error
+    });
+    if (mapped.isErr()) {
       logger.error("Failed to map RFQ lines to items", {
         companyId,
         rfqId,
-        error
+        error: mapped.error
       });
       return { failed: failed + itemIdByLine.size };
     }
@@ -823,7 +871,9 @@ export const mapSalesRfqLines = defineServiceFn({
 const documentNotification = {
   notification: z.enum(["Email", "None"]).optional(),
   customerContact: z.string().optional(),
-  cc: z.array(z.string()).optional()
+  cc: z.array(z.string()).optional(),
+  /** Gets a copy the other recipients can't see. */
+  bcc: z.array(z.string()).optional()
 };
 
 // --- Quotes -----------------------------------------------------------------
@@ -879,10 +929,13 @@ export const updateQuoteField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (quotes.error) {
-      return ctx.error("internal", "Failed to load the quotes", quotes.error);
+      return new InternalFailure({
+        message: "Failed to load the quotes",
+        cause: quotes.error
+      });
     }
     if (quotes.data.some((quote) => isQuoteLocked(quote.status))) {
-      return ctx.error("rule", service.quoteLocked);
+      return new RuleRefusal({ message: service.quoteLocked });
     }
 
     const refused = await service.refuseForeignReference(
@@ -894,12 +947,11 @@ export const updateQuoteField = defineServiceFn({
     if (refused) return refused;
 
     let currencyCode = field === "currencyCode" ? value : null;
-    let changes: Record<string, string | number | null> = {
-      [field]: value || null
-    };
+    let changes: Database["public"]["Tables"]["quote"]["Update"];
     if (field === "customerId") {
       // The panel's customer field is required, as the column is.
-      if (!value) return ctx.error("validation", "Customer is required");
+      if (!value)
+        return new ValidationRefusal({ message: "Customer is required" });
       changes = { customerId: value };
       if (ids.length === 1) {
         const customer = await client
@@ -913,6 +965,8 @@ export const updateQuoteField = defineServiceFn({
           changes.currencyCode = currencyCode;
         }
       }
+    } else {
+      changes = patchOf(field, value || null);
     }
     if (currencyCode) {
       const exchangeRate = await getExchangeRate(
@@ -921,24 +975,21 @@ export const updateQuoteField = defineServiceFn({
         currencyCode
       );
       if (exchangeRate.error) {
-        return ctx.error(
-          "internal",
-          "Failed to get the exchange rate",
-          exchangeRate.error
-        );
+        return new InternalFailure({
+          message: "Failed to get the exchange rate",
+          cause: exchangeRate.error
+        });
       }
       changes.exchangeRate = exchangeRate.data;
     }
 
     const update = await client
       .from("quote")
-      .update(
-        unchecked({
-          ...changes,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
+      .update({
+        ...changes,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
       .in("id", ids)
       .eq("companyId", companyId)
       .select("id");
@@ -1015,7 +1066,8 @@ export const createQuoteLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
 
     const created = await service.upsertQuoteLine(serviceRole, {
       ...line,
@@ -1026,11 +1078,10 @@ export const createQuoteLine = defineServiceFn({
       customFields
     });
     if (created.error) {
-      return ctx.error(
-        "internal",
-        "Failed to create quote line.",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create quote line.",
+        cause: created.error
+      });
     }
     const quoteLineId = created.data.id;
 
@@ -1118,7 +1169,8 @@ export const updateQuoteLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
     Object.assign(line, lineTaxForUpsert(tax.data));
 
     const existing = await serviceRole
@@ -1127,11 +1179,10 @@ export const updateQuoteLine = defineServiceFn({
       .eq("quoteLineId", lineId)
       .eq("companyId", companyId);
     if (existing.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read existing quote line prices",
-        existing.error
-      );
+      return new InternalFailure({
+        message: "Failed to read existing quote line prices",
+        cause: existing.error
+      });
     }
 
     // Pruning is unconditional: a break removed from any line would
@@ -1177,30 +1228,35 @@ export const updateQuoteLine = defineServiceFn({
                 )
               : null;
       if (built?.error) {
-        return ctx.error(
-          "internal",
-          `Failed to calculate ${line.methodType} prices for new quantities`,
-          built.error
-        );
+        return new InternalFailure({
+          message: `Failed to calculate ${line.methodType} prices for new quantities`,
+          cause: built.error
+        });
       }
       priceRows = built?.rows ?? [];
     }
 
-    try {
-      await service.saveQuoteLineWithPrices(ctx.asSystem.pg, {
-        companyId,
-        quoteId,
-        lineId,
-        line: {
-          ...sanitize({ ...line, updatedBy: userId }),
-          customFields
-        },
-        removedQuantities: removed,
-        priceRows
-      });
-    } catch (err) {
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.saveQuoteLineWithPrices(ctx.asSystem.pg, {
+          companyId,
+          quoteId,
+          lineId,
+          line: {
+            ...sanitize({ ...line, updatedBy: userId }),
+            customFields
+          },
+          removedQuantities: removed,
+          priceRows
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
       // A rollback: nothing was written.
-      return ctx.error("internal", "Failed to update quote line", err);
+      return new InternalFailure({
+        message: "Failed to update quote line",
+        cause: saved.error
+      });
     }
 
     // Evidence only for a change that landed.
@@ -1226,7 +1282,7 @@ export const updateQuoteLine = defineServiceFn({
  * then emailed to `customerContact` (and `cc`); when that fails the quote is
  * still Sent and `warning` says so. The `notification` sent is kept on the
  * quote (`sendViaEmail`: Email true, None false; omitted leaves it), and the
- * Won drawer starts the order's Send Via from it. `locale` formats the PDF.
+ * Won drawer starts the order's Send Via from it.
  *
  * @mcp
  */
@@ -1236,17 +1292,23 @@ export const finalizeAndSendQuote = defineServiceFn({
     acknowledged: z.boolean().default(false),
     emailOrderOnAcceptance: z.boolean().optional(),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.quotes": "Create" },
 
   async run(ctx, input) {
-    const { quoteId, notification, customerContact, cc, locale } = input;
+    const { quoteId, notification, customerContact, cc, bcc } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     if (notification === "Email" && !customerContact) {
-      return ctx.error("validation", "Customer contact is required for email");
+      return new ValidationRefusal({
+        message: "Customer contact is required for email"
+      });
     }
 
     if (
@@ -1258,20 +1320,25 @@ export const finalizeAndSendQuote = defineServiceFn({
         companyId
       ))
     ) {
-      return ctx.error(
-        "validation",
-        "The customer contact has no email address. Pick another contact, or send without email."
-      );
+      return new ValidationRefusal({
+        message:
+          "The customer contact has no email address. Pick another contact, or send without email."
+      });
     }
 
     const refused = await refuseUnlessOwned(ctx, "quote", { id: quoteId });
     if (refused) return refused;
     const quote = await service.getQuote(serviceRole, quoteId);
     if (quote.error) {
-      return ctx.error("internal", "Failed to get quote", quote.error);
+      return new InternalFailure({
+        message: "Failed to get quote",
+        cause: quote.error
+      });
     }
     if (quote.data.status && !quoteStatus.can(quote.data.status, "Sent")) {
-      return ctx.error("rule", quoteStatus.refusal(quote.data.status, "Sent"));
+      return new RuleRefusal({
+        message: quoteStatus.refusal(quote.data.status, "Sent")
+      });
     }
 
     // A customer with no reachable contact cannot be created at a connected
@@ -1282,7 +1349,7 @@ export const finalizeAndSendQuote = defineServiceFn({
       companyId,
       { kind: "customer", id: quote.data.customerId }
     );
-    if (contactRequired) return ctx.error("rule", contactRequired);
+    if (contactRequired) return new RuleRefusal({ message: contactRequired });
 
     // Before the share link and the PDF, so a blocked quote produces neither.
     const gate = await service.salesDocumentGate(ctx, {
@@ -1311,24 +1378,27 @@ export const finalizeAndSendQuote = defineServiceFn({
         .eq("companyId", companyId);
     }
 
-    const pdf = await renderQuotePdf(ctx.asCaller.supabase, {
-      id: quoteId,
-      companyId,
-      companyGroupId: ctx.company.groupId,
-      locale
-    })
-      .then((rendered) =>
-        service.attachDocumentPdf(ctx, {
-          pdf: rendered,
-          identifier: getQuoteDisplayId(quote.data),
-          folder: `opportunity/${quote.data.opportunityId}`,
-          sourceDocument: "Quote",
-          sourceDocumentId: quoteId
-        })
-      )
-      .catch((err: unknown) =>
-        ctx.error("internal", "Failed to generate PDF", err)
-      );
+    const attached = await Result.tryPromise({
+      try: () =>
+        renderQuotePdf(ctx.asCaller.supabase, {
+          id: quoteId,
+          companyId,
+          companyGroupId: ctx.company.groupId
+        }).then((rendered) =>
+          service.attachDocumentPdf(ctx, {
+            pdf: rendered,
+            identifier: getQuoteDisplayId(quote.data),
+            folder: `opportunity/${quote.data.opportunityId}`,
+            sourceDocument: "Quote",
+            sourceDocumentId: quoteId
+          })
+        ),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to generate PDF", cause })
+    });
+    if (attached.isErr()) return attached.error;
+    // A failure it returns already names what failed.
+    const pdf = attached.value;
     if (pdf instanceof Error) return pdf;
 
     const finalized = await service.finalizeQuote(
@@ -1342,7 +1412,10 @@ export const finalizeAndSendQuote = defineServiceFn({
       }
     );
     if (finalized.error) {
-      return ctx.error("internal", "Failed to finalize quote", finalized.error);
+      return new InternalFailure({
+        message: "Failed to finalize quote",
+        cause: finalized.error
+      });
     }
 
     // Evidence only once the finalize has committed.
@@ -1358,22 +1431,26 @@ export const finalizeAndSendQuote = defineServiceFn({
     if (notification !== "Email" || !customerContact) {
       return { quoteId, warning: null };
     }
-    try {
-      await service.emailQuote(ctx, {
-        quote: quote.data,
-        customerContactId: customerContact,
-        cc,
-        ...pdf
-      });
-      return { quoteId, warning: null };
-    } catch (err) {
+    const emailed = await Result.tryPromise({
+      try: () =>
+        service.emailQuote(ctx, {
+          quote: quote.data,
+          customerContactId: customerContact,
+          cc,
+          bcc,
+          ...pdf
+        }),
+      catch: (error) => error
+    });
+    if (emailed.isErr()) {
       logger.error("Failed to email the finalized quote", {
         companyId,
         quoteId,
-        error: err
+        error: emailed.error
       });
       return { quoteId, warning: "Failed to send email" };
     }
+    return { quoteId, warning: null };
   }
 });
 /**
@@ -1398,12 +1475,16 @@ export const convertQuote = defineServiceFn({
     purchaseOrderNumber: z.string().optional(),
     acknowledged: z.boolean().default(false),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: quoteToSalesOrderPermission,
 
   async run(ctx, input) {
     const { quoteId, selectedLines, notification, customerContact } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1412,7 +1493,9 @@ export const convertQuote = defineServiceFn({
     if (refused) return refused;
 
     if (notification === "Email" && !customerContact) {
-      return ctx.error("validation", "Customer contact is required for email");
+      return new ValidationRefusal({
+        message: "Customer contact is required for email"
+      });
     }
 
     if (
@@ -1424,10 +1507,10 @@ export const convertQuote = defineServiceFn({
         companyId
       ))
     ) {
-      return ctx.error(
-        "validation",
-        "The customer contact has no email address. Pick another contact, or send without email."
-      );
+      return new ValidationRefusal({
+        message:
+          "The customer contact has no email address. Pick another contact, or send without email."
+      });
     }
 
     // A deselected line never becomes an order line, so its violations
@@ -1452,11 +1535,13 @@ export const convertQuote = defineServiceFn({
       }
     );
     if (convert.error || !convert.data?.convertedId) {
-      return ctx.error(
-        "internal",
-        getErrorMessage(convert.error, "Failed to convert quote to order"),
-        convert.error
-      );
+      return new InternalFailure({
+        message: getErrorMessage(
+          convert.error,
+          "Failed to convert quote to order"
+        ),
+        cause: convert.error
+      });
     }
     const salesOrderId = convert.data.convertedId;
 
@@ -1474,38 +1559,44 @@ export const convertQuote = defineServiceFn({
 
     // Neither the PDF nor the email holds up the new order.
     let warning: string | null = null;
-    try {
-      const pdf = await service.attachSalesOrderPdf(ctx, {
-        salesOrderId,
-        locale: input.locale
-      });
-      if (pdf instanceof Error) throw pdf;
-      if (notification === "Email" && customerContact) {
-        const sent = await sendSalesOrderEmail({
-          salesOrderId,
-          companyId,
-          companyGroupId: ctx.company.groupId,
-          userId,
-          recipient: { customerContactId: customerContact },
-          cc: input.cc,
-          documentFilePath: pdf.documentFilePath,
-          fileName: pdf.fileName,
-          serviceRole,
-          locales: [input.locale]
+    const delivered = await Result.tryPromise({
+      try: async () => {
+        const pdf = await service.attachSalesOrderPdf(ctx, {
+          salesOrderId
         });
-        if (!sent.success) {
-          warning = `Quote converted, but the email was not sent: ${sent.message ?? "unknown error"}`;
+        if (pdf instanceof Error) throw pdf;
+        if (notification === "Email" && customerContact) {
+          const sent = await sendSalesOrderEmail({
+            salesOrderId,
+            companyId,
+            companyGroupId: ctx.company.groupId,
+            userId,
+            recipient: { customerContactId: customerContact },
+            cc: input.cc,
+            bcc: input.bcc,
+            documentFilePath: pdf.documentFilePath,
+            fileName: pdf.fileName,
+            serviceRole
+          });
+          if (!sent.success) {
+            return `Quote converted, but the email was not sent: ${sent.message ?? "unknown error"}`;
+          }
         }
-      }
-    } catch (err) {
+        return null;
+      },
+      catch: (error) => error
+    });
+    if (delivered.isErr()) {
       logger.error("Failed to generate PDF or send email after conversion", {
         companyId,
         salesOrderId,
-        error: err
+        error: delivered.error
       });
       if (notification === "Email") {
         warning = "Quote converted, but the email was not sent";
       }
+    } else {
+      warning = delivered.value;
     }
 
     return { salesOrderId, warning };
@@ -1516,8 +1607,9 @@ export const convertQuote = defineServiceFn({
  *
  * @remarks
  * Saves the configuration on the line, clears its prices, copies the item's
- * method for that configuration, then prices its Purchase to Order materials
- * from supplier price breaks (a typed cost is left alone).
+ * method for that configuration (which prices the line at the method's
+ * cost), then prices its Purchase to Order materials from supplier price
+ * breaks (a typed cost is left alone).
  *
  * Not published: no page calls it, and it leaves the line unpriced by the
  * pricing rules. The quote line form saves a configuration through
@@ -1563,14 +1655,16 @@ export const configureQuoteLine = defineServiceFn({
       client.from("quoteLinePrice").delete().eq("quoteLineId", lineId)
     ]);
     if (updated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update quote line",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update quote line",
+        cause: updated.error
+      });
     }
     if (quoteLine.error) {
-      return ctx.error("internal", "Failed to get quote line", quoteLine.error);
+      return new InternalFailure({
+        message: "Failed to get quote line",
+        cause: quoteLine.error
+      });
     }
 
     const method = await service.upsertQuoteLineMethod(
@@ -1586,11 +1680,10 @@ export const configureQuoteLine = defineServiceFn({
       }
     );
     if (method.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update quote line method",
-        method.error
-      );
+      return new InternalFailure({
+        message: "Failed to update quote line method",
+        cause: method.error
+      });
     }
 
     const buyMaterials = await serviceRole
@@ -1611,15 +1704,23 @@ export const configureQuoteLine = defineServiceFn({
     });
     // The line is configured either way: a cost a refresh misses keeps its
     // last value.
-    await service
-      .updateQuoteMaterialUnitCosts(ctx.asSystem.pg, companyId, lineId, costs)
-      .catch((error: unknown) =>
-        logger.error("Failed to refresh quote material costs", {
+    const refreshed = await Result.tryPromise({
+      try: () =>
+        service.updateQuoteMaterialUnitCosts(
+          ctx.asSystem.pg,
           companyId,
-          quoteLineId: lineId,
-          error
-        })
-      );
+          lineId,
+          costs
+        ),
+      catch: (error) => error
+    });
+    if (refreshed.isErr()) {
+      logger.error("Failed to refresh quote material costs", {
+        companyId,
+        quoteLineId: lineId,
+        error: refreshed.error
+      });
+    }
     return { lineId };
   }
 });
@@ -1674,11 +1775,10 @@ export const attachQuoteFile = defineServiceFn({
         .eq("companyId", companyId)
         .single();
       if (existing.error || !existing.data) {
-        return ctx.error(
-          "notFound",
-          "Failed to find quote line",
-          existing.error
-        );
+        return new NotFoundRefusal({
+          message: "Failed to find quote line",
+          cause: existing.error
+        });
       }
       partId = existing.data.itemId;
     }
@@ -1752,7 +1852,9 @@ export const acceptDigitalQuote = defineServiceFn({
 
     const accepted = service.convertingLineIds(selectedLines);
     if (accepted.size === 0) {
-      return ctx.error("rule", "Select at least one item to accept the quote.");
+      return new RuleRefusal({
+        message: "Select at least one item to accept the quote."
+      });
     }
 
     // The name becomes a storage key segment on an unauthenticated endpoint.
@@ -1763,7 +1865,7 @@ export const acceptDigitalQuote = defineServiceFn({
         companyId,
         fileName: file.name
       });
-      return ctx.error("validation", "Invalid file name");
+      return new ValidationRefusal({ message: "Invalid file name" });
     }
     const purchaseOrderNumber =
       file && file.name.toLowerCase().endsWith(".pdf")
@@ -1783,10 +1885,10 @@ export const acceptDigitalQuote = defineServiceFn({
         companyId,
         violations: gate.blocked.violations
       });
-      return ctx.error(
-        "rule",
-        "This quote can no longer be accepted online. Please contact your sales representative."
-      );
+      return new RuleRefusal({
+        message:
+          "This quote can no longer be accepted online. Please contact your sales representative."
+      });
     }
     if (gate.check.violations.length > 0) {
       logger.warning("Digital quote accepted with sales rule warnings", {
@@ -1810,38 +1912,36 @@ export const acceptDigitalQuote = defineServiceFn({
       }
     );
     if (convert.error) {
-      return ctx.error(
-        "internal",
-        "Failed to convert quote to order",
-        convert.error
-      );
+      return new InternalFailure({
+        message: "Failed to convert quote to order",
+        cause: convert.error
+      });
     }
 
     const salesOrderId = convert.data?.convertedId;
     if (salesOrderId) {
       await service.checkConvertedSalesOrderDeliveryDates(ctx, salesOrderId);
       // The order stands without its PDF or its email.
-      const pdf = await service
-        .attachSalesOrderPdf(ctx, {
-          salesOrderId,
-          locale: "en-US"
-        })
-        .catch((err: unknown) =>
-          err instanceof Error ? err : new Error(String(err))
-        );
-      if (pdf instanceof Error) {
+      const attached = await Result.tryPromise({
+        try: () =>
+          service.attachSalesOrderPdf(ctx, {
+            salesOrderId
+          }),
+        catch: (error) => error
+      });
+      if (attached.isErr() || attached.value instanceof Error) {
         logger.error("Failed to generate PDF after digital quote acceptance", {
           companyId,
           salesOrderId,
-          error: pdf
+          error: attached.isErr() ? attached.error : attached.value
         });
       } else if (quote.emailOrderOnAcceptance) {
         await service.emailDigitalQuoteOrder(ctx, {
           salesOrderId,
           acceptedBy: input.acceptedBy,
           acceptedByEmail: input.acceptedByEmail,
-          documentFilePath: pdf.documentFilePath,
-          fileName: pdf.fileName
+          documentFilePath: attached.value.documentFilePath,
+          fileName: attached.value.fileName
         });
       }
     }
@@ -1854,7 +1954,10 @@ export const acceptDigitalQuote = defineServiceFn({
         .company(companyId)
         .upload(purchaseOrderDocumentPath, file);
       if (upload.error) {
-        return ctx.error("internal", "Failed to upload file", upload.error);
+        return new InternalFailure({
+          message: "Failed to upload file",
+          cause: upload.error
+        });
       }
       const opportunity = await serviceRole
         .from("opportunity")
@@ -1904,10 +2007,15 @@ export const rejectDigitalQuote = defineServiceFn({
       .in("status", quoteStatus.from("Lost", ["Sent"]))
       .select("id");
     if (rejected.error) {
-      return ctx.error("internal", "Failed to reject quote", rejected.error);
+      return new InternalFailure({
+        message: "Failed to reject quote",
+        cause: rejected.error
+      });
     }
     if (rejected.data.length === 0) {
-      return ctx.error("rule", quoteStatus.refusal(quote.status, "Lost"));
+      return new RuleRefusal({
+        message: quoteStatus.refusal(quote.status, "Lost")
+      });
     }
 
     await service.notifyDigitalQuoteResponse(ctx, quoteId);
@@ -1953,11 +2061,10 @@ export const setQuoteStatus = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update quote status",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update quote status",
+        cause: update.error
+      });
     }
     if (update.data.length === 0) {
       const current = await ctx.asCaller.supabase
@@ -1967,17 +2074,16 @@ export const setQuoteStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read quote status",
-          current.error
-        );
+        return new InternalFailure({
+          message: "Failed to read quote status",
+          cause: current.error
+        });
       }
-      if (!current.data) return ctx.error("notFound", "Quote not found");
-      return ctx.error(
-        "rule",
-        quoteStatus.refusal(current.data.status, status)
-      );
+      if (!current.data)
+        return new NotFoundRefusal({ message: "Quote not found" });
+      return new RuleRefusal({
+        message: quoteStatus.refusal(current.data.status, status)
+      });
     }
     return { quoteId, status };
   }
@@ -2002,7 +2108,7 @@ export const updateQuoteDetails = defineServiceFn({
 
   async run(ctx, { id, customFields, ...quote }) {
     const unlocked = await service.unlockedQuote(ctx, id);
-    if (unlocked instanceof CarbonError) return unlocked;
+    if (isServiceError(unlocked)) return unlocked;
     if (quote.status && !quoteStatus.is("nonAdvancing", quote.status)) {
       const blocked = await service.advancingStatusRefusal(ctx, "quote", id);
       if (blocked) return blocked;
@@ -2028,7 +2134,10 @@ export const updateQuoteDetails = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return ctx.error("internal", "Failed to update quote", result.error);
+      return new InternalFailure({
+        message: "Failed to update quote",
+        cause: result.error
+      });
     }
     return { quoteId: id };
   }
@@ -2066,7 +2175,7 @@ export const setSalesOrderStatus = defineServiceFn({
         userId: ctx.auditUserId,
         jobs: cancelJobIds
       });
-      if (!result.success) return ctx.error("rule", result.message);
+      if (!result.success) return new RuleRefusal({ message: result.message });
       return { salesOrderId, status, message: result.message };
     }
 
@@ -2085,11 +2194,10 @@ export const setSalesOrderStatus = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update sales order status",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update sales order status",
+        cause: update.error
+      });
     }
     if (update.data.length === 0) {
       const current = await ctx.asCaller.supabase
@@ -2099,17 +2207,16 @@ export const setSalesOrderStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read sales order status",
-          current.error
-        );
+        return new InternalFailure({
+          message: "Failed to read sales order status",
+          cause: current.error
+        });
       }
-      if (!current.data) return ctx.error("notFound", "Sales order not found");
-      return ctx.error(
-        "rule",
-        salesOrderStatus.refusal(current.data.status, status)
-      );
+      if (!current.data)
+        return new NotFoundRefusal({ message: "Sales order not found" });
+      return new RuleRefusal({
+        message: salesOrderStatus.refusal(current.data.status, status)
+      });
     }
     return { salesOrderId, status, message: "Updated sales order status" };
   }
@@ -2125,7 +2232,6 @@ const salesOrderFields = [
   "customerLocationId",
   "customerReference",
   "exchangeRate",
-  "expirationDate",
   "locationId",
   "orderDate",
   "salesPersonId",
@@ -2149,8 +2255,8 @@ const salesOrderFieldReferences: service.FieldReferences = {
  * Refused while any of the orders is To Ship and Invoice, To Ship, To
  * Invoice, Completed, Cancelled or Closed. A new customer on a single
  * order brings its currency and today's exchange rate; so does a new
- * currency. The customer cannot be cleared. The requested and promised dates
- * are the shipment's. An empty value clears any other field. A customer,
+ * currency. The customer and currency cannot be cleared. The requested and
+ * promised dates are the shipment's. An empty value clears any other field. A customer,
  * contact, location or sales person must be the company's. Refused when none
  * of the orders is the company's.
  *
@@ -2173,10 +2279,15 @@ export const updateSalesOrderField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (orders.error) {
-      return ctx.error("internal", "Failed to load the orders", orders.error);
+      return new InternalFailure({
+        message: "Failed to load the orders",
+        cause: orders.error
+      });
     }
     if (orders.data.some((order) => isSalesOrderLocked(order.status))) {
-      return ctx.error("rule", "Cannot modify a confirmed sales order.");
+      return new RuleRefusal({
+        message: "Cannot modify a confirmed sales order."
+      });
     }
 
     const audit = {
@@ -2186,7 +2297,10 @@ export const updateSalesOrderField = defineServiceFn({
     const withRate = async (currencyCode: string) => {
       const rate = await getExchangeRate(client, companyId, currencyCode);
       return rate.error
-        ? ctx.error("internal", "Failed to get the exchange rate", rate.error)
+        ? new InternalFailure({
+            message: "Failed to get the exchange rate",
+            cause: rate.error
+          })
         : { currencyCode, exchangeRate: rate.data };
     };
 
@@ -2198,11 +2312,26 @@ export const updateSalesOrderField = defineServiceFn({
     );
     if (refused) return refused;
 
-    let table: "salesOrder" | "salesOrderShipment" = "salesOrder";
-    let changes: Record<string, unknown> = { [field]: value || null };
+    if (field === "receiptPromisedDate" || field === "receiptRequestedDate") {
+      const shipment: Database["public"]["Tables"]["salesOrderShipment"]["Update"] =
+        patchOf(field, value || null);
+      const update = await client
+        .from("salesOrderShipment")
+        .update({ ...shipment, ...audit })
+        .in("id", ids)
+        .eq("companyId", companyId)
+        .select("id");
+      return service.updatedDocuments(ctx, update, {
+        field,
+        documents: "orders"
+      });
+    }
+
+    let changes: Database["public"]["Tables"]["salesOrder"]["Update"];
     if (field === "customerId") {
       // The panel's customer field is required, as the column is.
-      if (!value) return ctx.error("validation", "Customer is required");
+      if (!value)
+        return new ValidationRefusal({ message: "Customer is required" });
       changes = { customerId: value };
       if (ids.length === 1) {
         const customer = await client
@@ -2217,20 +2346,27 @@ export const updateSalesOrderField = defineServiceFn({
           changes = { ...changes, ...currency };
         }
       }
-    } else if (field === "currencyCode" && value) {
+    } else if (field === "currencyCode") {
+      if (!value)
+        return new ValidationRefusal({ message: "Currency is required" });
       const currency = await withRate(value);
       if (currency instanceof Error) return currency;
       changes = currency;
-    } else if (
-      field === "receiptPromisedDate" ||
-      field === "receiptRequestedDate"
-    ) {
-      table = "salesOrderShipment";
+    } else if (field === "exchangeRate") {
+      const exchangeRate = value?.trim() ? Number(value) : null;
+      if (exchangeRate !== null && !Number.isFinite(exchangeRate)) {
+        return new ValidationRefusal({
+          message: "Exchange rate must be a number"
+        });
+      }
+      changes = { exchangeRate };
+    } else {
+      changes = patchOf(field, value || null);
     }
 
     const update = await client
-      .from(table)
-      .update(unchecked({ ...changes, ...audit }))
+      .from("salesOrder")
+      .update({ ...changes, ...audit })
       .in("id", ids)
       .eq("companyId", companyId)
       .select("id");
@@ -2249,7 +2385,7 @@ export const updateSalesOrderShipping = defineServiceFn({
   input: z.object({
     salesOrderId: z.string(),
     shipping: salesOrderShipmentValidator,
-    customFields: z.record(z.string(), z.unknown()).optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.salesOrders": "Edit" },
 
@@ -2261,14 +2397,17 @@ export const updateSalesOrderShipping = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (order.error) {
-      return ctx.error("internal", "Failed to load the order", order.error);
+      return new InternalFailure({
+        message: "Failed to load the order",
+        cause: order.error
+      });
     }
-    if (!order.data) return ctx.error("notFound", "Sales order not found");
+    if (!order.data)
+      return new NotFoundRefusal({ message: "Sales order not found" });
     if (isSalesOrderLocked(order.data.status)) {
-      return ctx.error(
-        "rule",
-        "Cannot modify a locked sales order. Reopen it first."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a locked sales order. Reopen it first."
+      });
     }
 
     // The write below bypasses RLS: every record it points at must be ours.
@@ -2328,12 +2467,16 @@ export const confirmSalesOrder = defineServiceFn({
     salesOrderId: z.string(),
     acknowledged: z.boolean().default(false),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.salesOrders": "Create" },
 
   async run(ctx, input) {
     const { salesOrderId, notification, customerContact } = input;
+    if (notification === "Email") {
+      const noEmail = await refuseWithoutEmailDelivery(ctx);
+      if (noEmail) return noEmail;
+    }
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
@@ -2345,7 +2488,9 @@ export const confirmSalesOrder = defineServiceFn({
     if (refused) return refused;
 
     if (notification === "Email" && !customerContact) {
-      return ctx.error("validation", "Customer contact is required for email");
+      return new ValidationRefusal({
+        message: "Customer contact is required for email"
+      });
     }
 
     if (
@@ -2357,14 +2502,17 @@ export const confirmSalesOrder = defineServiceFn({
         companyId
       ))
     ) {
-      return ctx.error(
-        "validation",
-        "The customer contact has no email address. Pick another contact, or send without email."
-      );
+      return new ValidationRefusal({
+        message:
+          "The customer contact has no email address. Pick another contact, or send without email."
+      });
     }
     const order = await service.getSalesOrder(serviceRole, salesOrderId);
     if (order.error) {
-      return ctx.error("internal", "Failed to get sales order", order.error);
+      return new InternalFailure({
+        message: "Failed to get sales order",
+        cause: order.error
+      });
     }
 
     // Off by default: only for a company that asked for the policy.
@@ -2373,7 +2521,7 @@ export const confirmSalesOrder = defineServiceFn({
       companyId,
       { kind: "customer", id: order.data.customerId }
     );
-    if (contactRequired) return ctx.error("rule", contactRequired);
+    if (contactRequired) return new RuleRefusal({ message: contactRequired });
 
     // Before the PDF, so a blocked order does not get one.
     const gate = await service.salesDocumentGate(ctx, {
@@ -2383,40 +2531,48 @@ export const confirmSalesOrder = defineServiceFn({
     });
     if (gate.blocked) return gate.blocked;
 
-    const pdf = await service
-      .attachSalesOrderPdf(ctx, {
-        salesOrderId,
-        locale: input.locale
-      })
-      .catch((err: unknown) =>
-        ctx.error("internal", "Failed to generate PDF", err)
-      );
-    if (pdf instanceof Error) {
-      return ctx.error("internal", "Failed to generate PDF", pdf);
-    }
+    const attached = await Result.tryPromise({
+      try: () =>
+        service.attachSalesOrderPdf(ctx, {
+          salesOrderId
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to generate PDF", cause })
+    });
+    if (attached.isErr()) return attached.error;
+    // A failure it returns already names what failed.
+    const pdf = attached.value;
+    if (pdf instanceof Error) return pdf;
 
     if (notification === "Email") {
       if (!customerContact) {
-        return ctx.error("validation", "Customer contact is required");
+        return new ValidationRefusal({
+          message: "Customer contact is required"
+        });
       }
-      const sent = await sendSalesOrderEmail({
-        salesOrderId,
-        companyId,
-        companyGroupId: ctx.company.groupId,
-        userId,
-        recipient: { customerContactId: customerContact },
-        cc: input.cc,
-        documentFilePath: pdf.documentFilePath,
-        fileName: pdf.fileName,
-        serviceRole,
-        locales: [input.locale]
-      }).catch((err: unknown) => ({
-        success: false,
-        message: undefined,
-        error: err
-      }));
+      const emailed = await Result.tryPromise({
+        try: () =>
+          sendSalesOrderEmail({
+            salesOrderId,
+            companyId,
+            companyGroupId: ctx.company.groupId,
+            userId,
+            recipient: { customerContactId: customerContact },
+            cc: input.cc,
+            bcc: input.bcc,
+            documentFilePath: pdf.documentFilePath,
+            fileName: pdf.fileName,
+            serviceRole
+          }),
+        catch: (error) => error
+      });
+      const sent = emailed.isOk()
+        ? emailed.value
+        : { success: false, message: undefined, error: emailed.error };
       if (!sent.success) {
-        return ctx.error("internal", sent.message ?? "Failed to send email");
+        return new InternalFailure({
+          message: sent.message ?? "Failed to send email"
+        });
       }
     }
 
@@ -2438,17 +2594,15 @@ export const confirmSalesOrder = defineServiceFn({
       .in("status", salesOrderStatus.from(status))
       .select("id");
     if (confirmed.error) {
-      return ctx.error(
-        "internal",
-        "Failed to confirm sales order",
-        confirmed.error
-      );
+      return new InternalFailure({
+        message: "Failed to confirm sales order",
+        cause: confirmed.error
+      });
     }
     if (confirmed.data.length === 0) {
-      return ctx.error(
-        "rule",
-        salesOrderStatus.refusal(order.data.status, status)
-      );
+      return new RuleRefusal({
+        message: salesOrderStatus.refusal(order.data.status, status)
+      });
     }
 
     // Evidence only once the confirm has committed.
@@ -2529,7 +2683,10 @@ export const updateSalesOrderDetails = defineServiceFn({
       ctx.asSystem.supabase
     );
     if (result.error) {
-      return ctx.error("internal", "Failed to update order", result.error);
+      return new InternalFailure({
+        message: "Failed to update order",
+        cause: result.error
+      });
     }
     return { salesOrderId: id };
   }
@@ -2566,7 +2723,10 @@ export const checkSalesOrderLineDeliveryDate = defineServiceFn({
       input.salesOrderId
     );
     if (order.error || !order.data) {
-      return ctx.error("notFound", "Failed to load sales order", order.error);
+      return new NotFoundRefusal({
+        message: "Failed to load sales order",
+        cause: order.error
+      });
     }
 
     let quantitySent = 0;
@@ -2581,11 +2741,10 @@ export const checkSalesOrderLineDeliveryDate = defineServiceFn({
         existing.data.companyId !== ctx.company.id ||
         existing.data.salesOrderId !== input.salesOrderId
       ) {
-        return ctx.error(
-          "notFound",
-          "Failed to load sales order line",
-          existing.error
-        );
+        return new NotFoundRefusal({
+          message: "Failed to load sales order line",
+          cause: existing.error
+        });
       }
       quantitySent = existing.data.quantitySent ?? 0;
       hasOpenJob = (
@@ -2705,7 +2864,9 @@ export const createSalesOrderLine = defineServiceFn({
         { itemId: line.itemId, companyId }
       );
       if (unreleased) {
-        return ctx.error("rule", `${unreleased} It cannot be ordered.`);
+        return new RuleRefusal({
+          message: `${unreleased} It cannot be ordered.`
+        });
       }
     }
 
@@ -2730,7 +2891,8 @@ export const createSalesOrderLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
 
     const deliveryDate = await service.deliveryDateForSave(ctx, {
       salesOrderId: line.salesOrderId,
@@ -2746,11 +2908,10 @@ export const createSalesOrderLine = defineServiceFn({
       customFields
     });
     if (created.error) {
-      return ctx.error(
-        "internal",
-        "Failed to create sales order line.",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create sales order line.",
+        cause: created.error
+      });
     }
 
     await service.recordSalesLineOutcome(
@@ -2825,7 +2986,8 @@ export const updateSalesOrderLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
 
     const deliveryDate = await service.deliveryDateForSave(ctx, {
       salesOrderId: line.salesOrderId,
@@ -2841,11 +3003,10 @@ export const updateSalesOrderLine = defineServiceFn({
       customFields
     });
     if (updated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update sales order line",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update sales order line",
+        cause: updated.error
+      });
     }
 
     await service.recordSalesLineOutcome(
@@ -2905,9 +3066,12 @@ export const recalculateSalesOrderTaxes = defineServiceFn({
         documentId: salesOrderId
       }
     );
-    if (result.refused) return ctx.error("rule", result.error);
+    if (result.refused) return new RuleRefusal({ message: result.error });
     if (result.error !== null) {
-      return ctx.error("internal", "Failed to recalculate taxes", result.error);
+      return new InternalFailure({
+        message: "Failed to recalculate taxes",
+        cause: result.error
+      });
     }
     return { salesOrderId, updated: result.data.updated };
   }
@@ -2934,17 +3098,16 @@ export const shipSalesOrderLine = defineServiceFn({
       salesOrderLineId
     );
     if (line.error || line.data.companyId !== companyId) {
-      return ctx.error(
-        "notFound",
-        "Failed to get sales order line",
-        line.error
-      );
+      return new NotFoundRefusal({
+        message: "Failed to get sales order line",
+        cause: line.error
+      });
     }
     if (!line.data.locationId) {
-      return ctx.error(
-        "rule",
-        "Set a location on this sales order line before creating a shipment"
-      );
+      return new RuleRefusal({
+        message:
+          "Set a location on this sales order line before creating a shipment"
+      });
     }
 
     const shipment = await invokeCreate(
@@ -2957,10 +3120,13 @@ export const shipSalesOrderLine = defineServiceFn({
     );
     if (shipment.error && shipment.error.status < 500) {
       // A refusal (no finished units in stock) is written for the person.
-      return serverFnRefusal(ctx, shipment.error);
+      return shipment.error;
     }
     if (!shipment.data || shipment.error) {
-      return ctx.error("internal", "Failed to create shipment", shipment.error);
+      return new InternalFailure({
+        message: "Failed to create shipment",
+        cause: shipment.error
+      });
     }
     return {
       shipmentId: shipment.data.id,
@@ -3015,29 +3181,30 @@ export const updateSalesReturnOrderField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (orders.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the return orders",
-        orders.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the return orders",
+        cause: orders.error
+      });
     }
     if (orders.data.some((order) => isSalesReturnOrderLocked(order.status))) {
-      return ctx.error(
-        "rule",
-        "Cannot modify a completed or cancelled return order."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a completed or cancelled return order."
+      });
     }
 
     const withRate = async (currencyCode: string) => {
       const rate = await getExchangeRate(client, companyId, currencyCode);
       return rate.error
-        ? ctx.error("internal", "Failed to get the exchange rate", rate.error)
+        ? new InternalFailure({
+            message: "Failed to get the exchange rate",
+            cause: rate.error
+          })
         : { currencyCode, exchangeRate: rate.data };
     };
 
     // The panel's customer field is required, as the column is.
     if (field === "customerId" && !value) {
-      return ctx.error("validation", "Customer is required");
+      return new ValidationRefusal({ message: "Customer is required" });
     }
     const refused = await service.refuseForeignReference(
       ctx,
@@ -3047,7 +3214,7 @@ export const updateSalesReturnOrderField = defineServiceFn({
     );
     if (refused) return refused;
 
-    let changes: Record<string, unknown> = { [field]: value || null };
+    let changes: Database["public"]["Tables"]["salesReturnOrder"]["Update"];
     if (field === "customerId" && value) {
       changes = { customerId: value };
       if (ids.length === 1) {
@@ -3063,21 +3230,25 @@ export const updateSalesReturnOrderField = defineServiceFn({
           changes = { ...changes, ...currency };
         }
       }
-    } else if (field === "currencyCode" && value) {
+    } else if (field === "currencyCode") {
+      if (!value)
+        return new ValidationRefusal({ message: "Currency is required" });
       const currency = await withRate(value);
       if (currency instanceof Error) return currency;
       changes = currency;
+    } else if (field === "orderDate" && !value) {
+      return new ValidationRefusal({ message: "Order date is required" });
+    } else {
+      changes = patchOf(field, value || null);
     }
 
     const update = await client
       .from("salesReturnOrder")
-      .update(
-        unchecked({
-          ...changes,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
+      .update({
+        ...changes,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
       .in("id", ids)
       .eq("companyId", companyId)
       .select("id");
@@ -3096,75 +3267,77 @@ export const updateSalesReturnOrderField = defineServiceFn({
  * quantity is checked, under row locks, against what its source document can
  * still take back, and a line over that refuses the whole confirm. Then the
  * RMA's PDF is filed on it; when that fails the RMA is still confirmed and
- * `warning` says so. `locale` formats the PDF.
+ * `warning` says so.
  *
  * @mcp
  */
 export const confirmReturnOrder = defineServiceFn({
   input: z.object({
     salesReturnOrderId: z.string(),
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.returns": "Edit" },
 
-  async run(ctx, { salesReturnOrderId: id, locale }) {
+  async run(ctx, { salesReturnOrderId: id }) {
     const companyId = ctx.company.id;
     const order = await service.getSalesReturnOrder(ctx.asSystem.supabase, id);
     if (order.error || !order.data) {
-      return ctx.error(
-        "internal",
-        "Failed to load sales return order",
-        order.error
-      );
+      return new InternalFailure({
+        message: "Failed to load sales return order",
+        cause: order.error
+      });
     }
     if (order.data.companyId !== companyId) {
-      return ctx.error(
-        "forbidden",
-        "You are not authorized to confirm this return order"
-      );
+      return new ForbiddenRefusal({
+        message: "You are not authorized to confirm this return order"
+      });
     }
 
-    try {
-      await service.confirmSalesReturnOrder(
-        ctx.asSystem.pg,
-        { id, companyId },
-        ctx.auditUserId
-      );
-    } catch (err) {
+    const confirmed = await Result.tryPromise({
+      try: () =>
+        service.confirmSalesReturnOrder(
+          ctx.asSystem.pg,
+          { id, companyId },
+          ctx.auditUserId
+        ),
+      catch: (error) => error
+    });
+    if (confirmed.isErr()) {
       // Its refusals (a quantity over the source's cap) are thrown.
-      return ctx.error(
-        "rule",
-        err instanceof Error ? err.message : "Failed to confirm return order",
-        err
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          confirmed.error,
+          "Failed to confirm return order"
+        ),
+        cause: confirmed.error
+      });
     }
 
     // The RMA is confirmed: a failed PDF does not undo it.
     // Render inside the chain, so a failed render is caught like a failed
     // upload.
-    const pdf = await renderSalesReturnOrderPdf(ctx.asCaller.supabase, {
-      id,
-      companyId,
-      companyGroupId: ctx.company.groupId,
-      locale
-    })
-      .then((rendered) =>
-        service.attachDocumentPdf(ctx, {
-          pdf: rendered,
-          identifier: order.data.salesReturnOrderId ?? "",
-          folder: `sales-return-order/${id}`,
-          sourceDocument: "Sales Return Order",
-          sourceDocumentId: id
-        })
-      )
-      .catch((err: unknown) =>
-        ctx.error("internal", "Failed to generate PDF", err)
-      );
-    if (pdf instanceof Error) {
+    const attached = await Result.tryPromise({
+      try: () =>
+        renderSalesReturnOrderPdf(ctx.asCaller.supabase, {
+          id,
+          companyId,
+          companyGroupId: ctx.company.groupId
+        }).then((rendered) =>
+          service.attachDocumentPdf(ctx, {
+            pdf: rendered,
+            identifier: order.data.salesReturnOrderId ?? "",
+            folder: `sales-return-order/${id}`,
+            sourceDocument: "Sales Return Order",
+            sourceDocumentId: id
+          })
+        ),
+      catch: (error) => error
+    });
+    if (attached.isErr() || attached.value instanceof Error) {
       logger.error("Failed to file the confirmed RMA's PDF", {
         companyId,
         salesReturnOrderId: id,
-        error: pdf
+        error: attached.isErr() ? attached.error : attached.value
       });
       return {
         salesReturnOrderId: id,
@@ -3203,16 +3376,14 @@ export const createReturnOrderLine = defineServiceFn({
     if (refused) return refused;
     const order = await service.getSalesReturnOrder(client, orderId);
     if (isSalesReturnOrderLocked(order.data?.status)) {
-      return ctx.error(
-        "rule",
-        "Cannot add lines to a completed or cancelled return order."
-      );
+      return new RuleRefusal({
+        message: "Cannot add lines to a completed or cancelled return order."
+      });
     }
     if (order.data?.status !== "Draft") {
-      return ctx.error(
-        "rule",
-        "Lines can only be added while the return order is Draft"
-      );
+      return new RuleRefusal({
+        message: "Lines can only be added while the return order is Draft"
+      });
     }
     const refusedLine = await service.refuseReturnLine(ctx, {
       customerId: order.data.customerId,
@@ -3227,11 +3398,10 @@ export const createReturnOrderLine = defineServiceFn({
       customFields
     });
     if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create return order line",
-        created.error
-      );
+      return new InternalFailure({
+        message: "Failed to create return order line",
+        cause: created.error
+      });
     }
 
     // Best-effort: a failure leaves the manual link available.
@@ -3292,30 +3462,30 @@ export const escalateReturnOrderLine = defineServiceFn({
       service.getSalesReturnOrderLine(client, lineId)
     ]);
     if (order.error || !order.data) {
-      return ctx.error("internal", "Failed to load return order", order.error);
+      return new InternalFailure({
+        message: "Failed to load return order",
+        cause: order.error
+      });
     }
     if (line.error || !line.data) {
-      return ctx.error(
-        "internal",
-        "Failed to load return order line",
-        line.error
-      );
+      return new InternalFailure({
+        message: "Failed to load return order line",
+        cause: line.error
+      });
     }
     if (
       line.data.salesReturnOrderId !== id ||
       order.data.companyId !== companyId
     ) {
-      return ctx.error(
-        "notFound",
-        "This line does not belong to this return order"
-      );
+      return new NotFoundRefusal({
+        message: "This line does not belong to this return order"
+      });
     }
     const quantityReceived = Number(line.data.quantityReceived ?? 0);
     if (quantityReceived <= 0) {
-      return ctx.error(
-        "rule",
-        "Cannot set a disposition before any quantity is received"
-      );
+      return new RuleRefusal({
+        message: "Cannot set a disposition before any quantity is received"
+      });
     }
     const entityIds = await service.returnedOnHoldEntityIds(ctx, {
       id,
@@ -3343,10 +3513,10 @@ export const escalateReturnOrderLine = defineServiceFn({
     const locationId =
       order.data.locationId ?? userDefaults.data?.locationId ?? null;
     if (!issueType || !locationId) {
-      return ctx.error(
-        "rule",
-        "Configure at least one Issue Type and a location to escalate this line to an Issue"
-      );
+      return new RuleRefusal({
+        message:
+          "Configure at least one Issue Type and a location to escalate this line to an Issue"
+      });
     }
 
     // The disposition select posts on every change: without this, Scrap ->
@@ -3358,11 +3528,10 @@ export const escalateReturnOrderLine = defineServiceFn({
       .eq("salesReturnOrderLineId", lineId)
       .eq("companyId", companyId);
     if (existingLink.error) {
-      return ctx.error(
-        "internal",
-        "Failed to check for an existing Issue",
-        existingLink.error
-      );
+      return new InternalFailure({
+        message: "Failed to check for an existing Issue",
+        cause: existingLink.error
+      });
     }
     const openLink = existingLink.data.find((row) => {
       const nc = row.nonConformance as { status?: string | null } | null;
@@ -3418,7 +3587,10 @@ export const escalateReturnOrderLine = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to create Issue", created.error);
+      return new InternalFailure({
+        message: "Failed to create Issue",
+        cause: created.error
+      });
     }
     const issueId = created.data.id;
 
@@ -3445,7 +3617,10 @@ export const escalateReturnOrderLine = defineServiceFn({
     );
     if (tasks.error) {
       await deleteIssue(ctx, issueId);
-      return ctx.error("internal", "Failed to create Issue tasks", tasks.error);
+      return new InternalFailure({
+        message: "Failed to create Issue tasks",
+        cause: tasks.error
+      });
     }
 
     const recorded = await service.setSalesReturnOrderLineDisposition(
@@ -3487,10 +3662,9 @@ export const updateReturnOrderLine = defineServiceFn({
 
     const order = await service.getSalesReturnOrder(client, orderId);
     if (isSalesReturnOrderLocked(order.data?.status)) {
-      return ctx.error(
-        "rule",
-        "Cannot modify a completed or cancelled return order."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a completed or cancelled return order."
+      });
     }
 
     const existing = await client
@@ -3502,23 +3676,26 @@ export const updateReturnOrderLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .single();
     if (existing.error || existing.data.salesReturnOrderId !== orderId) {
-      return ctx.error(
-        "notFound",
-        "This line does not belong to this return order"
-      );
+      return new NotFoundRefusal({
+        message: "This line does not belong to this return order"
+      });
     }
 
     // The receipt made a service job of the line's type and asset, so both
     // are fixed once anything is received.
     if (Number(existing.data.quantityReceived) > 0) {
       if (line.returnType && line.returnType !== existing.data.returnType) {
-        return ctx.error("rule", "Return type is locked after receipt");
+        return new RuleRefusal({
+          message: "Return type is locked after receipt"
+        });
       }
       if (
         line.customerAssetId &&
         line.customerAssetId !== existing.data.customerAssetId
       ) {
-        return ctx.error("rule", "Customer asset is locked after receipt");
+        return new RuleRefusal({
+          message: "Customer asset is locked after receipt"
+        });
       }
     }
     if (order.data) {
@@ -3574,7 +3751,9 @@ export const updateReturnOrderLine = defineServiceFn({
         ([, next, now]) => next !== undefined && next !== now
       );
       if (changed) {
-        return ctx.error("rule", `${changed[0]} is locked after confirmation`);
+        return new RuleRefusal({
+          message: `${changed[0]} is locked after confirmation`
+        });
       }
     }
 
@@ -3585,11 +3764,10 @@ export const updateReturnOrderLine = defineServiceFn({
       customFields
     });
     if (updated.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update return order line",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update return order line",
+        cause: updated.error
+      });
     }
     return { salesReturnOrderLineId: lineId };
   }
@@ -3712,29 +3890,26 @@ export const replaceReturnedUnit = defineServiceFn({
         .maybeSingle()
     ]);
     if (line.error || job.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the return line",
-        line.error ?? job.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the return line",
+        cause: line.error ?? job.error
+      });
     }
     if (!line.data || line.data.salesReturnOrderId !== salesReturnOrderId) {
-      return ctx.error(
-        "notFound",
-        "This line does not belong to this return order"
-      );
+      return new NotFoundRefusal({
+        message: "This line does not belong to this return order"
+      });
     }
     if (line.data.returnType !== "Return for Warranty") {
-      return ctx.error(
-        "rule",
-        "Only a Return for Warranty line is replaced at no charge"
-      );
+      return new RuleRefusal({
+        message: "Only a Return for Warranty line is replaced at no charge"
+      });
     }
     if (job.data?.status !== "Completed" || job.data.repairable !== false) {
-      return ctx.error(
-        "rule",
-        "Complete the service job as not repairable before replacing the unit"
-      );
+      return new RuleRefusal({
+        message:
+          "Complete the service job as not repairable before replacing the unit"
+      });
     }
 
     const replacement = await service.createReplacementSalesOrder(client, {
@@ -3745,10 +3920,10 @@ export const replaceReturnedUnit = defineServiceFn({
       lineIds: [lineId]
     });
     if (replacement.error || !replacement.data) {
-      return ctx.error(
-        "rule",
-        replacement.error?.message ?? "Failed to create the replacement"
-      );
+      return new RuleRefusal({
+        message:
+          replacement.error?.message ?? "Failed to create the replacement"
+      });
     }
     await ctx.asSystem.pg
       .transaction()
@@ -3765,8 +3940,7 @@ export const replaceReturnedUnit = defineServiceFn({
 });
 
 /**
- * Change a Return for Warranty line to Return for Service: the warranty is
- * denied.
+ * Change a Return for Warranty line to Return for Service, denying the warranty.
  *
  * @remarks
  * Runs `post-service-job` `set-coverage` on the line's service job: the job
@@ -3795,7 +3969,7 @@ export const changeReturnLineToService = defineServiceFn({
     const job = await run(ctx, "change-return-line-to-service", () =>
       service.warrantyReturnLineJob(ctx.asSystem.pg, args)
     );
-    if (job instanceof CarbonError) return job;
+    if (isServiceError(job)) return job;
 
     const coverage = await invokePosting(
       ctx,
@@ -3808,10 +3982,12 @@ export const changeReturnLineToService = defineServiceFn({
       postServiceJob
     );
     if (coverage.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(coverage.error, "Failed to change the job's coverage")
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          coverage.error,
+          "Failed to change the job's coverage"
+        )
+      });
     }
     return run(ctx, "change-return-line-to-service", () =>
       service.setReturnLineToService(ctx.asSystem.pg, args)
@@ -3872,18 +4048,19 @@ export const copyItemMethodToQuoteLine = defineServiceFn({
       }
     );
     if (method.error) {
-      return ctx.error(
-        "internal",
-        "Failed to get quote line method",
-        method.error
-      );
+      return new InternalFailure({
+        message: "Failed to get quote line method",
+        cause: method.error
+      });
     }
     const priced = await service.repriceQuoteLine(ctx, {
       quoteId,
       quoteLineId
     });
     if (priced?.error) {
-      return ctx.error("internal", "Failed to recalculate quote line prices");
+      return new InternalFailure({
+        message: "Failed to recalculate quote line prices"
+      });
     }
     return { quoteLineId };
   }
@@ -3910,7 +4087,9 @@ export const copyQuoteLineMethod = defineServiceFn({
   async run(ctx, { sourceId, targetId, parts }) {
     const [quoteId, quoteLineId] = targetId.split(":");
     if (!quoteId || !quoteLineId) {
-      return ctx.error("validation", "targetId must be quoteId:quoteLineId");
+      return new ValidationRefusal({
+        message: "targetId must be quoteId:quoteLineId"
+      });
     }
     const refused = await refuseUnlessOwned(ctx, "quoteLine", {
       id: quoteLineId,
@@ -3931,14 +4110,19 @@ export const copyQuoteLineMethod = defineServiceFn({
       }
     );
     if (copied.error) {
-      return ctx.error("internal", "Failed to copy quote line", copied.error);
+      return new InternalFailure({
+        message: "Failed to copy quote line",
+        cause: copied.error
+      });
     }
     const priced = await service.repriceQuoteLine(ctx, {
       quoteId,
       quoteLineId
     });
     if (priced?.error) {
-      return ctx.error("internal", "Failed to recalculate quote line prices");
+      return new InternalFailure({
+        message: "Failed to recalculate quote line prices"
+      });
     }
     return { quoteLineId };
   }
@@ -3976,11 +4160,10 @@ export const copyItemMethodToQuoteMaterial = defineServiceFn({
       }
     );
     if (method.error) {
-      return ctx.error(
-        "internal",
-        "Failed to insert quote material make method",
-        method.error
-      );
+      return new InternalFailure({
+        message: "Failed to insert quote material make method",
+        cause: method.error
+      });
     }
     return { quoteMaterialMakeMethodId: targetId };
   }
@@ -4027,11 +4210,10 @@ export const createQuoteMaterial = defineServiceFn({
       customFields
     });
     if (inserted.error || !inserted.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to insert quote material",
-        inserted.error
-      );
+      return new InternalFailure({
+        message: "Failed to insert quote material",
+        cause: inserted.error
+      });
     }
     const id = inserted.data.id;
 
@@ -4044,11 +4226,10 @@ export const createQuoteMaterial = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .single();
       if (withMethod.error) {
-        return ctx.error(
-          "internal",
-          "Failed to get material make method",
-          withMethod.error
-        );
+        return new InternalFailure({
+          message: "Failed to get material make method",
+          cause: withMethod.error
+        });
       }
       const method = await service.upsertQuoteMaterialMakeMethod(
         serviceRole,
@@ -4106,11 +4287,10 @@ export const updateQuoteMaterial = defineServiceFn({
       customFields
     });
     if (updated.error || !updated.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to update quote material",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update quote material",
+        cause: updated.error
+      });
     }
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { id: updated.data.id, methodType: updated.data.methodType };
@@ -4118,7 +4298,11 @@ export const updateQuoteMaterial = defineServiceFn({
 });
 
 /**
- * Remove a material from a quote line's method, then reprice the line.
+ * Delete a material of a quote line's method, then reprice the line.
+ *
+ * @remarks
+ * Deletes the material with `id`. Refused when the line is not on the
+ * quote or the material is not on the line.
  *
  * @mcp destructive
  */
@@ -4144,11 +4328,10 @@ export const deleteQuoteMaterialAndReprice = defineServiceFn({
       id
     );
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete quote material",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete quote material",
+        cause: deleted.error
+      });
     }
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { id };
@@ -4185,11 +4368,10 @@ export const deleteQuoteMaterialsAndReprice = defineServiceFn({
       .eq("quoteLineId", quoteLineId)
       .eq("companyId", ctx.company.id);
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete quote materials",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete quote materials",
+        cause: deleted.error
+      });
     }
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { ids };
@@ -4229,7 +4411,7 @@ export const createQuoteOperation = defineServiceFn({
 
   async run(ctx, { customFields, ...input }) {
     const operation = await withOperationStandards(ctx, input);
-    if (operation instanceof CarbonError) return operation;
+    if (isServiceError(operation)) return operation;
     const { quoteId, quoteLineId } = operation;
     const refused = await service.refuseUnlessQuoteMethodRows(ctx, {
       quoteId,
@@ -4245,8 +4427,11 @@ export const createQuoteOperation = defineServiceFn({
       customFields
     });
     const row = unwrap(ctx, inserted);
-    if (row instanceof CarbonError) return row;
-    if (!row) return ctx.error("internal", "Failed to insert quote operation");
+    if (isServiceError(row)) return row;
+    if (!row)
+      return new InternalFailure({
+        message: "Failed to insert quote operation"
+      });
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { id: row.id };
   }
@@ -4285,11 +4470,10 @@ export const updateQuoteOperation = defineServiceFn({
       ...(customFields !== undefined && { customFields })
     });
     if (updated.error || !updated.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to update quote operation",
-        updated.error
-      );
+      return new InternalFailure({
+        message: "Failed to update quote operation",
+        cause: updated.error
+      });
     }
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { id: updated.data.id };
@@ -4322,7 +4506,11 @@ export const setQuoteOperationWorkInstruction = defineServiceFn({
 });
 
 /**
- * Remove an operation from a quote line's method, then reprice its line.
+ * Delete an operation of a quote line's method, then reprice the line.
+ *
+ * @remarks
+ * Deletes the operation with `id`, then reprices its line. Fails when no
+ * operation has that id.
  *
  * @mcp destructive
  */
@@ -4349,11 +4537,10 @@ export const deleteQuoteOperationAndReprice = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete quote operation",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete quote operation",
+        cause: deleted.error
+      });
     }
     if (operation.data) await service.repriceQuoteLine(ctx, operation.data);
     return { id };
@@ -4381,20 +4568,18 @@ export const deleteQuoteOperationsAndReprice = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (operations.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the quote operations",
-        operations.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the quote operations",
+        cause: operations.error
+      });
     }
     const lines = new Map(
       operations.data.map((op) => [op.quoteLineId, op.quoteId])
     );
     if (lines.size !== 1) {
-      return ctx.error(
-        "validation",
-        "The operations must belong to one quote line"
-      );
+      return new ValidationRefusal({
+        message: "The operations must belong to one quote line"
+      });
     }
     const [[quoteLineId, quoteId]] = lines;
 
@@ -4405,11 +4590,10 @@ export const deleteQuoteOperationsAndReprice = defineServiceFn({
       .eq("quoteLineId", quoteLineId)
       .eq("companyId", companyId);
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete quote operations",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete quote operations",
+        cause: deleted.error
+      });
     }
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { ids };
@@ -4471,11 +4655,10 @@ export const createContract = defineServiceFn({
         data.customerId
       );
       if (previous.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the customer's contracts",
-          previous.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the customer's contracts",
+          cause: previous.error
+        });
       }
       contractType = suggestContractType(previous.data ?? []);
     }
@@ -4491,11 +4674,10 @@ export const createContract = defineServiceFn({
       companyId
     );
     if (sequence.error || !sequence.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get the next contract number",
-        sequence.error
-      );
+      return new InternalFailure({
+        message: "Failed to get the next contract number",
+        cause: sequence.error
+      });
     }
     // Looked up, never assumed 1.
     const exchangeRate = await getExchangeRate(
@@ -4504,11 +4686,10 @@ export const createContract = defineServiceFn({
       data.currencyCode
     );
     if (exchangeRate.error || !exchangeRate.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get the exchange rate",
-        exchangeRate.error
-      );
+      return new InternalFailure({
+        message: "Failed to get the exchange rate",
+        cause: exchangeRate.error
+      });
     }
 
     const contract = await service.insertContract(client, {
@@ -4529,7 +4710,10 @@ export const createContract = defineServiceFn({
       customFields
     });
     if (contract.error || !contract.data) {
-      return ctx.error("internal", "Failed to create contract", contract.error);
+      return new InternalFailure({
+        message: "Failed to create contract",
+        cause: contract.error
+      });
     }
     return { id: contract.data.id };
   }
@@ -4547,21 +4731,23 @@ export const createContractFromSalesOrder = defineServiceFn({
   permission: createContractFromSalesOrderPermission,
 
   async run(ctx, input) {
-    try {
-      const id = await service.createContractFromSalesOrder(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        asOf: await service.companyToday(ctx),
-        input
+    const created = await Result.tryPromise({
+      try: async () =>
+        service.createContractFromSalesOrder(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          asOf: await service.companyToday(ctx),
+          input
+        }),
+      catch: (error) => error
+    });
+    if (created.isErr()) {
+      return new RuleRefusal({
+        message: getErrorMessage(created.error, "Failed to create contract"),
+        cause: created.error
       });
-      return { id };
-    } catch (err) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(err, "Failed to create contract"),
-        err
-      );
     }
+    return { id: created.value };
   }
 });
 
@@ -4595,7 +4781,10 @@ export const updateContractTerms = defineServiceFn({
 
     const current = await service.getContract(client, id, companyId);
     if (current.error || current.data?.companyId !== companyId) {
-      return ctx.error("notFound", "Contract not found", current.error);
+      return new NotFoundRefusal({
+        message: "Contract not found",
+        cause: current.error
+      });
     }
 
     const invoicing = await service.contractCustomerChange(client, companyId, {
@@ -4607,11 +4796,10 @@ export const updateContractTerms = defineServiceFn({
     if (data.currencyCode !== current.data.currencyCode) {
       const rate = await getExchangeRate(client, companyId, data.currencyCode);
       if (rate.error || !rate.data) {
-        return ctx.error(
-          "internal",
-          "Failed to get the exchange rate",
-          rate.error
-        );
+        return new InternalFailure({
+          message: "Failed to get the exchange rate",
+          cause: rate.error
+        });
       }
       exchangeRate = Number(rate.data);
     }
@@ -4629,43 +4817,14 @@ export const updateContractTerms = defineServiceFn({
       } as NonNullable<Json>
     });
     if (update.error) {
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update contract",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update contract",
+        cause: update.error
+      });
     }
     return { id };
   }
 });
-
-/** The terms one contract field can change from its properties panel. */
-const contractTermFields = [
-  "name",
-  "customerId",
-  "invoiceCustomerId",
-  "invoiceCustomerContactId",
-  "invoiceCustomerLocationId",
-  "shipToCustomerLocationId",
-  "salesPersonId",
-  "projectId",
-  "customerReference",
-  "closeDate",
-  "startDate",
-  "duration",
-  "endDate",
-  "renewal",
-  "renewalUplift",
-  "billingFrequency",
-  "billingAlignment",
-  "billingTiming",
-  "firstInvoiceDate",
-  "billedThrough",
-  "recognizeRevenueFrom",
-  "paymentTermId",
-  "currencyCode",
-  "notes"
-] as const;
 
 /**
  * Set one term of a contract.
@@ -4701,7 +4860,7 @@ export const setContractTerm = defineServiceFn({
         id,
         error: current.error
       });
-      return ctx.error("notFound", "Contract not found");
+      return new NotFoundRefusal({ message: "Contract not found" });
     }
     const contract = current.data;
     // Notes are a plain textarea read back with `TiptapText(…).toString()`,
@@ -4712,10 +4871,9 @@ export const setContractTerm = defineServiceFn({
 
     if (contract.status !== "Draft") {
       if (field !== "notes") {
-        return ctx.error(
-          "rule",
-          "Only a Draft contract's terms can be edited — use Amend"
-        );
+        return new RuleRefusal({
+          message: "Only a Draft contract's terms can be edited — use Amend"
+        });
       }
       // Notes are not a term: they stay editable after Confirm.
       const update = await service.updateContractNotes(client, {
@@ -4725,11 +4883,10 @@ export const setContractTerm = defineServiceFn({
         updatedBy: userId
       });
       if (update.error) {
-        return ctx.error(
-          "rule",
-          update.error.message || "Failed to update notes",
-          update.error
-        );
+        return new RuleRefusal({
+          message: update.error.message || "Failed to update notes",
+          cause: update.error
+        });
       }
       return { id };
     }
@@ -4809,11 +4966,10 @@ export const setContractTerm = defineServiceFn({
     if (field === "currencyCode" && value && value !== contract.currencyCode) {
       const rate = await getExchangeRate(client, companyId, value);
       if (rate.error) {
-        return ctx.error(
-          "internal",
-          "Failed to get the exchange rate",
-          rate.error
-        );
+        return new InternalFailure({
+          message: "Failed to get the exchange rate",
+          cause: rate.error
+        });
       }
       merged.append("exchangeRate", String(rate.data));
     }
@@ -4822,11 +4978,11 @@ export const setContractTerm = defineServiceFn({
       merged
     );
     if (validation.error) {
-      return ctx.error(
-        "validation",
-        Object.values(validation.error.fieldErrors)[0] ??
+      return new ValidationRefusal({
+        message:
+          Object.values(validation.error.fieldErrors)[0] ??
           "These terms are not valid"
-      );
+      });
     }
     const {
       id: _id,
@@ -4849,18 +5005,17 @@ export const setContractTerm = defineServiceFn({
         field,
         error: update.error
       });
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update contract",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update contract",
+        cause: update.error
+      });
     }
     return { id };
   }
 });
 
 /**
- * Set a contract's type.
+ * Set a contract's type, also while it is Active.
  *
  * @remarks
  * Stays editable while the contract is Active.
@@ -4882,11 +5037,10 @@ export const setContractType = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update contract type",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update contract type",
+        cause: update.error
+      });
     }
     return { id };
   }
@@ -4917,13 +5071,15 @@ export const setContractInvoiceAutomation = defineServiceFn({
       invoiceAutomation === "Post and Send via Stripe" &&
       !(await getStripeConnectAccountId(ctx.asSystem.supabase, companyId))
     ) {
-      return ctx.error("rule", "Connect Stripe in Integrations first");
+      return new RuleRefusal({
+        message: "Connect Stripe in Integrations first"
+      });
     }
 
     if (invoiceAutomation !== "Draft Only") {
       const current = await service.getContract(client, id, companyId);
       if (current.error || current.data?.companyId !== companyId) {
-        return ctx.error("notFound", "Contract not found");
+        return new NotFoundRefusal({ message: "Contract not found" });
       }
       if (current.data.status !== "Draft") {
         // An unreadable company setting is treated as posting.
@@ -4949,11 +5105,10 @@ export const setContractInvoiceAutomation = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update invoicing",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update invoicing",
+        cause: update.error
+      });
     }
     return { id };
   }
@@ -4986,10 +5141,15 @@ export const confirmContract = defineServiceFn({
     const companyId = ctx.company.id;
     const contract = await service.getContract(client, id, companyId);
     if (contract.error || contract.data?.companyId !== companyId) {
-      return ctx.error("notFound", "Contract not found", contract.error);
+      return new NotFoundRefusal({
+        message: "Contract not found",
+        cause: contract.error
+      });
     }
     if (contract.data.status !== "Draft") {
-      return ctx.error("conflict", "Only a Draft contract can be confirmed");
+      return new ConflictRefusal({
+        message: "Only a Draft contract can be confirmed"
+      });
     }
     const mode = contract.data.effectiveInvoiceAutomation;
     if (
@@ -5011,33 +5171,39 @@ export const confirmContract = defineServiceFn({
       billingCustomerId
     ) {
       let message: string | null = null;
-      try {
-        const linked = await linkStripeCustomerForBilling({
-          serviceRole: ctx.asSystem.supabase,
-          db: ctx.asSystem.pg,
-          companyId,
-          userId: ctx.auditUserId,
-          billingCustomerId,
-          customerContactId: contract.data.invoiceCustomerContactId,
-          action: stripeCustomerAction,
-          stripeCustomerId: stripe.stripeCustomerId,
-          contactEmail: stripe.stripeContactEmail
-        });
-        if (!linked.ok) message = linked.message;
-      } catch (err) {
+      const linking = await Result.tryPromise({
+        try: () =>
+          linkStripeCustomerForBilling({
+            serviceRole: ctx.asSystem.supabase,
+            db: ctx.asSystem.pg,
+            companyId,
+            userId: ctx.auditUserId,
+            billingCustomerId,
+            customerContactId: contract.data.invoiceCustomerContactId,
+            action: stripeCustomerAction,
+            stripeCustomerId: stripe.stripeCustomerId,
+            contactEmail: stripe.stripeContactEmail
+          }),
+        catch: (error) => error
+      });
+      if (linking.isErr()) {
         logger.error("Failed to link the Stripe customer", {
           companyId,
           customerContractId: id,
           billingCustomerId,
-          error: err
+          error: linking.error
         });
         message = getErrorMessage(
-          err,
+          linking.error,
           "the Stripe customer could not be linked"
         );
+      } else if (!linking.value.ok) {
+        message = linking.value.message;
       }
       if (message) {
-        return ctx.error("rule", `Contract not confirmed — ${message}`);
+        return new RuleRefusal({
+          message: `Contract not confirmed — ${message}`
+        });
       }
     }
 
@@ -5047,11 +5213,13 @@ export const confirmContract = defineServiceFn({
       asOf: await service.companyToday(ctx)
     });
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to confirm the contract"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          result.error,
+          "Failed to confirm the contract"
+        ),
+        cause: result.error
+      });
     }
     return { id };
   }
@@ -5091,11 +5259,13 @@ export const previewContractAmendment = defineServiceFn({
       preview: true
     });
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to preview the amendment"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          result.error,
+          "Failed to preview the amendment"
+        ),
+        cause: result.error
+      });
     }
     return result.data as ContractAmendmentPreview;
   }
@@ -5129,7 +5299,7 @@ export const amendContract = defineServiceFn({
             : []
       )
     );
-    if (upgrade) return ctx.error("entitlement", upgrade);
+    if (upgrade) return new EntitlementRefusal({ message: upgrade });
 
     const result = await service.postContract(ctx, {
       type: "amend",
@@ -5137,11 +5307,10 @@ export const amendContract = defineServiceFn({
       ...input
     });
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to amend the contract"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to amend the contract"),
+        cause: result.error
+      });
     }
     return { id: input.customerContractId };
   }
@@ -5172,11 +5341,13 @@ export const previewContractCancellation = defineServiceFn({
       preview: true
     });
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to preview the cancellation"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          result.error,
+          "Failed to preview the cancellation"
+        ),
+        cause: result.error
+      });
     }
     const preview = result.data;
     if (
@@ -5185,7 +5356,9 @@ export const previewContractCancellation = defineServiceFn({
       !("creditAvailable" in preview) ||
       !("credit" in preview)
     ) {
-      return ctx.error("internal", "Failed to preview the cancellation");
+      return new InternalFailure({
+        message: "Failed to preview the cancellation"
+      });
     }
     return preview as ContractCancellationPreview;
   }
@@ -5227,11 +5400,10 @@ export const cancelContract = defineServiceFn({
       ...input
     });
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to cancel the contract"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to cancel the contract"),
+        cause: result.error
+      });
     }
     const cancelled = result.data as Partial<ContractCancellationResult> | null;
     return {
@@ -5280,11 +5452,13 @@ export const revertContractCancellation = defineServiceFn({
       asOf: await service.companyToday(ctx)
     });
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to revert the cancellation"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          result.error,
+          "Failed to revert the cancellation"
+        ),
+        cause: result.error
+      });
     }
     return { id: customerContractId };
   }
@@ -5364,7 +5538,8 @@ export const createRentalAgreement = defineServiceFn({
       partyDecision: party?.data ?? null,
       date: data.startDate
     });
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
     if (tax.data.taxCodeId !== undefined) {
       data.taxCodeId = tax.data.taxCodeId ?? undefined;
     }
@@ -5388,7 +5563,10 @@ export const createRentalAgreement = defineServiceFn({
         }
       );
       if (checked.error) {
-        return ctx.error("rule", checked.error.message, checked.error);
+        return new RuleRefusal({
+          message: checked.error.message,
+          cause: checked.error
+        });
       }
     }
 
@@ -5398,11 +5576,10 @@ export const createRentalAgreement = defineServiceFn({
       companyId
     );
     if (sequence.error || !sequence.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get the next rental agreement number",
-        sequence.error
-      );
+      return new InternalFailure({
+        message: "Failed to get the next rental agreement number",
+        cause: sequence.error
+      });
     }
     const agreement = await service.insertRentalAgreement(client, {
       ...data,
@@ -5412,26 +5589,30 @@ export const createRentalAgreement = defineServiceFn({
       customFields
     });
     if (agreement.error || !agreement.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create rental agreement",
-        agreement.error
-      );
+      return new InternalFailure({
+        message: "Failed to create rental agreement",
+        cause: agreement.error
+      });
     }
     const id = agreement.data.id;
     // The agreement is kept when what follows fails; each failure says so.
     const warnings: string[] = [];
 
     if (primaryId || contacts?.length) {
-      const saved = await service
-        .saveRentalAgreementContacts(ctx.asSystem.pg, {
-          rentalAgreementId: id,
-          primaryId: primaryId ?? null,
-          contacts: contacts ?? [],
-          companyId,
-          userId: ctx.auditUserId
-        })
-        .catch((error: unknown) => ({ data: null, error }));
+      const saving = await Result.tryPromise({
+        try: () =>
+          service.saveRentalAgreementContacts(ctx.asSystem.pg, {
+            rentalAgreementId: id,
+            primaryId: primaryId ?? null,
+            contacts: contacts ?? [],
+            companyId,
+            userId: ctx.auditUserId
+          }),
+        catch: (error) => error
+      });
+      const saved = saving.isOk()
+        ? saving.value
+        : { data: null, error: saving.error };
       if (saved.error) {
         logger.error("Failed to add contacts to a new rental agreement", {
           companyId,
@@ -5476,30 +5657,6 @@ export const createRentalAgreement = defineServiceFn({
   }
 });
 
-// Not `customerContactId`: the primary contact changes only through
-// `setRentalAgreementContacts`, which checks it against the customer.
-const rentalTermFields = [
-  "customerId",
-  "customerLocationId",
-  "salesPersonId",
-  "locationId",
-  "startDate",
-  "endDate",
-  "billingCycle",
-  "billingTiming",
-  "paymentTermId",
-  "currencyCode",
-  "depositAmount",
-  "taxPercent",
-  "taxCodeId",
-  "discountRate",
-  "ownershipTransfers",
-  "specializedAsset",
-  "purchaseOptionAmount",
-  "purchaseOptionReasonablyCertain",
-  "notes"
-] as const;
-
 const rentalBooleanTerms = new Set<string>([
   "ownershipTransfers",
   "specializedAsset",
@@ -5509,19 +5666,20 @@ const rentalBooleanTerms = new Set<string>([
 // Read when each invoice is drafted (the Rental Site is its ship-to), so
 // changing them on an Active agreement changes only the invoices not drafted
 // yet.
-const rentalActiveTerms = new Set<string>([
+const rentalActiveTerms = [
   "paymentTermId",
+  "customerReference",
   "taxPercent",
   "taxCodeId",
   "customerLocationId"
-]);
+] as const;
 
 /**
  * Set one term of a rental agreement.
  *
  * @remarks
  * A Draft agreement takes any term. An Active one takes only the payment
- * terms, the tax code, the tax percent and the Rental Site: they apply to the
+ * terms, the customer PO, the tax code, the tax percent and the Rental Site: they apply to the
  * invoices drafted from then on, and invoices already drafted keep theirs.
  * The Rental Site must be a location of the agreement's customer. The terms are checked as a whole (an end date after the start, a purchase
  * option reasonably certain needs an end date), so the stored terms are
@@ -5547,15 +5705,17 @@ export const setRentalAgreementTerm = defineServiceFn({
     const companyId = ctx.company.id;
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
-    const isActiveTerm =
-      agreement.status === "Active" && rentalActiveTerms.has(field);
-    if (agreement.status !== "Draft" && !isActiveTerm) {
-      return ctx.error(
-        "rule",
-        agreement.status === "Active"
-          ? "Only the payment terms, tax and Rental Site of an Active rental agreement can be changed"
-          : "Only a Draft rental agreement's terms can be edited"
-      );
+    const activeTerm =
+      agreement.status === "Active"
+        ? rentalActiveTerms.find((term) => term === field)
+        : undefined;
+    if (agreement.status !== "Draft" && !activeTerm) {
+      return new RuleRefusal({
+        message:
+          agreement.status === "Active"
+            ? "Only the payment terms, customer PO, tax and Rental Site of an Active rental agreement can be changed"
+            : "Only a Draft rental agreement's terms can be edited"
+      });
     }
 
     const terms: Record<
@@ -5563,6 +5723,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       unknown
     > = {
       customerId: agreement.customerId,
+      customerReference: agreement.customerReference,
       customerLocationId: agreement.customerLocationId,
       customerContactId: agreement.customerContactId,
       salesPersonId: agreement.salesPersonId,
@@ -5597,11 +5758,10 @@ export const setRentalAgreementTerm = defineServiceFn({
       const taxCodeId = String(terms.taxCodeId);
       const codes = await getTaxCodeInputs(client, companyId, [taxCodeId]);
       if (codes.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the tax code",
-          codes.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the tax code",
+          cause: codes.error
+        });
       }
       const tax = decideWrittenLineTax({
         source: "sales",
@@ -5619,7 +5779,8 @@ export const setRentalAgreementTerm = defineServiceFn({
           taxPercent: agreement.taxPercent
         }
       });
-      if (tax.error !== null) return ctx.error("validation", tax.error);
+      if (tax.error !== null)
+        return new ValidationRefusal({ message: tax.error });
       if (tax.data.taxPercent !== undefined) {
         terms.taxPercent = tax.data.taxPercent;
       }
@@ -5643,11 +5804,10 @@ export const setRentalAgreementTerm = defineServiceFn({
     if (field === "currencyCode" && value && value !== agreement.currencyCode) {
       const rate = await getExchangeRate(client, companyId, value);
       if (rate.error) {
-        return ctx.error(
-          "internal",
-          "Failed to get the exchange rate",
-          rate.error
-        );
+        return new InternalFailure({
+          message: "Failed to get the exchange rate",
+          cause: rate.error
+        });
       }
       merged.append("exchangeRate", String(rate.data));
     }
@@ -5656,11 +5816,11 @@ export const setRentalAgreementTerm = defineServiceFn({
       merged
     );
     if (validation.error) {
-      return ctx.error(
-        "validation",
-        Object.values(validation.error.fieldErrors)[0] ??
+      return new ValidationRefusal({
+        message:
+          Object.values(validation.error.fieldErrors)[0] ??
           "These terms are not valid"
-      );
+      });
     }
     const {
       id: _id,
@@ -5668,23 +5828,31 @@ export const setRentalAgreementTerm = defineServiceFn({
       ...data
     } = validation.data;
 
-    // A tax code, its rate, the payment terms and the Rental Site are read
+    // A tax code, its rate, the payment terms, the PO and the Rental Site are read
     // when each invoice is drafted; an Active agreement writes only those.
-    const update = isActiveTerm
+    const activeTermUpdate = (term: (typeof rentalActiveTerms)[number]) => {
+      switch (term) {
+        case "paymentTermId":
+          return { paymentTermId: data.paymentTermId ?? null };
+        case "customerReference":
+          return { customerReference: data.customerReference ?? null };
+        case "customerLocationId":
+          return { customerLocationId: data.customerLocationId ?? null };
+        case "taxPercent":
+        case "taxCodeId":
+          return {
+            taxPercent: data.taxPercent,
+            taxCodeId: (terms.taxCodeId as string | null) ?? null
+          };
+      }
+    };
+    const update = activeTerm
       ? await service.updateRentalAgreementInvoiceTerms(client, {
           id,
           companyId,
           updatedBy: ctx.auditUserId,
           customerId: agreement.customerId ?? "",
-          terms:
-            field === "paymentTermId"
-              ? { paymentTermId: data.paymentTermId ?? null }
-              : field === "customerLocationId"
-                ? { customerLocationId: data.customerLocationId ?? null }
-                : {
-                    taxPercent: data.taxPercent,
-                    taxCodeId: (terms.taxCodeId as string | null) ?? null
-                  }
+          terms: activeTermUpdate(activeTerm)
         })
       : await service.updateRentalAgreement(client, {
           ...data,
@@ -5702,11 +5870,10 @@ export const setRentalAgreementTerm = defineServiceFn({
         field,
         error: update.error
       });
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update rental agreement",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update rental agreement",
+        cause: update.error
+      });
     }
     return { id };
   }
@@ -5735,7 +5902,9 @@ export const setRentalInvoiceAutomation = defineServiceFn({
       invoiceAutomation === "Post and Send via Stripe" &&
       !(await getStripeConnectAccountId(ctx.asSystem.supabase, ctx.company.id))
     ) {
-      return ctx.error("rule", "Connect Stripe in Integrations first");
+      return new RuleRefusal({
+        message: "Connect Stripe in Integrations first"
+      });
     }
     const update = await service.updateRentalAgreementInvoiceAutomation(
       ctx.asCaller.supabase,
@@ -5747,11 +5916,10 @@ export const setRentalInvoiceAutomation = defineServiceFn({
       }
     );
     if (update.error) {
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update invoicing",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update invoicing",
+        cause: update.error
+      });
     }
     return { id };
   }
@@ -5810,13 +5978,12 @@ export const activateRentalAgreement = defineServiceFn({
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
     if (agreement.status !== "Draft") {
-      return ctx.error(
-        "conflict",
-        "Only a Draft rental agreement can be activated"
-      );
+      return new ConflictRefusal({
+        message: "Only a Draft rental agreement can be activated"
+      });
     }
     if (!agreement.lineCount) {
-      return ctx.error("rule", "Add a unit before activating");
+      return new RuleRefusal({ message: "Add a unit before activating" });
     }
 
     const result = await invokePosting(
@@ -5829,11 +5996,13 @@ export const activateRentalAgreement = defineServiceFn({
       service.postRentalAgreement
     );
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to activate rental agreement"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(
+          result.error,
+          "Failed to activate rental agreement"
+        ),
+        cause: result.error
+      });
     }
     return { id };
   }
@@ -5844,8 +6013,9 @@ export const activateRentalAgreement = defineServiceFn({
  *
  * @remarks
  * Close needs every unit back and every period and charge invoiced, and no
- * open rental shipment or receipt. Cancel needs nothing on rent, sold,
- * invoiced or recognized, and deletes the Pending lines. The
+ * open rental shipment or receipt. Cancel needs an Active agreement with
+ * nothing on rent, sold, invoiced or recognized, and deletes the Pending
+ * lines; a Draft is deleted instead (sales_deleteRentalAgreement). The
  * `post-rental-agreement` server function owns the checks; its refusal is
  * the message.
  *
@@ -5869,16 +6039,15 @@ export const setRentalAgreementStatus = defineServiceFn({
       service.postRentalAgreement
     );
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(
+      return new RuleRefusal({
+        message: getErrorMessage(
           result.error,
           intent === "close"
             ? "Failed to close rental agreement"
             : "Failed to cancel rental agreement"
         ),
-        result.error
-      );
+        cause: result.error
+      });
     }
     return { id, intent };
   }
@@ -5913,11 +6082,10 @@ export const releaseRentalUnit = defineServiceFn({
       service.postRentalAgreement
     );
     if (result.error) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to release the unit"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to release the unit"),
+        cause: result.error
+      });
     }
     return { rentalAgreementLineId: input.rentalAgreementLineId };
   }
@@ -5947,16 +6115,16 @@ export const deliverRentalUnit = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       { type: "shipmentFromRentalAgreement", ...input }
     );
     if (result.error || !result.data) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to create the shipment"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to create the shipment"),
+        cause: result.error
+      });
     }
     return { shipmentId: result.data.id };
   }
@@ -5988,16 +6156,16 @@ export const deliverContractLine = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       { type: "shipmentFromCustomerContract", ...input }
     );
     if (result.error || !result.data) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to create the delivery"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to create the delivery"),
+        cause: result.error
+      });
     }
     return { shipmentId: result.data.id };
   }
@@ -6027,16 +6195,16 @@ export const returnRentalUnit = defineServiceFn({
       {
         db: ctx.asSystem.pg,
         companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
         userId: ctx.auditUserId
       },
       { type: "receiptFromRentalAgreement", ...input }
     );
     if (result.error || !result.data) {
-      return ctx.error(
-        "rule",
-        getErrorMessage(result.error, "Failed to create the receipt"),
-        result.error
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to create the receipt"),
+        cause: result.error
+      });
     }
     return { receiptId: result.data.id };
   }
@@ -6090,13 +6258,13 @@ export const classifyRentalUnit = defineServiceFn({
         .maybeSingle()
     ]);
     if (agreement.error || !agreement.data || line.error || !line.data) {
-      return ctx.error(
-        "notFound",
-        "This unit does not belong to this rental agreement",
-        agreement.error ?? line.error
-      );
+      return new NotFoundRefusal({
+        message: "This unit does not belong to this rental agreement",
+        cause: agreement.error ?? line.error
+      });
     }
-    if (agreement.data.status !== "Draft") return ctx.error("rule", fixed);
+    if (agreement.data.status !== "Draft")
+      return new RuleRefusal({ message: fixed });
 
     // Activation stamps `classificationInputs`: an agreement activated since
     // the read above matches no row.
@@ -6115,43 +6283,46 @@ export const classifyRentalUnit = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to override the classification",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to override the classification",
+        cause: update.error
+      });
     }
-    if (!update.data) return ctx.error("conflict", fixed);
+    if (!update.data) return new ConflictRefusal({ message: fixed });
 
     // Best-effort: a failed audit write never undoes the override.
-    try {
-      await insertAuditLogEntries(serviceRole, companyId, [
-        {
-          tableName: "rentalAgreementLine",
-          entityType: "rentalAgreement",
-          entityId: id,
-          recordId: lineId,
-          operation: "UPDATE",
-          actorId: ctx.auditUserId,
-          diff: {
-            lessorClassification: {
-              old: line.data.lessorClassification,
-              new: classification
-            },
-            classificationOverride: {
-              old: line.data.classificationOverride,
-              new: true
-            },
-            classificationOverrideReason: {
-              old: line.data.classificationOverrideReason,
-              new: reason
+    const previous = line.data;
+    const audited = await Result.tryPromise({
+      try: () =>
+        insertAuditLogEntries(serviceRole, companyId, [
+          {
+            tableName: "rentalAgreementLine",
+            entityType: "rentalAgreement",
+            entityId: id,
+            recordId: lineId,
+            operation: "UPDATE",
+            actorId: ctx.auditUserId,
+            diff: {
+              lessorClassification: {
+                old: previous.lessorClassification,
+                new: classification
+              },
+              classificationOverride: {
+                old: previous.classificationOverride,
+                new: true
+              },
+              classificationOverrideReason: {
+                old: previous.classificationOverrideReason,
+                new: reason
+              }
             }
           }
-        }
-      ]);
-    } catch (err) {
+        ]),
+      catch: (error) => error
+    });
+    if (audited.isErr()) {
       logger.error("audit write skipped for a classification override", {
-        error: err
+        error: audited.error
       });
     }
     return { rentalAgreementLineId: lineId, classification };
@@ -6194,10 +6365,9 @@ export const sellRentalUnit = defineServiceFn({
       line.error ||
       line.data.rentalAgreementId !== id
     ) {
-      return ctx.error(
-        "notFound",
-        "This unit does not belong to this rental agreement"
-      );
+      return new NotFoundRefusal({
+        message: "This unit does not belong to this rental agreement"
+      });
     }
 
     const amount = agreement.data.purchaseOptionAmount;
@@ -6207,10 +6377,10 @@ export const sellRentalUnit = defineServiceFn({
       line.data.status !== "On Rent" ||
       !amount
     ) {
-      return ctx.error(
-        "rule",
-        "Only a unit treated as a sale, on rent under an agreement with a purchase option, can be sold"
-      );
+      return new RuleRefusal({
+        message:
+          "Only a unit treated as a sale, on rent under an agreement with a purchase option, can be sold"
+      });
     }
 
     const billed = "The purchase option has already been billed";
@@ -6222,22 +6392,21 @@ export const sellRentalUnit = defineServiceFn({
       .eq("chargeType", "Purchase Option")
       .limit(1);
     if (existing.error) {
-      return ctx.error(
-        "internal",
-        "Failed to check the purchase option",
-        existing.error
-      );
+      return new InternalFailure({
+        message: "Failed to check the purchase option",
+        cause: existing.error
+      });
     }
-    if (existing.data.length > 0) return ctx.error("conflict", billed);
+    if (existing.data.length > 0)
+      return new ConflictRefusal({ message: billed });
 
     const today = await service.companyToday(ctx);
     // The schedule and the remaining rent run to the end date.
     const endDate = agreement.data.endDate;
     if (endDate && today < endDate) {
-      return ctx.error(
-        "rule",
-        `The purchase option is exercised at the end of the term (${endDate}); ending a rental treated as a sale early is a manual journal`
-      );
+      return new RuleRefusal({
+        message: `The purchase option is exercised at the end of the term (${endDate}); ending a rental treated as a sale early is a manual journal`
+      });
     }
 
     const charge = await service.insertRentalPurchaseOptionCharge(client, {
@@ -6251,33 +6420,32 @@ export const sellRentalUnit = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (charge.error) {
-      // 23505: a concurrent request billed it first.
-      return charge.error.code === "23505"
-        ? ctx.error("conflict", billed)
-        : ctx.error(
-            "internal",
-            "Failed to bill the purchase option",
-            charge.error
-          );
+      // A duplicate: a concurrent request billed it first.
+      return classify(charge.error)?.kind === "duplicate"
+        ? new ConflictRefusal({ message: billed })
+        : new InternalFailure({
+            message: "Failed to bill the purchase option",
+            cause: charge.error
+          });
     }
 
-    let invoices: DraftedRentalInvoice[];
-    try {
-      ({ invoices } = await service.generateRentalInvoicesNow(ctx.asSystem.pg, {
-        companyId,
-        asOf: today,
-        rentalAgreementId: id,
-        userId: ctx.auditUserId
-      }));
-    } catch (err) {
-      return ctx.error(
-        "internal",
-        err instanceof Error
-          ? `The purchase option was billed but its invoice was not drafted: ${err.message}`
-          : "The purchase option was billed but its invoice was not drafted",
-        err
-      );
-    }
+    const drafted = await Result.tryPromise({
+      try: () =>
+        service.generateRentalInvoicesNow(ctx.asSystem.pg, {
+          companyId,
+          asOf: today,
+          rentalAgreementId: id,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message:
+            "The purchase option was billed but its invoice was not drafted",
+          cause
+        })
+    });
+    if (drafted.isErr()) return drafted.error;
+    const invoices: DraftedRentalInvoice[] = drafted.value.invoices;
 
     // Normally on a held charges invoice; anything automatable posts in the
     // background.
@@ -6312,11 +6480,14 @@ export const previewRentalAgreementInvoice = defineServiceFn({
 });
 
 /**
- * Invoice the next periods of a rental agreement
+ * Draft an invoice for the next periods of a rental agreement.
  *
  * @remarks
  * One Draft invoice for the next N periods of each unit and the unbilled
- * charges dated today or earlier. Never posted or sent on its own. A fixed
+ * charges dated today or earlier. Under an Invoicing mode that posts, the
+ * daily run posts and sends it on its first period's due date (`automateOn`),
+ * unless its lines need review as the run's own would; a person may post it
+ * sooner. Under Draft Only or Manual it stays a draft. A fixed
  * term takes at most the periods left; an open-ended agreement at most 12.
  * A unit treated as a sale is left out: its periods bill on their due dates.
  * N = 0 bills the due charges alone, and only when no period is left.
@@ -6325,6 +6496,7 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  * refused and writes nothing. Periods and charges alone do not need it.
  *
  * @param fromPeriodStart - Required when periods > 0: the first period you expect to bill (YYYY-MM-DD), the earliest periodStart of a Pending, non-adjustment billing period (sales_getRentalBillingPeriods) of a unit not treated as a sale. Omit it or send null for charges alone (periods = 0). When another period would be billed first (an earlier call billed it), the call is refused, so a retry never bills later periods.
+ * @param schedule - Default true: under an Invoicing mode that posts, the daily run posts and sends it on its first period's due date. False leaves it a draft a person posts, held so the run never takes it; under Draft Only or Manual it is a draft either way.
  *
  * @mcp
  */
@@ -6332,7 +6504,8 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
   input: z.object({
     rentalAgreementId: z.string(),
     periods: z.number().int().min(0),
-    fromPeriodStart: z.string().nullable().optional()
+    fromPeriodStart: z.string().nullable().optional(),
+    schedule: z.boolean().optional()
   }),
   permission: {
     "sales.rentalAgreements": "Edit",
@@ -6349,7 +6522,11 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
 });
 
 /**
- * Copy quote
+ * Copy a quote into a new quote or a new revision of it.
+ *
+ * @param sourceId - The quote to copy.
+ * @param targetId - The same quote id for a new revision; empty for a new
+ *   quote.
  *
  * @mcp
  */
@@ -6362,14 +6539,24 @@ export const copyQuote = defineServiceFn({
       await service.copyQuote(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * Create pricing rule
+ * Create a pricing rule.
+ *
+ * @remarks
+ * A Discount or Markup rule adjusts a price by `amount`, a percentage or a
+ * fixed sum per `amountType`; a Configuration rule prices configuration
+ * options through `configurationPrices`. The rule covers the customers,
+ * customer types and items it names, within its quantity range and dates.
+ * It is active unless `active` is false. Returns the new rule's `id`.
+ *
+ * @param itemIds - The items the rule covers.
+ * @param customerTypeIds - The customer types the rule covers.
  *
  * @mcp
  */
@@ -6410,14 +6597,18 @@ export const createPricingRule = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.id,
         ctx.auditUserId,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete customer
+ * Delete a customer.
+ *
+ * @remarks
+ * Deletes the customer with `customerId`. Fails when no customer has that
+ * id.
  *
  * @mcp destructive
  */
@@ -6427,16 +6618,16 @@ export const deleteCustomer = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteCustomer(
-        ctx.asCaller.supabase,
-        input.customerId as never
-      )
+      await service.deleteCustomer(ctx.asCaller.supabase, input.customerId)
     );
   }
 });
 
 /**
- * Delete customer bank account
+ * Delete a customer's bank account.
+ *
+ * @remarks
+ * Deletes the account with `id`. Fails when no account has that id.
  *
  * @mcp destructive
  */
@@ -6446,16 +6637,13 @@ export const deleteCustomerBankAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteCustomerBankAccount(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteCustomerBankAccount(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Lists a customer's bank accounts
+ * List a customer's bank accounts, ordered by name.
  *
  * @mcp read
  */
@@ -6467,53 +6655,56 @@ export const getCustomerBankAccounts = defineServiceFn({
       ctx,
       await service.getCustomerBankAccounts(
         ctx.asCaller.supabase,
-        input.customerId as never
+        input.customerId
       )
     );
   }
 });
 
 /**
- * Create a customer bank account
+ * Add a bank account to a customer.
  *
- * @remarks
- * Upsert customer bank account
+ * @param customerId - The customer the account belongs to.
+ * @param countryCode - The bank's country code.
  *
  * @mcp
  */
 export const createCustomerBankAccount = defineServiceFn({
-  input: z.looseObject({
-    customerId: z.string().min(1),
-    name: z.string().min(1),
-    accountHolderName: z.string().optional(),
-    bankName: z.string().min(1),
-    bankAddress: z.string().min(1),
-    countryCode: z.string().min(1),
-    currencyCode: z.string().optional(),
-    accountNumber: z.string().optional(),
-    bankCode: z.string().optional(),
-    swiftBic: z.string().optional(),
-    notes: z.string().optional(),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
-  }),
+  input: z
+    .looseObject({
+      customerId: z.string().min(1),
+      name: z.string().min(1),
+      accountHolderName: z.string().optional(),
+      bankName: z.string().min(1),
+      bankAddress: z.string().min(1),
+      countryCode: z.string().min(1),
+      currencyCode: z.string().optional(),
+      accountNumber: z.string().optional(),
+      bankCode: z.string().optional(),
+      swiftBic: z.string().optional(),
+      notes: z.string().optional(),
+      customFields: customFieldValues.optional(),
+      id: z
+        .string()
+        .describe("Leave out: the new record gets a generated id.")
+        .optional()
+    })
+    .superRefine(checkBankAccount)
+    .transform(nullBankCodeOutsideCountry),
   permission: { "accounting.bankAccounts": "Create" },
   async run(ctx, input) {
     return await service.upsertCustomerBankAccount(
       ctx.asSystem.pg,
-      payload(ctx, input).forCreate() as never
+      payload(ctx, input).forCreate()
     );
   }
 });
 
 /**
- * Update a customer bank account
+ * Change the customer bank account with `id`.
  *
- * @remarks
- * Upsert customer bank account
+ * @param customerId - The customer the account belongs to.
+ * @param countryCode - The bank's country code.
  *
  * @mcp
  */
@@ -6531,24 +6722,26 @@ export const updateCustomerBankAccount = defineServiceFn({
       bankCode: z.string().optional(),
       swiftBic: z.string().optional(),
       notes: z.string().optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.")
     })
-    .required({ id: true }),
+    .superRefine(checkBankAccount)
+    .transform(nullBankCodeOutsideCountry),
   permission: { "accounting.bankAccounts": "Edit" },
   async run(ctx, input) {
     return await service.upsertCustomerBankAccount(
       ctx.asSystem.pg,
-      payload(ctx, input).forUpdate() as never
+      payload(ctx, input).forUpdate()
     );
   }
 });
 
 /**
- * Delete customer contact
+ * Delete a contact of a customer.
+ *
+ * @remarks
+ * Deletes the contact record behind the customer contact
+ * `customerContactId`, looked up under `customerId`.
  *
  * @mcp destructive
  */
@@ -6563,15 +6756,19 @@ export const deleteCustomerContact = defineServiceFn({
       ctx,
       await service.deleteCustomerContact(
         ctx.asCaller.supabase,
-        input.customerId as never,
-        input.customerContactId as never
+        input.customerId,
+        input.customerContactId
       )
     );
   }
 });
 
 /**
- * Delete customer location
+ * Delete a customer location.
+ *
+ * @remarks
+ * Deletes the location's address record, or the location itself when it
+ * has no address. Looked up under `customerId`.
  *
  * @mcp destructive
  */
@@ -6586,15 +6783,19 @@ export const deleteCustomerLocation = defineServiceFn({
       ctx,
       await service.deleteCustomerLocation(
         ctx.asCaller.supabase,
-        input.customerId as never,
-        input.customerLocationId as never
+        input.customerId,
+        input.customerLocationId
       )
     );
   }
 });
 
 /**
- * Delete customer status
+ * Delete a customer status.
+ *
+ * @remarks
+ * Deletes the status with `customerStatusId`. Fails when no status has
+ * that id.
  *
  * @mcp destructive
  */
@@ -6606,14 +6807,17 @@ export const deleteCustomerStatus = defineServiceFn({
       ctx,
       await service.deleteCustomerStatus(
         ctx.asCaller.supabase,
-        input.customerStatusId as never
+        input.customerStatusId
       )
     );
   }
 });
 
 /**
- * Delete customer type
+ * Delete a customer type.
+ *
+ * @remarks
+ * Deletes the type with `customerTypeId`. Fails when no type has that id.
  *
  * @mcp destructive
  */
@@ -6625,14 +6829,18 @@ export const deleteCustomerType = defineServiceFn({
       ctx,
       await service.deleteCustomerType(
         ctx.asCaller.supabase,
-        input.customerTypeId as never
+        input.customerTypeId
       )
     );
   }
 });
 
 /**
- * Delete no quote reason
+ * Delete a no-quote reason.
+ *
+ * @remarks
+ * Deletes the reason with `noQuoteReasonId`. Fails when no reason has that
+ * id.
  *
  * @mcp destructive
  */
@@ -6644,14 +6852,17 @@ export const deleteNoQuoteReason = defineServiceFn({
       ctx,
       await service.deleteNoQuoteReason(
         ctx.asCaller.supabase,
-        input.noQuoteReasonId as never
+        input.noQuoteReasonId
       )
     );
   }
 });
 
 /**
- * Delete pricing rule
+ * Delete a pricing rule.
+ *
+ * @remarks
+ * Deletes the rule with `pricingRuleId`. Fails when no rule has that id.
  *
  * @mcp destructive
  */
@@ -6663,14 +6874,17 @@ export const deletePricingRule = defineServiceFn({
       ctx,
       await service.deletePricingRule(
         ctx.asCaller.supabase,
-        input.pricingRuleId as never
+        input.pricingRuleId
       )
     );
   }
 });
 
 /**
- * Delete quote
+ * Delete a quote.
+ *
+ * @remarks
+ * Deletes the quote with `quoteId`. Fails when no quote has that id.
  *
  * @mcp destructive
  */
@@ -6680,13 +6894,16 @@ export const deleteQuote = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteQuote(ctx.asCaller.supabase, input.quoteId as never)
+      await service.deleteQuote(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Delete quote line
+ * Delete a quote line.
+ *
+ * @remarks
+ * Deletes the line with `quoteLineId`. Fails when no line has that id.
  *
  * @mcp destructive
  */
@@ -6696,16 +6913,16 @@ export const deleteQuoteLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteQuoteLine(
-        ctx.asCaller.supabase,
-        input.quoteLineId as never
-      )
+      await service.deleteQuoteLine(ctx.asCaller.supabase, input.quoteLineId)
     );
   }
 });
 
 /**
- * Delete quote operation step
+ * Delete a step of a quote operation.
+ *
+ * @remarks
+ * Deletes the step with `id`. Fails when no step has that id.
  *
  * @mcp destructive
  */
@@ -6715,16 +6932,16 @@ export const deleteQuoteOperationStep = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteQuoteOperationStep(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteQuoteOperationStep(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Delete quote operation parameter
+ * Delete a parameter of a quote operation.
+ *
+ * @remarks
+ * Deletes the parameter with `id`. Fails when no parameter has that id.
  *
  * @mcp destructive
  */
@@ -6736,14 +6953,17 @@ export const deleteQuoteOperationParameter = defineServiceFn({
       ctx,
       await service.deleteQuoteOperationParameter(
         ctx.asCaller.supabase,
-        input.id as never
+        input.id
       )
     );
   }
 });
 
 /**
- * Delete quote operation tool
+ * Delete a tool of a quote operation.
+ *
+ * @remarks
+ * Deletes the tool with `id`. Fails when no tool has that id.
  *
  * @mcp destructive
  */
@@ -6753,16 +6973,16 @@ export const deleteQuoteOperationTool = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteQuoteOperationTool(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.deleteQuoteOperationTool(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Delete sales order
+ * Delete a sales order.
+ *
+ * @remarks
+ * Deletes the order with `salesOrderId`. Fails when no order has that id.
  *
  * @mcp destructive
  */
@@ -6772,16 +6992,17 @@ export const deleteSalesOrder = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSalesOrder(
-        ctx.asCaller.supabase,
-        input.salesOrderId as never
-      )
+      await service.deleteSalesOrder(ctx.asCaller.supabase, input.salesOrderId)
     );
   }
 });
 
 /**
- * Delete sales order line
+ * Delete a sales order line.
+ *
+ * @remarks
+ * Deletes the line with `salesOrderLineId`. Fails when no line has that
+ * id.
  *
  * @mcp destructive
  */
@@ -6793,14 +7014,17 @@ export const deleteSalesOrderLine = defineServiceFn({
       ctx,
       await service.deleteSalesOrderLine(
         ctx.asCaller.supabase,
-        input.salesOrderLineId as never
+        input.salesOrderLineId
       )
     );
   }
 });
 
 /**
- * Delete sales r f q
+ * Delete a sales RFQ.
+ *
+ * @remarks
+ * Deletes the RFQ with `salesRfqId`. Fails when no RFQ has that id.
  *
  * @mcp destructive
  */
@@ -6810,16 +7034,16 @@ export const deleteSalesRFQ = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteSalesRFQ(
-        ctx.asCaller.supabase,
-        input.salesRfqId as never
-      )
+      await service.deleteSalesRFQ(ctx.asCaller.supabase, input.salesRfqId)
     );
   }
 });
 
 /**
- * Delete sales r f q line
+ * Delete a sales RFQ line.
+ *
+ * @remarks
+ * Deletes the line with `salesRFQLineId`. Fails when no line has that id.
  *
  * @mcp destructive
  */
@@ -6831,14 +7055,17 @@ export const deleteSalesRFQLine = defineServiceFn({
       ctx,
       await service.deleteSalesRFQLine(
         ctx.asCaller.supabase,
-        input.salesRFQLineId as never
+        input.salesRFQLineId
       )
     );
   }
 });
 
 /**
- * Duplicate pricing rule
+ * Copy a pricing rule as a new rule named "Copy of" and the original name.
+ *
+ * @remarks
+ * Creates the copy from the rule with `id`.
  *
  * @mcp
  */
@@ -6850,7 +7077,7 @@ export const duplicatePricingRule = defineServiceFn({
       ctx,
       await service.duplicatePricingRule(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id,
         ctx.auditUserId
       )
@@ -6859,7 +7086,10 @@ export const duplicatePricingRule = defineServiceFn({
 });
 
 /**
- * Get configuration parameters by quote line id
+ * Get the configuration parameters and groups of a quote line's item.
+ *
+ * @remarks
+ * Both lists are empty when the line is not found.
  *
  * @mcp read
  */
@@ -6869,14 +7099,14 @@ export const getConfigurationParametersByQuoteLineId = defineServiceFn({
   async run(ctx, input) {
     return await service.getConfigurationParametersByQuoteLineId(
       ctx.asCaller.supabase,
-      input.quoteLineId as never,
+      input.quoteLineId,
       ctx.company.id
     );
   }
 });
 
 /**
- * Get customer
+ * Get a customer's full record by id.
  *
  * @mcp read
  */
@@ -6888,7 +7118,7 @@ export const getCustomer = defineServiceFn({
       ctx,
       await service.getCustomer(
         ctx.asCaller.supabase,
-        input.customerId as never,
+        input.customerId,
         ctx.company.id
       )
     );
@@ -6896,7 +7126,7 @@ export const getCustomer = defineServiceFn({
 });
 
 /**
- * Get customer contact
+ * Get a customer contact with the contact's name, email, phones, title and notes.
  *
  * @mcp read
  */
@@ -6908,7 +7138,7 @@ export const getCustomerContact = defineServiceFn({
       ctx,
       await service.getCustomerContact(
         ctx.asCaller.supabase,
-        input.customerContactId as never,
+        input.customerContactId,
         ctx.company.id
       )
     );
@@ -6916,7 +7146,7 @@ export const getCustomerContact = defineServiceFn({
 });
 
 /**
- * Get customer contacts
+ * List a customer's contacts with their details and whether each has an active user.
  *
  * @mcp read
  */
@@ -6928,7 +7158,7 @@ export const getCustomerContacts = defineServiceFn({
       ctx,
       await service.getCustomerContacts(
         ctx.asCaller.supabase,
-        input.customerId as never,
+        input.customerId,
         ctx.company.id
       )
     );
@@ -6936,7 +7166,16 @@ export const getCustomerContacts = defineServiceFn({
 });
 
 /**
- * Get customer item price override
+ * Get the active price override of a customer for an item, with its quantity breaks.
+ *
+ * @remarks
+ * Data is null when the customer has no active override for the item, or
+ * none applies at the quantity and date.
+ *
+ * @param quantity - The quantity to price; picks the matching quantity
+ *   break.
+ * @param date - The day the override's dates are checked against
+ *   (YYYY-MM-DD). Today when left out.
  *
  * @mcp read
  */
@@ -6953,18 +7192,18 @@ export const getCustomerItemPriceOverride = defineServiceFn({
       ctx,
       await service.getCustomerItemPriceOverride(
         ctx.asCaller.supabase,
-        input.customerId as never,
-        input.itemId as never,
+        input.customerId,
+        input.itemId,
         ctx.company.id,
-        input.quantity as never,
-        input.date as never
+        input.quantity,
+        input.date
       )
     );
   }
 });
 
 /**
- * Get customer location
+ * Get a customer location with its address and country.
  *
  * @mcp read
  */
@@ -6976,7 +7215,7 @@ export const getCustomerLocation = defineServiceFn({
       ctx,
       await service.getCustomerLocation(
         ctx.asCaller.supabase,
-        input.customerLocationId as never,
+        input.customerLocationId,
         ctx.company.id
       )
     );
@@ -6984,7 +7223,7 @@ export const getCustomerLocation = defineServiceFn({
 });
 
 /**
- * Get customer locations
+ * List a customer's locations with their addresses.
  *
  * @mcp read
  */
@@ -6996,7 +7235,7 @@ export const getCustomerLocations = defineServiceFn({
       ctx,
       await service.getCustomerLocations(
         ctx.asCaller.supabase,
-        input.customerId as never,
+        input.customerId,
         ctx.company.id
       )
     );
@@ -7004,7 +7243,7 @@ export const getCustomerLocations = defineServiceFn({
 });
 
 /**
- * Get customer payment
+ * Get a customer's bill-to and payment term defaults.
  *
  * @mcp read
  */
@@ -7016,7 +7255,7 @@ export const getCustomerPayment = defineServiceFn({
       ctx,
       await service.getCustomerPayment(
         ctx.asCaller.supabase,
-        input.customerId as never,
+        input.customerId,
         ctx.company.id
       )
     );
@@ -7024,7 +7263,7 @@ export const getCustomerPayment = defineServiceFn({
 });
 
 /**
- * Get customer shipping
+ * Get a customer's ship-to, shipping method and incoterm defaults.
  *
  * @mcp read
  */
@@ -7036,7 +7275,7 @@ export const getCustomerShipping = defineServiceFn({
       ctx,
       await service.getCustomerShipping(
         ctx.asCaller.supabase,
-        input.customerId as never,
+        input.customerId,
         ctx.company.id
       )
     );
@@ -7082,23 +7321,22 @@ export const assignCustomerTaxCode = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     if (taxCode.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the tax code",
-        taxCode.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the tax code",
+        cause: taxCode.error
+      });
     }
-    if (!taxCode.data) return ctx.error("notFound", "Tax code not found");
+    if (!taxCode.data)
+      return new NotFoundRefusal({ message: "Tax code not found" });
     if (customers.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the customers",
-        customers.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the customers",
+        cause: customers.error
+      });
     }
     const customerIds = customers.data.map((customer) => customer.id);
     if (customerIds.length === 0) {
-      return ctx.error("notFound", "No customers found");
+      return new NotFoundRefusal({ message: "No customers found" });
     }
 
     const update = await service.upsertCustomersTaxCode(ctx.asSystem.supabase, {
@@ -7108,18 +7346,17 @@ export const assignCustomerTaxCode = defineServiceFn({
       taxCodeId: taxCode.data.id
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the customers",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update the customers",
+        cause: update.error
+      });
     }
     return { ids: customerIds };
   }
 });
 
 /**
- * Get customer tax
+ * Get a customer's tax settings: tax ids and exemption.
  *
  * @mcp read
  */
@@ -7131,7 +7368,7 @@ export const getCustomerTax = defineServiceFn({
       ctx,
       await service.getCustomerTax(
         ctx.asCaller.supabase,
-        input.customerId as never,
+        input.customerId,
         ctx.company.id
       )
     );
@@ -7139,7 +7376,10 @@ export const getCustomerTax = defineServiceFn({
 });
 
 /**
- * Get customers
+ * List customers, paged, with a name search.
+ *
+ * @remarks
+ * `search` matches part of the name.
  *
  * @mcp read
  */
@@ -7160,14 +7400,14 @@ export const getCustomers = defineServiceFn({
       await service.getCustomers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get customers list
+ * List the id and name of every customer, ordered by name.
  *
  * @mcp read
  */
@@ -7183,7 +7423,7 @@ export const getCustomersList = defineServiceFn({
 });
 
 /**
- * Get customer status
+ * Get a customer status by id.
  *
  * @mcp read
  */
@@ -7195,14 +7435,14 @@ export const getCustomerStatus = defineServiceFn({
       ctx,
       await service.getCustomerStatus(
         ctx.asCaller.supabase,
-        input.customerStatusId as never
+        input.customerStatusId
       )
     );
   }
 });
 
 /**
- * Get customer statuses
+ * List customer statuses with their color, paged, with a name search.
  *
  * @mcp read
  */
@@ -7223,14 +7463,14 @@ export const getCustomerStatuses = defineServiceFn({
       await service.getCustomerStatuses(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get customer statuses list
+ * List the id, name and color of every customer status, ordered by name.
  *
  * @mcp read
  */
@@ -7249,7 +7489,7 @@ export const getCustomerStatusesList = defineServiceFn({
 });
 
 /**
- * Get customer type
+ * Get a customer type by id.
  *
  * @mcp read
  */
@@ -7259,16 +7499,13 @@ export const getCustomerType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCustomerType(
-        ctx.asCaller.supabase,
-        input.customerTypeId as never
-      )
+      await service.getCustomerType(ctx.asCaller.supabase, input.customerTypeId)
     );
   }
 });
 
 /**
- * Get customer types
+ * List customer types, paged, with a name search.
  *
  * @mcp read
  */
@@ -7289,14 +7526,14 @@ export const getCustomerTypes = defineServiceFn({
       await service.getCustomerTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get customer types list
+ * List the id and name of every customer type, ordered by name.
  *
  * @mcp read
  */
@@ -7312,7 +7549,7 @@ export const getCustomerTypesList = defineServiceFn({
 });
 
 /**
- * Get external sales order lines
+ * List the sales order lines of a customer's orders, paged, with a search.
  *
  * @mcp read
  */
@@ -7333,15 +7570,18 @@ export const getExternalSalesOrderLines = defineServiceFn({
       ctx,
       await service.getExternalSalesOrderLines(
         ctx.asCaller.supabase,
-        input.customerId as never,
-        payload(ctx, input).build() as never
+        input.customerId,
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get model by quote line id
+ * Get the CAD model of a quote line's item.
+ *
+ * @remarks
+ * Null when the line is not found.
  *
  * @mcp read
  */
@@ -7351,13 +7591,13 @@ export const getModelByQuoteLineId = defineServiceFn({
   async run(ctx, input) {
     return await service.getModelByQuoteLineId(
       ctx.asCaller.supabase,
-      input.quoteLineId as never
+      input.quoteLineId
     );
   }
 });
 
 /**
- * Get no quote reason
+ * Get a no-quote reason by id.
  *
  * @mcp read
  */
@@ -7369,14 +7609,14 @@ export const getNoQuoteReason = defineServiceFn({
       ctx,
       await service.getNoQuoteReason(
         ctx.asCaller.supabase,
-        input.noQuoteReasonId as never
+        input.noQuoteReasonId
       )
     );
   }
 });
 
 /**
- * Get no quote reasons
+ * List the reasons for not quoting, paged, with a name search.
  *
  * @mcp read
  */
@@ -7397,14 +7637,17 @@ export const getNoQuoteReasons = defineServiceFn({
       await service.getNoQuoteReasons(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get opportunity
+ * Get an opportunity with its related RFQs, quotes and sales orders.
+ *
+ * @remarks
+ * Data is null when `opportunityId` is null.
  *
  * @mcp read
  */
@@ -7414,16 +7657,16 @@ export const getOpportunity = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getOpportunity(
-        ctx.asCaller.supabase,
-        input.opportunityId as never
-      )
+      await service.getOpportunity(ctx.asCaller.supabase, input.opportunityId)
     );
   }
 });
 
 /**
- * Get opportunity documents
+ * List the files on an opportunity.
+ *
+ * @remarks
+ * Returns an empty list when the files cannot be listed.
  *
  * @mcp read
  */
@@ -7437,13 +7680,13 @@ export const getOpportunityDocuments = defineServiceFn({
     return await service.getOpportunityDocuments(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.opportunityId as never
+      input.opportunityId
     );
   }
 });
 
 /**
- * Get opportunity line documents
+ * List the files on an opportunity line, with the item's own files when `itemId` is given.
  *
  * @mcp read
  */
@@ -7457,14 +7700,14 @@ export const getOpportunityLineDocuments = defineServiceFn({
     return await service.getOpportunityLineDocuments(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.lineId as never,
-      input.itemId as never
+      input.lineId,
+      input.itemId
     );
   }
 });
 
 /**
- * Get pricing rule
+ * Get a pricing rule by id.
  *
  * @mcp read
  */
@@ -7474,13 +7717,13 @@ export const getPricingRule = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getPricingRule(ctx.asCaller.supabase, input.id as never)
+      await service.getPricingRule(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get pricing rules
+ * List pricing rules, paged, with a name search.
  *
  * @mcp read
  */
@@ -7501,14 +7744,14 @@ export const getPricingRules = defineServiceFn({
       await service.getPricingRules(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get quote
+ * Get a quote's full record by id.
  *
  * @mcp read
  */
@@ -7518,13 +7761,16 @@ export const getQuote = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuote(ctx.asCaller.supabase, input.quoteId as never)
+      await service.getQuote(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Get quotes
+ * List quotes, paged, searching the quote and its lines.
+ *
+ * @remarks
+ * Every word of `search` must occur in the quote or one of its lines.
  *
  * @mcp read
  */
@@ -7545,14 +7791,14 @@ export const getQuotes = defineServiceFn({
       await service.getQuotes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get quotes list
+ * List the id, quote number and revision of every quote, newest first.
  *
  * @mcp read
  */
@@ -7568,7 +7814,7 @@ export const getQuotesList = defineServiceFn({
 });
 
 /**
- * Get quote customer details
+ * Get the customer details held on a quote.
  *
  * @mcp read
  */
@@ -7580,14 +7826,14 @@ export const getQuoteCustomerDetails = defineServiceFn({
       ctx,
       await service.getQuoteCustomerDetails(
         ctx.asCaller.supabase,
-        input.quoteId as never
+        input.quoteId
       )
     );
   }
 });
 
 /**
- * Get quote line
+ * Get a quote line by id, with its item details.
  *
  * @mcp read
  */
@@ -7597,16 +7843,13 @@ export const getQuoteLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuoteLine(
-        ctx.asCaller.supabase,
-        input.quoteLineId as never
-      )
+      await service.getQuoteLine(ctx.asCaller.supabase, input.quoteLineId)
     );
   }
 });
 
 /**
- * Get quote lines list
+ * List a quote's lines with their descriptions and item readable ids.
  *
  * @mcp read
  */
@@ -7616,16 +7859,13 @@ export const getQuoteLinesList = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuoteLinesList(
-        ctx.asCaller.supabase,
-        input.quoteId as never
-      )
+      await service.getQuoteLinesList(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Get quote make method
+ * Get a quote make method by id, with its item type.
  *
  * @mcp read
  */
@@ -7637,14 +7877,14 @@ export const getQuoteMakeMethod = defineServiceFn({
       ctx,
       await service.getQuoteMakeMethod(
         ctx.asCaller.supabase,
-        input.quoteMakeMethodId as never
+        input.quoteMakeMethodId
       )
     );
   }
 });
 
 /**
- * Get root quote make method
+ * Get the top-level make method of a quote line, with its item type.
  *
  * @mcp read
  */
@@ -7656,14 +7896,14 @@ export const getRootQuoteMakeMethod = defineServiceFn({
       ctx,
       await service.getRootQuoteMakeMethod(
         ctx.asCaller.supabase,
-        input.quoteLineId as never
+        input.quoteLineId
       )
     );
   }
 });
 
 /**
- * Get quote method trees
+ * Get the make methods of a quote's lines as nested trees.
  *
  * @mcp read
  */
@@ -7673,16 +7913,13 @@ export const getQuoteMethodTrees = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuoteMethodTrees(
-        ctx.asCaller.supabase,
-        input.quoteId as never
-      )
+      await service.getQuoteMethodTrees(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Get quote lines
+ * List a quote's lines in sort order, with their item details.
  *
  * @mcp read
  */
@@ -7692,13 +7929,13 @@ export const getQuoteLines = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await utils.getQuoteLines(ctx.asCaller.supabase, input.quoteId as never)
+      await utils.getQuoteLines(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Get quote by external id
+ * Get a quote by the id of its external share link.
  *
  * @mcp read
  */
@@ -7710,14 +7947,14 @@ export const getQuoteByExternalId = defineServiceFn({
       ctx,
       await service.getQuoteByExternalId(
         ctx.asCaller.supabase,
-        input.externalId as never
+        input.externalId
       )
     );
   }
 });
 
 /**
- * Get quote line prices
+ * List the quantity-break prices of a quote line.
  *
  * @mcp read
  */
@@ -7727,16 +7964,13 @@ export const getQuoteLinePrices = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuoteLinePrices(
-        ctx.asCaller.supabase,
-        input.quoteLineId as never
-      )
+      await service.getQuoteLinePrices(ctx.asCaller.supabase, input.quoteLineId)
     );
   }
 });
 
 /**
- * Get quote line prices by quote id
+ * List the quantity-break prices of every line on a quote.
  *
  * @mcp read
  */
@@ -7748,14 +7982,14 @@ export const getQuoteLinePricesByQuoteId = defineServiceFn({
       ctx,
       await utils.getQuoteLinePricesByQuoteId(
         ctx.asCaller.supabase,
-        input.quoteId as never
+        input.quoteId
       )
     );
   }
 });
 
 /**
- * Get quote materials by method id
+ * List the materials of a quote make method in order, with each item's name and tracking.
  *
  * @mcp read
  */
@@ -7767,14 +8001,14 @@ export const getQuoteMaterialsByMethodId = defineServiceFn({
       ctx,
       await service.getQuoteMaterialsByMethodId(
         ctx.asCaller.supabase,
-        input.quoteMakeMethodId as never
+        input.quoteMakeMethodId
       )
     );
   }
 });
 
 /**
- * Get quote operations by line
+ * List the operations of a quote line.
  *
  * @mcp read
  */
@@ -7786,14 +8020,14 @@ export const getQuoteOperationsByLine = defineServiceFn({
       ctx,
       await service.getQuoteOperationsByLine(
         ctx.asCaller.supabase,
-        input.quoteLineId as never
+        input.quoteLineId
       )
     );
   }
 });
 
 /**
- * Get quote operations by method id
+ * List the operations of a quote make method in order, with their tools, parameters and steps.
  *
  * @mcp read
  */
@@ -7805,14 +8039,14 @@ export const getQuoteOperationsByMethodId = defineServiceFn({
       ctx,
       await service.getQuoteOperationsByMethodId(
         ctx.asCaller.supabase,
-        input.quoteMakeMethodId as never
+        input.quoteMakeMethodId
       )
     );
   }
 });
 
 /**
- * Get quote payment
+ * Get a quote's bill-to and payment term details.
  *
  * @mcp read
  */
@@ -7822,16 +8056,13 @@ export const getQuotePayment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuotePayment(
-        ctx.asCaller.supabase,
-        input.quoteId as never
-      )
+      await service.getQuotePayment(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Get quote shipment
+ * Get a quote's shipping details.
  *
  * @mcp read
  */
@@ -7841,16 +8072,13 @@ export const getQuoteShipment = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQuoteShipment(
-        ctx.asCaller.supabase,
-        input.quoteId as never
-      )
+      await service.getQuoteShipment(ctx.asCaller.supabase, input.quoteId)
     );
   }
 });
 
 /**
- * Get related prices for quote line
+ * List what an item sold or was quoted for before: its earlier quote prices and sales order lines, across revisions.
  *
  * @mcp read
  */
@@ -7860,17 +8088,18 @@ export const getRelatedPricesForQuoteLine = defineServiceFn({
   async run(ctx, input) {
     return await service.getRelatedPricesForQuoteLine(
       ctx.asCaller.supabase,
-      input.itemId as never,
-      input.quoteId as never
+      input.itemId,
+      input.quoteId
     );
   }
 });
 
 /**
- * Get sales documents assigned to me
+ * List the sales orders, quotes and RFQs assigned to the caller.
  *
  * @remarks
- * Only the document types the caller can view: sales orders, quotes and RFQs.
+ * Only the document types the caller can view: sales orders, quotes and
+ * RFQs.
  *
  * @mcp read
  */
@@ -7900,7 +8129,7 @@ export const getSalesDocumentsAssignedToMe = defineServiceFn({
 });
 
 /**
- * Get sales order
+ * Get a sales order's full record by id.
  *
  * @mcp read
  */
@@ -7910,16 +8139,13 @@ export const getSalesOrder = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSalesOrder(
-        ctx.asCaller.supabase,
-        input.salesOrderId as never
-      )
+      await service.getSalesOrder(ctx.asCaller.supabase, input.salesOrderId)
     );
   }
 });
 
 /**
- * Get sales order related items
+ * List the jobs, shipments, invoices and return orders linked to a sales order.
  *
  * @mcp read
  */
@@ -7929,14 +8155,17 @@ export const getSalesOrderRelatedItems = defineServiceFn({
   async run(ctx, input) {
     return await service.getSalesOrderRelatedItems(
       ctx.asCaller.supabase,
-      input.salesOrderId as never,
-      input.opportunityId as never
+      input.salesOrderId,
+      input.opportunityId
     );
   }
 });
 
 /**
- * Get sales orders
+ * List sales orders, paged, searching the order and its lines.
+ *
+ * @remarks
+ * Every word of `search` must occur in the order or one of its lines.
  *
  * @mcp read
  */
@@ -7959,14 +8188,14 @@ export const getSalesOrders = defineServiceFn({
       await service.getSalesOrders(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get sales orders list
+ * List the id and order number of every sales order.
  *
  * @mcp read
  */
@@ -7982,7 +8211,7 @@ export const getSalesOrdersList = defineServiceFn({
 });
 
 /**
- * Get sales order payment
+ * Get a sales order's bill-to and payment term details.
  *
  * @mcp read
  */
@@ -7994,14 +8223,14 @@ export const getSalesOrderPayment = defineServiceFn({
       ctx,
       await service.getSalesOrderPayment(
         ctx.asCaller.supabase,
-        input.salesOrderId as never
+        input.salesOrderId
       )
     );
   }
 });
 
 /**
- * Get sales terms
+ * Get the company's sales terms text.
  *
  * @mcp read
  */
@@ -8017,7 +8246,7 @@ export const getSalesTerms = defineServiceFn({
 });
 
 /**
- * Get sales order shipment
+ * Get a sales order's shipping details.
  *
  * @mcp read
  */
@@ -8029,14 +8258,14 @@ export const getSalesOrderShipment = defineServiceFn({
       ctx,
       await service.getSalesOrderShipment(
         ctx.asCaller.supabase,
-        input.salesOrderId as never
+        input.salesOrderId
       )
     );
   }
 });
 
 /**
- * Get sales order lines
+ * List a sales order's lines in sort order, with their item details.
  *
  * @mcp read
  */
@@ -8048,14 +8277,14 @@ export const getSalesOrderLines = defineServiceFn({
       ctx,
       await service.getSalesOrderLines(
         ctx.asCaller.supabase,
-        input.salesOrderId as never
+        input.salesOrderId
       )
     );
   }
 });
 
 /**
- * Get sales order invoice lines
+ * List the invoices that bill a sales order, one row per invoice line.
  *
  * @mcp read
  */
@@ -8067,14 +8296,14 @@ export const getSalesOrderInvoiceLines = defineServiceFn({
       ctx,
       await service.getSalesOrderInvoiceLines(
         ctx.asCaller.supabase,
-        input.salesOrderId as never
+        input.salesOrderId
       )
     );
   }
 });
 
 /**
- * Get sales order invoices by ids
+ * Get the total, balance, status and currency of sales invoices by id.
  *
  * @mcp read
  */
@@ -8086,14 +8315,14 @@ export const getSalesOrderInvoicesByIds = defineServiceFn({
       ctx,
       await service.getSalesOrderInvoicesByIds(
         ctx.asCaller.supabase,
-        payload(ctx, input.invoiceIds).build() as never
+        payload(ctx, input.invoiceIds).build()
       )
     );
   }
 });
 
 /**
- * Get sales order invoice payments by ids
+ * List the payments applied to sales invoices, by invoice id.
  *
  * @mcp read
  */
@@ -8106,15 +8335,17 @@ export const getSalesOrderInvoicePaymentsByIds = defineServiceFn({
       await service.getSalesOrderInvoicePaymentsByIds(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input.invoiceIds).build() as never
+        payload(ctx, input.invoiceIds).build()
       )
     );
   }
 });
 
 /**
- * Sales order lines a job can link to: lines for the job's item on sales
- * orders that are still open (not Completed, Invoiced, Cancelled or Closed).
+ * List the open sales order lines of an item, newest first, for a job to link to.
+ *
+ * @remarks
+ * Open means the order is not Completed, Invoiced, Cancelled or Closed.
  *
  * @mcp read
  */
@@ -8127,14 +8358,14 @@ export const getOpenSalesOrderLinesForItem = defineServiceFn({
       await service.getOpenSalesOrderLinesForItem(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.itemId as never
+        input.itemId
       )
     );
   }
 });
 
 /**
- * Get sales order line
+ * Get a sales order line by id, with its item details.
  *
  * @mcp read
  */
@@ -8146,14 +8377,14 @@ export const getSalesOrderLine = defineServiceFn({
       ctx,
       await service.getSalesOrderLine(
         ctx.asCaller.supabase,
-        input.salesOrderLineId as never
+        input.salesOrderLineId
       )
     );
   }
 });
 
 /**
- * Get sales order line shipments
+ * List the shipment lines that shipped a sales order line, with their shipment and storage unit.
  *
  * @mcp read
  */
@@ -8165,14 +8396,14 @@ export const getSalesOrderLineShipments = defineServiceFn({
       ctx,
       await service.getSalesOrderLineShipments(
         ctx.asCaller.supabase,
-        input.salesOrderLineId as never
+        input.salesOrderLineId
       )
     );
   }
 });
 
 /**
- * Get sales r f q
+ * Get a sales RFQ's full record by id.
  *
  * @mcp read
  */
@@ -8182,13 +8413,16 @@ export const getSalesRFQ = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSalesRFQ(ctx.asCaller.supabase, input.id as never)
+      await service.getSalesRFQ(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get sales r f qs
+ * List sales RFQs, paged, searching the RFQ and its lines.
+ *
+ * @remarks
+ * Every word of `search` must occur in the RFQ or one of its lines.
  *
  * @mcp read
  */
@@ -8209,14 +8443,14 @@ export const getSalesRFQs = defineServiceFn({
       await service.getSalesRFQs(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get sales r f q line
+ * Get a sales RFQ line by id.
  *
  * @mcp read
  */
@@ -8226,16 +8460,13 @@ export const getSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSalesRFQLine(
-        ctx.asCaller.supabase,
-        input.lineId as never
-      )
+      await service.getSalesRFQLine(ctx.asCaller.supabase, input.lineId)
     );
   }
 });
 
 /**
- * Get sales r f q lines
+ * List an RFQ's lines in order.
  *
  * @mcp read
  */
@@ -8245,16 +8476,24 @@ export const getSalesRFQLines = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSalesRFQLines(
-        ctx.asCaller.supabase,
-        input.salesRfqId as never
-      )
+      await service.getSalesRFQLines(ctx.asCaller.supabase, input.salesRfqId)
     );
   }
 });
 
 /**
- * Insert customer contact
+ * Add a contact to a customer.
+ *
+ * @remarks
+ * Creates the contact and links it to the customer in one transaction.
+ * Refused when the customer is not the company's, when the contact has
+ * neither a name nor an email, or when the company requires a customer
+ * contact email and none is given.
+ *
+ * @param customerId - The customer the contact belongs to.
+ * @param contact - The person: name, title, email and phone numbers.
+ * @param customerLocationId - The customer location the contact is tied
+ *   to.
  *
  * @mcp
  */
@@ -8280,7 +8519,7 @@ export const insertCustomerContact = defineServiceFn({
       customerLocationId: z.string().optional()
     }),
     customerLocationId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.customers": "Create" },
   async run(ctx, input) {
@@ -8288,14 +8527,20 @@ export const insertCustomerContact = defineServiceFn({
       ctx,
       await service.insertCustomerContact(
         ctx.asSystem.pg,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Insert customer location
+ * Add a location to a customer.
+ *
+ * @remarks
+ * Creates the address first, then the location that points to it.
+ *
+ * @param customerId - The customer the location belongs to.
+ * @param address - The street address.
  *
  * @mcp
  */
@@ -8311,7 +8556,7 @@ export const insertCustomerLocation = defineServiceFn({
       countryCode: z.string().optional(),
       postalCode: z.string().optional()
     }),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.customers": "Create" },
   async run(ctx, input) {
@@ -8319,14 +8564,25 @@ export const insertCustomerLocation = defineServiceFn({
       ctx,
       await service.insertCustomerLocation(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Resolve price
+ * Calculate the unit price of an item for a customer and quantity, with the steps that built it.
+ *
+ * @remarks
+ * Only calculates: it changes nothing. Applies the customer's price
+ * overrides and the pricing rules in effect on `date` (today when left
+ * out).
+ *
+ * @param customerTypeId - Used when no customer is given.
+ * @param existingBasePrice - A base price to start from instead of the
+ *   item's own.
+ * @param configuration - The item's configuration choices, for
+ *   configuration rules.
  *
  * @mcp
  */
@@ -8346,13 +8602,21 @@ export const resolvePrice = defineServiceFn({
     return await service.resolvePrice(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
   }
 });
 
 /**
- * Resolve price list
+ * Calculate the price list of a customer, a customer type or every customer.
+ *
+ * @remarks
+ * Only calculates: it changes nothing. Lists the items that scope prices
+ * through its own overrides and the ones it inherits, each at the price it
+ * pays today for `quantity` (1 when left out).
+ *
+ * @param allCustomers - True to list the prices set for every customer.
+ * @param quantity - The quantity to price at.
  *
  * @mcp
  */
@@ -8378,16 +8642,19 @@ export const resolvePriceList = defineServiceFn({
     const { error, ...result } = await service.resolvePriceList(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
     if (error)
-      return ctx.error("internal", "Failed to load the price list", error);
+      return new InternalFailure({
+        message: "Failed to load the price list",
+        cause: error
+      });
     return result;
   }
 });
 
 /**
- * Get base catalog
+ * List the active items with their sale price and posting group, paged, with a search.
  *
  * @mcp read
  */
@@ -8406,19 +8673,28 @@ export const getBaseCatalog = defineServiceFn({
     const { error, ...result } = await service.getBaseCatalog(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input).build() as never
+      payload(ctx, input).build()
     );
     if (error)
-      return ctx.error("internal", "Failed to load the catalog", error);
+      return new InternalFailure({
+        message: "Failed to load the catalog",
+        cause: error
+      });
     return result;
   }
 });
 
 /**
- * Create a customer
+ * Create a customer.
  *
  * @remarks
- * Upsert customer
+ * Returns the new customer's `id`, `name`, `website` and `readableId`.
+ *
+ * @param customerStatusId - The customer's status. See
+ *   sales_getCustomerStatuses.
+ * @param customerTypeId - The customer's type. See sales_getCustomerTypes.
+ * @param accountManagerId - The employee who manages the account.
+ * @param taxPercent - The customer's tax rate, a fraction from 0 to 1.
  *
  * @mcp
  */
@@ -8440,10 +8716,10 @@ export const createCustomer = defineServiceFn({
       )
       .nullable()
       .optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.customers": "Create" },
@@ -8452,17 +8728,22 @@ export const createCustomer = defineServiceFn({
       ctx,
       await service.upsertCustomer(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a customer
+ * Change the customer with `id`.
  *
  * @remarks
- * Upsert customer
+ * Returns the customer's `id`.
+ *
+ * @param customerStatusId - The customer's status. See
+ *   sales_getCustomerStatuses.
+ * @param customerTypeId - The customer's type. See sales_getCustomerTypes.
+ * @param accountManagerId - The employee who manages the account.
  *
  * @mcp
  */
@@ -8485,11 +8766,8 @@ export const updateCustomer = defineServiceFn({
         )
         .nullable()
         .optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.customers": "Edit" },
@@ -8498,20 +8776,31 @@ export const updateCustomer = defineServiceFn({
       ctx,
       await service.upsertCustomer(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Upsert customer item price override
+ * Set an item's quantity-break prices for a customer, a customer type or every customer.
  *
  * @remarks
- * Sets an item's price for one customer (`customerId`), one customer type
- * (`customerTypeId`), or every customer (`allCustomers: true`). Exactly one
- * scope is required: a price for every customer replaces the item's list
- * price on every quote, so it is never the default.
+ * Creates the override, or changes the one with `id`. Without `id`, an
+ * override that already exists for the same item and scope is changed
+ * instead of a second one created. Exactly one scope is required:
+ * `customerId`, `customerTypeId` or `allCustomers: true`. A price for
+ * every customer replaces the item's list price on every quote, so it is
+ * never the default.
+ * `breaks` is the whole ladder, saved in one transaction. A break with an
+ * `id` of this override is changed, a break without one is added, and a
+ * break of the override that is not listed in `breaks` is deleted.
+ *
+ * @param breaks - Every quantity break to keep: a quantity and its
+ *   override price.
+ * @param applyRulesOnTop - True to apply the pricing rules on top of the
+ *   override price.
+ * @param allCustomers - True to apply the price to every customer.
  *
  * @mcp destructive
  */
@@ -8549,14 +8838,17 @@ export const upsertCustomerItemPriceOverride = defineServiceFn({
         ctx.asSystem.pg,
         ctx.company.id,
         ctx.auditUserId,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete customer item price override
+ * Delete a customer's price override for an item.
+ *
+ * @remarks
+ * Deletes the override with `id`. Fails when no override has that id.
  *
  * @mcp destructive
  */
@@ -8568,7 +8860,7 @@ export const deleteCustomerItemPriceOverride = defineServiceFn({
       ctx,
       await service.deleteCustomerItemPriceOverride(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -8576,7 +8868,7 @@ export const deleteCustomerItemPriceOverride = defineServiceFn({
 });
 
 /**
- * Get customer item price override by id
+ * Get a price override by id, with its customer, customer type, item and quantity breaks.
  *
  * @mcp read
  */
@@ -8588,7 +8880,7 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
       ctx,
       await service.getCustomerItemPriceOverrideById(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -8596,7 +8888,15 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
 });
 
 /**
- * Update customer contact
+ * Change a customer contact's details.
+ *
+ * @remarks
+ * A field left out keeps its stored value; a blank one clears it. Refused
+ * when the contact has no email and the company requires one.
+ *
+ * @param contactId - The contact record to change, not the customer
+ *   contact link.
+ * @param contact - The person: name, title, email and phone numbers.
  *
  * @mcp
  */
@@ -8622,22 +8922,43 @@ export const updateCustomerContact = defineServiceFn({
       customerLocationId: z.string().optional()
     }),
     customerLocationId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateCustomerContact(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyId: ctx.company.id
-      } as never)
+    const companyId = ctx.company.id;
+    const refused = await service.customerContactRefusal(
+      ctx.asCaller.supabase,
+      {
+        contactId: input.contactId,
+        companyId,
+        contact: input.contact
+      }
+    );
+    if (refused) return unwrap(ctx, { data: null, error: refused });
+    const settled = await ctx.transaction((tx) =>
+      service.updateCustomerContact(tx.asSystem.pg, companyId, {
+        contactId: input.contactId,
+        contact: input.contact,
+        customerLocationId: input.customerLocationId,
+        customFields: input.customFields
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No customer contact has this contact id"
+      })
     );
   }
 });
 
 /**
- * Update customer location
+ * Change a customer location's name and address.
+ *
+ * @param addressId - The address record of the location, not the
+ *   location's own id.
  *
  * @mcp
  */
@@ -8653,22 +8974,54 @@ export const updateCustomerLocation = defineServiceFn({
       countryCode: z.string().optional(),
       postalCode: z.string().optional()
     }),
-    customFields: z.unknown().optional()
+    taxCodeId: z
+      .string()
+      .nullable()
+      .describe("Left out, the tax code is kept; null clears it.")
+      .optional(),
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateCustomerLocation(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const companyId = ctx.company.id;
+    // The write runs as the system: the tax code must be this company's.
+    if (input.taxCodeId) {
+      const taxCode = await ctx.asCaller.supabase
+        .from("taxCode")
+        .select("id")
+        .eq("id", input.taxCodeId)
+        .eq("companyId", companyId)
+        .maybeSingle();
+      if (taxCode.error) return unwrap(ctx, taxCode);
+      if (!taxCode.data)
+        return new NotFoundRefusal({ message: "Tax code not found" });
+    }
+    const settled = await ctx.transaction((tx) =>
+      service.updateCustomerLocation(tx.asSystem.pg, companyId, {
+        addressId: input.addressId,
+        name: input.name,
+        address: input.address,
+        taxCodeId: input.taxCodeId,
+        customFields: input.customFields
+      })
+    );
+    if (settled.isErr()) return settled.error;
+    return (
+      settled.value ??
+      new NotFoundRefusal({
+        message: "No customer location has this address id"
+      })
     );
   }
 });
 
 /**
- * Update customer payment
+ * Change a customer's bill-to and payment term defaults.
+ *
+ * @param invoiceCustomerId - The customer that is invoiced.
+ * @param invoiceCustomerLocationId - The invoiced customer's location.
+ * @param invoiceCustomerContactId - The invoiced customer's contact.
+ * @param paymentTermId - The payment terms.
  *
  * @mcp
  */
@@ -8686,14 +9039,19 @@ export const updateCustomerPayment = defineServiceFn({
       ctx,
       await service.updateCustomerPayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update customer shipping
+ * Change a customer's ship-to, shipping method and incoterm defaults.
+ *
+ * @param shippingCustomerId - The customer that is shipped to.
+ * @param shippingCustomerLocationId - The shipped-to customer's location.
+ * @param shippingCustomerContactId - The shipped-to customer's contact.
+ * @param shippingMethodId - The shipping method.
  *
  * @mcp
  */
@@ -8727,14 +9085,19 @@ export const updateCustomerShipping = defineServiceFn({
       ctx,
       await service.updateCustomerShipping(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update customer tax
+ * Change a customer's tax ids and exemption.
+ *
+ * @param taxExempt - True when the customer pays no tax.
+ * @param taxExemptionReason - Why the customer is exempt.
+ * @param taxExemptionCertificatePath - The stored exemption certificate
+ *   file. Null clears it.
  *
  * @mcp
  */
@@ -8769,14 +9132,20 @@ export const updateCustomerTax = defineServiceFn({
       ctx,
       await service.updateCustomerTax(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update pricing rule
+ * Change the pricing rule with `id`.
+ *
+ * @remarks
+ * Returns the rule's `id`.
+ *
+ * @param id - The rule to change.
+ * @param data - The fields to change on the rule.
  *
  * @mcp
  */
@@ -8818,19 +9187,19 @@ export const updatePricingRule = defineServiceFn({
       ctx,
       await service.updatePricingRule(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId,
-        payload(ctx, input.data).forUpdate() as never
+        payload(ctx, input.data).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a customer status
+ * Create a customer status.
  *
  * @remarks
- * Upsert customer status
+ * Returns the new status's `id`.
  *
  * @mcp
  */
@@ -8838,10 +9207,10 @@ export const createCustomerStatus = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     color: z.enum(colorNames).nullish(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.statuses": "Create" },
@@ -8850,17 +9219,17 @@ export const createCustomerStatus = defineServiceFn({
       ctx,
       await service.upsertCustomerStatus(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a customer status
+ * Change the customer status with `id`.
  *
  * @remarks
- * Upsert customer status
+ * Fails when no status has that id.
  *
  * @mcp
  */
@@ -8869,11 +9238,8 @@ export const updateCustomerStatus = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       color: z.enum(colorNames).nullish(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.statuses": "Edit" },
@@ -8882,27 +9248,27 @@ export const updateCustomerStatus = defineServiceFn({
       ctx,
       await service.upsertCustomerStatus(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a customer type
+ * Create a customer type.
  *
  * @remarks
- * Upsert customer type
+ * Returns the new type's `id`.
  *
  * @mcp
  */
 export const createCustomerType = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.types": "Create" },
@@ -8911,17 +9277,17 @@ export const createCustomerType = defineServiceFn({
       ctx,
       await service.upsertCustomerType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a customer type
+ * Change the customer type with `id`.
  *
  * @remarks
- * Upsert customer type
+ * Fails when no type has that id.
  *
  * @mcp
  */
@@ -8929,11 +9295,8 @@ export const updateCustomerType = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.types": "Edit" },
@@ -8942,27 +9305,27 @@ export const updateCustomerType = defineServiceFn({
       ctx,
       await service.upsertCustomerType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a no quote reason
+ * Create a no-quote reason.
  *
  * @remarks
- * Upsert no quote reason
+ * Returns the new reason's `id`.
  *
  * @mcp
  */
 export const createNoQuoteReason = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.noQuoteReasons": "Create" },
@@ -8971,17 +9334,17 @@ export const createNoQuoteReason = defineServiceFn({
       ctx,
       await service.upsertNoQuoteReason(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a no quote reason
+ * Change the no-quote reason with `id`.
  *
  * @remarks
- * Upsert no quote reason
+ * Fails when no reason has that id.
  *
  * @mcp
  */
@@ -8989,11 +9352,8 @@ export const updateNoQuoteReason = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.noQuoteReasons": "Edit" },
@@ -9002,14 +9362,17 @@ export const updateNoQuoteReason = defineServiceFn({
       ctx,
       await service.upsertNoQuoteReason(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update quote exchange rate
+ * Set the exchange rate of the quote with `id`.
+ *
+ * @remarks
+ * Stamps the time of the change. Fails when no quote has that id.
  *
  * @mcp
  */
@@ -9021,14 +9384,21 @@ export const updateQuoteExchangeRate = defineServiceFn({
       ctx,
       await service.updateQuoteExchangeRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update quote line precision
+ * Set the unit price decimals of a quote line and re-round its prices.
+ *
+ * @remarks
+ * Rewrites the line's prices at the new precision in one transaction; each
+ * price keeps its explanation. Fails when the line or its quote is not
+ * found.
+ *
+ * @param precision - The number of decimals of the unit price.
  *
  * @mcp
  */
@@ -9043,15 +9413,18 @@ export const updateQuoteLinePrecision = defineServiceFn({
     return await service.updateQuoteLinePrecision(
       ctx.asSystem.pg,
       ctx.company.id,
-      input.quoteId as never,
-      input.lineId as never,
-      input.precision as never
+      input.quoteId,
+      input.lineId,
+      input.precision
     );
   }
 });
 
 /**
- * Update sales order exchange rate
+ * Set the exchange rate of the sales order with `id`.
+ *
+ * @remarks
+ * Stamps the time of the change. Fails when no order has that id.
  *
  * @mcp
  */
@@ -9063,14 +9436,16 @@ export const updateSalesOrderExchangeRate = defineServiceFn({
       ctx,
       await service.updateSalesOrderExchangeRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update quote material order
+ * Set the order of materials on a quote make method.
+ *
+ * @param updates - Each material's id and its new `order`.
  *
  * @mcp
  */
@@ -9084,14 +9459,16 @@ export const updateQuoteMaterialOrder = defineServiceFn({
       ctx,
       ...(await service.updateQuoteMaterialOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
+        input.updates.map((row) => ({ ...row, updatedBy: ctx.auditUserId }))
       ))
     );
   }
 });
 
 /**
- * Update quote operation order
+ * Set the order of operations on a quote make method.
+ *
+ * @param updates - Each operation's id and its new `order`.
  *
  * @mcp
  */
@@ -9105,14 +9482,22 @@ export const updateQuoteOperationOrder = defineServiceFn({
       ctx,
       ...(await service.updateQuoteOperationOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
+        input.updates.map((row) => ({ ...row, updatedBy: ctx.auditUserId }))
       ))
     );
   }
 });
 
 /**
- * Upsert make method from quote line
+ * Save a quote line's make method onto an item.
+ *
+ * @remarks
+ * Copies the line's method onto the item `itemId`. `parts` picks what is
+ * copied.
+ *
+ * @param itemId - The item that receives the method.
+ * @param parts - What to copy: bill of material, bill of process,
+ *   parameters, tools, steps and work instructions.
  *
  * @mcp
  */
@@ -9139,14 +9524,22 @@ export const upsertMakeMethodFromQuoteLine = defineServiceFn({
       await service.upsertMakeMethodFromQuoteLine(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * Upsert make method from quote method
+ * Save a quote make method onto an item.
+ *
+ * @remarks
+ * Copies the quote make method `sourceId` to `targetId`. `parts` picks
+ * what is copied.
+ *
+ * @param sourceId - The quote make method to copy.
+ * @param parts - What to copy: bill of material, bill of process,
+ *   parameters, tools, steps and work instructions.
  *
  * @mcp
  */
@@ -9172,17 +9565,22 @@ export const upsertMakeMethodFromQuoteMethod = defineServiceFn({
       await service.upsertMakeMethodFromQuoteMethod(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * Create a new quote with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer
+ * Create a quote for a customer.
  *
  * @remarks
- * Create a new quote with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer. LLM can create a quote with just customerId.
+ * Takes the next quote number unless `quoteId` is given. Creates the
+ * quote's opportunity unless `opportunityId` is given, and fills the
+ * payment and shipping details from the customer's defaults. Only
+ * `customerId` is required. Returns `id` and `quoteId`.
+ *
+ * @param opportunityId - An existing opportunity to attach the quote to.
  *
  * @mcp
  */
@@ -9213,7 +9611,7 @@ export const insertQuote = defineServiceFn({
     dueDate: z.string().optional(),
     opportunityId: z.string().optional(),
     notes: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
@@ -9221,14 +9619,20 @@ export const insertQuote = defineServiceFn({
       ctx,
       await service.insertQuote(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
+        payload(ctx, input).withGroup().forUpsert()
       )
     );
   }
 });
 
 /**
- * Update quote line order
+ * Set the sort order of a quote's lines.
+ *
+ * @remarks
+ * All rows are written in one transaction. A line that is not on the quote
+ * fails the call and changes nothing.
+ *
+ * @param updates - Each line's id and its new `sortOrder`.
  *
  * @mcp
  */
@@ -9243,22 +9647,28 @@ export const updateQuoteLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.quoteId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.quoteId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
 
 /**
- * Upsert quote line additional charges
+ * Set the additional charges of a quote line.
+ *
+ * @remarks
+ * Replaces the line's `additionalCharges`. Fails when no line has that id.
+ *
+ * @param lineId - The quote line to change.
+ * @param update - Holds `additionalCharges`, a map of charge to amount.
  *
  * @mcp
  */
 export const upsertQuoteLineAdditionalCharges = defineServiceFn({
   input: z.looseObject({
     lineId: z.string(),
-    update: z.looseObject({
-      additionalCharges: z.record(z.string(), z.unknown())
+    update: z.object({
+      additionalCharges: quoteLineAdditionalChargesValidator
     })
   }),
   permission: { "sales.quotes": "Edit" },
@@ -9267,15 +9677,26 @@ export const upsertQuoteLineAdditionalCharges = defineServiceFn({
       ctx,
       await service.upsertQuoteLineAdditionalCharges(
         ctx.asCaller.supabase,
-        input.lineId as never,
-        payload(ctx, input.update).withoutCompany().forUpdate() as never
+        input.lineId,
+        payload(ctx, input.update).withoutCompany().forUpdate()
       )
     );
   }
 });
 
 /**
- * Upsert quote line prices
+ * Replace every price on a quote line.
+ *
+ * @remarks
+ * Deletes all of the line's prices and inserts `quoteLinePrices` in their
+ * place, in one transaction. A quantity break that is not sent loses its
+ * price. Fails when the quote or line is not found, or when the quote has
+ * no exchange rate.
+ *
+ * @param lineId - The quote line to reprice.
+ * @param quoteLinePrices - The whole set of prices, one entry per quantity
+ *   break. Each entry's `priceSource` is `system` for a price from the rules,
+ *   `manual` for one typed in.
  *
  * @mcp destructive
  */
@@ -9284,14 +9705,14 @@ export const upsertQuoteLinePrices = defineServiceFn({
     quoteId: z.string(),
     lineId: z.string(),
     quoteLinePrices: z.array(
-      z.looseObject({
+      z.object({
         quoteLineId: z.string(),
         unitPrice: z.number(),
         quantity: z.number(),
         leadTime: z.number().optional(),
         discountPercent: z.number().optional(),
         shippingCost: z.number().optional(),
-        categoryMarkups: z.record(z.string(), z.unknown()).optional(),
+        categoryMarkups: z.record(z.string(), z.number()).optional(),
         priceSource: z.enum(["system", "manual"]).optional(),
         priceTrace: z
           .array(
@@ -9315,9 +9736,9 @@ export const upsertQuoteLinePrices = defineServiceFn({
     return await service.upsertQuoteLinePrices(
       ctx.asSystem.pg,
       ctx.company.id,
-      input.quoteId as never,
-      input.lineId as never,
-      payload(ctx, input.quoteLinePrices).forUpsert() as never
+      input.quoteId,
+      input.lineId,
+      payload(ctx, input.quoteLinePrices).forUpsert()
     );
   }
 });
@@ -9336,15 +9757,21 @@ export const getQuoteLinePriceTraces = defineServiceFn({
       await service.getQuoteLinePriceTraces(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.quoteId as never,
-        input.quoteLineId as never
+        input.quoteId,
+        input.quoteLineId
       )
     );
   }
 });
 
 /**
- * Reprices a quote line's system rows to what today's rules give — the `currentTrace` getQuoteLinePriceTraces shows — storing that trace with the price
+ * Reprice a quote line to what today's pricing rules give.
+ *
+ * @remarks
+ * Each quantity break takes the price the rules give now, stored with that
+ * explanation (see sales_getQuoteLinePriceTraces); a break the rules do
+ * not price keeps its price. The prices are saved as upsertQuoteLinePrices
+ * saves them. Refused while the quote is locked.
  *
  * @mcp
  */
@@ -9358,8 +9785,8 @@ export const repriceQuoteLineFromRules = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
         ctx.company.id,
-        input.quoteId as never,
-        input.quoteLineId as never,
+        input.quoteId,
+        input.quoteLineId,
         ctx.auditUserId
       )
     );
@@ -9367,10 +9794,12 @@ export const repriceQuoteLineFromRules = defineServiceFn({
 });
 
 /**
- * Create a quote operation step
+ * Add a step to a quote operation.
  *
- * @remarks
- * Upsert quote operation step
+ * @param operationId - The quote operation the step belongs to.
+ * @param type - What the step records: a task, value, measurement,
+ *   checkbox, timestamp, person, list, file or inspection.
+ * @param listValues - The choices of a List step.
  *
  * @mcp
  */
@@ -9394,10 +9823,11 @@ export const createQuoteOperationStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -9407,17 +9837,16 @@ export const createQuoteOperationStep = defineServiceFn({
       ctx,
       await service.upsertQuoteOperationStep(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a quote operation step
+ * Change the quote operation step with `id`.
  *
- * @remarks
- * Upsert quote operation step
+ * @param operationId - The quote operation the step belongs to.
  *
  * @mcp
  */
@@ -9442,11 +9871,9 @@ export const updateQuoteOperationStep = defineServiceFn({
       minValue: z.number().nullable().optional(),
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9456,17 +9883,16 @@ export const updateQuoteOperationStep = defineServiceFn({
       ctx,
       await service.upsertQuoteOperationStep(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a quote operation parameter
+ * Add a key and value parameter to a quote operation.
  *
- * @remarks
- * Upsert quote operation parameter
+ * @param operationId - The quote operation the parameter belongs to.
  *
  * @mcp
  */
@@ -9477,7 +9903,7 @@ export const createQuoteOperationParameter = defineServiceFn({
     value: z.string().min(1),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -9487,17 +9913,16 @@ export const createQuoteOperationParameter = defineServiceFn({
       ctx,
       await service.upsertQuoteOperationParameter(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a quote operation parameter
+ * Change the quote operation parameter with `id`.
  *
- * @remarks
- * Upsert quote operation parameter
+ * @param operationId - The quote operation the parameter belongs to.
  *
  * @mcp
  */
@@ -9507,10 +9932,7 @@ export const updateQuoteOperationParameter = defineServiceFn({
       operationId: z.string().min(1),
       key: z.string().min(1),
       value: z.string().min(1),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9520,17 +9942,18 @@ export const updateQuoteOperationParameter = defineServiceFn({
       ctx,
       await service.upsertQuoteOperationParameter(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a quote operation tool
+ * Add a tool to a quote operation.
  *
- * @remarks
- * Upsert quote operation tool
+ * @param operationId - The quote operation that uses the tool.
+ * @param toolId - The tool item to use.
+ * @param quantity - How many of the tool the operation needs.
  *
  * @mcp
  */
@@ -9541,7 +9964,7 @@ export const createQuoteOperationTool = defineServiceFn({
     quantity: z.number().min(0.000001),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional(),
     updatedAt: z.string().optional()
   }),
@@ -9551,17 +9974,17 @@ export const createQuoteOperationTool = defineServiceFn({
       ctx,
       await service.upsertQuoteOperationTool(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a quote operation tool
+ * Change the quote operation tool with `id`.
  *
- * @remarks
- * Upsert quote operation tool
+ * @param operationId - The quote operation that uses the tool.
+ * @param toolId - The tool item to use.
  *
  * @mcp
  */
@@ -9571,10 +9994,7 @@ export const updateQuoteOperationTool = defineServiceFn({
       operationId: z.string().min(1),
       toolId: z.string().min(1),
       quantity: z.number().min(0.000001),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional(),
+      id: z.string().describe("The record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
@@ -9584,14 +10004,19 @@ export const updateQuoteOperationTool = defineServiceFn({
       ctx,
       await service.upsertQuoteOperationTool(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Upsert quote payment
+ * Change a quote's bill-to and payment term details.
+ *
+ * @remarks
+ * The record with `id` is the quote's own id.
+ *
+ * @param id - The quote.
  *
  * @mcp
  */
@@ -9602,7 +10027,7 @@ export const upsertQuotePayment = defineServiceFn({
     invoiceCustomerLocationId: z.string().optional(),
     invoiceCustomerContactId: z.string().optional(),
     paymentTermId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
@@ -9610,14 +10035,17 @@ export const upsertQuotePayment = defineServiceFn({
       ctx,
       await service.upsertQuotePayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Upsert quote shipment
+ * Change a quote's shipping details.
+ *
+ * @param id - The quote.
+ * @param locationId - The location the quote ships from.
  *
  * @mcp
  */
@@ -9651,17 +10079,23 @@ export const upsertQuoteShipment = defineServiceFn({
       ctx,
       await service.upsertQuoteShipment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a new sales order with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer
+ * Create a sales order for a customer.
  *
  * @remarks
- * Create a new sales order with all business logic - generates sequence, creates opportunity, resolves payment/shipping defaults from customer. LLM can create a sales order with just customerId.
+ * Takes the next order number unless `salesOrderId` is given. Creates the
+ * order's opportunity unless `opportunityId` is given, and fills the
+ * payment and shipping details from the customer's defaults. Only
+ * `customerId` is required. Returns `id` and `salesOrderId`.
+ *
+ * @param quoteId - The quote the order comes from.
+ * @param opportunityId - An existing opportunity to attach the order to.
  *
  * @mcp
  */
@@ -9695,7 +10129,7 @@ export const insertSalesOrder = defineServiceFn({
     customerReference: z.string().optional(),
     customerEngineeringContactId: z.string().optional(),
     salesPersonId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.salesOrders": "Create" },
   async run(ctx, input) {
@@ -9703,14 +10137,18 @@ export const insertSalesOrder = defineServiceFn({
       ctx,
       await service.insertSalesOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
+        payload(ctx, input).withGroup().forUpsert()
       )
     );
   }
 });
 
 /**
- * Upsert sales order shipment
+ * Change a sales order's shipping details.
+ *
+ * @param id - The sales order.
+ * @param dropShipment - True when the supplier ships straight to the
+ *   customer.
  *
  * @mcp
  */
@@ -9746,7 +10184,7 @@ export const upsertSalesOrderShipment = defineServiceFn({
       ])
       .optional(),
     incotermLocation: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
@@ -9754,14 +10192,20 @@ export const upsertSalesOrderShipment = defineServiceFn({
       ctx,
       await service.upsertSalesOrderShipment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update sales order line order
+ * Set the sort order of a sales order's lines.
+ *
+ * @remarks
+ * All rows are written in one transaction. A line that is not on the order
+ * fails the call and changes nothing.
+ *
+ * @param updates - Each line's id and its new `sortOrder`.
  *
  * @mcp
  */
@@ -9776,14 +10220,19 @@ export const updateSalesOrderLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.salesOrderId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.salesOrderId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
 
 /**
- * Upsert sales order payment
+ * Change a sales order's bill-to and payment term details.
+ *
+ * @remarks
+ * The currency is the order's own and is not changed here.
+ *
+ * @param id - The sales order.
  *
  * @mcp
  */
@@ -10105,7 +10554,7 @@ export const upsertSalesOrderPayment = defineServiceFn({
         "XUA"
       ])
       .optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
@@ -10113,17 +10562,23 @@ export const upsertSalesOrderPayment = defineServiceFn({
       ctx,
       await service.upsertSalesOrderPayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a sales rfq
+ * Create a sales RFQ from its header fields only.
  *
  * @remarks
- * Upsert sales r f q
+ * Also creates the opportunity the RFQ hangs on. Adds no lines. Use
+ * sales_createSalesRfq to add extracted lines and a document in the same
+ * call.
+ *
+ * @param rfqId - The RFQ's number.
+ * @param customerEngineeringContactId - The customer's engineering
+ *   contact.
  *
  * @mcp
  */
@@ -10142,10 +10597,10 @@ export const createSalesRFQ = defineServiceFn({
     status: z.enum(["Draft", "Ready for Quote", "Quoted", "Closed"]).optional(),
     salesPersonId: z.string().optional(),
     rfqId: z.string(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.rfqs": "Create" },
@@ -10154,17 +10609,25 @@ export const createSalesRFQ = defineServiceFn({
       ctx,
       await service.upsertSalesRFQ(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a sales rfq
+ * Change the header fields of the sales RFQ with `id`.
  *
  * @remarks
- * Upsert sales r f q
+ * Send the whole header: `customerId`, `rfqDate` and `rfqId` are required.
+ * A new `customerId` moves the RFQ's opportunity to that customer.
+ * `status` is written as sent, with no check of the transition and no
+ * Ready for Quote notification: use sales_setSalesRfqStatus to change the
+ * status.
+ *
+ * @param rfqId - The RFQ's number.
+ * @param customerEngineeringContactId - The customer's engineering
+ *   contact.
  *
  * @mcp
  */
@@ -10186,11 +10649,8 @@ export const updateSalesRFQ = defineServiceFn({
         .optional(),
       salesPersonId: z.string().optional(),
       rfqId: z.string(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rfqs": "Edit" },
@@ -10199,7 +10659,7 @@ export const updateSalesRFQ = defineServiceFn({
       ctx,
       await service.upsertSalesRFQ(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never,
+        payload(ctx, input).forUpdate(),
         // Sales → Quotes owns the opportunity a customer change follows to.
         ctx.asSystem.supabase
       )
@@ -10208,10 +10668,17 @@ export const updateSalesRFQ = defineServiceFn({
 });
 
 /**
- * Create a sales rfqline
+ * Add a line to a sales RFQ.
  *
  * @remarks
- * Upsert sales r f q line
+ * The line goes after the RFQ's last line: its `order` is set to one more
+ * than the highest in use, whatever is sent.
+ *
+ * @param customerPartId - The customer's own part number for the line.
+ * @param itemId - The item the line maps to, when known.
+ * @param quantity - The quantities to quote, one number per quantity
+ *   break.
+ * @param modelUploadId - An uploaded CAD model for the line.
  *
  * @mcp
  */
@@ -10226,10 +10693,10 @@ export const createSalesRFQLine = defineServiceFn({
     unitOfMeasureCode: z.string().min(1),
     order: z.number().min(0),
     modelUploadId: z.string().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.rfqs": "Create" },
@@ -10238,17 +10705,20 @@ export const createSalesRFQLine = defineServiceFn({
       ctx,
       await service.upsertSalesRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a sales rfqline
+ * Change the sales RFQ line with `id`.
  *
- * @remarks
- * Upsert sales r f q line
+ * @param customerPartId - The customer's own part number for the line.
+ * @param itemId - The item the line maps to, when known.
+ * @param quantity - The quantities to quote, one number per quantity
+ *   break.
+ * @param modelUploadId - An uploaded CAD model for the line.
  *
  * @mcp
  */
@@ -10264,11 +10734,8 @@ export const updateSalesRFQLine = defineServiceFn({
       unitOfMeasureCode: z.string().min(1),
       order: z.number().min(0),
       modelUploadId: z.string().optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rfqs": "Edit" },
@@ -10277,14 +10744,20 @@ export const updateSalesRFQLine = defineServiceFn({
       ctx,
       await service.upsertSalesRFQLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update sales r f q line order
+ * Set the sort order of an RFQ's lines.
+ *
+ * @remarks
+ * All rows are written in one transaction. A line that is not on the RFQ
+ * fails the call and changes nothing.
+ *
+ * @param updates - Each line's id and its new `sortOrder`.
  *
  * @mcp
  */
@@ -10299,14 +10772,14 @@ export const updateSalesRFQLineOrder = defineServiceFn({
       ctx.asSystem.pg,
       ctx.company.id,
       ctx.auditUserId,
-      input.salesRfqId as never,
-      payload(ctx, input.updates).forUpdate() as never
+      input.salesRfqId,
+      payload(ctx, input.updates).forUpdate()
     );
   }
 });
 
 /**
- * Get return reasons
+ * List return reasons, paged, with a name search.
  *
  * @mcp read
  */
@@ -10327,14 +10800,14 @@ export const getReturnReasons = defineServiceFn({
       await service.getReturnReasons(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get return reasons list
+ * List the id, name and inventory-value-zero flag of every return reason, ordered by name.
  *
  * @mcp read
  */
@@ -10350,7 +10823,7 @@ export const getReturnReasonsList = defineServiceFn({
 });
 
 /**
- * Get return reason
+ * Get a return reason by id.
  *
  * @mcp read
  */
@@ -10360,19 +10833,16 @@ export const getReturnReason = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getReturnReason(
-        ctx.asCaller.supabase,
-        input.returnReasonId as never
-      )
+      await service.getReturnReason(ctx.asCaller.supabase, input.returnReasonId)
     );
   }
 });
 
 /**
- * Create a return reason
+ * Create a return reason.
  *
  * @remarks
- * Upsert return reason
+ * Returns the new reason's `id`.
  *
  * @mcp
  */
@@ -10380,10 +10850,10 @@ export const createReturnReason = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     inventoryValueZero: z.boolean().optional(),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out: the new record gets a generated id.")
       .optional()
   }),
   permission: { "sales.returnReasons": "Create" },
@@ -10392,17 +10862,17 @@ export const createReturnReason = defineServiceFn({
       ctx,
       await service.upsertReturnReason(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a return reason
+ * Change the return reason with `id`.
  *
  * @remarks
- * Upsert return reason
+ * Returns the reason's `id`.
  *
  * @mcp
  */
@@ -10411,11 +10881,8 @@ export const updateReturnReason = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       inventoryValueZero: z.boolean().optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.returnReasons": "Edit" },
@@ -10424,14 +10891,18 @@ export const updateReturnReason = defineServiceFn({
       ctx,
       await service.upsertReturnReason(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Delete return reason
+ * Delete a return reason.
+ *
+ * @remarks
+ * Deletes the reason with `returnReasonId`. Fails when no reason has that
+ * id.
  *
  * @mcp destructive
  */
@@ -10443,14 +10914,14 @@ export const deleteReturnReason = defineServiceFn({
       ctx,
       await service.deleteReturnReason(
         ctx.asCaller.supabase,
-        input.returnReasonId as never
+        input.returnReasonId
       )
     );
   }
 });
 
 /**
- * Get sales return orders
+ * List sales return orders (RMAs), paged, searching the number and customer reference.
  *
  * @mcp read
  */
@@ -10473,14 +10944,14 @@ export const getSalesReturnOrders = defineServiceFn({
       await service.getSalesReturnOrders(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get sales return order
+ * Get a sales return order (RMA) by id.
  *
  * @mcp read
  */
@@ -10492,14 +10963,14 @@ export const getSalesReturnOrder = defineServiceFn({
       ctx,
       await service.getSalesReturnOrder(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never
+        input.salesReturnOrderId
       )
     );
   }
 });
 
 /**
- * Get sales return order lines
+ * List a return order's lines in line order, with their return reason and item.
  *
  * @mcp read
  */
@@ -10511,7 +10982,7 @@ export const getSalesReturnOrderLines = defineServiceFn({
       ctx,
       await service.getSalesReturnOrderLines(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never,
+        input.salesReturnOrderId,
         ctx.company.id
       )
     );
@@ -10519,7 +10990,7 @@ export const getSalesReturnOrderLines = defineServiceFn({
 });
 
 /**
- * Get sales return order line
+ * Get a return order line by id.
  *
  * @mcp read
  */
@@ -10529,16 +11000,19 @@ export const getSalesReturnOrderLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getSalesReturnOrderLine(
-        ctx.asCaller.supabase,
-        input.lineId as never
-      )
+      await service.getSalesReturnOrderLine(ctx.asCaller.supabase, input.lineId)
     );
   }
 });
 
 /**
- * Insert sales return order
+ * Create a sales return order (RMA) for a customer.
+ *
+ * @remarks
+ * Takes the next RMA number unless `salesReturnOrderId` is given. Returns
+ * `id` and `salesReturnOrderId`.
+ *
+ * @param salesOrderId - The sales order the goods came from.
  *
  * @mcp
  */
@@ -10555,7 +11029,7 @@ export const insertSalesReturnOrder = defineServiceFn({
     currencyCode: z.string().optional(),
     expirationDate: z.string().optional(),
     assignee: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
   permission: { "sales.returns": "Create" },
   async run(ctx, input) {
@@ -10563,14 +11037,18 @@ export const insertSalesReturnOrder = defineServiceFn({
       ctx,
       await service.insertSalesReturnOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
+        payload(ctx, input).withGroup().forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete sales return order
+ * Delete a sales return order (RMA).
+ *
+ * @remarks
+ * Deletes the return order with `salesReturnOrderId`. Fails when none has
+ * that id.
  *
  * @mcp destructive
  */
@@ -10582,14 +11060,17 @@ export const deleteSalesReturnOrder = defineServiceFn({
       ctx,
       await service.deleteSalesReturnOrder(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never
+        input.salesReturnOrderId
       )
     );
   }
 });
 
 /**
- * Delete sales return order line
+ * Delete a sales return order (RMA) line.
+ *
+ * @remarks
+ * Deletes the line with `lineId`. Fails when none has that id.
  *
  * @mcp destructive
  */
@@ -10601,14 +11082,14 @@ export const deleteSalesReturnOrderLine = defineServiceFn({
       ctx,
       await service.deleteSalesReturnOrderLine(
         ctx.asCaller.supabase,
-        input.lineId as never
+        input.lineId
       )
     );
   }
 });
 
 /**
- * Get sales return order receipts
+ * List the receipts posted against a return order, newest first.
  *
  * @mcp read
  */
@@ -10620,7 +11101,7 @@ export const getSalesReturnOrderReceipts = defineServiceFn({
       ctx,
       await service.getSalesReturnOrderReceipts(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never,
+        input.salesReturnOrderId,
         ctx.company.id
       )
     );
@@ -10628,7 +11109,7 @@ export const getSalesReturnOrderReceipts = defineServiceFn({
 });
 
 /**
- * Get sales return order credits
+ * List the credit memos issued for a return order, newest first.
  *
  * @mcp read
  */
@@ -10640,7 +11121,7 @@ export const getSalesReturnOrderCredits = defineServiceFn({
       ctx,
       await service.getSalesReturnOrderCredits(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never,
+        input.salesReturnOrderId,
         ctx.company.id
       )
     );
@@ -10648,7 +11129,7 @@ export const getSalesReturnOrderCredits = defineServiceFn({
 });
 
 /**
- * Get sales return order issues
+ * List the quality issues linked to a return order's lines.
  *
  * @mcp read
  */
@@ -10660,7 +11141,7 @@ export const getSalesReturnOrderIssues = defineServiceFn({
       ctx,
       await service.getSalesReturnOrderIssues(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never,
+        input.salesReturnOrderId,
         ctx.company.id
       )
     );
@@ -10668,7 +11149,11 @@ export const getSalesReturnOrderIssues = defineServiceFn({
 });
 
 /**
- * Reopen an RMA to Draft so its lines can be edited again
+ * Reopen a return order (RMA) as Draft so its lines can be edited again.
+ *
+ * @remarks
+ * Works from To Receive (undoing Confirm) and from Cancelled. Refused when
+ * a receipt exists or any quantity has been received.
  *
  * @mcp
  */
@@ -10678,13 +11163,18 @@ export const reopenSalesReturnOrder = defineServiceFn({
   async run(ctx, input) {
     return await service.reopenSalesReturnOrder(
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().build() as never
+      payload(ctx, input).withUser().build()
     );
   }
 });
 
 /**
- * Cancel sales return order
+ * Cancel a return order (RMA).
+ *
+ * @remarks
+ * Refused when the order is Completed or Cancelled, when a receipt that is
+ * not voided exists (delete or void it first), or when any quantity has
+ * been received.
  *
  * @mcp
  */
@@ -10694,13 +11184,20 @@ export const cancelSalesReturnOrder = defineServiceFn({
   async run(ctx, input) {
     return await service.cancelSalesReturnOrder(
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().build() as never
+      payload(ctx, input).withUser().build()
     );
   }
 });
 
 /**
- * Short-close ("stop expecting") an RMA line — the shortClosePurchaseOrderLine mechanic
+ * Stop expecting the rest of an RMA line, or expect it again.
+ *
+ * @remarks
+ * The RMA's status then follows its lines, so closing the last open line
+ * moves the RMA on: there is no separate Complete action.
+ *
+ * @param intent - `close` to short-close the line, `reopen` to expect it
+ *   again.
  *
  * @mcp
  */
@@ -10714,13 +11211,20 @@ export const shortCloseSalesReturnOrderLine = defineServiceFn({
   async run(ctx, input) {
     return await service.shortCloseSalesReturnOrderLine(
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().build() as never
+      payload(ctx, input).withUser().build()
     );
   }
 });
 
 /**
- * Returnable shipment lines for a customer, searched + paginated in the database via the get_returnable_shipment_lines RPC
+ * List the shipment lines a customer can still return, searched and paged.
+ *
+ * @remarks
+ * Reads the database function get_returnable_shipment_lines. Returns 5
+ * rows unless `limit` is sent.
+ *
+ * @param salesOrderId - Only lines shipped for this sales order.
+ * @param search - Narrows the lines by text.
  *
  * @mcp read
  */
@@ -10739,16 +11243,19 @@ export const getReturnableLinesForCustomer = defineServiceFn({
       await service.getReturnableLinesForCustomer(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.customerId as never,
-        payload(ctx, input).build() as never
+        input.customerId,
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Serials and batches shipped to a customer, for the lines of a return:
- * consumed tracked entities tagged with one of its posted shipments.
+ * List the serials and batches of an item that were shipped to a customer.
+ *
+ * @remarks
+ * Consumed tracked entities of `itemId` that are tagged with one of the
+ * customer's posted shipments. Use it to pick what a return brings back.
  *
  * @mcp read
  */
@@ -10761,16 +11268,19 @@ export const getShippedTrackedEntitiesForCustomer = defineServiceFn({
       await service.getShippedTrackedEntitiesForCustomer(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.customerId as never,
-        input.itemId as never
+        input.customerId,
+        input.itemId
       )
     );
   }
 });
 
 /**
- * Per-line creditable pool = received − already credited, for the Return to
- * Stock lines (a Service or Warranty unit is not credited)
+ * Get how much of each Return to Stock line of a return order can still be credited.
+ *
+ * @remarks
+ * Per line: received minus already credited. A Service or Warranty unit is
+ * never credited.
  *
  * @mcp read
  */
@@ -10782,7 +11292,7 @@ export const getCreditableQuantities = defineServiceFn({
       ctx,
       await service.getCreditableQuantities(
         ctx.asCaller.supabase,
-        input.salesReturnOrderId as never,
+        input.salesReturnOrderId,
         ctx.company.id
       )
     );
@@ -10790,7 +11300,18 @@ export const getCreditableQuantities = defineServiceFn({
 });
 
 /**
- * Issue Credit: one AR memo (direction Credit, linked via memo.salesReturnOrderId) + per-line salesReturnOrderCreditLine breakdown
+ * Issue credit memos for the received quantities of a return order (RMA).
+ *
+ * @remarks
+ * One memo is made per tax rate: each line takes the code and rate of the
+ * invoice line it returns, else of its sales order line. A line can be
+ * credited only up to what was received minus what is already credited;
+ * Draft memos count, so two drafts cannot credit the same units. Returns
+ * the first memo's id; the others share the return order.
+ *
+ * @param lines - The return order lines to credit and the quantity of
+ *   each.
+ * @param memoDate - The memo date (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -10810,19 +11331,19 @@ export const createSalesReturnOrderCredit = defineServiceFn({
     return await service.createSalesReturnOrderCredit(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
-      payload(ctx, input).withGroup().withUser().forUpsert() as never
+      payload(ctx, input).withGroup().withUser().forUpsert()
     );
   }
 });
 
 /**
- * Create a replacement sales order from a return: a Draft order of the
- * Return to Stock lines at their resolved prices, which the user can change.
- * A Service or Warranty line is replaced from its own line (No-charge
- * Replacement), never here.
+ * Create a Draft sales order that replaces the goods of a return order (RMA).
  *
  * @remarks
- * One replacement per return: calling it again returns the existing order.
+ * The order holds the return's Return to Stock lines at their resolved
+ * prices, which can then be changed. One replacement per return: calling
+ * it again returns the existing order. A Service or Warranty line is
+ * replaced from its own line (sales_replaceReturnedUnit), never here.
  *
  * @mcp
  */
@@ -10834,7 +11355,7 @@ export const createReplacementSalesOrder = defineServiceFn({
       ctx,
       await service.createReplacementSalesOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never,
+        payload(ctx, input).withGroup().withUser().forUpsert(),
         ctx.asSystem.supabase
       )
     );
@@ -10842,7 +11363,15 @@ export const createReplacementSalesOrder = defineServiceFn({
 });
 
 /**
- * Set an RMA line's disposition
+ * Set the disposition of a return order (RMA) line.
+ *
+ * @remarks
+ * Before anything is received only Pending is allowed. Use As Is also
+ * releases the line's returned entities from On Hold to Available and
+ * records the genealogy. Scrap and Rework are normally set through
+ * sales_escalateReturnOrderLine.
+ *
+ * @param lineId - The return order line.
  *
  * @mcp
  */
@@ -10871,14 +11400,24 @@ export const setSalesReturnOrderLineDisposition = defineServiceFn({
       await service.setSalesReturnOrderLineDisposition(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpdate() as never
+        payload(ctx, input).withUser().forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a presigned upload URL for an opportunity (quote/sales order/RFQ/sales invoice) document
+ * Create a presigned URL to upload a file to an opportunity.
+ *
+ * @remarks
+ * First step of a two-step upload: PUT the file bytes to the returned
+ * `signedUrl`, then call documents_insertUploadedDocument with the
+ * returned `path`, the document type as `sourceDocument` and the quote or
+ * order id as `sourceDocumentId`.
+ *
+ * @param opportunityId - The opportunity's id, not the quote's or order's
+ *   id.
+ * @param name - The file's name.
  *
  * @mcp
  */
@@ -10890,7 +11429,7 @@ export const createOpportunityDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createOpportunityDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -10927,7 +11466,16 @@ export const getOpportunityDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Create a presigned upload URL for an opportunity LINE document
+ * Create a presigned URL to upload a file to an opportunity line.
+ *
+ * @remarks
+ * First step of a two-step upload: PUT the file bytes to the returned
+ * `signedUrl`, then call documents_insertUploadedDocument with the
+ * returned `path`, the line's document type as `sourceDocument` and the
+ * line id as `sourceDocumentId`.
+ *
+ * @param lineId - The opportunity line the file belongs to.
+ * @param name - The file's name.
  *
  * @mcp
  */
@@ -10939,7 +11487,7 @@ export const createOpportunityLineDocumentUploadUrl = defineServiceFn({
       ctx,
       await service.createOpportunityLineDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -10971,7 +11519,7 @@ export const getOpportunityLineDocumentDownloadUrl = defineServiceFn({
 });
 
 /**
- * Get rental agreements
+ * List rental agreements, paged, searching the agreement number and customer name.
  *
  * @mcp read
  */
@@ -10992,14 +11540,14 @@ export const getRentalAgreements = defineServiceFn({
       await service.getRentalAgreements(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get rental agreement
+ * Get a rental agreement by id.
  *
  * @mcp read
  */
@@ -11011,7 +11559,7 @@ export const getRentalAgreement = defineServiceFn({
       ctx,
       await service.getRentalAgreement(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        input.rentalAgreementId,
         ctx.company.id
       )
     );
@@ -11019,7 +11567,13 @@ export const getRentalAgreement = defineServiceFn({
 });
 
 /**
- * Only a Draft agreement can be deleted — an activated one has billing periods and possibly invoices; it is cancelled or closed instead
+ * Delete a Draft rental agreement, or a cancelled one that never booked anything.
+ *
+ * @remarks
+ * Refused for an activated agreement (it has billing periods and possibly
+ * invoices) and for one holding a deposit that is not voided (deleting would
+ * unlink the payment). A Draft with a deposit is cancelled instead
+ * (sales_setRentalAgreementStatus).
  *
  * @mcp destructive
  */
@@ -11027,19 +11581,24 @@ export const deleteRentalAgreement = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
   permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteRentalAgreement(
-        ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
-        ctx.company.id
-      )
-    );
+    const id = input.rentalAgreementId as string;
+    const settled = await ctx.transaction(async (tx) => {
+      const refusal = await service.deleteRentalAgreement(
+        tx.asSystem.pg,
+        ctx.company.id,
+        id
+      );
+      if (!refusal) return { id };
+      return refusal.category === "notFound"
+        ? new NotFoundRefusal({ message: refusal.message })
+        : new RuleRefusal({ message: refusal.message });
+    });
+    return settled.isErr() ? settled.error : settled.value;
   }
 });
 
 /**
- * Get rental agreement lines
+ * List a rental agreement's lines, with each fleet unit and its item.
  *
  * @mcp read
  */
@@ -11051,7 +11610,7 @@ export const getRentalAgreementLines = defineServiceFn({
       ctx,
       await service.getRentalAgreementLines(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        input.rentalAgreementId,
         ctx.company.id
       )
     );
@@ -11059,7 +11618,7 @@ export const getRentalAgreementLines = defineServiceFn({
 });
 
 /**
- * Get rental agreement line
+ * Get a rental agreement line by id, with its fleet unit and item.
  *
  * @mcp read
  */
@@ -11071,7 +11630,7 @@ export const getRentalAgreementLine = defineServiceFn({
       ctx,
       await service.getRentalAgreementLine(
         ctx.asCaller.supabase,
-        input.rentalAgreementLineId as never,
+        input.rentalAgreementLineId,
         ctx.company.id
       )
     );
@@ -11079,10 +11638,17 @@ export const getRentalAgreementLine = defineServiceFn({
 });
 
 /**
- * Create a rental agreement line
+ * Add a fleet unit to a Draft rental agreement.
  *
  * @remarks
- * The line's item and serial always come from its fleet unit, never the form, so a line cannot name one unit and bill another's rates
+ * The line's item and serial come from the fleet unit, never from the
+ * input, so a line cannot name one unit and bill another's rates. A `rate`
+ * left out starts from the customer's rate, else its customer type's, else
+ * the item's, for the `rateUnit`. Refused when the agreement is not Draft.
+ *
+ * @param fixedAssetId - The fleet unit to rent. See
+ *   sales_getRentableFleetAssets.
+ * @param rateUnit - Whether `rate` is per Day, Week or Month.
  *
  * @mcp
  */
@@ -11095,29 +11661,33 @@ export const createRentalAgreementLine = defineServiceFn({
     fairValue: z.number().min(0).optional(),
     economicLifeMonths: z.number().int().gt(0).optional(),
     guaranteedResidualValue: z.number().min(0).optional(),
-    unguaranteedResidualValue: z.number().min(0).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    unguaranteedResidualValue: z.number().min(0).optional()
   }),
   permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertRentalAgreementLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a rental agreement line
+ * Change the line with `id` on a Draft rental agreement.
  *
  * @remarks
- * The line's item and serial always come from its fleet unit, never the form, so a line cannot name one unit and bill another's rates
+ * The line's item and serial come from the fleet unit, never from the
+ * input. Refused when the agreement is not Draft, or when the line belongs
+ * to another agreement than `rentalAgreementId`.
+ *
+ * @param fixedAssetId - The fleet unit on the line.
+ * @param rateUnit - Whether `rate` is per Day, Week or Month.
  *
  * @mcp
  */
@@ -11132,10 +11702,7 @@ export const updateRentalAgreementLine = defineServiceFn({
       economicLifeMonths: z.number().int().gt(0).optional(),
       guaranteedResidualValue: z.number().min(0).optional(),
       unguaranteedResidualValue: z.number().min(0).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rentalAgreements": "Edit" },
@@ -11144,14 +11711,18 @@ export const updateRentalAgreementLine = defineServiceFn({
       ctx,
       await service.upsertRentalAgreementLine(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Only from a Draft agreement — an activated line has billing periods behind it; return the unit or cancel the agreement instead
+ * Remove a fleet unit from a Draft rental agreement.
+ *
+ * @remarks
+ * Refused on an activated agreement, whose lines have billing periods
+ * behind them: return the unit or cancel the agreement instead.
  *
  * @mcp destructive
  */
@@ -11163,7 +11734,7 @@ export const deleteRentalAgreementLine = defineServiceFn({
       ctx,
       await service.deleteRentalAgreementLine(
         ctx.asCaller.supabase,
-        input.rentalAgreementLineId as never,
+        input.rentalAgreementLineId,
         ctx.company.id
       )
     );
@@ -11183,7 +11754,7 @@ export const getRentalAgreementCharges = defineServiceFn({
       ctx,
       await service.getRentalAgreementCharges(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        input.rentalAgreementId,
         ctx.company.id
       )
     );
@@ -11191,7 +11762,7 @@ export const getRentalAgreementCharges = defineServiceFn({
 });
 
 /**
- * Create a rental agreement charge
+ * Add a charge to a unit on an open rental agreement.
  *
  * @remarks
  * A variable charge (damage, delivery, overage) on one unit of an open agreement.
@@ -11211,14 +11782,13 @@ export const createRentalAgreementCharge = defineServiceFn({
     amount: z.number(),
     taxPercent: z.number().min(0).max(1),
     taxCodeId: z.string().optional(),
-    invoiceSeparately: z.boolean().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    invoiceSeparately: z.boolean().optional()
   }),
   permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     let taxCodeId = input.taxCodeId;
@@ -11230,17 +11800,19 @@ export const createRentalAgreementCharge = defineServiceFn({
         .eq("companyId", companyId)
         .single();
       if (line.error) {
-        return ctx.error(
-          "notFound",
-          "Rental agreement line not found",
-          line.error
-        );
+        return new NotFoundRefusal({
+          message: "Rental agreement line not found",
+          cause: line.error
+        });
       }
       taxCodeId = line.data.rentalAgreement.taxCodeId ?? "";
     }
     const codes = await getTaxCodeInputs(client, companyId, [taxCodeId]);
     if (codes.error) {
-      return ctx.error("internal", "Failed to read the tax code", codes.error);
+      return new InternalFailure({
+        message: "Failed to read the tax code",
+        cause: codes.error
+      });
     }
     const tax = decideWrittenLineTax({
       source: "sales",
@@ -11251,19 +11823,20 @@ export const createRentalAgreementCharge = defineServiceFn({
       partyDecision: null,
       date: input.chargeDate
     });
-    if (tax.error !== null) return ctx.error("validation", tax.error);
+    if (tax.error !== null)
+      return new ValidationRefusal({ message: tax.error });
     return unwrap(
       ctx,
       await service.upsertRentalAgreementCharge(
         client,
-        payload(ctx, { ...input, ...tax.data }).forCreate() as never
+        payload(ctx, { ...fields, ...tax.data }).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a rental agreement charge
+ * Change the charge with `id` on an open rental agreement.
  *
  * @remarks
  * A variable charge (damage, delivery, overage) on one unit of an open agreement
@@ -11279,10 +11852,7 @@ export const updateRentalAgreementCharge = defineServiceFn({
       amount: z.number(),
       taxPercent: z.number().min(0).max(1),
       invoiceSeparately: z.boolean().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The record to change.").optional()
     })
     .required({ id: true }),
   permission: { "sales.rentalAgreements": "Edit" },
@@ -11291,14 +11861,14 @@ export const updateRentalAgreementCharge = defineServiceFn({
       ctx,
       await service.upsertRentalAgreementCharge(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Delete a rental agreement charge.
+ * Delete a charge from an open rental agreement.
  *
  * @remarks
  * Only an open (Draft or Active) agreement's charges can be removed. A charge
@@ -11314,7 +11884,7 @@ export const deleteRentalAgreementCharge = defineServiceFn({
       ctx,
       await service.deleteRentalAgreementCharge(
         ctx.asCaller.supabase,
-        input.rentalAgreementChargeId as never,
+        input.rentalAgreementChargeId,
         ctx.company.id
       )
     );
@@ -11334,7 +11904,7 @@ export const getRentalBillingPeriods = defineServiceFn({
       ctx,
       await service.getRentalBillingPeriods(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        input.rentalAgreementId,
         ctx.company.id
       )
     );
@@ -11361,7 +11931,10 @@ export const getRentableFleetAssets = defineServiceFn({
 });
 
 /**
- * Get item rental rate
+ * Get an item's day, week and month rental rates for a currency.
+ *
+ * @remarks
+ * Data is null when the item has no rates in that currency.
  *
  * @mcp read
  */
@@ -11373,16 +11946,20 @@ export const getItemRentalRate = defineServiceFn({
       ctx,
       await service.getItemRentalRate(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id,
-        input.currencyCode as never
+        input.currencyCode
       )
     );
   }
 });
 
 /**
- * One ladder per item and currency: an existing row is replaced in place
+ * Set an item's day, week and month rental rates for a currency.
+ *
+ * @remarks
+ * One set of rates per item and currency: an existing set is replaced. A
+ * rate left out is cleared.
  *
  * @mcp
  */
@@ -11400,16 +11977,20 @@ export const upsertItemRentalRate = defineServiceFn({
       ctx,
       await service.upsertItemRentalRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * The rate each item starts at on a rental line for this customer, per
- * frequency: the customer's own rate, else its customer type's, else the
- * item's, in effect on `asOf`. Keyed by item id.
+ * Get the rental rate each item starts at on a rental line for a customer.
+ *
+ * @remarks
+ * Per frequency: the customer's own rate, else its customer type's, else
+ * the item's, in effect on `asOf`. Keyed by item id.
+ *
+ * @param asOf - The day the rates must be in effect (YYYY-MM-DD).
  *
  * @mcp read
  */
@@ -11426,14 +12007,14 @@ export const getDefaultRentalRates = defineServiceFn({
       ctx,
       await utils.getDefaultRentalRates(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get customer item rental rates
+ * List the customer-specific rental rates of an item, oldest first, with the customer and customer type.
  *
  * @mcp read
  */
@@ -11445,7 +12026,7 @@ export const getCustomerItemRentalRates = defineServiceFn({
       ctx,
       await service.getCustomerItemRentalRates(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -11453,7 +12034,7 @@ export const getCustomerItemRentalRates = defineServiceFn({
 });
 
 /**
- * Get customer item rental rate
+ * Get a customer rental rate by id.
  *
  * @mcp read
  */
@@ -11465,7 +12046,7 @@ export const getCustomerItemRentalRate = defineServiceFn({
       ctx,
       await service.getCustomerItemRentalRate(
         ctx.asCaller.supabase,
-        input.customerItemRentalRateId as never,
+        input.customerItemRentalRateId,
         ctx.company.id
       )
     );
@@ -11473,7 +12054,17 @@ export const getCustomerItemRentalRate = defineServiceFn({
 });
 
 /**
- * One row per customer (or customer type), item and currency — a second row for the same scope is refused by the unique index (23505)
+ * Create or change a customer's rental rate for an item.
+ *
+ * @remarks
+ * Send `id` to change that rate; without it a new rate is created. A rate
+ * belongs to one customer, or to one customer type when no `customerId` is
+ * given. A second rate for the same customer or type, item and currency is
+ * refused. A rate left out is cleared.
+ *
+ * @param customerTypeId - Used only when no `customerId` is given.
+ * @param validFrom - The first day the rate applies (YYYY-MM-DD).
+ * @param validTo - The last day the rate applies (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -11497,14 +12088,18 @@ export const upsertCustomerItemRentalRate = defineServiceFn({
       ctx,
       await service.upsertCustomerItemRentalRate(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete customer item rental rate
+ * Delete a customer's rental rate for an item.
+ *
+ * @remarks
+ * Deletes the rate with `customerItemRentalRateId`. Fails when none has
+ * that id.
  *
  * @mcp destructive
  */
@@ -11516,7 +12111,7 @@ export const deleteCustomerItemRentalRate = defineServiceFn({
       ctx,
       await service.deleteCustomerItemRentalRate(
         ctx.asCaller.supabase,
-        input.customerItemRentalRateId as never,
+        input.customerItemRentalRateId,
         ctx.company.id
       )
     );
@@ -11536,7 +12131,7 @@ export const getRentalAgreementDeposits = defineServiceFn({
       ctx,
       await service.getRentalAgreementDeposits(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        input.rentalAgreementId,
         ctx.company.id
       )
     );
@@ -11544,7 +12139,7 @@ export const getRentalAgreementDeposits = defineServiceFn({
 });
 
 /**
- * Get rental agreement related documents
+ * List the shipments and receipts of a rental agreement.
  *
  * @mcp read
  */
@@ -11556,7 +12151,7 @@ export const getRentalAgreementRelatedDocuments = defineServiceFn({
       ctx,
       await service.getRentalAgreementRelatedDocuments(
         ctx.asCaller.supabase,
-        input.rentalAgreementId as never,
+        input.rentalAgreementId,
         ctx.company.id
       )
     );
@@ -11585,7 +12180,7 @@ export const getContracts = defineServiceFn({
       await service.getContracts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -11604,7 +12199,7 @@ export const getContract = defineServiceFn({
       ctx,
       await service.getContract(
         ctx.asCaller.supabase,
-        input.customerContractId as never,
+        input.customerContractId,
         ctx.company.id
       )
     );
@@ -11624,7 +12219,7 @@ export const getContractLines = defineServiceFn({
       ctx,
       await service.getContractLines(
         ctx.asCaller.supabase,
-        input.customerContractId as never,
+        input.customerContractId,
         ctx.company.id
       )
     );
@@ -11644,7 +12239,7 @@ export const getContractLine = defineServiceFn({
       ctx,
       await service.getContractLine(
         ctx.asCaller.supabase,
-        input.customerContractLineId as never,
+        input.customerContractLineId,
         ctx.company.id
       )
     );
@@ -11689,20 +12284,24 @@ export const buildContractLineJob = defineServiceFn({
       !contract.data ||
       line.data.customerContractId !== input.customerContractId
     ) {
-      return ctx.error(
-        "notFound",
-        "The line was not found",
-        line.error ?? contract.error
-      );
+      return new NotFoundRefusal({
+        message: "The line was not found",
+        cause: line.error ?? contract.error
+      });
     }
     if (line.data.item?.type !== "Part") {
-      return ctx.error("rule", "Only a line that names a part is built");
+      return new RuleRefusal({
+        message: "Only a line that names a part is built"
+      });
     }
     if (contract.data.status !== "Active") {
-      return ctx.error("rule", "Confirm the contract before you build");
+      return new RuleRefusal({
+        message: "Confirm the contract before you build"
+      });
     }
     const projectId = line.data.projectId ?? contract.data.projectId;
-    if (!projectId) return ctx.error("rule", "The line has no project");
+    if (!projectId)
+      return new RuleRefusal({ message: "The line has no project" });
 
     return createProjectJob(ctx, {
       projectId,
@@ -11737,11 +12336,10 @@ export const getContractInvoiceSchedule = defineServiceFn({
       ctx.company.id
     );
     if (schedule.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the invoice schedule",
-        schedule.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the invoice schedule",
+        cause: schedule.error
+      });
     }
     const planned = await service.plannedContractSchedule(
       ctx,
@@ -11749,11 +12347,10 @@ export const getContractInvoiceSchedule = defineServiceFn({
       schedule.data.invoices.length
     );
     if (planned.error) {
-      return ctx.error(
-        "internal",
-        "Failed to plan the schedule",
-        planned.error
-      );
+      return new InternalFailure({
+        message: "Failed to plan the schedule",
+        cause: planned.error
+      });
     }
     return { ...schedule.data, planned: planned.data };
   }
@@ -11793,11 +12390,12 @@ export const editContractSchedule = defineServiceFn({
       edit
     });
     if (result.error) {
-      return serverFnRefusal(
-        ctx,
-        result.error,
-        "Failed to edit the invoice schedule"
-      );
+      return result.error.category === "internal"
+        ? new InternalFailure({
+            message: "Failed to edit the invoice schedule",
+            cause: result.error
+          })
+        : result.error;
     }
     return { customerContractId };
   }
@@ -11824,11 +12422,12 @@ export const resetContractSchedule = defineServiceFn({
       asOf: await service.companyToday(ctx)
     });
     if (result.error) {
-      return serverFnRefusal(
-        ctx,
-        result.error,
-        "Failed to reset the invoice schedule"
-      );
+      return result.error.category === "internal"
+        ? new InternalFailure({
+            message: "Failed to reset the invoice schedule",
+            cause: result.error
+          })
+        : result.error;
     }
     return { customerContractId };
   }
@@ -11847,7 +12446,7 @@ export const getContractAmendments = defineServiceFn({
       ctx,
       await service.getContractAmendments(
         ctx.asCaller.supabase,
-        input.customerContractId as never,
+        input.customerContractId,
         ctx.company.id
       )
     );
@@ -11868,14 +12467,14 @@ export const getCustomerContractStatuses = defineServiceFn({
       await service.getCustomerContractStatuses(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.customerId as never
+        input.customerId
       )
     );
   }
 });
 
 /**
- * Create a contract line
+ * Add a line to a Draft contract.
  *
  * @remarks
  * Adds a line to a Draft contract. On a service contract the item must be a
@@ -11926,20 +12525,20 @@ export const createContractLine = defineServiceFn({
       ctx.company.id,
       [input]
     );
-    if (upgrade) return ctx.error("entitlement", upgrade);
+    if (upgrade) return new EntitlementRefusal({ message: upgrade });
     const saved = await service.insertContractLine(
       ctx.asCaller.supabase,
       // Written under the contract's lock, so a Confirm cannot commit
       // between the Draft check and the insert.
       ctx.asSystem.pg,
-      payload(ctx, input).forCreate() as never
+      payload(ctx, input).forCreate()
     );
     return service.contractLineWriteResult(ctx, saved);
   }
 });
 
 /**
- * Update a contract line
+ * Change a line on a Draft contract.
  *
  * @remarks
  * Changes a line on a Draft contract. A field left out keeps the line's
@@ -11997,14 +12596,16 @@ export const updateContractLine = defineServiceFn({
       service.getContract(client, customerContractId, ctx.company.id)
     ]);
     if (stored.error || stored.data.customerContractId !== customerContractId) {
-      return ctx.error("notFound", "The line was not found", stored.error);
+      return new NotFoundRefusal({
+        message: "The line was not found",
+        cause: stored.error
+      });
     }
     if (contract.error) {
-      return ctx.error(
-        "notFound",
-        "The contract was not found",
-        contract.error
-      );
+      return new NotFoundRefusal({
+        message: "The contract was not found",
+        cause: contract.error
+      });
     }
     const values = mergeContractLineChanges(
       contractLineFormValues(stored.data),
@@ -12015,12 +12616,11 @@ export const updateContractLine = defineServiceFn({
     if (!merged.success) {
       // The first issue, as the line form shows it beside its field.
       const issue = merged.error.issues[0];
-      return ctx.error(
-        "validation",
-        issue
+      return new ValidationRefusal({
+        message: issue
           ? `${issue.path.join(".") || "line"}: ${issue.message}`
           : "The line is not valid"
-      );
+      });
     }
     const { id: _id, ...line } = merged.data;
     // Cost Plus and Percent Complete need the project revenue feature.
@@ -12029,7 +12629,7 @@ export const updateContractLine = defineServiceFn({
       ctx.company.id,
       [line]
     );
-    if (upgrade) return ctx.error("entitlement", upgrade);
+    if (upgrade) return new EntitlementRefusal({ message: upgrade });
     const saved = await service.updateContractLine(
       client,
       // Written under the contract's lock, so a Confirm cannot commit
@@ -12102,38 +12702,42 @@ export const generateContractBillableItems = defineServiceFn({
       companyId
     );
     if (line.error || line.data.customerContractId !== customerContractId) {
-      return ctx.error("notFound", "The line was not found", line.error);
+      return new NotFoundRefusal({
+        message: "The line was not found",
+        cause: line.error
+      });
     }
     const through = await service.companyToday(ctx);
 
     if (line.data.billingMethod === "Cost Plus") {
-      let result: Awaited<ReturnType<typeof generateCostPlusItems>>;
-      try {
-        result = await generateCostPlusItems(ctx.asSystem.pg, {
-          companyId,
-          userId: ctx.auditUserId,
-          through,
-          customerContractLineId
-        });
-      } catch (err) {
+      const generating = await Result.tryPromise({
+        try: () =>
+          generateCostPlusItems(ctx.asSystem.pg, {
+            companyId,
+            userId: ctx.auditUserId,
+            through,
+            customerContractLineId
+          }),
+        catch: (error) => error
+      });
+      if (generating.isErr()) {
         logger.error("Failed to generate Cost Plus items", {
           companyId,
           customerContractLineId,
-          error: err
+          error: generating.error
         });
-        return ctx.error(
-          "internal",
-          getErrorMessage(err, "Failed to generate billable items"),
-          err
-        );
+        return new InternalFailure({
+          message: "Failed to generate billable items",
+          cause: generating.error
+        });
       }
+      const result = generating.value;
       if (result.gated) {
-        return ctx.error(
-          "entitlement",
-          defaultUpgradeMessage(
+        return new EntitlementRefusal({
+          message: defaultUpgradeMessage(
             resolveRequirement({ feature: "PROJECT_REVENUE" })
           )
-        );
+        });
       }
       return { generated: result.generated };
     }
@@ -12144,7 +12748,7 @@ export const generateContractBillableItems = defineServiceFn({
         through
       })
     );
-    if (result instanceof CarbonError) {
+    if (isServiceError(result)) {
       logger.error("Failed to generate billable items", {
         companyId,
         customerContractLineId,
@@ -12188,11 +12792,10 @@ export const updateContractResearchFlags = defineServiceFn({
         id: input.id,
         error: update.error
       });
-      return ctx.error(
-        "rule",
-        update.error.message || "Failed to update the research flag",
-        update.error
-      );
+      return new RuleRefusal({
+        message: update.error.message || "Failed to update the research flag",
+        cause: update.error
+      });
     }
     return { id: input.id };
   }
@@ -12294,11 +12897,10 @@ export const deleteContractLaborRate = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return ctx.error(
-        "rule",
-        result.error.message || "Failed to delete the bill rate",
-        result.error
-      );
+      return new RuleRefusal({
+        message: result.error.message || "Failed to delete the bill rate",
+        cause: result.error
+      });
     }
     return { id };
   }
@@ -12511,19 +13113,23 @@ export const createSalesRule = defineServiceFn({
   permission: { "sales.salesRules": "Create" },
 
   async run(ctx, input) {
-    try {
-      return unwrap(
-        ctx,
-        await upsertEnforcementRule(
-          ctx.asCaller.supabase,
-          "sales",
-          ctx.company.id,
-          { ...service.salesRuleRow(input), createdBy: ctx.auditUserId }
-        )
-      );
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const created = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await upsertEnforcementRule(
+            ctx.asCaller.supabase,
+            "sales",
+            ctx.company.id,
+            { ...service.salesRuleRow(input), createdBy: ctx.auditUserId }
+          )
+        ),
+      catch: (error) => error
+    });
+    if (created.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, created.error);
     }
+    return created.value;
   }
 });
 
@@ -12559,19 +13165,23 @@ export const updateSalesRule = defineServiceFn({
       family: "sales"
     });
     if (refused) return refused;
-    try {
-      return unwrap(
-        ctx,
-        await upsertEnforcementRule(
-          ctx.asCaller.supabase,
-          "sales",
-          ctx.company.id,
-          { ...service.salesRuleRow(input), id, updatedBy: ctx.auditUserId }
-        )
-      );
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const updated = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await upsertEnforcementRule(
+            ctx.asCaller.supabase,
+            "sales",
+            ctx.company.id,
+            { ...service.salesRuleRow(input), id, updatedBy: ctx.auditUserId }
+          )
+        ),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, updated.error);
     }
+    return updated.value;
   }
 });
 
@@ -12596,21 +13206,25 @@ export const deleteSalesRule = defineServiceFn({
       family: "sales"
     });
     if (refused) return refused;
-    try {
-      const deleted = unwrap(
-        ctx,
-        await deleteEnforcementRule(
-          ctx.asCaller.supabase,
-          "sales",
-          id,
-          ctx.company.id
-        )
-      );
-      if (deleted instanceof CarbonError) return deleted;
-      return { id };
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const deleting = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await deleteEnforcementRule(
+            ctx.asCaller.supabase,
+            "sales",
+            id,
+            ctx.company.id
+          )
+        ),
+      catch: (error) => error
+    });
+    if (deleting.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, deleting.error);
     }
+    const deleted = deleting.value;
+    if (isServiceError(deleted)) return deleted;
+    return { id };
   }
 });
 
@@ -12638,21 +13252,25 @@ export const assignSalesRule = defineServiceFn({
     if (foreignRule) return foreignRule;
     const foreignItem = await refuseUnlessOwned(ctx, "item", { id: itemId });
     if (foreignItem) return foreignItem;
-    try {
-      const pinned = unwrap(
-        ctx,
-        await eeAssignSalesRule(ctx.asCaller.supabase, {
-          itemId,
-          ruleId,
-          companyId: ctx.company.id,
-          createdBy: ctx.auditUserId
-        })
-      );
-      if (pinned instanceof CarbonError) return pinned;
-      return { ruleId, itemId };
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const pinning = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await eeAssignSalesRule(ctx.asCaller.supabase, {
+            itemId,
+            ruleId,
+            companyId: ctx.company.id,
+            createdBy: ctx.auditUserId
+          })
+        ),
+      catch: (error) => error
+    });
+    if (pinning.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, pinning.error);
     }
+    const pinned = pinning.value;
+    if (isServiceError(pinned)) return pinned;
+    return { ruleId, itemId };
   }
 });
 
@@ -12686,24 +13304,33 @@ export const unassignSalesRule = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (pin.error) {
-      return ctx.error("internal", "Failed to read the pin", pin.error);
+      return new InternalFailure({
+        message: "Failed to read the pin",
+        cause: pin.error
+      });
     }
     if (!pin.data) {
-      return ctx.error("notFound", "The item is not pinned to this rule");
+      return new NotFoundRefusal({
+        message: "The item is not pinned to this rule"
+      });
     }
-    try {
-      const unpinned = unwrap(
-        ctx,
-        await eeUnassignSalesRule(ctx.asCaller.supabase, {
-          itemId,
-          ruleId,
-          companyId: ctx.company.id
-        })
-      );
-      if (unpinned instanceof CarbonError) return unpinned;
-      return { ruleId, itemId };
-    } catch (err) {
-      return service.salesRulesEntitlementRefusal(ctx, err);
+    const unpinning = await Result.tryPromise({
+      try: async () =>
+        unwrap(
+          ctx,
+          await eeUnassignSalesRule(ctx.asCaller.supabase, {
+            itemId,
+            ruleId,
+            companyId: ctx.company.id
+          })
+        ),
+      catch: (error) => error
+    });
+    if (unpinning.isErr()) {
+      return service.salesRulesEntitlementRefusal(ctx, unpinning.error);
     }
+    const unpinned = unpinning.value;
+    if (isServiceError(unpinned)) return unpinned;
+    return { ruleId, itemId };
   }
 });

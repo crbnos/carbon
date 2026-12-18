@@ -13,7 +13,7 @@ import {
   signUserAccessToken
 } from "@carbon/auth/client.server";
 import { deactivateUser } from "@carbon/auth/users.server";
-import { isUniqueViolation } from "@carbon/utils/errors";
+import { classify } from "@carbon/database/database-error";
 import { sql } from "kysely";
 import {
   getSsoConnection,
@@ -331,7 +331,7 @@ export async function createUser(ctx: Ctx, body: unknown): Promise<Response> {
       }
     }
     if (err instanceof ScimRefusal) return err.toResponse();
-    if (isUniqueViolation(err)) {
+    if (classify(err)?.kind === "duplicate") {
       return scimError(
         409,
         "This person is already provisioned in this company.",
@@ -426,7 +426,7 @@ async function applyUserState(
       .where("companyId", "=", ctx.companyId)
       .execute();
   } catch (err) {
-    if (isUniqueViolation(err)) {
+    if (classify(err)?.kind === "duplicate") {
       return scimError(409, "A user with this userName exists.", "uniqueness");
     }
     throw err;

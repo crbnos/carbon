@@ -220,8 +220,8 @@ export default function PartSalesRoute() {
       ) : null}
       <SalesRuleAssignmentsList
         itemId={itemId}
-        assignments={salesRuleAssignments as never}
-        library={salesRuleLibrary as never}
+        assignments={salesRuleAssignments}
+        library={salesRuleLibrary}
       />
       {/* The drawers of the customer part and rental rate child routes. */}
       <RecordOutlet />

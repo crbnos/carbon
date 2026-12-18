@@ -43,9 +43,9 @@ export const workflowRunFunction = inngest.createFunction(
         companyId,
         event.data.error.message
       );
-    }
+    },
+    triggers: { event: "carbon/workflow-run.queued" }
   },
-  { event: "carbon/workflow-run.queued" },
   async ({ event, step, logger }) => {
     const payload = runPayloadSchema.parse(event.data);
     // Inngest types step.run as Jsonify<T>; every engine step already returns plain JSON.

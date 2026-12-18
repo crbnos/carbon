@@ -44,6 +44,8 @@ rule exists for it. Disable or delete the rule and those documents finalize dire
 
 A user can decide a request when they are the tier's **default approver**, are listed under **Who can approve**, or belong to an authorized group. They also need the relevant module permission: purchasing for purchase orders and suppliers, quality for quality documents, or settings for editing rules.
 
+A rule names only active employees. People whose invite is not accepted yet, deactivated people and Console Operator accounts are not offered, and a save that names one is refused on the field. A rule saved before someone was deactivated still names them: its card shows how many of its approvers cannot approve, and the rule cannot be saved again until they are removed.
+
 <Callout type="warn">
 Approval authority flows **upward only.** Someone assigned to the $25k tier can approve a $4k order, but a
 $4k-tier approver cannot approve a $250k one. Higher tiers cover everything beneath them; lower tiers don't

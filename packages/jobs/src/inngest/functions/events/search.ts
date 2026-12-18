@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
 import { groupBy } from "@carbon/utils/object";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -28,14 +30,12 @@ const SearchPayloadSchema = z.object({
 
 export type SearchPayload = z.infer<typeof SearchPayloadSchema>;
 
-const UNDEFINED_TABLE = "42P01";
-
 export const searchFunction = inngest.createFunction(
   {
     id: "event-handler-search",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/event-search" }
   },
-  { event: "carbon/event-search" },
   async ({ event, step, logger }) => {
     const payload = SearchPayloadSchema.parse(event.data);
 
@@ -108,34 +108,39 @@ export const searchFunction = inngest.createFunction(
           const rows = upserts.map((upsert) => toIndexRow(upsert, resolved));
           const pg = getJobDatabaseClient();
 
-          try {
-            if (deletes.length > 0) {
-              await sql`
-                SELECT delete_from_search_index(${companyId}, d.entity_type, d.entity_id)
-                FROM jsonb_to_recordset(${JSON.stringify(deletes)}::jsonb)
-                  AS d(entity_type text, entity_id text)
-              `.execute(pg);
-            }
+          const written = await Result.tryPromise({
+            try: async () => {
+              if (deletes.length > 0) {
+                await sql`
+                    SELECT delete_from_search_index(${companyId}, d.entity_type, d.entity_id)
+                    FROM jsonb_to_recordset(${JSON.stringify(deletes)}::jsonb)
+                      AS d(entity_type text, entity_id text)
+                  `.execute(pg);
+              }
 
-            if (rows.length > 0) {
-              await sql`
-                SELECT upsert_to_search_index(
-                  ${companyId}, r.entity_type, r.entity_id, r.title,
-                  r.description, r.link, r.tags, r.metadata
-                )
-                FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-                  AS r(
-                    entity_type text, entity_id text, title text,
-                    description text, link text, tags text[], metadata jsonb
-                  )
-              `.execute(pg);
-            }
-          } catch (error) {
+              if (rows.length > 0) {
+                await sql`
+                    SELECT upsert_to_search_index(
+                      ${companyId}, r.entity_type, r.entity_id, r.title,
+                      r.description, r.link, r.tags, r.metadata
+                    )
+                    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+                      AS r(
+                        entity_type text, entity_id text, title text,
+                        description text, link text, tags text[], metadata jsonb
+                      )
+                  `.execute(pg);
+              }
+            },
+            catch: (error) => error
+          });
+          if (written.isErr()) {
+            const { error } = written;
             // Deleting a company drops its search table while its events may
             // still be queued. A missing table on a live company is a real
             // failure and still throws.
             if (
-              (error as { code?: string }).code === UNDEFINED_TABLE &&
+              classify(error)?.kind === "schemaMismatch" &&
               !(await pg
                 .selectFrom("company")
                 .select("id")

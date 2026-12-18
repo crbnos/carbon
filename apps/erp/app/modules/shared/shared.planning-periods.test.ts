@@ -21,8 +21,8 @@ describe("getPlanningPeriods", () => {
     ],
     ["an API key that views no planning screen", apiKey({ sales: ["view"] })]
   ])("refuses %s", async (_case, actor) => {
-    const { error } = await read(actor);
-    expect(error?.category).toBe("forbidden");
+    const result = await read(actor);
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it.each([
@@ -31,7 +31,7 @@ describe("getPlanningPeriods", () => {
     "purchasing.materialPlanning",
     "parts.tools"
   ])("lets a %s viewer past the refusal", async (page) => {
-    const { error } = await read(employee({ [page]: ["view"] }));
-    expect(error?.category).not.toBe("forbidden");
+    const result = await read(employee({ [page]: ["view"] }));
+    expect(result.isErr() && result.error.category).not.toBe("forbidden");
   });
 });

@@ -242,8 +242,21 @@ export const productionEventValidator = z.object({
   // Assembly clocking is single-phase: when set, starting this work type ends
   // any other open work type for the operator on this operation (so Setup and
   // Labor can never run at once). Omitted by the operation view.
-  exclusive: zfd.text(z.string().optional())
+  exclusive: zfd.text(z.string().optional()),
+  // Set after the operator confirms a Start before earlier steps finished (step order Warn).
+  allowOutOfOrder: zfd.text(z.string().optional()),
+  // A Pause: why, from the company's pause reasons, and an optional note.
+  pauseReasonId: zfd.text(z.string().optional()),
+  notes: zfd.text(z.string().optional())
 });
+
+/** The Pause dialog's form: a reason is required there. */
+export const pauseValidator = productionEventValidator.extend({
+  pauseReasonId: z.string().min(1, { message: "Choose a pause reason" })
+});
+
+/** A Start refused under step order Warn: the dialog lists the steps and resubmits. */
+export type OutOfOrderRefusal = { outOfOrder: string[]; message: string };
 
 export const finishValidator = z.object({
   jobOperationId: z.string(),
@@ -420,16 +433,23 @@ export const serviceCoverages = [
 
 /**
  * A job a technician opens on the floor or on site: the unit (a customer
- * asset) or only its customer, the problem, where the work happens, and who
- * pays. It opens In Progress with the technician's clock running.
+ * asset or a unit On Rent, never both) or only its customer, the problem,
+ * where the work happens, and who pays. It opens In Progress with the
+ * technician's clock running.
  */
-export const serviceJobNewValidator = z.object({
-  customerAssetId: zfd.text(z.string().optional()),
-  customerId: z.string().min(1, { message: "Customer is required" }),
-  problem: z.string().trim().min(1, { message: "Problem is required" }),
-  workSite: z.enum(serviceWorkSites, { error: "Work site is required" }),
-  coverage: z.enum(serviceCoverages, { error: "Coverage is required" })
-});
+export const serviceJobNewValidator = z
+  .object({
+    customerAssetId: zfd.text(z.string().optional()),
+    rentalAgreementLineId: zfd.text(z.string().optional()),
+    customerId: z.string().min(1, { message: "Customer is required" }),
+    problem: z.string().trim().min(1, { message: "Problem is required" }),
+    workSite: z.enum(serviceWorkSites, { error: "Work site is required" }),
+    coverage: z.enum(serviceCoverages, { error: "Coverage is required" })
+  })
+  .refine((job) => !(job.customerAssetId && job.rentalAgreementLineId), {
+    message: "A job is on a sold unit or a rented one, not both",
+    path: ["rentalAgreementLineId"]
+  });
 
 /**
  * My Time: a service job's total hours for one day. The job takes the
@@ -488,9 +508,8 @@ export const scrapPartsValidator = z.object({
       .min(1, { message: "Pick a part" })
   ),
   scrapReasonId: z.string().min(1, { message: "Pick a reason" }),
-  // The posting also takes "Shelf", but an operator stays at the station: the
-  // water spider brings every replacement.
-  replacement: z.literal("Water Spider"),
+  // The scrapJobPart posting decides which parts may come off the shelf.
+  replacement: z.enum(["Shelf", "Water Spider"]),
   notes: zfd.text(z.string().optional()),
   idempotencyKey: z.string().min(1)
 });

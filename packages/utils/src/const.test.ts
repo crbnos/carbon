@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { requiresItarEntityCertification } from "./const";
+import {
+  isConsoleOperatorEmail,
+  requiresItarEntityCertification
+} from "./const";
 
 describe("requiresItarEntityCertification", () => {
   it("normalizes case and padding, so the gate cannot be dodged by formatting", () => {
@@ -16,5 +19,16 @@ describe("requiresItarEntityCertification", () => {
     expect(requiresItarEntityCertification("ops@defense-primes.mil")).toBe(
       true
     );
+  });
+});
+
+describe("isConsoleOperatorEmail", () => {
+  it("is a Console Operator account's synthetic email, in any case", () => {
+    expect(
+      isConsoleOperatorEmail(
+        "0b6e2c1a-5b1e-4f7e-9d2a-1c3e5f7a9b0d@console.internal"
+      )
+    ).toBe(true);
+    expect(isConsoleOperatorEmail("OP@Console.Internal")).toBe(true);
   });
 });

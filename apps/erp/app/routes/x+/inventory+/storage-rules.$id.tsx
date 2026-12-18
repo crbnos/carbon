@@ -71,13 +71,11 @@ export default function EditStorageRuleRoute() {
   const dialog = useRouteDialog(path.to.storageRules);
   return (
     <StorageRuleForm
-      initialValues={
-        {
-          ...((rule ?? {}) as Record<string, unknown>),
-          conditionAst: (rule as { conditionAst: unknown })
-            .conditionAst as unknown as ConditionAst
-        } as never
-      }
+      initialValues={{
+        ...((rule ?? {}) as Record<string, unknown>),
+        conditionAst: (rule as { conditionAst: unknown })
+          .conditionAst as unknown as ConditionAst
+      }}
       open={dialog.open}
       onClose={dialog.close}
     />

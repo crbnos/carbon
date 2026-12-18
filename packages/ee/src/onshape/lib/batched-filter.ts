@@ -75,13 +75,30 @@ export type BatchQuery<Row, Err> = {
  * supabase-js builders are mutable. The first error returns no rows: a partial
  * result read as whole makes a sync delete rows.
  */
-export async function selectInBatches<Row, Err>(
+export function selectInBatches<Row, Err>(
   values: string[],
   buildBatch: (batch: string[]) => BatchQuery<Row, Err>,
   options: { budgetBytes?: number; orderBy?: string } = {}
 ): Promise<{ data: Row[]; error: Err | null }> {
-  const batches = chunkFilterValues(values, options);
   const orderBy = options.orderBy ?? "id";
+  return readPagesInBatches(
+    chunkFilterValues(values, options),
+    (batch, from, to) => buildBatch(batch).order(orderBy).range(from, to)
+  );
+}
+
+/**
+ * Reads every page of every batch, rows `from`..`to` inclusive at a time, until
+ * a page comes back short. The first error returns no rows.
+ */
+export async function readPagesInBatches<Row, Err>(
+  batches: string[][],
+  readPage: (
+    batch: string[],
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: Row[] | null; error: Err | null }>
+): Promise<{ data: Row[]; error: Err | null }> {
   const rows: Row[] = [];
   for (const batch of batches) {
     for (let page = 0; ; page += 1) {
@@ -91,9 +108,7 @@ export async function selectInBatches<Row, Err>(
         );
       }
       const from = page * PAGE_SIZE;
-      const result = await buildBatch(batch)
-        .order(orderBy)
-        .range(from, from + PAGE_SIZE - 1);
+      const result = await readPage(batch, from, from + PAGE_SIZE - 1);
       if (result.error) return { data: [], error: result.error };
       const pageRows = result.data ?? [];
       rows.push(...pageRows);

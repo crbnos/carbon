@@ -5,9 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { planningWeekNumber } from "./planning-week-number";
 
-// Periods start on a Sunday (`getOrCreatePeriods`), the day before the ISO
-// week they mostly cover. Read on the Sunday itself, every heading would be a
-// week behind.
+// A Sunday-start period (the default, `getOrCreatePeriods`) starts the day
+// before the ISO week it mostly covers. Read on the Sunday itself, every
+// heading would be a week behind.
 describe("planningWeekNumber", () => {
   it("counts from the present week by default", () => {
     expect(planningWeekNumber("2026-10-25", 0, false)).toBe(1);

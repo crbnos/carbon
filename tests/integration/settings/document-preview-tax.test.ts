@@ -4,7 +4,7 @@
 
 // The document preview reads tax codes and registrations as the service role:
 // whoever edits settings sees their own company's, and no one else's.
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -16,7 +16,7 @@ import { buildPreviewProps } from "~/modules/settings/settings.service";
 /** The company's own code (4% + 2%) and tax registration. */
 async function taxSetup(f: InvoicedCompany, clause: string) {
   const id = `${f.companyId}-code`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("taxCode")
       .values(
@@ -160,7 +160,7 @@ test("a previewed document shows its own company's tax, clauses and seller tax I
       .execute();
   });
   const preview = (type: string, id: string) =>
-    buildPreviewProps(client, company.companyId, type, id, "en-US");
+    buildPreviewProps(client, company.companyId, type, id);
 
   const invoice = await preview("salesInvoice", company.invoiceId);
   // 100 of base at 1.1 is 110 EUR.

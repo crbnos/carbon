@@ -16,9 +16,9 @@
 import { hashApiKey } from "@carbon/auth/auth.server";
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { customAlphabet } from "nanoid";
@@ -289,7 +289,7 @@ export async function createScimConnection(
     createdBy: input.userId
   });
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       return { data: null, error: "SCIM is already set up for this company." };
     }
     logger.error("Failed to create the SCIM connection", {

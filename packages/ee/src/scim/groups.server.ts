@@ -8,7 +8,7 @@
  */
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { isUniqueViolation } from "@carbon/utils/errors";
+import { classify } from "@carbon/database/database-error";
 import { sql, type Transaction } from "kysely";
 import { reconcileEmployeeTypes } from "./access.server";
 import {
@@ -273,7 +273,7 @@ export async function createGroup(ctx: Ctx, body: unknown): Promise<Response> {
       };
     }));
   } catch (err) {
-    if (isUniqueViolation(err)) return duplicateGroup();
+    if (classify(err)?.kind === "duplicate") return duplicateGroup();
     throw err;
   }
 
@@ -318,7 +318,7 @@ async function saveGroup(
     });
     return null;
   } catch (err) {
-    if (isUniqueViolation(err)) return duplicateGroup();
+    if (classify(err)?.kind === "duplicate") return duplicateGroup();
     throw err;
   }
 }
