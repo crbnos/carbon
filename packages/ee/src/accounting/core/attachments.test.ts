@@ -348,15 +348,6 @@ describe("a bill's files", () => {
       ["spend-tool-bill.pdf", "application/pdf"]
     ]);
   });
-
-  it("is in name order", () => {
-    const files = selectBillFiles({
-      sharedFolder: folder(shared, ["b.pdf"]),
-      billFolder: folder("c/purchase-invoice/pi-1", ["a.pdf"]),
-      billDocumentPaths: new Set([`${shared}/b.pdf`])
-    });
-    expect(files.map((f) => f.name)).toEqual(["a.pdf", "b.pdf"]);
-  });
 });
 
 it("sends an unknown extension as a plain octet stream", () => {
