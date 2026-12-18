@@ -929,9 +929,9 @@ export class XeroProvider implements BaseProvider, SupportsIncrementalPull {
 
   /**
    * Put a file on a Xero invoice or bill
-   * (PUT /Invoices/{id}/Attachments/{FileName}). A file of the same name is
-   * replaced, and the file is never shown to the customer online. Returns
-   * Xero's response for the caller to read a refusal from.
+   * (PUT /Invoices/{id}/Attachments/{FileName}). The file is not shown to the
+   * customer online. Returns Xero's response for the caller to read a refusal
+   * from.
    */
   uploadInvoiceAttachment(
     invoiceId: string,

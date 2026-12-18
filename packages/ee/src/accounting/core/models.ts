@@ -363,8 +363,8 @@ export const DEFAULT_SYNC_CONFIG: GlobalSyncConfig = {
       direction: "push-to-accounting",
       owner: "carbon"
     },
-    // Files go only while the company turns them on (`sendAttachments`,
-    // read by `isAttachmentSyncEnabled`); nothing enqueues them otherwise.
+    // Files go only while the company turns them on (`sendAttachments`): the
+    // files syncer reads that setting, not this flag.
     invoiceAttachments: {
       enabled: true,
       direction: "push-to-accounting",
@@ -1070,10 +1070,10 @@ export const ProviderIntegrationMetadataSchema = z.object({
   defaultSalesAccountCode: z.string().optional(),
   defaultPurchaseAccountCode: z.string().optional(),
   // A key missing here is dropped by the parse and by the token refresh that
-  // writes the parsed config back. Unchecked: a value of another type reads as
-  // off (isAttachmentSyncEnabled) instead of failing the whole parse.
-  sendAttachments: z.unknown().optional(),
-  sendAttachmentsFrom: z.unknown().optional()
+  // writes the parsed config back. A value of another type reads as unset
+  // instead of failing the whole parse.
+  sendAttachments: z.boolean().optional().catch(undefined),
+  sendAttachmentsFrom: z.string().optional().catch(undefined)
 });
 
 /**

@@ -989,7 +989,7 @@ async function enqueueAttachmentFollowUp(
       entityType,
       entityId: operation.entityId,
       direction: "push-to-accounting",
-      // Derived from the document's state, so never held by the cooldown.
+      // Follows the document's completed push, so the cooldown never holds it.
       trigger: "reconcile",
       idempotencyKey: getSyncOperationIdempotencyKey({
         entityType,

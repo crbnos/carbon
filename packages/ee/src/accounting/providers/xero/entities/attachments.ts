@@ -12,7 +12,7 @@ import { throwXeroApiError } from "../../../core/utils";
 import type { XeroProvider } from "../provider";
 
 /** The OAuth scope Xero requires to read and add files. */
-export const XERO_ATTACHMENTS_SCOPE = "accounting.attachments";
+const XERO_ATTACHMENTS_SCOPE = "accounting.attachments";
 
 /**
  * What Xero takes on one invoice or bill: 10 files, each up to 10 MB. Seen on
@@ -20,7 +20,7 @@ export const XERO_ATTACHMENTS_SCOPE = "accounting.attachments";
  * just under 10 MiB with 413, and one over it drops the connection, which is
  * why the size is checked before sending.
  */
-export const XERO_ATTACHMENT_LIMITS: AttachmentLimits = {
+const XERO_ATTACHMENT_LIMITS: AttachmentLimits = {
   maxFiles: 10,
   maxBytes: 10_000_000
 };

@@ -8,6 +8,7 @@ import {
   cleanAttachmentFileName,
   contentTypeFor,
   getAttachmentBackfillFrom,
+  getAttachmentBackfillRefusal,
   getAttachmentFollowUp,
   isAttachmentSyncEnabled,
   type LocalAttachment,
@@ -61,6 +62,55 @@ describe("the files setting", () => {
     expect(parsed.success).toBe(true);
     expect(isAttachmentSyncEnabled(parsed.data)).toBe(false);
     expect(getAttachmentBackfillFrom(parsed.data)).toBeNull();
+  });
+});
+
+describe("Send files for earlier documents", () => {
+  // The job casts the date in SQL: a date that does not exist fails the run.
+  it.each([
+    ["2026-01-01", "2026-01-01"],
+    [" 2026-01-01 ", "2026-01-01"],
+    ["2026-02-30", null],
+    ["2026-13-01", null],
+    ["2026-1-1", null],
+    ["+002026-01-01", null]
+  ])("reads the date %j as %j", (value, expected) => {
+    expect(getAttachmentBackfillFrom({ sendAttachmentsFrom: value })).toBe(
+      expected
+    );
+  });
+
+  it.each([
+    [
+      "sync is off",
+      {
+        settings: { syncEnabled: false },
+        sendAttachments: true,
+        sendAttachmentsFrom: "2026-01-01"
+      },
+      "Turn on sync for this integration first"
+    ],
+    [
+      "files are off",
+      { settings: { syncEnabled: true }, sendAttachmentsFrom: "2026-01-01" },
+      "Turn on Send files and save first"
+    ],
+    [
+      "no date is set",
+      { settings: { syncEnabled: true }, sendAttachments: true },
+      "Set the date to send files from, as YYYY-MM-DD, and save"
+    ],
+    [
+      "everything is set",
+      {
+        settings: { syncEnabled: true },
+        sendAttachments: true,
+        sendAttachmentsFrom: "2026-01-01"
+      },
+      null
+    ]
+  ])("refuses to run when %s", (_case, metadata, expected) => {
+    expect(getAttachmentBackfillRefusal(metadata)).toBe(expected);
   });
 });
 
@@ -247,55 +297,64 @@ describe("a bill's files", () => {
         : { name: entry[0], metadata: { size: entry[1] } }
     )
   });
+  const shared = "c/supplier-interaction/si-1";
 
-  it("leaves out the PDFs Carbon stored for the order, quote and invoice", () => {
-    const files = selectBillFiles(
-      [
-        folder("c/supplier-interaction/si-1", [
-          "PO000001 - 2026-12-16T09:52:11.pdf",
-          "PO000001-1 - 2026-12-17T09:52:11.pdf",
-          "SQ000004 - 2026-12-10T09:00:00.pdf",
-          // Another order's PDF is not this bill's paperwork: it is sent.
-          "PO000002 - 2026-12-16T09:52:11.pdf",
-          "supplier-invoice.pdf"
-        ])
-      ],
-      ["PO000001", "SQ000004", "AP000906"]
-    );
-    expect(files.map((f) => f.name)).toEqual([
-      "PO000002 - 2026-12-16T09:52:11.pdf",
-      "supplier-invoice.pdf"
-    ]);
-    expect(files[1]?.source).toEqual({
-      kind: "storage",
-      path: "c/supplier-interaction/si-1/supplier-invoice.pdf"
+  // Two partial bills of one order share the interaction's folder with the
+  // order and its quote: each bill sends only what was uploaded to it.
+  it("takes from the shared folder only the files uploaded to this bill", () => {
+    const files = selectBillFiles({
+      sharedFolder: folder(shared, [
+        "PO000001 - 2026-12-16T09:52:11.pdf",
+        "SQ000004 - 2026-12-10T09:00:00.pdf",
+        "other-bill-invoice.pdf",
+        "supplier-invoice.pdf",
+        "delivery-note.pdf"
+      ]),
+      billFolder: folder("c/purchase-invoice/pi-1", []),
+      billDocumentPaths: new Set([
+        `${shared}/supplier-invoice.pdf`,
+        `${shared}/delivery-note.pdf`
+      ])
     });
+    expect(files).toEqual([
+      {
+        name: "delivery-note.pdf",
+        size: 10,
+        contentType: "application/pdf",
+        source: { kind: "storage", path: `${shared}/delivery-note.pdf` }
+      },
+      {
+        name: "supplier-invoice.pdf",
+        size: 10,
+        contentType: "application/pdf",
+        source: { kind: "storage", path: `${shared}/supplier-invoice.pdf` }
+      }
+    ]);
   });
 
-  it("reads a spend tool's folder too, and skips folders", () => {
-    const files = selectBillFiles(
-      [
-        folder("c/si", []),
-        {
-          path: "c/purchase-invoice/pi-1",
-          entries: [
-            { name: "ramp-bill.pdf", metadata: { size: 5 } },
-            { name: "subfolder", metadata: null }
-          ]
-        }
-      ],
-      []
-    );
+  it("takes the bill's own folder whole, and skips folders", () => {
+    const files = selectBillFiles({
+      sharedFolder: null,
+      billFolder: {
+        path: "c/purchase-invoice/pi-1",
+        entries: [
+          { name: "spend-tool-bill.pdf", metadata: { size: 5 } },
+          { name: "subfolder", metadata: null }
+        ]
+      },
+      billDocumentPaths: new Set()
+    });
     expect(files.map((f) => [f.name, f.contentType])).toEqual([
-      ["ramp-bill.pdf", "application/pdf"]
+      ["spend-tool-bill.pdf", "application/pdf"]
     ]);
   });
 
   it("is in name order", () => {
-    const files = selectBillFiles(
-      [folder("c/a", ["b.pdf"]), folder("c/b", ["a.pdf"])],
-      []
-    );
+    const files = selectBillFiles({
+      sharedFolder: folder(shared, ["b.pdf"]),
+      billFolder: folder("c/purchase-invoice/pi-1", ["a.pdf"]),
+      billDocumentPaths: new Set([`${shared}/b.pdf`])
+    });
     expect(files.map((f) => f.name)).toEqual(["a.pdf", "b.pdf"]);
   });
 });

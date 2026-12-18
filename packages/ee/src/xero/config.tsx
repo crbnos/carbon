@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { XERO_CLIENT_ID } from "@carbon/auth";
+import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
 import { pieceLogo } from "../integrations/piece-logo";
@@ -13,6 +14,15 @@ const coerceBoolean = z.preprocess(
   z.boolean()
 );
 
+function isCalendarDate(value: string): boolean {
+  try {
+    parseDate(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const XeroSettingsSchema = z.object({
   backfillCustomers: coerceBoolean.optional().default(true),
   backfillVendors: coerceBoolean.optional().default(true),
@@ -22,9 +32,13 @@ const XeroSettingsSchema = z.object({
   sendAttachmentsFrom: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date as YYYY-MM-DD")
+    .refine(
+      (value) =>
+        value === "" ||
+        (/^\d{4}-\d{2}-\d{2}$/.test(value) && isCalendarDate(value)),
+      "Enter a date as YYYY-MM-DD"
+    )
     .optional()
-    .or(z.literal(""))
 });
 
 export const Xero = defineIntegration({
@@ -71,7 +85,7 @@ export const Xero = defineIntegration({
       name: "sendAttachments",
       label: "Send files",
       description:
-        "Send each sales invoice's PDF and each purchase invoice's files to the invoice or bill in Xero. A connection made before this setting existed needs one reconnect to Xero to allow files.",
+        "Send each sales invoice's PDF and each purchase invoice's files to the invoice or bill in Xero. When Sync Activity asks for a reconnect, reconnect Xero to allow files.",
       group: "Files",
       type: "switch" as const,
       required: false,

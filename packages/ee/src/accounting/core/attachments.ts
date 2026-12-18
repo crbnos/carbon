@@ -3,10 +3,12 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { isStoredDocumentPdf, storage } from "@carbon/files";
+import { isStorageNotFound, isStoredDocumentPdf, storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { formatQuantity } from "@carbon/utils/format";
+import { parseDate } from "@internationalized/date";
 import { createMappingService } from "./external-mapping";
+import { isAccountingSyncEnabled } from "./models";
 import { JournalEntrySyncError } from "./posting";
 import {
   type AccountingEntityType,
@@ -27,13 +29,13 @@ const logger = getLogger("ee", "accounting-attachments");
  * Only `true` turns it on, so a connection saved before the setting existed
  * keeps behaving as it did.
  */
-export const ATTACHMENTS_SETTING = "sendAttachments";
+const ATTACHMENTS_SETTING = "sendAttachments";
 
 /**
  * The integration setting naming the earliest document date whose files
  * "Send files for earlier documents" sends (YYYY-MM-DD).
  */
-export const ATTACHMENTS_BACKFILL_FROM_SETTING = "sendAttachmentsFrom";
+const ATTACHMENTS_BACKFILL_FROM_SETTING = "sendAttachmentsFrom";
 
 /** Whether the company sends files to this ledger. */
 export function isAttachmentSyncEnabled(metadata: unknown): boolean {
@@ -43,16 +45,39 @@ export function isAttachmentSyncEnabled(metadata: unknown): boolean {
 
 /**
  * The date from which "Send files for earlier documents" sends files, or null
- * when none is set or it is not a YYYY-MM-DD date.
+ * when none is set or it is not a calendar date written YYYY-MM-DD.
  */
 export function getAttachmentBackfillFrom(metadata: unknown): string | null {
   if (typeof metadata !== "object" || metadata === null) return null;
   const value = (metadata as Record<string, unknown>)[
     ATTACHMENTS_BACKFILL_FROM_SETTING
   ];
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
-    ? value.trim()
-    : null;
+  if (typeof value !== "string") return null;
+  const date = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  try {
+    return parseDate(date).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Why "Send files for earlier documents" cannot run for this connection, or
+ * null when it can. The route answers with it, and the job checks it again
+ * when it runs, since the settings can change in between.
+ */
+export function getAttachmentBackfillRefusal(metadata: unknown): string | null {
+  if (!isAccountingSyncEnabled(metadata)) {
+    return "Turn on sync for this integration first";
+  }
+  if (!isAttachmentSyncEnabled(metadata)) {
+    return "Turn on Send files and save first";
+  }
+  if (!getAttachmentBackfillFrom(metadata)) {
+    return "Set the date to send files from, as YYYY-MM-DD, and save";
+  }
+  return null;
 }
 
 /**
@@ -71,7 +96,7 @@ export const ATTACHMENT_ENTITY_TYPES = {
 export type AttachmentDocumentEntityType = keyof typeof ATTACHMENT_ENTITY_TYPES;
 
 /** The files entity type for a document entity type, or null if it has none. */
-export function getAttachmentEntityType(
+function getAttachmentEntityType(
   documentEntityType: string
 ): AccountingEntityType | null {
   return (
@@ -249,29 +274,41 @@ export type StorageEntry = {
   metadata?: { size?: number; mimetype?: string } | null;
 };
 
+/** One storage folder and what it lists. */
+export type StorageFolder = { path: string; entries: StorageEntry[] };
+
 /**
- * A bill's files from its storage folders, without the PDFs Carbon stored for
- * the purchase orders, quotes and invoices that share the supplier
- * interaction's folder. Sorted by name, so the order is the same every time.
+ * A bill's own files, sorted by name so the order is the same every time.
+ * The supplier interaction's folder is shared by every order, quote and bill
+ * of the interaction (two partial bills of one order share it), so from there
+ * only the files uploaded to this bill count: the paths of its `document`
+ * rows. The bill's own folder, where a spend tool files its documents, is the
+ * bill's alone.
  */
-export function selectBillFiles(
-  folders: { path: string; entries: StorageEntry[] }[],
-  storedDocumentIds: string[]
-): LocalAttachment[] {
+export function selectBillFiles(args: {
+  sharedFolder: StorageFolder | null;
+  billFolder: StorageFolder;
+  billDocumentPaths: ReadonlySet<string>;
+}): LocalAttachment[] {
   const files: LocalAttachment[] = [];
-  for (const folder of folders) {
+  const add = (folder: StorageFolder, keep: (path: string) => boolean) => {
     for (const entry of folder.entries) {
       const size = entry.metadata?.size;
       if (typeof size !== "number") continue;
-      if (isStoredDocumentPdf(entry.name, storedDocumentIds)) continue;
+      const path = `${folder.path}/${entry.name}`;
+      if (!keep(path)) continue;
       files.push({
         name: entry.name,
         size,
         contentType: entry.metadata?.mimetype || contentTypeFor(entry.name),
-        source: { kind: "storage", path: `${folder.path}/${entry.name}` }
+        source: { kind: "storage", path }
       });
     }
+  };
+  if (args.sharedFolder) {
+    add(args.sharedFolder, (path) => args.billDocumentPaths.has(path));
   }
+  add(args.billFolder, () => true);
   return files.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
@@ -438,6 +475,10 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
     if (!(await this.isEnabled())) {
       return skipped(`Sending files to ${this.ledgerName} is turned off`);
     }
+    // A void is pushed like any other change, so it queues this operation too.
+    if (await this.isVoided(localId)) {
+      return skipped(`The ${noun} is voided`);
+    }
 
     const remoteId = await createMappingService(
       this.database,
@@ -495,7 +536,7 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
           .map((file) => `${file.name} (${file.reason})`)
           .join(
             "; "
-          )}. Attach them in ${this.ledgerName} by hand and resolve this row, or replace them in Carbon and retry.`,
+          )}. Attach them in ${this.ledgerName} by hand and skip this row, or replace them in Carbon and retry.`,
         metadata: {
           remoteId,
           sent,
@@ -512,6 +553,24 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
     }
 
     return { status: "success", action: "created", localId, remoteId };
+  }
+
+  private async isVoided(localId: string): Promise<boolean> {
+    const document =
+      this.documentEntityType === "invoice"
+        ? await this.database
+            .selectFrom("salesInvoice")
+            .select("status")
+            .where("id", "=", localId)
+            .where("companyId", "=", this.companyId)
+            .executeTakeFirst()
+        : await this.database
+            .selectFrom("purchaseInvoice")
+            .select("status")
+            .where("id", "=", localId)
+            .where("companyId", "=", this.companyId)
+            .executeTakeFirst();
+    return document?.status === "Voided";
   }
 
   private loadLocalFiles(localId: string): Promise<LocalAttachment[]> {
@@ -542,8 +601,8 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
       .where("active", "=", true)
       .execute();
 
-    // The invoice goes under its number, whichever copy is sent, so sending
-    // it again replaces the ledger's copy instead of adding a second one.
+    // The invoice goes under its number, whichever copy is sent, so a copy
+    // already in the ledger is recognised and not sent again.
     const name = `${invoice.invoiceId}.pdf`;
     const stored = selectSalesInvoicePdf(documents, invoice.invoiceId);
     const bytes = stored
@@ -573,50 +632,41 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
       .executeTakeFirst();
     if (!bill) throw new Error(`Purchase invoice ${billId} was not found`);
 
-    const interactionId = bill.supplierInteractionId;
-    const [orders, quotes, invoices] = await Promise.all([
-      this.database
-        .selectFrom("purchaseOrder")
-        .select("purchaseOrderId as id")
-        .where("companyId", "=", this.companyId)
-        .where("supplierInteractionId", "=", interactionId)
-        .execute(),
-      this.database
-        .selectFrom("supplierQuote")
-        .select("supplierQuoteId as id")
-        .where("companyId", "=", this.companyId)
-        .where("supplierInteractionId", "=", interactionId)
-        .execute(),
-      this.database
-        .selectFrom("purchaseInvoice")
-        .select("invoiceId as id")
-        .where("companyId", "=", this.companyId)
-        .where("supplierInteractionId", "=", interactionId)
-        .execute()
-    ]);
-    const storedDocumentIds = [...orders, ...quotes, ...invoices].flatMap(
-      (row) => (row.id ? [row.id] : [])
-    );
+    const documents = await this.database
+      .selectFrom("document")
+      .select("path")
+      .where("companyId", "=", this.companyId)
+      .where("sourceDocument", "=", "Purchase Invoice")
+      .where("sourceDocumentId", "=", billId)
+      .where("active", "=", true)
+      .execute();
 
-    // The supplier interaction's folder is what the bill's Files card lists;
-    // bills read from a spend tool keep their documents in their own folder.
-    const folderPaths = [
-      `${this.companyId}/supplier-interaction/${interactionId}`,
-      `${this.companyId}/purchase-invoice/${billId}`
-    ];
+    const [sharedFolder, billFolder] = await Promise.all([
+      bill.supplierInteractionId
+        ? this.listFolder(
+            `${this.companyId}/supplier-interaction/${bill.supplierInteractionId}`
+          )
+        : null,
+      this.listFolder(`${this.companyId}/purchase-invoice/${billId}`)
+    ]);
+    return selectBillFiles({
+      sharedFolder,
+      billFolder,
+      billDocumentPaths: new Set(
+        documents.flatMap((document) => (document.path ? [document.path] : []))
+      )
+    });
+  }
+
+  private async listFolder(path: string): Promise<StorageFolder> {
     const bucket = await this.bucket();
-    const folders = await Promise.all(
-      folderPaths.map(async (path) => {
-        const listed = await bucket.list(path);
-        if (listed.error) {
-          throw new Error(
-            `Could not list the files in ${path}: ${listed.error.message}`
-          );
-        }
-        return { path, entries: (listed.data ?? []) as StorageEntry[] };
-      })
-    );
-    return selectBillFiles(folders, storedDocumentIds);
+    const listed = await bucket.list(path);
+    if (listed.error) {
+      throw new Error(
+        `Could not list the files in ${path}: ${listed.error.message}`
+      );
+    }
+    return { path, entries: (listed.data ?? []) as StorageEntry[] };
   }
 
   private async readBytes(
@@ -635,10 +685,21 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
     return bytes;
   }
 
+  /**
+   * The file's bytes, or null when storage no longer has it.
+   *
+   * @throws when storage fails for another reason, so the operation fails and
+   * is retried instead of reporting the file as refused.
+   */
   private async downloadFile(path: string): Promise<Uint8Array | null> {
     const bucket = await this.bucket();
     const downloaded = await bucket.download(path);
-    if (!downloaded.data) return null;
+    if (downloaded.error) {
+      if (await isStorageNotFound(downloaded.error)) return null;
+      throw new Error(
+        `Could not read ${path} from storage: ${downloaded.error.message}`
+      );
+    }
     return new Uint8Array(await downloaded.data.arrayBuffer());
   }
 

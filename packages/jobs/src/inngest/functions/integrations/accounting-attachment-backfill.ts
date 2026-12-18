@@ -9,8 +9,8 @@ import {
   type AttachmentDocumentEntityType,
   getAccountingIntegration,
   getAttachmentBackfillFrom,
+  getAttachmentBackfillRefusal,
   getProviderIntegration,
-  isAccountingSyncEnabled,
   isAttachmentSyncEnabled,
   ProviderID,
   type SyncContext,
@@ -50,8 +50,9 @@ type BackfillPlan = {
 };
 
 /**
- * The documents of one type already in the ledger and dated on or after
- * `from` (the issue date, else the posting date), oldest first.
+ * The documents of one type in the ledger and dated on or after `from` (the
+ * issue date, else the posting date), oldest first. A voided document is left
+ * out: its files have no use in the ledger.
  */
 export async function listLedgerDocumentIds(
   database: SyncContext["database"],
@@ -67,7 +68,8 @@ export async function listLedgerDocumentIds(
     .selectFrom("externalIntegrationMapping as mapping")
     .where("mapping.companyId", "=", args.companyId)
     .where("mapping.integration", "=", args.integration)
-    .where("mapping.entityType", "=", args.documentEntityType);
+    .where("mapping.entityType", "=", args.documentEntityType)
+    .where("mapping.externalId", "is not", null);
   const rows =
     args.documentEntityType === "invoice"
       ? await mapped
@@ -78,6 +80,7 @@ export async function listLedgerDocumentIds(
           )
           .select("mapping.entityId")
           .where(documentDate, ">=", args.from)
+          .where("document.status", "!=", "Voided")
           .orderBy(documentDate, "asc")
           .orderBy("mapping.entityId", "asc")
           .execute()
@@ -89,6 +92,7 @@ export async function listLedgerDocumentIds(
           )
           .select("mapping.entityId")
           .where(documentDate, ">=", args.from)
+          .where("document.status", "!=", "Voided")
           .orderBy(documentDate, "asc")
           .orderBy("mapping.entityId", "asc")
           .execute();
@@ -122,18 +126,13 @@ export const accountingAttachmentBackfillFunction = inngest.createFunction(
           payload.companyId,
           payload.provider
         );
+        const refusal = getAttachmentBackfillRefusal(integration.metadata);
         const from = getAttachmentBackfillFrom(integration.metadata);
-        if (!isAccountingSyncEnabled(integration.metadata)) {
-          return { skippedReason: "sync is turned off", documents: [] };
-        }
-        if (!isAttachmentSyncEnabled(integration.metadata)) {
+        if (refusal || !from) {
           return {
-            skippedReason: "sending files is turned off",
+            skippedReason: refusal ?? "no date to send files from",
             documents: []
           };
-        }
-        if (!from) {
-          return { skippedReason: "no date to send files from", documents: [] };
         }
 
         const documents: {

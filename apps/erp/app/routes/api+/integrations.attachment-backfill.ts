@@ -5,9 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import {
-  getAttachmentBackfillFrom,
-  isAccountingSyncEnabled,
-  isAttachmentSyncEnabled,
+  getAttachmentBackfillRefusal,
   ProviderID
 } from "@carbon/ee/accounting";
 import { trigger } from "@carbon/jobs";
@@ -61,24 +59,9 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  const { metadata } = integration.data;
-  if (!isAccountingSyncEnabled(metadata)) {
-    return data(
-      { error: "Turn on sync for this integration first" },
-      { status: 400 }
-    );
-  }
-  if (!isAttachmentSyncEnabled(metadata)) {
-    return data(
-      { error: "Turn on Send files and save first" },
-      { status: 400 }
-    );
-  }
-  if (!getAttachmentBackfillFrom(metadata)) {
-    return data(
-      { error: "Set the date to send files from, as YYYY-MM-DD, and save" },
-      { status: 400 }
-    );
+  const refusal = getAttachmentBackfillRefusal(integration.data.metadata);
+  if (refusal) {
+    return data({ error: refusal }, { status: 400 });
   }
 
   try {
