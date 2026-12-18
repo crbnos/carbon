@@ -12,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
   HStack,
-  Switch,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -20,6 +19,10 @@ import { memo, useCallback } from "react";
 import { LuDownload } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { DateTime } from "~/components";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 
 type AuditLogSettingsProps = {
   enabled: boolean;
@@ -62,54 +65,28 @@ const AuditLogSettings = memo(
 
     return (
       <>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Audit Logging</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Record changes`}
+            description={
               <Trans>
-                Track changes to key business entities including invoices,
-                orders, customers, suppliers, and more.
+                Records every change to invoices, orders, customers, suppliers
+                and other key records.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {enabled ? (
-                    <Trans>Audit logging is enabled</Trans>
-                  ) : (
-                    <Trans>Audit logging is disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {controlled ? (
-                    <Trans>
-                      Required in a controlled environment — audit logging
-                      cannot be turned off.
-                    </Trans>
-                  ) : enabled ? (
-                    <Trans>
-                      All changes to auditable entities are being recorded.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to start tracking changes to your data.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Audit logging`}
-                checked={enabled}
-                onCheckedChange={handleToggle}
-                disabled={isToggling || controlled}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            note={
+              controlled ? (
+                <Trans>
+                  Required in a controlled environment — audit logging cannot be
+                  turned off.
+                </Trans>
+              ) : undefined
+            }
+            checked={enabled}
+            onCheckedChange={handleToggle}
+            disabled={isToggling || controlled}
+          />
+        </SettingToggleGroup>
 
         {enabled && (
           <Card>
