@@ -602,19 +602,25 @@ export async function postBulkCompletion(
     return { error: null, message: null };
   }
 
-  const insertResult = await insertProductionQuantity(client, {
-    jobOperationId: state.jobOperationId,
-    quantity: args.quantity,
-    inspectionId: state.inspection.id,
-    ...(watermark ? { inspectionSampleId: watermark.id } : {}),
-    ...args.eventIds,
-    companyId: args.companyId,
-    createdBy: args.userId
-  });
+  const insertResult = await insertProductionQuantity(
+    { client, db: getDatabaseClient },
+    {
+      jobOperationId: state.jobOperationId,
+      quantity: args.quantity,
+      inspectionId: state.inspection.id,
+      ...(watermark ? { inspectionSampleId: watermark.id } : {}),
+      ...args.eventIds,
+      companyId: args.companyId,
+      createdBy: args.userId
+    }
+  );
   if (insertResult.error) {
     return {
       error: insertResult.error,
-      message: "Failed to record production quantity"
+      message:
+        "status" in insertResult && insertResult.status === 422
+          ? insertResult.error.message
+          : "Failed to record production quantity"
     };
   }
 

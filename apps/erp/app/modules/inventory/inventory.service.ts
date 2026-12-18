@@ -160,6 +160,7 @@ import {
 } from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { quantityStepOrderRefusal } from "@carbon/lib/production/operation-status";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
@@ -35651,6 +35652,13 @@ export async function issueMaterial(
             message: `The job is already ${job.status.toLowerCase()}. Reload the operation.`
           });
         }
+        // The completion's quantity can finish the operation: step order
+        // under Block refuses it as it refuses Done.
+        const outOfOrder = await quantityStepOrderRefusal(trx, {
+          companyId,
+          jobOperationIds: [row.jobOperationId]
+        });
+        if (outOfOrder) throw new RuleRefusal({ message: outOfOrder });
         return job;
       };
 
