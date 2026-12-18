@@ -38,6 +38,7 @@
     "./inngest": "./src/inngest/client.ts",
     "./party-contact": "./src/party-contact.ts",
     "./packing-slip-document.server": "./src/packing-slip-document.server.tsx",
+    "./partial-id-tag-label.server": "./src/partial-id-tag-label.server.ts",
     "./party-contact.server": "./src/party-contact.server.ts",
     "./production/ability": "./src/production/ability.ts",
     "./production/event-writes": "./src/production/event-writes.ts",

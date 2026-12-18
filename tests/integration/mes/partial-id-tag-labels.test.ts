@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// The label of a partial ID tag (`loadPartialIdTagLabels`), read alike for the
+// print task and the MES download routes: the job's facts as they are now, the
+// tag's own facts as they were saved.
+
+import type { KyselyDatabase } from "@carbon/database/client";
+import { loadPartialIdTagLabels } from "@packages/lib/src/partial-id-tag-label.server";
+import {
+  type Company,
+  createEmployee,
+  createJob,
+  locationOf,
+  seedBatch,
+  USER
+} from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
+import type { Insertable } from "kysely";
+
+type TagRow = Insertable<KyselyDatabase["partialIdTag"]>;
+
+/** A tag of 500 of the job's assembly, container 2 of 4; the insert trigger
+ *  numbers it. */
+async function insertTag(
+  f: Company,
+  jobId: string,
+  over: Partial<TagRow> = {}
+) {
+  return f.db
+    .insertInto("partialIdTag")
+    .values({
+      jobId,
+      itemId: f.assemblyId,
+      quantity: 500,
+      unitOfMeasureCode: "EA",
+      containerNumber: 2,
+      containerCount: 4,
+      companyId: f.companyId,
+      createdBy: USER,
+      ...over
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+const labelsOf = (
+  client: Parameters<typeof loadPartialIdTagLabels>[0],
+  f: Company,
+  ids: string[]
+) => loadPartialIdTagLabels(client, { companyId: f.companyId, ids });
+
+test("prints the job's customer, part and quantity with the tag's own facts", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ customerId: company.customerId })
+      .where("id", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  const author = await createEmployee(company);
+  const tag = await insertTag(company, job.jobId, {
+    remarks: "Deburred, bagged",
+    createdBy: author
+  });
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(
+    labels.map(
+      ({ partialIdTagId: _number, createdAtText: _stamp, ...label }) => label
+    )
+  ).toEqual([
+    {
+      id: tag.id,
+      customerName: `${company.prefix} customer`,
+      itemReadableId: `${company.prefix}-ASSY`,
+      itemDescription: "Assembly",
+      jobReadableId: "J-tags",
+      // A document quantity has no thousands separator.
+      jobQuantity: "2000 EA",
+      quantity: "500",
+      unitOfMeasureCode: "EA",
+      batchNumber: null,
+      containerNumber: 2,
+      containerCount: 4,
+      remarks: "Deburred, bagged",
+      createdByName: "Test Employee",
+      status: "Active"
+    }
+  ]);
+});
+
+test("leaves the customer empty when the job has none", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const tag = await insertTag(company, job.jobId);
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(labels.map((label) => label.customerName)).toEqual([null]);
+});
+
+// A sub-assembly operation tags its own part, which is not the job's.
+test("prints the tag's own part, not the job's", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const tag = await insertTag(company, job.jobId, { itemId: company.partId });
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(
+    labels.map(({ itemReadableId, itemDescription }) => ({
+      itemReadableId,
+      itemDescription
+    }))
+  ).toEqual([
+    { itemReadableId: `${company.prefix}-PART`, itemDescription: "Bracket" }
+  ]);
+});
+
+test("prints the batch number of a batch tag", async ({ client, company }) => {
+  const job = await createJob(company, "tags", 2000);
+  const lotId = `${company.prefix}-lot`;
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("trackedEntity")
+      .values({
+        id: lotId,
+        readableId: "B-0042",
+        quantity: 500,
+        sourceDocument: "Item",
+        sourceDocumentId: company.assemblyId,
+        itemId: company.assemblyId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const tag = await insertTag(company, job.jobId, { trackedEntityId: lotId });
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(labels.map((label) => label.batchNumber)).toEqual(["B-0042"]);
+});
+
+// An operator reads the stamp against the clock on the floor, not the
+// company's or the server's.
+test("stamps the time in the job location's time zone", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const chicagoId = `${company.prefix}-chicago`;
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("location")
+      .values({
+        ...locationOf(company, chicagoId, "Chicago"),
+        timezone: "America/Chicago"
+      })
+      .execute();
+    await trx
+      .updateTable("job")
+      .set({ locationId: chicagoId })
+      .where("id", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  const tag = await insertTag(company, job.jobId, {
+    createdAt: "2026-12-18T19:05:00Z"
+  });
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(labels.map((label) => label.createdAtText)).toEqual([
+    expect.stringMatching(/ 13:05$/)
+  ]);
+});
+
+test("reads a void tag as void", async ({ client, company }) => {
+  const job = await createJob(company, "tags", 2000);
+  const tag = await insertTag(company, job.jobId, {
+    status: "Void",
+    voidedBy: USER,
+    voidedAt: "2026-12-18T20:00:00Z"
+  });
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(labels.map((label) => label.status)).toEqual(["Void"]);
+});
+
+test("reads no tag of another company", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const job = await createJob(otherCompany, "tags", 2000);
+  const tag = await insertTag(otherCompany, job.jobId);
+
+  const labels = await labelsOf(client, company, [tag.id]);
+
+  expect(labels).toEqual([]);
+});
