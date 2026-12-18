@@ -11,14 +11,11 @@ const routeError = (status: number, body: unknown) =>
   new ErrorResponse(status, "", body);
 
 describe("consoleRefusalOf", () => {
-  it.each(["consoleUnpinned", "consoleUnavailable"] as const)(
-    "knows the %s refusal by its reason code",
-    (code) => {
-      expect(consoleRefusalOf(routeError(403, consoleRefusalBody(code)))).toBe(
-        code
-      );
-    }
-  );
+  it("knows the unpinned refusal by its reason code", () => {
+    expect(
+      consoleRefusalOf(routeError(403, consoleRefusalBody("consoleUnpinned")))
+    ).toBe("consoleUnpinned");
+  });
 
   // Clients switch on `reason.code` alone: there is no second marker.
   it("carries the code as the reason, with its text as the message", () => {
@@ -26,13 +23,6 @@ describe("consoleRefusalOf", () => {
       message: "Pin in to continue.",
       reason: { code: "consoleUnpinned", values: {} }
     });
-  });
-
-  // An operator must never see deployment internals.
-  it("names no environment variable in the unavailable text", () => {
-    expect(consoleRefusalBody("consoleUnavailable").message).not.toMatch(
-      /SUPABASE|SECRET/
-    );
   });
 
   it("leaves a page refusal to the error screen", () => {

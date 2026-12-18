@@ -34,8 +34,6 @@ export type FailureReasonCode =
   | "needsAccess"
   /** A shop-floor console with no operator pinned in. */
   | "consoleUnpinned"
-  /** Console mode needs a server setting this deployment lacks. */
-  | "consoleUnavailable"
   | "raw";
 
 /** A reason whose values are names (columns, a table, a constraint, text): every code but `needsAccess`. */
@@ -543,8 +541,6 @@ const MESSAGES: {
     w`The database is not available right now. Try again in a moment.`,
   unauthenticated: (_, w) => w`Your session has ended. Sign in again.`,
   consoleUnpinned: (_, w) => w`Pin in to continue.`,
-  consoleUnavailable: (_, w) =>
-    w`Console mode is unavailable: the server is missing a setting.`,
   raw: (_, w) => w`${"text"}`
 };
 

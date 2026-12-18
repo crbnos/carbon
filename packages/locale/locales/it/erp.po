@@ -8592,9 +8592,6 @@ msgstr "Modalità console abilitata, ma {0}. Imposta una da Utenti → Dipendent
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "La modalità console è stata abilitata. Usa questo PIN per identificarti ai terminali MES."
 
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr ""
-
 msgid "Console mode settings updated"
 msgstr "Impostazioni modalità console aggiornate"
 

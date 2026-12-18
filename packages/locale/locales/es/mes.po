@@ -990,12 +990,6 @@ msgstr "Modo consola"
 msgid "Console mode is not turned on for this company."
 msgstr ""
 
-msgid "Console mode is unavailable"
-msgstr "El modo consola no está disponible"
-
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr "El modo consola no está disponible: al servidor le falta una configuración."
-
 msgid "Console mode was not changed"
 msgstr ""
 

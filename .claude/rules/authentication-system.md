@@ -34,7 +34,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - `users_with_verified_mfa` answers nothing unless the company requires MFA.
 - An `auth.sso_domains` row without a `ssoDomain` claim is refused (`enforce_sso_domain_claim`).
 - `resolveConsolePinIn` re-checks the pinned operator once per request, writes included, except on the pin-in and pin-out themselves. It shares `loadPinEligibility` with the pin-in.
-- `updateConsoleSetting` and the MES `console.toggle` refuse to turn console mode on without `SUPABASE_JWT_SECRET` (`consoleModeUnavailable`); a terminal already in it gets `ConsoleModeUnavailable` and the `consoleUnavailable` 403 on every route. Its name is only logged.
+- A pinned operator acts through a token signed with `SUPABASE_JWT_SECRET`, so the server does not start without it (`required: "error"` in `packages/env/src/schema.ts`): no code path checks for it at run time.
 - The ERP shell answers a console session with `ConsoleTerminal` (`apps/erp/app/routes/x+/_layout.tsx`): a console terminal works only in the MES.
 - The MES `userMiddleware` refuses an API key with a 403 on every `x+` and `display+` route.
 

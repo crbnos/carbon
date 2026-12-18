@@ -5,7 +5,6 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { consoleModeUnavailable } from "@carbon/ee/console.server";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -18,7 +17,6 @@ import {
   CardHeader,
   CardTitle,
   Copy,
-  ErrorReason,
   HStack,
   LabelWithHelp,
   Modal,
@@ -65,10 +63,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         error(companySettings.error, "Failed to get company settings")
       )
     );
-  return {
-    companySettings: companySettings.data,
-    consoleUnavailable: consoleModeUnavailable()
-  };
+  return { companySettings: companySettings.data };
 }
 
 // One switch per setting, told apart by its intent. The Timecards switch
@@ -85,8 +80,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function PeopleSettingsRoute() {
-  const { companySettings, consoleUnavailable } =
-    useLoaderData<typeof loader>();
+  const { companySettings } = useLoaderData<typeof loader>();
   const { consoleEnabled } = companySettings;
   const { t } = useLingui();
   // Enterprise: console (kiosk) mode needs role authoring's plan feature, the
@@ -161,15 +155,11 @@ export default function PeopleSettingsRoute() {
                     <Trans>Beta</Trans>
                   </Badge>
                 </HStack>
-                {consoleGated ? (
+                {consoleGated && (
                   <span className="text-sm text-muted-foreground">
                     <Trans>Available on the Business plan</Trans>
                   </span>
-                ) : consoleUnavailable ? (
-                  <span className="text-sm text-muted-foreground">
-                    <ErrorReason reason={consoleUnavailable} />
-                  </span>
-                ) : null}
+                )}
               </VStack>
               {consoleGated ? (
                 <UpgradeOverlayUpgradeButton />
@@ -178,10 +168,7 @@ export default function PeopleSettingsRoute() {
                   aria-label={t`Use console mode`}
                   checked={consoleEnabled}
                   onCheckedChange={handleConsoleToggle}
-                  // Turning it off stays open, so a server without the secret can leave console mode.
-                  disabled={
-                    isToggling || (!!consoleUnavailable && !consoleEnabled)
-                  }
+                  disabled={isToggling}
                 />
               )}
             </HStack>

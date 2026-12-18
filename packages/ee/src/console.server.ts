@@ -2,13 +2,10 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { CONSOLE_UNAVAILABLE } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { SUPABASE_JWT_SECRET } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
-import { type FailureReason, reasonText } from "@carbon/utils/error-reason";
 import { randomDigits } from "@carbon/utils/random";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -70,24 +67,6 @@ export async function isConsoleModeEnabledForCompany(
   return companyFeatureState(companyId, {
     feature: SUBJECT_RULES.role.feature
   });
-}
-
-let missingSecretLogged = false;
-
-/**
- * Why console mode cannot run on this server, or null when it can: a pinned
- * operator acts through a token signed with `SUPABASE_JWT_SECRET`. The reason
- * is a stable code a screen renders; the variable's name goes to the log only.
- */
-export function consoleModeUnavailable(): FailureReason | null {
-  if (SUPABASE_JWT_SECRET) return null;
-  if (!missingSecretLogged) {
-    missingSecretLogged = true;
-    logger.error(
-      "Console mode is unavailable: SUPABASE_JWT_SECRET is not set on this server"
-    );
-  }
-  return CONSOLE_UNAVAILABLE;
 }
 
 /**
@@ -192,15 +171,6 @@ export async function updateConsoleSetting(
 }> {
   const unentitled = await subjectEntitlement(client, companyId, "role");
   if (unentitled) return { error: unentitled, pin: null, pinError: null };
-
-  const unavailable = consoleEnabled ? consoleModeUnavailable() : null;
-  if (unavailable) {
-    return {
-      error: { code: "validation", message: reasonText(unavailable) },
-      pin: null,
-      pinError: null
-    };
-  }
 
   if (consoleEnabled) {
     const provisioned = await provisionConsoleOperator(

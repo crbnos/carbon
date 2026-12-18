@@ -8592,9 +8592,6 @@ msgstr "कंसोल मोड सक्षम है, लेकिन {0}।
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "कंसोल मोड सक्षम हो गया है। MES टर्मिनल पर अपनी पहचान करने के लिए इस PIN का उपयोग करें।"
 
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr ""
-
 msgid "Console mode settings updated"
 msgstr "कंसोल मोड सेटिंग्स अपडेट की गईं"
 

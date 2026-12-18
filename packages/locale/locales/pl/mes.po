@@ -990,12 +990,6 @@ msgstr "Tryb konsoli"
 msgid "Console mode is not turned on for this company."
 msgstr ""
 
-msgid "Console mode is unavailable"
-msgstr "Tryb konsoli jest niedostępny"
-
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr "Tryb konsoli jest niedostępny: na serwerze brakuje ustawienia."
-
 msgid "Console mode was not changed"
 msgstr ""
 

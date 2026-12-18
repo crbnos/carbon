@@ -990,12 +990,6 @@ msgstr "कंसोल मोड"
 msgid "Console mode is not turned on for this company."
 msgstr ""
 
-msgid "Console mode is unavailable"
-msgstr "कंसोल मोड उपलब्ध नहीं है"
-
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr "कंसोल मोड उपलब्ध नहीं है: सर्वर में एक सेटिंग गायब है।"
-
 msgid "Console mode was not changed"
 msgstr ""
 

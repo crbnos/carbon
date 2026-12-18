@@ -28,10 +28,7 @@ import {
   requireAuthSession
 } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
-import {
-  consoleModeUnavailable,
-  isConsoleModeEnabledForCompany
-} from "@carbon/ee/console.server";
+import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
 import { getPrinterChoices } from "@carbon/printing";
@@ -89,7 +86,6 @@ import {
   useRouteError
 } from "react-router";
 import { AppSidebar } from "#/components";
-import { ConsoleModeUnavailable } from "#/components/ConsoleModeUnavailable";
 import { ConsolePill } from "#/components/ConsolePill";
 import { IdleTimerCheck } from "#/components/IdleTimerCheck";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
@@ -365,7 +361,6 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     consoleEnabled,
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
-    consoleUnavailable: consoleModeUnavailable(),
     // A hint for `useAutoStartTimer`; the auto-start route decides. Without
     // the Start gate the route refuses, so the screen never asks.
     autoStartOperationTimer:
@@ -468,7 +463,6 @@ function AppShell({
     companies,
     canToggleConsoleMode,
     consoleMode,
-    consoleUnavailable,
     location,
     locationEmployeeIds,
     locations,
@@ -675,12 +669,6 @@ function AppShell({
     </div>
   ) : null;
 
-  // No operator can act without the secret: a screen, not a silent exit from console mode.
-  const consoleScreen: ReactNode =
-    consoleMode && consoleUnavailable ? (
-      <ConsoleModeUnavailable logoutAction={path.to.logout} />
-    ) : null;
-
   let itarScreen: ReactNode = null;
   const entityBlocking =
     itarCertification.entityRequired && !itarCertification.entityCertified;
@@ -702,14 +690,14 @@ function AppShell({
   return (
     <div className="h-dvh w-full overflow-y-auto lg:overflow-hidden">
       {/* Idle lock conceals the app (3.1.10). Not over the ITAR/MFA gates. */}
-      {isIdle && !itarScreen && !mfaScreen && !consoleScreen && (
+      {isIdle && !itarScreen && !mfaScreen && (
         <SessionLockOverlay
           onUnlocked={resume}
           hasPasskeyAuth={sessionTimeout.hasPasskeyAuth}
         />
       )}
-      {(itarScreen ?? mfaScreen ?? consoleScreen) ? (
-        (itarScreen ?? mfaScreen ?? consoleScreen)
+      {(itarScreen ?? mfaScreen) ? (
+        (itarScreen ?? mfaScreen)
       ) : (
         <CarbonProvider session={session}>
           <PrintingProvider

@@ -8592,9 +8592,6 @@ msgstr "Tryb konsoli włączony, ale {0}. Ustaw jeden w Użytkownicy → Pracown
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "Tryb konsoli został włączony. Użyj tego PIN-u, aby zidentyfikować się na terminalach MES."
 
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr ""
-
 msgid "Console mode settings updated"
 msgstr "Ustawienia trybu konsoli zaktualizowane"
 

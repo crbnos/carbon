@@ -4,16 +4,10 @@
 
 import { type FailureReason, reasonText } from "@carbon/utils/error-reason";
 
-/** Why a console terminal is refused: nobody is pinned in, or the server cannot sign an operator's token. */
-export type ConsoleRefusalCode = "consoleUnpinned" | "consoleUnavailable";
+/** Why a console terminal is refused: nobody is pinned in. */
+export type ConsoleRefusalCode = "consoleUnpinned";
 
-/** Console mode cannot run on this server; the missing setting is logged, never shown. */
-export const CONSOLE_UNAVAILABLE: FailureReason = {
-  code: "consoleUnavailable",
-  values: {}
-};
-
-/** The body of a console terminal's 403: the MES shell's error boundary shows the PIN pad or the unavailable screen for it. */
+/** The body of a console terminal's 403: the MES shell's error boundary shows the PIN pad for it. */
 export function consoleRefusalBody(code: ConsoleRefusalCode) {
   const reason: FailureReason = { code, values: {} };
   return { message: reasonText(reason), reason } as const;
@@ -25,7 +19,5 @@ export function consoleRefusalOf(error: unknown): ConsoleRefusalCode | null {
   const { status, data } = error as { status?: unknown; data?: unknown };
   if (status !== 403 || data === null || typeof data !== "object") return null;
   const code = (data as { reason?: { code?: unknown } }).reason?.code;
-  return code === "consoleUnpinned" || code === "consoleUnavailable"
-    ? code
-    : null;
+  return code === "consoleUnpinned" ? code : null;
 }

@@ -8592,9 +8592,6 @@ msgstr "Режим консоли включен, но {0}. Установите
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "Режим консоли включен. Используйте этот PIN для идентификации на терминалах MES."
 
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr ""
-
 msgid "Console mode settings updated"
 msgstr "Параметры режима консоли обновлены"
 

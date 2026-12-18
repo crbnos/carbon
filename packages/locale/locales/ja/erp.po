@@ -8592,9 +8592,6 @@ msgstr "コンソールモードを有効化、ただし {0}. ユーザー → �
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "コンソールモードが有効になりました。このPINを使用してMES端末で自分自身を識別してください。"
 
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr ""
-
 msgid "Console mode settings updated"
 msgstr "コンソールモード設定を更新"
 

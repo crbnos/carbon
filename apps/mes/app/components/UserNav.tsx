@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useAccountSettings } from "@carbon/account";
-import { CONSOLE_UNAVAILABLE, CONTROLLED_ENVIRONMENT } from "@carbon/auth";
+import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import {
   Avatar,
   Button,
@@ -19,7 +19,6 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  ErrorReason,
   ItarDisclosure,
   Modal,
   ModalContent,
@@ -36,7 +35,6 @@ import {
   useRouteData,
   useSidebar
 } from "@carbon/react";
-import type { FailureReason } from "@carbon/utils/error-reason";
 import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
 import { modeValidator } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -174,14 +172,9 @@ export function useUserNav({
   const itarDisclosure = useDisclosure();
 
   // useUser().id returns the effective (operator) ID — read the original station user ID directly
-  const routeData = useRouteData<{
-    user: { id: string } | null;
-    consoleUnavailable?: FailureReason | null;
-  }>(path.to.authenticatedRoot);
-  // The server cannot sign an operator's token: console mode cannot be switched on.
-  const consoleUnavailable = consoleMode
-    ? null
-    : (routeData?.consoleUnavailable ?? null);
+  const routeData = useRouteData<{ user: { id: string } | null }>(
+    path.to.authenticatedRoot
+  );
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
@@ -212,8 +205,7 @@ export function useUserNav({
     isOperatorPinnedIn,
     showingOperator,
     displayName,
-    displayAvatar,
-    consoleUnavailable
+    displayAvatar
   };
 }
 
@@ -246,8 +238,6 @@ export function ConsoleToggleRefusalText({
       return t`Pin in as the station account to leave console mode.`;
     case "notEnabled":
       return t`Console mode is not turned on for this company.`;
-    case "unavailable":
-      return <ErrorReason reason={CONSOLE_UNAVAILABLE} />;
     default: {
       const unknown: never = refusal;
       return unknown;
@@ -290,8 +280,7 @@ export function UserNav({
     isOperatorPinnedIn,
     showingOperator,
     displayName,
-    displayAvatar,
-    consoleUnavailable
+    displayAvatar
   } = useUserNav({ consoleMode, location: "", pinnedInUser });
 
   return (
@@ -406,20 +395,12 @@ export function UserNav({
                 <DropdownMenuItem
                   role="menuitemcheckbox"
                   aria-checked={consoleMode}
-                  disabled={!!consoleUnavailable}
                   onSelect={toggleConsoleMode}
                 >
                   <div className="flex items-center justify-between w-full">
-                    <div className="flex items-start justify-start">
+                    <div className="flex items-center justify-start">
                       <DropdownMenuIcon icon={<LuMonitor />} />
-                      <div className="flex flex-col">
-                        <Trans>Console Mode</Trans>
-                        {consoleUnavailable && (
-                          <span className="text-xs text-muted-foreground">
-                            <ErrorReason reason={consoleUnavailable} />
-                          </span>
-                        )}
-                      </div>
+                      <Trans>Console Mode</Trans>
                     </div>
                     <Switch
                       aria-hidden

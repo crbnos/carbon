@@ -35,8 +35,7 @@ export type ConsoleToggleRefusal =
   | "otherTerminal"
   | "noPin"
   | "notStation"
-  | "notEnabled"
-  | "unavailable";
+  | "notEnabled";
 
 /**
  * Why console mode may not be turned on or off (`null` when it may), once

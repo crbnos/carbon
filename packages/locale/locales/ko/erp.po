@@ -8592,9 +8592,6 @@ msgstr "콘솔 모드가 활성화되었지만 {0}. 사용자 → 직원 → 콘
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "콘솔 모드가 활성화되었습니다. MES 터미널에서 이 PIN으로 자신을 확인합니다."
 
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr ""
-
 msgid "Console mode settings updated"
 msgstr "콘솔 모드 설정 업데이트"
 

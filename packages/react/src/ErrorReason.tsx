@@ -74,8 +74,6 @@ function useReasonText(reason: FailureReason): string {
       return t`Your session has ended. Sign in again.`;
     case "consoleUnpinned":
       return t`Pin in to continue.`;
-    case "consoleUnavailable":
-      return t`Console mode is unavailable: the server is missing a setting.`;
     case "raw":
       return text ?? "";
     default: {

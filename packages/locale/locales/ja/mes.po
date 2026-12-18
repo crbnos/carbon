@@ -990,12 +990,6 @@ msgstr "コンソールモード"
 msgid "Console mode is not turned on for this company."
 msgstr ""
 
-msgid "Console mode is unavailable"
-msgstr "コンソールモードは利用できません"
-
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr "コンソールモードは利用できません: サーバーに設定がありません."
-
 msgid "Console mode was not changed"
 msgstr ""
 

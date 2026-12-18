@@ -12,7 +12,6 @@ import {
   updateSessionConsole
 } from "@carbon/auth/session.server";
 import {
-  consoleModeUnavailable,
   isConsoleModeEnabledForCompany,
   verifyEmployeePin
 } from "@carbon/ee/console.server";
@@ -62,9 +61,6 @@ export async function action({ request }: ActionFunctionArgs) {
   if (enabled && !(await isConsoleModeEnabledForCompany(client, companyId))) {
     return refuse("notEnabled");
   }
-
-  // Without the secret no pinned operator could act: refuse before the terminal is locked.
-  if (enabled && consoleModeUnavailable()) return refuse("unavailable");
 
   const headers = new Headers();
   headers.append(

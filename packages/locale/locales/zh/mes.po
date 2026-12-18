@@ -990,12 +990,6 @@ msgstr "控制台模式"
 msgid "Console mode is not turned on for this company."
 msgstr ""
 
-msgid "Console mode is unavailable"
-msgstr "控制台模式不可用"
-
-msgid "Console mode is unavailable: the server is missing a setting."
-msgstr "控制台模式不可用：服务器缺少一项设置。"
-
 msgid "Console mode was not changed"
 msgstr ""
 
