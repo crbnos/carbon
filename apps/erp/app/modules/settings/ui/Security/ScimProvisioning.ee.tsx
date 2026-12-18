@@ -35,7 +35,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   LuArrowDown,
   LuArrowUp,
@@ -70,6 +70,11 @@ type ScimProvisioningProps = {
 
 type TokenResponse = { token: string | null };
 
+type EmployeeTypeOptions = {
+  employeeTypeOptions: { value: string; label: string }[];
+  typesWithoutPermissions: Set<string>;
+};
+
 export default function ScimProvisioning({
   scim,
   baseUrl,
@@ -80,255 +85,60 @@ export default function ScimProvisioning({
   const { isGated } = usePlanGate({ feature: "SCIM" });
   const createFetcher = useFetcher<TokenResponse>();
   const regenerateFetcher = useFetcher<TokenResponse>();
-  const updateFetcher = useFetcher<TokenResponse>();
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  // The raw token comes back once, from the fetcher that made it. Closing the
-  // modal remembers every dismissed token rather than copying one to state:
-  // both fetchers keep their data, so a later setup's token must not hide
-  // behind an earlier regenerated one.
-  const [dismissedTokens, setDismissedTokens] = useState<string[]>([]);
-  const shownToken =
-    [regenerateFetcher.data?.token, createFetcher.data?.token].find(
-      (candidate): candidate is string =>
-        !!candidate && !dismissedTokens.includes(candidate)
-    ) ?? null;
-  const dismissToken = () => {
-    if (shownToken) setDismissedTokens((tokens) => [...tokens, shownToken]);
-  };
-  // The modal stays mounted so it animates closed; keep the token on screen
-  // while it does, instead of an empty field.
-  const lastShownToken = useRef<string | null>(null);
-  if (shownToken) lastShownToken.current = shownToken;
-
-  const employeeTypeOptions = employeeTypes.map((type) => ({
-    value: type.id,
-    label: type.name
-  }));
-  const typesWithoutPermissions = new Set(
-    employeeTypes.filter((type) => type.hasNoPermissions).map((type) => type.id)
-  );
   const connection = scim?.connection ?? null;
-  // The default type as picked on screen, to warn before it is saved. Keyed
-  // by the saved value so a save (or turn off) starts from the stored type.
-  const savedDefaultTypeId = connection?.defaultEmployeeTypeId ?? "";
-  const [defaultTypePick, setDefaultTypePick] = useState<{
-    saved: string;
-    picked: string;
-  } | null>(null);
-  const defaultTypeId =
-    defaultTypePick?.saved === savedDefaultTypeId
-      ? defaultTypePick.picked
-      : savedDefaultTypeId;
-  const onDefaultTypeChange = (option: { value: string } | null) =>
-    setDefaultTypePick({
-      saved: savedDefaultTypeId,
-      picked: option?.value ?? ""
-    });
-  const defaultTypeWarning = typesWithoutPermissions.has(defaultTypeId) ? (
-    <NoPermissionsAlert />
-  ) : null;
-
-  const header = (
-    <div className="flex items-end justify-between gap-4 w-full">
-      <div className="flex flex-col gap-1">
-        <Heading size="h3">
-          <Trans>Provisioning</Trans>
-        </Heading>
-        <p className="text-sm text-muted-foreground text-pretty max-w-xl">
-          <Trans>
-            Let your identity provider add, update and remove members with SCIM.
-          </Trans>
-        </p>
-      </div>
-      <StatusDot tone={connection ? "green" : "gray"}>
-        {connection ? <Trans>Active</Trans> : <Trans>Not configured</Trans>}
-      </StatusDot>
-    </div>
-  );
-
-  const setupCard = (
-    <ValidatedForm
-      className="w-full"
-      validator={scimConnectionValidator}
-      method="post"
-      action={path.to.scim}
-      fetcher={createFetcher}
-      defaultValues={{
-        defaultEmployeeTypeId: "",
-        defaultLocationId: ""
-      }}
-    >
-      <Hidden name="intent" value="create" />
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <Trans>Set up SCIM</Trans>
-          </CardTitle>
-          <CardDescription>
-            <Trans>
-              Your identity provider creates members with the default employee
-              type and location below. Map its groups to employee types after it
-              pushes them.
-            </Trans>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <VStack spacing={4}>
-            <Select
-              name="defaultEmployeeTypeId"
-              label={t`Default employee type`}
-              placeholder={t`Select`}
-              options={employeeTypeOptions}
-              onChange={onDefaultTypeChange}
-            />
-            {defaultTypeWarning}
-            <Location name="defaultLocationId" label={t`Default location`} />
-          </VStack>
-        </CardContent>
-        <CardFooter className="justify-end">
-          <Submit isDisabled={!canEdit || isGated} withBlocker={false}>
-            <Trans>Generate token</Trans>
-          </Submit>
-        </CardFooter>
-      </Card>
-    </ValidatedForm>
-  );
+  const groups = scim?.groups ?? [];
+  const typeOptions: EmployeeTypeOptions = {
+    employeeTypeOptions: employeeTypes.map((type) => ({
+      value: type.id,
+      label: type.name
+    })),
+    typesWithoutPermissions: new Set(
+      employeeTypes
+        .filter((type) => type.hasNoPermissions)
+        .map((type) => type.id)
+    )
+  };
 
   return (
     <>
-      {header}
+      <ProvisioningHeader isActive={connection !== null} />
 
-      {!connection && isGated && (
-        <UpgradeOverlaySection
-          icon={<LuUsers className="size-6 text-muted-foreground" />}
-          title={<Trans>SCIM Provisioning</Trans>}
-          description={
-            <Trans>
-              Add and remove members automatically from Okta or Microsoft Entra
-              ID, so people your IT team offboards lose access to Carbon.
-            </Trans>
-          }
-        >
-          {setupCard}
-        </UpgradeOverlaySection>
-      )}
-
-      {!connection && !isGated && setupCard}
-
-      {connection && (
-        <ValidatedForm
-          className="w-full"
-          validator={scimConnectionValidator}
-          method="post"
-          action={path.to.scim}
-          fetcher={updateFetcher}
-          defaultValues={{
-            defaultEmployeeTypeId: connection.defaultEmployeeTypeId,
-            defaultLocationId: connection.defaultLocationId
-          }}
-        >
-          <Hidden name="intent" value="update" />
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <Trans>SCIM Connection</Trans>
-              </CardTitle>
-              <CardDescription>
-                <Trans>
-                  Your identity provider adds, updates and removes the members
-                  it manages.
-                </Trans>{" "}
-                <a
-                  href={docUrl("docs/reference/scim-provisioning")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-2 hover:text-foreground"
-                >
-                  <Trans>How SCIM works</Trans>
-                </a>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <VStack spacing={4}>
-                <CopyableField label={t`SCIM base URL`} value={baseUrl} />
-                <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
-                  <Fact label={t`Token`}>
-                    <span className="font-mono">
-                      scim_•••{connection.tokenPreview}
-                    </span>
-                  </Fact>
-                  <Fact label={t`Provisioned members`}>
-                    {scim?.activeCount ?? 0}
-                  </Fact>
-                  <Fact label={t`Last request`}>
-                    {connection.lastRequestAt ? (
-                      <DateTime
-                        value={connection.lastRequestAt}
-                        variant="relative"
-                      />
-                    ) : (
-                      <Trans>Never</Trans>
-                    )}
-                  </Fact>
-                </div>
-                <Select
-                  name="defaultEmployeeTypeId"
-                  label={t`Default employee type`}
-                  helperText={t`Members in no mapped group get this type`}
-                  options={employeeTypeOptions}
-                  onChange={onDefaultTypeChange}
-                />
-                {defaultTypeWarning}
-                <Location
-                  name="defaultLocationId"
-                  label={t`Default location`}
-                />
-              </VStack>
-            </CardContent>
-            <CardFooter className="justify-between">
-              <Button
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
-                isDisabled={!canEdit}
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trans>Turn off</Trans>
-              </Button>
-              <HStack spacing={2}>
-                <Button
-                  variant="secondary"
-                  isDisabled={!canEdit || isGated}
-                  onClick={() => setRegenerateOpen(true)}
-                >
-                  <Trans>Regenerate token</Trans>
-                </Button>
-                <Submit isDisabled={!canEdit || isGated}>
-                  <Trans>Save changes</Trans>
-                </Submit>
-              </HStack>
-            </CardFooter>
-          </Card>
-        </ValidatedForm>
+      {connection ? (
+        <ConnectionCard
+          connection={connection}
+          activeCount={scim?.activeCount ?? 0}
+          baseUrl={baseUrl}
+          canEdit={canEdit}
+          isGated={isGated}
+          onRegenerate={() => setRegenerateOpen(true)}
+          onTurnOff={() => setDeleteOpen(true)}
+          {...typeOptions}
+        />
+      ) : (
+        <SetupSection
+          fetcher={createFetcher}
+          canEdit={canEdit}
+          isGated={isGated}
+          {...typeOptions}
+        />
       )}
 
       {/* Shown once the identity provider has sent a group: a company that
           does not map groups has nothing to do here. */}
-      {connection && (scim?.groups.length ?? 0) > 0 && (
+      {connection && groups.length > 0 && (
         <GroupMappingsCard
-          groups={scim?.groups ?? []}
-          employeeTypeOptions={employeeTypeOptions}
-          typesWithoutPermissions={typesWithoutPermissions}
+          groups={groups}
           canEdit={canEdit && !isGated}
+          {...typeOptions}
         />
       )}
 
       <TokenModal
-        token={shownToken}
-        lastToken={lastShownToken.current}
+        tokens={[regenerateFetcher.data?.token, createFetcher.data?.token]}
         baseUrl={baseUrl}
-        onDone={dismissToken}
       />
 
       <RegenerateTokenModal
@@ -352,19 +162,292 @@ export default function ScimProvisioning({
   );
 }
 
-function TokenModal({
-  token,
-  lastToken,
-  baseUrl,
-  onDone
-}: {
-  token: string | null;
-  /** Kept on screen while the modal animates closed. */
-  lastToken: string | null;
-  baseUrl: string;
-  onDone: () => void;
+function ProvisioningHeader({ isActive }: { isActive: boolean }) {
+  return (
+    <div className="flex items-end justify-between gap-4 w-full">
+      <div className="flex flex-col gap-1">
+        <Heading size="h3">
+          <Trans>Provisioning</Trans>
+        </Heading>
+        <p className="text-sm text-muted-foreground text-pretty max-w-xl">
+          <Trans>
+            Let your identity provider add, update and remove members with SCIM.
+          </Trans>
+        </p>
+      </div>
+      <StatusDot tone={isActive ? "green" : "gray"}>
+        {isActive ? <Trans>Active</Trans> : <Trans>Not configured</Trans>}
+      </StatusDot>
+    </div>
+  );
+}
+
+/** The setup form, behind the upgrade overlay without the plan. */
+function SetupSection({
+  fetcher,
+  canEdit,
+  isGated,
+  ...typeOptions
+}: EmployeeTypeOptions & {
+  fetcher: FetcherWithComponents<TokenResponse>;
+  canEdit: boolean;
+  isGated: boolean;
+}) {
+  const card = (
+    <SetupCard
+      fetcher={fetcher}
+      canEdit={canEdit && !isGated}
+      {...typeOptions}
+    />
+  );
+  if (!isGated) return card;
+
+  return (
+    <UpgradeOverlaySection
+      icon={<LuUsers className="size-6 text-muted-foreground" />}
+      title={<Trans>SCIM Provisioning</Trans>}
+      description={
+        <Trans>
+          Add and remove members automatically from Okta or Microsoft Entra ID,
+          so people your IT team offboards lose access to Carbon.
+        </Trans>
+      }
+    >
+      {card}
+    </UpgradeOverlaySection>
+  );
+}
+
+function SetupCard({
+  fetcher,
+  canEdit,
+  employeeTypeOptions,
+  typesWithoutPermissions
+}: EmployeeTypeOptions & {
+  fetcher: FetcherWithComponents<TokenResponse>;
+  canEdit: boolean;
 }) {
   const { t } = useLingui();
+  return (
+    <ValidatedForm
+      className="w-full"
+      validator={scimConnectionValidator}
+      method="post"
+      action={path.to.scim}
+      fetcher={fetcher}
+      defaultValues={{
+        defaultEmployeeTypeId: "",
+        defaultLocationId: ""
+      }}
+    >
+      <Hidden name="intent" value="create" />
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>Set up SCIM</Trans>
+          </CardTitle>
+          <CardDescription>
+            <Trans>
+              Your identity provider creates members with the default employee
+              type and location below. Map its groups to employee types after it
+              pushes them.
+            </Trans>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <VStack spacing={4}>
+            <DefaultEmployeeType
+              savedTypeId=""
+              placeholder={t`Select`}
+              employeeTypeOptions={employeeTypeOptions}
+              typesWithoutPermissions={typesWithoutPermissions}
+            />
+            <Location name="defaultLocationId" label={t`Default location`} />
+          </VStack>
+        </CardContent>
+        <CardFooter className="justify-end">
+          <Submit isDisabled={!canEdit} withBlocker={false}>
+            <Trans>Generate token</Trans>
+          </Submit>
+        </CardFooter>
+      </Card>
+    </ValidatedForm>
+  );
+}
+
+function ConnectionCard({
+  connection,
+  activeCount,
+  baseUrl,
+  canEdit,
+  isGated,
+  onRegenerate,
+  onTurnOff,
+  employeeTypeOptions,
+  typesWithoutPermissions
+}: EmployeeTypeOptions & {
+  connection: NonNullable<ScimProvisioningData["connection"]>;
+  activeCount: number;
+  baseUrl: string;
+  canEdit: boolean;
+  /** Turning off stays open: a downgraded company can stop its IdP. */
+  isGated: boolean;
+  onRegenerate: () => void;
+  onTurnOff: () => void;
+}) {
+  const { t } = useLingui();
+  const fetcher = useFetcher<TokenResponse>();
+  return (
+    <ValidatedForm
+      className="w-full"
+      validator={scimConnectionValidator}
+      method="post"
+      action={path.to.scim}
+      fetcher={fetcher}
+      defaultValues={{
+        defaultEmployeeTypeId: connection.defaultEmployeeTypeId,
+        defaultLocationId: connection.defaultLocationId
+      }}
+    >
+      <Hidden name="intent" value="update" />
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>SCIM Connection</Trans>
+          </CardTitle>
+          <CardDescription>
+            <Trans>
+              Your identity provider adds, updates and removes the members it
+              manages.
+            </Trans>{" "}
+            <a
+              href={docUrl("docs/reference/scim-provisioning")}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              <Trans>How SCIM works</Trans>
+            </a>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <VStack spacing={4}>
+            <CopyableField label={t`SCIM base URL`} value={baseUrl} />
+            <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
+              <Fact label={t`Token`}>
+                <span className="font-mono">
+                  scim_•••{connection.tokenPreview}
+                </span>
+              </Fact>
+              <Fact label={t`Provisioned members`}>{activeCount}</Fact>
+              <Fact label={t`Last request`}>
+                {connection.lastRequestAt ? (
+                  <DateTime
+                    value={connection.lastRequestAt}
+                    variant="relative"
+                  />
+                ) : (
+                  <Trans>Never</Trans>
+                )}
+              </Fact>
+            </div>
+            <DefaultEmployeeType
+              savedTypeId={connection.defaultEmployeeTypeId}
+              helperText={t`Members in no mapped group get this type`}
+              employeeTypeOptions={employeeTypeOptions}
+              typesWithoutPermissions={typesWithoutPermissions}
+            />
+            <Location name="defaultLocationId" label={t`Default location`} />
+          </VStack>
+        </CardContent>
+        <CardFooter className="justify-between">
+          <Button
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            isDisabled={!canEdit}
+            onClick={onTurnOff}
+          >
+            <Trans>Turn off</Trans>
+          </Button>
+          <HStack spacing={2}>
+            <Button
+              variant="secondary"
+              isDisabled={!canEdit || isGated}
+              onClick={onRegenerate}
+            >
+              <Trans>Regenerate token</Trans>
+            </Button>
+            <Submit isDisabled={!canEdit || isGated}>
+              <Trans>Save changes</Trans>
+            </Submit>
+          </HStack>
+        </CardFooter>
+      </Card>
+    </ValidatedForm>
+  );
+}
+
+/** The default type, with a warning before a type that grants nothing is saved. */
+function DefaultEmployeeType({
+  savedTypeId,
+  employeeTypeOptions,
+  typesWithoutPermissions,
+  ...select
+}: EmployeeTypeOptions & {
+  savedTypeId: string;
+  placeholder?: string;
+  helperText?: string;
+}) {
+  const { t } = useLingui();
+  // Keyed by the saved value, so a save starts from the stored type.
+  const [pick, setPick] = useState<{ saved: string; picked: string } | null>(
+    null
+  );
+  const typeId = pick?.saved === savedTypeId ? pick.picked : savedTypeId;
+
+  return (
+    <>
+      <Select
+        name="defaultEmployeeTypeId"
+        label={t`Default employee type`}
+        options={employeeTypeOptions}
+        onChange={(option) =>
+          setPick({ saved: savedTypeId, picked: option?.value ?? "" })
+        }
+        {...select}
+      />
+      {typesWithoutPermissions.has(typeId) && <NoPermissionsAlert />}
+    </>
+  );
+}
+
+function TokenModal({
+  tokens,
+  baseUrl
+}: {
+  /** What each fetcher that makes a token last answered. */
+  tokens: (string | null | undefined)[];
+  baseUrl: string;
+}) {
+  const { t } = useLingui();
+  // The raw token comes back once, from the fetcher that made it. Closing the
+  // modal remembers every dismissed token rather than copying one to state:
+  // both fetchers keep their data, so a later setup's token must not hide
+  // behind an earlier regenerated one.
+  const [dismissedTokens, setDismissedTokens] = useState<string[]>([]);
+  const dismissed = new Set(dismissedTokens);
+  const token =
+    tokens.find(
+      (candidate): candidate is string =>
+        !!candidate && !dismissed.has(candidate)
+    ) ?? null;
+  const onDone = () => {
+    if (token) setDismissedTokens((current) => [...current, token]);
+  };
+  // The modal stays mounted so it animates closed; keep the token just
+  // dismissed on screen while it does, instead of an empty field.
+  const displayedToken = token ?? dismissedTokens.at(-1) ?? "";
+
   return (
     <Modal
       open={token !== null}
@@ -388,7 +471,7 @@ function TokenModal({
               </Trans>
             </p>
             <CopyableField label={t`SCIM base URL`} value={baseUrl} />
-            <CopyableField label={t`Token`} value={token ?? lastToken ?? ""} />
+            <CopyableField label={t`Token`} value={displayedToken} />
           </VStack>
         </ModalBody>
         <ModalFooter>
@@ -517,6 +600,7 @@ function GroupMappingsCard({
     .filter((group) => group.employeeTypeId !== null)
     .map((group) => group.id);
   const baseOrder = order ?? savedOrder;
+  const ordered = new Set(baseOrder);
   // Mapped groups in the order they win; a newly mapped group goes last.
   const mapped = [
     ...baseOrder.flatMap((id) => {
@@ -524,7 +608,7 @@ function GroupMappingsCard({
       return group && typeOf(group) !== null ? [group] : [];
     }),
     ...groups.filter(
-      (group) => typeOf(group) !== null && !baseOrder.includes(group.id)
+      (group) => typeOf(group) !== null && !ordered.has(group.id)
     )
   ];
   // Unmapped groups by name: their place in the order means nothing.

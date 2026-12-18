@@ -363,7 +363,10 @@ export async function patchGroup(
 export async function deleteGroup(ctx: Ctx, id: string): Promise<Response> {
   const row = await readGroup(ctx, id);
   if (!row) return groupNotFound();
+  // Read before the delete, never beside it: the delete takes the member rows
+  // with it, and these people still need their employee type reconciled.
   const memberIds = await memberIdsOf(ctx, row.id);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const deleted = await ctx.db
     .deleteFrom("scimGroup")
     .where("id", "=", row.id)
